@@ -64,7 +64,8 @@ export const createElektroParquetEngine = (
     secretPrefix: "elektro_store_",
   });
 
-const ElektroParquetContext = createContext<ParquetQueryEngine | null>(null);
+/** `undefined` = no provider above; `null` = a provider whose engine is not up yet. */
+const ElektroParquetContext = createContext<ParquetQueryEngine | null | undefined>(undefined);
 
 /**
  * One engine for the elektro subtree, rebuilt only when the client or the
@@ -100,4 +101,8 @@ export const ElektroParquetProvider = ({ children }: { children: ReactNode }) =>
 
 /** The elektro parquet engine; null outside `ElektroParquetProvider` or without a client. */
 export const useElektroParquetEngine = (): ParquetQueryEngine | null =>
-  useContext(ElektroParquetContext);
+  useContext(ElektroParquetContext) ?? null;
+
+/** Whether an `ElektroParquetProvider` is above (its engine may still be starting). */
+export const useHasElektroParquetProvider = (): boolean =>
+  useContext(ElektroParquetContext) !== undefined;
