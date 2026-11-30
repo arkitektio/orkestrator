@@ -96,6 +96,54 @@ export function intersectDrawPlane(
 }
 
 /**
+ * How many views across a flat capture quad spans: a pan never outruns it
+ * between two drawn frames, and it stays a finite quad.
+ */
+const FLAT_CAPTURE_VIEWS = 8;
+
+/**
+ * Lay a unit capture quad flat under the 2D camera at height `z`: centred on
+ * where the camera looks, `FLAT_CAPTURE_VIEWS` views across and never smaller
+ * than `minSpan`.
+ *
+ * A quad fixed at the origin is missable. Images are placed by their affine,
+ * often at stage coordinates tens of thousands of µm out, and a click past the
+ * quad's edge reaches no drawer at all: the double-click that should start a
+ * shape does nothing. Following the camera, the ray cannot miss it. Every
+ * consumer re-derives the point from `event.ray` (`intersectDrawPlane`), so
+ * where the quad sits decides only whether the press is heard.
+ */
+export function placeFlatCapture(
+  mesh: THREE.Object3D,
+  camera: {
+    position: THREE.Vector3;
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    zoom?: number;
+  },
+  z: number,
+  minSpan: number,
+): void {
+  mesh.position.set(camera.position.x, camera.position.y, z);
+  mesh.quaternion.identity();
+  mesh.scale.setScalar(flatCaptureSpan(camera, minSpan));
+}
+
+/** The side of `placeFlatCapture`'s quad, in world units. */
+export function flatCaptureSpan(
+  camera: { left?: number; right?: number; top?: number; bottom?: number; zoom?: number },
+  minSpan: number,
+): number {
+  const zoom = camera.zoom && camera.zoom > 0 ? camera.zoom : 1;
+  const width = Math.abs((camera.right ?? 0) - (camera.left ?? 0));
+  const height = Math.abs((camera.top ?? 0) - (camera.bottom ?? 0));
+  const view = Math.max(width, height) / zoom;
+  return Number.isFinite(view) ? Math.max(minSpan, view * FLAT_CAPTURE_VIEWS) : minSpan;
+}
+
+/**
  * Where the pointer ray meets the plane through `origin` whose normal is
  * `normal` (assumed unit length), or null when the ray runs parallel to it or
  * points away. Writes into `target` and allocates nothing.

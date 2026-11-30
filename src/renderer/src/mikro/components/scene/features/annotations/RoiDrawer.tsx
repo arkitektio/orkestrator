@@ -44,6 +44,7 @@ import {
   exceedsDragThreshold,
   intersectDrawPlane,
   intersectFacingPlane,
+  placeFlatCapture,
   withinSlop,
   undoLastAnchor,
   type ScreenPoint,
@@ -60,8 +61,9 @@ import type { DrawnRoi } from "./roiDrawingStore";
 const PREVIEW_Z_LIFT = 0.1;
 
 /**
- * The capture quad's size on the flat plane: the old baked 80000×80000, now
- * expressed as a scale on a unit plane so one mesh serves both views.
+ * The capture quad's smallest size: the old baked 80000×80000, now a scale on
+ * a unit plane so one mesh serves both views. In 2D it grows with the view
+ * and follows the camera (`placeFlatCapture`).
  */
 const FLAT_CAPTURE_SIZE = 80000;
 
@@ -732,10 +734,9 @@ export const RoiDrawer = () => {
     const mesh = captureRef.current;
     if (!mesh) return;
     if (!probePlaced) {
-      // The flat view, exactly as before: the XY plane just above the slice.
-      mesh.position.set(0, 0, 0.01);
-      mesh.quaternion.identity();
-      mesh.scale.setScalar(FLAT_CAPTURE_SIZE);
+      // The flat view: the XY plane just above the slice, under the camera —
+      // a fixed quad at the origin misses images placed far out (`placeFlatCapture`).
+      placeFlatCapture(mesh, camera as THREE.OrthographicCamera, 0.01, FLAT_CAPTURE_SIZE);
       return;
     }
     const pivot = (controls as { target?: THREE.Vector3 } | null)?.target;

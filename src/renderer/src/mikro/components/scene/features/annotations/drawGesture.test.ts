@@ -6,6 +6,7 @@ import {
   intersectDrawPlane,
   withinSlop,
   intersectFacingPlane,
+  placeFlatCapture,
   undoLastAnchor,
 } from "./drawGesture";
 
@@ -213,5 +214,42 @@ describe("undoLastAnchor", () => {
   it("is null with one anchor or none — that point is the shape", () => {
     expect(undoLastAnchor({ vertices: ["a"], anchors: [1], anchorEnds: [1] })).toBeNull();
     expect(undoLastAnchor({ vertices: ["a"], anchors: [], anchorEnds: [] })).toBeNull();
+  });
+});
+
+describe("placeFlatCapture", () => {
+  // An image placed at stage coordinates, far past the old fixed ±40000 quad.
+  const camera = new THREE.OrthographicCamera(-400, 400, 300, -300, 1, 100000);
+  camera.position.set(120000, -95000, 50000);
+  camera.zoom = 2;
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+
+  const quad = () => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1));
+    placeFlatCapture(mesh, camera, 0.01, 80000);
+    mesh.updateMatrixWorld();
+    return mesh;
+  };
+
+  it("sits under the camera, so a click on a far-placed image is heard", () => {
+    const mesh = quad();
+    expect(mesh.position.x).toBe(120000);
+    expect(mesh.position.y).toBe(-95000);
+    expect(mesh.position.z).toBe(0.01);
+
+    // The view's corner, cast the way R3F casts a click.
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0.99, -0.99), camera);
+    expect(raycaster.intersectObject(mesh)).toHaveLength(1);
+  });
+
+  it("never shrinks below the floor, and grows past it when zoomed far out", () => {
+    expect(quad().scale.x).toBe(80000);
+    const far = camera.clone();
+    far.zoom = 0.001;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1));
+    placeFlatCapture(mesh, far, 0, 80000);
+    expect(mesh.scale.x).toBeGreaterThan(800 / 0.001);
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { usePressLedger } from "../../platform/input/sceneInput";
 import { useModeStore } from "../../platform/stores/modeStore";
 import { PreviewLine, type PreviewLineHandle } from "../../platform/draw/PreviewLine";
@@ -10,11 +10,14 @@ import {
 } from "./roiSelectionStore";
 import { useRoiDrawingStore } from "./roiDrawingStore";
 import { createRafCoalescer } from "@/core/data/scene/perf/rafCoalesce";
-import { DRAG_THRESHOLD_PX, intersectDrawPlane } from "./drawGesture";
+import { DRAG_THRESHOLD_PX, intersectDrawPlane, placeFlatCapture } from "./drawGesture";
 import { rectangleOutline } from "./roiOutline";
 
 /** The marquee sits on the same plane it hits, lifted clear of it. */
 const MARQUEE_Z = 0.1;
+
+/** The hit quad's smallest side; it grows with the view (`placeFlatCapture`). */
+const MARQUEE_CAPTURE_SIZE = 80000;
 
 function normalizeBounds(start: THREE.Vector3, end: THREE.Vector3) {
   return {
@@ -56,6 +59,15 @@ export const RectangleDrawer = () => {
   const cursorRef = useRef<THREE.Vector3 | null>(null);
   const scratch = useRef(new THREE.Vector3());
   const previewRef = useRef<PreviewLineHandle | null>(null);
+  const captureRef = useRef<THREE.Mesh | null>(null);
+
+  // Under the camera, not at the origin: an image placed far out would
+  // otherwise lie past the quad's edge, where no press reaches the marquee.
+  useFrame(({ camera }) => {
+    if (captureRef.current) {
+      placeFlatCapture(captureRef.current, camera as THREE.OrthographicCamera, 0, MARQUEE_CAPTURE_SIZE);
+    }
+  });
 
   const paint = useCallback(() => {
     const start = startRef.current;
@@ -137,7 +149,9 @@ export const RectangleDrawer = () => {
           They are mutually exclusive by tool, so they never both hit-test —
           don't "unify" them into two overlapping full-scene targets. */}
       <mesh
+        ref={captureRef}
         position={[0, 0, 0]}
+        scale={MARQUEE_CAPTURE_SIZE}
         onClick={(e) => {
           // A click that ends a camera press (Space + drag) is not a deselect.
           if (ledger.owner() === "camera") return;
@@ -179,7 +193,7 @@ export const RectangleDrawer = () => {
           commitMarquee(hit ? hit.clone() : (cursorRef.current ?? start), e.shiftKey);
         }}
       >
-        <planeGeometry args={[80000, 80000]} />
+        <planeGeometry args={[1, 1]} />
         <meshBasicMaterial visible={false} />
       </mesh>
 
