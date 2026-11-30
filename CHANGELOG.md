@@ -1,3 +1,16 @@
+# [8.35.0](https://github.com/arkitektio/orkestrator/compare/v8.34.0...v8.35.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* **mikro:** the drawers' capture quad follows the 2D camera ([ea36328](https://github.com/arkitektio/orkestrator/commit/ea36328de7c1ecdc5094913accf61d7b1b91a5ce))
+
+
+### Features
+
+* **elektro:** ElektroModel and ElektroExperiment blok components ([7c1744a](https://github.com/arkitektio/orkestrator/commit/7c1744a1185becaeb93bb08d4df92f18ef2407ae))
+* **mikro:** a shape's right-click opens its card; derived tables peek ([9b8e941](https://github.com/arkitektio/orkestrator/commit/9b8e941319f138dcec2bec4c659516c7022a0d17))
+
 # [8.34.0](https://github.com/arkitektio/orkestrator/compare/v8.33.1...v8.34.0) (2026-11-26)
 
 
