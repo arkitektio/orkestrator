@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRightIcon, EyeIcon, LoaderIcon, type LucideIcon } from "lucide-react";
 
 import { reportError } from "@/core/notify";
+import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
 
 import { useOptionalStagedLayersStoreApi, useStagedLayersStore } from "../../platform/float/stagedLayerStore";
@@ -24,7 +25,9 @@ const OPEN =
  *   row tinted while it is — and a second click takes it out again. The ↗
  *   beside it opens its page.
  * - Anything else (a table, a network, a shape), or outside a float: the row
- *   opens its page, or just names it when it has none (`renderLink` absent).
+ *   names it, and only the ↗ beside it opens its page — a click on the row
+ *   never leaves the scene. A table's row opens a short `preview` to the
+ *   right of the menu.
  */
 export const DerivedItem = ({
   icon,
@@ -32,6 +35,7 @@ export const DerivedItem = ({
   source,
   shown,
   renderLink,
+  preview,
 }: {
   icon: LucideIcon;
   label: string;
@@ -43,6 +47,11 @@ export const DerivedItem = ({
    */
   shown?: { on: boolean; onToggle: () => void };
   renderLink?: RenderLink;
+  /**
+   * A short look at what the scene cannot draw (a table): a click on the row
+   * opens it to the right of the menu. Rendered only while open.
+   */
+  preview?: () => ReactNode;
 }) => {
   const owner = useStagingOwner();
   const stagedApi = useOptionalStagedLayersStoreApi();
@@ -68,16 +77,31 @@ export const DerivedItem = ({
   if (source && owner && stagedApi) {
     return <StageableItem icon={icon} label={label} source={source} owner={owner} renderLink={renderLink} />;
   }
+  // Only the ↗ opens the page: a click on the row never navigates away from
+  // the scene. With a `preview` the row peeks at the object beside the menu.
   const body = (
     <>
       <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {renderLink && <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />}
     </>
   );
   return (
-    <li className="flex">
-      {renderLink ? renderLink({ className: ROW, children: body }) : <span className={ROW}>{body}</span>}
+    <li className="flex items-center gap-0.5">
+      {preview ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button type="button" className={cn(ROW, "data-[state=open]:bg-muted")} title="Show details">
+              {body}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent side="right" align="start" className="w-60 p-0">
+            {preview()}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <span className={cn(ROW, "hover:bg-transparent")}>{body}</span>
+      )}
+      {renderLink?.({ className: OPEN, title: "Open", children: <ArrowUpRightIcon className="h-3.5 w-3.5" /> })}
     </li>
   );
 };

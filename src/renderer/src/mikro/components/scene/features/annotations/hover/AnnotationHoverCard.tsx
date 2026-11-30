@@ -87,6 +87,11 @@ export const AnnotationHoverCard = () => {
   const visible = useRoiSelectionStore((s) =>
     targetId ? findVisibleRoi(s.visibleRois, targetId) : undefined,
   );
+  // TEMP badge-debug
+  const visibleCounts = useRoiSelectionStore((s) =>
+    Object.entries(s.visibleRois).map(([layer, rois]) => `${layer}:${rois.size}`).join(","),
+  );
+  if (targetId) console.debug("[badge] card target", targetId, "visible:", !!visible, "visible rois per layer:", visibleCounts);
   if (!targetId || !visible) return null;
   // Keyed by the shape, not the click: a hover that turns into a click on the
   // same shape keeps its card (and its queries) and just unfolds.

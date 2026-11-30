@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const infoQuery = vi.fn();
@@ -9,6 +9,20 @@ vi.mock("../../staging/StageToggle", () => ({ useStagingOwner: () => null }));
 vi.mock("../../staging/useStaging", () => ({ useStaging: () => ({}) }));
 vi.mock("@/mikro/api/graphql", () => ({
   useGetAnnotationInfoQuery: (options: unknown) => infoQuery(options),
+  useGetListTableDatasetQuery: () => ({
+    data: {
+      tableDataset: {
+        id: "41",
+        name: "Measurements",
+        description: null,
+        axisNames: ["cell"],
+        columns: [
+          { id: "c1", name: "area" },
+          { id: "c2", name: "mean" },
+        ],
+      },
+    },
+  }),
 }));
 vi.mock("@/core/linkers", () => {
   const link = (kind: string) => ({
@@ -95,14 +109,24 @@ describe("AnnotationInfoCard", () => {
     // One button-row each, under a one-word caption: little text beyond the names.
     expect(screen.getByText("Cut")).toBeTruthy();
     expect(screen.getByText("Computed")).toBeTruthy();
-    const href = (text: string) => screen.getByText(text).closest("a")?.getAttribute("href");
+    // Only the row's ↗ opens the page: the name itself is never the link.
+    const href = (text: string) => {
+      expect(screen.getByText(text).closest("a")).toBeNull();
+      return screen.getByText(text).closest("li")?.querySelector("a")?.getAttribute("href");
+    };
     expect(href("cells.zarr · y[1:5], x[2:7]")).toBe("/lens/12");
     expect(screen.queryByText("4 × 5")).toBeNull();
     expect(href("Straightened")).toBe("/arraydataset/40");
     expect(href("Measurements")).toBe("/tabledataset/41");
+    // A table's row peeks at it to the right instead of leaving the scene.
+    expect(screen.getByText("Measurements").closest("button")?.getAttribute("aria-haspopup")).toBe("dialog");
     // No page of its own: named, not linked.
-    expect(screen.getByText("Skeleton").closest("a")).toBeNull();
+    expect(href("Skeleton")).toBeUndefined();
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    // A click on the table's row peeks at it, and stays in the scene.
+    fireEvent.click(screen.getByText("Measurements"));
+    expect(screen.getByText(/2 columns · keyed by cell/)).toBeTruthy();
+    expect(screen.getByText("area")).toBeTruthy();
     expect(screen.queryByText("Nothing made from this shape yet.")).toBeNull();
   });
 
@@ -120,7 +144,9 @@ describe("AnnotationInfoCard", () => {
     });
     render(<AnnotationInfoCard id="ann:1" />);
 
-    expect(screen.getByText("Smoothed").closest("a")?.getAttribute("href")).toBe("/annotation/ann:3");
+    // Outside a scene a refined shape only names itself; its ↗ opens it.
+    expect(screen.getByText("Smoothed").closest("a")).toBeNull();
+    expect(screen.getByText("Smoothed").closest("li")?.querySelector("a")?.getAttribute("href")).toBe("/annotation/ann:3");
     expect(screen.getByText("Refined")).toBeTruthy();
     expect(screen.getByText("Rough").getAttribute("href")).toBe("/annotation/ann:0");
     expect(screen.getByText("refined")).toBeTruthy();

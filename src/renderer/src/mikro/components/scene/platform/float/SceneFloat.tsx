@@ -106,6 +106,7 @@ export const SceneFloat = ({
   useEffect(() => {
     const node = nodeRef.current;
     if (!node) return;
+    let lastWhy = ""; // TEMP badge-debug
     const place = () => {
       const view = viewApi.getState();
       const matrix = view.viewProjectionMatrix;
@@ -114,6 +115,10 @@ export const SceneFloat = ({
           ? null
           : anchor({ viewProjection: matrix, viewport: view.viewportSize });
       if (!attach) {
+        // TEMP badge-debug
+        const why = !matrix ? "no viewProjection" : view.cameraMoving && !expandedRef.current ? "cameraMoving" : "anchor off screen";
+        if (lastWhy !== why) console.debug("[badge] float hidden:", why);
+        lastWhy = why;
         node.style.opacity = "0";
         node.style.pointerEvents = "none";
         return;
@@ -127,6 +132,8 @@ export const SceneFloat = ({
               { width: expandedRef.current ? FLOAT_CARD_WIDTH : size.width, height: size.height },
               view.viewportSize,
             );
+      if (lastWhy !== "shown") console.debug("[badge] float shown at", left, top); // TEMP badge-debug
+      lastWhy = "shown";
       node.style.transform = `translate(${left}px, ${top}px)`;
       node.style.opacity = "1";
       node.style.pointerEvents = "auto";

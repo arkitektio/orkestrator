@@ -17,9 +17,10 @@ import { createContextGesture } from "./sceneContextGesture";
 import { sceneContextTarget, type SceneContextHit } from "./sceneContextTarget";
 
 /**
- * Right-click in the viewport → the smart context menu of what is under the
- * pointer: the hovered annotation, or the mesh collection of the mesh that
- * was clicked. Anywhere else, the image layer the scene runs on: its float
+ * Right-click in the viewport → the menu of what is under the pointer: the
+ * hovered annotation's own card (the one its badge opens), or the smart
+ * context menu of the mesh collection of the mesh that was clicked. Anywhere
+ * else, the image layer the scene runs on: its float
  * (`features/layerRun/LayerRunFloat`) runs on the slice on screen (2D) or the
  * volume / crop box (3D), cut when an action runs. The menu itself is the app's ONE context menu
  * (`core/smart/SmartSurface`): it opens for any registered smart node a
@@ -99,9 +100,22 @@ export const SceneContextMenu = () => {
         if (target.kind === "structure") open(target.structure, clientX, clientY);
         else openLayerMenu(target.layerId, clientX, clientY);
       };
-      const hoveredRoi = selectionApi.getState().hoveredRoi;
+      // A shape answers with its own card (`hover/AnnotationHoverCard`), the
+      // one its badge and a left-click open: Run, Derived, Details, with the
+      // full menu behind the card's ellipsis. One menu for a shape, not two.
+      const selection = selectionApi.getState();
+      const hoveredRoi = selection.hoveredRoi;
       if (hoveredRoi) {
-        act(resolve(hoveredRoi, null));
+        floatApi?.getState().close();
+        viewerApi.getState().closeLayerRunMenu();
+        const at = clickAnchor(clientX, clientY, {
+          displayMode: modeApi.getState().displayMode,
+          currentZ: viewerApi.getState().currentZ,
+        });
+        selection.openRoiMenu(
+          hoveredRoi,
+          at.kind === "world" ? at.point : (selection.hoverPoint() ?? undefined),
+        );
         return;
       }
       // Without the GPU picker a mesh cannot be told apart: the layer menu
@@ -145,7 +159,11 @@ export const SceneContextMenu = () => {
     // The world point under the click, so the float follows the camera like a
     // shape's card: on the plane shown in 2D; in 3D on the plane through the
     // orbit pivot, facing the eye. The click's pixel when the ray meets neither.
-    const clickAnchor = (clientX: number, clientY: number, snapshot: LayerRunSnapshot): LayerRunAnchor => {
+    const clickAnchor = (
+      clientX: number,
+      clientY: number,
+      snapshot: Pick<LayerRunSnapshot, "displayMode" | "currentZ">,
+    ): LayerRunAnchor => {
       const rect = canvas.getBoundingClientRect();
       const x = clientX - rect.left;
       const y = clientY - rect.top;

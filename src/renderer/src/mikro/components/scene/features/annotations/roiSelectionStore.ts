@@ -209,6 +209,7 @@ export const createRoiSelectionStore = () => {
           if (held && current && current.id !== roi.id) return;
           cancelGrace();
           if (current?.id === roi.id) return;
+          console.debug("[badge] hover", roi.id, roi.layerId, point); // TEMP badge-debug
           enteredAt = point ?? null;
           set((state) => {
             state.hoveredRoi = roi;
@@ -229,10 +230,12 @@ export const createRoiSelectionStore = () => {
           if (get().hoveredRoi) scheduleClear();
         },
         menuRoi: null,
-        openRoiMenu: (roi, point) =>
+        openRoiMenu: (roi, point) => {
+          console.debug("[badge] openRoiMenu", roi.id, roi.layerId, point); // TEMP badge-debug
           set((state) => {
             state.menuRoi = { roi, point: point ? [point[0], point[1], point[2]] : null };
-          }),
+          });
+        },
         closeRoiMenu: () => {
           if (get().menuRoi === null) return;
           set((state) => {
