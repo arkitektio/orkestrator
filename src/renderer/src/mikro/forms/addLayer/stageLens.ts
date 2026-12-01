@@ -3,6 +3,7 @@ import type { ApolloClient } from "@apollo/client";
 import {
   AddLayerLensCapabilitiesDocument,
   AddLayerLineageDocument,
+  AddLayerParentSpacesDocument,
   AddLayerReachableDocument,
   AddLayerWorldGraphDocument,
   type AddLayerLensCapabilitiesQuery,
@@ -15,7 +16,7 @@ import type { LensRegistry } from "@/mikro/lib/lenses/lensRegistry";
 import { buildSections, lensCandidateOf, type Capabilities } from "./candidates";
 import { stagedFromLayers, suggestLensKinds, type LayerKind } from "./engine";
 import { lensLayerRequest, resolveLensLayerLenses, type LensLayerRequest } from "./lensLayer";
-import { graphFromComponent, graphFromLineage, mergeGraphs, type DerivationGraph } from "./spaceGraph";
+import { graphFromComponent, graphFromLineage, mergeGraphs, parentSpaceIds, type DerivationGraph } from "./spaceGraph";
 
 /**
  * Adding an array lens to a scene with no one asked: the Add Layer engine's
@@ -113,7 +114,17 @@ const worldOf = async (client: ApolloClient<unknown>, world: ReachableWorld): Pr
     client.query({ query: AddLayerWorldGraphDocument, variables: { world: world.id, maxDepth: 6 }, ...FRESH }),
     client.query({ query: AddLayerLensCapabilitiesDocument, variables: { space: world.id }, ...FRESH }),
   ]);
-  return { world, graph: graphFromComponent(component.coordinateGraph), capabilities: capabilitiesFrom(capabilityData) };
+  // The parents of what the world holds, as the dialog loads them.
+  const placeable = new Set(world.placedSystems.map((space) => space.id));
+  const ids = parentSpaceIds(graphFromComponent(component.coordinateGraph)).filter((id) => placeable.has(id));
+  const parents = ids.length
+    ? (await client.query({ query: AddLayerParentSpacesDocument, variables: { ids }, ...FRESH })).data.coordinateSystems
+    : [];
+  return {
+    world,
+    graph: graphFromComponent(component.coordinateGraph, parents),
+    capabilities: capabilitiesFrom(capabilityData),
+  };
 };
 
 const reachableOf = async (client: ApolloClient<unknown>, scene: string) =>
@@ -170,12 +181,16 @@ export const planLensLayer = async (
   if (drawsLens(layerLenses, lens, lens.renderAxes?.intensity ?? null)) {
     return { status: "present", label: option.label };
   }
+  // The lineage only when the world's graph loses the lens' parent chain, as the form asks it.
   const rootSpace = lens.dataset.intrinsicSystem?.id ?? lens.lensSpace?.id;
-  const lineage = rootSpace
-    ? (await client.query({ query: AddLayerLineageDocument, variables: { coordinateSystem: rootSpace, maxDepth: 4 }, ...FRESH })).data
-    : undefined;
-  const merged = lineage ? mergeGraphs(graph, graphFromLineage(lineage.lineageGraph)) : graph;
-  const suggestion = suggestLensKinds(merged, lens, capabilities, staged);
+  const local = suggestLensKinds(graph, lens, capabilities, staged);
+  const lineage =
+    rootSpace && !local.resolved
+      ? (await client.query({ query: AddLayerLineageDocument, variables: { coordinateSystem: rootSpace, maxDepth: 4 }, ...FRESH })).data
+      : undefined;
+  const suggestion = lineage
+    ? suggestLensKinds(mergeGraphs(graph, graphFromLineage(lineage.lineageGraph)), lens, capabilities, staged)
+    : local;
   const kind = suggestion.kinds[0];
   const label = option.label;
   if (!kind) return { status: "unplaceable" };

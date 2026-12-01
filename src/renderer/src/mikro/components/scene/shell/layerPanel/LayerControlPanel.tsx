@@ -15,7 +15,6 @@ import { useViewerStore } from "../../platform/stores/viewerStore";
 import { useBrickStore } from "../../features/bricks/store/brickSlice";
 import { unplaceableReason } from "../../platform/model/layerModel";
 import { UnplaceableNotice } from "./UnplaceableNotice";
-import { AddDerivedButton } from "./AddDerivedButton";
 
 const ADD_BUTTON =
   "rounded-full border border-foreground/10 bg-background/40 px-2 py-0.5 text-[10px] text-foreground/60 backdrop-blur-md transition-colors hover:border-foreground/20 hover:text-foreground/90";
@@ -222,9 +221,6 @@ export const LayerControlPanel = ({
 
         {!kinds && (
         <div className="mt-1 flex items-center gap-1 self-end">
-          {/* What was computed from the layers above: the shortest way to the
-              mask or the measurements of what is on screen. */}
-          <AddDerivedButton sceneId={sceneId} className={ADD_BUTTON} />
           <button
             className={ADD_BUTTON}
             onClick={() =>

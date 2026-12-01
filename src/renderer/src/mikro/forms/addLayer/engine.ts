@@ -789,7 +789,7 @@ type StagedChannel = { layer: StagedLayer; channel: number };
  * staged lens does not say which of its slices is the channel one. A lens that
  * pins nothing there (a single-channel dataset) draws channel 0.
  */
-const stagedIntensityLayers = (
+export const stagedIntensityLayers = (
   staged: StagedScene,
   key: NodeKey,
   axis: string | null | undefined,

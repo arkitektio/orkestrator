@@ -74,6 +74,8 @@ export type SpaceNode = {
   residents: readonly ResidentLike[];
   /** How far below the world this space was reached, or null off the tree. */
   depth: number | null;
+  /** Derivation hops up from the tree: the tree's data was computed from it. Null otherwise. */
+  above: number | null;
 };
 
 export type GraphEdge = {
@@ -295,15 +297,18 @@ const claimSpace = (graph: DerivationGraph, node: GraphNode, space: string) => {
 
 const upsertSpace = (
   graph: DerivationGraph,
-  space: { id: string; name?: string; residents?: readonly ResidentLike[] },
+  space: { id: string; name?: string; residents?: readonly ResidentLike[]; above?: number | null },
   depth: number | null,
 ): SpaceNode => {
+  const above = space.above ?? null;
   const existing = graph.spaces.get(space.id);
   if (existing) {
     if (space.name) existing.name = space.name;
     if (space.residents?.length) existing.residents = space.residents;
     if (depth !== null && (existing.depth === null || depth < existing.depth))
       existing.depth = depth;
+    if (above !== null && (existing.above === null || above < existing.above))
+      existing.above = above;
     return existing;
   }
   const created: SpaceNode = {
@@ -311,6 +316,7 @@ const upsertSpace = (
     name: space.name ?? "",
     residents: space.residents ?? [],
     depth,
+    above,
   };
   graph.spaces.set(space.id, created);
   return created;
@@ -480,12 +486,19 @@ const addResidents = (
  * registered into the stage frame". A pyramid level's space is filed under the
  * dataset its `toParent` edge lands in, since the level itself cannot say
  * whose it is.
+ *
+ * `parents` are spaces the component does not carry (it walks INCOMING, and a
+ * derivation leaves the world): `parentSpaceIds` names them, and passing them
+ * back files their residents too.
  */
-export const graphFromComponent = (component: ComponentLike): DerivationGraph => {
+export const graphFromComponent = (
+  component: ComponentLike,
+  parents: readonly SpaceLike[] = [],
+): DerivationGraph => {
   const graph = emptyGraph();
   const levelEdges: string[] = [];
 
-  for (const system of component.systems) {
+  for (const system of [...component.systems, ...parents]) {
     upsertSpace(graph, system, null);
     levelEdges.push(...addResidents(graph, system).levelEdges);
   }
@@ -530,8 +543,33 @@ export const graphFromComponent = (component: ComponentLike): DerivationGraph =>
     }
     frontier = next;
   }
+
+  // Upward: what the tree's data was computed from. A derivation leaves its
+  // child's space, so the children walk never lands on the parent.
+  let hops = 0;
+  frontier = [...graph.spaces.values()].filter((space) => space.depth !== null).map((space) => space.id);
+  while (frontier.length) {
+    hops += 1;
+    const next: string[] = [];
+    for (const child of frontier) {
+      for (const edge of graph.edges.values()) {
+        if (edge.input !== child || !edge.output || !edge.derivation || isDereference(edge)) continue;
+        const parent = upsertSpace(graph, { id: edge.output }, null);
+        if (parent.depth !== null || parent.above !== null) continue;
+        parent.above = hops;
+        next.push(parent.id);
+      }
+    }
+    frontier = next;
+  }
   return graph;
 };
+
+/** The parent spaces the walk reached but knows nothing of: what to fetch for `parents`. */
+export const parentSpaceIds = (graph: DerivationGraph): string[] =>
+  [...graph.spaces.values()]
+    .filter((space) => space.above !== null && space.residents.length === 0)
+    .map((space) => space.id);
 
 /**
  * The container at the far end of a lineage edge, from the residents of the
@@ -822,16 +860,18 @@ export const nodeOfCandidate = (
 
 /**
  * The spaces of the tree in walking order — the world first, then each level
- * of children — with their residents, for a picker that lists by space.
- * Restricted to `placeable` when given: the server's own answer to what can
- * be composed here, which a tree walk cannot replicate (it would have to know
- * which chains condense to one affine map).
+ * of children, then the parents above — with their residents, for a picker
+ * that lists by space. Restricted to `placeable` when given: the server's own
+ * answer to what can be composed here, which a tree walk cannot replicate (it
+ * would have to know which chains condense to one affine map).
  */
 export const treeSpaces = (
   graph: DerivationGraph,
   placeable?: ReadonlySet<string>,
-): SpaceNode[] =>
-  [...graph.spaces.values()]
-    .filter((space) => space.depth !== null)
+): SpaceNode[] => {
+  const order = (space: SpaceNode) => space.depth ?? 1000 + (space.above ?? 0);
+  return [...graph.spaces.values()]
+    .filter((space) => space.depth !== null || space.above !== null)
     .filter((space) => !placeable || space.depth === 0 || placeable.has(space.id))
-    .sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+};

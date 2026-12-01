@@ -501,7 +501,7 @@ describe("buildSections with a derivation graph", () => {
     return derived;
   };
 
-  it("floats what was segmented from a staged image above the rest, and sinks what is staged", () => {
+  it("heads what was segmented from a staged image as derived, and sinks what is staged", () => {
     const raw = lens("l-raw", { datasetId: "raw", dataset: "dapi.zarr" });
     const mask = segmentedFrom(lens("l-mask", { datasetId: "mask", dataset: "cells.zarr" }), "grid-raw");
     const other = lens("l-other", { datasetId: "other", dataset: "actin.zarr" });
@@ -524,16 +524,19 @@ describe("buildSections with a derivation graph", () => {
       staged,
     });
 
-    const datasets = datasetsOf(sections);
-    expect(datasets.map((entry) => entry.name)).toEqual(["cells.zarr", "actin.zarr", "dapi.zarr"]);
-    expect(datasets[0].relation?.summary).toBe("segmented from DAPI");
-    expect(datasets[0].lenses[0].kinds[0]).toBe("LABEL");
-    expect(datasets[0].lenses[0].suggestion.suggestions[0].evidence.map((e) => e.rule)).toEqual([
+    expect(sections[0].id).toBe("derived");
+    const [cells] = sections[0].entries as DatasetEntry[];
+    expect(sections[0].entries).toHaveLength(1);
+    expect(cells.relation?.summary).toBe("segmented from DAPI");
+    expect(cells.lenses[0].kinds[0]).toBe("LABEL");
+    expect(cells.lenses[0].suggestion.suggestions[0].evidence.map((e) => e.rule)).toEqual([
       "server-label",
       "upstream-categorized",
     ]);
-    expect(datasets[1].relation).toBeNull();
-    expect(datasets[2].relation?.kind).toBe("staged");
+    const datasets = datasetsOf(sections);
+    expect(datasets.map((entry) => entry.name)).toEqual(["actin.zarr", "dapi.zarr"]);
+    expect(datasets[0].relation).toBeNull();
+    expect(datasets[1].relation?.kind).toBe("staged");
   });
 
   it("badges a lens with a phasor axis as a phasor", () => {

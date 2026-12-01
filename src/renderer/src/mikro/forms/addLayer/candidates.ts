@@ -226,7 +226,15 @@ export type AnnotationEntry = Related & {
 
 export type Entry = DatasetEntry | TableEntry | MeshEntry | NetworkEntry | AnnotationEntry | FixtureEntry;
 
-export type SectionId = "datasets" | "meshes" | "networks" | "tables" | "annotations" | "models";
+export type SectionId =
+  | "parents"
+  | "derived"
+  | "datasets"
+  | "meshes"
+  | "networks"
+  | "tables"
+  | "annotations"
+  | "models";
 
 export type Section = {
   id: SectionId;
@@ -257,7 +265,9 @@ const columnSummary = (table: TableCandidate) =>
  * Every source under a scene's world, grouped by what it is.
  *
  * The rows come from the world's children tree (`treeSpaces`): the world
- * itself, then every space an edge lands in from below, level by level. When
+ * itself, then every space an edge lands in from below, level by level, then
+ * what that data was computed from. Parents and derived data of what the scene
+ * draws get their own sections first, so the direction is the heading. When
  * the server's `placedSystems` is given it is the last word on which of those
  * spaces are offered — a tree walk cannot know which chains condense to one
  * affine map — and the world is always offered, since data sitting IN it is
@@ -486,17 +496,23 @@ export const buildSections = (input: {
     a.name.localeCompare(b.name) ||
     a.key.localeCompare(b.key);
 
+  // The scene's lineage leads, by direction: what its data was made from
+  // above, what was made from it below. The rest follow by kind.
+  const all: Entry[] = [...datasetEntries, ...meshes, ...networks, ...tables, ...annotations, ...models];
+  const parents = all.filter((entry) => entry.relation?.kind === "source");
+  const derived = all.filter((entry) => entry.relation?.kind === "derived");
+  const rest = <T extends Entry>(entries: T[]) =>
+    entries.filter((entry) => entry.relation?.kind !== "source" && entry.relation?.kind !== "derived").sort(byName);
+
   const sections: Section[] = [
-    {
-      id: "datasets",
-      title: "Datasets",
-      entries: datasetEntries.sort(byName),
-    },
-    { id: "meshes", title: "Meshes", entries: meshes.sort(byName) },
-    { id: "networks", title: "Networks", entries: networks.sort(byName) },
-    { id: "tables", title: "Measurements", entries: tables.sort(byName) },
-    { id: "annotations", title: "Annotations", entries: annotations.sort(byName) },
-    { id: "models", title: "Fixtures", entries: models.sort(byName) },
+    { id: "parents", title: "↑ What this scene's data was made from", entries: parents.sort(byName) },
+    { id: "derived", title: "↓ Made from this scene's data", entries: derived.sort(byName) },
+    { id: "datasets", title: "Datasets", entries: rest(datasetEntries) },
+    { id: "meshes", title: "Meshes", entries: rest(meshes) },
+    { id: "networks", title: "Networks", entries: rest(networks) },
+    { id: "tables", title: "Measurements", entries: rest(tables) },
+    { id: "annotations", title: "Annotations", entries: rest(annotations) },
+    { id: "models", title: "Fixtures", entries: rest(models) },
   ];
 
   if (!search) return sections.filter((section) => section.entries.length > 0);

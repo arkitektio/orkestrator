@@ -2,6 +2,8 @@ import { intoScene } from "@/mikro/lib/scene/sceneLayerCache";
 import { MikroGuard } from "@/mikro/api/funcs";
 import { useDialogError } from "@/core/dialogs/DialogError";
 import { useGraphQLDialog } from "@/core/dialogs/useGraphQLDialog";
+import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
+import { Checkbox } from "@/core/ui/checkbox";
 import { ChoicesField } from "@/core/forms/ChoicesField";
 import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { SwitchField } from "@/core/forms/SwitchField";
@@ -50,10 +52,13 @@ import {
   ColumnRole,
   PhasorColorMode,
   ProjectionMode,
+  useAddLayerChannelsQuery,
   useAddLayerLensCapabilitiesQuery,
+  useAddLayerTemplateSceneQuery,
   useAddLayerLineageQuery,
   useAddLayerReachableQuery,
   useAddLayerWindowLensesQuery,
+  useAddLayerParentSpacesQuery,
   useAddLayerWorldGraphQuery,
   useCreateAnnotationLayerMutation,
   useCreateIntensityLayerMutation,
@@ -68,6 +73,7 @@ import {
   useCreateVectorLayerMutation,
   useCreateVolumeLayerMutation,
   useGetLensPhasorQuery,
+  type Blending,
   type LayerLensFragment,
 } from "../api/graphql";
 import {
@@ -91,22 +97,28 @@ import {
   type LensCandidate,
 } from "./addLayer/candidates";
 import {
+  extentOf,
   stagedFromLayers,
   suggestLensKinds,
   suggestTableKinds,
   type Evidence,
   type LensSuggestion,
   type Relation,
+  type StagedScene,
 } from "./addLayer/engine";
+import { channelRows, initialPick, lookOf, type ChannelRow } from "./addLayer/channels";
 import { capabilitiesFrom } from "./addLayer/stageLens";
 import {
+  channelLensOf,
   lensLayerRequest,
   resolveLensLayerLenses,
   type LensLayerLenses,
 } from "./addLayer/lensLayer";
 import {
   graphFromComponent,
+  datasetKey,
   graphFromLineage,
+  parentSpaceIds,
   mergeGraphs,
   type DerivationGraph,
 } from "./addLayer/spaceGraph";
@@ -538,6 +550,132 @@ const PHASOR_MODES = [
  * a multichannel source in the composite's next colour, or the look a staged
  * sibling over the same values already has.
  */
+const FRESH_LOOK = "__fresh__";
+
+/**
+ * The channels of a multichannel lens and the scene whose look they start
+ * from: the lens' default scene, else another scene drawing it. Picking
+ * another scene, or a fresh look, starts the ticks over.
+ */
+const useChannelPick = (lens: LensCandidate, scene: string, staged: StagedScene, enabled: boolean) => {
+  const axis = lens.renderAxes?.intensity ?? null;
+  const { data, loading } = useAddLayerChannelsQuery({
+    variables: { lens: lens.id },
+    skip: !enabled || !axis,
+  });
+  const info = data?.lens.__typename === "ArrayLens" ? data.lens : null;
+  const others = (info?.scenes ?? []).filter((other) => other.id !== scene);
+  const fallback =
+    info?.defaultScene && info.defaultScene.id !== scene ? info.defaultScene.id : (others[0]?.id ?? null);
+  const [choice, setChoice] = useState<string | null | undefined>(undefined);
+  const chosen = choice === undefined ? fallback : choice;
+  const own = chosen && chosen === info?.defaultScene?.id ? info.defaultScene : null;
+  const { data: templateData } = useAddLayerTemplateSceneQuery({
+    variables: { id: chosen ?? "" },
+    skip: !chosen || !!own,
+  });
+  const templateScene = own ?? templateData?.scene ?? null;
+  const template = useMemo(
+    () => (templateScene ? stagedFromLayers(templateScene.layers) : null),
+    [templateScene],
+  );
+
+  const rows = useMemo(
+    () =>
+      info && axis
+        ? channelRows({
+            lens,
+            axis,
+            nodeKey: datasetKey(lens.dataset.id),
+            staged,
+            anchors: info.activeAnchors,
+            colors: info.displayColors,
+            template,
+          })
+        : [],
+    [info, axis, lens, staged, template],
+  );
+  const [ticked, setTicked] = useState<Set<number> | null>(null);
+  const picked = useMemo(() => ticked ?? new Set(initialPick(rows)), [ticked, rows]);
+
+  return {
+    rows,
+    picked,
+    loading: enabled && loading,
+    others: [
+      ...(info?.defaultScene && info.defaultScene.id !== scene && !others.some((o) => o.id === info.defaultScene!.id)
+        ? [info.defaultScene]
+        : []),
+      ...others,
+    ],
+    chosen,
+    templateName: templateScene?.name ?? null,
+    choose: (id: string | null) => {
+      setChoice(id);
+      setTicked(null);
+    },
+    toggle: (index: number, on: boolean) => {
+      const next = new Set(picked);
+      if (on) next.add(index);
+      else next.delete(index);
+      setTicked(next);
+    },
+  };
+};
+
+/** One row per channel: tick the ones to draw, one layer each. */
+const ChannelChecklist = (props: { pick: ReturnType<typeof useChannelPick> }) => {
+  const { pick } = props;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Channels: one layer each</span>
+        {pick.others.length > 0 && (
+          <Select
+            value={pick.chosen ?? FRESH_LOOK}
+            onValueChange={(value) => pick.choose(value === FRESH_LOOK ? null : value)}
+          >
+            <SelectTrigger className="h-7 w-56 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FRESH_LOOK}>Fresh look</SelectItem>
+              {pick.others.map((other) => (
+                <SelectItem key={other.id} value={other.id}>
+                  As in {other.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      {pick.loading && !pick.rows.length && (
+        <div className="text-xs text-muted-foreground">Loading channels…</div>
+      )}
+      {pick.rows.map((row) => (
+        <label
+          key={row.index}
+          className={`flex items-center gap-2 rounded px-1.5 py-1 text-sm ${row.inScene ? "text-muted-foreground" : "cursor-pointer hover:bg-accent"}`}
+        >
+          <Checkbox
+            checked={row.inScene || pick.picked.has(row.index)}
+            disabled={row.inScene}
+            onCheckedChange={(on) => pick.toggle(row.index, on === true)}
+          />
+          <span
+            className="size-2.5 shrink-0 rounded-full ring-1 ring-border"
+            style={{ background: row.color ?? "transparent" }}
+          />
+          <span className="min-w-0 flex-1 truncate">{row.label}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {row.inScene ? "in scene" : row.template && pick.templateName ? `as in ${pick.templateName}` : ""}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+};
+
 const LensLayerForm = (props: {
   scene: string;
   source: Extract<Source, { kind: "lens" }>;
@@ -546,6 +684,8 @@ const LensLayerForm = (props: {
   lens: LensCandidate;
   suggestion: LensSuggestion;
   lineageLoading: boolean;
+  /** What the scene already draws: which channels are taken. */
+  staged: StagedScene;
   onBack: () => void;
 }) => {
   const { option } = props.source;
@@ -584,6 +724,34 @@ const LensLayerForm = (props: {
   const submitVector = useGraphQLDialog(createVector, DIALOG_OPTIONS);
   const submitPhasor = useGraphQLDialog(createPhasor, DIALOG_OPTIONS);
 
+  // A multichannel lens drawn one channel at a time: a checklist, one layer per tick.
+  const channelAxis = lens.renderAxes?.intensity ?? null;
+  const multichannel =
+    (kind === "INTENSITY" || kind === "VOLUME") && !!channelAxis && extentOf(lens, channelAxis) > 1;
+  const pick = useChannelPick(lens, props.scene, props.staged, multichannel);
+  const { submit: submitChannels } = useDialogSubmit(
+    async (rows: readonly ChannelRow[], mode: ProjectionMode) => {
+      for (const row of rows) {
+        const look = lookOf(row, pick.rows.indexOf(row));
+        const input = {
+          scene: props.scene,
+          lens: await channelLensOf(registry, lens, row.index),
+          colormap: (look.colormap ?? undefined) as ColorMap | undefined,
+          blending: (look.blending ?? undefined) as Blending | undefined,
+          climMin: look.climMin ?? undefined,
+          climMax: look.climMax ?? undefined,
+          gamma: look.gamma ?? undefined,
+        };
+        if (kind === "VOLUME") {
+          await createVolume({ variables: { input: { ...input, mode } }, ...intoScene(props.scene) });
+        } else {
+          await createIntensity({ variables: { input }, ...intoScene(props.scene) });
+        }
+      }
+    },
+    DIALOG_OPTIONS,
+  );
+
   const { defaults } = suggestion;
   const form = useForm({
     defaultValues: {
@@ -605,6 +773,11 @@ const LensLayerForm = (props: {
     phasorData?.lens.__typename === "ArrayLens" ? phasorData.lens.phasor : undefined;
 
   const onSubmit = form.handleSubmit(async (data) => {
+    if (multichannel) {
+      const rows = pick.rows.filter((row) => !row.inScene && pick.picked.has(row.index));
+      if (rows.length) await submitChannels(rows, data.mode as ProjectionMode);
+      return;
+    }
     let lenses: LensLayerLenses;
     try {
       lenses = await resolveLensLayerLenses(registry, kind, lens, defaults);
@@ -658,7 +831,9 @@ const LensLayerForm = (props: {
           loading={props.lineageLoading && !suggestion.resolved}
         />
 
-        {showsStyling && styling && (
+        {multichannel && <ChannelChecklist pick={pick} />}
+
+        {showsStyling && styling && !multichannel && (
           <div className="text-xs text-muted-foreground">
             Channel {styling.intensityIndex} through {styling.colormap.toLowerCase()},{" "}
             {styling.blending.toLowerCase()} blending
@@ -714,7 +889,9 @@ const LensLayerForm = (props: {
           <Button type="button" variant="outline" onClick={props.onBack}>
             Back
           </Button>
-          <Button type="submit">Add layer</Button>
+          <Button type="submit" disabled={multichannel && !pick.rows.some((row) => !row.inScene && pick.picked.has(row.index))}>
+            {multichannel ? `Add ${pick.rows.filter((row) => !row.inScene && pick.picked.has(row.index)).length} layers` : "Add layer"}
+          </Button>
         </DialogFooter>
       </DialogForm>
     </Form>
@@ -1307,13 +1484,29 @@ const AddLayerFormInner = (props: AddLayerProps) => {
     variables: { world: world?.id ?? "", maxDepth: 6 },
     skip: !world,
   });
-  const graph = useMemo(
-    () => (componentData ? graphFromComponent(componentData.coordinateGraph) : undefined),
-    [componentData],
-  );
   const placeable = useMemo(
     () => new Set(world?.placedSystems.map((space) => space.id) ?? []),
     [world],
+  );
+  // The parents of what the world holds: the component stops at the world, so
+  // their spaces are asked for on their own, the placeable ones only.
+  const parentIds = useMemo(
+    () =>
+      componentData
+        ? parentSpaceIds(graphFromComponent(componentData.coordinateGraph)).filter((id) => placeable.has(id))
+        : [],
+    [componentData, placeable],
+  );
+  const { data: parentData } = useAddLayerParentSpacesQuery({
+    variables: { ids: parentIds },
+    skip: parentIds.length === 0,
+  });
+  const graph = useMemo(
+    () =>
+      componentData
+        ? graphFromComponent(componentData.coordinateGraph, parentData?.coordinateSystems ?? [])
+        : undefined,
+    [componentData, parentData],
   );
 
   // Which of those lenses the server would draw, and which of them are labels.
@@ -1391,9 +1584,13 @@ const AddLayerFormInner = (props: AddLayerProps) => {
     [picked, capabilities],
   );
   const rootSpace = lens?.dataset.intrinsicSystem?.id ?? lens?.lensSpace?.id;
+  // Only when the world's graph loses the lens' parent chain: the walk runs
+  // both ways from the lens, and under a source with many products it is
+  // seconds of server time that would change nothing.
+  const needsLineage = source?.kind === "lens" && !source.option.suggestion.resolved;
   const { data: lineageData, loading: lineageLoading } = useAddLayerLineageQuery({
     variables: { coordinateSystem: rootSpace ?? "", maxDepth: 4 },
-    skip: !rootSpace,
+    skip: !rootSpace || !needsLineage,
   });
   const merged = useMemo(() => {
     if (!graph) return undefined;
@@ -1507,6 +1704,7 @@ const AddLayerFormInner = (props: AddLayerProps) => {
           lens={lens ?? source.option.lens}
           suggestion={lensSuggestion ?? source.option.suggestion}
           lineageLoading={lineageLoading}
+          staged={staged}
           onBack={() => setSource(null)}
         />
       ) : source.kind === "table" ? (
