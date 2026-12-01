@@ -11,6 +11,7 @@ import { unremapViewPoint } from '../../platform/model/displayRemap'
 import {
   buildAffineMatrix,
   getLayerZSize,
+  getLayerZStart,
   voxelToPhysicalZ,
   physicalToVoxelZ
 } from '../../platform/coords/worldTransform'
@@ -60,8 +61,9 @@ export const ZSliderPanel = ({
       if (zSize === null || zSize <= 1) continue
       hasZ = true
       const affine = buildAffineMatrix(layer)
-      const z0 = voxelToPhysicalZ(affine, 0)
-      const zEnd = voxelToPhysicalZ(affine, zSize - 1)
+      const first = getLayerZStart(layer)
+      const z0 = voxelToPhysicalZ(affine, first)
+      const zEnd = voxelToPhysicalZ(affine, first + zSize - 1)
       minZ = Math.min(minZ, Math.min(z0, zEnd))
       maxZ = Math.max(maxZ, Math.max(z0, zEnd))
     }
@@ -85,9 +87,11 @@ export const ZSliderPanel = ({
       .filter((l) => getLayerZSize(l) !== null && (getLayerZSize(l) ?? 0) > 1)
       .map((l) => {
         const affine = buildAffineMatrix(l)
-        const maxVoxel = (getLayerZSize(l) ?? 1) - 1
-        const voxelZ = physicalToVoxelZ(affine, currentZ, maxVoxel)
-        return { id: l.id, voxelZ, maxVoxel }
+        const count = getLayerZSize(l) ?? 1
+        const first = getLayerZStart(l)
+        // Counted from the lens' first slice, so the label reads "slice k of this layer".
+        const voxelZ = Math.max(0, physicalToVoxelZ(affine, currentZ, first + count - 1) - first)
+        return { id: l.id, voxelZ, maxVoxel: count - 1 }
       })
   }, [layers, zRange, currentZ])
 

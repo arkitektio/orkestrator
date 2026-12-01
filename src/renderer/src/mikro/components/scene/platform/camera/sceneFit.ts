@@ -3,6 +3,7 @@ import { resolveAxisIndices } from "../model/dims";
 import type { LayerState } from "../model/layerModel";
 import { isPlaceable } from "../model/placeable";
 import { buildAffineMatrix } from "../coords/worldTransform";
+import { layerVoxelBox } from "../coords/layerVoxelBox";
 
 /**
  * Metadata-only scene fitting: compute the union world-space bounding box of a
@@ -15,7 +16,7 @@ import { buildAffineMatrix } from "../coords/worldTransform";
 
 /**
  * Union world-space box of the layers, from metadata alone. Each layer's box
- * is the 8 corners of its base-voxel extent `[0..xMax]×[0..yMax]×[0..zMax]`
+ * is the 8 corners of the base voxels its lens keeps (`layerVoxelBox`)
  * pushed through the plain layer affine — corner-anchored, exactly the frame
  * the meshes render in (COORDINATE_SYSTEMS.md "Coordinate conventions").
  * Corners are transformed individually because the affine may rotate or
@@ -30,18 +31,17 @@ export function computeSceneWorldBox(layers: readonly LayerState[]): THREE.Box3 
     // No server placement → not drawn, and its (prefix-only) affine is not a
     // world position; framing it would fit the camera to nothing.
     if (!isPlaceable(layer)) continue;
-    const { xPos, yPos, zPos } = resolveAxisIndices(layer.lens.axisNames, layer);
+    const { xPos, yPos } = resolveAxisIndices(layer.lens.axisNames, layer);
     // x/y are required; z is optional (2D layers have no z dim → flat box).
     if (xPos === -1 || yPos === -1) continue;
-    const xMax = layer.lens.shape[xPos] ?? 0;
-    const yMax = layer.lens.shape[yPos] ?? 0;
-    const zMax = zPos !== -1 ? layer.lens.shape[zPos] ?? 0 : 0;
-    if (xMax <= 0 || yMax <= 0) continue;
+    // What the lens keeps of its dataset's grid, the frame the affine places.
+    const { min, max } = layerVoxelBox(layer);
+    if (max[0] <= min[0] || max[1] <= min[1]) continue;
 
     const voxelToWorld = buildAffineMatrix(layer);
-    for (const cx of [0, xMax]) {
-      for (const cy of [0, yMax]) {
-        for (const cz of [0, zMax]) {
+    for (const cx of [min[0], max[0]]) {
+      for (const cy of [min[1], max[1]]) {
+        for (const cz of [min[2], max[2]]) {
           corner.set(cx, cy, cz).applyMatrix4(voxelToWorld);
           box.expandByPoint(corner);
         }

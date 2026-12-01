@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { LATTICE_CENTRE } from "@/core/data/scene/coords/transformGraph";
 import type { LayerState } from "../model/layerModel";
+import { layerVoxelBox } from "./layerVoxelBox";
 
 /**
  * Convert a raw affine matrix (number[][]) to a THREE.Matrix4.
@@ -86,6 +87,14 @@ export function getLayerZSize(layer: LayerState): number | null {
   return layer.lens.shape[idx] ?? null;
 }
 
+/**
+ * The first z slice a layer draws, in its frame (the dataset's level-0 grid):
+ * where its lens' z slice starts, 0 for a whole stack.
+ */
+export function getLayerZStart(layer: LayerState): number {
+  return layerVoxelBox(layer).min[2];
+}
+
 /** Lattice z of slice `k`'s centre: the middle of its cell `[k, k + 1)`. */
 export const sliceToLatticeZ = (slice: number): number => slice + LATTICE_CENTRE;
 
@@ -120,8 +129,9 @@ export function isLayerOutOfPlane(
   const zSize = getLayerZSize(layer);
   if (zSize == null || zSize <= 1) return false;
   const affine = buildAffineMatrix(layer);
-  const z0 = voxelToPhysicalZ(affine, 0);
-  const zEnd = voxelToPhysicalZ(affine, zSize - 1);
+  const first = getLayerZStart(layer);
+  const z0 = voxelToPhysicalZ(affine, first);
+  const zEnd = voxelToPhysicalZ(affine, first + zSize - 1);
   const min = Math.min(z0, zEnd);
   const max = Math.max(z0, zEnd);
   const tol = Math.abs(zEnd - z0) / Math.max(1, zSize - 1) / 2;
@@ -156,8 +166,9 @@ export function sceneZExtent(layers: readonly LayerState[]): SceneZExtent | null
     const zSize = getLayerZSize(layer);
     if (zSize === null || zSize <= 1) continue;
     const affine = buildAffineMatrix(layer);
-    const z0 = voxelToPhysicalZ(affine, 0);
-    const zEnd = voxelToPhysicalZ(affine, zSize - 1);
+    const first = getLayerZStart(layer);
+    const z0 = voxelToPhysicalZ(affine, first);
+    const zEnd = voxelToPhysicalZ(affine, first + zSize - 1);
     min = Math.min(min, z0, zEnd);
     max = Math.max(max, z0, zEnd);
     maxVoxelSpan = Math.max(maxVoxelSpan, zSize - 1);

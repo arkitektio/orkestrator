@@ -35,7 +35,7 @@ import {
   type NodeCamera,
 } from "../octree/nodePlanning";
 import { buildAffineMatrix, voxelWorldSizeOf } from "../../../platform/coords/worldTransform";
-import { cropBoxToVoxelAabb } from "../../../platform/coords/cropBox";
+import { layerClipBox, lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import type { ModeState } from "../../../platform/stores/modeStore";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
@@ -445,13 +445,14 @@ export function startNodePlanTracking({
       // The crop box is scene-wide and the affine is part of the class
       // signature, so one voxel box serves every member of the class.
       const cropBox = viewerState.cropBox;
-      const clipBox = cropBox
-        ? (cropBoxToVoxelAabb(
-            cropBox,
-            scratchCropInverse.copy(buildAffineMatrix(layer)).invert(),
-            geometry.levels[0].spatialShape,
-          ) ?? ("outside" as const))
-        : null;
+      // The lens' own spatial slices clip it too: a pool key carries them, so
+      // every member of the class has the same ones.
+      const clipBox = layerClipBox(
+        cropBox,
+        scratchCropInverse.copy(buildAffineMatrix(layer)).invert(),
+        geometry.levels[0].spatialShape,
+        lensSpatialClip(layer),
+      );
       const next = planLayerNodes({
         layer,
         geometry,

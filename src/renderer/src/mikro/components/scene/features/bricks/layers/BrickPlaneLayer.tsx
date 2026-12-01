@@ -30,6 +30,7 @@ import {
   usePlaneTraversalUniforms,
 } from "./useBrickMaterialBundle";
 import { useCropClipUniforms } from "./useCropClipUniforms";
+import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import { useBrickStore } from "../store/brickSlice";
 
 /**
@@ -338,7 +339,12 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
     isDebug,
   ]);
 
-  useCropClipUniforms(bundle?.nodes, layer?.affineMatrix, pool?.geometry.levels[0].spatialShape);
+  useCropClipUniforms(
+    bundle?.nodes,
+    layer?.affineMatrix,
+    pool?.geometry.levels[0].spatialShape,
+    layer ? lensSpatialClip(layer) : null,
+  );
 
   // The traversal contract, shared with the other plane material.
   usePlaneTraversalUniforms(bundle?.nodes, {

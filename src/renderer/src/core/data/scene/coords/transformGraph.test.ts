@@ -332,7 +332,7 @@ describe("composeLayerAffine", () => {
     },
   });
 
-  it("prepends the lens crop before an intrinsic-rooted placement", () => {
+  it("places the dataset grid as is when the path starts at the intrinsic system", () => {
     const layer = makeLayer({
       // Cropped lens: z slices start at 4 → translation on the z axis.
       lensToParent: { __typename: "TranslationTransformation", translation: [0, 0, 4, 0, 0] },
@@ -351,13 +351,14 @@ describe("composeLayerAffine", () => {
       },
     });
     const m = composeLayerAffine(SCENE, layer)!;
-    // lens voxel (0,0,0) → intrinsic z 4 → physical z 2.0 µm → world z 12.
-    expect(m[2][3]).toBeCloseTo(12.0);
+    // The frame is the dataset's grid: the crop clips it, it does not move it.
+    // Level-0 voxel (0,0,0) → physical z 0 µm → world z 10.
+    expect(m[2][3]).toBeCloseTo(10.0);
     expect(m[0][3]).toBeCloseTo(30);
     expect(m[0][0]).toBeCloseTo(0.325);
   });
 
-  it("skips the local prefix when the path already starts at the lens", () => {
+  it("undoes the crop when the path starts at the lens", () => {
     // The lens CS is not in the scene's axes index, so its edge arrays
     // resolve against the layer's dim order (t, c, z, y, x).
     const lensRootedPath = [
@@ -386,8 +387,44 @@ describe("composeLayerAffine", () => {
       },
     });
     const m = composeLayerAffine(SCENE, layer)!;
-    // The crop must NOT be double-applied: only the placement's z shift remains.
-    expect(m[2][3]).toBeCloseTo(7);
+    // Level-0 z 4 is lens z 0, which the path puts at 7: level-0 z 0 lands at 3.
+    expect(m[2][3]).toBeCloseTo(3);
+  });
+
+  it("puts a crop's data where the dataset puts it (the AIS run scene)", () => {
+    // A crop at z 1, y 442, x 315 of a 0.494 / 0.2405 µm stack: the server's
+    // placement of the crop's own voxel 0 is the dataset's voxel (315, 442, 1).
+    const layer = makeLayer({
+      lensToParent: { __typename: "TranslationTransformation", translation: [0, 0, 1, 442, 315] },
+      pathToWorld: [
+        {
+          transformation: {
+            __typename: "TranslationTransformation",
+            input: { id: "cs:lens" },
+            output: { id: "cs:world" },
+            translation: [0, 0, 1, 442, 315],
+          },
+          inverted: false,
+        },
+      ],
+      asAffine: {
+        matrix: [
+          [0, 0, 0.494, 0, 0, 24111.884],
+          [0, 0, 0, 0.2405, 0, 106.301],
+          [0, 0, 0, 0, 0.2405, 75.7575],
+        ],
+        inputAxes: DIMS,
+        outputAxes: ["z", "y", "x"],
+        total: true,
+      },
+    });
+    const m = composeLayerAffine(SCENE, layer)!;
+    const at = ([x, y, z]: number[]) => [0, 1, 2].map((row) => m[row][0] * x + m[row][1] * y + m[row][2] * z + m[row][3]);
+    expect(at([315, 442, 1])).toEqual([
+      expect.closeTo(75.7575, 4),
+      expect.closeTo(106.301, 4),
+      expect.closeTo(24111.884, 3),
+    ]);
   });
 
   describe("composeLatticeAffine (the renderer's corner-anchored lattice)", () => {
@@ -471,10 +508,8 @@ describe("composeLayerAffine", () => {
       pathToWorld: [CALIBRATION_STEP, REGISTRATION_STEP],
       asAffine: null,
     });
-    const m = composeLayerAffine(SCENE, layer)!;
-    expect(m[2][3]).toBeCloseTo(4); // crop only
-    expect(m[0][0]).toBe(1); // no calibration applied
-    expect(m[0][3]).toBe(0); // no registration applied
+    // An intrinsic-rooted path has no prefix on a pixel pyramid: identity, i.e. null.
+    expect(composeLayerAffine(SCENE, layer)).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("not drawn"));
     warn.mockRestore();
   });

@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { resolveAxisIndices } from "../model/dims";
 import { affineToMatrix4 } from "../coords/worldTransform";
 import {
   frustumBoxIntersectionAabb,
   type FrustumClipCoordinateSystem,
 } from "./frustumClip";
 import type { LayerState } from "../model/layerModel";
-import { cropBoxToVoxelAabb, type CropBox } from "../coords/cropBox";
+import type { CropBox } from "../coords/cropBox";
+import { layerClipBox, layerGridShape, lensSpatialClip } from "../coords/layerVoxelBox";
 
 /**
  * Pure per-layer visibility computation: frustum-test every trackable and,
@@ -143,10 +143,9 @@ function computeLayerViewRange(
 ): LayerViewRange | null {
   const affine = cachedAffineMatrix(layer.affineMatrix);
 
-  const { xPos: xIdx, yPos: yIdx, zPos: zIdx } = resolveAxisIndices(layer.lens.axisNames, layer);
-  const xMax = xIdx >= 0 ? layer.lens.shape[xIdx] : 0;
-  const yMax = yIdx >= 0 ? layer.lens.shape[yIdx] : 0;
-  const zMax = layer.zAxis && zIdx >= 0 ? layer.lens.shape[zIdx] : 0;
+  // The layer's frame is its dataset's level-0 grid (`composeLayerAffine`);
+  // the lens' spatial slices clip it below, with the crop box.
+  const [xMax, yMax, zMax] = layerGridShape(layer);
 
   // Exact AABB of (frustum ∩ layer box), computed directly in voxel space —
   // the layer-local frame IS voxel space (corner-anchored, no flip,
@@ -157,13 +156,11 @@ function computeLayerViewRange(
   // degenerated to ~the whole dataset and inflated further under tilt —
   // see frustumClip.ts for the failure modes this fixes.
   //
-  // Under a crop box the layer box is first cut down to the layer's share of
-  // it (`cropBoxToVoxelAabb` — the SAME AABB the planner clamps to and the
-  // shader marches), so the range is what the camera sees of the crop.
-  const cropped = cropBox
-    ? cropBoxToVoxelAabb(cropBox, cachedInverseAffine(affine), [xMax, yMax, zMax])
-    : null;
-  if (cropBox && !cropped) return null;
+  // Under a crop box, or a lens that slices space, the layer box is first cut
+  // down to what is drawn (`layerClipBox` — the SAME box the planner clamps to
+  // and the shader marches), so the range is what the camera sees of it.
+  const cropped = layerClipBox(cropBox, cachedInverseAffine(affine), [xMax, yMax, zMax], lensSpatialClip(layer));
+  if (cropped === "outside") return null;
   voxelToClip.multiplyMatrices(projScreenMatrix, affine);
   const hit = frustumBoxIntersectionAabb(
     voxelToClip,

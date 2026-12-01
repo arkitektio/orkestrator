@@ -12,6 +12,7 @@ import { identityOf } from "../../../platform/model/objectIdentity";
 import { layerIndexOf, layerPlanSignature } from "../../../platform/model/layerPlanKey";
 import { intersectLocalVolumeBox, localCropClip } from "../probeMath";
 import { useCropClipUniforms } from "./useCropClipUniforms";
+import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import { useDepthCodeUniforms } from "./useDepthCodeUniforms";
 import { resolveProbeStrategy } from "../../../platform/probe/probeModes";
 import {
@@ -626,7 +627,12 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     invalidate();
   }, [bundle, pool, poolsVersion, invalidate, viewerStoreApi]);
 
-  useCropClipUniforms(bundle?.nodes, layer?.affineMatrix, pool?.geometry.levels[0].spatialShape);
+  useCropClipUniforms(
+    bundle?.nodes,
+    layer?.affineMatrix,
+    pool?.geometry.levels[0].spatialShape,
+    layer ? lensSpatialClip(layer) : null,
+  );
 
   useVolumeRayUniforms(bundle?.nodes, {
     // The FINEST level any member planned: residency is shared and the walk goes
@@ -700,6 +706,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
       state.cropBox,
       affineMatrix,
       pool.geometry.levels[0].spatialShape,
+      layer ? lensSpatialClip(layer) : null,
     );
     if (clip === "outside") return null;
     const bounds = intersectLocalVolumeBox(localOrigin, localDirection, clip);

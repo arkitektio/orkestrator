@@ -16,6 +16,7 @@ import { buildAffineMatrix, sliceToLatticeZ } from "../../platform/coords/worldT
 import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { slabBaseZOf, useBrickLayer, useBrickPlaneProbe } from "../bricks/layers/useBrickPlaneProbe";
 import { useCropClipUniforms } from "../bricks/layers/useCropClipUniforms";
+import { lensSpatialClip } from "../../platform/coords/layerVoxelBox";
 import {
   useBrickMaterialBundle,
   usePlaneTraversalUniforms,
@@ -84,7 +85,12 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
     updateLabelNodes(bundle.nodes, labelData);
   }, [bundle, labelSignature, planTargetLevel, slabBaseZ]);
 
-  useCropClipUniforms(bundle?.nodes, layer?.affineMatrix, pool?.geometry.levels[0].spatialShape);
+  useCropClipUniforms(
+    bundle?.nodes,
+    layer?.affineMatrix,
+    pool?.geometry.levels[0].spatialShape,
+    layer ? lensSpatialClip(layer) : null,
+  );
 
   // The traversal contract, shared with the other plane material.
   usePlaneTraversalUniforms(bundle?.nodes, {

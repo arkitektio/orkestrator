@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { cropBoxToVoxelAabb, type CropBox } from "../../platform/coords/cropBox";
+import type { CropBox, CropVoxelBox } from "../../platform/coords/cropBox";
+import { layerClipBox } from "../../platform/coords/layerVoxelBox";
 
 /**
  * The ray/volume intersection the probe paths share.
@@ -26,21 +27,18 @@ const scratchInverse = new THREE.Matrix4();
 /**
  * The layer's share of the crop box in the probe's unit-box frame — the CPU
  * twin of the raymarcher's `uClipMin`/`uClipMax` (P12): the same
- * `cropBoxToVoxelAabb`, re-expressed in `[-0.5, 0.5]`. `"outside"` when the
- * layer has nothing inside the box, null when there is no crop.
+ * `layerClipBox`, re-expressed in `[-0.5, 0.5]`. `"outside"` when the
+ * layer has nothing inside the box, null when nothing clips it.
  */
 export function localCropClip(
   cropBox: CropBox | null,
   voxelToWorld: THREE.Matrix4,
   baseShape: readonly [number, number, number],
+  /** The lens' spatial slices (`lensSpatialClip`), which the shader clips to as well. */
+  lens: CropVoxelBox | null = null,
 ): LocalClip | "outside" | null {
-  if (!cropBox) return null;
-  const voxel = cropBoxToVoxelAabb(
-    cropBox,
-    scratchInverse.copy(voxelToWorld).invert(),
-    baseShape,
-  );
-  if (!voxel) return "outside";
+  const voxel = layerClipBox(cropBox, scratchInverse.copy(voxelToWorld).invert(), baseShape, lens);
+  if (voxel === null || voxel === "outside") return voxel;
   const local = (value: number, axis: 0 | 1 | 2) =>
     baseShape[axis] > 0 ? value / baseShape[axis] - 0.5 : value - 0.5;
   return {

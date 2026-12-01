@@ -47,7 +47,7 @@ export type CoverageLayer = AnchorLayer & {
   /** Voxel→world (x, y, z rows). Null = identity. */
   affineMatrix: number[][] | null;
   lens: AnchorLayer["lens"] & {
-    /** The lens' own axes and extent — the grid `affineMatrix` places. */
+    /** The lens' own axes and extent: what it keeps of the dataset grid `affineMatrix` places. */
     axisNames: readonly string[];
     shape: readonly number[];
   };
@@ -84,7 +84,10 @@ function pinCoverageToPlane(
   // equal to any pin value, so the pin reads UNMET for this layer instead of
   // "met at the clamped end slice" (a plane a millimetre past a stack must
   // not keep its top slice's annotations visible forever).
-  const voxelZ = physicalToVoxelZStrict(affineToMatrix4(layer.affineMatrix), planeZ, extent - 1);
+  // The affine places the dataset's grid; a lens cut in z keeps `[first, first + extent)` of it.
+  const first = Math.max(0, layer.lens.slices?.find((slice) => slice.axis === axis)?.start ?? 0);
+  const onGrid = physicalToVoxelZStrict(affineToMatrix4(layer.affineMatrix), planeZ, first + extent - 1);
+  const voxelZ = onGrid !== null && onGrid >= first ? onGrid : null;
   return {
     ...coverage,
     whole,

@@ -605,12 +605,13 @@ const pathStartId = (steps: readonly PlacementStepLike[]): string | undefined =>
 };
 
 /**
- * Compose a layer's lens-voxel→world spatial affine.
+ * Compose a layer's level-0-voxel→world spatial affine.
  *
- * `pathToWorld` starts at the layer's SOURCE system — but the renderer's
- * voxel frame is the LENS grid, so any prefix the path does not cover
- * (lens → level-0 crop, level-0 → intrinsic) is prepended from the lens' and
- * level-0's own `toParent` edges, keyed off the path's actual start CS.
+ * `pathToWorld` starts at the layer's SOURCE system, but the renderer's voxel
+ * frame is the DATASET's level-0 grid (a lens' spatial slices only clip it).
+ * So a path starting at the lens gets the crop undone first (the inverse of
+ * `lens.toParent`), and one starting at the intrinsic system gets level-0's
+ * own `toParent`.
  *
  * The placement is the server's `asAffine`, the ONLY authority: this module
  * never composes `pathToWorld` into a matrix. A layer without `asAffine` is
@@ -668,17 +669,22 @@ export function composeLayerAffine(
   const lensCsId = layer.lens.coordinateSystem?.id;
   const level0CsId = level0?.coordinateSystem?.id;
 
-  // Local prefix: everything between the lens grid and the path's start.
+  // Local prefix: everything between the level-0 grid and the path's start.
+  // The frame is the DATASET's level-0 grid, never the lens': the bricks, the
+  // vectors, the probes and a layer run all address the whole store, and a
+  // lens' spatial slices only clip it (`layerVoxelBox`).
   let m = identity4();
   const pathStartsAtLens = startId !== undefined && startId === lensCsId;
   const pathStartsAtLevel0 = startId !== undefined && startId === level0CsId;
-  if (!pathStartsAtLens) {
-    // lens voxel → level-0 voxel (crop translation; identity when unsliced)
-    m = evalEdgeOrIdentity(layer.lens.toParent ?? null, "lens.toParent");
-    if (!pathStartsAtLevel0) {
-      // level-0 voxel → intrinsic pixels (relative pyramid factor; ≈identity)
-      m = mul4(evalEdgeOrIdentity(level0?.toParent ?? null, "dataArray.toParent"), m);
-    }
+  if (pathStartsAtLens) {
+    // level-0 voxel → lens voxel: the crop translation undone (identity when unsliced)
+    const toParent = evalEdgeOrIdentity(layer.lens.toParent ?? null, "lens.toParent");
+    const inverse = invert4(toParent);
+    if (inverse) m = inverse;
+    else warnOnce(`lens.toParent:${lensCsId ?? "?"}`, "lens.toParent is singular; placing the layer as unsliced");
+  } else if (!pathStartsAtLevel0) {
+    // level-0 voxel → intrinsic pixels (relative pyramid factor; ≈identity)
+    m = evalEdgeOrIdentity(level0?.toParent ?? null, "dataArray.toParent");
   }
 
   // The placement itself is the server's `asAffine` and NOTHING else — the

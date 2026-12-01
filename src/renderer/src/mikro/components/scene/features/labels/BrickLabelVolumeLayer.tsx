@@ -14,6 +14,7 @@ import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { useBrickLayer } from "../bricks/layers/useBrickPlaneProbe";
 import { intersectLocalVolumeBox, localCropClip } from "../bricks/probeMath";
 import { useCropClipUniforms } from "../bricks/layers/useCropClipUniforms";
+import { lensSpatialClip } from "../../platform/coords/layerVoxelBox";
 import { marchResidentBricks } from "../bricks/octree/brickSampling";
 import { useBrushSkeletonStoreApi } from "../annotations/enhancers/brushSkeletonStore";
 import { DESIGN_TOOL_GESTURES, useModeStore } from "../../platform/stores/modeStore";
@@ -150,7 +151,12 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bundle, labelSignature, invalidate]);
 
-  useCropClipUniforms(bundle?.nodes, layer?.affineMatrix, pool?.geometry.levels[0].spatialShape);
+  useCropClipUniforms(
+    bundle?.nodes,
+    layer?.affineMatrix,
+    pool?.geometry.levels[0].spatialShape,
+    layer ? lensSpatialClip(layer) : null,
+  );
   useVolumeRayUniforms(bundle?.nodes, {
     desiredLevel: planTargetLevel,
     worldMatrix: affineMatrix,
@@ -186,6 +192,7 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
       viewerStoreApi.getState().cropBox,
       affineMatrix,
       pool.geometry.levels[0].spatialShape,
+      layer ? lensSpatialClip(layer) : null,
     );
     if (clip === "outside") return null;
     const bounds = intersectLocalVolumeBox(localOrigin, localDirection, clip);
