@@ -1,3 +1,18 @@
+# [8.36.0](https://github.com/arkitektio/orkestrator/compare/v8.35.0...v8.36.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* **mikro:** a lens' crop clips its raster instead of moving it ([155d768](https://github.com/arkitektio/orkestrator/commit/155d7680aee65b565d974831bc2deb6e792bd1cd))
+
+
+### Features
+
+* Back and Forward show a page and a blok as they were left ([45adac2](https://github.com/arkitektio/orkestrator/commit/45adac2e42945b58d4db77c2df883adb0cda19c2))
+* **mikro:** filter data and lineage by the app it was made with ([e918509](https://github.com/arkitektio/orkestrator/commit/e9185090f0b1d2229626f1dbe0618fb1aff37bf6))
+* **mikro:** one Add layer dialog, with parents, derived data and channels ([3fb6b35](https://github.com/arkitektio/orkestrator/commit/3fb6b35e377334f8444a4a921d20f1772ae011fa))
+* **rekuest:** a search port's picker shows descriptions, groups and colour dots ([0243794](https://github.com/arkitektio/orkestrator/commit/02437945f655807653e1af691be1d88434543b90))
+
 # [8.35.0](https://github.com/arkitektio/orkestrator/compare/v8.34.0...v8.35.0) (2026-11-30)
 
 
