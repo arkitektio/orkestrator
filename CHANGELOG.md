@@ -1,3 +1,11 @@
+# [8.37.0](https://github.com/arkitektio/orkestrator/compare/v8.36.0...v8.37.0) (2026-12-01)
+
+
+### Features
+
+* **mikro:** explore the lineage by unfolding tiles, and open them in a tab or to the side ([6184c55](https://github.com/arkitektio/orkestrator/commit/6184c55f7f058199cd1ebede7026b1776f2f8135))
+* **mikro:** TableStat draws one statistic of a table column as a card ([960d5df](https://github.com/arkitektio/orkestrator/commit/960d5dff817a1cf388be52902fcd3f41dadf42c2))
+
 # [8.36.0](https://github.com/arkitektio/orkestrator/compare/v8.35.0...v8.36.0) (2026-12-01)
 
 
