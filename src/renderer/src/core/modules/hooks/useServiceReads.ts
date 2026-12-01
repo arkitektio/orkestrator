@@ -23,7 +23,11 @@ export const useServiceReads = (): BlokReadExecutor => {
           query: gql(document),
           variables,
           fetchPolicy: "no-cache",
-          context: { fetchOptions: { signal } },
+          // Its own request, never one shared with an identical query in flight: each run
+          // aborts its request when the runtime asks again (React mounts effects twice in
+          // development, variables settle), and a deduplicated run waiting on the aborted
+          // request would fail with it -- read as "Couldn't reach the server".
+          context: { fetchOptions: { signal }, queryDeduplication: false },
         });
         return (result.data ?? {}) as Record<string, unknown>;
       },

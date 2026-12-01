@@ -4,6 +4,7 @@ import {RekuestMaterializedBlok} from '@/core/linkers';
 import {MaterializedBlokFragment, useMaterializedBlokQuery} from '@/rekuest/api/graphql';
 import {BlokArgsForm} from './BlokArgsForm';
 import {missingBlokArgs, type BlokArgs} from './blokArgs';
+import {useEntryState} from '@/core/tabs/entryMemory';
 import MaterializedBlokRenderer from './MaterializedBlokRenderer';
 
 type MaterializedBlokByIdProps = Omit<
@@ -62,7 +63,11 @@ const OpenedMaterializedBlok = (
   },
 ) => {
   const {materializedBlok, args: given, onArgsChange, ...rendererProps} = props;
-  const [own, setOwn] = React.useState<BlokArgs>(given ?? {});
+  // Kept for the history entry: Back to this page opens the blok on what it was opened for.
+  const [own, setOwn] = useEntryState<BlokArgs>(
+    rendererProps.surfaceId ? JSON.stringify(['blok-args', materializedBlok.id, rendererProps.surfaceId]) : null,
+    given ?? {},
+  );
   const args = given ?? own;
   const setArgs = onArgsChange ?? setOwn;
   const ports = materializedBlok.blok.args;

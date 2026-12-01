@@ -2,6 +2,7 @@ import { useTabLayout } from "@/core/tabs/TabLayoutContext";
 import { useTabPane } from "@/core/tabs/TabPaneContext";
 import { PageActionBar } from "./PageActionBar";
 import { useTabTitle } from "@/core/tabs/useTabTitle";
+import { useEntryScroll } from "@/core/tabs/useEntryScroll";
 import { useCopyUniversalLink } from "@/core/tabs/sharing/use-copy-universal-link";
 import { useReport } from "@/core/debug/use-report";
 import { ChevronDownIcon, PanelRight } from "lucide-react";
@@ -9,6 +10,7 @@ import {
   cloneElement,
   isValidElement,
   useCallback,
+  useState,
   type ComponentProps,
   type ReactElement,
 } from "react";
@@ -106,6 +108,9 @@ export const PageLayout = ({
 }: PageLayoutProps) => {
   // The tab shows the page's own name ("HeLa s3"), not the path's leaf ("5").
   useTabTitle(title);
+  // Back and Forward come back to where the page was scrolled.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  useEntryScroll(scroller);
   // A split shows two pages at once; the right pane saves its panel sizes
   // under its own key so the two do not overwrite each other's.
   const pane = useTabPane();
@@ -252,7 +257,7 @@ export const PageLayout = ({
               <div className="absolute inset-0 flex flex-col px-3 pb-3">{children}</div>
             </div>
           ) : (
-            <div className="flex-grow @container flex flex-col overflow-y-auto p-3">
+            <div ref={setScroller} className="flex-grow @container flex flex-col overflow-y-auto p-3">
               {children}
             </div>
           )}

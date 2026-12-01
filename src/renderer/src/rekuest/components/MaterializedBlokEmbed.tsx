@@ -20,6 +20,7 @@ import { RekuestBlokPreview } from "./preview/RekuestBlokPreview";
 import { PortValue } from "./task/PortValue";
 import { idleTaskRecord, withTaskStatus, type BlokTaskRecord } from "@arkitektio/bsx/renderer/runtime/index";
 import { BlokServiceChips, BlokServicesGuard, blokServicesOf } from "./BlokServices";
+import { useEntryState } from "@/core/tabs/entryMemory";
 
 /** Where an ask through a blok stands, and its answer once there is one. */
 export type BlokAsk = {
@@ -113,8 +114,9 @@ export const MaterializedBlokEmbed = ({
 }) => {
   const { blok } = materialized;
   const given = materialized.args as BlokArgs | null | undefined;
-  // Kept here, not in the renderer: scrolled away and back, the blok opens on what it was showing.
-  const [args, setArgs] = React.useState<BlokArgs>(() =>
+  // Kept here, not in the renderer: scrolled away and back, the blok opens on
+  // what it was showing; and per history entry, so Back to the chat does too.
+  const [args, setArgs] = useEntryState<BlokArgs>(JSON.stringify(["blok-args", materialized.id, "embed"]), () =>
     given && Object.keys(given).length > 0 ? given : blokArgsFromStructures(blok.args, alongside ?? []),
   );
   const missing = missingBlokArgs(blok.args, args);

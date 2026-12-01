@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {ArrowDownLeft, ArrowUpRight, Database, Pause, Play, ScrollText, Trash2} from 'lucide-react';
+import {ArrowDownLeft, ArrowUpRight, Database, Pause, Play, RefreshCw, ScrollText, Trash2} from 'lucide-react';
 import type {BlokRuntimeStore} from '@arkitektio/bsx/renderer/runtime/index';
 import {Button} from '@/core/ui/button';
 import {CopyButton} from '@/core/ui/copy-button';
@@ -147,6 +147,46 @@ const StateSection = ({title, value, defaultOpen}: {title: string; value: unknow
   </details>
 );
 
+type QueryRecordLike = {status?: string; error?: string | null; refetching?: boolean};
+
+/** The blok's declared queries: each one's status and error, and a button that runs it again (`queries.<name>.refetch()`). */
+const QueriesSection = ({queries, refetch}: {queries: Record<string, QueryRecordLike>; refetch?: (name: string) => void}) => {
+  const names = Object.keys(queries).sort();
+  if (names.length === 0) return null;
+  return (
+    <div className="border-b border-border/50 py-1">
+      <p className="px-3 pt-1 pb-1 text-xs font-medium text-muted-foreground">Queries</p>
+      {names.map(name => {
+        const record = queries[name] ?? {};
+        return (
+          <div key={name} className="flex items-start gap-2 px-3 py-1">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 shrink-0 gap-1 px-2 text-xs"
+              disabled={!refetch}
+              onClick={() => refetch?.(name)}
+              title={`Run queries.${name} again`}
+            >
+              <RefreshCw className={cn('size-3', record.refetching && 'animate-spin')} />
+              Run
+            </Button>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-xs">{name}</span>
+                <span className={cn('font-mono text-[10px]', record.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
+                  {record.refetching ? 'refetching' : record.status}
+                </span>
+              </div>
+              {record.error && <span className="font-mono text-[11px] break-all text-destructive">{record.error}</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 const LiveState = ({runtime}: {runtime: BlokRuntimeStore | null}) => {
   const state = useThrottledRuntime(runtime);
   if (!state) return <p className="px-3 py-4 text-xs text-muted-foreground">No runtime is open.</p>;
@@ -155,6 +195,7 @@ const LiveState = ({runtime}: {runtime: BlokRuntimeStore | null}) => {
   return (
     <div className="flex flex-col">
       {state.travelAt && <p className="px-3 py-1.5 text-xs text-warning">Showing {state.travelAt}: commands are off.</p>}
+      <QueriesSection queries={(model.queries ?? {}) as Record<string, QueryRecordLike>} refetch={state.refetchQuery} />
       {Object.keys(model)
         .sort()
         .map(key => (

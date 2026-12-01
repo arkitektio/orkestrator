@@ -36,6 +36,7 @@ import {BlokTruncationNotice, useBlokDocument} from './blokDocument';
 import {BLOK_ARGS_ROOT, seededBlokArgs, type BlokArgs} from './blokArgs';
 import type {BlokPersistence} from '@arkitektio/bsx/renderer/persist';
 import {useBlokComponentStore, useBlokPersistence} from './useBlokPersistence';
+import {BlokEntryMemorySync, useBlokEntryMemory} from './useBlokEntryMemory';
 import {useBlokViewer} from './useBlokViewer';
 import {BlokRunHostProvider, useBlokRunHost, type BlokRunHost} from '@arkitektio/bsx/renderer/bloks/run/index';
 import {
@@ -528,9 +529,9 @@ const DependencySetResolver = (props: {
 export const MaterializedBlokRenderer = (props: MaterializedBlokRendererProps) => {
   const shown = shownContent(props.materializedBlok);
   const locals = React.useMemo(() => declaredLocals(shown), [shown]);
-  const persistence = useBlokPersistence(props.materializedBlok.id, locals);
+  const persistence = useBlokPersistence(props.materializedBlok.id, locals, props.args);
   const {roots} = useBlokDocument(shown.componentTree as unknown[] | null);
-  const componentStore = useBlokComponentStore(props.materializedBlok.id);
+  const componentStore = useBlokComponentStore(props.materializedBlok.id, props.args);
   const bindings = useBlokDependencyBindings(roots, componentStore);
   // The kept locals and bindings are read before the first render, so the blok opens as it was left.
   if (persistence === undefined || bindings === undefined) return null;
@@ -718,8 +719,11 @@ const MaterializedBlokView = (
   );
   const viewer = useBlokViewer();
   const readExecutor = useServiceReads();
-  const componentState = useBlokComponentStore(materializedBlok.id);
+  const componentState = useBlokComponentStore(materializedBlok.id, args);
   const shown = shownContent(materializedBlok);
+  // Back to this page shows the blok as it was left: its locals and what its components own.
+  const locals = React.useMemo(() => declaredLocals(shown), [shown]);
+  const entryMemory = useBlokEntryMemory(materializedBlok.id, rendererProps.surfaceId, locals);
   const unavailableDependencies = React.useMemo(
     () => unavailableDependenciesOf(materializedBlok),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -787,7 +791,8 @@ const MaterializedBlokView = (
         uiComponents={roots}
         initialState={initialState}
         statuses={statuses}
-        keptValues={persistence?.initial}
+        // Read when the renderer mounts: what this history entry had, over what the device keeps.
+        keptValues={entryMemory ? entryMemory.keptValues(persistence?.initial) : persistence?.initial}
         keptLocals={persistence?.locals}
         dispatchAction={dispatchAction}
         refuseAction={refuseAction}
@@ -804,6 +809,8 @@ const MaterializedBlokView = (
         {...({controlTask} as object)}
         pickDependencies={pick}
         componentState={componentState}
+        // bsx before it knew a host's view state takes no such prop: its components then keep nothing.
+        {...({viewState: entryMemory?.viewState ?? null} as object)}
       >
         {/* First, so it subscribes before the syncs below write their opening values. */}
         {debug && <BlokDebugSync recorder={debug} />}
@@ -818,6 +825,7 @@ const MaterializedBlokView = (
         {task && <TaskRecordSync task={task} />}
         {assign && <AssignRecordSync assign={assign} />}
         {persistence && <BlokPersistSync persistence={persistence} />}
+        {entryMemory && <BlokEntryMemorySync memory={entryMemory} />}
         {syncs}
       </BlokRenderer>
      </RekuestAssetHost>

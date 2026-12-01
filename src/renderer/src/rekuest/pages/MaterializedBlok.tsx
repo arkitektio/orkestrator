@@ -28,8 +28,8 @@ import { treeHolds } from "@/rekuest/run/ActionBlokRenderer";
 import { useBlokTravel } from "@/rekuest/travel/useBlokTravel";
 import { History, SlidersHorizontal } from "lucide-react";
 import { PinMaterializedBlokAction } from "../components/PinBlokActions";
-import { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useMemo } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { MaterializedBlokFragment, useMaterializedBlokQuery } from "../api/graphql";
 import { REKUEST_HELP } from "../help";
 import { useTabGlyph } from "@/core/tabs/useTabGlyph";
@@ -104,22 +104,25 @@ const BindingsSidebar = ({ materializedBlok }: { materializedBlok: MaterializedB
 
 /**
  * What the blok is opened for lives in the link (`?args=`): "Open in…" writes
- * it, a reload keeps it, and what the tree picks (a picker bound to
- * `args.<key>`) replaces it, so the history steps back through items.
+ * it, a reload keeps it, and Back and Forward find it again. What the tree
+ * picks (a picker bound to `args.<key>`) is a new entry, so the history steps
+ * back through items; the args form and Reinstantiate REPLACE the entry they
+ * are on (`replace`), so Back from a blok never lands on its form again, it
+ * leaves the blok.
  */
 const useBlokArgs = () => {
   const [search, setSearch] = useSearchParams();
   const args = useMemo(() => readBlokArgs(search), [search]);
   // Only `args`: whatever else the page keeps in its search string stays.
   const setArgs = useCallback(
-    (next: BlokArgs) =>
+    (next: BlokArgs, options?: { replace?: boolean; state?: unknown }) =>
       setSearch((previous) => {
         const merged = new URLSearchParams(previous);
         const value = new URLSearchParams(blokArgsSearch(next)).get(BLOK_ARGS_PARAM);
         if (value === null) merged.delete(BLOK_ARGS_PARAM);
         else merged.set(BLOK_ARGS_PARAM, value);
         return merged;
-      }),
+      }, options),
     [setSearch],
   );
   return [args, setArgs] as const;
@@ -138,18 +141,25 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
   // Its blok's own <logo>, in the tab strip.
   useTabGlyph(materializedBlok.blok.hasLogo ? { identifier: "@rekuest/materialized_blok", id: materializedBlok.id } : null);
   const ports = materializedBlok.blok.args;
-  // Asked for on the way in, and again on "Reinstantiate"; between those
-  // changing the item is the tree's to do.
-  const [asking, setAsking] = useState(() => missingBlokArgs(ports, args).length > 0);
-  // Back to what is open, once there is something complete to go back to.
-  const complete = missingBlokArgs(ports, args).length === 0;
-  const openFor = useCallback(
-    (next: BlokArgs) => {
-      setArgs(next);
-      setAsking(false);
-    },
-    [setArgs],
+  // Reinstantiating is the entry's own state, so Back and Forward show what
+  // each entry showed: the args the reset cleared ride along, for Cancel.
+  const location = useLocation();
+  const resetFrom = (location.state as { blokReset?: BlokArgs } | null)?.blokReset;
+  // Asked for on the way in (the link holds no args), and again after
+  // Reinstantiate; between those changing the item is the tree's to do.
+  const asking = resetFrom !== undefined || missingBlokArgs(ports, args).length > 0;
+  // Opening from the form takes the form's place in the history.
+  const openFor = useCallback((next: BlokArgs) => setArgs(next, { replace: true }), [setArgs]);
+  // Starts over: the args are gone from the link, and with the entry what the
+  // blok kept for it (its locals, its scroll).
+  const reinstantiate = useCallback(
+    () => setArgs({}, { replace: true, state: { blokReset: args } }),
+    [args, setArgs],
   );
+  const cancelReset =
+    resetFrom && missingBlokArgs(ports, resetFrom).length === 0
+      ? () => setArgs(resetFrom, { replace: true })
+      : undefined;
   const agentNames = useMemo(
     () =>
       new Map(
@@ -196,9 +206,9 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
             <PageAction
               size="sm"
               variant={asking ? "secondary" : "outline"}
-              onClick={() => setAsking(true)}
+              onClick={reinstantiate}
               disabled={asking}
-              title="Choose again what this blok is opened for"
+              title="Start over: choose again what this blok is opened for"
             >
               <SlidersHorizontal className="h-4 w-4" />
               Reinstantiate
@@ -247,7 +257,7 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
               ports={ports}
               args={args}
               onOpen={openFor}
-              onCancel={complete ? () => setAsking(false) : undefined}
+              onCancel={cancelReset}
             />
           ) : (
             <BlokTravelProvider source={travel.source}>
