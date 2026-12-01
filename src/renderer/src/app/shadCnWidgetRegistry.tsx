@@ -7,6 +7,7 @@ import { findOptionSource } from "@/core/modules/registries";
 import { PortKind } from "@/rekuest/api/graphql";
 import { MemoryStructureReturnWidget } from "@/rekuest/ports/MemoryStructureReturnWidget";
 import { MemoryStructureWidget } from "@/rekuest/ports/MemoryStructureWidget";
+import { SearchWidget } from "@/rekuest/ports/SearchWidget";
 import { StateChoiceWidget } from "@/rekuest/ports/StateChoiceWidget";
 
 // A port with no widget gets the picker when its module answers a search.
@@ -17,6 +18,8 @@ const registry = createWidgetRegistry({
 // What only this app draws: both read rekuest through this app's own client.
 registry.registerInputWidgetFallback(PortKind.MemoryStructure, MemoryStructureWidget);
 registry.registerInputWidget("StateChoiceAssignWidget", StateChoiceWidget);
+// bsx's picker, with the dots, descriptions and group headings its options carry.
+registry.registerInputWidget("SearchAssignWidget", SearchWidget);
 registry.registerReturnWidgetFallback(PortKind.MemoryStructure, MemoryStructureReturnWidget);
 
 export const THE_WIDGET_REGISTRY: WidgetRegistryType = asWidgetRegistry(registry);
