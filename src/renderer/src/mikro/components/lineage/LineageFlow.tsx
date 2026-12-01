@@ -33,6 +33,8 @@ import {
   mergeLineage,
   toFlow,
 } from "./lineageGraph";
+import { LineageFilterBar } from "./LineageFilterBar";
+import { applyLineageFilter, EMPTY_FILTER, LineageFilter, lineageFacets } from "./lineageFilter";
 import {
   edgeTypes,
   FlowNodeType,
@@ -121,7 +123,10 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
     [client],
   );
 
-  const flow = React.useMemo(() => toFlow(state), [state]);
+  const [filter, setFilter] = React.useState<LineageFilter>(EMPTY_FILTER);
+  const facets = React.useMemo(() => lineageFacets(state), [state]);
+  const visible = React.useMemo(() => applyLineageFilter(state, filter), [state, filter]);
+  const flow = React.useMemo(() => toFlow(visible.state), [visible.state]);
   const [positioned, setPositioned] = React.useState<Positioned | null>(null);
 
   React.useEffect(() => {
@@ -145,7 +150,7 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
                 type: "task",
                 position: at(node.id),
                 ...TASK_NODE_SIZE,
-                data: { taskId: node.taskId, inputs: node.inputs, outputs: node.outputs, selected: false },
+                data: { taskId: node.taskId, inputs: node.inputs, outputs: node.outputs, actionName: node.actionName, selected: false },
               },
         ),
         edges: flow.edges.map((edge) => ({
@@ -242,10 +247,9 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
   );
 
   const counts = React.useMemo(() => {
-    const data = Object.keys(state.nodes).length;
-    const tasks = flow.nodes.length - data;
-    return { data, tasks };
-  }, [state, flow]);
+    const data = Object.keys(visible.state.nodes).length;
+    return { data, tasks: flow.nodes.length - data };
+  }, [visible.state, flow]);
 
   return (
     // `text-muted-foreground` colours the edges, which stroke with currentColor.
@@ -273,12 +277,25 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
             </span>
           </Panel>
         )}
+        {facets.length > 0 && (
+          <Panel position="top-left" className="max-w-[calc(100%-24rem)]">
+            <LineageFilterBar facets={facets} filter={filter} onChange={setFilter} />
+          </Panel>
+        )}
         <Panel position="bottom-left">
           <div className="flex flex-col gap-0.5 rounded-md border bg-background/80 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur">
             <span>
               {counts.data} {counts.data === 1 ? "object" : "objects"} · {counts.tasks}{" "}
               {counts.tasks === 1 ? "task" : "tasks"}
             </span>
+            {(visible.hiddenEdges > 0 || visible.hiddenNodes > 0) && (
+              <span>
+                Filters hide {visible.hiddenEdges} {visible.hiddenEdges === 1 ? "step" : "steps"}
+                {visible.hiddenNodes > 0 &&
+                  ` and ${visible.hiddenNodes} ${visible.hiddenNodes === 1 ? "object" : "objects"}`}
+                .
+              </span>
+            )}
             {state.truncated && (
               <span>Not everything is shown. Use + on a node to load more from there.</span>
             )}
@@ -358,6 +375,26 @@ const SelectionPanel = ({
       </div>
 
       {identifier && <StructureDisplay identifier={identifier} id={node.id} variant="card" />}
+
+      {(node.app || node.creator) && (
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+          {node.app && (
+            <>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Made with</span>
+              <span className="truncate font-mono">
+                {node.app.identifier ?? node.app.clientId}
+                {node.app.version && <span className="text-muted-foreground"> {node.app.version}</span>}
+              </span>
+            </>
+          )}
+          {node.creator && (
+            <>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Made for</span>
+              <StructureDisplay identifier="@lok/user" id={node.creator} variant="inline" fallback={<span>{node.creator}</span>} />
+            </>
+          )}
+        </div>
+      )}
 
       {taskId && (
         <div className="flex flex-col gap-1">

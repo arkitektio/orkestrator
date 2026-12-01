@@ -21,13 +21,14 @@ import {
 import { useDebounce } from "@uidotdev/usehooks";
 import { ArrowUpDown, Shapes, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import {
+import { LineageNodeKind,
   Ordering,
   TableDatasetFilter,
   TableDatasetOrder,
   TableDatasetSpec,
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
+import { AppFilter } from "./AppFilter";
 import { TDATASET_SPECS } from "../../specs";
 import { PeopleFilter } from "../home/HomeFilters";
 
@@ -50,6 +51,8 @@ export type TableFilterState = {
   specs: TableDatasetSpec[];
   from: Date | null;
   to: Date | null;
+  /** The identifier of the app it was made with. */
+  app: string | null;
 };
 
 /**
@@ -57,11 +60,12 @@ export type TableFilterState = {
  * when it does not narrow, so an untouched row asks exactly what the
  * unfiltered page asked.
  */
-export const tableDatasetFilter = ({ search, user, specs, from, to }: TableFilterState): TableDatasetFilter => {
+export const tableDatasetFilter = ({ search, user, specs, from, to, app }: TableFilterState): TableDatasetFilter => {
   const text = search.trim();
   return {
     ...(text ? { search: text } : {}),
     ...(user ? { owner: user } : {}),
+    ...(app ? { createdWithApp: app } : {}),
     ...(specs.length ? { spec: specs } : {}),
     ...(from ? { createdAfter: from.toISOString() } : {}),
     ...(to ? { createdBefore: to.toISOString() } : {}),
@@ -76,6 +80,7 @@ export const useTableDatasetFilters = () => {
   const [search, setSearch] = useQueryState("search", parseAsString.withDefault(""));
   const debouncedSearch = useDebounce(search.trim(), 400);
   const [user, setUser] = useQueryState("user", parseAsString);
+  const [app, setApp] = useQueryState("app", parseAsString);
   const [from, setFrom] = useQueryState("from", parseAsIsoDateTime);
   const [to, setTo] = useQueryState("to", parseAsIsoDateTime);
   const [sort, setSort] = useQueryState("sort", parseAsStringLiteral(TABLE_SORTS).withDefault("newest"));
@@ -91,15 +96,15 @@ export const useTableDatasetFilters = () => {
   const fromKey = from?.getTime();
   const toKey = to?.getTime();
   const filters = useMemo(
-    () => tableDatasetFilter({ search: debouncedSearch, user, specs, from, to }),
+    () => tableDatasetFilter({ search: debouncedSearch, user, specs, from, to, app }),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, specs, fromKey, toKey],
+    [debouncedSearch, user, specs, fromKey, toKey, app],
   );
   const ordering = useMemo(() => [SORT_ORDER[sort]], [sort]);
 
   return {
-    state: { search, user, specs, from, to } satisfies TableFilterState,
+    state: { search, user, specs, from, to, app } satisfies TableFilterState,
     filters,
     ordering,
     sort,
@@ -108,6 +113,7 @@ export const useTableDatasetFilters = () => {
     active: Object.keys(filters).length > 0 || search.trim().length > 0,
     setSearch: (next: string) => setSearch(next || null),
     setUser,
+    setApp,
     setSort: (next: TableSort) => setSort(next === "newest" ? null : next),
     setSpecSlugs: (next: string[]) => setSpecSlugs(next.length ? next : null),
     setRange: (next: { from?: Date; to?: Date }) => {
@@ -117,6 +123,7 @@ export const useTableDatasetFilters = () => {
     clear: () => {
       setSearch(null);
       setUser(null);
+      setApp(null);
       setFrom(null);
       setTo(null);
       setSpecSlugs(null);
@@ -206,7 +213,7 @@ const SortFilter = ({ value, onChange }: { value: TableSort; onChange: (sort: Ta
  * line over the grid; a filter that narrows is tinted.
  */
 export const TableDatasetFilterRow = ({ filters }: { filters: TableDatasetFilters }) => {
-  const { state, active, sort, specSlugs, setSearch, setUser, setSort, setSpecSlugs, setRange, clear } = filters;
+  const { state, active, sort, specSlugs, setSearch, setUser, setApp, setSort, setSpecSlugs, setRange, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when Clear resets it.
   const [pickerKey, setPickerKey] = useState(0);
@@ -216,6 +223,7 @@ export const TableDatasetFilterRow = ({ filters }: { filters: TableDatasetFilter
     <div className="flex flex-wrap items-center gap-2">
       <FilterSearchField value={state.search} onChange={setSearch} placeholder="Search tables…" />
       <PeopleFilter value={state.user} onChange={setUser} members={members} />
+      <AppFilter value={state.app} onChange={setApp} kind={LineageNodeKind.TableDataset} />
       <TableSpecFilter value={specSlugs} onChange={setSpecSlugs} />
       <DateTimeRangePicker
         key={pickerKey}

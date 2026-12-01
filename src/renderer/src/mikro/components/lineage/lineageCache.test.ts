@@ -28,6 +28,8 @@ const node = (kind: LineageNodeKind, id: string, depth: number) => ({
   axes: [],
   dtype: null,
   levels: 0,
+  app: null,
+  creator: null,
 });
 
 const answer = (root: string, nodes: ReturnType<typeof node>[]): GetLineageQuery => ({

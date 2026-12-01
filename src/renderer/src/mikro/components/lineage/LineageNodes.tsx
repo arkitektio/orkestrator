@@ -91,7 +91,7 @@ export type DataNodeType = Node<
 >;
 
 export type TaskNodeType = Node<
-  { taskId: string; inputs: number; outputs: number; selected: boolean },
+  { taskId: string; inputs: number; outputs: number; actionName?: string; selected: boolean },
   "task"
 >;
 
@@ -316,8 +316,8 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
 
 /**
  * The task that made something: what ran, where it stands and on which agent,
- * shown by rekuest through the host's display slot. Without rekuest it is a
- * plain "Task".
+ * shown by rekuest through the host's display slot. Without rekuest it is the
+ * function its provenance token named, else a plain "Task".
  */
 export const TaskNode = memo(({ data }: NodeProps<TaskNodeType>) => (
   <div
@@ -335,7 +335,7 @@ export const TaskNode = memo(({ data }: NodeProps<TaskNodeType>) => (
         id={data.taskId}
         variant="inline"
         small
-        fallback={<span className="text-muted-foreground">Task</span>}
+        fallback={<span className="text-muted-foreground">{data.actionName ?? "Task"}</span>}
       />
     </div>
     <Handle type="source" position={Position.Right} className={HIDDEN_HANDLE} isConnectable={false} />

@@ -160,6 +160,8 @@ export type FlowTaskNode = {
   /** What it read and what it wrote, for the hover text. */
   inputs: number;
   outputs: number;
+  /** The function it ran, from its provenance token: the name shown when rekuest cannot show the task. */
+  actionName?: string;
 };
 
 export type FlowEdge = {
@@ -285,7 +287,8 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
       }
     }
 
-    taskNodes.push({ type: "task", id, taskId, inputs: inputs.size, outputs: outputs.size });
+    const actionName = group.find((edge) => edge.action?.name)?.action?.name ?? undefined;
+    taskNodes.push({ type: "task", id, taskId, inputs: inputs.size, outputs: outputs.size, actionName });
   }
 
   return { nodes: [...dataNodes, ...taskNodes], edges: flowEdges };

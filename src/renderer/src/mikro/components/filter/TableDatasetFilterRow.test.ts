@@ -4,12 +4,16 @@ import { describe, expect, it } from "vitest";
 import { TableDatasetSpec } from "../../api/graphql";
 import { tableDatasetFilter } from "./TableDatasetFilterRow";
 
-const empty = { search: "", user: null, specs: [], from: null, to: null };
+const empty = { search: "", user: null, specs: [], from: null, to: null, app: null };
 
 describe("tableDatasetFilter", () => {
   it("asks for nothing while the row does not narrow", () => {
     expect(tableDatasetFilter(empty)).toEqual({});
     expect(tableDatasetFilter({ ...empty, search: "   " })).toEqual({});
+  });
+
+  it("sends the app it was made with as createdWithApp", () => {
+    expect(tableDatasetFilter({ ...empty, app: "openuc" })).toEqual({ createdWithApp: "openuc" });
   });
 
   it("sends only what narrows", () => {

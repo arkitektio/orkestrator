@@ -38,6 +38,7 @@ const edge = (source: string, target: string, taskId: string | null, more: Parti
   transformationKind: TransformKind.Identity,
   primary: true,
   sourceLens: null,
+  action: null,
   ...more,
 });
 

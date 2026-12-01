@@ -17,6 +17,12 @@ describe("homeRootFilter", () => {
     expect(homeRootFilter({ search: "", user: null, collaboration: null, axis: "acquired", from: null, to: null, specs: [] })).toEqual({});
   });
 
+  it("sends the app it was made with, by identifier", () => {
+    expect(
+      homeRootFilter({ search: "", user: null, collaboration: null, axis: "acquired", from: null, to: null, specs: [], app: "openuc" }),
+    ).toEqual({ app: "openuc" });
+  });
+
   it("sends the creator and collaboration as given", () => {
     expect(homeRootFilter({ search: "", user: "42", collaboration: "7", axis: "acquired", from: null, to: null, specs: [] })).toEqual({
       owner: "42",

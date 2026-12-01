@@ -34,6 +34,7 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { Check, Shapes, Users, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ArrayDatasetSpec, RootFilter, useHomeFilterOptionsQuery } from "../../api/graphql";
+import { AppFilter } from "../filter/AppFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 
 const SPEC_SLUGS = ADATASET_SPECS.map((entry) => entry.slug) as [string, ...string[]];
@@ -53,6 +54,8 @@ export type HomeFilterState = {
   to: Date | null;
   /** Every one of these, as `ArrayDatasetFilter.spec` reads them. */
   specs: ArrayDatasetSpec[];
+  /** The identifier of the app it was made with. */
+  app: string | null;
 };
 
 /**
@@ -61,7 +64,7 @@ export type HomeFilterState = {
  * unfiltered page asked. The range goes to the acquisition or the creation
  * fields, never both.
  */
-export const homeRootFilter = ({ search, user, collaboration, axis, from, to, specs }: HomeFilterState): RootFilter => {
+export const homeRootFilter = ({ search, user, collaboration, axis, from, to, specs, app }: HomeFilterState): RootFilter => {
   const text = search.trim();
   const after = from?.toISOString();
   const before = to?.toISOString();
@@ -69,6 +72,7 @@ export const homeRootFilter = ({ search, user, collaboration, axis, from, to, sp
     ...(text ? { search: text } : {}),
     ...(user ? { owner: user } : {}),
     ...(collaboration ? { collaboration } : {}),
+    ...(app ? { app } : {}),
     ...(specs.length ? { spec: specs } : {}),
     ...(axis === "acquired"
       ? { ...(after ? { acquiredAfter: after } : {}), ...(before ? { acquiredBefore: before } : {}) }
@@ -86,6 +90,7 @@ export const useHomeFilters = () => {
   const debouncedSearch = useDebounce(search.trim(), 400);
   const [user, setUser] = useQueryState("user", parseAsString);
   const [collaboration, setCollaboration] = useQueryState("collab", parseAsString);
+  const [app, setApp] = useQueryState("app", parseAsString);
   const [axis, setAxis] = useQueryState("axis", parseAsStringLiteral(TIME_AXES).withDefault("acquired"));
   const [from, setFrom] = useQueryState("from", parseAsIsoDateTime);
   const [to, setTo] = useQueryState("to", parseAsIsoDateTime);
@@ -102,14 +107,14 @@ export const useHomeFilters = () => {
     [specKey],
   );
 
-  const state: HomeFilterState = { search, user, collaboration, axis, from, to, specs };
+  const state: HomeFilterState = { search, user, collaboration, axis, from, to, specs, app };
   const fromKey = from?.getTime();
   const toKey = to?.getTime();
   const filters = useMemo(
-    () => homeRootFilter({ search: debouncedSearch, user, collaboration, axis, from, to, specs }),
+    () => homeRootFilter({ search: debouncedSearch, user, collaboration, axis, from, to, specs, app }),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs],
+    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app],
   );
 
   return {
@@ -120,6 +125,7 @@ export const useHomeFilters = () => {
     setSearch: (next: string) => setSearch(next || null),
     setUser,
     setCollaboration,
+    setApp,
     specSlugs,
     setSpecSlugs: (next: string[]) => setSpecSlugs(next.length ? next : null),
     setAxis: (next: TimeAxis) => setAxis(next === "acquired" ? null : next),
@@ -131,6 +137,7 @@ export const useHomeFilters = () => {
       setSearch(null);
       setUser(null);
       setCollaboration(null);
+      setApp(null);
       setAxis(null);
       setFrom(null);
       setTo(null);
@@ -270,11 +277,12 @@ const SpecFilter = ({ value, onChange }: { value: string[]; onChange: (slugs: st
 
 /**
  * The home page's filter row: what it is called, who made it, which collaboration holds it,
+ * which app it was made with,
  * what kind of image it is, and when — acquired (what the microscope recorded) or created (when it came in).
  * One quiet line over the grid; a filter that narrows is tinted.
  */
 export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
-  const { state, active, setSearch, setUser, setCollaboration, specSlugs, setSpecSlugs, setAxis, setRange, clear } = filters;
+  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when the range is reset
   // from outside (Clear), so it does not keep showing the old one.
@@ -292,6 +300,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         <PeopleFilter value={state.user} onChange={setUser} members={members} />
         {/* lok's collaborations, by key: `RootFilter.collaboration` takes it. */}
         <CollaborationFilter value={state.collaboration} onChange={setCollaboration} />
+        <AppFilter value={state.app} onChange={setApp} />
         <SpecFilter value={specSlugs} onChange={setSpecSlugs} />
         <div className="flex items-center gap-1.5">
           <ToggleGroup

@@ -33,9 +33,11 @@ import {
   ArrayDatasetFilter,
   ArrayDatasetOrder,
   ArrayDatasetSpec,
+  LineageNodeKind,
   Ordering,
 } from "../../api/graphql";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
+import { AppFilter } from "./AppFilter";
 
 const SORT_FIELDS = ["createdAt", "name", "id"] as const;
 const SORT_FIELD_LABELS: Record<(typeof SORT_FIELDS)[number], string> = {
@@ -195,6 +197,8 @@ export const useArrayDatasetFilterBar = ({
   );
   // A collaboration's key (lok's, one across every service): `inCollaboration`.
   const [collaboration, setCollaboration] = useQueryState("collab", parseAsString);
+  // The identifier of the app it was made with: `createdWithApp`.
+  const [app, setApp] = useQueryState("app", parseAsString);
 
   // Debounced so a keystroke does not refetch: the list refetches whenever
   // `filters` changes identity.
@@ -227,9 +231,11 @@ export const useArrayDatasetFilterBar = ({
       ...(specs.length ? { spec: specs } : {}),
       ...arrayDatasetPropertyFilters(origin, pyramid, units),
       ...(collaboration ? { inCollaboration: collaboration } : {}),
+      ...(app ? { createdWithApp: app } : {}),
     };
   }, [
     collaboration,
+    app,
     debouncedSearch,
     createdAfter,
     createdBefore,
@@ -318,6 +324,7 @@ export const useArrayDatasetFilterBar = ({
     pyramid !== "any" ||
     units !== "any" ||
     !!collaboration ||
+    !!app ||
     isCustomOrder;
 
   const clear = () => {
@@ -329,6 +336,7 @@ export const useArrayDatasetFilterBar = ({
     setPyramid(null);
     setUnits(null);
     setCollaboration(null);
+    setApp(null);
     setSortField(null);
     setSortDirection(null);
   };
@@ -438,6 +446,7 @@ export const useArrayDatasetFilterBar = ({
       </DropdownMenu>
 
       <CollaborationFilter value={collaboration} onChange={setCollaboration} />
+      <AppFilter value={app} onChange={setApp} kind={LineageNodeKind.Dataset} />
 
       <DateTimeRangePicker
         align="start"
