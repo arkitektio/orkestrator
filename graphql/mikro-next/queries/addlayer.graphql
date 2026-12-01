@@ -50,6 +50,59 @@ query AddLayerWorldGraph($world: ID!, $maxDepth: Int) {
   }
 }
 
+# The channels of one multichannel lens, for the form's channel checklist:
+# their names (the anchors pinned along the channel axis), their declared
+# colours, and the scenes already drawing the lens -- its default scene with its
+# layers, whose channels and look the form starts from.
+query AddLayerChannels($lens: ID!) {
+  lens(id: $lens) {
+    id
+    ... on ArrayLens {
+      displayColors
+      activeAnchors {
+        coordinates
+        channelLabel {
+          label
+        }
+        positionLabel {
+          label
+        }
+      }
+      defaultScene {
+        id
+        name
+        layers {
+          ...AddLayerStagedLayer
+        }
+      }
+      scenes {
+        id
+        name
+      }
+    }
+  }
+}
+
+# Another scene's layers, when the form is told to start from it instead.
+query AddLayerTemplateScene($id: ID!) {
+  scene(id: $id) {
+    id
+    name
+    layers {
+      ...AddLayerStagedLayer
+    }
+  }
+}
+
+# The parent spaces the world graph names but never loads: INCOMING stops at
+# the world, and a derivation leaves it. Their residents, so a parent of what
+# the scene draws (the raw image under a mask) becomes a row.
+query AddLayerParentSpaces($ids: [ID!]!) {
+  coordinateSystems(filters: { ids: $ids }, pagination: { limit: 100 }) {
+    ...AddLayerSpace
+  }
+}
+
 # Which lenses the server would actually accept as a drawable / label layer, as
 # id-only capability sets.
 #

@@ -60,6 +60,8 @@ export type Scalars = {
   ParquetLike: { input: any; output: any; }
   /** A power (``"5 mW"``, ``"2 W"``). */
   Power: { input: Power; output: Power; }
+  /** The Color scalar type represents a color as a list of 4 values RGBA */
+  RGBAColor: { input: any; output: any; }
   /** A count of rows or values: an integer that may pass 2^31 (GraphQL's `Int` is 32-bit), exact up to 2^53 */
   RowCount: { input: number; output: number; }
   /** A reference to an uploaded **sporadik store**: one prefix holding one child per axis made contiguous, under `layouts/axis{k}`, each an anndata-spelled sparse group of `data`, `indices` and `indptr`. Named for the wire format the way `FabriksLike` is. Request it with `requestSparseUpload`, write the layouts, land the `sporadik` block last, then `finishSparseUpload` -- which reads that block and refuses a prefix without one, because zarr fills a missing chunk rather than failing and a torn upload is otherwise indistinguishable from a finished one. A dataset registered this way declares no encoding, no shape and no chunking: the server reads them from the artifact, so they cannot be stated wrong */
@@ -280,7 +282,7 @@ export type Annotation = {
   derivedAnnotations: Array<Annotation>;
   /** The shapes this one was made from, and how, in the order its creator named them: the other end of `derivedAnnotations`. Empty for a shape drawn from nothing. Shape to shape only -- what *data* a shape was computed from is its collection's `derivedFrom`, and what was computed from it is `derivedResidents` */
   derivedFrom: Array<AnnotationDerivation>;
-  /** The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {overlapsAnnotation})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents` */
+  /** The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {relatedTo: {annotation, relation: OVERLAPS}})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents` */
   derivedLenses: Array<ArrayLens>;
   /** Everything computed from this annotation, whatever kind of container it is: the data whose `derivedFrom` named this shape as an ANNOTATION source -- a crop written out as a dataset, an image straightened along a path, a table measured inside an ROI. The other end of those edges, exactly as `ArrayDataset.derivedResidents` is, and as kind-blind: the shape is usually named with no transform. A record of the act: editing the shape afterwards changes none of it. The edge itself, with the lens the pixels came from beside it, is on each child's own `derivedFrom` */
   derivedResidents: Array<Resident>;
@@ -300,6 +302,8 @@ export type Annotation = {
   intrinsicBbox?: Maybe<BoundingBox>;
   kind: AnnotationKind;
   name: Scalars['String']['output'];
+  /** Where this annotation's vertices land on a lens: the route from its drawing space into the lens' space, composed. The one destination a client names, so the server can answer it -- what every app placing a traced path on an image used to walk itself. Null when the two never meet */
+  placementOn?: Maybe<LensPlacement>;
   /** Provenance entries for this annotation */
   provenanceEntries: Array<ProvenanceEntry>;
   /** The ids of the shapes this one was made from, in declared order: `derivedFrom` without the links, cheap enough for every shape of a scene's list. Empty for a shape drawn from nothing. What a viewer reads to tell a refinement from the shape it refines */
@@ -316,6 +320,12 @@ export type Annotation = {
 
 /** A human-drawn shape in an annotation collection's coordinate system. It belongs to the collection, not to a scene: delete the scene and the annotation survives */
 export type AnnotationDescriptorsUnderArgs = {
+  lens: Scalars['ID']['input'];
+};
+
+
+/** A human-drawn shape in an annotation collection's coordinate system. It belongs to the collection, not to a scene: delete the scene and the annotation survives */
+export type AnnotationPlacementOnArgs = {
   lens: Scalars['ID']['input'];
 };
 
@@ -576,7 +586,10 @@ export type AnnotationFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the dataset the annotations are drawn over, following the collection's derivation edge */
+  /**
+   * Filter by the dataset the annotations are drawn over, following the collection's derivation edge
+   * @deprecated Use `relatedTo: {lens: <the dataset's whole lens>, relation: DRAWN_ON}`. Kept because clients built on mikro < 16 still send it.
+   */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   description?: InputMaybe<StrFilterLookup>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -590,6 +603,8 @@ export type AnnotationFilter = {
   name?: InputMaybe<StrFilterLookup>;
   /** Filter to annotations pinned to every one of these coordinates, e.g. [{name: 't', value: 3}]. GIN-backed containment on the stored coordinate dict; an annotation that spans a coordinate does not match a pin on it */
   pinnedTo?: InputMaybe<Array<CoordinateInput>>;
+  /** Filter to the annotations related to a lens, or to a dataset's whole lens, by `relation`. The mirror of `LensFilter.relatedTo` */
+  relatedTo?: InputMaybe<AnnotationRelationInput>;
   /** Filter to the annotations satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every annotation: `@mikro/annotation_kind` is the kind (named as the descriptor names it, e.g. PATH) and the axis counts are those of the collection's drawing space. A key annotations do not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
@@ -746,6 +761,18 @@ export type AnnotationLensActiveAnchorsArgs = {
   within?: InputMaybe<Array<WindowInput>>;
 };
 
+/** How an annotation relates to a lens. One vocabulary for both directions: an annotation is in `annotations(filters: {relatedTo: {lens, relation}})` exactly when the lens is in `lenses(filters: {relatedTo: {annotation, relation}})` */
+export enum AnnotationLensRelation {
+  /** The annotation's collection has an edge into a space of the data the lens looks at: drawn on that dataset, whichever of its lenses. */
+  DrawnOn = 'DRAWN_ON',
+  /** Co-registered, and the shape's box meets the lens' extent in the nearest space both reach. */
+  Overlaps = 'OVERLAPS',
+  /** Co-registered: the lens lives in a space the collection's drawing space composes into. Geometry is not compared. */
+  Reachable = 'REACHABLE',
+  /** The annotation's `tracedOn` is the lens. */
+  TracedOn = 'TRACED_ON'
+}
+
 export type AnnotationOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
@@ -762,6 +789,13 @@ export enum AnnotationRelation {
   /** One of several shapes cut out of the source. Its siblings name the same source */
   Split = 'SPLIT'
 }
+
+/** The annotations related to a lens */
+export type AnnotationRelationInput = {
+  dataset?: InputMaybe<Scalars['ID']['input']>;
+  lens?: InputMaybe<Scalars['ID']['input']>;
+  relation?: AnnotationLensRelation;
+};
 
 /** One shape a new shape was made from, and how */
 export type AnnotationSourceInput = {
@@ -882,6 +916,8 @@ export type ArrayDataset = {
   anchors: Array<CoordinateAnchor>;
   /** The dataset's axis names, in array order. Derived from the axes of its intrinsic coordinate system */
   axisNames: Array<Scalars['String']['output']>;
+  /** The lens keeping exactly one channel of this dataset, by its position along the channel axis: the selection a scene draws that channel through. Only one that exists -- a scene staged over the dataset makes them -- and null for a position the dataset does not have or no lens keeps yet */
+  channelLens?: Maybe<ArrayLens>;
   /** When this dataset was created */
   createdAt: Scalars['DateTime']['output'];
   /** The task this dataset was created through, if any */
@@ -925,6 +961,8 @@ export type ArrayDataset = {
   /** Whether this dataset carries a resolution pyramid. Derived: true when it has more than one level */
   multiscale: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
+  /** Where this dataset's voxels land on a lens: the route from its pixel grid into the lens' space, composed -- what pastes a crop's segmentation back into the image it was cut from. Null when the two never meet */
+  placementOn?: Maybe<LensPlacement>;
   /** Every change made to this dataset: who created it, and every subsequent rename or redescription, attributed to the client, user and task it happened under. Only `name` and `description` can change -- the arrays, the axes and the coordinate systems built from them are fixed at creation */
   provenanceEntries: Array<ProvenanceEntry>;
   /** Whether every downsampled level of this pyramid was built by a method that only ever returns a value already present in the input -- NEAREST or MODE. Only meaningful when the values are object ids, and only *reportable* rather than enforceable: `createArrayDataset` refuses a non-compliant pyramid on a dataset already declared CATEGORIZED or carrying an INDEX axis, but a mask can be declared a mask afterwards, by the `keyedBy` FIELD edge authored when its object table is created -- and by then the levels exist. False means the levels above 0 hold ids that were interpolated into existence and belong to no object; treat level 0 as the only trustworthy one. Null when no level says how it was made, which is not the same as compliant. True for an unpyramided dataset: there is nothing that could be wrong */
@@ -946,6 +984,12 @@ export type ArrayDataset = {
 export type ArrayDatasetAnchorsArgs = {
   filters?: InputMaybe<CoordinateAnchorFilter>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A multi-dimensional array dataset. Its dimensions and their types live on the axes of its INTRINSIC (pixel grid) coordinate system; physical units live on the physical spaces it has edges into; its pyramid levels are DataArrays, each mapping into its grid */
+export type ArrayDatasetChannelLensArgs = {
+  index: Scalars['Int']['input'];
 };
 
 
@@ -972,6 +1016,12 @@ export type ArrayDatasetExportsArgs = {
 /** A multi-dimensional array dataset. Its dimensions and their types live on the axes of its INTRINSIC (pixel grid) coordinate system; physical units live on the physical spaces it has edges into; its pyramid levels are DataArrays, each mapping into its grid */
 export type ArrayDatasetLensesArgs = {
   sliced?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+/** A multi-dimensional array dataset. Its dimensions and their types live on the axes of its INTRINSIC (pixel grid) coordinate system; physical units live on the physical spaces it has edges into; its pyramid levels are DataArrays, each mapping into its grid */
+export type ArrayDatasetPlacementOnArgs = {
+  lens: Scalars['ID']['input'];
 };
 
 
@@ -1025,8 +1075,12 @@ export type ArrayDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the datasets computed from this one -- the deconvolutions, segmentations and projections that named a space of it as their parent. Every child, not just the ones it places: a fusion that named it second is listed, and so is a child whose derivation is UNMAPPABLE, since it still came from here */
   derivedFrom?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the datasets computed from a dataset (or a lens' dataset), transitively: its children, theirs, down to `depth`. `derivedFrom` is the one-hop case */
+  descendantOf?: InputMaybe<DescendantOfInput>;
   description?: InputMaybe<StrFilterLookup>;
   /** Only objects at least one of these implementations can handle: their `Fits` as `Implementation.fits.compiledPath`, with their agent's hardware. */
   fits?: InputMaybe<Array<FitsConstraintInput>>;
@@ -1064,6 +1118,8 @@ export type ArrayDatasetFilter = {
   scene?: InputMaybe<Scalars['ID']['input']>;
   /** Search by name (case-insensitive substring) or by the meaning of the query against name and description. Ranked: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning; an explicit `ordering` replaces that ranking */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps */
+  segmentation?: InputMaybe<SegmentationKind>;
   /** Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both */
   sourceFile?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the datasets converted from one series of a file. Pair it with `sourceFile`; alone it matches that series identifier in any file */
@@ -1182,6 +1238,8 @@ export type ArrayLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** Whether the selection narrows a SPACE axis: a crop, not a channel or a frame of the whole field */
+  cropped: Scalars['Boolean']['output'];
   dataset: ArrayDataset;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
@@ -1193,6 +1251,10 @@ export type ArrayLens = Lens & {
   descriptorsUnder?: Maybe<Scalars['JSON']['output']>;
   /** What this lens selects that its name does not already say, or empty: `y[0:32]` for a crop of the channel named 'GFP', nothing for that channel itself. An axis held to one position at an anchor whose label is in `name` is left out; an unnamed lens keeps its whole selection (`c[1:2], y[0:32]`), a whole lens has none */
   detail: Scalars['String']['output'];
+  /** The default colour of the one channel this lens keeps (its default display's tint, or where its single-hue colormap ends), spelled as text for a swatch: `#rrggbb` by default. Null when the lens keeps several channels or its channel has none; `displayColors` holds the colours themselves, one per channel */
+  displayColor?: Maybe<Scalars['String']['output']>;
+  /** The default colour of each channel the lens keeps, RGBA, in channel order: a tint, or where a single-hue colormap ends; null for a channel without one (a gradient map, or no default display). The default display is the authority (its dataset's, else what it was derived from). With `scene`, a channel that scene draws takes the colour its layer gives it instead -- a view of the lens, never stored */
+  displayColors: Array<Maybe<Scalars['RGBAColor']['output']>>;
   id: Scalars['ID']['output'];
   /** What this lens selects over: an array by slices, or a table, a sparse dataset, a mesh, a network or an annotation collection by windows */
   kind: LensKind;
@@ -1245,6 +1307,18 @@ export type ArrayLensColorByOptionsArgs = {
 /** A selection over an array dataset by index slices: what an action that works on pixels is handed. Its shape and axes are derived from the dataset and the slices */
 export type ArrayLensDescriptorsUnderArgs = {
   annotation: Scalars['ID']['input'];
+};
+
+
+/** A selection over an array dataset by index slices: what an action that works on pixels is handed. Its shape and axes are derived from the dataset and the slices */
+export type ArrayLensDisplayColorArgs = {
+  format?: ColorFormat;
+};
+
+
+/** A selection over an array dataset by index slices: what an action that works on pixels is handed. Its shape and axes are derived from the dataset and the slices */
+export type ArrayLensDisplayColorsArgs = {
+  scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -2157,6 +2231,16 @@ export type ColorByOption = {
   target?: Maybe<GraphTarget>;
 };
 
+/** How a colour is spelled as text */
+export enum ColorFormat {
+  /** A CSS colour, `rgb(r g b / alpha)` */
+  Css = 'CSS',
+  /** `#rrggbb`, alpha dropped */
+  Hex = 'HEX',
+  /** `#rrggbbaa` */
+  Hexa = 'HEXA'
+}
+
 /** The color space format used to interpret color component values. */
 export enum ColorMap {
   /** A colormap rendering all values as black. */
@@ -2400,6 +2484,8 @@ export type CoordinateAnchor = {
   coordinates: Scalars['Any']['output'];
   /** The array dataset this anchor pins into, or null otherwise */
   dataset?: Maybe<ArrayDataset>;
+  /** How the values at this coordinate are drawn unless a layer says otherwise (`setDefaultDisplay`) */
+  defaultDisplay?: Maybe<DefaultDisplay>;
   id: Scalars['ID']['output'];
   lightGraph?: Maybe<LightPath>;
   /** The microscope state recorded at this coordinate */
@@ -2410,6 +2496,8 @@ export type CoordinateAnchor = {
   phasorHistograms: Array<PhasorHistogram>;
   /** What a person calls the data at this coordinate (`setPositionLabel`): read before `channelLabel` when a lens is named */
   positionLabel?: Maybe<PositionLabel>;
+  /** Whether the values at this coordinate are a segmentation, and which kind */
+  segmentation?: Maybe<Segmentation>;
   /** The sparse dataset this anchor pins into, or null otherwise */
   sparse?: Maybe<SparseDataset>;
   /** The table dataset this anchor pins into, or null otherwise */
@@ -2453,12 +2541,14 @@ export type CoordinateAnchorInput = {
   acquisitionWindow?: InputMaybe<AcquisitionWindowInput>;
   axisAnchors: Array<AxisAnchorInput>;
   columnSummaries?: InputMaybe<Array<ColumnSummaryInput>>;
+  defaultDisplay?: InputMaybe<DefaultDisplayInput>;
   label?: InputMaybe<LabelInput>;
   lightGraph?: InputMaybe<LightpathGraphInput>;
   microscope?: InputMaybe<OptikitStateInput>;
   omeMetadata?: InputMaybe<OmeMetadataInput>;
   phasorCalibration?: InputMaybe<PhasorCalibrationInput>;
   phasorHistogram?: InputMaybe<PhasorHistogramInput>;
+  segmentation?: InputMaybe<SegmentationInput>;
   valueHistogram?: InputMaybe<ValueHistogramInput>;
 };
 
@@ -3314,6 +3404,15 @@ export type CreateVolumeLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** An app the organization's data was made with, and how much of it */
+export type CreatingApp = {
+  __typename?: 'CreatingApp';
+  /** How many it made: of what `roots` lists, or of the asked kind */
+  count: Scalars['Int']['output'];
+  /** The app's identifier, as `RootFilter.app` takes it */
+  identifier: Scalars['String']['output'];
+};
+
 /** One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space */
 export type DataArray = {
   __typename?: 'DataArray';
@@ -3371,6 +3470,39 @@ export type DatasetIdentifiesInput = {
   kind?: IdentificationKind;
   name?: InputMaybe<Scalars['String']['input']>;
   validity?: InputMaybe<PlacementValidity>;
+};
+
+/** How the values at an anchor's coordinates are drawn unless a layer says otherwise: what a new intensity layer over them takes for what it leaves unset, and what data derived from them inherits (the colour through any but a CATEGORIZED derivation, the window only through IDENTICAL ones) */
+export type DefaultDisplay = {
+  __typename?: 'DefaultDisplay';
+  /** Upper contrast limit */
+  climMax?: Maybe<Scalars['Float']['output']>;
+  /** Lower contrast limit */
+  climMin?: Maybe<Scalars['Float']['output']>;
+  /** A solid RGBA tint, four components 0..255 */
+  color?: Maybe<Array<Scalars['Int']['output']>>;
+  /** The colormap; 'intensity' beside a tint */
+  colormap?: Maybe<ColorMap>;
+  /** Who set it; null when ingest recorded it */
+  creator?: Maybe<User>;
+  /** Gamma correction */
+  gamma?: Maybe<Scalars['Float']['output']>;
+  id: Scalars['ID']['output'];
+  /** (dataset-wide anchor) The channel positions drawn as red, green and blue of one picture */
+  rgb?: Maybe<Array<Scalars['Int']['output']>>;
+  /** (with `rgb`) Per-component gains, red, green, blue */
+  whiteBalance?: Maybe<Array<Scalars['Float']['output']>>;
+};
+
+/** How the values at an anchor's coordinates are drawn unless a layer says otherwise. Every field is optional; what is left out falls through to the data it was derived from, then to the defaults */
+export type DefaultDisplayInput = {
+  climMax?: InputMaybe<Scalars['Float']['input']>;
+  climMin?: InputMaybe<Scalars['Float']['input']>;
+  color?: InputMaybe<Array<Scalars['Int']['input']>>;
+  colormap?: InputMaybe<ColorMap>;
+  gamma?: InputMaybe<Scalars['Float']['input']>;
+  rgb?: InputMaybe<Array<Scalars['Int']['input']>>;
+  whiteBalance?: InputMaybe<Array<Scalars['Float']['input']>>;
 };
 
 /** Input for deleting a camera tour by ID */
@@ -3662,6 +3794,13 @@ export type DescendantNode = {
   name: Scalars['String']['output'];
   /** The key of what it was made from on its nearest path to the root -- the root's own key one hop down -- so the nodes read as a tree */
   parent: Scalars['ID']['output'];
+};
+
+/** Where a lineage walk down starts: a dataset, or a lens' dataset */
+export type DescendantOfInput = {
+  dataset?: InputMaybe<Scalars['ID']['input']>;
+  depth?: Scalars['Int']['input'];
+  lens?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** What was made from one root: its descendants, without the edges, lenses or arrays `lineage` carries */
@@ -4132,6 +4271,8 @@ export type FileFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter for files that share their bytes (`store.digest` and size) with another file of the organization (`true`), or with none (`false`). A file whose digest is still owed shares with none */
   duplicated?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the files written out of this container -- the OME-TIFF a dataset was exported to. The opposite direction from `sourceOf` */
@@ -4804,6 +4945,8 @@ export type FolderFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<StrFilterLookup>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
@@ -6248,6 +6391,8 @@ export type LensFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by whether the lens is a crop: false keeps the lenses over the whole field (a channel, a frame, the whole dataset) and drops those narrowing a SPACE axis; true keeps only the crops. Every lens that is not an array lens counts as uncropped */
+  cropped?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the array lenses over this dataset */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Only objects at least one of these implementations can handle: their `Fits` as `Implementation.fits.compiledPath`, with their agent's hardware. */
@@ -6267,14 +6412,22 @@ export type LensFilter = {
   networkCollection?: InputMaybe<Scalars['ID']['input']>;
   /** Filter array lenses by whether their dataset was acquired rather than computed: true keeps the lenses over the roots, false those over a derived dataset -- the same line `ArrayDatasetFilter.notDerived` draws. Only array lenses are judged: a lens over a table, sparse dataset, mesh, network or annotation collection passes true and fails false */
   notDerived?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Filter to lenses whose extent overlaps this annotation, wherever the two are co-registered: lenses over the dataset it was drawn on, and lenses over any other dataset registered into a space its collection reaches. Both extents are composed per request from the shapes and the edges and compared in the nearest space they share, so this costs one coordinate-graph walk per such space rather than an index lookup. A lens the server cannot bound there -- placed only per index, or across a warp -- is not returned */
+  /**
+   * Filter to the lenses whose extent overlaps this annotation
+   * @deprecated Use `relatedTo: {annotation, relation: OVERLAPS}`. Kept because widget queries registered with mikro < 16 still send it.
+   */
   overlapsAnnotation?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to lenses placeable into a coordinate system: those whose space reaches it across steps that compose into one affine map, walking the transformation edges. Takes a *space*, not a scene -- pass `scene.worldCoordinateSystem.id` to ask it of a scene. `derivedOnly` and `asLayer` narrow the answer for a particular picker; with neither, this is the whole set layer creation would accept */
   placeableIn?: InputMaybe<LensPlaceableFilter>;
-  /** Filter to the lenses co-registered with this annotation: lenses over the dataset it was drawn on, and lenses over any other dataset registered into a space its collection reaches, walking the transformation edges. The candidates `overlapsAnnotation` compares the shape against, without the comparison -- so a crop the shape lies outside of is still returned. What a picker offers once an annotation is chosen. The lenses over the annotation's own collection are always among them; an annotation whose collection has no edge out of its drawing space reaches no other */
+  /**
+   * Filter to the lenses co-registered with this annotation, without comparing geometry
+   * @deprecated Use `relatedTo: {annotation, relation: REACHABLE}`. Kept because widget queries registered with mikro < 16 still send it.
+   */
   reachableFrom?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the lenses related to an annotation by `relation`. The mirror of `AnnotationFilter.relatedTo` */
+  relatedTo?: InputMaybe<LensRelationInput>;
   /** Filter to the lenses satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every lens, restored when what they count changes (a derivation edge, a shape drawn). A key only some kinds declare holds of no lens of another kind. A key no lens declares is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by the lens' own name or, since most lenses have none and are known by their container's, by its container's label: the name of a dataset, table, sparse dataset or annotation collection, the name or store key of a mesh or network collection (case-insensitive substring) */
@@ -6315,6 +6468,27 @@ export type LensPlaceableFilter = {
   derivedOnly?: InputMaybe<Scalars['Boolean']['input']>;
   /** The space to be placed into. A *space*, not a scene: every scene over one world offers the same candidates, so a scene-shaped argument would ask for more than the answer depends on. Pass `scene.worldCoordinateSystem.id` to ask it of a scene */
   space: Scalars['ID']['input'];
+};
+
+/** Where points of a source land on a lens -- an annotation's vertices, a dataset's voxels: the route from the source's space to the lens' space, and that route composed */
+export type LensPlacement = {
+  __typename?: 'LensPlacement';
+  /** The path composed: columns in the source space's axis order, rows in the lens'. Null exactly when `problem` says why */
+  affine?: Maybe<AffinePlacement>;
+  /** The source axes a point carries, in order: an annotation's vertex components (its `coordinates` give the pinned rest), or every axis of a dataset */
+  columns: Array<Scalars['String']['output']>;
+  /** Forward into the nearest space both reach, then back out to the lens. Empty when the source lives in the lens' own space */
+  path: Array<PlacementStep>;
+  /** Why the path does not compose (a singular step walked backwards, a key), naming the edge */
+  problem?: Maybe<Scalars['String']['output']>;
+  /** The weakest validity on the path */
+  validity: PlacementValidity;
+};
+
+/** The lenses related to an annotation */
+export type LensRelationInput = {
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  relation?: AnnotationLensRelation;
 };
 
 export type LensStats = {
@@ -6461,6 +6635,28 @@ export type Lineage = {
   truncated: Scalars['Boolean']['output'];
 };
 
+/** The action a lineage step's task ran, as rekuest named it in the task's provenance token */
+export type LineageAction = {
+  __typename?: 'LineageAction';
+  /** The action's hash: the same function on any rekuest instance. Group by this */
+  hash: Scalars['String']['output'];
+  /** The action's id on the rekuest that issued the token: what `@rekuest/action` takes */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The action's name when the task was assigned */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** The app a lineage node was made with: the client its creation was recorded under, and that client's app */
+export type LineageApp = {
+  __typename?: 'LineageApp';
+  /** The OAuth client id it wrote through: one installation of the app */
+  clientId: Scalars['ID']['output'];
+  /** The app's identifier (e.g. 'openuc'). Null when the client was registered without a release */
+  identifier?: Maybe<Scalars['String']['output']>;
+  /** The app release's version */
+  version?: Maybe<Scalars['String']['output']>;
+};
+
 /** One axis of an array dataset in a lineage, at its full resolution */
 export type LineageAxis = {
   __typename?: 'LineageAxis';
@@ -6477,6 +6673,8 @@ export type LineageAxis = {
 /** That one node was made from another. Always parent to child, the way provenance reads */
 export type LineageEdge = {
   __typename?: 'LineageEdge';
+  /** The action (function) its task ran. Null without a task, or for a task recorded before rekuest named actions in its tokens */
+  action?: Maybe<LineageAction>;
   /** (DERIVATION) The shape the child was computed along or within, if the derivation named one. Root a walk at it (`kind: ANNOTATION`) for the shape's own lineage */
   annotationId?: Maybe<Scalars['ID']['output']>;
   /** (SHAPE_DERIVATION) How the child shape was made from the parent shape */
@@ -6538,10 +6736,14 @@ export type LineageLens = {
 /** One container or file in a lineage */
 export type LineageNode = {
   __typename?: 'LineageNode';
+  /** The app it was made with, from its creation's provenance record -- through a task or not (an upload names the app it came from). Null where that record or its client is gone */
+  app?: Maybe<LineageApp>;
   /** (array dataset) Its axes in array order, with sizes and chunks at level 0. Empty for every other kind */
   axes: Array<LineageAxis>;
   /** When it was created */
   createdAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The sub of the user it was made for, from the same record: the assigner of the task it was made through, else the user who wrote it */
+  creator?: Maybe<Scalars['ID']['output']>;
   /** Hops from the root along the walk: positive downstream (made from the root), negative upstream (the root was made from it), 0 for the root. The nearest, when several paths reach it */
   depth: Scalars['Int']['output'];
   /** (array dataset) The level-0 array's dtype, where the store reports one */
@@ -7564,6 +7766,8 @@ export type Mutation = {
   requestZarrUpload: ZarrUploadGrant;
   /** Revert folder to a previous version */
   revertFolder: Folder;
+  /** Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it */
+  setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
@@ -8340,6 +8544,11 @@ export type MutationRequestZarrUploadArgs = {
 
 export type MutationRevertFolderArgs = {
   input: RevertInput;
+};
+
+
+export type MutationSetDefaultDisplayArgs = {
+  input: SetDefaultDisplayInput;
 };
 
 
@@ -9906,6 +10115,8 @@ export type Query = {
   coordinateSystems: Array<CoordinateSystem>;
   /** Get statistics about coordinate systems: counts and time-bucketed series over the coordinate systems of the current organization */
   coordinateSystemsStats: CoordinateSystemStats;
+  /** The apps the organization's data was made with, most first, with how much each made. Without `kind`: over what `roots` lists (its parentless data), so an app that only derives data is not offered -- what `roots`' `filters.app` takes. With `kind`: over every row of that kind -- what that kind's list filter `createdWithApp` takes. Read off each row's creation provenance record (the client it was written through, task or not) */
+  createdWithApps: Array<CreatingApp>;
   /** Get a single data array by ID */
   dataArray: DataArray;
   /** List data arrays (the multiscale zarr arrays backing array datasets) */
@@ -10216,6 +10427,11 @@ export type QueryCoordinateSystemsArgs = {
 
 export type QueryCoordinateSystemsStatsArgs = {
   filters?: InputMaybe<CoordinateSystemFilter>;
+};
+
+
+export type QueryCreatedWithAppsArgs = {
+  kind?: InputMaybe<LineageNodeKind>;
 };
 
 
@@ -10843,6 +11059,8 @@ export type RootFilter = {
   acquiredAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what was acquired, at least in part, at or before this moment -- the same overlap as `ArrayDatasetFilter.acquiredBefore`. A file is judged by the series converted out of it; kinds with no acquisition time drop out */
   acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node */
+  app?: InputMaybe<Scalars['String']['input']>;
   /** Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it */
   collaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Only what was created at or after this moment */
@@ -11128,6 +11346,8 @@ export type SceneFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the scene this lens nominates as its default -- a container's whole lens for the container. A choice someone made, not the set of scenes that show the lens; for that, ask the lens' `scenes` */
   defaultForLens?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -11142,6 +11362,8 @@ export type SceneFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to the scenes drawing something computed from this annotation: a layer over a container whose derivation names the shape (what its `derivedResidents` lists), or over a selection of one. Where an analysis of a drawn shape put its results; with `ordering: [{createdAt: DESC}]` and a limit of 1, the latest */
+  showsDerivedFromAnnotation?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type SceneOrder =
@@ -11285,6 +11507,26 @@ export enum SceneTimestampField {
   CreatedAt = 'CREATED_AT'
 }
 
+/** The values at an anchor's coordinates are a segmentation, and of which kind */
+export type Segmentation = {
+  __typename?: 'Segmentation';
+  id: Scalars['ID']['output'];
+  kind: SegmentationKind;
+};
+
+/** The values at the anchor's coordinates are a segmentation of this kind */
+export type SegmentationInput = {
+  kind: SegmentationKind;
+};
+
+/** What the integer values of a segmentation mean, recorded on an anchor */
+export enum SegmentationKind {
+  /** One id per object: two cells, two ids. 0 is background. */
+  Instance = 'INSTANCE',
+  /** One id per class: every nucleus is 1. 0 is background. */
+  Semantic = 'SEMANTIC'
+}
+
 /** Where along one axis a transformation applies */
 export type Selector = {
   __typename?: 'Selector';
@@ -11424,6 +11666,21 @@ export type SeriesChartLayerPlacementInvarianceArgs = {
 /** A layer that reads one numeric column of a table against a coordinate column. The value column is the layer's; the coordinate column is the graph's -- whichever of the table's coordinate columns its registration lays along the chart's axis */
 export type SeriesChartLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+};
+
+/** Input for setting how a channel is drawn unless a layer says otherwise */
+export type SetDefaultDisplayInput = {
+  climMax?: InputMaybe<Scalars['Float']['input']>;
+  climMin?: InputMaybe<Scalars['Float']['input']>;
+  color?: InputMaybe<Array<Scalars['Int']['input']>>;
+  colormap?: InputMaybe<ColorMap>;
+  gamma?: InputMaybe<Scalars['Float']['input']>;
+  /** An intensity layer whose look to make the default of its lens' channel */
+  layer?: InputMaybe<Scalars['ID']['input']>;
+  /** The single-channel array lens whose channel to set it for */
+  lens?: InputMaybe<Scalars['ID']['input']>;
+  rgb?: InputMaybe<Array<Scalars['Int']['input']>>;
+  whiteBalance?: InputMaybe<Array<Scalars['Float']['input']>>;
 };
 
 /** Nominate the scene to open for a dataset, and take its thumbnail from: the same write as `setLensDefaultScene` on the dataset's whole lens */
@@ -11739,6 +11996,8 @@ export type SparseDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<StrFilterLookup>;
   /** Filter by the folder this sparse dataset is filed in */
   folder?: InputMaybe<Scalars['ID']['input']>;
@@ -12178,6 +12437,8 @@ export type TableDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the dataset the table was computed from, following its derivation edge */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   description?: InputMaybe<StrFilterLookup>;
@@ -13594,7 +13855,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -17361,6 +17622,102 @@ export type AddLayerWorldGraphQuery = { __typename?: 'Query', coordinateGraph: {
       & DerivationEdge_UnmappableTransformation_Fragment
     )> } };
 
+export type AddLayerChannelsQueryVariables = Exact<{
+  lens: Scalars['ID']['input'];
+}>;
+
+
+export type AddLayerChannelsQuery = { __typename?: 'Query', lens: { __typename?: 'AnnotationLens', id: string } | { __typename?: 'ArrayLens', displayColors: Array<any | null>, id: string, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null, positionLabel?: { __typename?: 'PositionLabel', label: string } | null }>, defaultScene?: { __typename?: 'Scene', id: string, name: string, layers: Array<(
+        { __typename?: 'AnnotationLayer' }
+        & AddLayerStagedLayer_AnnotationLayer_Fragment
+      ) | (
+        { __typename?: 'FixtureLayer' }
+        & AddLayerStagedLayer_FixtureLayer_Fragment
+      ) | (
+        { __typename?: 'ImageLayer' }
+        & AddLayerStagedLayer_ImageLayer_Fragment
+      ) | (
+        { __typename?: 'IntensityLayer' }
+        & AddLayerStagedLayer_IntensityLayer_Fragment
+      ) | (
+        { __typename?: 'LabelLayer' }
+        & AddLayerStagedLayer_LabelLayer_Fragment
+      ) | (
+        { __typename?: 'MeshLayer' }
+        & AddLayerStagedLayer_MeshLayer_Fragment
+      ) | (
+        { __typename?: 'NetworkLayer' }
+        & AddLayerStagedLayer_NetworkLayer_Fragment
+      ) | (
+        { __typename?: 'PhasorLayer' }
+        & AddLayerStagedLayer_PhasorLayer_Fragment
+      ) | (
+        { __typename?: 'PointLayer' }
+        & AddLayerStagedLayer_PointLayer_Fragment
+      ) | (
+        { __typename?: 'RgbLayer' }
+        & AddLayerStagedLayer_RgbLayer_Fragment
+      ) | (
+        { __typename?: 'TrackLayer' }
+        & AddLayerStagedLayer_TrackLayer_Fragment
+      ) | (
+        { __typename?: 'VectorLayer' }
+        & AddLayerStagedLayer_VectorLayer_Fragment
+      )> } | null, scenes: Array<{ __typename?: 'Scene', id: string, name: string }> } | { __typename?: 'FixtureLens', id: string } | { __typename?: 'MeshLens', id: string } | { __typename?: 'NetworkLens', id: string } | { __typename?: 'SparseLens', id: string } | { __typename?: 'TableLens', id: string } };
+
+export type AddLayerTemplateSceneQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AddLayerTemplateSceneQuery = { __typename?: 'Query', scene: { __typename?: 'Scene', id: string, name: string, layers: Array<(
+      { __typename?: 'AnnotationLayer' }
+      & AddLayerStagedLayer_AnnotationLayer_Fragment
+    ) | (
+      { __typename?: 'FixtureLayer' }
+      & AddLayerStagedLayer_FixtureLayer_Fragment
+    ) | (
+      { __typename?: 'ImageLayer' }
+      & AddLayerStagedLayer_ImageLayer_Fragment
+    ) | (
+      { __typename?: 'IntensityLayer' }
+      & AddLayerStagedLayer_IntensityLayer_Fragment
+    ) | (
+      { __typename?: 'LabelLayer' }
+      & AddLayerStagedLayer_LabelLayer_Fragment
+    ) | (
+      { __typename?: 'MeshLayer' }
+      & AddLayerStagedLayer_MeshLayer_Fragment
+    ) | (
+      { __typename?: 'NetworkLayer' }
+      & AddLayerStagedLayer_NetworkLayer_Fragment
+    ) | (
+      { __typename?: 'PhasorLayer' }
+      & AddLayerStagedLayer_PhasorLayer_Fragment
+    ) | (
+      { __typename?: 'PointLayer' }
+      & AddLayerStagedLayer_PointLayer_Fragment
+    ) | (
+      { __typename?: 'RgbLayer' }
+      & AddLayerStagedLayer_RgbLayer_Fragment
+    ) | (
+      { __typename?: 'TrackLayer' }
+      & AddLayerStagedLayer_TrackLayer_Fragment
+    ) | (
+      { __typename?: 'VectorLayer' }
+      & AddLayerStagedLayer_VectorLayer_Fragment
+    )> } };
+
+export type AddLayerParentSpacesQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type AddLayerParentSpacesQuery = { __typename?: 'Query', coordinateSystems: Array<(
+    { __typename?: 'CoordinateSystem' }
+    & AddLayerSpaceFragment
+  )> };
+
 export type AddLayerLensCapabilitiesQueryVariables = Exact<{
   space: Scalars['ID']['input'];
 }>;
@@ -19669,6 +20026,13 @@ export type HomeOverviewQueryVariables = Exact<{
 
 export type HomeOverviewQuery = { __typename?: 'Query', lenses: { __typename?: 'LensStats', count: number }, newLenses: { __typename?: 'LensStats', count: number }, arrayDatasets: { __typename?: 'ArrayDatasetStats', count: number }, newArrayDatasets: { __typename?: 'ArrayDatasetStats', count: number }, coordinateSystems: { __typename?: 'CoordinateSystemStats', count: number }, newCoordinateSystems: { __typename?: 'CoordinateSystemStats', count: number }, tableDatasets: { __typename?: 'TableDatasetStats', count: number }, newTableDatasets: { __typename?: 'TableDatasetStats', count: number }, sparseDatasets: { __typename?: 'SparseDatasetStats', count: number }, newSparseDatasets: { __typename?: 'SparseDatasetStats', count: number }, folders: { __typename?: 'FolderStats', count: number }, newFolders: { __typename?: 'FolderStats', count: number }, files: { __typename?: 'FileStats', count: number }, newFiles: { __typename?: 'FileStats', count: number }, charts: { __typename?: 'ChartStats', count: number }, newCharts: { __typename?: 'ChartStats', count: number }, annotations: { __typename?: 'AnnotationStats', count: number }, newAnnotations: { __typename?: 'AnnotationStats', count: number }, scenes: { __typename?: 'SceneStats', count: number }, newScenes: { __typename?: 'SceneStats', count: number }, collaborations: { __typename?: 'CollaborationStats', count: number } };
 
+export type CreatedWithAppsQueryVariables = Exact<{
+  kind?: InputMaybe<LineageNodeKind>;
+}>;
+
+
+export type CreatedWithAppsQuery = { __typename?: 'Query', createdWithApps: Array<{ __typename?: 'CreatingApp', identifier: string, count: number }> };
+
 export type PreviewLayerQueryVariables = Exact<{
   input: PreviewLayerInput;
 }>;
@@ -20046,7 +20410,7 @@ export type GetLineageQueryVariables = Exact<{
 }>;
 
 
-export type GetLineageQuery = { __typename?: 'Query', lineage: { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }> }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, sourceLens?: string | null }> } };
+export type GetLineageQuery = { __typename?: 'Query', lineage: { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> } };
 
 export type GetMeshObjectInfoQueryVariables = Exact<{
   collection: Scalars['ID']['input'];
@@ -28748,6 +29112,138 @@ export function useAddLayerWorldGraphLazyQuery(baseOptions?: ApolloReactHooks.La
 export type AddLayerWorldGraphQueryHookResult = ReturnType<typeof useAddLayerWorldGraphQuery>;
 export type AddLayerWorldGraphLazyQueryHookResult = ReturnType<typeof useAddLayerWorldGraphLazyQuery>;
 export type AddLayerWorldGraphQueryResult = Apollo.QueryResult<AddLayerWorldGraphQuery, AddLayerWorldGraphQueryVariables>;
+export const AddLayerChannelsDocument = gql`
+    query AddLayerChannels($lens: ID!) {
+  lens(id: $lens) {
+    id
+    ... on ArrayLens {
+      displayColors
+      activeAnchors {
+        coordinates
+        channelLabel {
+          label
+        }
+        positionLabel {
+          label
+        }
+      }
+      defaultScene {
+        id
+        name
+        layers {
+          ...AddLayerStagedLayer
+        }
+      }
+      scenes {
+        id
+        name
+      }
+    }
+  }
+}
+    ${AddLayerStagedLayerFragmentDoc}`;
+
+/**
+ * __useAddLayerChannelsQuery__
+ *
+ * To run a query within a React component, call `useAddLayerChannelsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAddLayerChannelsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAddLayerChannelsQuery({
+ *   variables: {
+ *      lens: // value for 'lens'
+ *   },
+ * });
+ */
+export function useAddLayerChannelsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AddLayerChannelsQuery, AddLayerChannelsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AddLayerChannelsQuery, AddLayerChannelsQueryVariables>(AddLayerChannelsDocument, options);
+      }
+export function useAddLayerChannelsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AddLayerChannelsQuery, AddLayerChannelsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AddLayerChannelsQuery, AddLayerChannelsQueryVariables>(AddLayerChannelsDocument, options);
+        }
+export type AddLayerChannelsQueryHookResult = ReturnType<typeof useAddLayerChannelsQuery>;
+export type AddLayerChannelsLazyQueryHookResult = ReturnType<typeof useAddLayerChannelsLazyQuery>;
+export type AddLayerChannelsQueryResult = Apollo.QueryResult<AddLayerChannelsQuery, AddLayerChannelsQueryVariables>;
+export const AddLayerTemplateSceneDocument = gql`
+    query AddLayerTemplateScene($id: ID!) {
+  scene(id: $id) {
+    id
+    name
+    layers {
+      ...AddLayerStagedLayer
+    }
+  }
+}
+    ${AddLayerStagedLayerFragmentDoc}`;
+
+/**
+ * __useAddLayerTemplateSceneQuery__
+ *
+ * To run a query within a React component, call `useAddLayerTemplateSceneQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAddLayerTemplateSceneQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAddLayerTemplateSceneQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useAddLayerTemplateSceneQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AddLayerTemplateSceneQuery, AddLayerTemplateSceneQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AddLayerTemplateSceneQuery, AddLayerTemplateSceneQueryVariables>(AddLayerTemplateSceneDocument, options);
+      }
+export function useAddLayerTemplateSceneLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AddLayerTemplateSceneQuery, AddLayerTemplateSceneQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AddLayerTemplateSceneQuery, AddLayerTemplateSceneQueryVariables>(AddLayerTemplateSceneDocument, options);
+        }
+export type AddLayerTemplateSceneQueryHookResult = ReturnType<typeof useAddLayerTemplateSceneQuery>;
+export type AddLayerTemplateSceneLazyQueryHookResult = ReturnType<typeof useAddLayerTemplateSceneLazyQuery>;
+export type AddLayerTemplateSceneQueryResult = Apollo.QueryResult<AddLayerTemplateSceneQuery, AddLayerTemplateSceneQueryVariables>;
+export const AddLayerParentSpacesDocument = gql`
+    query AddLayerParentSpaces($ids: [ID!]!) {
+  coordinateSystems(filters: {ids: $ids}, pagination: {limit: 100}) {
+    ...AddLayerSpace
+  }
+}
+    ${AddLayerSpaceFragmentDoc}`;
+
+/**
+ * __useAddLayerParentSpacesQuery__
+ *
+ * To run a query within a React component, call `useAddLayerParentSpacesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAddLayerParentSpacesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAddLayerParentSpacesQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useAddLayerParentSpacesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AddLayerParentSpacesQuery, AddLayerParentSpacesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AddLayerParentSpacesQuery, AddLayerParentSpacesQueryVariables>(AddLayerParentSpacesDocument, options);
+      }
+export function useAddLayerParentSpacesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AddLayerParentSpacesQuery, AddLayerParentSpacesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AddLayerParentSpacesQuery, AddLayerParentSpacesQueryVariables>(AddLayerParentSpacesDocument, options);
+        }
+export type AddLayerParentSpacesQueryHookResult = ReturnType<typeof useAddLayerParentSpacesQuery>;
+export type AddLayerParentSpacesLazyQueryHookResult = ReturnType<typeof useAddLayerParentSpacesLazyQuery>;
+export type AddLayerParentSpacesQueryResult = Apollo.QueryResult<AddLayerParentSpacesQuery, AddLayerParentSpacesQueryVariables>;
 export const AddLayerLensCapabilitiesDocument = gql`
     query AddLayerLensCapabilities($space: ID!) {
   drawable: lenses(filters: {placeableIn: {space: $space, asLayer: IMAGE}}) {
@@ -32617,6 +33113,42 @@ export function useHomeOverviewLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type HomeOverviewQueryHookResult = ReturnType<typeof useHomeOverviewQuery>;
 export type HomeOverviewLazyQueryHookResult = ReturnType<typeof useHomeOverviewLazyQuery>;
 export type HomeOverviewQueryResult = Apollo.QueryResult<HomeOverviewQuery, HomeOverviewQueryVariables>;
+export const CreatedWithAppsDocument = gql`
+    query CreatedWithApps($kind: LineageNodeKind) {
+  createdWithApps(kind: $kind) {
+    identifier
+    count
+  }
+}
+    `;
+
+/**
+ * __useCreatedWithAppsQuery__
+ *
+ * To run a query within a React component, call `useCreatedWithAppsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCreatedWithAppsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCreatedWithAppsQuery({
+ *   variables: {
+ *      kind: // value for 'kind'
+ *   },
+ * });
+ */
+export function useCreatedWithAppsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>(CreatedWithAppsDocument, options);
+      }
+export function useCreatedWithAppsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>(CreatedWithAppsDocument, options);
+        }
+export type CreatedWithAppsQueryHookResult = ReturnType<typeof useCreatedWithAppsQuery>;
+export type CreatedWithAppsLazyQueryHookResult = ReturnType<typeof useCreatedWithAppsLazyQuery>;
+export type CreatedWithAppsQueryResult = Apollo.QueryResult<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>;
 export const PreviewLayerDocument = gql`
     query PreviewLayer($input: PreviewLayerInput!) {
   previewLayer(input: $input) {
@@ -33093,6 +33625,12 @@ export const GetLineageDocument = gql`
       }
       dtype
       levels
+      app {
+        identifier
+        version
+        clientId
+      }
+      creator
     }
     edges {
       key
@@ -33106,6 +33644,11 @@ export const GetLineageDocument = gql`
       annotationRelation
       primary
       sourceLens
+      action {
+        id
+        hash
+        name
+      }
     }
   }
 }

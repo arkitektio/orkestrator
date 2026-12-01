@@ -171,3 +171,13 @@ query HomeOverview($since: DateTime!) {
   newScenes: scenesStats(filters: { createdAfter: $since }) { count }
   collaborations: collaborationsStats { count }
 }
+
+# The apps an "App" filter offers, most first: without `kind`, those that made
+# what the home page lists (its parentless data, `roots`' `filters.app`); with
+# `kind`, those that made any of that kind (a list's `createdWithApp`).
+query CreatedWithApps($kind: LineageNodeKind) {
+  createdWithApps(kind: $kind) {
+    identifier
+    count
+  }
+}

@@ -314,7 +314,7 @@ type Annotation {
   derivedFrom: [AnnotationDerivation!]!
 
   """
-  The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {overlapsAnnotation})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents`
+  The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {relatedTo: {annotation, relation: OVERLAPS}})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents`
   """
   derivedLenses: [ArrayLens!]!
 
@@ -352,6 +352,11 @@ type Annotation {
   intrinsicBbox: BoundingBox
   kind: AnnotationKind!
   name: String!
+
+  """
+  Where this annotation's vertices land on a lens: the route from its drawing space into the lens' space, composed. The one destination a client names, so the server can answer it -- what every app placing a traced path on an image used to walk itself. Null when the two never meet
+  """
+  placementOn(lens: ID!): LensPlacement
 
   """Provenance entries for this annotation"""
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
@@ -675,7 +680,7 @@ input AnnotationFilter {
   """
   Filter by the dataset the annotations are drawn over, following the collection's derivation edge
   """
-  dataset: ID
+  dataset: ID @deprecated(reason: "Use `relatedTo: {lens: <the dataset's whole lens>, relation: DRAWN_ON}`. Kept because clients built on mikro < 16 still send it.")
   description: StrFilterLookup
   id: ID
 
@@ -698,6 +703,11 @@ input AnnotationFilter {
   Filter to annotations pinned to every one of these coordinates, e.g. [{name: 't', value: 3}]. GIN-backed containment on the stored coordinate dict; an annotation that spans a coordinate does not match a pin on it
   """
   pinnedTo: [CoordinateInput!]
+
+  """
+  Filter to the annotations related to a lens, or to a dataset's whole lens, by `relation`. The mirror of `LensFilter.relatedTo`
+  """
+  relatedTo: AnnotationRelationInput
 
   """
   Filter to the annotations satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every annotation: `@mikro/annotation_kind` is the kind (named as the descriptor names it, e.g. PATH) and the axis counts are those of the collection's drawing space. A key annotations do not declare is refused rather than ignored
@@ -925,6 +935,29 @@ type AnnotationLens implements Lens {
   windows: [Window!]!
 }
 
+"""
+How an annotation relates to a lens. One vocabulary for both directions: an annotation is in `annotations(filters: {relatedTo: {lens, relation}})` exactly when the lens is in `lenses(filters: {relatedTo: {annotation, relation}})`
+"""
+enum AnnotationLensRelation {
+  """
+  The annotation's collection has an edge into a space of the data the lens looks at: drawn on that dataset, whichever of its lenses.
+  """
+  DRAWN_ON
+
+  """
+  Co-registered, and the shape's box meets the lens' extent in the nearest space both reach.
+  """
+  OVERLAPS
+
+  """
+  Co-registered: the lens lives in a space the collection's drawing space composes into. Geometry is not compared.
+  """
+  REACHABLE
+
+  """The annotation's `tracedOn` is the lens."""
+  TRACED_ON
+}
+
 input AnnotationOrder @oneOf {
   createdAt: Ordering
   id: Ordering
@@ -954,6 +987,13 @@ enum AnnotationRelation {
   One of several shapes cut out of the source. Its siblings name the same source
   """
   SPLIT
+}
+
+"""The annotations related to a lens"""
+input AnnotationRelationInput {
+  dataset: ID = null
+  lens: ID = null
+  relation: AnnotationLensRelation! = OVERLAPS
 }
 
 """One shape a new shape was made from, and how"""
@@ -1073,6 +1113,11 @@ type ArrayDataset {
   """
   axisNames: [String!]!
 
+  """
+  The lens keeping exactly one channel of this dataset, by its position along the channel axis: the selection a scene draws that channel through. Only one that exists -- a scene staged over the dataset makes them -- and null for a position the dataset does not have or no lens keeps yet
+  """
+  channelLens(index: Int!): ArrayLens
+
   """When this dataset was created"""
   createdAt: DateTime!
 
@@ -1169,6 +1214,11 @@ type ArrayDataset {
   name: String!
 
   """
+  Where this dataset's voxels land on a lens: the route from its pixel grid into the lens' space, composed -- what pastes a crop's segmentation back into the image it was cut from. Null when the two never meet
+  """
+  placementOn(lens: ID!): LensPlacement
+
+  """
   Every change made to this dataset: who created it, and every subsequent rename or redescription, attributed to the client, user and task it happened under. Only `name` and `description` can change -- the arrays, the axes and the coordinate systems built from them are fixed at creation
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
@@ -1263,9 +1313,19 @@ input ArrayDatasetFilter {
   createdUnder: ID
 
   """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
+
+  """
   Filter to the datasets computed from this one -- the deconvolutions, segmentations and projections that named a space of it as their parent. Every child, not just the ones it places: a fusion that named it second is listed, and so is a child whose derivation is UNMAPPABLE, since it still came from here
   """
   derivedFrom: ID
+
+  """
+  Filter to the datasets computed from a dataset (or a lens' dataset), transitively: its children, theirs, down to `depth`. `derivedFrom` is the one-hop case
+  """
+  descendantOf: DescendantOfInput
   description: StrFilterLookup
 
   """
@@ -1346,6 +1406,11 @@ input ArrayDatasetFilter {
   Search by name (case-insensitive substring) or by the meaning of the query against name and description. Ranked: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning; an explicit `ordering` replaces that ranking
   """
   search: String
+
+  """
+  Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps
+  """
+  segmentation: SegmentationKind
 
   """
   Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both
@@ -1510,6 +1575,11 @@ type ArrayLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  Whether the selection narrows a SPACE axis: a crop, not a channel or a frame of the whole field
+  """
+  cropped: Boolean!
   dataset: ArrayDataset!
 
   """
@@ -1536,6 +1606,16 @@ type ArrayLens implements Lens {
   What this lens selects that its name does not already say, or empty: `y[0:32]` for a crop of the channel named 'GFP', nothing for that channel itself. An axis held to one position at an anchor whose label is in `name` is left out; an unnamed lens keeps its whole selection (`c[1:2], y[0:32]`), a whole lens has none
   """
   detail: String!
+
+  """
+  The default colour of the one channel this lens keeps (its default display's tint, or where its single-hue colormap ends), spelled as text for a swatch: `#rrggbb` by default. Null when the lens keeps several channels or its channel has none; `displayColors` holds the colours themselves, one per channel
+  """
+  displayColor(format: ColorFormat! = HEX): String
+
+  """
+  The default colour of each channel the lens keeps, RGBA, in channel order: a tint, or where a single-hue colormap ends; null for a channel without one (a gradient map, or no default display). The default display is the authority (its dataset's, else what it was derived from). With `scene`, a channel that scene draws takes the colour its layer gives it instead -- a view of the lens, never stored
+  """
+  displayColors(scene: ID = null): [RGBAColor]!
   id: ID!
 
   """
@@ -2774,6 +2854,18 @@ type ColorByOption {
   target: GraphTarget
 }
 
+"""How a colour is spelled as text"""
+enum ColorFormat {
+  """A CSS colour, `rgb(r g b / alpha)`"""
+  CSS
+
+  """`#rrggbb`, alpha dropped"""
+  HEX
+
+  """`#rrggbbaa`"""
+  HEXA
+}
+
 """The color space format used to interpret color component values."""
 enum ColorMap {
   """A colormap rendering all values as black."""
@@ -3165,6 +3257,11 @@ type CoordinateAnchor {
 
   """The array dataset this anchor pins into, or null otherwise"""
   dataset: ArrayDataset
+
+  """
+  How the values at this coordinate are drawn unless a layer says otherwise (`setDefaultDisplay`)
+  """
+  defaultDisplay: DefaultDisplay
   id: ID!
   lightGraph: LightPath
 
@@ -3180,6 +3277,11 @@ type CoordinateAnchor {
   What a person calls the data at this coordinate (`setPositionLabel`): read before `channelLabel` when a lens is named
   """
   positionLabel: PositionLabel
+
+  """
+  Whether the values at this coordinate are a segmentation, and which kind
+  """
+  segmentation: Segmentation
 
   """The sparse dataset this anchor pins into, or null otherwise"""
   sparse: SparseDataset
@@ -3223,12 +3325,14 @@ input CoordinateAnchorInput {
   acquisitionWindow: AcquisitionWindowInput = null
   axisAnchors: [AxisAnchorInput!]!
   columnSummaries: [ColumnSummaryInput!] = null
+  defaultDisplay: DefaultDisplayInput = null
   label: LabelInput = null
   lightGraph: LightpathGraphInput = null
   microscope: OptikitStateInput = null
   omeMetadata: OmeMetadataInput = null
   phasorCalibration: PhasorCalibrationInput = null
   phasorHistogram: PhasorHistogramInput = null
+  segmentation: SegmentationInput = null
   valueHistogram: ValueHistogramInput = null
 }
 
@@ -4295,6 +4399,15 @@ input CreateVolumeLayerInput {
   visible: Boolean = null
 }
 
+"""An app the organization's data was made with, and how much of it"""
+type CreatingApp {
+  """How many it made: of what `roots` lists, or of the asked kind"""
+  count: Int!
+
+  """The app's identifier, as `RootFilter.app` takes it"""
+  identifier: String!
+}
+
 """
 One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space
 """
@@ -4378,6 +4491,51 @@ input DatasetIdentifiesInput {
 
 """Date with time (isoformat)"""
 scalar DateTime
+
+"""
+How the values at an anchor's coordinates are drawn unless a layer says otherwise: what a new intensity layer over them takes for what it leaves unset, and what data derived from them inherits (the colour through any but a CATEGORIZED derivation, the window only through IDENTICAL ones)
+"""
+type DefaultDisplay {
+  """Upper contrast limit"""
+  climMax: Float
+
+  """Lower contrast limit"""
+  climMin: Float
+
+  """A solid RGBA tint, four components 0..255"""
+  color: [Int!]
+
+  """The colormap; 'intensity' beside a tint"""
+  colormap: ColorMap
+
+  """Who set it; null when ingest recorded it"""
+  creator: User
+
+  """Gamma correction"""
+  gamma: Float
+  id: ID!
+
+  """
+  (dataset-wide anchor) The channel positions drawn as red, green and blue of one picture
+  """
+  rgb: [Int!]
+
+  """(with `rgb`) Per-component gains, red, green, blue"""
+  whiteBalance: [Float!]
+}
+
+"""
+How the values at an anchor's coordinates are drawn unless a layer says otherwise. Every field is optional; what is left out falls through to the data it was derived from, then to the defaults
+"""
+input DefaultDisplayInput {
+  climMax: Float = null
+  climMin: Float = null
+  color: [Int!] = null
+  colormap: ColorMap = null
+  gamma: Float = null
+  rgb: [Int!] = null
+  whiteBalance: [Float!] = null
+}
 
 """Input for deleting a camera tour by ID"""
 input DeleteAnimationInput {
@@ -4805,6 +4963,13 @@ type DescendantNode {
   The key of what it was made from on its nearest path to the root -- the root's own key one hop down -- so the nodes read as a tree
   """
   parent: ID!
+}
+
+"""Where a lineage walk down starts: a dataset, or a lens' dataset"""
+input DescendantOfInput {
+  dataset: ID = null
+  depth: Int! = 5
+  lens: ID = null
 }
 
 """
@@ -5410,6 +5575,11 @@ input FileFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
 
   """
   Filter for files that share their bytes (`store.digest` and size) with another file of the organization (`true`), or with none (`false`). A file whose digest is still owed shares with none
@@ -6272,6 +6442,11 @@ input FolderFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
   description: StrFilterLookup
   id: ID
 
@@ -8052,6 +8227,11 @@ input LensFilter {
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
 
+  """
+  Filter by whether the lens is a crop: false keeps the lenses over the whole field (a channel, a frame, the whole dataset) and drops those narrowing a SPACE axis; true keeps only the crops. Every lens that is not an array lens counts as uncropped
+  """
+  cropped: Boolean
+
   """Filter to the array lenses over this dataset"""
   dataset: ID
 
@@ -8086,10 +8266,8 @@ input LensFilter {
   """
   notDerived: Boolean
 
-  """
-  Filter to lenses whose extent overlaps this annotation, wherever the two are co-registered: lenses over the dataset it was drawn on, and lenses over any other dataset registered into a space its collection reaches. Both extents are composed per request from the shapes and the edges and compared in the nearest space they share, so this costs one coordinate-graph walk per such space rather than an index lookup. A lens the server cannot bound there -- placed only per index, or across a warp -- is not returned
-  """
-  overlapsAnnotation: ID
+  """Filter to the lenses whose extent overlaps this annotation"""
+  overlapsAnnotation: ID @deprecated(reason: "Use `relatedTo: {annotation, relation: OVERLAPS}`. Kept because widget queries registered with mikro < 16 still send it.")
 
   """Filter by the creator's subject ID"""
   owner: ID
@@ -8100,9 +8278,14 @@ input LensFilter {
   placeableIn: LensPlaceableFilter
 
   """
-  Filter to the lenses co-registered with this annotation: lenses over the dataset it was drawn on, and lenses over any other dataset registered into a space its collection reaches, walking the transformation edges. The candidates `overlapsAnnotation` compares the shape against, without the comparison -- so a crop the shape lies outside of is still returned. What a picker offers once an annotation is chosen. The lenses over the annotation's own collection are always among them; an annotation whose collection has no edge out of its drawing space reaches no other
+  Filter to the lenses co-registered with this annotation, without comparing geometry
   """
-  reachableFrom: ID
+  reachableFrom: ID @deprecated(reason: "Use `relatedTo: {annotation, relation: REACHABLE}`. Kept because widget queries registered with mikro < 16 still send it.")
+
+  """
+  Filter to the lenses related to an annotation by `relation`. The mirror of `AnnotationFilter.relatedTo`
+  """
+  relatedTo: LensRelationInput
 
   """
   Filter to the lenses satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every lens, restored when what they count changes (a derivation edge, a shape drawn). A key only some kinds declare holds of no lens of another kind. A key no lens declares is refused rather than ignored
@@ -8173,6 +8356,40 @@ input LensPlaceableFilter {
   The space to be placed into. A *space*, not a scene: every scene over one world offers the same candidates, so a scene-shaped argument would ask for more than the answer depends on. Pass `scene.worldCoordinateSystem.id` to ask it of a scene
   """
   space: ID!
+}
+
+"""
+Where points of a source land on a lens -- an annotation's vertices, a dataset's voxels: the route from the source's space to the lens' space, and that route composed
+"""
+type LensPlacement {
+  """
+  The path composed: columns in the source space's axis order, rows in the lens'. Null exactly when `problem` says why
+  """
+  affine: AffinePlacement
+
+  """
+  The source axes a point carries, in order: an annotation's vertex components (its `coordinates` give the pinned rest), or every axis of a dataset
+  """
+  columns: [String!]!
+
+  """
+  Forward into the nearest space both reach, then back out to the lens. Empty when the source lives in the lens' own space
+  """
+  path: [PlacementStep!]!
+
+  """
+  Why the path does not compose (a singular step walked backwards, a key), naming the edge
+  """
+  problem: String
+
+  """The weakest validity on the path"""
+  validity: PlacementValidity!
+}
+
+"""The lenses related to an annotation"""
+input LensRelationInput {
+  annotation: ID = null
+  relation: AnnotationLensRelation! = OVERLAPS
 }
 
 type LensStats {
@@ -8298,6 +8515,40 @@ type Lineage {
   truncated: Boolean!
 }
 
+"""
+The action a lineage step's task ran, as rekuest named it in the task's provenance token
+"""
+type LineageAction {
+  """
+  The action's hash: the same function on any rekuest instance. Group by this
+  """
+  hash: String!
+
+  """
+  The action's id on the rekuest that issued the token: what `@rekuest/action` takes
+  """
+  id: ID
+
+  """The action's name when the task was assigned"""
+  name: String
+}
+
+"""
+The app a lineage node was made with: the client its creation was recorded under, and that client's app
+"""
+type LineageApp {
+  """The OAuth client id it wrote through: one installation of the app"""
+  clientId: ID!
+
+  """
+  The app's identifier (e.g. 'openuc'). Null when the client was registered without a release
+  """
+  identifier: String
+
+  """The app release's version"""
+  version: String
+}
+
 """One axis of an array dataset in a lineage, at its full resolution"""
 type LineageAxis {
   """
@@ -8319,6 +8570,11 @@ type LineageAxis {
 That one node was made from another. Always parent to child, the way provenance reads
 """
 type LineageEdge {
+  """
+  The action (function) its task ran. Null without a task, or for a task recorded before rekuest named actions in its tokens
+  """
+  action: LineageAction
+
   """
   (DERIVATION) The shape the child was computed along or within, if the derivation named one. Root a walk at it (`kind: ANNOTATION`) for the shape's own lineage
   """
@@ -8422,12 +8678,22 @@ type LineageLens {
 """One container or file in a lineage"""
 type LineageNode {
   """
+  The app it was made with, from its creation's provenance record -- through a task or not (an upload names the app it came from). Null where that record or its client is gone
+  """
+  app: LineageApp
+
+  """
   (array dataset) Its axes in array order, with sizes and chunks at level 0. Empty for every other kind
   """
   axes: [LineageAxis!]!
 
   """When it was created"""
   createdAt: DateTime
+
+  """
+  The sub of the user it was made for, from the same record: the assigner of the task it was made through, else the user who wrote it
+  """
+  creator: ID
 
   """
   Hops from the root along the walk: positive downstream (made from the root), negative upstream (the root was made from it), 0 for the root. The nearest, when several paths reach it
@@ -10071,6 +10337,11 @@ type Mutation {
 
   """Revert folder to a previous version"""
   revertFolder(input: RevertInput!): Folder!
+
+  """
+  Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it
+  """
+  setDefaultDisplay(input: SetDefaultDisplayInput!): DefaultDisplay
 
   """
   Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it
@@ -12100,6 +12371,11 @@ type Query {
   """
   coordinateSystemsStats(filters: CoordinateSystemFilter = null): CoordinateSystemStats!
 
+  """
+  The apps the organization's data was made with, most first, with how much each made. Without `kind`: over what `roots` lists (its parentless data), so an app that only derives data is not offered -- what `roots`' `filters.app` takes. With `kind`: over every row of that kind -- what that kind's list filter `createdWithApp` takes. Read off each row's creation provenance record (the client it was written through, task or not)
+  """
+  createdWithApps(kind: LineageNodeKind = null): [CreatingApp!]!
+
   """Get a single data array by ID"""
   dataArray(id: ID!): DataArray!
 
@@ -12416,6 +12692,9 @@ type Query {
   transformations(filters: TransformationFilter, ordering: [TransformationOrder!]! = [], pagination: OffsetPaginationInput): [Transformation!]!
 }
 
+"""The Color scalar type represents a color as a list of 4 values RGBA"""
+scalar RGBAColor
+
 input RefreshUploadInput {
   storeId: String!
 }
@@ -12648,6 +12927,11 @@ input RootFilter {
   Only what was acquired, at least in part, at or before this moment -- the same overlap as `ArrayDatasetFilter.acquiredBefore`. A file is judged by the series converted out of it; kinds with no acquisition time drop out
   """
   acquiredBefore: DateTime = null
+
+  """
+  Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node
+  """
+  app: String = null
 
   """
   Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it
@@ -13074,6 +13358,11 @@ input SceneFilter {
   createdUnder: ID
 
   """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
+
+  """
   Filter to the scene this lens nominates as its default -- a container's whole lens for the container. A choice someone made, not the set of scenes that show the lens; for that, ask the lens' `scenes`
   """
   defaultForLens: ID
@@ -13100,6 +13389,11 @@ input SceneFilter {
 
   """Search by name (case-insensitive substring)"""
   search: String
+
+  """
+  Filter to the scenes drawing something computed from this annotation: a layer over a container whose derivation names the shape (what its `derivedResidents` lists), or over a selection of one. Where an analysis of a drawn shape put its results; with `ordering: [{createdAt: DESC}]` and a limit of 1, the latest
+  """
+  showsDerivedFromAnnotation: ID
 }
 
 input SceneOrder @oneOf {
@@ -13254,6 +13548,28 @@ type SceneStats {
 """Datetime fields of Scene for bucketing"""
 enum SceneTimestampField {
   CREATED_AT
+}
+
+"""
+The values at an anchor's coordinates are a segmentation, and of which kind
+"""
+type Segmentation {
+  id: ID!
+  kind: SegmentationKind!
+}
+
+"""The values at the anchor's coordinates are a segmentation of this kind"""
+input SegmentationInput {
+  kind: SegmentationKind!
+}
+
+"""What the integer values of a segmentation mean, recorded on an anchor"""
+enum SegmentationKind {
+  """One id per object: two cells, two ids. 0 is background."""
+  INSTANCE
+
+  """One id per class: every nucleus is 1. 0 is background."""
+  SEMANTIC
 }
 
 """Where along one axis a transformation applies"""
@@ -13434,6 +13750,23 @@ type SeriesChartLayer implements ChartLayer {
   The lens' windows as row filters, always applied: a row is read when every one keeps it (`min <= column <= max`, an omitted side open). The selection the series draws, derived from the lens; empty for a whole lens
   """
   windowFilters: [LabelFilterBy!]!
+}
+
+"""Input for setting how a channel is drawn unless a layer says otherwise"""
+input SetDefaultDisplayInput {
+  climMax: Float = null
+  climMin: Float = null
+  color: [Int!] = null
+  colormap: ColorMap = null
+  gamma: Float = null
+
+  """An intensity layer whose look to make the default of its lens' channel"""
+  layer: ID = null
+
+  """The single-channel array lens whose channel to set it for"""
+  lens: ID = null
+  rgb: [Int!] = null
+  whiteBalance: [Float!] = null
 }
 
 """
@@ -13852,6 +14185,11 @@ input SparseDatasetFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
   description: StrFilterLookup
 
   """Filter by the folder this sparse dataset is filed in"""
@@ -14413,6 +14751,11 @@ input TableDatasetFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  """
+  createdWithApp: String
 
   """
   Filter by the dataset the table was computed from, following its derivation edge
@@ -16327,7 +16670,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

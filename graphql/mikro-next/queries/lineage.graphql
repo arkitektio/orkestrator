@@ -50,6 +50,14 @@ query GetLineage(
       }
       dtype
       levels
+      # Who made it, task or not (an upload names its app): what the page's App
+      # and User filters group by.
+      app {
+        identifier
+        version
+        clientId
+      }
+      creator
     }
     edges {
       key
@@ -64,6 +72,13 @@ query GetLineage(
       annotationRelation
       primary
       sourceLens
+      # The function its task ran, from the task's provenance token: what the
+      # page's Function filter groups by (hash) and shows (name).
+      action {
+        id
+        hash
+        name
+      }
     }
   }
 }
