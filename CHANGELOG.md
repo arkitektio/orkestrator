@@ -1,3 +1,10 @@
+# [8.38.0](https://github.com/arkitektio/orkestrator/compare/v8.37.0...v8.38.0) (2026-12-01)
+
+
+### Features
+
+* bloks speak blok language minor 10, and a query's objects are structures ([c94ccef](https://github.com/arkitektio/orkestrator/commit/c94ccef3f365563f045c068bd72acddf9cc1f833))
+
 # [8.37.0](https://github.com/arkitektio/orkestrator/compare/v8.36.0...v8.37.0) (2026-12-01)
 
 
