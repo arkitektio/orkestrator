@@ -32,8 +32,10 @@ import {
   lineageLink,
   mergeLineage,
   toFlow,
+  walkState,
 } from "./lineageGraph";
 import { LineageFilterBar } from "./LineageFilterBar";
+import { exploreLineage, rootUnfolded, samePicture, setUnfolded, sideControl, Unfolded } from "./lineageExplore";
 import { applyLineageFilter, EMPTY_FILTER, LineageFilter, lineageFacets } from "./lineageFilter";
 import {
   edgeTypes,
@@ -59,73 +61,148 @@ type Positioned = {
  * The lineage around one object, as a left-to-right picture: files and data,
  * and between them the tasks that made each step.
  *
- * Opens with what the page asked for and grows from there: a "+" on a node
- * asks the server for one more hop that way and merges the answer in. The
- * picture is laid out again around the new nodes, but the node that was
- * expanded stays where it was on screen, so the graph grows around where
- * someone is looking rather than jumping.
+ * Opens with what the page asked for (the object's direct parents and
+ * children) and is explored from there: clicking a tile unfolds it, asking
+ * the server for its own parents and children and merging them in, so the
+ * picture grows both ways from wherever someone clicks; clicking it again
+ * folds what it brought in away (`exploreLineage`). The "+" / "−" on a
+ * tile's side does the same one way only. The picture is laid out again
+ * around the change, but the clicked node stays where it was on screen, so
+ * the graph grows around where someone is looking rather than jumping.
  */
 export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
   const client = useMikro();
   const navigate = useNavigate();
   const [instance, setInstance] = React.useState<ReactFlowInstance<FlowNodeType, LineageEdgeType> | null>(null);
 
-  const [state, setState] = React.useState<LineageState>(() => mergeLineage(null, answer));
+  // The page's answer is rooted at the root and walked one hop both ways.
+  const [state, setState] = React.useState<LineageState>(() =>
+    mergeLineage(null, answer, { key: answer.root, direction: "both" }),
+  );
   // A refetch of the same root folds in. (A new root is a new graph: the page
   // keys this component by root, so it never arrives here.)
   const merged = React.useRef(answer);
   React.useEffect(() => {
     if (merged.current === answer) return;
     merged.current = answer;
-    setState((current) => mergeLineage(current, answer));
+    setState((current) => mergeLineage(current, answer, { key: answer.root, direction: "both" }));
   }, [answer]);
 
-  const [expanding, setExpanding] = React.useState<Expansion | null>(null);
+  /** Which way each node is unfolded: what is drawn of everything loaded. */
+  const [unfolded, setUnfoldedState] = React.useState<Unfolded>(() => rootUnfolded(answer.root));
+
+  /** The nodes being unfolded right now, and which way. */
+  const [expanding, setExpanding] = React.useState<Record<string, Expansion["direction"]>>({});
   const [selected, setSelected] = React.useState<string | null>(null);
 
-  // Read inside the stable `expand` and the layout effect without re-creating
+  // Read inside the stable callbacks and the layout effect without re-creating
   // them: the nodes' `onExpand` must keep one identity or every node re-renders.
   const stateRef = React.useRef(state);
   stateRef.current = state;
   const positionsRef = React.useRef(new Map<string, { x: number; y: number }>());
   const anchorRef = React.useRef<{ key: string; x: number; y: number } | null>(null);
-  const busyRef = React.useRef(false);
+  const inflightRef = React.useRef(new Set<string>());
+  /** Keep this node still on screen through the next layout. */
+  const anchorAt = (key: string) => {
+    const at = positionsRef.current.get(key);
+    anchorRef.current = at ? { key, ...at } : null;
+  };
 
-  const expand = React.useCallback(
-    async (key: string, direction: Direction) => {
-      const node = stateRef.current.nodes[key];
-      if (!node || busyRef.current) return;
-      busyRef.current = true;
-      const at = positionsRef.current.get(key);
-      anchorRef.current = at ? { key, ...at } : null;
-      setExpanding({ key, direction });
+  /**
+   * Unfold a node one way or both: what is loaded that way is drawn at once,
+   * and the server is asked for the rest. Only the directions with something
+   * left to load are asked for, and nothing at all when the graph already
+   * holds every neighbour (or the server capped them, and would only say the
+   * same again).
+   */
+  const unfold = React.useCallback(
+    async (key: string, direction: Expansion["direction"]) => {
+      const current = stateRef.current;
+      const node = current.nodes[key];
+      if (!node) return;
+      anchorAt(key);
+      setUnfoldedState((previous) => setUnfolded(previous, key, direction, true));
+
+      if (inflightRef.current.has(key)) return;
+      const up = direction !== "down" && walkState(current, key, "up") === "more";
+      const down = direction !== "up" && walkState(current, key, "down") === "more";
+      if (!up && !down) return;
+      const walking: Expansion["direction"] = up && down ? "both" : up ? "up" : "down";
+
+      inflightRef.current.add(key);
+      setExpanding((busy) => ({ ...busy, [key]: walking }));
       try {
         const { data } = await client.query<GetLineageQuery, GetLineageQueryVariables>({
           query: GetLineageDocument,
-          variables: {
-            start: { kind: node.kind, id: node.id },
-            up: direction === "up" ? 1 : 0,
-            down: direction === "down" ? 1 : 0,
-          },
+          variables: { start: { kind: node.kind, id: node.id }, up: up ? 1 : 0, down: down ? 1 : 0 },
           // Each answer is merged into the graph once; caching it would only
           // keep a second, unnormalized copy.
           fetchPolicy: "no-cache",
         });
-        setState((current) => mergeLineage(current, data.lineage, { key, direction }));
+        setState((latest) => mergeLineage(latest, data.lineage, { key, direction: walking }));
       } catch (error) {
         anchorRef.current = null;
         reportError(error, "Couldn't load more lineage");
       } finally {
-        busyRef.current = false;
-        setExpanding(null);
+        inflightRef.current.delete(key);
+        setExpanding((busy) => {
+          const { [key]: _done, ...rest } = busy;
+          return rest;
+        });
       }
     },
     [client],
   );
 
+  const fold = React.useCallback((key: string, direction: Expansion["direction"]) => {
+    anchorAt(key);
+    setUnfoldedState((previous) => setUnfolded(previous, key, direction, false));
+  }, []);
+
+  // What is drawn of everything loaded. The same picture object while
+  // nothing drawn changes (a click that unfolded nothing new, a step that
+  // only marked a node as walked), so it is not laid out again.
+  const pictureRef = React.useRef<LineageState | null>(null);
+  const explored = React.useMemo(() => {
+    const next = exploreLineage(state, unfolded);
+    const previous = pictureRef.current;
+    const picture = previous && samePicture(previous, next.state) ? previous : next.state;
+    pictureRef.current = picture;
+    return { picture, sides: next.sides };
+  }, [state, unfolded]);
+  const exploredRef = React.useRef(explored);
+  exploredRef.current = explored;
+
+  /** A tile's "+" or "−": fold that side where it is unfolded and shows something, else unfold it. */
+  const toggleSide = React.useCallback(
+    (key: string, direction: Direction) => {
+      const side = exploredRef.current.sides[key]?.[direction];
+      if (side?.unfolded && side.shown > 0) fold(key, direction);
+      else void unfold(key, direction);
+    },
+    [fold, unfold],
+  );
+
+  /** A click on a tile: unfold it where anything around it is still hidden, else fold it. */
+  const toggleNode = React.useCallback(
+    (key: string) => {
+      const sides = exploredRef.current.sides[key];
+      if (!sides) return;
+      const hiding = (["up", "down"] as const).some(
+        (direction) =>
+          !sides[direction].unfolded &&
+          (sides[direction].hidden > 0 || walkState(stateRef.current, key, direction) === "more"),
+      );
+      if (hiding) void unfold(key, "both");
+      else fold(key, "both");
+    },
+    [fold, unfold],
+  );
+
   const [filter, setFilter] = React.useState<LineageFilter>(EMPTY_FILTER);
-  const facets = React.useMemo(() => lineageFacets(state), [state]);
-  const visible = React.useMemo(() => applyLineageFilter(state, filter), [state, filter]);
+  const graph = explored.picture;
+  const facets = React.useMemo(() => lineageFacets(graph), [graph]);
+  const visible = React.useMemo(() => applyLineageFilter(graph, filter), [graph, filter]);
   const flow = React.useMemo(() => toFlow(visible.state), [visible.state]);
   const [positioned, setPositioned] = React.useState<Positioned | null>(null);
 
@@ -143,7 +220,15 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
                 position: at(node.id),
                 width: DATA_NODE_SIZE.width,
                 height: heightOf(node.node),
-                data: { node: node.node, isRoot: node.isRoot, selected: false, expanding: null, onExpand: expand },
+                data: {
+                  node: node.node,
+                  isRoot: node.isRoot,
+                  selected: false,
+                  expanding: null,
+                  up: null,
+                  down: null,
+                  onSide: toggleSide,
+                },
               }
             : {
                 id: node.id,
@@ -205,7 +290,7 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
     return () => {
       cancelled = true;
     };
-  }, [flow, expand]);
+  }, [flow, toggleSide]);
 
   // Keep the expanded node still on screen, or frame everything the first time.
   const framed = React.useRef(false);
@@ -227,8 +312,9 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
     }
   }, [positioned, instance]);
 
-  // What changes on every click (selection, the spinner) is laid onto the
-  // positioned nodes here, so it never triggers a layout.
+  // What changes on every click (selection, the spinner, what is left to
+  // unfold) is laid onto the positioned nodes here, so it never triggers a
+  // layout.
   const nodes = React.useMemo(
     () =>
       (positioned?.nodes ?? []).map((node): FlowNodeType =>
@@ -238,12 +324,14 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
               data: {
                 ...node.data,
                 selected: node.id === selected,
-                expanding: expanding?.key === node.id ? expanding.direction : null,
+                expanding: expanding[node.id] ?? null,
+                up: sideControl(explored.sides[node.id]?.up, walkState(state, node.id, "up")),
+                down: sideControl(explored.sides[node.id]?.down, walkState(state, node.id, "down")),
               },
             }
           : { ...node, data: { ...node.data, selected: node.id === selected } },
       ),
-    [positioned, selected, expanding],
+    [positioned, selected, expanding, state, explored],
   );
 
   const counts = React.useMemo(() => {
@@ -260,7 +348,13 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onInit={setInstance}
-        onNodeClick={(_, node) => setSelected(node.id)}
+        onNodeClick={(event, node) => {
+          setSelected(node.id);
+          // A tile unfolds (its parents and children join the picture) or
+          // folds back. Not on a shift-click, which (de)selects it for the
+          // smart menu.
+          if (node.type === "data" && !event.shiftKey) toggleNode(node.id);
+        }}
         onPaneClick={() => setSelected(null)}
         nodesDraggable={false}
         nodesConnectable={false}
@@ -296,8 +390,20 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
                 .
               </span>
             )}
+            {Object.keys(unfolded).some((key) => key !== state.root) && (
+              <button
+                type="button"
+                className="self-start underline-offset-2 hover:text-foreground hover:underline"
+                onClick={() => {
+                  anchorAt(state.root);
+                  setUnfoldedState(rootUnfolded(state.root));
+                }}
+              >
+                Fold all back to {state.nodes[state.root]?.name || "the start"}
+              </button>
+            )}
             {state.truncated && (
-              <span>Not everything is shown. Use + on a node to load more from there.</span>
+              <span>Not everything is shown. Click a tile to load what is around it.</span>
             )}
           </div>
         </Panel>

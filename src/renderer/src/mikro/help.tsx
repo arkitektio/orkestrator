@@ -298,8 +298,11 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="How one dataset, file, table or collection came to be and what was made from it. Files and data are tiles; the dashed pills between them are the tasks that made each step, named by the action they ran. Read it left to right: what something was made from is on its left, what was made from it on its right."
       steps={[
-        <>Press <b>+</b> on the left edge of a tile to show what it was made from, or on its right edge to show what was made from it. The picture grows around the tile you pressed.</>,
-        <>Click a tile or a task to see what it is. From there, its button lists what can be done with it, and <b>Lineage from here</b> makes it the centre of the picture.</>,
+        <>The picture opens with what the object was made from and what was made from it, one step each way. Click a tile to unfold it: what it was made from and what was made from it join the picture, and you can keep clicking outwards from there. The picture grows around the tile you clicked.</>,
+        <>Click an unfolded tile again to fold it: what it brought in is hidden again, unless another unfolded tile shows it too. <b>Fold all</b>, at the bottom left, goes back to the start.</>,
+        <>To unfold or fold only one way, press <b>+</b> or <b>−</b> on the left edge of a tile (what it was made from) or on its right edge (what was made from it).</>,
+        <>Hover a tile for the buttons in its corner that open its page in a new tab or to the side.</>,
+        <>Clicking a tile or a task also shows what it is. From there, its button lists what can be done with it, and <b>Lineage from here</b> makes it the centre of the picture.</>,
         <>Right-click a tile for the same menu as anywhere else in the app.</>,
         <>Each tile lists its lenses under its name, the whole one first. A line leaves from the lens that step was computed from. Right-click a lens to run a task on just that lens.</>,
       ]}
@@ -307,6 +310,7 @@ export const MIKRO_HELP = {
         <>A step with no task between two tiles was done by hand. Its line is labelled <b>ingest</b> (a file was read in), <b>export</b> (a file was written out) or <b>derived</b>.</>,
         <>A dashed line means the data came from there but cannot be placed through it, for example a table of measurements taken from an image.</>,
         <>The ring marks the object this page was opened for.</>,
+        <>A <b>…</b> on a tile's edge means there are too many that way to draw, so some are left out.</>,
         <>A tile with many lenses lists the ones something was made from and a few more, and says how many it left out.</>,
       ]}
     />

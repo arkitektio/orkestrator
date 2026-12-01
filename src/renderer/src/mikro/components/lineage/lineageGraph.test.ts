@@ -9,6 +9,7 @@ import {
   mergeLineage,
   taskNodeId,
   toFlow,
+  walkState,
 } from "./lineageGraph";
 
 const node = (key: string, depth: number, more: Partial<LineageNodeData> = {}): LineageNodeData => {
@@ -81,6 +82,42 @@ describe("mergeLineage", () => {
     const one = answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1)], [edge("dataset:1", "dataset:2", "t1")]);
     const once = mergeLineage(null, one);
     expect(mergeLineage(once, one)).toEqual(once);
+  });
+
+  it("walks both ways at once, taking both of the rooted node's flags from the answer", () => {
+    const first = mergeLineage(
+      null,
+      answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1, { hasMoreUp: true, hasMoreDown: true })], [edge("dataset:1", "dataset:2", null)]),
+      { key: "dataset:1", direction: "both" },
+    );
+    expect(walkState(first, "dataset:2", "up")).toBe("more");
+    expect(walkState(first, "dataset:1", "down")).toBeNull();
+
+    const second = mergeLineage(
+      first,
+      answer(
+        "dataset:2",
+        // Its other parent, and more children than the fan-out lets through.
+        [node("dataset:2", 0, { hasMoreDown: true }), node("dataset:0", -1), node("dataset:3", 1)],
+        [edge("dataset:1", "dataset:2", null), edge("dataset:0", "dataset:2", null), edge("dataset:2", "dataset:3", null)],
+      ),
+      { key: "dataset:2", direction: "both" },
+    );
+    expect(second.nodes["dataset:0"].depth).toBe(0);
+    expect(second.nodes["dataset:3"].depth).toBe(2);
+    expect(walkState(second, "dataset:2", "up")).toBeNull();
+    expect(walkState(second, "dataset:2", "down")).toBe("capped");
+  });
+
+  it("keeps the very same state when an answer adds nothing", () => {
+    const one = answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1)], [edge("dataset:1", "dataset:2", "t1")]);
+    const once = mergeLineage(null, one, { key: "dataset:1", direction: "both" });
+    expect(mergeLineage(once, one, { key: "dataset:1", direction: "down" })).toBe(once);
+
+    // A new flag changes the nodes, but leaves the edges as they were.
+    const flagged = mergeLineage(once, answer("dataset:2", [node("dataset:2", 0)], []), { key: "dataset:2", direction: "up" });
+    expect(flagged).not.toBe(once);
+    expect(flagged.edges).toBe(once.edges);
   });
 });
 

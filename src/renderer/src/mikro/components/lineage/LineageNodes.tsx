@@ -8,6 +8,8 @@ import {
   MikroTableDataset,
 } from "@/core/linkers";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
+import { structureTabTarget } from "@/core/smart/tabTargets";
+import { useTabActions } from "@/core/tabs/TabsProvider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import { LineageNodeKind } from "@/mikro/api/graphql";
@@ -31,7 +33,11 @@ import {
   Grid3x3,
   Loader2,
   LucideIcon,
+  Columns2,
+  Minus,
+  MoreHorizontal,
   Network,
+  PanelLeftOpen,
   PenTool,
   Plus,
   Shapes,
@@ -52,7 +58,17 @@ import {
   SCHEMATIC_HEIGHT,
   TASK_NODE_SIZE,
 } from "./layout";
-import { Direction, KIND_LABEL, LENS_TYPENAME, lensHandle, LineageNodeData, OUT_HANDLE } from "./lineageGraph";
+import { SideControl } from "./lineageExplore";
+import {
+  Direction,
+  Expansion,
+  IDENTIFIER_BY_KIND,
+  KIND_LABEL,
+  LENS_TYPENAME,
+  lensHandle,
+  LineageNodeData,
+  OUT_HANDLE,
+} from "./lineageGraph";
 
 export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.Dataset]: Box,
@@ -84,8 +100,13 @@ export type DataNodeType = Node<
     node: LineageNodeData;
     isRoot: boolean;
     selected: boolean;
-    expanding: Direction | null;
-    onExpand: (key: string, direction: Direction) => void;
+    /** Being unfolded right now, and which way. */
+    expanding: Expansion["direction"] | null;
+    /** What each side offers (see `sideControl`): a "+", a "−", a "…" for capped, or nothing. */
+    up: SideControl;
+    down: SideControl;
+    /** Unfold or fold one side: the canvas decides which from what is drawn. */
+    onSide: (key: string, direction: Direction) => void;
   },
   "data"
 >;
@@ -101,39 +122,113 @@ export type LineageEdgeType = Edge<{ label?: string; unmappable: boolean }, "lin
 // nothing to grab — nothing here is connectable.
 const HIDDEN_HANDLE = "!h-0 !w-0 !min-h-0 !min-w-0 !border-0 !bg-transparent";
 
-const ExpandButton = ({
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** What a side button says, in its tooltip and to a screen reader. */
+const sideLabel = (side: "left" | "right", control: NonNullable<SideControl>) => {
+  const what = side === "left" ? "what this was made from" : "what was made from this";
+  const left = control.capped ? "; there are too many to draw, so some are left out" : "";
+  if (control.action === "capped") return `Not all of ${what} is shown${left}`;
+  if (control.action === "fold") return `Hide ${what} (${plural(control.count, "object", "objects")})${left}`;
+  return `Show only ${what}${control.count > 0 ? ` (${plural(control.count, "object", "objects")} hidden)` : ""}`;
+};
+
+/**
+ * One side of a tile: "+" unfolds that way only (what is folded away, and
+ * what is not loaded yet), "−" folds it back, and "…" says the server left
+ * some out because there were too many.
+ */
+const SideButton = ({
   side,
+  control,
   busy,
   onClick,
 }: {
   side: "left" | "right";
+  control: NonNullable<SideControl>;
   busy: boolean;
   onClick: () => void;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button
-        type="button"
-        style={{ top: HEADER_CENTRE }}
-        aria-label={side === "left" ? "Show what this was made from" : "Show what was made from this"}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (!busy) onClick();
-        }}
-        className={cn(
-          // `nodrag nopan`: a click here is a click, not the start of a pan.
-          "nodrag nopan pointer-events-auto absolute z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
-          side === "left" ? "-left-2.5" : "-right-2.5",
-        )}
-      >
-        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-      </button>
-    </TooltipTrigger>
-    <TooltipContent className="border bg-popover text-popover-foreground">
-      {side === "left" ? "Show what this was made from" : "Show what was made from this"}
-    </TooltipContent>
-  </Tooltip>
-);
+}) => {
+  const label = sideLabel(side, control);
+  const inert = control.action === "capped";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          style={{ top: HEADER_CENTRE }}
+          aria-label={label}
+          aria-disabled={inert}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (!busy && !inert) onClick();
+          }}
+          className={cn(
+            // `nodrag nopan`: a click here is a click, not the start of a pan.
+            "nodrag nopan pointer-events-auto absolute z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm",
+            inert ? "cursor-default border-dashed" : "hover:bg-accent hover:text-accent-foreground",
+            side === "left" ? "-left-2.5" : "-right-2.5",
+          )}
+        >
+          {busy ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : control.action === "unfold" ? (
+            <Plus className="h-3 w-3" />
+          ) : control.action === "fold" ? (
+            <Minus className="h-3 w-3" />
+          ) : (
+            <MoreHorizontal className="h-3 w-3" />
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="border bg-popover text-popover-foreground">{label}</TooltipContent>
+    </Tooltip>
+  );
+};
+
+/**
+ * Open the object's own page from its tile, in a new tab or beside this
+ * page: the same two tab actions its menu has, one click away. Nothing for a
+ * kind with no page of its own.
+ */
+const OpenButtons = ({ node, visible }: { node: LineageNodeData; visible: boolean }) => {
+  const { open, openBeside } = useTabActions();
+  const identifier = IDENTIFIER_BY_KIND[node.kind];
+  const target = identifier ? structureTabTarget({ identifier, id: node.id, label: node.name || undefined }) : null;
+  if (!target) return null;
+
+  const button = (label: string, Icon: LucideIcon, run: () => void) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={(event) => {
+            // Not a click on the tile: it neither selects nor unfolds.
+            event.stopPropagation();
+            run();
+          }}
+          className="nodrag nopan flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="border bg-popover text-popover-foreground">{label}</TooltipContent>
+    </Tooltip>
+  );
+
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center transition-opacity",
+        visible ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover/tile:opacity-100",
+      )}
+    >
+      {button("Open in new tab", PanelLeftOpen, () => open(target.to, { label: target.label, evict: true }))}
+      {button("Open to the side", Columns2, () => openBeside(target.to, { label: target.label, evict: true }))}
+    </div>
+  );
+};
 
 const formatDate = (value: unknown) => {
   if (!value) return undefined;
@@ -213,11 +308,12 @@ const SchematicFacts = ({ node, axes }: { node: LineageNodeData; axes: Schematic
  * computed from that lens leaves from that row; and each row is the lens'
  * structure, so right-clicking it offers what can run on that lens.
  *
- * A "+" on either side of the header when the walk left something out that
- * way; it steps one hop further from here.
+ * Clicking the tile unfolds it both ways, or folds it back (the canvas does
+ * that); the "+" / "−" on either side of the header does it one way only.
+ * Its page opens from the header, in a new tab or to the side.
  */
 export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
-  const { node, isRoot, selected, expanding, onExpand } = data;
+  const { node, isRoot, selected, expanding, up, down, onSide } = data;
   const Icon = KIND_ICON[node.kind];
   const SmartObject = SMART_BY_KIND[node.kind];
   const LensSmart = lensSmart(LENS_TYPENAME[node.kind]);
@@ -240,13 +336,14 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
           {[KIND_LABEL[node.kind], formatDate(node.createdAt)].filter(Boolean).join(" · ")}
         </span>
       </div>
+      <OpenButtons node={node} visible={selected} />
     </div>
   );
 
   return (
     <div
       className={cn(
-        "relative rounded-md border bg-card text-card-foreground shadow-sm",
+        "group/tile relative rounded-md border bg-card text-card-foreground shadow-sm",
         isRoot && "ring-2 ring-primary ring-offset-2 ring-offset-background",
         selected && "border-primary",
       )}
@@ -304,11 +401,21 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
         </div>
       )}
 
-      {node.hasMoreUp && (
-        <ExpandButton side="left" busy={expanding === "up"} onClick={() => onExpand(node.key, "up")} />
+      {up && (
+        <SideButton
+          side="left"
+          control={up}
+          busy={expanding === "up" || expanding === "both"}
+          onClick={() => onSide(node.key, "up")}
+        />
       )}
-      {node.hasMoreDown && (
-        <ExpandButton side="right" busy={expanding === "down"} onClick={() => onExpand(node.key, "down")} />
+      {down && (
+        <SideButton
+          side="right"
+          control={down}
+          busy={expanding === "down" || expanding === "both"}
+          onClick={() => onSide(node.key, "down")}
+        />
       )}
     </div>
   );

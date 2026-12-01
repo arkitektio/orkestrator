@@ -47,6 +47,7 @@ const edge = (
 const graph = (): LineageState => ({
   root: "dataset:root",
   truncated: false,
+  walked: {},
   nodes: Object.fromEntries(
     [
       node("dataset:root", LineageNodeKind.Dataset, "orkestrator", "u1"),

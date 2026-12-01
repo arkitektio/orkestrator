@@ -23,10 +23,36 @@ export type LineageState = {
   edges: Record<string, LineageEdgeData>;
   /** Whether any answer stopped at its limit before its depth. */
   truncated: boolean;
+  /**
+   * Each node and direction an answer was rooted at (`walkKey`): every
+   * neighbour that way is in the graph, up to the server's fan-out cap. A
+   * walked node that still "has more" is capped, and asking again would bring
+   * the same answer.
+   */
+  walked: Record<string, true>;
 };
 
 /** Where a later answer came from: the node it was rooted at, and which way it walked. */
-export type Expansion = { key: string; direction: Direction };
+export type Expansion = { key: string; direction: Direction | "both" };
+
+export const walkKey = (key: string, direction: Direction) => `${key}:${direction}`;
+
+const directionsOf = (direction: Expansion["direction"]): Direction[] =>
+  direction === "both" ? ["up", "down"] : [direction];
+
+/**
+ * What one step from a node that way would bring: `"more"` when there is
+ * something not yet in the graph, `"capped"` when the node was walked and
+ * the server still left some out (too many to draw), `null` when everything
+ * that way is already here.
+ */
+export const walkState = (state: LineageState, key: string, direction: Direction): "more" | "capped" | null => {
+  const node = state.nodes[key];
+  if (!node || !(direction === "up" ? node.hasMoreUp : node.hasMoreDown)) return null;
+  return state.walked[walkKey(key, direction)] ? "capped" : "more";
+};
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Fold one answer into the graph.
@@ -39,9 +65,14 @@ export type Expansion = { key: string; direction: Direction };
  * neighbour of it is outside THAT answer; the merged graph holds every answer,
  * so a node is missing something only if every answer that saw it said so —
  * `old && new`. The one exception is the node an expansion was rooted at, in
- * the direction it went: there the answer is authoritative (it saw all of that
- * node's neighbours that way, up to the fan-out cap, and says whether it was
- * capped).
+ * the direction(s) it went: there the answer is authoritative (it saw all of
+ * that node's neighbours that way, up to the fan-out cap, and says whether it
+ * was capped).
+ *
+ * **Identity** is kept where nothing changed: `nodes` and `edges` stay the
+ * same objects when the answer added nothing to them, and the whole state
+ * when it added nothing at all, so a step that found nothing new never makes
+ * the picture lay itself out again.
  */
 export const mergeLineage = (
   state: LineageState | null,
@@ -50,38 +81,53 @@ export const mergeLineage = (
 ): LineageState => {
   const nodes = { ...(state?.nodes ?? {}) };
   const edges = { ...(state?.edges ?? {}) };
+  let nodesChanged = !state;
+  let edgesChanged = !state;
   const offset = state ? (nodes[answer.root]?.depth ?? 0) : 0;
+  const walkedHere = expansion ? directionsOf(expansion.direction) : [];
 
   for (const incoming of answer.nodes) {
     const depth = incoming.depth + offset;
     const known = nodes[incoming.key];
     if (!known) {
       nodes[incoming.key] = { ...incoming, depth };
+      nodesChanged = true;
       continue;
     }
     let hasMoreUp = known.hasMoreUp && incoming.hasMoreUp;
     let hasMoreDown = known.hasMoreDown && incoming.hasMoreDown;
     if (expansion?.key === incoming.key) {
-      if (expansion.direction === "up") hasMoreUp = incoming.hasMoreUp;
-      else hasMoreDown = incoming.hasMoreDown;
+      if (walkedHere.includes("up")) hasMoreUp = incoming.hasMoreUp;
+      if (walkedHere.includes("down")) hasMoreDown = incoming.hasMoreDown;
     }
-    nodes[incoming.key] = {
-      ...known,
-      depth: Math.abs(depth) < Math.abs(known.depth) ? depth : known.depth,
-      hasMoreUp,
-      hasMoreDown,
-    };
+    const nearer = Math.abs(depth) < Math.abs(known.depth) ? depth : known.depth;
+    if (nearer !== known.depth || hasMoreUp !== known.hasMoreUp || hasMoreDown !== known.hasMoreDown) {
+      nodes[incoming.key] = { ...known, depth: nearer, hasMoreUp, hasMoreDown };
+      nodesChanged = true;
+    }
   }
 
   for (const edge of answer.edges) {
+    if (edges[edge.key] && sameJson(edges[edge.key], edge)) continue;
     edges[edge.key] = edge;
+    edgesChanged = true;
   }
+
+  let walked = state?.walked ?? {};
+  if (expansion) {
+    const keys = walkedHere.map((direction) => walkKey(expansion.key, direction)).filter((key) => !walked[key]);
+    if (keys.length > 0) walked = { ...walked, ...Object.fromEntries(keys.map((key) => [key, true as const])) };
+  }
+
+  const truncated = (state?.truncated ?? false) || answer.truncated;
+  if (state && !nodesChanged && !edgesChanged && walked === state.walked && truncated === state.truncated) return state;
 
   return {
     root: state?.root ?? answer.root,
-    nodes,
-    edges,
-    truncated: (state?.truncated ?? false) || answer.truncated,
+    nodes: nodesChanged || !state ? nodes : state.nodes,
+    edges: edgesChanged || !state ? edges : state.edges,
+    truncated,
+    walked,
   };
 };
 
