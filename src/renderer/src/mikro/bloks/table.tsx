@@ -31,6 +31,7 @@ export const MIKRO_SERVICE = "mikro";
  *     <Text text={fmt.number(stat.data.mean)} />
  *     <ColumnHistogram value={args.table} column={ui.column} height="8rem" />
  *     <TableRows value={args.table} columns={ui.picked} where={ui.filter} bind={rows} />
+ *     <TableStat value={args.table} column="volume_um3" stat="mean" />
  *
  * The reads go through the shared parquet engine (one DuckDB connection, one
  * scoped secret per store); a blok never writes SQL. The renders are lazy
@@ -44,6 +45,7 @@ const Parts = {
     import("./TableParts").then((module) => ({ default: module.ColumnHistogramRender })),
   ),
   TableRows: preloadable<BlokRenderArgs>(() => import("./TableParts").then((module) => ({ default: module.TableRowsRender }))),
+  TableStat: preloadable<BlokRenderArgs>(() => import("./TableParts").then((module) => ({ default: module.TableStatRender }))),
 };
 
 const tableValueSchema = structureValueSchema.describe(
@@ -122,6 +124,36 @@ export const columnHistogramSchema = z
     className: classNameSchema,
   })
   .describe("Draws how the numbers of one column of a TableDataset are distributed, as bars over its range.");
+
+/** What a `TableStat` shows of its column. */
+export const TABLE_STATS = ["mean", "min", "max", "sum", "count", "rows"] as const;
+
+export const tableStatSchema = z
+  .object({
+    value: tableValueSchema,
+    column: columnSchema,
+    stat: z
+      .enum(TABLE_STATS)
+      .optional()
+      .describe(
+        'What to show of the column: "mean" (the default), "min", "max", "sum", "count" (its values that are not null), or "rows" (the table\'s rows: needs no column).',
+      ),
+    label: z
+      .string()
+      .nullish()
+      .describe("What the tile says under the number. Defaults to the column's long name, else its name; for rows, \"rows\"."),
+    unit: z
+      .string()
+      .nullish()
+      .describe('The unit after the label. Defaults to the column\'s own; "" shows none.'),
+    digits: z.number().optional().describe("Decimals shown. Defaults to 2; counts and rows show none."),
+    bind: recordBind('`data` is {"value", "label", "unit"}: the number shown (null for a column with no numbers), the label and the unit.'),
+    clearOnUnmount: clearOnUnmountSchema,
+    className: classNameSchema,
+  })
+  .describe(
+    "Reads one statistic of a column of a TableDataset and draws it as a tile: the number large, the column's label and unit under it. Several in a row, or in a foreach over a list of {column, stat}, are the stat cards of a table.",
+  );
 
 const conditionSchema = z.object({
   column: z.string(),
@@ -202,9 +234,17 @@ export const TableRowsBlok = reader(
   Parts.TableRows,
 );
 
+export const TableStatBlok = reader(
+  "TableStat",
+  tableStatSchema,
+  model({ value: scalar("FLOAT", true), label: scalar("STRING"), unit: scalar("STRING", true) }, true),
+  Parts.TableStat,
+);
+
 export const MIKRO_TABLE_BLOKS: readonly BlokComponentDefinition[] = [
   TableColumnsBlok,
   ColumnStatBlok,
   ColumnHistogramBlok,
   TableRowsBlok,
+  TableStatBlok,
 ];

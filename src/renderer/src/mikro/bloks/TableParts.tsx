@@ -4,6 +4,7 @@ import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useBlok, useBlokResource, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 import { HISTOGRAM_BINS, readColumnDomain, readColumnHistogram } from "@/core/data/parquet/columnStats";
 import type { ParquetStoreRef } from "@/core/data/parquet/parquetEngine";
+import { formatUnit } from "@/core/util/units";
 import { cn } from "@/core/util/utils";
 import { useGetTableDatasetQuery, type TableDatasetFragment } from "@/mikro/api/graphql";
 import {
@@ -16,6 +17,7 @@ import {
   columnStatSchema,
   tableColumnsSchema,
   tableRowsSchema,
+  tableStatSchema,
 } from "./table";
 import { columnStatSql, countSql, ROWS_LIMIT_DEFAULT, rowsSql, type RowCondition } from "./tableSql";
 
@@ -224,4 +226,74 @@ export const TableRowsRender = withService(({ component }: BlokRenderArgs) => {
   });
 
   return null;
+});
+
+/* -------------------------------------------------------------------------- */
+
+type Stat = { value: number | null; label: string; unit: string | null };
+
+export const TableStatRender = withService(({ component }: BlokRenderArgs) => {
+  const blok = useBlok(component, tableStatSchema);
+  const { table, error } = useTable(useValue(blok.value));
+  const column = useValue(blok.column) ?? null;
+  const stat = useValue(blok.stat) ?? "mean";
+  const label = useValue(blok.label);
+  const unit = useValue(blok.unit);
+  const digits = useValue(blok.digits);
+  const className = useValue(blok.className);
+  const engine = useAttributeServiceOrNull()?.engine ?? null;
+  const counted = stat === "rows" || stat === "count";
+
+  const record = useBlokResource({
+    bind: useValue(blok.bind),
+    key: JSON.stringify([table?.store.id, column, stat, label, unit, Boolean(error)]),
+    enabled: (stat === "rows" || Boolean(column)) && Boolean(error || (table && engine)),
+    clearOnUnmount: useValue(blok.clearOnUnmount) === true,
+    load: async (): Promise<Stat> => {
+      if (!table || !engine) throw error;
+      const store = storeOf(table);
+      if (stat === "rows") {
+        const [row] = await engine.readAcross([store], (urlOf) => countSql(urlOf(store.id), undefined));
+        return { value: Number(row?.n ?? 0), label: label ?? "rows", unit: unit || null };
+      }
+      requireColumns(table, [column]);
+      const declared = table.columns.find((entry) => entry.name === column);
+      const [row] = await engine.readAcross([store], (urlOf) => columnStatSql(urlOf(store.id), column!, false));
+      const number = (raw: unknown) => (raw == null ? null : Number(raw));
+      const mean = number(row?.mean);
+      const nonNull = Number(row?.n_non_null ?? 0);
+      const value = {
+        mean,
+        min: number(row?.min),
+        max: number(row?.max),
+        sum: mean == null ? null : mean * nonNull,
+        count: nonNull,
+      }[stat];
+      return {
+        value,
+        label: label ?? declared?.longName ?? column!,
+        unit: unit === "" ? null : (unit ?? declared?.unit ?? null),
+      };
+    },
+  });
+
+  const data = record.data as Stat | null;
+  const shown =
+    data?.value == null
+      ? "–"
+      : data.value.toLocaleString(undefined, {
+          maximumFractionDigits: counted ? 0 : Math.max(0, Math.round(digits ?? 2)),
+        });
+  const unitText = formatUnit(data?.unit);
+  return (
+    <div className={cn("flex min-w-[8rem] flex-1 flex-col rounded-xl border bg-card p-3", className)}>
+      <p className="text-2xl font-semibold leading-none tracking-tight tabular-nums">
+        {record.failed ? "!" : record.ready || data ? shown : "…"}
+      </p>
+      <p className="mt-1 truncate text-[11px] text-muted-foreground" title={record.failed ? String(record.error) : undefined}>
+        {record.failed ? String(record.error) : (data?.label ?? label ?? column ?? "")}
+        {unitText ? ` (${unitText})` : ""}
+      </p>
+    </div>
+  );
 });
