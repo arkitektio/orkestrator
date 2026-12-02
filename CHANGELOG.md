@@ -1,3 +1,23 @@
+# [8.39.0](https://github.com/arkitektio/orkestrator/compare/v8.38.0...v8.39.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **mikro:** a chart of values is said as one, and a space's refusal is written out ([7b6c1bf](https://github.com/arkitektio/orkestrator/commit/7b6c1bf5640d7eed8c9be4ed3b6974f0b90b8eb4))
+
+
+### Features
+
+* a shape drawn in a scene records the lens it was traced on ([261dff0](https://github.com/arkitektio/orkestrator/commit/261dff04f43b762afcda161194df44ddf3b3c663))
+* explorable graph canvases on d3-force, and no more ELK ([bb80d23](https://github.com/arkitektio/orkestrator/commit/bb80d236601be39c7efcd33c932e5667fe0d6bb6))
+* **mikro:** a table dataset has a Visualize button, and its rows stay the page ([4a45778](https://github.com/arkitektio/orkestrator/commit/4a45778e6cccabfc3f9df5663895d802ca4d4a80))
+* **mikro:** annotation layers colour shapes by a keyed table, and a shape shows its row ([622bd48](https://github.com/arkitektio/orkestrator/commit/622bd489cd8903c608c56297c28944d390f26eea))
+* **mikro:** table rows as a virtualized sheet of DuckDB blocks ([56ca411](https://github.com/arkitektio/orkestrator/commit/56ca4114cd2d7e0c80d4df61ea6f1d04fc6274df))
+* **mikro:** Visualize says what it will make, and a spectrum becomes a chart ([0094fea](https://github.com/arkitektio/orkestrator/commit/0094feac2bee4ac9c19159f063b810806dead42b))
+* **rekuest:** an agent's panel redraws when the agent registers it again ([79dbc04](https://github.com/arkitektio/orkestrator/commit/79dbc045690b61e08cdd7e58a9303a63837d8a78))
+* **rekuest:** New blok remixes what agents bring, or builds from agents ([68dfa8c](https://github.com/arkitektio/orkestrator/commit/68dfa8c041abd7f37a3275480241fbf0f0f221cf))
+* **rekuest:** what an agent brings, remixed into bloks of your own ([dd173a4](https://github.com/arkitektio/orkestrator/commit/dd173a42b6c7f9b9e688016582c95d72200364d7))
+
 # [8.38.0](https://github.com/arkitektio/orkestrator/compare/v8.37.0...v8.38.0) (2026-12-01)
 
 
