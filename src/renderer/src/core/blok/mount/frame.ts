@@ -105,8 +105,14 @@ export const stageMatrix = (frame: MountFrame, transform?: unknown, output?: unk
   const outSlots = spatialSlots(outputs);
 
   // Local (x, y, z) → output axes → the slot each output SPACE axis stands on.
+  const inputSlots = new Set(inSlots.values());
   const local: Rows = [0, 1, 2].map((slot) => {
     const index = outputs.findIndex((axis) => outSlots.get(axis.name) === slot);
+    // A slot no axis names on either side (z of a 2D space): passed through at the
+    // mount's own unit. Left at zero the matrix is singular, and three inverts a
+    // singular matrix to zeros: a mikro scene's raymarch and brick planning, which
+    // take the camera into the mount's space through that inverse, saw nothing.
+    if (index < 0 && !inputSlots.has(slot)) return [0, 1, 2].map((k) => (k === slot ? 1 : 0)).concat(0);
     if (index < 0) return [0, 0, 0, 0];
     const row = affine.m[index];
     const out = [0, 0, 0, row[input.length]];

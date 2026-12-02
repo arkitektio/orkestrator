@@ -8,6 +8,8 @@ import {
 } from "./shell/SceneColumn";
 import { SceneDock } from "./shell/SceneDock";
 import { SceneMount } from "./shell/SceneMount";
+import { DebugPanel } from "./features/debug/DebugPanel";
+import { DEBUG_SECTIONS } from "./shell/debugRegistry";
 import { SceneProvider } from "./shell/SceneProvider";
 import { DefaultScenePanels, SceneViewport } from "./shell/SceneViewport";
 import { sceneHasMeshLayer } from "./platform/model/collectionPlacement";
@@ -77,6 +79,8 @@ export const Scene = Object.assign(SceneRoot, {
   Viewport: SceneViewport,
   /** The scene's 3D layers inside another canvas (a stage that mounts it). */
   Mount: SceneMount,
+  /** The renderer's debug panel (plans, bricks, budgets), as the viewport shows it in debug mode. */
+  DebugPanel: () => <DebugPanel sections={DEBUG_SECTIONS} />,
   Column: SceneColumn,
   Trigger: SceneColumnTrigger,
   Panels: SceneColumnPanels,

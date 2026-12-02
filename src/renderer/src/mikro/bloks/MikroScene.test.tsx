@@ -38,6 +38,8 @@ vi.mock("@/mikro/components/scene/sceneHost", () => ({
     handlers.current = given;
   },
   useLiveScene: () => undefined,
+  useSceneWorldBoxGetter: () => () => null,
+  useSceneScopeBridge: () => ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useSceneAnnotationCollections: () => [],
 }));
 vi.mock("@/mikro/lib/annotations/useLiveSceneAnnotations", () => ({ useLiveSceneAnnotations: () => undefined }));

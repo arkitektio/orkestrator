@@ -15,7 +15,6 @@ import {
 } from "@/core/data/scene/gpu/createWebGPURenderer";
 import { Button } from "@/core/ui/button";
 import * as THREE from "three";
-import { CameraMatrixSync } from "../platform/camera/CameraMatrixSync";
 import { PerfFrameProbe } from "../platform/perf/PerfFrameProbe";
 import { ScaleBar } from "./chrome/ScaleBar";
 import { DepthCodeLegend } from "./chrome/DepthCodeLegend";
@@ -23,6 +22,7 @@ import { ScaleGrid } from "./chrome/ScaleGrid";
 import { SceneDock } from "./SceneDock";
 import { SceneGuard, useSceneScopeStatus } from "./SceneProvider";
 import { ThreeDScene } from "./ThreeDScene";
+import { SceneCanvasRuntime, SceneDataRuntime } from "./SceneRuntime";
 import { TwoDScene } from "./TwoDScene";
 import { AnimationPlayer } from "../features/animation/AnimationPlayer";
 import { CameraController } from "../platform/camera/CameraController";
@@ -39,11 +39,7 @@ import { SceneAxis } from "./chrome/SceneAxis";
 import { AttributeProbeTracker } from "../features/probe/AttributeProbeTracker";
 import { ProbePointPinner } from "../features/probe/ProbePointPinner";
 import { ProbeReadoutSettler } from "../features/probe/ProbeReadoutSettler";
-import { BrickSystemProvider } from "../features/bricks/residency/BrickSystemProvider";
-import { VisibilityManager } from "./VisibilityManager";
 import { coldOpenTimeline } from "../platform/perf/coldOpenTimeline";
-import { BrickSystemHost } from "../features/bricks/residency/BrickSystemHost";
-import { WorldTimeHost } from "./WorldTimeHost";
 import { BrickResidencyOverlay } from "../features/bricks/BrickResidencyOverlay";
 import { SceneModeControls } from "./chrome/SceneModeControls";
 import { SceneShortcuts } from "./keyboard/SceneShortcuts";
@@ -396,18 +392,14 @@ export const SceneViewport = (props: {
         {/* OUTSIDE <SceneWrapper> deliberately: the canvas awaits
             renderer.init() before mounting any child, and brick fetch/decode/
             repack need no device — starting here overlaps the network with
-            GPU setup. BrickSystemProvider (inside) binds the renderer. */}
-        <BrickSystemHost />
-        {/* Where each layer's frames sit in world time; feeds the world slider. Renders null. */}
-        <WorldTimeHost />
+            GPU setup. SceneCanvasRuntime (inside) binds the renderer. */}
+        <SceneDataRuntime />
         <SceneWrapper>
           <LongCommitProfiler id="scene-canvas">
           <ToneMappingSync />
           <ambientLight intensity={0.7} />
           <pointLight position={[100, 100, 100]} />
 
-          {/* The Camera Matrix Sync ensures that we can access the view matrix outside in html world */}
-          <CameraMatrixSync />
           <PointerMoveGate />
           <PerfFrameProbe />
           <CameraController />
@@ -452,7 +444,9 @@ export const SceneViewport = (props: {
 
           {props.inCanvas}
 
-          <BrickSystemProvider />
+          {/* The camera published to the stores, and the brick system bound to
+              this renderer: what every host that draws a scene renders. */}
+          <SceneCanvasRuntime />
           <WhenDebug>
             <BrickResidencyOverlay />
           </WhenDebug>
@@ -494,7 +488,6 @@ export const SceneViewport = (props: {
                 runs. Always: `SceneContextMenu` is. */}
             <LayerRunFloat />
           </LayerCardSlotContext.Provider>
-          <VisibilityManager />
           <AttributeProbeTracker />
           <ProbePointPinner />
           <StaleProbeReconciler />

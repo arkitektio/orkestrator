@@ -3,16 +3,20 @@ import { useMikro } from "@/mikro/api/funcs";
 import { SceneFragment } from "@/mikro/api/graphql";
 import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import {
+  useContext,
   useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
+  type ComponentType,
+  type Context,
   type ReactNode,
 } from "react";
 import { useStore } from "zustand";
 import { sceneScopeSignature } from "../platform/model/sceneStructure";
 import { createSceneSession } from "./sceneSession";
 import { buildSceneScope, foldSceneLayers, retryFailedArrays } from "./sceneScopeBuild";
+import { startSceneTrackers } from "./sceneTrackers";
 import { AnimationStoreContext } from "../platform/stores/animationStore";
 import { BrushSkeletonStoreContext } from "../features/annotations/enhancers/brushSkeletonStore";
 import { ModeStoreContext } from "../platform/stores/modeStore";
@@ -167,61 +171,165 @@ export const SceneProvider = (props: {
   // Note what is NOT here: the layer set. A pending layer fold must never
   // move `phase` off "ready" — see the invariant in the block comment above
   // (the session does not even publish one).
-  const status: SceneScopeStatus = !scene
-    ? { phase: "no-scene", scene: null, error: null }
-    : failure && failure.scopeSignature === scopeSignature
-      ? { phase: "error", scene, error: failure.error }
-      : built && built.scopeSignature === scopeSignature && built.viewKey === viewKey
-        ? { phase: "ready", scene, error: null }
-        : { phase: "initializing", scene, error: null };
+  // Memoized: a new object on every render re-rendered every status reader, and
+  // remade the scope bridge (`useSceneScopeBridge`) and with it a bridged panel.
+  const status = useMemo<SceneScopeStatus>(
+    () =>
+      !scene
+        ? { phase: "no-scene", scene: null, error: null }
+        : failure && failure.scopeSignature === scopeSignature
+          ? { phase: "error", scene, error: failure.error }
+          : built && built.scopeSignature === scopeSignature && built.viewKey === viewKey
+            ? { phase: "ready", scene, error: null }
+            : { phase: "initializing", scene, error: null },
+    [scene, failure, built, scopeSignature, viewKey],
+  );
 
   const scope = status.phase === "ready" ? built!.scope : null;
+  // The trackers that plan bricks live with the stores: every host under this
+  // provider plans, whether it is the viewport or a stage mounting the scene.
+  useEffect(() => (scope ? startSceneTrackers(scope) : undefined), [scope]);
 
   return (
-    <SceneEventsContext.Provider value={events}>
-    <SceneInputContext.Provider value={input}>
-    <SceneFloatStoreContext.Provider value={floatStore}>
-    <StagedLayersStoreContext.Provider value={stagedStore}>
-    <SceneScopeStatusContext.Provider value={status}>
-      <ModeStoreContext.Provider value={scope?.modeStore ?? null}>
-        <ViewStoreContext.Provider value={scope?.viewStore ?? null}>
-          <ViewerStoreContext.Provider value={scope?.viewerStore ?? null}>
-            <SelectionStoreContext.Provider value={scope?.selectionStore ?? null}>
-              <SceneStoreContext.Provider value={scope?.sceneStore ?? null}>
-                <AnimationStoreContext.Provider value={scope?.animationStore ?? null}>
-                  <RoiDrawingStoreContext.Provider value={scope?.roiDrawingStore ?? null}>
-                    <RoiDrawSessionStoreContext.Provider value={scope?.roiDrawSessionStore ?? null}>
-                      <RoiSelectionStoreContext.Provider value={scope?.roiSelectionStore ?? null}>
-                       <BrushSkeletonStoreContext.Provider value={scope?.brushSkeletonStore ?? null}>
-                       <MeshDesignStoreContext.Provider value={scope?.meshDesignStore ?? null}>
-                        {/* Reads the scene stores, so it can only mount once
-                            the scope exists — and unmounting it when the scope
-                            goes is exactly what eases the app back to the
-                            user's own brand color. */}
-                        {scope && props.brandTheme !== false && <SceneBrandTheme />}
-                        {scope && <DisplayRemapSync />}
-                        {/* Shared (client, datalayer) attribute service: the
-                            probe tracker holds the same refcounted instance, so
-                            ROI lookups reuse its plan cache and DuckDB engine.
-                            Needs no scene stores, so it mounts unconditionally. */}
-                        <AttributeServiceProvider>
-                          {props.children}
-                        </AttributeServiceProvider>
-                       </MeshDesignStoreContext.Provider>
-                       </BrushSkeletonStoreContext.Provider>
-                      </RoiSelectionStoreContext.Provider>
-                    </RoiDrawSessionStoreContext.Provider>
-                  </RoiDrawingStoreContext.Provider>
-                </AnimationStoreContext.Provider>
-              </SceneStoreContext.Provider>
-            </SelectionStoreContext.Provider>
-          </ViewerStoreContext.Provider>
-        </ViewStoreContext.Provider>
-      </ModeStoreContext.Provider>
-    </SceneScopeStatusContext.Provider>
-    </StagedLayersStoreContext.Provider>
-    </SceneFloatStoreContext.Provider>
-    </SceneInputContext.Provider>
-    </SceneEventsContext.Provider>
+    <SceneScopeProviders
+      values={{
+        events,
+        input,
+        floatStore,
+        stagedStore,
+        status,
+        modeStore: scope?.modeStore ?? null,
+        viewStore: scope?.viewStore ?? null,
+        viewerStore: scope?.viewerStore ?? null,
+        selectionStore: scope?.selectionStore ?? null,
+        sceneStore: scope?.sceneStore ?? null,
+        animationStore: scope?.animationStore ?? null,
+        roiDrawingStore: scope?.roiDrawingStore ?? null,
+        roiDrawSessionStore: scope?.roiDrawSessionStore ?? null,
+        roiSelectionStore: scope?.roiSelectionStore ?? null,
+        brushSkeletonStore: scope?.brushSkeletonStore ?? null,
+        meshDesignStore: scope?.meshDesignStore ?? null,
+      }}
+    >
+      {/* Reads the scene stores, so it can only mount once
+          the scope exists — and unmounting it when the scope
+          goes is exactly what eases the app back to the
+          user's own brand color. */}
+      {scope && props.brandTheme !== false && <SceneBrandTheme />}
+      {scope && <DisplayRemapSync />}
+      {/* Shared (client, datalayer) attribute service: the
+          probe tracker holds the same refcounted instance, so
+          ROI lookups reuse its plan cache and DuckDB engine.
+          Needs no scene stores, so it mounts unconditionally. */}
+      <AttributeServiceProvider>{props.children}</AttributeServiceProvider>
+    </SceneScopeProviders>
   );
+};
+
+/** Every value a `SceneProvider` provides: the scope's stores and what lives beside them. */
+type SceneScopeValues = {
+  events: ContextValue<typeof SceneEventsContext>;
+  input: ContextValue<typeof SceneInputContext>;
+  floatStore: ContextValue<typeof SceneFloatStoreContext>;
+  stagedStore: ContextValue<typeof StagedLayersStoreContext>;
+  status: ContextValue<typeof SceneScopeStatusContext>;
+  modeStore: ContextValue<typeof ModeStoreContext>;
+  viewStore: ContextValue<typeof ViewStoreContext>;
+  viewerStore: ContextValue<typeof ViewerStoreContext>;
+  selectionStore: ContextValue<typeof SelectionStoreContext>;
+  sceneStore: ContextValue<typeof SceneStoreContext>;
+  animationStore: ContextValue<typeof AnimationStoreContext>;
+  roiDrawingStore: ContextValue<typeof RoiDrawingStoreContext>;
+  roiDrawSessionStore: ContextValue<typeof RoiDrawSessionStoreContext>;
+  roiSelectionStore: ContextValue<typeof RoiSelectionStoreContext>;
+  brushSkeletonStore: ContextValue<typeof BrushSkeletonStoreContext>;
+  meshDesignStore: ContextValue<typeof MeshDesignStoreContext>;
+};
+
+type ContextValue<C> = C extends Context<infer V> ? V : never;
+
+/**
+ * The scene's contexts, nested once: `SceneProvider` provides them, and a
+ * bridge (`useSceneScopeBridge`) provides the same values again somewhere else.
+ * One list, so a context added here is carried across a bridge too.
+ */
+const SceneScopeProviders = ({ values: v, children }: { values: SceneScopeValues; children: ReactNode }) => (
+  <SceneEventsContext.Provider value={v.events}>
+  <SceneInputContext.Provider value={v.input}>
+  <SceneFloatStoreContext.Provider value={v.floatStore}>
+  <StagedLayersStoreContext.Provider value={v.stagedStore}>
+  <SceneScopeStatusContext.Provider value={v.status}>
+    <ModeStoreContext.Provider value={v.modeStore}>
+      <ViewStoreContext.Provider value={v.viewStore}>
+        <ViewerStoreContext.Provider value={v.viewerStore}>
+          <SelectionStoreContext.Provider value={v.selectionStore}>
+            <SceneStoreContext.Provider value={v.sceneStore}>
+              <AnimationStoreContext.Provider value={v.animationStore}>
+                <RoiDrawingStoreContext.Provider value={v.roiDrawingStore}>
+                  <RoiDrawSessionStoreContext.Provider value={v.roiDrawSessionStore}>
+                    <RoiSelectionStoreContext.Provider value={v.roiSelectionStore}>
+                     <BrushSkeletonStoreContext.Provider value={v.brushSkeletonStore}>
+                     <MeshDesignStoreContext.Provider value={v.meshDesignStore}>
+                      {children}
+                     </MeshDesignStoreContext.Provider>
+                     </BrushSkeletonStoreContext.Provider>
+                    </RoiSelectionStoreContext.Provider>
+                  </RoiDrawSessionStoreContext.Provider>
+                </RoiDrawingStoreContext.Provider>
+              </AnimationStoreContext.Provider>
+            </SceneStoreContext.Provider>
+          </SelectionStoreContext.Provider>
+        </ViewerStoreContext.Provider>
+      </ViewStoreContext.Provider>
+    </ModeStoreContext.Provider>
+  </SceneScopeStatusContext.Provider>
+  </StagedLayersStoreContext.Provider>
+  </SceneFloatStoreContext.Provider>
+  </SceneInputContext.Provider>
+  </SceneEventsContext.Provider>
+);
+
+/**
+ * Carry the scene's contexts to UI drawn somewhere else: a component that
+ * provides, around its children, every value the `SceneProvider` above this
+ * call provides. For a scene mounted in another canvas (a stage), whose
+ * providers live in the canvas' own React tree, and whose DOM panels (the
+ * debug panel) the host draws beside the canvas, where those contexts are not.
+ *
+ * The values are read where this is called and kept current by re-rendering
+ * there; the stores themselves are stable for the scope's life. The bridged
+ * subtree gets its own attribute service provider (the service is shared and
+ * refcounted, so it is the same one).
+ */
+export const useSceneScopeBridge = (): ComponentType<{ children: ReactNode }> => {
+  const values: SceneScopeValues = {
+    events: useContext(SceneEventsContext),
+    input: useContext(SceneInputContext),
+    floatStore: useContext(SceneFloatStoreContext),
+    stagedStore: useContext(StagedLayersStoreContext),
+    status: useContext(SceneScopeStatusContext),
+    modeStore: useContext(ModeStoreContext),
+    viewStore: useContext(ViewStoreContext),
+    viewerStore: useContext(ViewerStoreContext),
+    selectionStore: useContext(SelectionStoreContext),
+    sceneStore: useContext(SceneStoreContext),
+    animationStore: useContext(AnimationStoreContext),
+    roiDrawingStore: useContext(RoiDrawingStoreContext),
+    roiDrawSessionStore: useContext(RoiDrawSessionStoreContext),
+    roiSelectionStore: useContext(RoiSelectionStoreContext),
+    brushSkeletonStore: useContext(BrushSkeletonStoreContext),
+    meshDesignStore: useContext(MeshDesignStoreContext),
+  };
+  const key = Object.values(values);
+  // A new bridge only when a value moved: the bridged subtree keeps its state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => {
+    const Bridge = ({ children }: { children: ReactNode }) => (
+      <SceneScopeProviders values={values}>
+        <AttributeServiceProvider>{children}</AttributeServiceProvider>
+      </SceneScopeProviders>
+    );
+    return Bridge;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, key);
 };

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as THREE from "three";
 import { useSceneNotice, useSceneStoreApi } from "@arkitektio/bsx/renderer/bloks/scene/context";
 import { stageMatrix, strayReferences, type MountFrame } from "./frame";
+import type { MountBox, MountEntry, MountRegistry } from "./registry";
 
 /**
  * The references the mounts of one stage are in, so a stage holding two spaces
@@ -62,6 +63,64 @@ export const useMountReady = (ready: boolean) => {
   }, [markReady, ready]);
 };
 
+/** A getter for the box a mount's content declares (`MountBox`, in the mount's own space). */
+type ExtentGetter = () => MountBox | null;
+
+const MountExtentContext = React.createContext<(getter: ExtentGetter | null) => void>(() => {});
+
+/**
+ * Declare where the mount's content lies, in the mount's own space, read when the
+ * view is centred on the mounts: a scene that knows its layers' boxes before any
+ * brick has drawn. A mount that declares nothing is measured by what it drew.
+ */
+export const useMountExtent = (getter: ExtentGetter | null) => {
+  const declare = React.useContext(MountExtentContext);
+  React.useEffect(() => {
+    declare(getter);
+    return () => declare(null);
+  }, [declare, getter]);
+};
+
+const MountDebugPanelContext = React.createContext<(panel: React.ComponentType | null) => void>(() => {});
+
+/**
+ * Hand the stage this mount's own debug panel: listed in the stage's settings
+ * while debug mode is on, drawn over the canvas when switched on. The panel is
+ * drawn OUTSIDE the canvas, so it must carry whatever contexts it reads (a
+ * mikro scene wraps it in its scope bridge). Keep it stable: a new component
+ * remounts the panel.
+ */
+export const useMountDebugPanel = (panel: React.ComponentType | null) => {
+  const offer = React.useContext(MountDebugPanelContext);
+  React.useEffect(() => {
+    offer(panel);
+    return () => offer(null);
+  }, [offer, panel]);
+};
+
+const MountRegistryContext = React.createContext<MountRegistry | null>(null);
+
+/** The stage's mounts, for its controls (outside the canvas) and its camera rig (inside). */
+export const MountRegistryProvider = MountRegistryContext.Provider;
+
+export const useMountRegistry = (): MountRegistry | null => React.useContext(MountRegistryContext);
+
+const noMounts: readonly MountEntry[] = [];
+
+/** The stage's mounts, re-rendering when one comes or goes. */
+export const useMounts = (): readonly MountEntry[] => {
+  const registry = useMountRegistry();
+  return React.useSyncExternalStore(registry?.subscribe ?? noSubscription, registry?.list ?? (() => noMounts));
+};
+
+const noneOpen: readonly string[] = [];
+
+/** The mounts whose debug panel is switched on. */
+export const useMountDebugOpen = (): readonly string[] => {
+  const registry = useMountRegistry();
+  return React.useSyncExternalStore(registry?.subscribe ?? noSubscription, registry?.debugOpen ?? (() => noneOpen));
+};
+
 /** Given by a stage to the mounts inside it. */
 export const MountReferencesProvider = ({ children }: { children: React.ReactNode }) => {
   const references = React.useMemo(createReferences, []);
@@ -92,12 +151,15 @@ const useStrayReferenceNotice = (id: string, reference: string | null) => {
  */
 export const MountGroup = ({
   id,
+  label,
   frame,
   transform,
   output,
   children,
 }: {
   id: string;
+  /** What the stage's controls call the mount ("Center on …"); its id when left out. */
+  label?: string;
   frame: MountFrame;
   transform?: unknown;
   output?: unknown;
@@ -127,10 +189,38 @@ export const MountGroup = ({
     return () => store.getState().setPlaced(key, null);
   }, [group, ready, id, store]);
 
+  // Registered from the start, ready or not: a mount that draws nothing yet is
+  // still one to centre the view on.
+  const registry = useMountRegistry();
+  const extent = React.useRef<ExtentGetter | null>(null);
+  const declareExtent = React.useCallback((getter: ExtentGetter | null) => {
+    extent.current = getter;
+  }, []);
+  // A function in state is a setter's updater: wrapped, so the component is stored as is.
+  const [debugPanel, setDebugPanel] = React.useState<{ Panel: React.ComponentType } | null>(null);
+  const offerDebugPanel = React.useCallback(
+    (Panel: React.ComponentType | null) => setDebugPanel(Panel ? { Panel } : null),
+    [],
+  );
+  React.useEffect(() => {
+    if (!registry || !group) return;
+    return registry.register({
+      id,
+      label: label ?? id,
+      object: group,
+      extent: () => extent.current?.() ?? null,
+      debugPanel: debugPanel?.Panel ?? null,
+    });
+  }, [registry, group, id, label, debugPanel]);
+
   return (
     <group ref={setGroup} matrixAutoUpdate={false}>
       <MountObjectContext.Provider value={group}>
-        <MountReadyContext.Provider value={setReady}>{children}</MountReadyContext.Provider>
+        <MountExtentContext.Provider value={declareExtent}>
+          <MountDebugPanelContext.Provider value={offerDebugPanel}>
+            <MountReadyContext.Provider value={setReady}>{children}</MountReadyContext.Provider>
+          </MountDebugPanelContext.Provider>
+        </MountExtentContext.Provider>
       </MountObjectContext.Provider>
     </group>
   );

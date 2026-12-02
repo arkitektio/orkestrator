@@ -6,8 +6,8 @@ import { stackLayout, type StackableLayer } from "./stackLayout";
 /**
  * Keeps the row layout in step with what is drawn.
  *
- * Headless, and a VANILLA subscriber by construction — the pattern mikro uses for
- * `VisibilityManager`: it renders once, never again, and all its reactivity lives
+ * Headless, and a VANILLA subscriber by construction — the pattern of mikro's scene
+ * trackers (`sceneTrackers.ts`): it renders once, never again, and all its reactivity lives
  * in store subscriptions. It recomputes only when the drawn set or the layout mode
  * changes, which is UI cadence; the store then keeps every unchanged band's
  * identity, so a relayout touches only the lines whose rows actually moved.

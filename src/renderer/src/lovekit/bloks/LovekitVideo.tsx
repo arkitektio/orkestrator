@@ -1,12 +1,13 @@
 import * as React from "react";
 import * as THREE from "three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useTracks } from "@livekit/components-react";
 import { Track, type RemoteVideoTrack, type Room } from "livekit-client";
 
 import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useSceneNotice } from "@arkitektio/bsx/renderer/bloks/scene/context";
 import { useBlok, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
+import { describeError } from "@/core/notify";
 import { MountGroup, useMountReady } from "@/core/blok/mount/MountGroup";
 import type { MountFrame } from "@/core/blok/mount/frame";
 import { StreamKind, useGetStreamQuery, type VideoFormatFragment } from "@/lovekit/api/graphql";
@@ -15,8 +16,19 @@ import { useConnector } from "@/lovekit/components/StreamView";
 
 import { lovekitVideoSchema } from "./index";
 
-/** Where a frame's pixels are: the row and column axes, their step and their origin. */
-type PixelGrid = { frame: MountFrame; row: { scale: number; offset: number }; column: { scale: number; offset: number } };
+/** A frame's size in pixels. */
+type FrameSize = { width: number; height: number };
+
+/**
+ * Where a frame's pixels are: the row and column axes, their step and their
+ * origin, and the frame's size as published (`shape`), when the format says it.
+ */
+type PixelGrid = {
+  frame: MountFrame;
+  row: { scale: number; offset: number };
+  column: { scale: number; offset: number };
+  published: FrameSize | null;
+};
 
 /**
  * The first two SPACE axes of a video format are its rows and columns, as an
@@ -29,6 +41,9 @@ export const pixelGridOf = (format: VideoFormatFragment | null | undefined): Pix
   const [rowAxis, columnAxis] = spatial;
   const row = step(rowAxis.name);
   const column = step(columnAxis.name);
+  const extent = (name: string) => format.shape?.[format.axes.findIndex((axis) => axis.name === name)];
+  const height = extent(rowAxis.name);
+  const width = extent(columnAxis.name);
   return {
     frame: {
       reference: format.reference,
@@ -39,6 +54,7 @@ export const pixelGridOf = (format: VideoFormatFragment | null | undefined): Pix
     },
     row: { scale: row?.scale ?? 1, offset: row?.offset ?? 0 },
     column: { scale: column?.scale ?? 1, offset: column?.offset ?? 0 },
+    published: width && height && width > 0 && height > 0 ? { width, height } : null,
   };
 };
 
@@ -94,19 +110,20 @@ const useTrackVideo = (track: RemoteVideoTrack | undefined): HTMLVideoElement | 
   return video;
 };
 
+/**
+ * The quad is as large as the frame the publisher sends (its `shape`), not as
+ * the frames that arrive: adaptive stream and simulcast hand a smaller layer to
+ * a small view, and the picture must not shrink with it. The texture is made
+ * again for every size that arrives: the WebGPU renderer sizes a texture once,
+ * and a copy of a frame of another size fails without a word, leaving the quad
+ * empty or frozen.
+ */
 const VideoQuad = ({ video, grid, opacity }: { video: HTMLVideoElement; grid: PixelGrid; opacity: number }) => {
-  const texture = React.useMemo(() => {
-    const t = new THREE.VideoTexture(video);
-    t.flipY = false;
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, [video]);
-  React.useEffect(() => () => texture.dispose(), [texture]);
-
-  const [size, setSize] = React.useState({ width: video.videoWidth, height: video.videoHeight });
+  const [received, setReceived] = React.useState<FrameSize>({ width: video.videoWidth, height: video.videoHeight });
   React.useEffect(() => {
-    // The publisher remakes its track when its frame size changes.
-    const read = () => setSize({ width: video.videoWidth, height: video.videoHeight });
+    // The publisher remakes its track when its frame size changes; a layer switch resizes too.
+    const read = () => setReceived({ width: video.videoWidth, height: video.videoHeight });
+    read();
     video.addEventListener("loadedmetadata", read);
     video.addEventListener("resize", read);
     return () => {
@@ -114,26 +131,79 @@ const VideoQuad = ({ video, grid, opacity }: { video: HTMLVideoElement; grid: Pi
       video.removeEventListener("resize", read);
     };
   }, [video]);
+  const arrived = received.width > 0 && received.height > 0;
 
+  const texture = React.useMemo(() => {
+    if (!arrived) return null;
+    const t = new THREE.VideoTexture(video);
+    t.flipY = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+    // One texture per arriving size (see above).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video, arrived, received.width, received.height]);
+  React.useEffect(() => () => texture?.dispose(), [texture]);
+
+  // Every drawn frame takes the newest picture: the texture's own frame callback is
+  // not to be relied on for a video nobody sees (it sits transparent over the canvas).
+  useFrame(() => {
+    if (texture && video.readyState >= video.HAVE_CURRENT_DATA) texture.needsUpdate = true;
+  });
+
+  const size = grid.published ?? (arrived ? received : null);
   const geometry = React.useMemo(
-    () => (size.width > 0 && size.height > 0 ? quadFor(grid, size.width, size.height) : null),
-    [grid, size.width, size.height],
+    () => (size ? quadFor(grid, size.width, size.height) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [grid, size?.width, size?.height],
   );
   React.useEffect(() => () => geometry?.dispose(), [geometry]);
-  useMountReady(geometry !== null);
-  if (!geometry) return null;
+  useMountReady(geometry !== null && texture !== null);
+  if (!geometry || !texture) return null;
   return (
     <mesh geometry={geometry}>
-      <meshBasicMaterial map={texture} side={THREE.DoubleSide} transparent={opacity < 1} opacity={opacity} />
+      <meshBasicMaterial key={texture.uuid} map={texture} side={THREE.DoubleSide} transparent={opacity < 1} opacity={opacity} />
     </mesh>
   );
 };
 
-/** The stream's track in its agent's joined room, drawn on the quad once it plays. */
-const RoomVideo = ({ room, streamKey, grid, opacity }: { room: Room; streamKey: string; grid: PixelGrid; opacity: number }) => {
-  const tracks = useTracks([Track.Source.Camera], { room, onlySubscribed: true });
-  const reference = tracks.find((candidate) => candidate.publication?.trackName === streamKey);
+/** True once `flag` has held for `ms`: a state said only if it lasts. */
+const useLasting = (flag: boolean, ms: number): boolean => {
+  const [lasting, setLasting] = React.useState(false);
+  React.useEffect(() => {
+    if (!flag) {
+      setLasting(false);
+      return;
+    }
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => clearTimeout(timer);
+  }, [flag, ms]);
+  return flag && lasting;
+};
+
+/**
+ * The stream's track in its agent's joined room, drawn on the quad once it plays.
+ * Found by its name (the stream's key) as a camera or an unmarked track: a
+ * publisher that sets no source publishes as unknown.
+ */
+const RoomVideo = ({
+  room,
+  stream,
+  grid,
+  opacity,
+}: {
+  room: Room;
+  stream: { key: string; title: string; live?: boolean | null };
+  grid: PixelGrid;
+  opacity: number;
+}) => {
+  const tracks = useTracks([Track.Source.Camera, Track.Source.Unknown], { room, onlySubscribed: true });
+  const reference = tracks.find((candidate) => candidate.publication?.trackName === stream.key);
   const video = useTrackVideo(reference?.publication?.track as RemoteVideoTrack | undefined);
+  const missing = useLasting(!reference, 2_000);
+  useSceneNotice(
+    missing ? (stream.live === false ? `${stream.title} is offline` : `Waiting for ${stream.title}`) : null,
+    missing ? `Joined the agent's room, but it publishes no track named "${stream.key}".` : undefined,
+  );
   return video ? <VideoQuad video={video} grid={grid} opacity={opacity} /> : null;
 };
 
@@ -154,18 +224,24 @@ export const LovekitVideoRender = ({ component }: BlokRenderArgs) => {
   const problem = !value
     ? null
     : error
-      ? `The stream could not be loaded: ${error.message}`
+      ? `The stream could not be loaded: ${describeError(error).message}`
       : stream && stream.kind !== StreamKind.Video
         ? `${stream.title} is no video stream.`
         : stream && !grid
           ? `${stream.title} declares no pixel axes (videoFormat with two SPACE axes): it cannot be placed.`
           : null;
   useSceneNotice(problem ? "A video mount cannot be drawn" : null, problem ?? undefined);
+  // The room keeps trying; until it is in, the mount says why nothing is drawn.
+  const unjoined = stream && room?.status === "error" ? room : null;
+  useSceneNotice(
+    unjoined ? `${stream?.title} cannot be watched` : null,
+    unjoined ? `The agent's room could not be joined (${describeError(new Error(unjoined.error ?? "")).message}). Trying again.` : undefined,
+  );
 
   if (!stream || !grid) return null;
   return (
-    <MountGroup id={component.id} frame={grid.frame} transform={transform} output={output}>
-      {room?.room ? <RoomVideo room={room.room} streamKey={stream.key} grid={grid} opacity={opacity} /> : null}
+    <MountGroup id={component.id} label={stream.title} frame={grid.frame} transform={transform} output={output}>
+      {room?.room ? <RoomVideo room={room.room} stream={stream} grid={grid} opacity={opacity} /> : null}
     </MountGroup>
   );
 };

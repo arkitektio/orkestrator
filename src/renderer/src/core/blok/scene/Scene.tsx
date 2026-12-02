@@ -2,11 +2,17 @@ import * as React from 'react';
 import * as THREE from 'three';
 import {Canvas, useFrame, useThree} from '@react-three/fiber';
 import {OrbitControls} from '@react-three/drei';
-import {Anchor, GripVertical, Grid3x3, Pin, RotateCw, Scan, Settings2, X} from 'lucide-react';
+import {Anchor, Crosshair, GripVertical, Grid3x3, Pin, RotateCw, Scan, Settings2, X} from 'lucide-react';
 import {NAVIGATE_BUTTONS_3D} from '@/core/data/scene/camera/navigateButtons';
 import {Button} from '@/core/ui/button';
 import {ButtonGroup} from '@/core/ui/button-group';
-import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '@/core/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/core/ui/dropdown-menu';
 import {
   Popover,
   PopoverContent,
@@ -41,7 +47,15 @@ import {useTabVisible} from '@/core/tabs/TabVisibilityContext';
 import {usePersistedComponentState} from '@arkitektio/bsx/renderer/persist';
 import {useBlokReady, useBlokSnapshotMode} from '@arkitektio/bsx/preview/snapshotMode';
 import {createWebGPURendererFactory} from '@/core/data/scene/gpu/createWebGPURenderer';
-import {MountReferencesProvider} from '@/core/blok/mount/MountGroup';
+import {
+  MountReferencesProvider,
+  MountRegistryProvider,
+  useMountDebugOpen,
+  useMountRegistry,
+  useMounts,
+} from '@/core/blok/mount/MountGroup';
+import {useDebugMode} from '@/core/debug/DebugContext';
+import {createMountRegistry, mountsWorldBox} from '@/core/blok/mount/registry';
 
 /**
  * The app's own 3D surface for scene bloks: canvas, camera, ground, the cards
@@ -164,6 +178,36 @@ const CameraRig = ({pose}: {pose?: ScenePose | null}) => {
     if (view.serial === 0 && restore()) return;
     frame(view.name);
   }, [frame, restore, view]);
+
+  // Centre on the mounts: look at them from where the viewer looks now, as far
+  // back as frames them. A mount with no size yet (nothing drawn, nothing
+  // declared) is turned to without a change of distance.
+  const registry = useMountRegistry();
+  React.useEffect(() => {
+    if (!registry) return;
+    return registry.onCenterRequest(which => {
+      const camera = three().camera as THREE.PerspectiveCamera;
+      const controls = three().controls as unknown as {target: THREE.Vector3; update: () => void} | null;
+      if (!ready || !controls) return;
+      const entries = registry.list().filter(entry => which === null || which.includes(entry.id));
+      if (entries.length === 0) return;
+      const {extent, origins} = mountsWorldBox(entries);
+      (extent ?? origins).getBoundingSphere(sphere);
+      const direction = camera.position.clone().sub(controls.target);
+      const current = direction.length();
+      if (!(current > 0)) direction.set(...VIEW_DIRECTIONS[store.getState().view.name]);
+      direction.normalize();
+      const fov = (camera.fov * Math.PI) / 180;
+      const distance =
+        extent && sphere.radius > 0 ? (sphere.radius / Math.sin(fov / 2)) * 1.15 : current > 0 ? current : 1;
+      controls.target.copy(sphere.center);
+      camera.position.copy(sphere.center).addScaledVector(direction, distance);
+      camera.near = Math.max(distance / 200, 1e-9);
+      camera.far = distance * 200;
+      camera.updateProjectionMatrix();
+      controls.update();
+    });
+  }, [ready, registry, store, three]);
 
   const framedFor = React.useRef(0);
   React.useEffect(() => {
@@ -594,6 +638,90 @@ const NAVIGATION_HINTS: Array<[string, string]> = [
 ];
 
 /**
+ * Centre the view on what the stage mounts (a mikro scene, a live video): one
+ * button for one mount, a choice for several. Shown only where there are mounts.
+ */
+const CenterOnMounts = ({className}: {className: string}) => {
+  const registry = useMountRegistry();
+  const mounts = useMounts();
+  if (!registry || mounts.length === 0) return null;
+  if (mounts.length === 1) {
+    return (
+      <Button
+        variant="outline"
+        size="xs"
+        className={className}
+        onClick={() => registry.requestCenter(null)}
+        title={`Center the view on ${mounts[0].label}`}
+      >
+        <Crosshair className="h-3.5 w-3.5" />
+      </Button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="xs" className={className} title="Center the view on what is mounted">
+          <Crosshair className="h-3.5 w-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="end">
+        <DropdownMenuItem onSelect={() => registry.requestCenter(null)}>All mounts</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {mounts.map(mount => (
+          <DropdownMenuItem key={mount.id} onSelect={() => registry.requestCenter([mount.id])}>
+            {mount.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+/**
+ * Debug mode: a switch per mount that brings its own debug panel (a mikro
+ * scene's renderer panel), in the settings. Nothing outside debug mode, or
+ * when no mount brings one.
+ */
+const MountDebugSettings = () => {
+  const debug = useDebugMode();
+  const registry = useMountRegistry();
+  const mounts = useMounts().filter(mount => mount.debugPanel !== null);
+  const open = useMountDebugOpen();
+  if (!debug || !registry || mounts.length === 0) return null;
+  return (
+    <div className="mt-2 border-t border-border/60 pt-2">
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Debug panels</p>
+      {mounts.map(mount => (
+        <SettingRow
+          key={mount.id}
+          label={mount.label}
+          hint="What this mount reports about itself, shown over the view."
+          checked={open.includes(mount.id)}
+          onChange={checked => registry.setDebugOpen(mount.id, checked)}
+        />
+      ))}
+    </div>
+  );
+};
+
+/** The debug panels switched on in the settings, over the view; only in debug mode. */
+const MountDebugPanels = () => {
+  const debug = useDebugMode();
+  const mounts = useMounts();
+  const open = useMountDebugOpen();
+  if (!debug) return null;
+  return (
+    <>
+      {mounts.map(mount => {
+        const Panel = mount.debugPanel;
+        return Panel && open.includes(mount.id) ? <Panel key={mount.id} /> : null;
+      })}
+    </>
+  );
+};
+
+/**
  * The scene's own controls, docked bottom-right like the image viewer's: where
  * to look from, and how the view is drawn. They change the viewer's picture
  * only, never the device.
@@ -633,6 +761,7 @@ const SceneControls = () => {
       >
         <Scan className="h-3.5 w-3.5" />
       </Button>
+      <CenterOnMounts className={`${quiet} w-8`} />
       <Button
         variant={settings.grid ? 'default' : 'outline'}
         size="xs"
@@ -676,6 +805,7 @@ const SceneControls = () => {
             checked={settings.notices}
             onChange={notices => update({notices})}
           />
+          <MountDebugSettings />
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-xs">
             {NAVIGATION_HINTS.map(([gesture, effect]) => (
               <React.Fragment key={gesture}>
@@ -853,6 +983,7 @@ export const SceneSurface = ({
   // What is asked for is where the scene starts; from then on it is the viewer's.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const store = React.useMemo(() => createSceneStore({view, grid: pose?.grid ?? grid}), []);
+  const mounts = React.useMemo(createMountRegistry, []);
   const cards = React.useRef(new Map<string, CardHandle>());
   // A frozen tab would drop the GPU context: stay live hidden.
   useKeepTabLive();
@@ -873,6 +1004,7 @@ export const SceneSurface = ({
 
   return (
     <SceneStoreProvider value={store}>
+      <MountRegistryProvider value={mounts}>
       <div
         ref={frameRef}
         className={className}
@@ -904,6 +1036,7 @@ export const SceneSurface = ({
           <SceneStoreProvider value={store}>
             <BlokNodeErrorSurface.Provider value={SceneErrorSurface}>
               <BlokSceneEmbedProvider value>
+                <MountRegistryProvider value={mounts}>
                 <MountReferencesProvider>
                 <StageToneMapping />
                 <ambientLight intensity={0.7} />
@@ -917,12 +1050,14 @@ export const SceneSurface = ({
                 <OverlayTracker cards={cards} />
                 {snapshot && <FirstFrames />}
                 </MountReferencesProvider>
+                </MountRegistryProvider>
               </BlokSceneEmbedProvider>
             </BlokNodeErrorSurface.Provider>
           </SceneStoreProvider>
         </Canvas>
         <SceneOverlays cards={cards} />
         {controls ? <SceneControls /> : null}
+        {controls ? <MountDebugPanels /> : null}
         {overlay}
         {offersMenu && menuAt ? (
           <SceneMenu at={menuAt} onClose={() => setMenuAt(null)}>
@@ -930,6 +1065,7 @@ export const SceneSurface = ({
           </SceneMenu>
         ) : null}
       </div>
+      </MountRegistryProvider>
     </SceneStoreProvider>
   );
 };

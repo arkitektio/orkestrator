@@ -54,6 +54,8 @@ export type { DisplayMode, InteractionMode };
  * phase — wraps itself in this.
  */
 export { SceneGuard as SceneHostGuard } from "./platform/stores/sceneScope";
+/** The scene's contexts carried to UI a host draws elsewhere (a stage's DOM beside its canvas). */
+export { useSceneScopeBridge } from "./shell/SceneProvider";
 export type SceneHostLayer = HostLayer<SceneLayer["pathToWorld"]>;
 export type HostBox = { min: [number, number, number]; max: [number, number, number] };
 export type ScenePick = { layerId: string; world: [number, number, number] };
@@ -173,6 +175,19 @@ export const useLayerWorldBoxGetter = () => {
     },
     [api],
   );
+};
+
+/**
+ * World-space box of every layer the scene places, read at call time, from
+ * metadata alone: known before a brick has drawn. What a stage centres on.
+ */
+export const useSceneWorldBoxGetter = () => {
+  const api = useSceneStoreApi();
+  return useCallback((): HostBox | null => {
+    const box = computeSceneWorldBox(api.getState().layers);
+    if (!box) return null;
+    return { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] };
+  }, [api]);
 };
 
 /**

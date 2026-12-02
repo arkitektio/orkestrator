@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { plotMap, stageMatrix } from "./frame";
 import { fold } from "./steps";
@@ -28,6 +29,11 @@ describe("mount placement", () => {
     expect(error).toBeNull();
     // Local (x, y) = (0, 0) is y=50 µm, x=100 µm: stage x 1e-4 m, z = −y.
     expect(rounded(rows).map((row) => row[3])).toEqual([1e-4, 0, -5e-5, 1]);
+
+    // A 2D space keeps a z one unit thick (1 µm up): left at zero the matrix is
+    // singular, and three inverts it to zeros.
+    expect(rounded(rows)[1]).toEqual([0, 0, 1e-6, 0]);
+    expect(Math.abs(new THREE.Matrix4().set(...(rows.flat() as Parameters<THREE.Matrix4["set"]>)).determinant())).toBeGreaterThan(0);
 
     const wavelength = { name: "wavelength", type: "SPECTRUM", unit: "nm" };
     const map = plotMap(wavelength, { name: "wavelength", unit: "µm" }, { kind: "SCALE", scale: [2] });

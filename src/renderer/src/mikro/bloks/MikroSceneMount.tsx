@@ -5,11 +5,22 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useSceneNotice } from "@arkitektio/bsx/renderer/bloks/scene/context";
 import { useBlok, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
-import { MountGroup, useMountObject, useMountReady } from "@/core/blok/mount/MountGroup";
+import {
+  MountGroup,
+  useMountDebugPanel,
+  useMountExtent,
+  useMountObject,
+  useMountReady,
+} from "@/core/blok/mount/MountGroup";
 import type { MountFrame } from "@/core/blok/mount/frame";
 import { useGetSceneQuery } from "@/mikro/api/graphql";
 import { Scene } from "@/mikro/components/scene/Scene";
-import { SceneHostGuard, useLiveScene } from "@/mikro/components/scene/sceneHost";
+import {
+  SceneHostGuard,
+  useLiveScene,
+  useSceneScopeBridge,
+  useSceneWorldBoxGetter,
+} from "@/mikro/components/scene/sceneHost";
 
 import { mikroSceneMountSchema } from "./index";
 
@@ -51,6 +62,20 @@ const ReadyScene = () => {
     if (!sized.isEmpty()) setHasSize(true);
   });
   useMountReady(hasSize);
+  // The renderer's debug panel, for the stage to switch on in its settings (debug mode).
+  // The stage draws it beside its canvas, where the scene's stores are not: bridged.
+  const Bridge = useSceneScopeBridge();
+  const DebugPanel = React.useMemo(() => {
+    const Panel = () => (
+      <Bridge>
+        <Scene.DebugPanel />
+      </Bridge>
+    );
+    return Panel;
+  }, [Bridge]);
+  useMountDebugPanel(DebugPanel);
+  // Where the layers lie, before a brick has drawn: what "center on the mounts" frames.
+  useMountExtent(useSceneWorldBoxGetter());
   return <Scene.Mount frame={frame} />;
 };
 
@@ -102,7 +127,7 @@ export const MikroSceneMountRender = ({ component }: BlokRenderArgs) => {
 
   if (!scene || !frame || !webgpu || !owns) return null;
   return (
-    <MountGroup id={component.id} frame={frame} transform={transform} output={output}>
+    <MountGroup id={component.id} label={scene.name} frame={frame} transform={transform} output={output}>
       <Scene.Provider scene={scene} brandTheme={false}>
         <SceneHostGuard>
           <ReadyScene />

@@ -1,6 +1,6 @@
 /**
  * Pure viewport-driven load planning for the 2D plane path: turn the
- * per-layer visible voxel ranges reported by `VisibilityManager`
+ * per-layer visible voxel ranges reported by the visibility tracker (`platform/visibility/visibilityTracker.ts`)
  * (`viewerStore.layerViewRanges`) into narrowed zarr slice selections and an
  * LOD choice, so chunks outside the viewport are never generated or fetched.
  */
