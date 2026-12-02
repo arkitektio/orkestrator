@@ -117,13 +117,14 @@ export const VisualizeControl = ({
               disabled={!option.kind || loading}
               onSelect={() => show(option)}
               className="flex flex-col items-start gap-0.5"
-              title={option.reason ?? undefined}
             >
               <span className="w-full truncate">
                 {option.own ? "Its own space" : option.world.name}
               </span>
-              <span className="line-clamp-2 text-xs text-muted-foreground">
-                {option.kind ? `as ${optionPhrase(option)}` : "Nothing can be shown here"}
+              {/* A disabled item takes no pointer, so the reason is written
+                  out rather than left to a tooltip. */}
+              <span className="line-clamp-3 text-xs text-muted-foreground">
+                {option.kind ? `as ${optionPhrase(option)}` : option.reason}
               </span>
             </DropdownMenuItem>
           ))}

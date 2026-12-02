@@ -53,14 +53,19 @@ export const KIND_NOUN: Record<VisualizationKind, string> = {
 
 /**
  * What showing it in this option makes, in one phrase: "a chart along
- * wavelength (nanometer)", "a grid", "a scene". A chart names its axis, since
- * that is what tells it apart from a picture of the same data.
+ * wavelength (nanometer)", "a chart of its values", "a grid", "a scene". A
+ * chart along an axis names it, since that is what tells it apart from a
+ * picture of the same data.
  */
 export const optionPhrase = (option: VisualizationOption): string => {
   if (!option.kind) return "nothing";
   if (option.kind === VisualizationKind.Chart) {
-    const axis = option.world.axes[0];
-    return axis ? `a chart along ${chartAxisLabel(axis)}` : "a chart";
+    // Along an axis only when the space is one measured axis; a table of
+    // objects is charted by its values, its space just says whose rows.
+    const [axis, ...rest] = option.world.axes;
+    return axis?.unit && rest.length === 0
+      ? `a chart along ${chartAxisLabel(axis)}`
+      : "a chart of its values";
   }
   return `a ${KIND_NOUN[option.kind]}`;
 };
