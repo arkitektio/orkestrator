@@ -86,12 +86,18 @@ type AffineTransformation implements Transformation {
   """
   affine: [[Float!]!]!
 
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -128,6 +134,11 @@ type AffineTransformation implements Transformation {
   selector: Selector
 
   """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
+
+  """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
   """
   validity: PlacementValidity!
@@ -147,6 +158,8 @@ type AffineTransformation implements Transformation {
 A named camera tour of a scene: the poses a viewer pans through, in order. A view artifact -- it cascades with the scene, no placement walk crosses it, and refining a registration moves the data but never the camera
 """
 type Animation {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
 
   """The task this tour was created through, if any"""
@@ -155,6 +168,11 @@ type Animation {
   """The assigner of the creating task, if any"""
   createdThroughBy: User
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   description: String
 
   """
@@ -201,6 +219,11 @@ input AnimationFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -277,6 +300,9 @@ input AnimationWaypointInput {
 A human-drawn shape in an annotation collection's coordinate system. It belongs to the collection, not to a scene: delete the scene and the annotation survives
 """
 type Annotation {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The collection this annotation belongs to; its vectors are expressed in the collection's own coordinate system
   """
@@ -296,12 +322,20 @@ type Annotation {
   When this annotation was drawn. Null for a shape drawn before the time was kept whose history records none
   """
   createdAt: DateTime
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   createdWithTransforms: Int!
 
   """
   The user that drew this annotation, or null when that user is gone or a client created it without one
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The shapes made from this one -- refined, converted, split out of it or merged from it -- oldest first, in any collection. How each was made is on its own `derivedFrom`. Shapes, never containers: data computed from this shape is `derivedResidents`
@@ -399,6 +433,9 @@ type AnnotationChartLayer implements ChartLayer {
   This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   chart: Chart!
 
   """
@@ -408,6 +445,17 @@ type AnnotationChartLayer implements ChartLayer {
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
   color: [Float!]
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: ChartLayerKind!
 
@@ -456,12 +504,23 @@ type AnnotationCollection {
   """The annotations in this collection"""
   annotations(filters: AnnotationFilter, ordering: [AnnotationOrder!]! = [], pagination: OffsetPaginationInput): [Annotation!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the annotations' vectors are expressed in. The collection owns it; `derivedFrom` relates it to whatever the shapes are drawn over
   """
   coordinateSystem: CoordinateSystem!
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this collection's space back into data the shapes are drawn over, in declared order -- the first is the primary parent, the one that places it. An identity into a scene's world for a scene-minted collection, an identity into a dataset's system for one drawn over an image. Empty for a freestanding collection
@@ -516,6 +575,7 @@ The fields an ANNOTATION_COLLECTION derivation reads. Published for codegen; the
 input AnnotationCollectionDerivedFromInput {
   annotationCollection: ID!
   kind: DerivationSourceKind! = ANNOTATION_COLLECTION
+  labels: [ShapeLabelInput!] = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -549,6 +609,11 @@ input AnnotationCollectionFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
 
   """
   Filter by the dataset the shapes are drawn over, following the derivation edge
@@ -678,6 +743,11 @@ input AnnotationFilter {
   createdUnder: ID
 
   """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
+  """
   Filter by the dataset the annotations are drawn over, following the collection's derivation edge
   """
   dataset: ID @deprecated(reason: "Use `relatedTo: {lens: <the dataset's whole lens>, relation: DRAWN_ON}`. Kept because clients built on mikro < 16 still send it.")
@@ -716,6 +786,11 @@ input AnnotationFilter {
 
   """Search by name (case-insensitive substring)"""
   search: String
+
+  """
+  Filter to the shapes traced on this lens: the channel or layer they were drawn over, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where shapes lie
+  """
+  tracedOn: ID
 }
 
 """
@@ -797,12 +872,26 @@ type AnnotationLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
   The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens
   """
   clip: [Window!]!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
 
@@ -857,6 +946,9 @@ type AnnotationLens implements Lens {
   """
   annotations: [Annotation!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -877,6 +969,11 @@ type AnnotationLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -940,9 +1037,19 @@ How an annotation relates to a lens. One vocabulary for both directions: an anno
 """
 enum AnnotationLensRelation {
   """
+  OVERLAPS but not INSIDE: part of the shape is outside the lens, e.g. a path cut off at a tile's edge.
+  """
+  CROSSES_EDGE
+
+  """
   The annotation's collection has an edge into a space of the data the lens looks at: drawn on that dataset, whichever of its lenses.
   """
-  DRAWN_ON
+  DRAWN_ON @deprecated(reason: "A scene's shapes are registered into its world, never into one dataset, so this missed every calibrated image. Use OVERLAPS (or INSIDE); lineage answers what a collection was computed from.")
+
+  """
+  OVERLAPS, and the shape's box lies within the lens' extent on every axis both bound: all of the shape is in the lens. Decided on the box, so a shape that is inside but whose box (under a rotation) is not, reads as CROSSES_EDGE.
+  """
+  INSIDE
 
   """
   Co-registered, and the shape's box meets the lens' extent in the nearest space both reach.
@@ -955,7 +1062,7 @@ enum AnnotationLensRelation {
   REACHABLE
 
   """The annotation's `tracedOn` is the lens."""
-  TRACED_ON
+  TRACED_ON @deprecated(reason: "Not a relation of spaces but what the shape was drawn over: filter annotations by `tracedOn`, lenses by `traced`.")
 }
 
 input AnnotationOrder @oneOf {
@@ -1108,6 +1215,9 @@ type ArrayDataset {
   """
   anchors(filters: CoordinateAnchorFilter, pagination: OffsetPaginationInput): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The dataset's axis names, in array order. Derived from the axes of its intrinsic coordinate system
   """
@@ -1126,6 +1236,14 @@ type ArrayDataset {
 
   """The assigner of the creating task, if any"""
   createdThroughBy: User
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """The multiscale data arrays belonging to this dataset"""
   dataArrays(filters: DataArrayFilter, ordering: [DataArrayOrder!]! = [], pagination: OffsetPaginationInput): [DataArray!]!
@@ -1250,6 +1368,11 @@ type ArrayDataset {
   What this dataset structurally is, materialized at creation from the axes of its intrinsic coordinate system and its level-0 shape: the one spatial spec its SPACE axes denote, then a modifier per non-spatial axis type: the acquisition ones (TIMESERIES, MULTICHANNEL, SPECTRAL, FLIM), then the ones that say what the values or positions are (DISPLACEMENT_FIELD, COORDINATE_FIELD, INDEXED). An axis counts only when it has more than one position. A 3D timelapse is [VOLUME, TIMESERIES, MULTICHANNEL]; a 2D flow field is [IMAGE, DISPLACEMENT_FIELD]. Last comes TRACE, for a dataset that is a curve along one measured axis: a decay is [SCALAR, FLIM, TRACE], a line profile per channel [PROFILE, MULTICHANNEL, TRACE]. A stack stored with a single plane is an IMAGE, and a single frame is not a TIMESERIES; `hasAxisTypes` is the filter for whether an axis is declared at all. Empty while the intrinsic system does not exist yet
   """
   spec: [ArrayDatasetSpec!]!
+
+  """
+  The compositions that draw this dataset: every scene, chart and grid with a layer through any lens of it -- its whole lens or a crop of it. Derived, never stored, kind by kind in registration order and oldest first within a kind. `scenes` is the scenes alone
+  """
+  visualizations: [Visualization!]!
 }
 
 """
@@ -1313,7 +1436,7 @@ input ArrayDatasetFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
 
@@ -1372,6 +1495,11 @@ input ArrayDatasetFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
+  """
+  labelledBy: AnnotationKind
 
   """
   Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level
@@ -1545,6 +1673,9 @@ type ArrayLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The lens' axis names, in array order. A selection never drops or reorders an axis
   """
@@ -1575,6 +1706,11 @@ type ArrayLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Whether the selection narrows a SPACE axis: a crop, not a channel or a frame of the whole field
@@ -1769,12 +1905,13 @@ type AttributePlan {
 }
 
 """
-Show a coordinate system, or one lens, without choosing how. A space with exactly one metric, unit-carrying axis becomes a chart; a space of two enumerating axes (genes against cells, objects against channels) a grid; any other space with a time or space axis a scene; a table lens whose rows have no place a chart of its measurements' values. Over a `coordinateSystem`, either is bootstrapped from what already resides in the space; over a `lens`, it shows that lens' selection and nothing else of its container, the choice read off the space the selection lives in. Both use that kind's default policy and register nothing into any space. Provide exactly one of the two. For a say in the kind or the policy, use `createChartFromCoordinateSystem`, `createSceneFromCoordinateSystem` or `createSceneFromLens`
+Show a coordinate system, or one lens, without choosing how. A space with exactly one metric, unit-carrying axis becomes a chart; a space of two enumerating axes (genes against cells, objects against channels) a grid; any other space with a time or space axis a scene; a table lens whose rows have no place a chart of its measurements' values. Over a `coordinateSystem`, either is bootstrapped from what already resides in the space; over a `lens`, it shows that lens' selection and nothing else of its container, in the space `world` names or the one its axes call for (its own, or one it is registered into, see `visualizationOptions`). Both use that kind's default policy and register nothing into any space. Provide exactly one of the two. For a say in the kind or the policy, use `createChartFromCoordinateSystem`, `createSceneFromCoordinateSystem` or `createSceneFromLens`
 """
 input AutoVisualizeInput {
   coordinateSystem: ID = null
   lens: ID = null
   name: String = null
+  world: ID = null
 }
 
 """
@@ -2170,12 +2307,18 @@ input ByDimensionTransformInput {
 Parts side by side, each mapping its own input axes onto its own output axes by one kind -- a pixel size on (y, x), the instants of each frame read from an array on t, a label mask's ids. Disjoint on both sides, so every axis has one map. An axis no part names is one the edge says nothing about: nothing passes through implicitly, which is how a registration crosses a rank boundary -- a (c,y,x) dataset placed into a (t,z,y,x) world names y and x and says nothing about c, t and z. `inputAxes` and `outputAxes` are the parts' axes, in part order
 """
 type ByDimensionTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -2213,6 +2356,11 @@ type ByDimensionTransformation implements Transformation {
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
+
+  """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
 
   """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
@@ -2353,8 +2501,22 @@ type CellsGridLayer implements GridLayer {
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """How a value becomes a colour"""
   colormap: ColorMap!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   grid: Grid!
   id: ID!
   kind: GridLayerKind!
@@ -2442,12 +2604,23 @@ type ChannelSourceNode implements LayerRenderNode {
 A composition that shows **how much**: values drawn as position. The counterpart of a scene, which shows **where**: in a scene every screen axis is a world axis, data is placed by the graph's edges and values are drawn as appearance (a colour, a size); in a chart at most one axis is drawn from the world and every other position is a value. Every chart has a world -- the domain its layers' rows live in -- and every layer is placed into it. An **AXIS** chart draws its world, one metric axis with a unit, and lays TRACE, SERIES and ANNOTATION layers along it: a timelapse's intensity against `t`. A **VALUES** chart does not draw its world, which says whose rows -- a table's space, usually its INDEX axis -- and its POINTS and DISTRIBUTION layers draw those rows at the values of the columns they name: nuclei at `area` against `volume`, a histogram of `area` per `condition`. Two layers in one VALUES world are about the same rows (a table and the PCA derived from it). The same table lens may be drawn as a scene, at its `(y, x)` coloured by `area`, and as a chart at `(area, volume)`. A chart names data through lenses and owns none of it; if rotating its view would mix units, it is a chart, and if it would not, a scene
 """
 type Chart implements Visualization {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The one measured axis this chart's along-axis layers (TRACE, SERIES, ANNOTATION) are laid along: its name, its type and its unit -- the world's only axis, repeated so a client need not unwrap a list of one. Null when the world is not one measured axis, and then only value layers can be drawn here. A renderer reads it to know whether an axis panel exists before any layer does
   """
   axis: Axis
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   description: String
 
   """
@@ -2495,6 +2668,11 @@ input ChartFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -2528,10 +2706,24 @@ interface ChartLayer {
   This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   chart: Chart!
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
   color: [Float!]
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: ChartLayerKind!
   name: String
@@ -2578,6 +2770,11 @@ input ChartLayerFilter {
 
   """Filter by the chart this layer is drawn in"""
   chart: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -2723,9 +2920,16 @@ input ClearSceneInput {
 An OAuth client (application) that can act against the API, e.g. the app a change was made through.
 """
 type Client {
+  """
+  The identifier of the app this client is a login of; null for a token naming none
+  """
+  app: String
   clientId: String!
   id: ID!
   name: String!
+
+  """The version of the app's release it logged in with"""
+  version: String
 }
 
 """
@@ -3371,12 +3575,23 @@ type CoordinateSystem {
   """
   annotations: [Annotation!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The system's axes, in the order the data has them: for a system backed by an array, its store's dimension order; for a table, its coordinate columns as declared. No ordering by type is imposed on either. What matters downstream is that the *spatial* axes are in array order, which is what the render axes are derived from
   """
   axes(filters: AxisFilter, pagination: OffsetPaginationInput): [Axis!]!
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The wall-clock instant this system's time axis has its origin at: `wall_clock = epoch + t * unit`. A property of the space, not of any composition over it. Meaningful only for a unit-carrying system with a TIME axis (a shared world space); null when the clock is unanchored -- the time axis is still a perfectly composable relative coordinate
@@ -3475,6 +3690,11 @@ input CoordinateSystemFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
 
   """
   Filter to the spaces this dataset's data lives in: its own grid, and the grids of its pyramid levels and lenses
@@ -4647,6 +4867,11 @@ input DeleteDerivedInput {
 
   """What it is"""
   kind: LineageNodeKind!
+
+  """
+  Only what the calling app made from it, and what was made from that; what other apps or people made from it stays
+  """
+  ownOnly: Boolean! = false
 }
 
 """Input for deleting a file by ID"""
@@ -4839,6 +5064,17 @@ type DerivationConflict {
   reason: String!
 }
 
+"""One shape a derivation edge names, and the label value it became"""
+type DerivationShape {
+  """The shape; null once it is deleted"""
+  annotation: Annotation
+
+  """
+  The value the shape's voxels carry in the derived data; null when the data was only computed along or within it
+  """
+  label: Int
+}
+
 """
 Which kind of thing a derivation names as the source its data was computed from: the discriminator of `DerivedFromInput`. The edge itself is the same whichever is chosen -- child space in, source space out -- so a table named as TABLE_DATASET and the same table named as COORDINATE_SYSTEM write the identical row; the read side reports what lives at the far end through `CoordinateSystem.residents`, not which member was used to say it
 """
@@ -4908,6 +5144,11 @@ input DerivedFromInput {
   Which sort of thing the source is. It fixes which id field below is read; any other is rejected
   """
   kind: DerivationSourceKind!
+
+  """
+  (ANNOTATION_COLLECTION) The shapes of the collection that became label values of this data -- an instance map whose ids are paths or ROIs. One edge for the whole collection, one entry per shape; labels are positive and distinct. Read back as the edge's `shapes`, and found with `ArrayDatasetFilter.labelledBy`
+  """
+  labels: [ShapeLabelInput!] = null
 
   """
   (LENS) The lens this data was computed from, of any kind but a network or sparse lens -- those are derived, never derived from. Every container arm below is this arm on the container's whole lens
@@ -5134,12 +5375,26 @@ type DistributionChartLayer implements ChartLayer {
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """How many bins a HISTOGRAM is cut into. Null lets the viewer choose"""
   bins: Int
   chart: Chart!
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
   color: [Float!]
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The column whose values split the rows into one summary each: a text or boolean attribute, a label, a group id, or a long-form CHANNEL coordinate. Null for one summary over every row
@@ -5474,6 +5729,9 @@ type FieldPart {
 A file in its original format (e.g. a microscopy vendor file), stored in a BigFileStore. Files are the raw bytes that array datasets, table datasets and mesh collections are converted from.
 """
 type File {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """The content type of the file"""
   contentType: String
 
@@ -5488,6 +5746,11 @@ type File {
 
   """The user who created this file"""
   creator: User!
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The containers converted out of this file: the datasets a converter wrote from it, one per series. **Not a derivation** -- a file has no coordinate system, so these links claim no geometry and place nothing; they say only that this file's bytes and that data are the same thing
@@ -5577,7 +5840,7 @@ input FileFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
 
@@ -5679,6 +5942,9 @@ scalar FileLike
 A file and a container holding the same data, and which of the two was made from the other. **Not a derivation**: `derivedFrom` states how one space maps into another, and a file has no space, so this claims no geometry and no placement -- only that these bytes and this data are the same thing
 """
 type FileLink {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The data side of the link. Exactly one container is set on a link, and this is it
   """
@@ -5693,6 +5959,11 @@ type FileLink {
 
   """The user who recorded this link"""
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Which side was made from the other: SOURCE when the container was produced from the file (an ingest), RENDITION when the file was written from the container (an export)
@@ -5807,6 +6078,11 @@ input FileLinkFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   direction: FileLinkDirection
 
   """Filter by the file side of the link"""
@@ -6048,6 +6324,9 @@ input FitsConstraintInput {
 A piece of hardware around the sample -- a coverslip, a dish, a holder -- stored as one binary glTF. Ask its `store` for an `accessGrant` and load the file whole; its space's axes carry the units its vertices are in
 """
 type Fixture {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The model's axis-aligned bounding box in its own space, as `{min: [x, y, z], max: [x, y, z]}` in the axes' order and unit, read from the file's accessor bounds at registration. Null when the file declares none
   """
@@ -6060,6 +6339,17 @@ type Fixture {
 
   """When the model was registered"""
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this model's space back into data it was made from, in declared order. Usually empty: a model of hardware derives from nothing and is placed by a registration instead
@@ -6119,6 +6409,11 @@ input FixtureFilter {
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
 
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
   """Filter by the folder this fixture is filed in"""
   folder: ID
   id: ID
@@ -6154,12 +6449,26 @@ type FixtureLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
   The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens
   """
   clip: [Window!]!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The fixture this layer renders: the container of the lens. Its geometry is the glTF file in the model's `store`, fetched whole rather than through this API
@@ -6221,6 +6530,9 @@ type FixtureLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -6241,6 +6553,11 @@ type FixtureLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -6311,6 +6628,9 @@ type Folder {
 
   """The array datasets filed in this folder"""
   arrayDatasets(filters: ArrayDatasetFilter, ordering: [ArrayDatasetOrder!]! = [], pagination: OffsetPaginationInput): [ArrayDataset!]!
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   children(filters: FolderFilter, ordering: [FolderOrder!]! = [], pagination: OffsetPaginationInput): [Folder!]!
   createdAt: DateTime!
 
@@ -6320,6 +6640,11 @@ type Folder {
   """The assigner of the creating task, if any"""
   createdThroughBy: User
   creator: User!
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   description: String
 
   """
@@ -6444,7 +6769,7 @@ input FolderFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
   description: StrFilterLookup
@@ -6695,12 +7020,23 @@ enum GraphTarget {
 A composition that shows **which**: its rows and columns are the members of its world's one or two enumerating axes (INDEX, CHANNEL, CATEGORY), in order and with no distance between them, and a value is drawn as a cell's colour. Beside a scene, which shows *where* (screen axes a place), and a chart, which shows *how much* (values as position): row 3 of a grid comes after row 2, it is not one unit from it. Examples: a sparse matrix of genes against cells as a heatmap; a long-form table's mean per cell and channel; a plate's wells. It adopts its world -- the space whose members it lays out -- names data through lenses and owns none of it
 """
 type Grid implements Visualization {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The axis whose members are the columns: the world's second axis. Null for a grid of one axis, a single column of rows
   """
   columnAxis: Axis
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   description: String
 
   """
@@ -6746,6 +7082,11 @@ input GridFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -6775,8 +7116,22 @@ interface GridLayer {
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """How a value becomes a colour"""
   colormap: ColorMap!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   grid: Grid!
   id: ID!
   kind: GridLayerKind!
@@ -6806,6 +7161,11 @@ input GridLayerFilter {
   DISTINCT: Boolean
   NOT: GridLayerFilter
   OR: GridLayerFilter
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
 
   """Filter by the grid this layer is drawn in"""
   grid: ID
@@ -6882,8 +7242,22 @@ type HeatmapGridLayer implements GridLayer {
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """How a value becomes a colour"""
   colormap: ColorMap!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   grid: Grid!
   id: ID!
   kind: GridLayerKind!
@@ -7107,12 +7481,18 @@ input IdentityTransformInput {
 
 """The identity map: input and output coordinates are the same"""
 type IdentityTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -7149,6 +7529,11 @@ type IdentityTransformation implements Transformation {
   selector: Selector
 
   """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
+
+  """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
   """
   validity: PlacementValidity!
@@ -7177,7 +7562,21 @@ type ImageLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
 
@@ -7253,11 +7652,25 @@ type IntensityLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
   climMax: Float
   climMin: Float
   color: [Int!]
   colormap: ColorMap!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   gamma: Float
   id: ID!
   kind: LayerKind!
@@ -7589,7 +8002,21 @@ type LabelLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
 
@@ -7816,7 +8243,21 @@ interface Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
   name: String
@@ -7867,6 +8308,11 @@ input LayerFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -8028,6 +8474,9 @@ interface Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -8048,6 +8497,11 @@ interface Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -8228,6 +8682,11 @@ input LensFilter {
   createdUnder: ID
 
   """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
+  """
   Filter by whether the lens is a crop: false keeps the lenses over the whole field (a channel, a frame, the whole dataset) and drops those narrowing a SPACE axis; true keeps only the crops. Every lens that is not an array lens counts as uncropped
   """
   cropped: Boolean
@@ -8317,6 +8776,11 @@ input LensFilter {
   Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED]
   """
   tableSpec: [TableDatasetSpec!]
+
+  """
+  Filter to the lens this annotation was traced on, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where the shape lies
+  """
+  traced: ID
 }
 
 """
@@ -8590,6 +9054,11 @@ type LineageEdge {
   A derivation between containers or out of a shape, an ingest from a file, an export to one, or a shape made from a shape
   """
   kind: LineageEdgeKind!
+
+  """
+  (DERIVATION from a shape) The label value the shape became in the child, when the child is a label map of shapes
+  """
+  label: Int
 
   """
   (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it
@@ -8892,12 +9361,18 @@ input MapAxisTransformInput {
 A permutation of axes, mapping each input axis to an output axis by name
 """
 type MapAxisTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -8928,6 +9403,11 @@ type MapAxisTransformation implements Transformation {
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
+
+  """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
 
   """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
@@ -9014,6 +9494,9 @@ type Membership {
 An immutable collection of meshes, stored as one fabriks prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating meshes through GraphQL
 """
 type MeshCollection {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   Every column this collection's objects can be coloured or filtered by, with the control each one's role admits -- the same set `createMeshLayer(colorBys:)` and `filterBys` accept. The nested form of the `colorByOptions` root query, which is where the search, narrowing and paging live; this one hands back the whole list. It walks the coordinate graph once per collection, so read it on a collection, not across a page of them
   """
@@ -9023,6 +9506,17 @@ type MeshCollection {
   The coordinate system the collection's vertices are expressed in. The collection owns it; `derivedFrom` relates it to the data the meshes were extracted from
   """
   coordinateSystem: CoordinateSystem!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this collection's space back into data the meshes were extracted from, in declared order -- the first is the primary parent, the one that places it. An identity when the meshes are in that grid as-is, a scale when they came off a downsampled one, UNMAPPABLE where the lineage is recorded but no geometry is claimed. Empty for a mesh derived from no data at all. The same relation a derived dataset's `derivedFrom` records
@@ -9126,6 +9620,11 @@ input MeshCollectionFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
 
   """
   Filter by the dataset the meshes were extracted from, following the derivation edge
@@ -9252,6 +9751,9 @@ type MeshLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
@@ -9273,6 +9775,17 @@ type MeshLayer implements Layer {
   The colourings this layer offers, in the order a picker should show them. Each is a column of a table this collection's FIELD edge keys into, already checked to be reachable and to exist. Empty means there is nothing to pick and the material color is the rendering
   """
   colorBys: [MeshColorBy!]!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The filters this layer offers, in the order a picker should show them. Each keeps or drops objects by a column of a table this collection's FIELD edge keys into, already checked to be reachable and to exist. Empty means nothing is offered and every object draws
@@ -9328,6 +9841,9 @@ type MeshLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -9348,6 +9864,11 @@ type MeshLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -9506,6 +10027,19 @@ enum MeshShading {
 
 """Schema for unstructured metadata attached to a file."""
 type MetaSchema {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   name: String!
   schema: Any!
@@ -9515,12 +10049,23 @@ type MetaSchema {
 One value recorded about an annotation or a dataset, by an app or a person: a quantity (`magnitude` in `unit`) or a `code` a process emitted. Immutable: a correction is a new metric that `supersedes` it. What a metric means is not said here: kraph, reading every metric from mikro's change feed, says it
 """
 type Metric {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """(code) The category a process emitted"""
   code: String
   createdAt: DateTime!
 
+  """The task it was made through, if any"""
+  createdThrough: Task
+
   """The user it was recorded as"""
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
@@ -9563,6 +10108,11 @@ input MetricFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -10497,6 +11047,9 @@ type Mutation {
 An immutable collection of networks, stored as one konnektion prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating nodes through GraphQL
 """
 type NetworkCollection {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   Everything a layer over this collection can be coloured or filtered by -- the same set `createNetworkLayer(colorBys:)` and `filterBys` accept. The graph attributes the collection itself carries come first (Strahler order, degree, depth, component, a stored radius, a writer's own column -- per node), then every reachable table column and sparse slice (per object). The nested form of the `networkColorByOptions` root query, which is where the search, narrowing and paging live; this one hands back the whole list. It walks the coordinate graph once per collection, so read it on a collection, not across a page of them
   """
@@ -10506,6 +11059,17 @@ type NetworkCollection {
   The coordinate system the collection's node positions are expressed in. The collection owns it; `derivedFrom` relates it to the data the network was traced in
   """
   coordinateSystem: CoordinateSystem!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this collection's space back into data the network was traced in, in declared order -- the first is the primary parent, the one that places it. An identity when the network is in that grid as-is, a scale when it was traced on a downsampled one, UNMAPPABLE where the lineage is recorded but no geometry is claimed. Empty for a network derived from no data at all. The same relation a derived dataset's `derivedFrom` records
@@ -10589,6 +11153,11 @@ input NetworkCollectionFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
 
   """
   Filter by the dataset the networkes were extracted from, following the derivation edge
@@ -10731,6 +11300,9 @@ type NetworkLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
@@ -10747,6 +11319,17 @@ type NetworkLayer implements Layer {
   The colourings this layer offers, in the order a picker should show them. A COLUMN or SPARSE entry colours whole objects, already checked reachable; a GRAPH entry colours per node, by a value the collection itself carries, already checked against its manifest. Empty means there is nothing to pick and the material color is the rendering
   """
   colorBys: [NetworkColorBy!]!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Whether the edge direction is drawn, e.g. as arrowheads. A render setting, never a fact about the graph: an edge is always stored source-to-target
@@ -10825,6 +11408,9 @@ type NetworkLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -10845,6 +11431,11 @@ type NetworkLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -11600,7 +12191,21 @@ type PhasorLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
 
@@ -11909,6 +12514,9 @@ type PointLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
@@ -11916,6 +12524,17 @@ type PointLayer implements Layer {
   """
   colorBys: [LabelColorBy!]!
   colormap: ColorMap
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The filters this layer offers, in the order a picker should show them. Each keeps or drops points by a column of a table this layer's ids key into. Empty means nothing is offered and every point draws
@@ -11983,10 +12602,24 @@ type PointsChartLayer implements ChartLayer {
   This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   chart: Chart!
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
   color: [Float!]
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: ChartLayerKind!
 
@@ -12579,7 +13212,13 @@ type Query {
   """
   What `deleteDerived` would delete: everything made from this object, transitively, nearest first, with what would stop it and what else cascades. The object itself stays, so it is neither listed nor checked; `needsCascade` says whether anything was made from it at all
   """
-  preflightDeleteDerived(id: ID!, kind: LineageNodeKind!): DeletePreflight!
+  preflightDeleteDerived(
+    id: ID!
+    kind: LineageNodeKind!
+
+    """Only what the calling app made from it, as `deleteDerived`'s `ownOnly`"""
+    ownOnly: Boolean! = false
+  ): DeletePreflight!
 
   """
   What deleting this file (the series converted out of it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it
@@ -12690,6 +13329,11 @@ type Query {
   List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations
   """
   transformations(filters: TransformationFilter, ordering: [TransformationOrder!]! = [], pagination: OffsetPaginationInput): [Transformation!]!
+
+  """
+  Every space a lens could be shown in -- its own first, then the spaces it is registered into, nearest first -- with what it would be shown as in each (a chart, a grid, a scene) or why nothing can be, and which one `autoVisualize` takes when given the lens alone. Makes nothing
+  """
+  visualizationOptions(lens: ID!): [VisualizationOption!]!
 }
 
 """The Color scalar type represents a color as a list of 4 values RGBA"""
@@ -12854,6 +13498,9 @@ type RgbLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
 
   """
@@ -12862,6 +13509,17 @@ type RgbLayer implements Layer {
   blueLens: ArrayLens!
   climMax: Float
   climMin: Float
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The single-channel lens drawn as green: a crop of `lens` with its channel axis at one position
@@ -12995,12 +13653,18 @@ type RotationTransformation implements Transformation {
   """The rotation matrix"""
   affine: [[Float!]!]!
 
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -13035,6 +13699,11 @@ type RotationTransformation implements Transformation {
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
+
+  """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
 
   """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
@@ -13204,12 +13873,18 @@ input ScaleTransformInput {
 
 """A per-axis multiplication, with one entry per input axis"""
 type ScaleTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -13251,6 +13926,11 @@ type ScaleTransformation implements Transformation {
   selector: Selector
 
   """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
+
+  """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
   """
   validity: PlacementValidity!
@@ -13278,6 +13958,9 @@ type Scene implements Visualization {
   """
   annotationCollection: AnnotationCollection
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """The viewer background, as RGBA. Null lets the viewer use its own"""
   backgroundColor: [Float!]
 
@@ -13285,6 +13968,17 @@ type Scene implements Visualization {
   When this scene was created. Null for a scene made before the time was kept whose history records none
   """
   createdAt: DateTime
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The lenses that nominate this scene as the one to open for them, and take their thumbnail from it -- a container's whole lens where the container was nominated for. Several may: a scene staging a plate is a reasonable landing place for every well in it. Not the lenses this scene *shows* -- for that, ask each lens' `scenes`, which the coordinate graph derives
@@ -13358,7 +14052,7 @@ input SceneFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
 
@@ -13418,6 +14112,8 @@ input ScenePolicyInput {
 A pre-rendered picture of a composition: every layer of the scene, blended. Clients use snapshots to preview without compositing the layers themselves. A picture of the scene, not of any one lens in it -- `Lens.latestSnapshot` and `ArrayDataset.latestSnapshot` offer the newest picture of the scene the lens nominates, which may stage other data too
 """
 type SceneSnapshot {
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
 
   """The task this snapshot was created through, if any"""
@@ -13426,6 +14122,11 @@ type SceneSnapshot {
   """The assigner of the creating task, if any"""
   createdThroughBy: User
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
@@ -13473,6 +14174,11 @@ input SceneSnapshotFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -13593,12 +14299,18 @@ input SelectorInput {
 An ordered composition of steps, applied first to last: one edge, carrying its map as `steps`. The ingest writes one for a stepped lens and for a downsampled pyramid level (a scale, then the half-voxel translation)
 """
 type SequenceTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -13635,6 +14347,11 @@ type SequenceTransformation implements Transformation {
   selector: Selector
 
   """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
+
+  """
   The steps, applied first to last, each in the axis order of this edge's input. Composing them is composing the edge
   """
   steps: [TransformationStep!]!
@@ -13668,6 +14385,9 @@ type SeriesChartLayer implements ChartLayer {
   This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   chart: Chart!
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
@@ -13677,6 +14397,17 @@ type SeriesChartLayer implements ChartLayer {
   The coordinate column the values are read against: the same name as `alongAxis`, since a table's coordinate columns are its space's axes. Null when the table is no longer placed
   """
   coordinateColumn: String
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: ChartLayerKind!
 
@@ -13816,6 +14547,17 @@ input SettingInput {
   number: Float = null
   quantity: GenericQuantity = null
   text: String = null
+}
+
+"""One shape and the label value it became"""
+input ShapeLabelInput {
+  """The shape, of the collection the entry names"""
+  annotation: ID!
+
+  """
+  The value its voxels carry in the derived data; positive, 0 being background
+  """
+  label: Int!
 }
 
 """Put what a workflow created in a collaboration, as it is now"""
@@ -14077,6 +14819,9 @@ type SparseDataset {
   """
   arrays: [SparseArray!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """The matrix's axis names, in the order its stores' `shape` is written"""
   axisNames: [String!]!
 
@@ -14096,6 +14841,14 @@ type SparseDataset {
 
   """Who assigned that task"""
   createdThroughBy: User
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this matrix's space back into the data it was computed from, in declared order
@@ -14187,7 +14940,7 @@ input SparseDatasetFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
   description: StrFilterLookup
@@ -14342,6 +15095,9 @@ type SparseLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -14362,6 +15118,11 @@ type SparseLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -14578,6 +15339,9 @@ type TableDataset {
   """
   anchors(filters: CoordinateAnchorFilter, pagination: OffsetPaginationInput): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """The table's axis names, in order. Derived from the coordinate columns"""
   axisNames: [String!]!
 
@@ -14599,6 +15363,14 @@ type TableDataset {
 
   """The assigner of the creating task, if any"""
   createdThroughBy: User
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   Every edge from this table's space back into data it was computed from, in declared order -- the first is the primary parent, the one that places it. UNMAPPABLE where the lineage is recorded but no geometry is claimed; empty for a freestanding table. The same relation a derived dataset's `derivedFrom` records
@@ -14753,7 +15525,7 @@ input TableDatasetFilter {
   createdUnder: ID
 
   """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
 
@@ -14949,6 +15721,9 @@ type TableLens implements Lens {
     within: [WindowInput!] = null
   ): [CoordinateAnchor!]!
 
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
+
   """
   The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it
   """
@@ -14969,6 +15744,11 @@ type TableLens implements Lens {
   Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing
   """
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
 
   """
   The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation
@@ -15047,6 +15827,9 @@ type Task {
   """The args canonicalization algorithm/version"""
   argsHashAlgorithm: String!
 
+  """The images this task made"""
+  arrayDatasets(filters: ArrayDatasetFilter, ordering: [ArrayDatasetOrder!]! = [], pagination: OffsetPaginationInput): [ArrayDataset!]!
+
   """The root human causer that assigned the task"""
   assigner: User
 
@@ -15061,6 +15844,9 @@ type Task {
   """The provenance issuer id"""
   issuer: String!
 
+  """The mesh collections this task made"""
+  meshCollections(filters: MeshCollectionFilter, pagination: OffsetPaginationInput): [MeshCollection!]!
+
   """The organization the task ran in"""
   organization: Organization!
 
@@ -15069,6 +15855,12 @@ type Task {
 
   """The root task id of the whole causal tree"""
   rootTaskId: String!
+
+  """The scenes this task made"""
+  scenes(filters: SceneFilter, ordering: [SceneOrder!]! = [], pagination: OffsetPaginationInput): [Scene!]!
+
+  """The tables this task made"""
+  tableDatasets(filters: TableDatasetFilter, ordering: [TableDatasetOrder!]! = [], pagination: OffsetPaginationInput): [TableDataset!]!
 
   """The rekuest task id"""
   taskId: String!
@@ -15143,10 +15935,24 @@ type TraceChartLayer implements ChartLayer {
   This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense
   """
   asAffine(at: [CoordinateInput!] = null): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   chart: Chart!
 
   """The colour the layer is drawn in, as RGBA. Null lets the viewer choose"""
   color: [Float!]
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: ChartLayerKind!
 
@@ -15219,9 +16025,23 @@ type TrackLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
   colorByColumn: String
   colormap: ColorMap
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
   kind: LayerKind!
 
@@ -15426,12 +16246,18 @@ enum TransformKindChoices {
 A directed edge of the coordinate graph, mapping `input` to `output`. Direction is always forward. The concrete kind (Scale, Translation, Affine, Sequence, ...) carries the parameters
 """
 interface Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -15468,6 +16294,11 @@ interface Transformation {
   selector: Selector
 
   """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
+
+  """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
   """
   validity: PlacementValidity!
@@ -15497,6 +16328,11 @@ input TransformationFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
   id: ID
 
   """Filter by list of IDs"""
@@ -15605,12 +16441,18 @@ input TranslationTransformInput {
 
 """A per-axis offset, with one entry per input axis"""
 type TranslationTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -15645,6 +16487,11 @@ type TranslationTransformation implements Transformation {
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
+
+  """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
 
   """The per-axis offsets, in the axis order of the input system"""
   translation: [Float!]!
@@ -15692,12 +16539,18 @@ input UnmappableTransformInput {
 A declared NON-correspondence: the two systems are related -- one was computed from the other -- and no point of either maps to a point of the other. It has no parameters, no rank and no matrix, and no placement search will walk it, in either direction. This is what a per-object measurement table's relation to the image it was measured from looks like
 """
 type UnmappableTransformation implements Transformation {
-  """
-  (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection
-  """
-  annotation: Annotation
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   createdAt: DateTime!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
   creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   id: ID!
 
   """The system this edge maps from"""
@@ -15737,6 +16590,11 @@ type UnmappableTransformation implements Transformation {
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
+
+  """
+  (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map
+  """
+  shapes: [DerivationShape!]!
 
   """
   How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world
@@ -16403,11 +17261,25 @@ type VectorLayer implements Layer {
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
   asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+
+  """Who assigned the task it was made through, if any: who asked for it"""
+  assigner: User
   blending: Blending!
   climMax: Float
   climMin: Float
   color: [Int!]
   colormap: ColorMap!
+
+  """The task it was made through, if any"""
+  createdThrough: Task
+
+  """The user who made it"""
+  creator: User
+
+  """
+  The client (one login of an app) it was made through: its app, release and device
+  """
+  creatorClient: Client
   glyph: VectorGlyph!
   glyphScale: Float
   glyphStride: Int
@@ -16470,6 +17342,41 @@ interface Visualization {
   The space this visualization is laid out over: a scene's place, an AXIS chart's one axis, a VALUES chart's rows (a table's space, not drawn). Never owned by it: several can share the space, it outlives each of them, and deleting one never deletes it
   """
   worldCoordinateSystem: CoordinateSystem!
+}
+
+"""
+The composition a space is shown as: a CHART along its one metric, unit-carrying axis, a GRID of two enumerating axes, a SCENE of any other space with a time or space axis
+"""
+enum VisualizationKind {
+  CHART
+  GRID
+  SCENE
+}
+
+"""
+One space a lens could be shown in, and what it would be shown as there: its own space or one it is registered into. The same rule `autoVisualize` follows, read without making anything
+"""
+type VisualizationOption {
+  """
+  Whether `autoVisualize` takes this space when it is given the lens and no `world`. At most one option is chosen
+  """
+  chosen: Boolean!
+
+  """
+  What the lens would be shown as in this space; null when nothing can be shown there, and `reason` says why
+  """
+  kind: VisualizationKind
+
+  """Whether this is the lens' own space"""
+  own: Boolean!
+
+  """
+  Why nothing can be shown in this space, in prose; null when something can
+  """
+  reason: String
+
+  """The space: the lens' own, or one it is registered into"""
+  world: CoordinateSystem!
 }
 
 """

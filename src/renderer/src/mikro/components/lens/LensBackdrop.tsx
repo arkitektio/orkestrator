@@ -1,29 +1,16 @@
-import { reportErrorAs } from "@/core/notify";
 import { Badge } from "@/core/ui/badge";
-import { Button } from "@/core/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/core/ui/dropdown-menu";
-import { ChevronDown, Eye } from "lucide-react";
 import { DetailLensFragment, useCreateSceneFromLensMutation } from "../../api/graphql";
 import { describeLens, isWholeLens } from "../../lenses";
-import { useVisualizeLens } from "../../lib/visualize";
-import { useGridWorlds } from "../arraydataset/DatasetBackdrop";
+import { VisualizeControl } from "../visualize/VisualizeControl";
 
 /**
  * Visualize a lens that is not an array: a table, a sparse matrix, a mesh, a
- * network or an annotation collection, whole or windowed. The server picks a
- * chart or a scene from the axes of the lens' own space.
+ * network or an annotation collection, whole or windowed. The server picks the
+ * composition and the space (`VisualizeControl`); a scene in a space the lens
+ * is registered into is the explicit lens bootstrap's, which nominates it.
  *
  * The array twin is `CreateSceneControl` (`arraydataset/DatasetBackdrop.tsx`),
- * which also knows how to stage a dataset with no lens at all. A menu appears
- * only when the lens is registered into other spaces: composing it THERE is a
- * say in the world, which is the explicit scene bootstrap's.
+ * which also knows how to stage a dataset with no lens at all.
  */
 const CreateLensSceneControl = ({
   lens,
@@ -32,10 +19,6 @@ const CreateLensSceneControl = ({
   lens: DetailLensFragment;
   onCreated: (sceneId: string) => void;
 }) => {
-  const own = lens.coordinateSystem;
-  const worlds = useGridWorlds(own?.id);
-
-  const [visualize, visualizing] = useVisualizeLens(onCreated);
   const [createScene, { loading: staging }] = useCreateSceneFromLensMutation({
     // The lens nominates its first scene, and that nomination is all this kind
     // of lens can list — awaited, so the page finds the scene it is told about.
@@ -44,47 +27,14 @@ const CreateLensSceneControl = ({
     onCompleted: (result) => onCreated(result.createSceneFromLens.id),
   });
 
-  const loading = visualizing || staging;
-  const stage = (world?: string) =>
-    void (world
-      ? createScene({ variables: { input: { lens: lens.id, world } } })
-      : visualize(lens.id)
-    ).catch(reportErrorAs("Couldn't visualize the lens"));
-
-  const label = loading ? "Visualizing…" : "Visualize";
-
-  if (worlds.length === 0) {
-    return (
-      <Button disabled={loading} onClick={() => stage()}>
-        <Eye className="mr-2 h-4 w-4" />
-        {label}
-      </Button>
-    );
-  }
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button disabled={loading}>
-          <Eye className="mr-2 h-4 w-4" />
-          {label}
-          <ChevronDown className="ml-2 h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="w-64">
-        <DropdownMenuLabel>Compose it in</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => stage()}>
-          {own ? own.name : "Its own space"}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Registered spaces</DropdownMenuLabel>
-        {worlds.map(({ system }) => (
-          <DropdownMenuItem key={system.id} onSelect={() => stage(system.id)}>
-            <span className="truncate">{system.name}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <VisualizeControl
+      lens={lens.id}
+      onScene={onCreated}
+      stageSceneIn={(world) => createScene({ variables: { input: { lens: lens.id, world } } })}
+      staging={staging}
+      errorTitle="Couldn't visualize the lens"
+    />
   );
 };
 

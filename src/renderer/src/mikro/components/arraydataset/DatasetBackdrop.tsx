@@ -1,22 +1,20 @@
-import { reportErrorAs } from "@/core/notify";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/core/ui/dropdown-menu";
-import { useVisualizeLens } from "../../lib/visualize";
-import { ChevronDown, Eye } from "lucide-react";
+import { MikroChart, MikroGrid } from "@/core/linkers";
+import { ChartSpline, Grid3x3 } from "lucide-react";
 import {
   GetArrayDatasetQuery,
   useCreateSceneFromCoordinateSystemMutation,
   useCreateSceneFromLensMutation,
   useGetCoordinateGraphQuery,
+  VisualizationKind,
 } from "../../api/graphql";
+import {
+  optionPhrase,
+  useVisualizationOptions,
+  type VisualizationOption,
+} from "../../lib/visualize";
+import { VisualizeControl } from "../visualize/VisualizeControl";
 import { lensLabel, lensTitle, type ArrayDetailLens } from "../../lenses";
 import { formatShape } from "../../specs";
 import { datasetRegistrations } from "../coordinates/registrations";
@@ -52,26 +50,18 @@ export const useGridWorlds = (gridId: string | undefined) => {
 };
 
 /**
- * Create a scene for this dataset.
+ * Visualize this dataset, or the lens of it the page is about.
  *
- * A scene is always built over a coordinate SYSTEM — there is no
- * `createSceneFromDataset` any more — so the only question is which space, and
- * the dataset's own pixel grid is simply the default answer. Over the grid the
- * dataset's own data becomes the layer; over a stage frame or a µm calibration
- * it is placed THERE, at physical scale and alongside whatever else registered
- * into that space, which is a different picture of the same data.
+ * Which composition, and in which space, is the server's call
+ * (`VisualizeControl`): an image is a scene in its own pixel grid, a spectrum
+ * registered into nanometres a chart there. The menu lists the other spaces it
+ * is registered into, each with what it would make.
  *
- * So the menu appears only when there is a choice to make: with nothing but its
- * own grid, this is one button and one click.
- *
- * Where the new scene goes is the caller's decision, not this control's — the
- * dataset page renders scenes itself, so it selects the new one in place rather
- * than being navigated away from the dataset it just staged.
- *
- * With a `lens`, the scene is of THAT selection: the same choice of space, but
- * the layers read the cut rather than the whole array. That needs its own
- * mutation — staging a space draws whatever lives in it, and what lives behind
- * a cut's space is its whole dataset.
+ * A SCENE in a registered space keeps this page's own meaning: without a lens
+ * the dataset is placed THERE, at physical scale and alongside whatever else
+ * registered into that space, and nominated when the dataset nominates
+ * nothing yet; with one, the scene is of that cut. A scene is selected in
+ * place; a chart or a grid opens on its own page.
  */
 export const CreateSceneControl = ({
   dataset,
@@ -93,9 +83,6 @@ export const CreateSceneControl = ({
    */
   onCreated: (sceneId: string) => void;
 }) => {
-  const worlds = useDatasetWorlds(dataset);
-  const grid = dataset.intrinsicSystem;
-
   const [createScene, { loading: stagingDataset }] = useCreateSceneFromCoordinateSystemMutation({
     // The new scene is one of the dataset's own `scenes` now, and that list is
     // what the switcher reads; awaited so `onCreated` never names a scene the
@@ -104,99 +91,77 @@ export const CreateSceneControl = ({
     awaitRefetchQueries: true,
     onCompleted: (result) => onCreated(result.createSceneFromCoordinateSystem.id),
   });
-  // `defaultFor` nominates the new scene as the one this dataset's whole lens —
-  // and so the dataset — opens on and takes its thumbnail from. Without it a
-  // freshly staged dataset stays tile-less in every list, since the thumbnail
-  // is now the newest picture of a NOMINATED scene rather than something
-  // derived from sole occupancy.
-  //
-  // Only when the dataset nominates nothing yet: staging a second scene is not a
-  // claim that it should replace the picture someone already chose. Changing an
-  // existing nomination is what the title overlay's "Make default" is for.
-  //
-  // A lens needs none of that from here: the server nominates the first scene
-  // staged from a lens for that lens, and leaves an existing nomination alone.
+  // The server nominates the first scene staged from a lens for that lens.
   const [createLensScene, { loading: stagingLens }] = useCreateSceneFromLensMutation({
     refetchQueries: ["GetLens", "GetArrayDataset"],
     awaitRefetchQueries: true,
     onCompleted: (result) => onCreated(result.createSceneFromLens.id),
   });
-  // The default: the server shows the lens (the page's, or the dataset's whole
-  // one) in its own grid, as whichever composition its axes call for, and
-  // nominates the scene when nothing is nominated yet. Naming another space is
-  // a say in the world, which only the explicit bootstraps below take.
-  const [visualize, visualizing] = useVisualizeLens(onCreated);
-  const shown = lens ?? dataset.fullLens;
-  const loading = stagingDataset || stagingLens || visualizing;
 
-  const stage = (coordinateSystem: string) =>
-    void (shown && coordinateSystem === grid?.id
-      ? visualize(shown.id)
-      : lens
-      ? createLensScene({
-          variables: {
-            input: {
-              lens: lens.id,
-              world: coordinateSystem,
-            },
-          },
-        })
+  // No grid means the dataset has no space of its own yet, so there is nothing
+  // to build over and nothing for a registration to have left from either.
+  if (!dataset.intrinsicSystem) return null;
+
+  const stageSceneIn = (world: string) =>
+    lens
+      ? createLensScene({ variables: { input: { lens: lens.id, world } } })
       : createScene({
           variables: {
             input: {
-              coordinateSystem,
-              // A nomination is a lens': the dataset's is its whole lens'.
+              coordinateSystem: world,
+              // A nomination is a lens': the dataset's is its whole lens'. Only
+              // when it nominates nothing yet: staging a second scene is not a
+              // claim that it should replace the picture someone chose.
               defaultFor:
                 dataset.defaultScene || !dataset.fullLens ? undefined : [dataset.fullLens.id],
             },
           },
-        })
-    ).catch(reportErrorAs("Couldn't visualize the dataset"));
-
-  const label = loading ? "Visualizing…" : "Visualize";
-
-  // No grid means the dataset has no space of its own yet, so there is nothing
-  // to build over and nothing for a registration to have left from either.
-  if (!grid) return null;
-
-  if (worlds.length === 0) {
-    return (
-      <Button
-        size={size}
-        variant={variant}
-        disabled={loading}
-        onClick={() => stage(grid.id)}
-      >
-        <Eye className="mr-2 h-4 w-4" />
-        {label}
-      </Button>
-    );
-  }
+        });
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size={size} variant={variant} disabled={loading}>
-          <Eye className="mr-2 h-4 w-4" />
-          {label}
-          <ChevronDown className="ml-2 h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="w-64">
-        <DropdownMenuLabel>Compose it in</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => stage(grid.id)}>
-          Its own pixel grid
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Registered spaces</DropdownMenuLabel>
-        {worlds.map(({ system }) => (
-          <DropdownMenuItem key={system.id} onSelect={() => stage(system.id)}>
-            <span className="truncate">{system.name}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <VisualizeControl
+      lens={(lens ?? dataset.fullLens)?.id}
+      onScene={onCreated}
+      stageSceneIn={stageSceneIn}
+      staging={stagingDataset || stagingLens}
+      errorTitle="Couldn't visualize the dataset"
+      size={size}
+      variant={variant}
+    />
   );
+};
+
+type DrawnIn = { __typename?: string; id: string; name: string };
+
+/**
+ * The backdrop's one sentence: what visualizing it will make, read off the
+ * server's choice. A scene keeps its explanation (the viewer draws a world); a
+ * chart names its axis and the space it is laid along when that is not the
+ * data's own; with nothing that can show it, the server's reason for its own
+ * space.
+ */
+const backdropSentence = ({
+  sliced,
+  chosen,
+  own,
+}: {
+  sliced: boolean;
+  chosen: VisualizationOption | undefined;
+  own: VisualizationOption | undefined;
+}): string => {
+  if (!chosen) {
+    if (own?.reason) return own.reason;
+    return sliced
+      ? "This lens is not rendered in any scene yet. A scene of it draws just this part of the dataset, where it was cut from."
+      : "Not rendered in any scene yet. A scene composes it into a world, which is what the viewer draws.";
+  }
+  if (chosen.kind === VisualizationKind.Scene && chosen.own) {
+    return sliced
+      ? "This lens is not rendered in any scene yet. A scene of it draws just this part of the dataset, where it was cut from."
+      : "Not rendered in any scene yet. A scene composes it into a world, which is what the viewer draws.";
+  }
+  const where = chosen.own ? "" : `, in ${chosen.world.name}`;
+  return `${sliced ? "This lens is" : "It is"} not shown anywhere yet. Visualizing draws it as ${optionPhrase(chosen)}${where}.`;
 };
 
 /**
@@ -212,13 +177,23 @@ export const DatasetBackdrop = ({
   dataset,
   lens,
   onSceneCreated,
+  drawnIn,
 }: {
   dataset: PageDataset;
   /** The lens the page is about. Absent only in the embedded dataset viewer. */
   lens?: ArrayDetailLens;
   onSceneCreated: (sceneId: string) => void;
+  /**
+   * The charts and grids already drawing it, which this page cannot render in
+   * place: offered to open, so a second click does not make a second one.
+   */
+  drawnIn?: readonly DrawnIn[];
 }) => {
   const worlds = useDatasetWorlds(dataset);
+  const { chosen, own } = useVisualizationOptions((lens ?? dataset.fullLens)?.id);
+  const elsewhere = (drawnIn ?? []).filter(
+    (shown) => shown.__typename === "Chart" || shown.__typename === "Grid",
+  );
   const axes = dataset.intrinsicSystem?.axes ?? [];
 
   // The same "64z 2048y 2048x" the title overlay uses — one dataset should not
@@ -255,13 +230,39 @@ export const DatasetBackdrop = ({
           </div>
         </div>
 
+        {elsewhere.length > 0 && (
+          <div className="flex flex-col items-center gap-1.5">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">
+              Shown as
+            </span>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {elsewhere.map((shown) => {
+                const Link = shown.__typename === "Chart" ? MikroChart : MikroGrid;
+                const Icon = shown.__typename === "Chart" ? ChartSpline : Grid3x3;
+                return (
+                  <Button key={`${shown.__typename}:${shown.id}`} asChild size="sm" variant="secondary">
+                    <Link.DetailLink object={shown}>
+                      <Icon className="mr-1.5 h-4 w-4" />
+                      {shown.name}
+                    </Link.DetailLink>
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <p className="text-sm text-muted-foreground">
-          {lens && lens.slices.length > 0
-            ? "This lens is not rendered in any scene yet. A scene of it draws just this part of the dataset, where it was cut from."
-            : "Not rendered in any scene yet. A scene composes it into a world, which is what the viewer draws."}
+          {backdropSentence({ sliced: !!lens && lens.slices.length > 0, chosen, own })}
         </p>
 
-        <CreateSceneControl dataset={dataset} lens={lens} onCreated={onSceneCreated} />
+        <CreateSceneControl
+          dataset={dataset}
+          lens={lens}
+          onCreated={onSceneCreated}
+          // Already shown: another is a second one, not the way in.
+          variant={elsewhere.length > 0 ? "outline" : "default"}
+        />
       </div>
     </div>
   );

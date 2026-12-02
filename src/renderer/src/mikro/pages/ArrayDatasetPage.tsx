@@ -56,18 +56,22 @@ const DatasetTitleOverlay = ({
         </div>
       </div>
 
-      <SceneSwitcher
-        scenes={dataset.scenes}
-        activeSceneId={activeSceneId}
-        defaultSceneId={dataset.defaultScene?.id}
-        onSelectScene={onSelectScene}
-        nominating={nominating}
-        onMakeDefault={(scene) =>
-          setDefaultScene({ variables: { dataset: dataset.id, scene } }).catch(
-            reportErrorAs("Couldn't make this the default scene")
-          )
-        }
-      />
+      {/* A dataset charted but in no scene says nothing here: the backdrop
+          names the chart, and "No scenes yet" would read as "not shown". */}
+      {(dataset.scenes.length > 0 || dataset.visualizations.length === 0) && (
+        <SceneSwitcher
+          scenes={dataset.scenes}
+          activeSceneId={activeSceneId}
+          defaultSceneId={dataset.defaultScene?.id}
+          onSelectScene={onSelectScene}
+          nominating={nominating}
+          onMakeDefault={(scene) =>
+            setDefaultScene({ variables: { dataset: dataset.id, scene } }).catch(
+              reportErrorAs("Couldn't make this the default scene")
+            )
+          }
+        />
+      )}
 
       {sceneLoading && <InvertedText className="text-xs">Loading scene…</InvertedText>}
     </div>
@@ -144,7 +148,13 @@ export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ d
             activeSceneId={activeSceneId}
             // Staging a scene here does not leave the page: the new scene is
             // simply the one now selected.
-            empty={<DatasetBackdrop dataset={dataset} onSceneCreated={selectScene} />}
+            empty={
+              <DatasetBackdrop
+                dataset={dataset}
+                onSceneCreated={selectScene}
+                drawnIn={dataset.visualizations}
+              />
+            }
           />
           <DatasetTitleOverlay
             dataset={dataset}

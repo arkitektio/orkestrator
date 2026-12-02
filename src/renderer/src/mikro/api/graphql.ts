@@ -135,10 +135,14 @@ export type AffineTransformation = Transformation & {
   __typename?: 'AffineTransformation';
   /** The affine matrix, M x (N+1), rows outermost. The last column is the translation */
   affine: Array<Array<Scalars['Float']['output']>>;
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -156,6 +160,8 @@ export type AffineTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -173,12 +179,16 @@ export type AffineTransformationProvenanceEntriesArgs = {
 /** A named camera tour of a scene: the poses a viewer pans through, in order. A view artifact -- it cascades with the scene, no placement walk crosses it, and refining a registration moves the data but never the camera */
 export type Animation = {
   __typename?: 'Animation';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
   /** The task this tour was created through, if any */
   createdThrough?: Maybe<Task>;
   /** The assigner of the creating task, if any */
   createdThroughBy?: Maybe<User>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
@@ -215,6 +225,8 @@ export type AnimationFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -267,6 +279,8 @@ export type AnimationWaypointInput = {
 /** A human-drawn shape in an annotation collection's coordinate system. It belongs to the collection, not to a scene: delete the scene and the annotation survives */
 export type Annotation = {
   __typename?: 'Annotation';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The collection this annotation belongs to; its vectors are expressed in the collection's own coordinate system */
   collection: AnnotationCollection;
   /** The coordinate system this annotation's vectors are expressed in: its collection's own system */
@@ -275,9 +289,13 @@ export type Annotation = {
   coordinates: Array<Coordinate>;
   /** When this annotation was drawn. Null for a shape drawn before the time was kept whose history records none */
   createdAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   createdWithTransforms: Scalars['Int']['output'];
   /** The user that drew this annotation, or null when that user is gone or a client created it without one */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The shapes made from this one -- refined, converted, split out of it or merged from it -- oldest first, in any collection. How each was made is on its own `derivedFrom`. Shapes, never containers: data computed from this shape is `derivedResidents` */
   derivedAnnotations: Array<Annotation>;
   /** The shapes this one was made from, and how, in the order its creator named them: the other end of `derivedAnnotations`. Empty for a shape drawn from nothing. Shape to shape only -- what *data* a shape was computed from is its collection's `derivedFrom`, and what was computed from it is `derivedResidents` */
@@ -344,11 +362,19 @@ export type AnnotationChartLayer = ChartLayer & {
   annotationCollection: AnnotationCollection;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   chart: Chart;
   /** The lens' windows as a clip box in the collection's own space: marks outside it are not drawn. Derived from the lens; empty for a whole lens */
   clip: Array<Window>;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: ChartLayerKind;
   /** The annotation lens this layer draws through */
@@ -412,10 +438,16 @@ export type AnnotationCollection = {
   __typename?: 'AnnotationCollection';
   /** The annotations in this collection */
   annotations: Array<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the annotations' vectors are expressed in. The collection owns it; `derivedFrom` relates it to whatever the shapes are drawn over */
   coordinateSystem: CoordinateSystem;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this collection's space back into data the shapes are drawn over, in declared order -- the first is the primary parent, the one that places it. An identity into a scene's world for a scene-minted collection, an identity into a dataset's system for one drawn over an image. Empty for a freestanding collection */
   derivedFrom: Array<Transformation>;
   description?: Maybe<Scalars['String']['output']>;
@@ -475,6 +507,7 @@ export type AnnotationCollectionSourceFilesArgs = {
 export type AnnotationCollectionDerivedFromInput = {
   annotationCollection: Scalars['ID']['input'];
   kind?: DerivationSourceKind;
+  labels?: InputMaybe<Array<ShapeLabelInput>>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -500,6 +533,8 @@ export type AnnotationCollectionFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the dataset the shapes are drawn over, following the derivation edge */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the folder this annotation collection is filed in */
@@ -586,6 +621,8 @@ export type AnnotationFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /**
    * Filter by the dataset the annotations are drawn over, following the collection's derivation edge
    * @deprecated Use `relatedTo: {lens: <the dataset's whole lens>, relation: DRAWN_ON}`. Kept because clients built on mikro < 16 still send it.
@@ -609,6 +646,8 @@ export type AnnotationFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to the shapes traced on this lens: the channel or layer they were drawn over, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where shapes lie */
+  tracedOn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** The physical unit used to express spatial dimensions, e.g. of pixel sizes or stage positions. */
@@ -658,9 +697,17 @@ export type AnnotationLayer = Layer & {
   annotationCollection: AnnotationCollection;
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens */
   clip: Array<Window>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   /** The annotation lens this layer draws through */
@@ -719,6 +766,8 @@ export type AnnotationLens = Lens & {
   annotationCollection: AnnotationCollection;
   /** The collection's annotations this lens keeps: those whose own reach -- vertices and pins, in the drawing space the windows are stated in -- meets every window. Every annotation for a whole lens. Decided per shape, so it costs a read of the collection */
   annotations: Array<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -729,6 +778,8 @@ export type AnnotationLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -763,13 +814,23 @@ export type AnnotationLensActiveAnchorsArgs = {
 
 /** How an annotation relates to a lens. One vocabulary for both directions: an annotation is in `annotations(filters: {relatedTo: {lens, relation}})` exactly when the lens is in `lenses(filters: {relatedTo: {annotation, relation}})` */
 export enum AnnotationLensRelation {
-  /** The annotation's collection has an edge into a space of the data the lens looks at: drawn on that dataset, whichever of its lenses. */
+  /** OVERLAPS but not INSIDE: part of the shape is outside the lens, e.g. a path cut off at a tile's edge. */
+  CrossesEdge = 'CROSSES_EDGE',
+  /**
+   * The annotation's collection has an edge into a space of the data the lens looks at: drawn on that dataset, whichever of its lenses.
+   * @deprecated A scene's shapes are registered into its world, never into one dataset, so this missed every calibrated image. Use OVERLAPS (or INSIDE); lineage answers what a collection was computed from.
+   */
   DrawnOn = 'DRAWN_ON',
+  /** OVERLAPS, and the shape's box lies within the lens' extent on every axis both bound: all of the shape is in the lens. Decided on the box, so a shape that is inside but whose box (under a rotation) is not, reads as CROSSES_EDGE. */
+  Inside = 'INSIDE',
   /** Co-registered, and the shape's box meets the lens' extent in the nearest space both reach. */
   Overlaps = 'OVERLAPS',
   /** Co-registered: the lens lives in a space the collection's drawing space composes into. Geometry is not compared. */
   Reachable = 'REACHABLE',
-  /** The annotation's `tracedOn` is the lens. */
+  /**
+   * The annotation's `tracedOn` is the lens.
+   * @deprecated Not a relation of spaces but what the shape was drawn over: filter annotations by `tracedOn`, lenses by `traced`.
+   */
   TracedOn = 'TRACED_ON'
 }
 
@@ -914,6 +975,8 @@ export type ArrayDataset = {
   acquisitionStart?: Maybe<Scalars['DateTime']['output']>;
   /** The coordinate anchors of this dataset, each pinning metadata spokes -- a microscope state, OME metadata, a value histogram, a channel label -- to some of its level-0 coordinates */
   anchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The dataset's axis names, in array order. Derived from the axes of its intrinsic coordinate system */
   axisNames: Array<Scalars['String']['output']>;
   /** The lens keeping exactly one channel of this dataset, by its position along the channel axis: the selection a scene draws that channel through. Only one that exists -- a scene staged over the dataset makes them -- and null for a position the dataset does not have or no lens keeps yet */
@@ -924,6 +987,10 @@ export type ArrayDataset = {
   createdThrough?: Maybe<Task>;
   /** The assigner of the creating task, if any */
   createdThroughBy?: Maybe<User>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The multiscale data arrays belonging to this dataset */
   dataArrays: Array<DataArray>;
   /** The scene to open for this dataset, and where `latestSnapshot` comes from: the nomination its whole lens holds (`fullLens.defaultScene`), so `setDefaultScene` here and `setLensDefaultScene` on that lens are one write. A nomination, not a derivation: it says nothing about where the data sits and is **not** the answer to which scenes show this dataset -- that is `scenes`, which the coordinate graph answers and which no stored column could contradict. Null until something sets it, with `setDefaultScene`, `setLensDefaultScene`, or `defaultFor` on either scene-creating mutation */
@@ -977,6 +1044,8 @@ export type ArrayDataset = {
   sourceFiles: Array<FileLink>;
   /** What this dataset structurally is, materialized at creation from the axes of its intrinsic coordinate system and its level-0 shape: the one spatial spec its SPACE axes denote, then a modifier per non-spatial axis type: the acquisition ones (TIMESERIES, MULTICHANNEL, SPECTRAL, FLIM), then the ones that say what the values or positions are (DISPLACEMENT_FIELD, COORDINATE_FIELD, INDEXED). An axis counts only when it has more than one position. A 3D timelapse is [VOLUME, TIMESERIES, MULTICHANNEL]; a 2D flow field is [IMAGE, DISPLACEMENT_FIELD]. Last comes TRACE, for a dataset that is a curve along one measured axis: a decay is [SCALAR, FLIM, TRACE], a line profile per channel [PROFILE, MULTICHANNEL, TRACE]. A stack stored with a single plane is an IMAGE, and a single frame is not a TIMESERIES; `hasAxisTypes` is the filter for whether an axis is declared at all. Empty while the intrinsic system does not exist yet */
   spec: Array<ArrayDatasetSpec>;
+  /** The compositions that draw this dataset: every scene, chart and grid with a layer through any lens of it -- its whole lens or a crop of it. Derived, never stored, kind by kind in registration order and oldest first within a kind. `scenes` is the scenes alone */
+  visualizations: Array<Visualization>;
 };
 
 
@@ -1075,7 +1144,7 @@ export type ArrayDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the datasets computed from this one -- the deconvolutions, segmentations and projections that named a space of it as their parent. Every child, not just the ones it places: a fusion that named it second is listed, and so is a child whose derivation is UNMAPPABLE, since it still came from here */
   derivedFrom?: InputMaybe<Scalars['ID']['input']>;
@@ -1103,6 +1172,8 @@ export type ArrayDatasetFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
+  labelledBy?: InputMaybe<AnnotationKind>;
   /** Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level */
   multiscale?: InputMaybe<Scalars['Boolean']['input']>;
   name?: InputMaybe<StrFilterLookup>;
@@ -1224,6 +1295,8 @@ export type ArrayLens = Lens & {
   __typename?: 'ArrayLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The lens' axis names, in array order. A selection never drops or reorders an axis */
   axisNames: Array<Scalars['String']['output']>;
   /** Every column a label layer over this lens can be coloured or filtered by, with the control each one's role admits -- the same set `createLabelLayer(render: {colorBys: ...})` accepts. The nested form of the `labelColorByOptions` root query, which is where the search, narrowing and paging live; this one hands back the whole list. It walks the coordinate graph once per lens, so read it on a lens, not across a page of them */
@@ -1238,6 +1311,8 @@ export type ArrayLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Whether the selection narrows a SPACE axis: a crop, not a channel or a frame of the whole field */
   cropped: Scalars['Boolean']['output'];
   dataset: ArrayDataset;
@@ -1364,11 +1439,12 @@ export type AttributePlan = {
   sample: SampleStep;
 };
 
-/** Show a coordinate system, or one lens, without choosing how. A space with exactly one metric, unit-carrying axis becomes a chart; a space of two enumerating axes (genes against cells, objects against channels) a grid; any other space with a time or space axis a scene; a table lens whose rows have no place a chart of its measurements' values. Over a `coordinateSystem`, either is bootstrapped from what already resides in the space; over a `lens`, it shows that lens' selection and nothing else of its container, the choice read off the space the selection lives in. Both use that kind's default policy and register nothing into any space. Provide exactly one of the two. For a say in the kind or the policy, use `createChartFromCoordinateSystem`, `createSceneFromCoordinateSystem` or `createSceneFromLens` */
+/** Show a coordinate system, or one lens, without choosing how. A space with exactly one metric, unit-carrying axis becomes a chart; a space of two enumerating axes (genes against cells, objects against channels) a grid; any other space with a time or space axis a scene; a table lens whose rows have no place a chart of its measurements' values. Over a `coordinateSystem`, either is bootstrapped from what already resides in the space; over a `lens`, it shows that lens' selection and nothing else of its container, in the space `world` names or the one its axes call for (its own, or one it is registered into, see `visualizationOptions`). Both use that kind's default policy and register nothing into any space. Provide exactly one of the two. For a say in the kind or the policy, use `createChartFromCoordinateSystem`, `createSceneFromCoordinateSystem` or `createSceneFromLens` */
 export type AutoVisualizeInput = {
   coordinateSystem?: InputMaybe<Scalars['ID']['input']>;
   lens?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+  world?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** One named, typed dimension of a coordinate system. Its `order` is its index into the array shape */
@@ -1662,10 +1738,14 @@ export type ByDimensionTransformInput = {
 /** Parts side by side, each mapping its own input axes onto its own output axes by one kind -- a pixel size on (y, x), the instants of each frame read from an array on t, a label mask's ids. Disjoint on both sides, so every axis has one map. An axis no part names is one the edge says nothing about: nothing passes through implicitly, which is how a registration crosses a rank boundary -- a (c,y,x) dataset placed into a (t,z,y,x) world names y and x and says nothing about c, t and z. `inputAxes` and `outputAxes` are the parts' axes, in part order */
 export type ByDimensionTransformation = Transformation & {
   __typename?: 'ByDimensionTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -1685,6 +1765,8 @@ export type ByDimensionTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -1775,8 +1857,16 @@ export type CellsGridLayer = GridLayer & {
   __typename?: 'CellsGridLayer';
   /** This layer's placement composed into one affine map from its lens' space onto the grid's world: which of its positions is which row and column. Derived on read. Null when the layer is no longer placed */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** How a value becomes a colour */
   colormap: ColorMap;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   grid: Grid;
   id: Scalars['ID']['output'];
   kind: GridLayerKind;
@@ -1852,10 +1942,16 @@ export type ChannelSourceNode = LayerRenderNode & {
 /** A composition that shows **how much**: values drawn as position. The counterpart of a scene, which shows **where**: in a scene every screen axis is a world axis, data is placed by the graph's edges and values are drawn as appearance (a colour, a size); in a chart at most one axis is drawn from the world and every other position is a value. Every chart has a world -- the domain its layers' rows live in -- and every layer is placed into it. An **AXIS** chart draws its world, one metric axis with a unit, and lays TRACE, SERIES and ANNOTATION layers along it: a timelapse's intensity against `t`. A **VALUES** chart does not draw its world, which says whose rows -- a table's space, usually its INDEX axis -- and its POINTS and DISTRIBUTION layers draw those rows at the values of the columns they name: nuclei at `area` against `volume`, a histogram of `area` per `condition`. Two layers in one VALUES world are about the same rows (a table and the PCA derived from it). The same table lens may be drawn as a scene, at its `(y, x)` coloured by `area`, and as a chart at `(area, volume)`. A chart names data through lenses and owns none of it; if rotating its view would mix units, it is a chart, and if it would not, a scene */
 export type Chart = Visualization & {
   __typename?: 'Chart';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The one measured axis this chart's along-axis layers (TRACE, SERIES, ANNOTATION) are laid along: its name, its type and its unit -- the world's only axis, repeated so a client need not unwrap a list of one. Null when the world is not one measured axis, and then only value layers can be drawn here. A renderer reads it to know whether an axis panel exists before any layer does */
   axis?: Maybe<Axis>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
@@ -1895,6 +1991,8 @@ export type ChartFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -1913,9 +2011,17 @@ export type ChartLayer = {
   alongAxis?: Maybe<Scalars['String']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   chart: Chart;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: ChartLayerKind;
   name?: Maybe<Scalars['String']['output']>;
@@ -1979,6 +2085,8 @@ export type ChartLayerFilter = {
   OR?: InputMaybe<ChartLayerFilter>;
   /** Filter by the chart this layer is drawn in */
   chart?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -2135,9 +2243,13 @@ export type ClearSceneInput = {
 /** An OAuth client (application) that can act against the API, e.g. the app a change was made through. */
 export type Client = {
   __typename?: 'Client';
+  /** The identifier of the app this client is a login of; null for a token naming none */
+  app?: Maybe<Scalars['String']['output']>;
   clientId: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The version of the app's release it logged in with */
+  version?: Maybe<Scalars['String']['output']>;
 };
 
 /** What a guest granted it sees of the organization: the objects put in it, and what is part of them. */
@@ -2574,10 +2686,16 @@ export type CoordinateSystem = {
   __typename?: 'CoordinateSystem';
   /** The annotations drawn in a space that can reach this one. Reachability, not containment: an annotation belongs to a collection, and outlives every scene composing over this space. A property of the space rather than of any scene over it, which is why it hangs off the system -- ask it of a scene as `worldCoordinateSystem { annotations }` */
   annotations: Array<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The system's axes, in the order the data has them: for a system backed by an array, its store's dimension order; for a table, its coordinate columns as declared. No ordering by type is imposed on either. What matters downstream is that the *spatial* axes are in array order, which is what the render axes are derived from */
   axes: Array<Axis>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The wall-clock instant this system's time axis has its origin at: `wall_clock = epoch + t * unit`. A property of the space, not of any composition over it. Meaningful only for a unit-carrying system with a TIME axis (a shared world space); null when the clock is unanchored -- the time axis is still a perfectly composable relative coordinate */
   epoch?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['ID']['output'];
@@ -2660,6 +2778,8 @@ export type CoordinateSystemFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the spaces this dataset's data lives in: its own grid, and the grids of its pyramid levels and lenses */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -3588,6 +3708,8 @@ export type DeleteDerivedInput = {
   id: Scalars['ID']['input'];
   /** What it is */
   kind: LineageNodeKind;
+  /** Only what the calling app made from it, and what was made from that; what other apps or people made from it stays */
+  ownOnly?: Scalars['Boolean']['input'];
 };
 
 /** Input for deleting a file by ID */
@@ -3733,6 +3855,15 @@ export type DerivationConflict = {
   reason: Scalars['String']['output'];
 };
 
+/** One shape a derivation edge names, and the label value it became */
+export type DerivationShape = {
+  __typename?: 'DerivationShape';
+  /** The shape; null once it is deleted */
+  annotation?: Maybe<Annotation>;
+  /** The value the shape's voxels carry in the derived data; null when the data was only computed along or within it */
+  label?: Maybe<Scalars['Int']['output']>;
+};
+
 /** Which kind of thing a derivation names as the source its data was computed from: the discriminator of `DerivedFromInput`. The edge itself is the same whichever is chosen -- child space in, source space out -- so a table named as TABLE_DATASET and the same table named as COORDINATE_SYSTEM write the identical row; the read side reports what lives at the far end through `CoordinateSystem.residents`, not which member was used to say it */
 export enum DerivationSourceKind {
   /** One shape of an annotation collection: the data was computed along it or within it -- a crop to an ROI, an image straightened along a path. The ANNOTATION_COLLECTION arm on the shape's collection, and which shape: the edge lands in the collection's drawing space and carries the annotation, so two shapes of one collection are two sources. Usually named second, behind the lens the pixels came from, and usually without a transform: the shape is why the data is what it is, not where it sits. */
@@ -3765,6 +3896,8 @@ export type DerivedFromInput = {
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Which sort of thing the source is. It fixes which id field below is read; any other is rejected */
   kind: DerivationSourceKind;
+  /** (ANNOTATION_COLLECTION) The shapes of the collection that became label values of this data -- an instance map whose ids are paths or ROIs. One edge for the whole collection, one entry per shape; labels are positive and distinct. Read back as the edge's `shapes`, and found with `ArrayDatasetFilter.labelledBy` */
+  labels?: InputMaybe<Array<ShapeLabelInput>>;
   /** (LENS) The lens this data was computed from, of any kind but a network or sparse lens -- those are derived, never derived from. Every container arm below is this arm on the container's whole lens */
   lens?: InputMaybe<Scalars['ID']['input']>;
   /** (MESH_COLLECTION, MESH_OBJECT) The mesh collection this data was computed from, or whose object it was */
@@ -3926,11 +4059,19 @@ export type DistributionChartLayer = ChartLayer & {
   alongAxis?: Maybe<Scalars['String']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** How many bins a HISTOGRAM is cut into. Null lets the viewer choose */
   bins?: Maybe<Scalars['Int']['output']>;
   chart: Chart;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The column whose values split the rows into one summary each: a text or boolean attribute, a label, a group id, or a long-form CHANNEL coordinate. Null for one summary over every row */
   groupColumn?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -4180,6 +4321,8 @@ export type FieldPart = {
 /** A file in its original format (e.g. a microscopy vendor file), stored in a BigFileStore. Files are the raw bytes that array datasets, table datasets and mesh collections are converted from. */
 export type File = {
   __typename?: 'File';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The content type of the file */
   contentType?: Maybe<Scalars['String']['output']>;
   /** When this file was registered */
@@ -4190,6 +4333,8 @@ export type File = {
   createdThroughBy?: Maybe<User>;
   /** The user who created this file */
   creator: User;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The containers converted out of this file: the datasets a converter wrote from it, one per series. **Not a derivation** -- a file has no coordinate system, so these links claim no geometry and place nothing; they say only that this file's bytes and that data are the same thing */
   derivedContainers: Array<FileLink>;
   /** How many containers `derivedContainers` lists, optionally of one kind: a count for a tile, without loading the links */
@@ -4271,7 +4416,7 @@ export type FileFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter for files that share their bytes (`store.digest` and size) with another file of the organization (`true`), or with none (`false`). A file whose digest is still owed shares with none */
   duplicated?: InputMaybe<Scalars['Boolean']['input']>;
@@ -4319,6 +4464,8 @@ export type FileFilter = {
 /** A file and a container holding the same data, and which of the two was made from the other. **Not a derivation**: `derivedFrom` states how one space maps into another, and a file has no space, so this claims no geometry and no placement -- only that these bytes and this data are the same thing */
 export type FileLink = {
   __typename?: 'FileLink';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The data side of the link. Exactly one container is set on a link, and this is it */
   container: FileLinkContainer;
   createdAt: Scalars['DateTime']['output'];
@@ -4328,6 +4475,8 @@ export type FileLink = {
   createdThroughBy?: Maybe<User>;
   /** The user who recorded this link */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Which side was made from the other: SOURCE when the container was produced from the file (an ingest), RENDITION when the file was written from the container (an export) */
   direction: FileLinkDirection;
   /** The file side of the link */
@@ -4401,6 +4550,8 @@ export type FileLinkFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   direction?: InputMaybe<FileLinkDirection>;
   /** Filter by the file side of the link */
   file?: InputMaybe<Scalars['ID']['input']>;
@@ -4612,12 +4763,20 @@ export type FitsConstraintInput = {
 /** A piece of hardware around the sample -- a coverslip, a dish, a holder -- stored as one binary glTF. Ask its `store` for an `accessGrant` and load the file whole; its space's axes carry the units its vertices are in */
 export type Fixture = {
   __typename?: 'Fixture';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The model's axis-aligned bounding box in its own space, as `{min: [x, y, z], max: [x, y, z]}` in the axes' order and unit, read from the file's accessor bounds at registration. Null when the file declares none */
   bounds?: Maybe<Scalars['Any']['output']>;
   /** The unit-carrying coordinate system the model's vertices are expressed in. Its axes carry the unit the exporter wrote, so an IDENTITY registration into a micrometre world converts by the units */
   coordinateSystem: CoordinateSystem;
   /** When the model was registered */
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this model's space back into data it was made from, in declared order. Usually empty: a model of hardware derives from nothing and is placed by a registration instead */
   derivedFrom: Array<Transformation>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -4655,6 +4814,8 @@ export type FixtureFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the folder this fixture is filed in */
   folder?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -4676,9 +4837,17 @@ export type FixtureLayer = Layer & {
   __typename?: 'FixtureLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens */
   clip: Array<Window>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The fixture this layer renders: the container of the lens. Its geometry is the glTF file in the model's `store`, fetched whole rather than through this API */
   fixture?: Maybe<Fixture>;
   id: Scalars['ID']['output'];
@@ -4740,6 +4909,8 @@ export type FixtureLens = Lens & {
   __typename?: 'FixtureLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -4750,6 +4921,8 @@ export type FixtureLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -4791,6 +4964,8 @@ export type Folder = {
   annotationCollections: Array<AnnotationCollection>;
   /** The array datasets filed in this folder */
   arrayDatasets: Array<ArrayDataset>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   children: Array<Folder>;
   createdAt: Scalars['DateTime']['output'];
   /** The task this folder was created through, if any */
@@ -4798,6 +4973,8 @@ export type Folder = {
   /** The assigner of the creating task, if any */
   createdThroughBy?: Maybe<User>;
   creator: User;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
@@ -4945,7 +5122,7 @@ export type FolderFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<StrFilterLookup>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -5173,10 +5350,16 @@ export enum GraphTarget {
 /** A composition that shows **which**: its rows and columns are the members of its world's one or two enumerating axes (INDEX, CHANNEL, CATEGORY), in order and with no distance between them, and a value is drawn as a cell's colour. Beside a scene, which shows *where* (screen axes a place), and a chart, which shows *how much* (values as position): row 3 of a grid comes after row 2, it is not one unit from it. Examples: a sparse matrix of genes against cells as a heatmap; a long-form table's mean per cell and channel; a plate's wells. It adopts its world -- the space whose members it lays out -- names data through lenses and owns none of it */
 export type Grid = Visualization & {
   __typename?: 'Grid';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The axis whose members are the columns: the world's second axis. Null for a grid of one axis, a single column of rows */
   columnAxis?: Maybe<Axis>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
@@ -5216,6 +5399,8 @@ export type GridFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -5232,8 +5417,16 @@ export type GridFilter = {
 export type GridLayer = {
   /** This layer's placement composed into one affine map from its lens' space onto the grid's world: which of its positions is which row and column. Derived on read. Null when the layer is no longer placed */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** How a value becomes a colour */
   colormap: ColorMap;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   grid: Grid;
   id: Scalars['ID']['output'];
   kind: GridLayerKind;
@@ -5266,6 +5459,8 @@ export type GridLayerFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<GridLayerFilter>;
   OR?: InputMaybe<GridLayerFilter>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the grid this layer is drawn in */
   grid?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -5359,8 +5554,16 @@ export type HeatmapGridLayer = GridLayer & {
   __typename?: 'HeatmapGridLayer';
   /** This layer's placement composed into one affine map from its lens' space onto the grid's world: which of its positions is which row and column. Derived on read. Null when the layer is no longer placed */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** How a value becomes a colour */
   colormap: ColorMap;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   grid: Grid;
   id: Scalars['ID']['output'];
   kind: GridLayerKind;
@@ -5506,10 +5709,14 @@ export type IdentityTransformInput = {
 /** The identity map: input and output coordinates are the same */
 export type IdentityTransformation = Transformation & {
   __typename?: 'IdentityTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -5527,6 +5734,8 @@ export type IdentityTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -5546,7 +5755,15 @@ export type ImageLayer = Layer & {
   __typename?: 'ImageLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   /** The array lens this layer draws through: the selection, and the space the data is placed from. Read through the layer's own prefetch rather than the optimizer's, which cannot follow a polymorphic foreign key to the kind */
@@ -5629,11 +5846,19 @@ export type IntensityLayer = Layer & {
   __typename?: 'IntensityLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   climMax?: Maybe<Scalars['Float']['output']>;
   climMin?: Maybe<Scalars['Float']['output']>;
   color?: Maybe<Array<Scalars['Int']['output']>>;
   colormap: ColorMap;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   gamma?: Maybe<Scalars['Float']['output']>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
@@ -5912,7 +6137,15 @@ export type LabelLayer = Layer & {
   __typename?: 'LabelLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   /** How this layer's object ids become color: the hashing, the transparent background id, contour-or-fill, the selection, and any `colorBy` */
@@ -6099,7 +6332,15 @@ export type LaserElementInput = {
 export type Layer = {
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   name?: Maybe<Scalars['String']['output']>;
@@ -6167,6 +6408,8 @@ export type LayerFilter = {
   blending?: InputMaybe<BlendingChoices>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -6263,6 +6506,8 @@ export type LayerRenderNode = {
 export type Lens = {
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -6273,6 +6518,8 @@ export type Lens = {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -6391,6 +6638,8 @@ export type LensFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by whether the lens is a crop: false keeps the lenses over the whole field (a channel, a frame, the whole dataset) and drops those narrowing a SPACE axis; true keeps only the crops. Every lens that is not an array lens counts as uncropped */
   cropped?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the array lenses over this dataset */
@@ -6442,6 +6691,8 @@ export type LensFilter = {
   tableDataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED] */
   tableSpec?: InputMaybe<Array<TableDatasetSpec>>;
+  /** Filter to the lens this annotation was traced on, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where the shape lies */
+  traced?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** What a lens selects over: an array (by index slices, re-indexing into a space of its own), or a table, a sparse dataset, a mesh collection, a network collection, an annotation collection or a fixture (by value windows, in the container's own space). */
@@ -6683,6 +6934,8 @@ export type LineageEdge = {
   key: Scalars['ID']['output'];
   /** A derivation between containers or out of a shape, an ingest from a file, an export to one, or a shape made from a shape */
   kind: LineageEdgeKind;
+  /** (DERIVATION from a shape) The label value the shape became in the child, when the child is a label map of shapes */
+  label?: Maybe<Scalars['Int']['output']>;
   /** (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it */
   primary: Scalars['Boolean']['output'];
   /** The parent's node key */
@@ -6868,10 +7121,14 @@ export type MapAxisTransformInput = {
 /** A permutation of axes, mapping each input axis to an output axis by name */
 export type MapAxisTransformation = Transformation & {
   __typename?: 'MapAxisTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -6889,6 +7146,8 @@ export type MapAxisTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -6975,10 +7234,18 @@ export type MembershipFoldersArgs = {
 /** An immutable collection of meshes, stored as one fabriks prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating meshes through GraphQL */
 export type MeshCollection = {
   __typename?: 'MeshCollection';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** Every column this collection's objects can be coloured or filtered by, with the control each one's role admits -- the same set `createMeshLayer(colorBys:)` and `filterBys` accept. The nested form of the `colorByOptions` root query, which is where the search, narrowing and paging live; this one hands back the whole list. It walks the coordinate graph once per collection, so read it on a collection, not across a page of them */
   colorByOptions: Array<ColorByOption>;
   /** The coordinate system the collection's vertices are expressed in. The collection owns it; `derivedFrom` relates it to the data the meshes were extracted from */
   coordinateSystem: CoordinateSystem;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this collection's space back into data the meshes were extracted from, in declared order -- the first is the primary parent, the one that places it. An identity when the meshes are in that grid as-is, a scale when they came off a downsampled one, UNMAPPABLE where the lineage is recorded but no geometry is claimed. Empty for a mesh derived from no data at all. The same relation a derived dataset's `derivedFrom` records */
   derivedFrom: Array<Transformation>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -7060,6 +7327,8 @@ export type MeshCollectionFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the dataset the meshes were extracted from, following the derivation edge */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the folder this mesh collection is filed in */
@@ -7153,6 +7422,8 @@ export type MeshLayer = Layer & {
   activeFilterBys: Array<Scalars['Int']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens */
   clip: Array<Window>;
@@ -7165,6 +7436,12 @@ export type MeshLayer = Layer & {
   colorBy?: Maybe<MeshColorBy>;
   /** The colourings this layer offers, in the order a picker should show them. Each is a column of a table this collection's FIELD edge keys into, already checked to be reachable and to exist. Empty means there is nothing to pick and the material color is the rendering */
   colorBys: Array<MeshColorBy>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The filters this layer offers, in the order a picker should show them. Each keeps or drops objects by a column of a table this collection's FIELD edge keys into, already checked to be reachable and to exist. Empty means nothing is offered and every object draws */
   filterBys: Array<MeshFilterBy>;
   id: Scalars['ID']['output'];
@@ -7226,6 +7503,8 @@ export type MeshLens = Lens & {
   __typename?: 'MeshLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -7236,6 +7515,8 @@ export type MeshLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -7325,6 +7606,14 @@ export enum MeshShading {
 /** Schema for unstructured metadata attached to a file. */
 export type MetaSchema = {
   __typename?: 'MetaSchema';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
   schema: Scalars['Any']['output'];
@@ -7333,11 +7622,17 @@ export type MetaSchema = {
 /** One value recorded about an annotation or a dataset, by an app or a person: a quantity (`magnitude` in `unit`) or a `code` a process emitted. Immutable: a correction is a new metric that `supersedes` it. What a metric means is not said here: kraph, reading every metric from mikro's change feed, says it */
 export type Metric = {
   __typename?: 'Metric';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** (code) The category a process emitted */
   code?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   /** The user it was recorded as */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
   id: Scalars['ID']['output'];
@@ -7366,6 +7661,8 @@ export type MetricFilter = {
   OR?: InputMaybe<MetricFilter>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -8719,10 +9016,18 @@ export type MutationUpdateVectorLayerArgs = {
 /** An immutable collection of networks, stored as one konnektion prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating nodes through GraphQL */
 export type NetworkCollection = {
   __typename?: 'NetworkCollection';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** Everything a layer over this collection can be coloured or filtered by -- the same set `createNetworkLayer(colorBys:)` and `filterBys` accept. The graph attributes the collection itself carries come first (Strahler order, degree, depth, component, a stored radius, a writer's own column -- per node), then every reachable table column and sparse slice (per object). The nested form of the `networkColorByOptions` root query, which is where the search, narrowing and paging live; this one hands back the whole list. It walks the coordinate graph once per collection, so read it on a collection, not across a page of them */
   colorByOptions: Array<ColorByOption>;
   /** The coordinate system the collection's node positions are expressed in. The collection owns it; `derivedFrom` relates it to the data the network was traced in */
   coordinateSystem: CoordinateSystem;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this collection's space back into data the network was traced in, in declared order -- the first is the primary parent, the one that places it. An identity when the network is in that grid as-is, a scale when it was traced on a downsampled one, UNMAPPABLE where the lineage is recorded but no geometry is claimed. Empty for a network derived from no data at all. The same relation a derived dataset's `derivedFrom` records */
   derivedFrom: Array<Transformation>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -8788,6 +9093,8 @@ export type NetworkCollectionFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the dataset the networkes were extracted from, following the derivation edge */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the folder this network collection is filed in */
@@ -8895,6 +9202,8 @@ export type NetworkLayer = Layer & {
   activeFilterBys: Array<Scalars['Int']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens */
   clip: Array<Window>;
@@ -8902,6 +9211,12 @@ export type NetworkLayer = Layer & {
   collection?: Maybe<NetworkCollection>;
   /** The colourings this layer offers, in the order a picker should show them. A COLUMN or SPARSE entry colours whole objects, already checked reachable; a GRAPH entry colours per node, by a value the collection itself carries, already checked against its manifest. Empty means there is nothing to pick and the material color is the rendering */
   colorBys: Array<NetworkColorBy>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Whether the edge direction is drawn, e.g. as arrowheads. A render setting, never a fact about the graph: an edge is always stored source-to-target */
   directed: Scalars['Boolean']['output'];
   /** The per-edge column giving each segment one uniform width. Ignored when `nodeSizeColumn` is set */
@@ -8971,6 +9286,8 @@ export type NetworkLens = Lens & {
   __typename?: 'NetworkLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -8981,6 +9298,8 @@ export type NetworkLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -9532,7 +9851,15 @@ export type PhasorLayer = Layer & {
   __typename?: 'PhasorLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   /** The array lens this layer draws through: the selection, and the space the data is placed from. Read through the layer's own prefetch rather than the optimizer's, which cannot follow a polymorphic foreign key to the kind */
@@ -9766,10 +10093,18 @@ export type PointLayer = Layer & {
   activeFilterBys: Array<Scalars['Int']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The colourings this layer offers, in the order a picker should show them. Each names a column of a table this layer's ids key into, or one slice of a sparse matrix they index, already checked to be reachable. Empty means there is nothing to pick */
   colorBys: Array<LabelColorBy>;
   colormap?: Maybe<ColorMap>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The filters this layer offers, in the order a picker should show them. Each keeps or drops points by a column of a table this layer's ids key into. Empty means nothing is offered and every point draws */
   filterBys: Array<LabelFilterBy>;
   id: Scalars['ID']['output'];
@@ -9837,9 +10172,17 @@ export type PointsChartLayer = ChartLayer & {
   alongAxis?: Maybe<Scalars['String']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   chart: Chart;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: ChartLayerKind;
   /** The table lens whose rows are drawn: the rows its selection keeps */
@@ -10259,6 +10602,8 @@ export type Query = {
   transformation: Transformation;
   /** List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations */
   transformations: Array<Transformation>;
+  /** Every space a lens could be shown in -- its own first, then the spaces it is registered into, nearest first -- with what it would be shown as in each (a chart, a grid, a scene) or why nothing can be, and which one `autoVisualize` takes when given the lens alone. Makes nothing */
+  visualizationOptions: Array<VisualizationOption>;
 };
 
 
@@ -10715,6 +11060,7 @@ export type QueryPreflightDeleteArrayDatasetArgs = {
 export type QueryPreflightDeleteDerivedArgs = {
   id: Scalars['ID']['input'];
   kind: LineageNodeKind;
+  ownOnly?: Scalars['Boolean']['input'];
 };
 
 
@@ -10850,6 +11196,11 @@ export type QueryTransformationsArgs = {
   filters?: InputMaybe<TransformationFilter>;
   ordering?: Array<TransformationOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryVisualizationOptionsArgs = {
+  lens: Scalars['ID']['input'];
 };
 
 export type RefreshUploadInput = {
@@ -10990,11 +11341,19 @@ export type RgbLayer = Layer & {
   __typename?: 'RgbLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   /** The single-channel lens drawn as blue: a crop of `lens` with its channel axis at one position */
   blueLens: ArrayLens;
   climMax?: Maybe<Scalars['Float']['output']>;
   climMin?: Maybe<Scalars['Float']['output']>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The single-channel lens drawn as green: a crop of `lens` with its channel axis at one position */
   greenLens: ArrayLens;
   id: Scalars['ID']['output'];
@@ -11101,10 +11460,14 @@ export type RotationTransformation = Transformation & {
   __typename?: 'RotationTransformation';
   /** The rotation matrix */
   affine: Array<Array<Scalars['Float']['output']>>;
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -11122,6 +11485,8 @@ export type RotationTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -11228,10 +11593,14 @@ export type ScaleTransformInput = {
 /** A per-axis multiplication, with one entry per input axis */
 export type ScaleTransformation = Transformation & {
   __typename?: 'ScaleTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -11251,6 +11620,8 @@ export type ScaleTransformation = Transformation & {
   scale: Array<Scalars['Float']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -11272,10 +11643,18 @@ export type Scene = Visualization & {
   animations: Array<Animation>;
   /** The annotation collection minted for this scene as its default drawing surface, or null before the first annotation is drawn on it. Bookkeeping, not placement: what places the collection is its registration edge into this scene's world */
   annotationCollection?: Maybe<AnnotationCollection>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The viewer background, as RGBA. Null lets the viewer use its own */
   backgroundColor?: Maybe<Array<Scalars['Float']['output']>>;
   /** When this scene was created. Null for a scene made before the time was kept whose history records none */
   createdAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The lenses that nominate this scene as the one to open for them, and take their thumbnail from it -- a container's whole lens where the container was nominated for. Several may: a scene staging a plate is a reasonable landing place for every well in it. Not the lenses this scene *shows* -- for that, ask each lens' `scenes`, which the coordinate graph derives */
   defaultFor: Array<Lens>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -11346,7 +11725,7 @@ export type SceneFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the scene this lens nominates as its default -- a container's whole lens for the container. A choice someone made, not the set of scenes that show the lens; for that, ask the lens' `scenes` */
   defaultForLens?: InputMaybe<Scalars['ID']['input']>;
@@ -11384,12 +11763,16 @@ export type ScenePolicyInput = {
 /** A pre-rendered picture of a composition: every layer of the scene, blended. Clients use snapshots to preview without compositing the layers themselves. A picture of the scene, not of any one lens in it -- `Lens.latestSnapshot` and `ArrayDataset.latestSnapshot` offer the newest picture of the scene the lens nominates, which may stage other data too */
 export type SceneSnapshot = {
   __typename?: 'SceneSnapshot';
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
   /** The task this snapshot was created through, if any */
   createdThrough?: Maybe<Task>;
   /** The assigner of the creating task, if any */
   createdThroughBy?: Maybe<User>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
   id: Scalars['ID']['output'];
@@ -11419,6 +11802,8 @@ export type SceneSnapshotFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -11545,10 +11930,14 @@ export type SelectorInput = {
 /** An ordered composition of steps, applied first to last: one edge, carrying its map as `steps`. The ingest writes one for a stepped lens and for a downsampled pyramid level (a scale, then the half-voxel translation) */
 export type SequenceTransformation = Transformation & {
   __typename?: 'SequenceTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -11566,6 +11955,8 @@ export type SequenceTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** The steps, applied first to last, each in the axis order of this edge's input. Composing them is composing the edge */
   steps: Array<TransformationStep>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
@@ -11589,11 +11980,19 @@ export type SeriesChartLayer = ChartLayer & {
   alongAxis?: Maybe<Scalars['String']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   chart: Chart;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
   /** The coordinate column the values are read against: the same name as `alongAxis`, since a table's coordinate columns are its space's axes. Null when the table is no longer placed */
   coordinateColumn?: Maybe<Scalars['String']['output']>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: ChartLayerKind;
   /** The table lens this series reads through: the rows its windows keep */
@@ -11724,6 +12123,14 @@ export type SettingInput = {
   number?: InputMaybe<Scalars['Float']['input']>;
   quantity?: InputMaybe<Scalars['GenericQuantity']['input']>;
   text?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** One shape and the label value it became */
+export type ShapeLabelInput = {
+  /** The shape, of the collection the entry names */
+  annotation: Scalars['ID']['input'];
+  /** The value its voxels carry in the derived data; positive, 0 being background */
+  label: Scalars['Int']['input'];
 };
 
 /** Put what a workflow created in a collaboration, as it is now */
@@ -11908,6 +12315,8 @@ export type SparseDataset = {
   anchors: Array<CoordinateAnchor>;
   /** The stored layouts, one per axis a store's `indptr` indexes. One is legal and offers one capability */
   arrays: Array<SparseArray>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The matrix's axis names, in the order its stores' `shape` is written */
   axisNames: Array<Scalars['String']['output']>;
   /** The axes identified by a table rather than by a keying source */
@@ -11920,6 +12329,10 @@ export type SparseDataset = {
   createdThrough?: Maybe<Task>;
   /** Who assigned that task */
   createdThroughBy?: Maybe<User>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this matrix's space back into the data it was computed from, in declared order */
   derivedFrom: Array<Transformation>;
   description?: Maybe<Scalars['String']['output']>;
@@ -11996,7 +12409,7 @@ export type SparseDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<StrFilterLookup>;
   /** Filter by the folder this sparse dataset is filed in */
@@ -12119,6 +12532,8 @@ export type SparseLens = Lens & {
   __typename?: 'SparseLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -12129,6 +12544,8 @@ export type SparseLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -12306,6 +12723,8 @@ export type TableDataset = {
   __typename?: 'TableDataset';
   /** The coordinate anchors of this table, each pinning metadata spokes -- a microscope state, OME metadata, a channel label -- to values of its coordinate columns keyed by column name, or to the whole table when its coordinates are empty. The same hub an array dataset uses, so a measurement table carries the acquisition facts of the image it was segmented out of */
   anchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The table's axis names, in order. Derived from the coordinate columns */
   axisNames: Array<Scalars['String']['output']>;
   /** The declared column schema, in order. The COORDINATE columns are the axes of this table's coordinate system */
@@ -12318,6 +12737,10 @@ export type TableDataset = {
   createdThrough?: Maybe<Task>;
   /** The assigner of the creating task, if any */
   createdThroughBy?: Maybe<User>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** Every edge from this table's space back into data it was computed from, in declared order -- the first is the primary parent, the one that places it. UNMAPPABLE where the lineage is recorded but no geometry is claimed; empty for a freestanding table. The same relation a derived dataset's `derivedFrom` records */
   derivedFrom: Array<Transformation>;
   description?: Maybe<Scalars['String']['output']>;
@@ -12437,7 +12860,7 @@ export type TableDatasetFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not, as the row's creation provenance record names it */
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the dataset the table was computed from, following its derivation edge */
   dataset?: InputMaybe<Scalars['ID']['input']>;
@@ -12580,6 +13003,8 @@ export type TableLens = Lens & {
   __typename?: 'TableLens';
   /** The coordinate anchors inside this selection: an anchor global along an axis, or pinned inside the lens' range on it. Empty for a container kind that carries no anchors (meshes, networks, annotation collections) */
   activeAnchors: Array<CoordinateAnchor>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   /** The coordinate system the lens' selection is expressed in. A sliced array lens owns one (the space its slices cut out, with the derived edge recording the shift); every other lens selects within its container's own space and resolves to it */
   coordinateSystem: CoordinateSystem;
   /** When this selection was first asked for; a whole lens, when its container was made */
@@ -12590,6 +13015,8 @@ export type TableLens = Lens & {
   createdThroughBy?: Maybe<User>;
   /** Who made this selection: the first to ask for it. The container's creator for a whole lens, which exists from the container's creation. Asking for a selection that exists hands back the row and changes nothing */
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   /** The scene to open for this lens: its own nomination (`setLensDefaultScene`, or `createSceneFromLens`), falling back to its container's whole lens' while it has none. A container's nomination is its whole lens', so a whole lens answers for the container. A nomination, not a derivation */
   defaultScene?: Maybe<Scene>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -12636,6 +13063,8 @@ export type Task = {
   argsHash: Scalars['String']['output'];
   /** The args canonicalization algorithm/version */
   argsHashAlgorithm: Scalars['String']['output'];
+  /** The images this task made */
+  arrayDatasets: Array<ArrayDataset>;
   /** The root human causer that assigned the task */
   assigner?: Maybe<User>;
   /** The raw root human causer sub claim */
@@ -12646,16 +13075,53 @@ export type Task = {
   id: Scalars['ID']['output'];
   /** The provenance issuer id */
   issuer: Scalars['String']['output'];
+  /** The mesh collections this task made */
+  meshCollections: Array<MeshCollection>;
   /** The organization the task ran in */
   organization: Organization;
   /** The immediate parent task id, if any */
   parentTaskId?: Maybe<Scalars['String']['output']>;
   /** The root task id of the whole causal tree */
   rootTaskId: Scalars['String']['output'];
+  /** The scenes this task made */
+  scenes: Array<Scene>;
+  /** The tables this task made */
+  tableDatasets: Array<TableDataset>;
   /** The rekuest task id */
   taskId: Scalars['String']['output'];
   /** The unique single-use token id */
   tokenId: Scalars['String']['output'];
+};
+
+
+/** A validated Rekuest task under which objects were created or changed. */
+export type TaskArrayDatasetsArgs = {
+  filters?: InputMaybe<ArrayDatasetFilter>;
+  ordering?: Array<ArrayDatasetOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A validated Rekuest task under which objects were created or changed. */
+export type TaskMeshCollectionsArgs = {
+  filters?: InputMaybe<MeshCollectionFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A validated Rekuest task under which objects were created or changed. */
+export type TaskScenesArgs = {
+  filters?: InputMaybe<SceneFilter>;
+  ordering?: Array<SceneOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A validated Rekuest task under which objects were created or changed. */
+export type TaskTableDatasetsArgs = {
+  filters?: InputMaybe<TableDatasetFilter>;
+  ordering?: Array<TableDatasetOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 export type TaskFilter = {
@@ -12704,9 +13170,17 @@ export type TraceChartLayer = ChartLayer & {
   alongAxis?: Maybe<Scalars['String']['output']>;
   /** This layer's whole `pathToWorld` composed into one affine map: a single row, because the chart's world has a single axis. The coefficient on `alongAxis` is the scale from a step along the data to a step along the chart's axis, in the axis's unit, and the last entry is the offset. Derived on read. Null when `pathToWorld` is null; an error when a path exists but does not condense */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   chart: Chart;
   /** The colour the layer is drawn in, as RGBA. Null lets the viewer choose */
   color?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: ChartLayerKind;
   /** The array lens whose values are read */
@@ -12780,9 +13254,17 @@ export type TrackLayer = Layer & {
   __typename?: 'TrackLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   colorByColumn?: Maybe<Scalars['String']['output']>;
   colormap?: Maybe<ColorMap>;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   kind: LayerKind;
   /** The table lens this layer draws through: the rows its windows keep, in the table's own space */
@@ -12939,10 +13421,14 @@ export enum TransformKindChoices {
 
 /** A directed edge of the coordinate graph, mapping `input` to `output`. Direction is always forward. The concrete kind (Scale, Translation, Affine, Sequence, ...) carries the parameters */
 export type Transformation = {
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -12960,6 +13446,8 @@ export type Transformation = {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -12985,6 +13473,8 @@ export type TransformationFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -13050,10 +13540,14 @@ export type TranslationTransformInput = {
 /** A per-axis offset, with one entry per input axis */
 export type TranslationTransformation = Transformation & {
   __typename?: 'TranslationTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -13071,6 +13565,8 @@ export type TranslationTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** The per-axis offsets, in the axis order of the input system */
   translation: Array<Scalars['Float']['output']>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
@@ -13102,10 +13598,14 @@ export type UnmappableTransformInput = {
 /** A declared NON-correspondence: the two systems are related -- one was computed from the other -- and no point of either maps to a point of the other. It has no parameters, no rank and no matrix, and no placement search will walk it, in either direction. This is what a per-object measurement table's relation to the image it was measured from looks like */
 export type UnmappableTransformation = Transformation & {
   __typename?: 'UnmappableTransformation';
-  /** (derivation edges into an annotation collection's space) The shape this data was computed along or within: the ROI a crop was cut to, the path an image was straightened along. Named with the ANNOTATION source of `derivedFrom`. A record of the act and no part of the map -- moving the shape afterwards moves nothing -- and null on every other edge, and once that shape is deleted: the edge then still says which collection */
-  annotation?: Maybe<Annotation>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   createdAt: Scalars['DateTime']['output'];
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -13125,6 +13625,8 @@ export type UnmappableTransformation = Transformation & {
   reason?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
+  /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
+  shapes: Array<DerivationShape>;
   /** How much this map is actually known: VALIDATED for a map the server derived (or one someone checked), INFERRED for numbers read from metadata, MANUAL for an authored registration, UNKNOWN for one its author marked as a guess. A layer's validity is the weakest edge on its path to world */
   validity: PlacementValidity;
   /** (derivation edges) What the operation this edge records did to the *values*, orthogonal to `kind`: IDENTICAL (a crop -- statistics transfer), TRANSFORMED (a deconvolution -- same quantity, new numbers), CATEGORIZED (a threshold -- values became labels, and a bootstrapped scene renders the data as a label map). Null when unstated, and never present on a registration -- values do not cross a claim between spaces */
@@ -13633,11 +14135,19 @@ export type VectorLayer = Layer & {
   __typename?: 'VectorLayer';
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
   asAffine?: Maybe<AffinePlacement>;
+  /** Who assigned the task it was made through, if any: who asked for it */
+  assigner?: Maybe<User>;
   blending: Blending;
   climMax?: Maybe<Scalars['Float']['output']>;
   climMin?: Maybe<Scalars['Float']['output']>;
   color?: Maybe<Array<Scalars['Int']['output']>>;
   colormap: ColorMap;
+  /** The task it was made through, if any */
+  createdThrough?: Maybe<Task>;
+  /** The user who made it */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was made through: its app, release and device */
+  creatorClient?: Maybe<Client>;
   glyph: VectorGlyph;
   glyphScale?: Maybe<Scalars['Float']['output']>;
   glyphStride?: Maybe<Scalars['Int']['output']>;
@@ -13703,6 +14213,28 @@ export type Visualization = {
   name: Scalars['String']['output'];
   /** The space this visualization is laid out over: a scene's place, an AXIS chart's one axis, a VALUES chart's rows (a table's space, not drawn). Never owned by it: several can share the space, it outlives each of them, and deleting one never deletes it */
   worldCoordinateSystem: CoordinateSystem;
+};
+
+/** The composition a space is shown as: a CHART along its one metric, unit-carrying axis, a GRID of two enumerating axes, a SCENE of any other space with a time or space axis */
+export enum VisualizationKind {
+  Chart = 'CHART',
+  Grid = 'GRID',
+  Scene = 'SCENE'
+}
+
+/** One space a lens could be shown in, and what it would be shown as there: its own space or one it is registered into. The same rule `autoVisualize` follows, read without making anything */
+export type VisualizationOption = {
+  __typename?: 'VisualizationOption';
+  /** Whether `autoVisualize` takes this space when it is given the lens and no `world`. At most one option is chosen */
+  chosen: Scalars['Boolean']['output'];
+  /** What the lens would be shown as in this space; null when nothing can be shown there, and `reason` says why */
+  kind?: Maybe<VisualizationKind>;
+  /** Whether this is the lens' own space */
+  own: Scalars['Boolean']['output'];
+  /** Why nothing can be shown in this space, in prose; null when something can */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** The space: the lens' own, or one it is registered into */
+  world: CoordinateSystem;
 };
 
 /** A lens' voxel size in one physical space it reaches with the edges: one of the first spaces on its way whose axes all carry units, by the best route there. Several can be reached and they can disagree -- an imported pixel size and a later calibration -- so each is listed, and exactly one is `canonical`: the best by the ranking placements use (the weakest `validity` on the route, highest first; then fewest hops; then the oldest edges). So a MANUAL calibration outranks the INFERRED one a converter read from the file, and a VALIDATED one outranks both. Nothing about it is stored: the edges decide */
@@ -18912,7 +19444,7 @@ export type GetArrayDatasetQuery = { __typename?: 'Query', arrayDataset: (
     { __typename?: 'ArrayDataset', scenes: Array<(
       { __typename?: 'Scene' }
       & ListSceneFragment
-    )>, defaultScene?: (
+    )>, visualizations: Array<{ __typename: 'Chart', id: string, name: string } | { __typename: 'Grid', id: string, name: string } | { __typename: 'Scene', id: string, name: string }>, defaultScene?: (
       { __typename?: 'Scene' }
       & ListSceneFragment
     ) | null, fullLens?: (
@@ -20807,6 +21339,16 @@ export type GetListTableDatasetQuery = { __typename?: 'Query', tableDataset: (
     { __typename?: 'TableDataset', columns: Array<{ __typename?: 'Column', id: string, name: string }> }
     & ListTableDatasetFragment
   ) };
+
+export type GetVisualizationOptionsQueryVariables = Exact<{
+  lens: Scalars['ID']['input'];
+}>;
+
+
+export type GetVisualizationOptionsQuery = { __typename?: 'Query', visualizationOptions: Array<{ __typename?: 'VisualizationOption', kind?: VisualizationKind | null, reason?: string | null, own: boolean, chosen: boolean, world: { __typename?: 'CoordinateSystem', id: string, name: string, axes: Array<(
+        { __typename?: 'Axis' }
+        & AxisFragment
+      )> } }> };
 
 export type WatchSceneAnnotationsSubscriptionVariables = Exact<{
   collection: Scalars['ID']['input'];
@@ -29869,6 +30411,11 @@ export const GetArrayDatasetDocument = gql`
     scenes {
       ...ListScene
     }
+    visualizations {
+      __typename
+      id
+      name
+    }
     defaultScene {
       ...ListScene
     }
@@ -34772,6 +35319,51 @@ export function useGetListTableDatasetLazyQuery(baseOptions?: ApolloReactHooks.L
 export type GetListTableDatasetQueryHookResult = ReturnType<typeof useGetListTableDatasetQuery>;
 export type GetListTableDatasetLazyQueryHookResult = ReturnType<typeof useGetListTableDatasetLazyQuery>;
 export type GetListTableDatasetQueryResult = Apollo.QueryResult<GetListTableDatasetQuery, GetListTableDatasetQueryVariables>;
+export const GetVisualizationOptionsDocument = gql`
+    query GetVisualizationOptions($lens: ID!) {
+  visualizationOptions(lens: $lens) {
+    kind
+    reason
+    own
+    chosen
+    world {
+      id
+      name
+      axes {
+        ...Axis
+      }
+    }
+  }
+}
+    ${AxisFragmentDoc}`;
+
+/**
+ * __useGetVisualizationOptionsQuery__
+ *
+ * To run a query within a React component, call `useGetVisualizationOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetVisualizationOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetVisualizationOptionsQuery({
+ *   variables: {
+ *      lens: // value for 'lens'
+ *   },
+ * });
+ */
+export function useGetVisualizationOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetVisualizationOptionsQuery, GetVisualizationOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetVisualizationOptionsQuery, GetVisualizationOptionsQueryVariables>(GetVisualizationOptionsDocument, options);
+      }
+export function useGetVisualizationOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetVisualizationOptionsQuery, GetVisualizationOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetVisualizationOptionsQuery, GetVisualizationOptionsQueryVariables>(GetVisualizationOptionsDocument, options);
+        }
+export type GetVisualizationOptionsQueryHookResult = ReturnType<typeof useGetVisualizationOptionsQuery>;
+export type GetVisualizationOptionsLazyQueryHookResult = ReturnType<typeof useGetVisualizationOptionsLazyQuery>;
+export type GetVisualizationOptionsQueryResult = Apollo.QueryResult<GetVisualizationOptionsQuery, GetVisualizationOptionsQueryVariables>;
 export const WatchSceneAnnotationsDocument = gql`
     subscription WatchSceneAnnotations($collection: ID!) {
   annotations(collection: $collection) {

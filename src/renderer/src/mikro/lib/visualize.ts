@@ -1,5 +1,12 @@
 import { linkBuilder } from "@/core/smart/builder";
-import { useAutoVisualizeMutation, type AutoVisualizeMutation } from "@/mikro/api/graphql";
+import {
+  useAutoVisualizeMutation,
+  useGetVisualizationOptionsQuery,
+  type AutoVisualizeMutation,
+  type GetVisualizationOptionsQuery,
+  VisualizationKind,
+} from "@/mikro/api/graphql";
+import { chartAxisLabel } from "@/mikro/chartAxis";
 import { useNavigate } from "react-router-dom";
 
 /**
@@ -14,6 +21,49 @@ export const visualizationLink = (
     : visualization.__typename === "Grid"
       ? linkBuilder("mikro/grids")(visualization.id)
       : linkBuilder("mikro/scenes")(visualization.id);
+
+/**
+ * Where a lens could be shown and as what, read off the server before anything
+ * is made: its own space first, then the spaces it is registered into. `chosen`
+ * is the option `autoVisualize` takes for the lens alone, so a control can say
+ * "as a chart" before the click rather than finding out after it.
+ */
+export const useVisualizationOptions = (lens: string | undefined) => {
+  const { data, loading } = useGetVisualizationOptionsQuery({
+    variables: { lens: lens as string },
+    skip: !lens,
+  });
+  const options = data?.visualizationOptions ?? [];
+  return {
+    options,
+    chosen: options.find((option) => option.chosen),
+    own: options.find((option) => option.own),
+    loading,
+  };
+};
+
+export type VisualizationOption = GetVisualizationOptionsQuery["visualizationOptions"][number];
+
+/** The words for a composition kind, as the menu and the backdrop say them. */
+export const KIND_NOUN: Record<VisualizationKind, string> = {
+  [VisualizationKind.Chart]: "chart",
+  [VisualizationKind.Grid]: "grid",
+  [VisualizationKind.Scene]: "scene",
+};
+
+/**
+ * What showing it in this option makes, in one phrase: "a chart along
+ * wavelength (nanometer)", "a grid", "a scene". A chart names its axis, since
+ * that is what tells it apart from a picture of the same data.
+ */
+export const optionPhrase = (option: VisualizationOption): string => {
+  if (!option.kind) return "nothing";
+  if (option.kind === VisualizationKind.Chart) {
+    const axis = option.world.axes[0];
+    return axis ? `a chart along ${chartAxisLabel(axis)}` : "a chart";
+  }
+  return `a ${KIND_NOUN[option.kind]}`;
+};
 
 /**
  * Show one lens from a page that draws scenes itself. A scene is handed to
@@ -32,6 +82,10 @@ export const useVisualizeLens = (onScene: (sceneId: string) => void) => {
         ? navigate(visualizationLink(autoVisualize))
         : onScene(autoVisualize.id),
   });
-  const visualize = (lens: string) => mutate({ variables: { input: { lens } } });
+  // Without `world` the server picks the space as well as the kind: the lens'
+  // own, or for a line the nearest registered space a chart can be laid along
+  // (see `useVisualizationOptions`, which says which beforehand).
+  const visualize = (lens: string, world?: string) =>
+    mutate({ variables: { input: { lens, world } } });
   return [visualize, loading] as const;
 };

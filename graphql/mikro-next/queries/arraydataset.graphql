@@ -7,6 +7,14 @@ query GetArrayDataset($id: ID!) {
     scenes {
       ...ListScene
     }
+    # Everything drawing it, of every kind: the charts and grids are what the
+    # page cannot render in place, so the backdrop offers to open them rather
+    # than making another.
+    visualizations {
+      __typename
+      id
+      name
+    }
     # Which of them to OPEN — a stored nomination, not something derived from the
     # list above, and the two can disagree: a nominated scene need not be one
     # this dataset is rendered in (it stages the dataset's neighbourhood, say).
