@@ -1,4 +1,5 @@
 import { installedModules, useModuleHostVersion } from "@/core/modules/host/host";
+import { moduleNavLinks } from "@/core/modules/registries";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -78,17 +79,27 @@ const IdCrumb = ({ match, children }: { match: IdCrumbMatch; children: React.Rea
   );
 };
 
+/**
+ * What a page a module lists in its nav is called there ("Bloks" for
+ * `/rekuest/materialized_bloks`), by path: its crumb reads the same, not its
+ * path segment. A link that opens something (`?new`) names no page.
+ */
+const navLabels = (): Map<string, string> =>
+  new Map(moduleNavLinks().flatMap((link) => (link.route.includes("?") ? [] : [[link.route, link.label] as const])));
+
 const BreadCrumbs: React.FunctionComponent<IBreadCrumbsProps> = ({ labels }) => {
   const routed = useReactRouterBreadcrumbs();
+  const version = useModuleHostVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when a module comes or goes
+  const named = React.useMemo(navLabels, [version]);
   const breadcrumbs = React.useMemo(
     () =>
       routed.map((crumb) => {
-        const label = labels?.[lastSegment(crumb.match.pathname)];
+        const label = labels?.[lastSegment(crumb.match.pathname)] ?? named.get(crumb.match.pathname);
         return label == null || label === "" ? crumb : { ...crumb, breadcrumb: label };
       }),
-    [routed, labels],
+    [routed, labels, named],
   );
-  const version = useModuleHostVersion();
   const patterns = React.useMemo(
     () => detailPatterns(installedModules().map((definition) => definition.manifest)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when a module comes or goes

@@ -10570,6 +10570,26 @@ export type AgentActionBloksQuery = { __typename?: 'Query', agent: { __typename?
           & BlokLogoFragment
         ) | null, bloks: Array<{ __typename?: 'ActionBlok', id: string, context: ComponentContext, phase: ActionBlokPhase, blok: { __typename?: 'Blok', id: string, name: string, description?: string | null, context: ComponentContext, hash: string, hasLogo: boolean } }> } }> } };
 
+export type BlokAgentsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type BlokAgentsQuery = { __typename?: 'Query', agents: Array<(
+    { __typename?: 'Agent', id: string, name: string, connected: boolean }
+    & AgentLogoFragment
+  )> };
+
+export type AgentBringsQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentBringsQuery = { __typename?: 'Query', materializedBloks: Array<(
+    { __typename?: 'MaterializedBlok' }
+    & RemixCandidateFragment
+  )> };
+
 export type MemoryShelvesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
   filters?: InputMaybe<MemoryShelveFilter>;
@@ -20234,6 +20254,86 @@ export function useAgentActionBloksLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type AgentActionBloksQueryHookResult = ReturnType<typeof useAgentActionBloksQuery>;
 export type AgentActionBloksLazyQueryHookResult = ReturnType<typeof useAgentActionBloksLazyQuery>;
 export type AgentActionBloksQueryResult = Apollo.QueryResult<AgentActionBloksQuery, AgentActionBloksQueryVariables>;
+export const BlokAgentsDocument = gql`
+    query BlokAgents($search: String) {
+  agents(
+    filters: {search: $search}
+    ordering: [{lastSeen: DESC}]
+    pagination: {limit: 40}
+  ) {
+    id
+    name
+    connected
+    ...AgentLogo
+  }
+}
+    ${AgentLogoFragmentDoc}`;
+
+/**
+ * __useBlokAgentsQuery__
+ *
+ * To run a query within a React component, call `useBlokAgentsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useBlokAgentsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useBlokAgentsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useBlokAgentsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<BlokAgentsQuery, BlokAgentsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<BlokAgentsQuery, BlokAgentsQueryVariables>(BlokAgentsDocument, options);
+      }
+export function useBlokAgentsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<BlokAgentsQuery, BlokAgentsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<BlokAgentsQuery, BlokAgentsQueryVariables>(BlokAgentsDocument, options);
+        }
+export type BlokAgentsQueryHookResult = ReturnType<typeof useBlokAgentsQuery>;
+export type BlokAgentsLazyQueryHookResult = ReturnType<typeof useBlokAgentsLazyQuery>;
+export type BlokAgentsQueryResult = Apollo.QueryResult<BlokAgentsQuery, BlokAgentsQueryVariables>;
+export const AgentBringsDocument = gql`
+    query AgentBrings($agent: ID!) {
+  materializedBloks(
+    filters: {declaredBy: $agent, contexts: [PANEL, SCENE]}
+    pagination: {limit: 50}
+  ) {
+    ...RemixCandidate
+  }
+}
+    ${RemixCandidateFragmentDoc}`;
+
+/**
+ * __useAgentBringsQuery__
+ *
+ * To run a query within a React component, call `useAgentBringsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentBringsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentBringsQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *   },
+ * });
+ */
+export function useAgentBringsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentBringsQuery, AgentBringsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentBringsQuery, AgentBringsQueryVariables>(AgentBringsDocument, options);
+      }
+export function useAgentBringsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentBringsQuery, AgentBringsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentBringsQuery, AgentBringsQueryVariables>(AgentBringsDocument, options);
+        }
+export type AgentBringsQueryHookResult = ReturnType<typeof useAgentBringsQuery>;
+export type AgentBringsLazyQueryHookResult = ReturnType<typeof useAgentBringsLazyQuery>;
+export type AgentBringsQueryResult = Apollo.QueryResult<AgentBringsQuery, AgentBringsQueryVariables>;
 export const MemoryShelvesDocument = gql`
     query MemoryShelves($pagination: OffsetPaginationInput, $filters: MemoryShelveFilter, $ordering: [MemoryShelveOrder!]) {
   memoryShelves(ordering: $ordering, pagination: $pagination, filters: $filters) {

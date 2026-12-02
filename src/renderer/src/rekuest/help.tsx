@@ -167,7 +167,7 @@ export const REKUEST_HELP = {
         <>Right-click one of your own and choose <b>Delete Blok</b> to remove it.</>,
       ]}
       tips={[
-        <>An empty list means no blok runs on this agent yet. Press <b>New Blok</b> on the <b>Bloks</b> page to write one, or remix what an agent brings.</>,
+        <>An empty list means no blok runs on this agent yet. Press <b>New Blok…</b> on the <b>Bloks</b> page and choose this agent to make one.</>,
         <>What its app brings, the agent keeps itself, in step with its registrations: those are remixed, never deleted.</>,
       ]}
     />
@@ -340,8 +340,8 @@ export const REKUEST_HELP = {
         <>Click a blok to open it and use it.</>,
         <>Right-click one and choose <b>Edit</b> to change it in BSX, <b>Pin Blok</b> to keep it first, or <b>Delete Blok</b> to remove it.</>,
         <>Press <b>Install from file…</b> in the header and choose or drop a blok file someone exported to install it here.</>,
-        <>Press <b>New Blok</b> in the header to write one in BSX.</>,
-        <>To use panels or scenes your agents bring, open one on the <b>App Bloks</b> page or in an agent's <b>Bloks</b> tab and press <b>Remix…</b>. With several bloks selected, right-click and choose <b>Remix…</b> to put them side by side.</>,
+        <>Press <b>New Blok…</b> in the header and click the agents it is for under <b>Which agents?</b>. Under <b>What they bring</b>, tick the panels (or the scenes) to use and press <b>Remix</b>: they sit side by side in a new blok, running on their agents. With nothing ticked, <b>Build from agents</b> makes one from the agents' states and actions; <b>Start empty</b> opens the editor on a blank blok.</>,
+        <>With several bloks an agent brings selected, right-click and choose <b>Remix…</b> to start from them.</>,
       ]}
       tips={[
         <>The bloks your apps bring along are on the <b>App Bloks</b> page.</>,
@@ -355,7 +355,7 @@ export const REKUEST_HELP = {
       steps={[
         <>Click a blok to open it and use it.</>,
         <>Open one and press <b>Edit</b> to change it: it is made your own first, a copy on the same agents, and that copy opens in the editor.</>,
-        <>Open one and press <b>Remix…</b> to use it in a blok of your own: add panels of other agents in the dialog, and they sit side by side. The original stays as it is.</>,
+        <>Press <b>Remix…</b> in the header, or open one and press <b>Remix…</b>, to use them in a blok of your own: choose the agents, tick their panels, and they sit side by side. The originals stay as they are.</>,
       ]}
     />
   ),

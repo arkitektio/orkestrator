@@ -37,7 +37,7 @@ export const REKUEST_NAV_LINKS: NavLinkDecl[] = [
   { label: "Services", route: "/rekuest/services", keywords: ["signals", "structures", "declared"], group: "Apps", icon: Server, description: "Who sends signals and owns structures" },
   { label: "Bloks", route: "/rekuest/materialized_bloks", keywords: ["materialized", "panels", "interfaces", "installed", "dashboards", "remix"], group: "Interfaces", icon: LayoutPanelTop, description: "Interfaces running on your agents" },
   { label: "App Bloks", route: "/rekuest/materialized_bloks/provided", keywords: ["materialized", "apps", "provided"], group: "Interfaces", icon: Package, description: "Bloks your apps bring along" },
-  { label: "New Blok", route: "/rekuest/bloks/new", keywords: ["bsx", "editor", "create blok", "write", "templates"], group: "Interfaces", icon: FilePlus2, description: "Write a blok in BSX" },
+  { label: "New Blok", route: "/rekuest/materialized_bloks?new", keywords: ["bsx", "editor", "create blok", "write", "templates", "remix"], group: "Interfaces", icon: FilePlus2, description: "Remix what agents bring, build from agents, or write one" },
   { label: "Shortcuts", route: "/rekuest/shortcuts", keywords: ["keyboard"], group: "Interfaces", icon: Keyboard, description: "Saved one-click runs" },
   { label: "Memory Shelves", route: "/rekuest/memoryshelves", keywords: ["memory", "drawers"], group: "Apps", icon: Archive, description: "What agents keep in memory" },
   { label: "Resolutions", route: "/rekuest/resolutions", keywords: ["dependencies", "resolved"], group: "Apps", icon: Link2, description: "Resolved dependencies" },

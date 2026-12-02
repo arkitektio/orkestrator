@@ -72,3 +72,20 @@ query AgentActionBloks($agent: ID!) {
     }
   }
 }
+
+# The agents the New blok dialog offers, most recently seen first.
+query BlokAgents($search: String) {
+  agents(filters: { search: $search }, ordering: [{ lastSeen: DESC }], pagination: { limit: 40 }) {
+    id
+    name
+    connected
+    ...AgentLogo
+  }
+}
+
+# The panels and scenes one agent brings, for the New blok dialog.
+query AgentBrings($agent: ID!) {
+  materializedBloks(filters: { declaredBy: $agent, contexts: [PANEL, SCENE] }, pagination: { limit: 50 }) {
+    ...RemixCandidate
+  }
+}

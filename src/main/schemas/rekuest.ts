@@ -9380,6 +9380,20 @@ export type AgentActionBloksQueryVariables = Exact<{
 
 export type AgentActionBloksQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, implementations: Array<{ __typename?: 'Implementation', id: string, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', name: string, id: string, hash: string } | null, bloks: Array<{ __typename?: 'ActionBlok', id: string, context: ComponentContext, phase: ActionBlokPhase, blok: { __typename?: 'Blok', id: string, name: string, description?: string | null, context: ComponentContext, hash: string, hasLogo: boolean } }> } }> } };
 
+export type BlokAgentsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type BlokAgentsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, logo?: { __typename?: 'MaterializedBlok', id: string, blok: { __typename?: 'Blok', id: string, hash: string } } | null }> };
+
+export type AgentBringsQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentBringsQuery = { __typename?: 'Query', materializedBloks: Array<{ __typename?: 'MaterializedBlok', id: string, name?: string | null, blok: { __typename?: 'Blok', id: string, name: string, context: ComponentContext, hash: string, hasLogo: boolean }, declaredBy?: { __typename?: 'Agent', id: string, name: string, connected: boolean } | null }> };
+
 export type MemoryShelvesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
   filters?: InputMaybe<MemoryShelveFilter>;
@@ -14836,6 +14850,30 @@ export const AgentActionBloksDocument = gql`
   }
 }
     ${BlokLogoFragmentDoc}`;
+export const BlokAgentsDocument = gql`
+    query BlokAgents($search: String) {
+  agents(
+    filters: {search: $search}
+    ordering: [{lastSeen: DESC}]
+    pagination: {limit: 40}
+  ) {
+    id
+    name
+    connected
+    ...AgentLogo
+  }
+}
+    ${AgentLogoFragmentDoc}`;
+export const AgentBringsDocument = gql`
+    query AgentBrings($agent: ID!) {
+  materializedBloks(
+    filters: {declaredBy: $agent, contexts: [PANEL, SCENE]}
+    pagination: {limit: 50}
+  ) {
+    ...RemixCandidate
+  }
+}
+    ${RemixCandidateFragmentDoc}`;
 export const MemoryShelvesDocument = gql`
     query MemoryShelves($pagination: OffsetPaginationInput, $filters: MemoryShelveFilter, $ordering: [MemoryShelveOrder!]) {
   memoryShelves(ordering: $ordering, pagination: $pagination, filters: $filters) {
@@ -15674,6 +15712,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     AgentActionBloks(variables: AgentActionBloksQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AgentActionBloksQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<AgentActionBloksQuery>({ document: AgentActionBloksDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AgentActionBloks', 'query', variables);
+    },
+    BlokAgents(variables?: BlokAgentsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<BlokAgentsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<BlokAgentsQuery>({ document: BlokAgentsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'BlokAgents', 'query', variables);
+    },
+    AgentBrings(variables: AgentBringsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AgentBringsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<AgentBringsQuery>({ document: AgentBringsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AgentBrings', 'query', variables);
     },
     MemoryShelves(variables?: MemoryShelvesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MemoryShelvesQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MemoryShelvesQuery>({ document: MemoryShelvesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MemoryShelves', 'query', variables);
