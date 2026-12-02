@@ -1,7 +1,8 @@
 import * as React from "react";
 import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
 import { useSceneNotice, useSceneStoreApi } from "@arkitektio/bsx/renderer/bloks/scene/context";
-import { stageMatrix, strayReferences, type MountFrame } from "./frame";
+import { spaceUnitOf, spatialSlots, stageMatrix, strayReferences, type MountFrame } from "./frame";
 import type { MountBox, MountEntry, MountRegistry } from "./registry";
 
 /**
@@ -143,6 +144,98 @@ const useStrayReferenceNotice = (id: string, reference: string | null) => {
   );
 };
 
+/** What a click on a mount hands its action: one value per SPACE axis of the frame, by name. */
+export type MountClick = Record<string, number | string | null | number[]> & {
+  /** Where it was, in the stage's meters (three's x, y, z: Y up). */
+  point: number[];
+  /** The frame's length unit, the unit of every axis value. */
+  unit: string | null;
+};
+
+/** The same slop the stage's models use: past it, a press was a drag of the view. */
+const CLICK_SLOP_PX = 4;
+
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const plane = new THREE.Plane();
+const hit = new THREE.Vector3();
+const origin = new THREE.Vector3();
+const across = new THREE.Vector3();
+const down = new THREE.Vector3();
+const normal = new THREE.Vector3();
+const offset = new THREE.Vector3();
+
+/**
+ * Where on a mount's own plane (its local x and y, z = 0) a screen point lands, in the
+ * mount's coordinates, or null when the ray runs along the plane. Solved on the plane's
+ * own two axes, so it holds whatever the matrix does with z. No mesh is hit or added: a
+ * catcher plane in the group would be framed with it.
+ */
+export const pointOnMount = (group: THREE.Object3D, camera: THREE.Camera, at: THREE.Vector2): [number, number] | null => {
+  raycaster.setFromCamera(at, camera);
+  group.updateWorldMatrix(true, false);
+  const m = group.matrixWorld;
+  origin.setFromMatrixPosition(m);
+  across.setFromMatrixColumn(m, 0);
+  down.setFromMatrixColumn(m, 1);
+  normal.crossVectors(across, down);
+  if (normal.lengthSq() === 0) return null;
+  plane.setFromNormalAndCoplanarPoint(normal.normalize(), origin);
+  if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+  // hit − origin = a·across + b·down, by the normal equations of the two axes.
+  offset.subVectors(hit, origin);
+  const aa = across.dot(across);
+  const ab = across.dot(down);
+  const bb = down.dot(down);
+  const determinant = aa * bb - ab * ab;
+  if (determinant === 0) return null;
+  const pa = offset.dot(across);
+  const pb = offset.dot(down);
+  return [(pa * bb - pb * ab) / determinant, (pb * aa - pa * ab) / determinant];
+};
+
+/** Calls `onClick` with where on the mount a click (not a drag of the view) landed. */
+const useMountClick = (group: THREE.Group | null, frame: MountFrame, onClick?: (event: MountClick) => void) => {
+  const element = useThree((state) => state.gl.domElement);
+  const get = useThree((state) => state.get);
+  const latest = React.useRef(onClick);
+  React.useEffect(() => {
+    latest.current = onClick;
+  });
+  const listening = onClick !== undefined;
+  const frameKey = JSON.stringify(frame);
+  React.useEffect(() => {
+    if (!group || !listening) return;
+    const axes = (JSON.parse(frameKey) as MountFrame).axes;
+    const slots = spatialSlots(axes);
+    const unit = spaceUnitOf(axes);
+    let pressed: { x: number; y: number; id: number } | null = null;
+    const press = (event: PointerEvent) => {
+      pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+    };
+    const release = (event: PointerEvent) => {
+      const from = pressed;
+      pressed = null;
+      if (!from || event.pointerId !== from.id) return;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > CLICK_SLOP_PX) return;
+      const rect = element.getBoundingClientRect();
+      ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      const local = pointOnMount(group, get().camera, ndc);
+      if (!local) return;
+      const coordinates = [local[0], local[1], 0];
+      const click: MountClick = { point: hit.toArray(), unit };
+      for (const [name, slot] of slots) click[name] = coordinates[slot];
+      latest.current?.(click);
+    };
+    element.addEventListener("pointerdown", press);
+    element.addEventListener("pointerup", release);
+    return () => {
+      element.removeEventListener("pointerdown", press);
+      element.removeEventListener("pointerup", release);
+    };
+  }, [element, get, group, listening, frameKey]);
+};
+
 /**
  * A mount in a stage: its children are in the mount's own space (its length
  * unit, z up), placed by `frame`, its mikro-style `transform` and `output` (`stageMatrix`). Once its
@@ -155,6 +248,7 @@ export const MountGroup = ({
   frame,
   transform,
   output,
+  onClick,
   children,
 }: {
   id: string;
@@ -163,6 +257,8 @@ export const MountGroup = ({
   frame: MountFrame;
   transform?: unknown;
   output?: unknown;
+  /** A click (not a drag) anywhere on the mount's plane, in the frame's axes and unit. */
+  onClick?: (event: MountClick) => void;
   children: React.ReactNode;
 }) => {
   const store = useSceneStoreApi();
@@ -176,6 +272,7 @@ export const MountGroup = ({
 
   const [group, setGroup] = React.useState<THREE.Group | null>(null);
   const [ready, setReady] = React.useState(false);
+  useMountClick(group, frame, onClick);
   React.useLayoutEffect(() => {
     if (!group) return;
     group.matrix.set(...(resolved.rows.flat() as Parameters<THREE.Matrix4["set"]>));

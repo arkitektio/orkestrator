@@ -4,7 +4,7 @@ import * as z from "zod";
 import { classNameSchema, markStructureSchema } from "@arkitektio/bsx/catalogs";
 import { createBlokComponent, type BlokComponentDefinition, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 
-import { outputSchema, transformSchema } from "@/core/blok/mount/schema";
+import { MOUNT_CLICK_EVENT, mountOnClickProp, outputSchema, transformSchema } from "@/core/blok/mount/schema";
 import { preloadable } from "@/core/util/preloadable";
 
 /**
@@ -51,6 +51,7 @@ export const lovekitVideoSchema = z
     transform: transformSchema,
     output: outputSchema,
     opacity: z.number().optional().describe("How opaque the frames are drawn, 0 to 1. Defaults to 1."),
+    onClick: mountOnClickProp,
   })
   .describe(
     "A live video stream's frames on a quad in a Scene, sized and placed by the stream's declared axes and calibration. Streams of one reference line up with each other.",
@@ -62,6 +63,7 @@ export const LovekitVideoBlok = createBlokComponent(
     service: SERVICE,
     placement: { context: "scene", downstreamOf: ["Scene", "Space"] },
     schema: lovekitVideoSchema,
+    events: { onClick: MOUNT_CLICK_EVENT },
   },
   lazily(Parts.LovekitVideo),
 );

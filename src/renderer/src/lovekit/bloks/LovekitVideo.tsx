@@ -6,7 +6,7 @@ import { Track, type RemoteVideoTrack, type Room } from "livekit-client";
 
 import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useSceneNotice } from "@arkitektio/bsx/renderer/bloks/scene/context";
-import { useBlok, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
+import { useBlok, useEventAction, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 import { describeError } from "@/core/notify";
 import { MountGroup, useMountReady } from "@/core/blok/mount/MountGroup";
 import type { MountFrame } from "@/core/blok/mount/frame";
@@ -212,6 +212,7 @@ export const LovekitVideoRender = ({ component }: BlokRenderArgs) => {
   const value = asStructure(useValue(blok.value));
   const transform = useValue(blok.transform);
   const output = useValue(blok.output);
+  const onClick = useEventAction(blok, "onClick");
   const opacity = useValue(blok.opacity) ?? 1;
   const { data, error } = useGetStreamQuery({ variables: { id: String(value?.object ?? "") }, skip: !value });
   const stream = data?.stream;
@@ -240,7 +241,7 @@ export const LovekitVideoRender = ({ component }: BlokRenderArgs) => {
 
   if (!stream || !grid) return null;
   return (
-    <MountGroup id={component.id} label={stream.title} frame={grid.frame} transform={transform} output={output}>
+    <MountGroup id={component.id} label={stream.title} frame={grid.frame} transform={transform} output={output} onClick={onClick}>
       {room?.room ? <RoomVideo room={room.room} stream={stream} grid={grid} opacity={opacity} /> : null}
     </MountGroup>
   );

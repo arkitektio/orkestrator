@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 
 import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useSceneNotice } from "@arkitektio/bsx/renderer/bloks/scene/context";
-import { useBlok, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
+import { useBlok, useEventAction, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 import {
   MountGroup,
   useMountDebugPanel,
@@ -88,6 +88,7 @@ export const MikroSceneMountRender = ({ component }: BlokRenderArgs) => {
   const value = asStructure(useValue(blok.value));
   const transform = useValue(blok.transform);
   const output = useValue(blok.output);
+  const onClick = useEventAction(blok, "onClick");
   const live = useValue(blok.live) ?? true;
   const webgpu = useThree(
     (state) => (state.gl as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend?.isWebGPUBackend === true,
@@ -127,7 +128,7 @@ export const MikroSceneMountRender = ({ component }: BlokRenderArgs) => {
 
   if (!scene || !frame || !webgpu || !owns) return null;
   return (
-    <MountGroup id={component.id} label={scene.name} frame={frame} transform={transform} output={output}>
+    <MountGroup id={component.id} label={scene.name} frame={frame} transform={transform} output={output} onClick={onClick}>
       <Scene.Provider scene={scene} brandTheme={false}>
         <SceneHostGuard>
           <ReadyScene />

@@ -11,7 +11,7 @@ import {
   markStructureSchema,
   type SpecPort,
 } from "@arkitektio/bsx/catalogs";
-import { outputSchema, transformSchema } from "@/core/blok/mount/schema";
+import { MOUNT_CLICK_EVENT, mountOnClickProp, outputSchema, transformSchema } from "@/core/blok/mount/schema";
 import { createBlokComponent, markBindSchema, type BlokComponentDefinition, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 
 import { preloadable } from "@/core/util/preloadable";
@@ -213,9 +213,10 @@ export const mikroSceneMountSchema = z
     transform: transformSchema,
     output: outputSchema,
     live: boolSchema.describe("Follow the scene as others change it. Defaults to true."),
+    onClick: mountOnClickProp,
   })
   .describe(
-    "A mikro scene's 3D layers in a Scene, placed by its world's axes and reference and moved by mikro-style transform steps. Viewing only; one per Scene.",
+    "A mikro scene's 3D layers in a Scene, placed by its world's axes and reference and moved by mikro-style transform steps. Viewing only, but a click on it reports where (onClick); one per Scene.",
   );
 
 export const MikroSceneMountBlok = createBlokComponent(
@@ -224,6 +225,7 @@ export const MikroSceneMountBlok = createBlokComponent(
     service: MIKRO_SERVICE,
     placement: { context: "scene", downstreamOf: ["Scene", "Space"] },
     schema: mikroSceneMountSchema,
+    events: { onClick: MOUNT_CLICK_EVENT },
   },
   lazily(Parts.MikroSceneMount),
 );

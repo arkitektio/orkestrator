@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { actionProp, type SpecPort } from "@arkitektio/bsx/catalogs";
 
 /**
  * The props every mount shares, typed so the catalog publishes their ports: mikro's
@@ -55,3 +56,30 @@ export const outputSchema = z
   .describe(
     'The axes the transform lands on, as {"name", "type", "unit"} or bare names. Left out, the steps\' own outputs in the units of the input axes of their names.',
   );
+
+/**
+ * A mount's click: anywhere on its plane, empty stage included, a drag of the view excluded.
+ * The values come back through the mount's own placement, so they are in the frame's axes
+ * and unit whichever way the view shows them.
+ */
+export const mountOnClickProp = actionProp(
+  "Runs on a click (not a drag of the view) anywhere on the mount's plane, empty stage included. " +
+    "event.<axis> for each SPACE axis of the mount's own space, by name (event.x and event.y for a (y, x) space), " +
+    "in that space's unit (event.unit), already back through `transform`: event.x is the x to move to, whichever way the view shows it. " +
+    "event.point: [x, y, z] in the stage's meters.",
+);
+
+const FLOAT_OR_NULL: SpecPort = { kind: "FLOAT", nullable: true };
+
+/** The fields `mountOnClickProp` hands its action, for a catalog's `events`. */
+export const MOUNT_CLICK_EVENT = [
+  { key: "x", port: FLOAT_OR_NULL, description: "The click on the axis named x, in event.unit (present when the space has one)." },
+  { key: "y", port: FLOAT_OR_NULL, description: "The click on the axis named y, in event.unit (present when the space has one)." },
+  { key: "z", port: FLOAT_OR_NULL, description: "The click on the axis named z, in event.unit (present when the space has one)." },
+  { key: "unit", port: { kind: "STRING", nullable: true }, description: "The space's length unit." },
+  {
+    key: "point",
+    port: { kind: "LIST", children: [{ key: "...", kind: "FLOAT" }] } as SpecPort,
+    description: "Where it was in the stage, [x, y, z] in meters (Y up).",
+  },
+];
