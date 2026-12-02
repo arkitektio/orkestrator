@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  mergeRowSelection,
   resolveRowKey,
+  toggleRowSelection,
   type Item,
 } from "./TableDatasetTable";
 import { rowsToCsv } from "./useDuckDbTable";
@@ -27,48 +27,34 @@ describe("resolveRowKey", () => {
   });
 });
 
-describe("mergeRowSelection", () => {
-  const pageOneRow: Item = { t: 1, value: 4.5 };
-  const pageTwoRow: Item = { t: 42, value: 9.5 };
-  const pageOneKey = resolveRowKey(pageOneRow, COLUMNS);
-  const pageTwoKey = resolveRowKey(pageTwoRow, COLUMNS);
+describe("toggleRowSelection", () => {
+  const nearRow: Item = { t: 1, value: 4.5 };
+  const farRow: Item = { t: 42, value: 9.5 };
+  const near = { key: resolveRowKey(nearRow, COLUMNS), record: nearRow };
+  const far = { key: resolveRowKey(farRow, COLUMNS), record: farRow };
 
-  it("captures the record of a row selected on the current page", () => {
-    expect(
-      mergeRowSelection(
-        {},
-        { [pageOneKey]: true },
-        { [pageOneKey]: pageOneRow },
-      ),
-    ).toEqual({ [pageOneKey]: pageOneRow });
+  it("captures the record of a ticked row", () => {
+    expect(toggleRowSelection({}, near)).toEqual({ [near.key]: nearRow });
   });
 
-  it("keeps rows selected on an earlier page once that page is gone", () => {
-    const merged = mergeRowSelection(
-      { [pageOneKey]: pageOneRow },
-      { [pageOneKey]: true, [pageTwoKey]: true },
-      // Page two is what is loaded now — page one's row is nowhere in `rows`.
-      { [pageTwoKey]: pageTwoRow },
-    );
-
-    expect(merged).toEqual({
-      [pageOneKey]: pageOneRow,
-      [pageTwoKey]: pageTwoRow,
+  it("keeps rows ticked further up once their block is evicted", () => {
+    // `near` is long gone from the block cache; only the selection holds it.
+    expect(toggleRowSelection({ [near.key]: nearRow }, far, true)).toEqual({
+      [near.key]: nearRow,
+      [far.key]: farRow,
     });
   });
 
-  it("drops deselected rows and their records", () => {
+  it("drops an unticked row and its record", () => {
     expect(
-      mergeRowSelection(
-        { [pageOneKey]: pageOneRow, [pageTwoKey]: pageTwoRow },
-        { [pageOneKey]: false, [pageTwoKey]: true },
-        {},
-      ),
-    ).toEqual({ [pageTwoKey]: pageTwoRow });
+      toggleRowSelection({ [near.key]: nearRow, [far.key]: farRow }, near, false),
+    ).toEqual({ [far.key]: farRow });
   });
 
-  it("ignores a key it has no record for rather than exporting a blank row", () => {
-    expect(mergeRowSelection({}, { unknown: true }, {})).toEqual({});
+  it("returns the same object when nothing changes", () => {
+    const current = { [near.key]: nearRow };
+    expect(toggleRowSelection(current, near, true)).toBe(current);
+    expect(toggleRowSelection({}, far, false)).toEqual({});
   });
 });
 

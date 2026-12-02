@@ -3,8 +3,6 @@
 import {
   type ColumnDef,
   type ColumnSizingState,
-  type OnChangeFn,
-  type RowSelectionState,
   type SortingState,
   type VisibilityState,
   flexRender,
@@ -76,7 +74,23 @@ import {
   unsizedColumns,
 } from "./columnSizing";
 import { TableAnchorsOverlay, type ThinTableAnchor } from "./TableAnchorsOverlay";
-import { anchorCaption, partitionTableAnchors } from "./tableAnchors";
+import {
+  type RowPinningAnchor,
+  anchorLabelsForRow,
+  partitionTableAnchors,
+  rowPinningAnchors,
+} from "./tableAnchors";
+import {
+  type RowRange,
+  type RowWindow,
+  type TableBlockStore,
+  type TableRowEntry,
+  type ValueStore,
+  createValueStore,
+  rowWindow,
+  sameRowRange,
+  sameRowWindow,
+} from "./tableBlocks";
 import {
   rowsToCsv,
   useDuckDbTable,
@@ -108,12 +122,12 @@ const formatCellValue = (value: unknown) => {
   return String(value);
 };
 
-// Rows arrive one DuckDB page at a time and carry no server-side identity, so a
-// selection has to be keyed by the values themselves. A positional key would
-// make a row picked on page 1 come back selected on page 2, and re-sorting
-// would move the selection onto whichever row landed in that slot. Rows that
-// are byte-identical do share a key and therefore toggle together — which is
-// the only honest answer for rows nothing can tell apart.
+// Rows arrive one DuckDB block at a time and carry no server-side identity, so
+// a selection has to be keyed by the values themselves. A positional key would
+// make a row picked near the top come back selected wherever that slot is
+// after a re-sort. Rows that are byte-identical do share a key and therefore
+// toggle together — which is the only honest answer for rows nothing can tell
+// apart. Computed once per row, when its block lands (`TableBlockStore.put`).
 export const resolveRowKey = (row: Item, columnNames: string[]) => {
   if (typeof row.id === "string") {
     return row.id;
@@ -124,31 +138,45 @@ export const resolveRowKey = (row: Item, columnNames: string[]) => {
     .join("\u0001");
 };
 
-// Keys the table can switch *on* always belong to the current page, so their
-// record is in `pageRowsByKey`; keys it leaves untouched belong to other pages
-// and keep the record captured when they were picked. Anything it switches off
-// is dropped, record and all.
-export const mergeRowSelection = (
+/**
+ * Tick or untick one row. The selection keeps the row's RECORD, not just its
+ * key: a row ticked near the top has long been evicted from the block cache
+ * by the time the reader exports from row 80,000, and there is no id to
+ * re-query it by. Keeping the record makes a selection export a client-side
+ * write with no second trip to DuckDB.
+ */
+export const toggleRowSelection = (
   current: Record<string, Item>,
-  next: RowSelectionState,
-  pageRowsByKey: Record<string, Item>,
-): Record<string, Item> =>
-  Object.entries(next).reduce<Record<string, Item>>(
-    (accumulated, [key, isSelected]) => {
-      if (!isSelected) {
-        return accumulated;
-      }
+  row: { key: string; record: Item },
+  selected = !(row.key in current),
+): Record<string, Item> => {
+  if (selected === row.key in current) return current;
+  if (selected) return { ...current, [row.key]: row.record };
+  const next = { ...current };
+  delete next[row.key];
+  return next;
+};
 
-      const row = current[key] ?? pageRowsByKey[key];
+/**
+ * Every row is this tall, exactly: the grid places rows by arithmetic
+ * (index × height) instead of measuring them, which is what keeps scrolling
+ * a million-row sheet as cheap as scrolling a short one. Cells are one line
+ * (values truncate), so nothing in a row can make it taller.
+ */
+const ROW_HEIGHT = 33;
 
-      if (row) {
-        accumulated[key] = row;
-      }
+/** Rows drawn above and below the screen, so a flick does not show holes. */
+const OVERSCAN_ROWS = 12;
 
-      return accumulated;
-    },
-    {},
-  );
+/**
+ * Chromium will not lay out an element taller than ~33.5M px, so the sheet
+ * holds at most this many rows; a bigger result shows its first million and
+ * says so. Search, filter or sort to reach the rest.
+ */
+const MAX_SHEET_ROWS = Math.floor(33_000_000 / ROW_HEIGHT);
+
+/** How long the scroll must rest before the anchors in view are recomputed. */
+const SETTLE_MS = 150;
 
 // A table of numbers is here to be read, so the checkboxes stay out of the way
 // until the pointer (or the keyboard) asks for them: hidden by default, faded
@@ -158,84 +186,19 @@ export const mergeRowSelection = (
 const SELECT_REVEAL_CLASSES =
   "border-border bg-background opacity-0 ring-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100";
 
-// The checkbox and row-number columns are the sheet's gutter, not data: a
-// faint fill and a rule on the right set them apart from the first column,
-// as a spreadsheet's row headers are.
 /** A button in the filter row, shaped like its pills (`core/ui/filter-bar`). */
 const PILL_BUTTON = "h-8 gap-1.5 rounded-full font-normal";
 
+// The checkbox and row-number columns are the sheet's gutter, not data: a
+// faint fill and a rule on the right set them apart from the first column,
+// as a spreadsheet's row headers are.
 const GUTTER_COLUMNS = new Set(["select", "index"]);
 const GUTTER_CLASSES = "bg-muted/40 group-hover/row:bg-muted/60";
 const gutterClasses = (columnId: string) =>
   GUTTER_COLUMNS.has(columnId) ? cn(GUTTER_CLASSES, columnId === "index" && "border-r") : undefined;
 
-const createSelectColumn = (): ColumnDef<Item> => ({
-  id: "select",
-  header: ({ table }) => {
-    const someSelected =
-      table.getIsAllPageRowsSelected() || table.getIsSomePageRowsSelected();
-
-    return (
-      <Checkbox
-        checked={
-          table.getIsAllPageRowsSelected() ||
-          (table.getIsSomePageRowsSelected() && "indeterminate")
-        }
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all rows on this page"
-        className={cn(SELECT_REVEAL_CLASSES, someSelected && "opacity-100")}
-      />
-    );
-  },
-  cell: ({ row }) => (
-    <Checkbox
-      checked={row.getIsSelected()}
-      onCheckedChange={(value) => row.toggleSelected(!!value)}
-      aria-label="Select row"
-      className={cn(
-        SELECT_REVEAL_CLASSES,
-        row.getIsSelected() && "opacity-100",
-      )}
-    />
-  ),
-  enableSorting: false,
-  enableHiding: false,
-  enableResizing: false,
-});
-
-// The row number, plus a marker when a coordinate anchor pins this row —
-// the table's twin of the viewport overlay's in-view rule, at row grain, so
-// the anchored slices are findable while paging. The glyph's slot is always
-// reserved: a page with no marked rows must lay out exactly like one with
-// them, or the numbers shift between pages.
-const createIndexColumn = (
-  rowIndexOffset: number,
-  anchorLabelsForRow: (rowKey: string) => readonly string[],
-): ColumnDef<Item> => ({
-  id: "index",
-  header: () => <div className="pr-3 text-right font-medium">#</div>,
-  cell: ({ row }) => {
-    // `row.id` is already the value key (`getRowId`), so no second hash here.
-    const labels = anchorLabelsForRow(row.id);
-
-    return (
-      <div className="flex items-center justify-end gap-0.5 text-xs tabular-nums text-muted-foreground">
-        <span>{rowIndexOffset + row.index + 1}</span>
-        <span
-          className="inline-flex h-2.5 w-2.5 shrink-0 items-center"
-          title={labels.length ? labels.join(", ") : undefined}
-          aria-hidden={labels.length === 0}
-        >
-          {labels.length > 0 && (
-            <Tags className="h-2.5 w-2.5 text-muted-foreground/70" />
-          )}
-        </span>
-      </div>
-    );
-  },
-  enableSorting: false,
-  enableHiding: false,
-});
+/** One line of cell: the padding that, with the text's line, makes `ROW_HEIGHT`. */
+const ROW_CELL_CLASSES = "py-1.5";
 
 // One quiet line per column: the name, which opens the column's popover, and
 // a sort control that only shows itself when the row is hovered or the column
@@ -315,46 +278,6 @@ const ColumnHeader = (props: {
   );
 };
 
-/** How many skeleton rows the first load shows: about a screenful. */
-const SKELETON_ROWS = 14;
-
-/** Bar widths a skeleton cell cycles through, so the rows read as values, not stripes. */
-const SKELETON_WIDTHS = ["w-10", "w-16", "w-12", "w-20", "w-14"] as const;
-
-/**
- * The first page, before it arrives: one row per row to come, laid out like
- * the real ones (the gutter's number on the right, values centred) and fading
- * towards the bottom. Bars are narrow and fixed so they never set a column's
- * width; the columns are fitted once the real rows are in.
- */
-const SkeletonRows = ({ columnIds, count }: { columnIds: string[]; count: number }) => (
-  <>
-    {Array.from({ length: count }, (_, rowIndex) => (
-      <TableRow
-        key={rowIndex}
-        aria-hidden
-        className="hover:bg-transparent"
-        style={{ opacity: 1 - (rowIndex / count) * 0.7 }}
-      >
-        {columnIds.map((columnId, columnIndex) => (
-          <TableCell key={columnId} className={gutterClasses(columnId)}>
-            {columnId === "select" ? null : columnId === "index" ? (
-              <Skeleton className="ml-auto h-3 w-5" />
-            ) : (
-              <Skeleton
-                className={cn(
-                  "mx-auto h-3",
-                  SKELETON_WIDTHS[(rowIndex * 3 + columnIndex * 7) % SKELETON_WIDTHS.length],
-                )}
-              />
-            )}
-          </TableCell>
-        ))}
-      </TableRow>
-    ))}
-  </>
-);
-
 const CELL_ACTION_ICON = {
   same: Equal,
   similar: EqualApproximately,
@@ -429,11 +352,57 @@ const CellMenu = ({
   );
 };
 
+/** How many skeleton rows the first load shows: about a screenful. */
+const SKELETON_ROWS = 14;
+
+/** Bar widths a skeleton cell cycles through, so the rows read as values, not stripes. */
+const SKELETON_WIDTHS = ["w-10", "w-16", "w-12", "w-20", "w-14"] as const;
+
+const skeletonWidth = (rowIndex: number, columnIndex: number) =>
+  SKELETON_WIDTHS[(rowIndex * 3 + columnIndex * 7) % SKELETON_WIDTHS.length];
+
+/**
+ * The first block, before it arrives: one row per row to come, laid out like
+ * the real ones (the gutter's number on the right, values centred) and fading
+ * towards the bottom. Bars are narrow and fixed so they never set a column's
+ * width; the columns are fitted once the real rows are in.
+ */
+const SkeletonRows = ({ columnIds, count }: { columnIds: string[]; count: number }) => (
+  <>
+    {Array.from({ length: count }, (_, rowIndex) => (
+      <TableRow
+        key={rowIndex}
+        aria-hidden
+        className="hover:bg-transparent"
+        style={{ height: ROW_HEIGHT, opacity: 1 - (rowIndex / count) * 0.7 }}
+      >
+        {columnIds.map((columnId, columnIndex) => (
+          <TableCell key={columnId} className={cn(ROW_CELL_CLASSES, gutterClasses(columnId))}>
+            {columnId === "select" ? null : columnId === "index" ? (
+              <Skeleton className="ml-auto h-3 w-5" />
+            ) : (
+              <Skeleton className={cn("mx-auto h-3", skeletonWidth(rowIndex, columnIndex))} />
+            )}
+          </TableCell>
+        ))}
+      </TableRow>
+    ))}
+  </>
+);
+
+const EMPTY_ANCHORS: readonly ThinTableAnchor[] = [];
+const EMPTY_LABELS: readonly string[] = [];
+const EMPTY_ROWS: Item[] = [];
+
+/**
+ * The header row's column definitions. Only the header: the body is drawn by
+ * `VirtualRows` straight from the block cache, not through react-table's row
+ * model, so scrolling builds no row objects at all.
+ */
 const calculateColumns = (
   columns: TableColumn[],
   options: {
     store: TableDatasetFragment["store"];
-    rowIndexOffset: number;
     sorting: SortingState;
     onColumnSortingChange: (
       columnName: string,
@@ -442,13 +411,24 @@ const calculateColumns = (
     onHideColumn: (columnName: string) => void;
     columnFilters: TableColumnFilters;
     onColumnFilterChange: (columnName: string, filter: TableColumnFilter | null) => void;
-    anchorLabelsForRow: (rowKey: string) => readonly string[];
-    meshLinks?: ReadonlyMap<string, string>;
   },
 ): ColumnDef<Item>[] => {
   const calculatedColumns: ColumnDef<Item>[] = [
-    createSelectColumn(),
-    createIndexColumn(options.rowIndexOffset, options.anchorLabelsForRow),
+    {
+      id: "select",
+      // No "select all": there is no page to select, and ticking every row
+      // of a result nobody has seen is what "Export as CSV" is for.
+      header: () => <span className="sr-only">Selected</span>,
+      enableSorting: false,
+      enableHiding: false,
+      enableResizing: false,
+    },
+    {
+      id: "index",
+      header: () => <div className="pr-3 text-right font-medium">#</div>,
+      enableSorting: false,
+      enableHiding: false,
+    },
   ];
 
   [...columns]
@@ -479,41 +459,422 @@ const calculateColumns = (
             onFilter={(filter) => options.onColumnFilterChange(column.name, filter)}
           />
         ),
-        cell: ({ row }) => {
-          const text = formatCellValue(row.getValue(column.name));
-          // An id column a mesh collection keys: each value is a mesh, and
-          // the mesh has a page.
-          const collectionId = options.meshLinks?.get(column.name);
-          if (collectionId && text !== "") {
-            return (
-              <div className="truncate text-center font-mono text-sm">
-                <MikroMeshObject.DetailLink
-                  object={{ id: `${collectionId}:${text}` }}
-                  className="text-primary hover:underline"
-                  title={`Open mesh ${text}`}
-                >
-                  {text}
-                </MikroMeshObject.DetailLink>
-              </div>
-            );
-          }
-          // Widths are fixed after the first fit, so a longer value on a
-          // later page clips rather than widening the column under the
-          // reader; the whole value stays one hover away.
-          return (
-            <div className="truncate text-center font-mono text-sm" title={text}>
-              {text}
-            </div>
-          );
-        },
       });
     });
 
   return calculatedColumns;
 };
 
-const EMPTY_ANCHORS: readonly ThinTableAnchor[] = [];
-const EMPTY_LABELS: readonly string[] = [];
+type CellRenderer = (columnId: string, record: Item) => React.ReactNode;
+
+const createCellRenderer =
+  (meshLinks?: ReadonlyMap<string, string>): CellRenderer =>
+  (columnId, record) => {
+    const text = formatCellValue(record[columnId]);
+    // An id column a mesh collection keys: each value is a mesh, and the
+    // mesh has a page.
+    const collectionId = meshLinks?.get(columnId);
+    if (collectionId && text !== "") {
+      return (
+        <div className="truncate text-center font-mono text-sm">
+          <MikroMeshObject.DetailLink
+            object={{ id: `${collectionId}:${text}` }}
+            className="text-primary hover:underline"
+            title={`Open mesh ${text}`}
+          >
+            {text}
+          </MikroMeshObject.DetailLink>
+        </div>
+      );
+    }
+    // Widths are fixed after the first fit, so a longer value further down
+    // clips rather than widening the column under the reader; the whole
+    // value stays one hover away.
+    return (
+      <div className="truncate text-center font-mono text-sm" title={text}>
+        {text}
+      </div>
+    );
+  };
+
+// The row number, plus a marker when a coordinate anchor pins this row —
+// the table's twin of the viewport overlay's in-view rule, at row grain, so
+// the anchored slices are findable while scrolling. The glyph's slot is always
+// reserved: rows with no marker must lay out exactly like rows with one.
+const IndexCell = ({ index, labels }: { index: number; labels: readonly string[] }) => (
+  <div className="flex items-center justify-end gap-0.5 text-xs tabular-nums text-muted-foreground">
+    <span>{index + 1}</span>
+    <span
+      className="inline-flex h-2.5 w-2.5 shrink-0 items-center"
+      title={labels.length ? labels.join(", ") : undefined}
+      aria-hidden={labels.length === 0}
+    >
+      {labels.length > 0 && <Tags className="h-2.5 w-2.5 text-muted-foreground/70" />}
+    </span>
+  </div>
+);
+
+/**
+ * One row of the sheet. Memoized on its entry: scrolling mounts the rows that
+ * come into view and leaves the others alone, and a block landing re-renders
+ * only the rows that were placeholders.
+ */
+const VirtualRow = React.memo(function VirtualRow({
+  index,
+  entry,
+  columnIds,
+  renderCell,
+  selected,
+  menuColumn,
+  pinned,
+  onToggle,
+}: {
+  index: number;
+  entry: TableRowEntry | undefined;
+  columnIds: string[];
+  renderCell: CellRenderer;
+  selected: boolean;
+  menuColumn: string | null;
+  pinned: readonly RowPinningAnchor[];
+  onToggle: (entry: TableRowEntry, selected: boolean) => void;
+}) {
+  if (!entry) {
+    // Not loaded yet (a fast drag outran its block): a placeholder of the
+    // same height, numbered, so the reader sees where they are.
+    return (
+      <tr aria-hidden className="border-b" style={{ height: ROW_HEIGHT }}>
+        {columnIds.map((columnId, columnIndex) => (
+          <TableCell key={columnId} className={cn(ROW_CELL_CLASSES, gutterClasses(columnId))}>
+            {columnId === "select" ? null : columnId === "index" ? (
+              <div className="pr-3 text-right text-xs tabular-nums text-muted-foreground/60">
+                {index + 1}
+              </div>
+            ) : (
+              <Skeleton className={cn("mx-auto h-3", skeletonWidth(index, columnIndex))} />
+            )}
+          </TableCell>
+        ))}
+      </tr>
+    );
+  }
+
+  const labels = pinned.length ? anchorLabelsForRow(pinned, entry.record) : EMPTY_LABELS;
+
+  return (
+    <TableRow
+      className="group/row"
+      style={{ height: ROW_HEIGHT }}
+      data-state={selected ? "selected" : undefined}
+    >
+      {columnIds.map((columnId) => (
+        <TableCell
+          key={columnId}
+          data-column-id={columnId}
+          data-row-key={entry.key}
+          className={cn(
+            ROW_CELL_CLASSES,
+            gutterClasses(columnId),
+            menuColumn === columnId && "bg-primary/10",
+          )}
+        >
+          {columnId === "select" ? (
+            <Checkbox
+              checked={selected}
+              onCheckedChange={(value) => onToggle(entry, !!value)}
+              aria-label="Select row"
+              className={cn(SELECT_REVEAL_CLASSES, selected && "opacity-100")}
+            />
+          ) : columnId === "index" ? (
+            <IndexCell index={entry.index} labels={labels} />
+          ) : (
+            renderCell(columnId, entry.record)
+          )}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+});
+
+const INITIAL_WINDOW: RowWindow = { start: 0, end: 0, visibleStart: 0, visibleEnd: 0 };
+
+/**
+ * The rows a scroll box shows, recomputed on scroll and resize. Only a
+ * change of window re-renders (every `ROW_HEIGHT` px of scroll, not every
+ * pixel), and only the component that holds it.
+ */
+const useRowWindow = (
+  scrollRef: React.RefObject<HTMLDivElement | null>,
+  count: number,
+): { window: RowWindow; remeasure: () => void } => {
+  const [rows, setRows] = React.useState(INITIAL_WINDOW);
+  const measureRef = React.useRef<() => void>(() => undefined);
+
+  React.useLayoutEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const measure = () => {
+      const header = element.querySelector("thead");
+      const next = rowWindow({
+        scrollTop: element.scrollTop,
+        viewportHeight: element.clientHeight,
+        headerHeight: header instanceof HTMLElement ? header.offsetHeight : 0,
+        rowHeight: ROW_HEIGHT,
+        count,
+        overscan: OVERSCAN_ROWS,
+      });
+      setRows((current) => (sameRowWindow(current, next) ? current : next));
+    };
+    measureRef.current = measure;
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      observer.disconnect();
+      measureRef.current = () => undefined;
+    };
+  }, [count, scrollRef]);
+
+  const remeasure = React.useCallback(() => measureRef.current(), []);
+  return { window: rows, remeasure };
+};
+
+/**
+ * The body of the sheet: as tall as the whole result (spacer rows above and
+ * below), with only the rows in the window in the DOM. Owns the scroll
+ * state, so scrolling re-renders this and nothing around it.
+ */
+const VirtualRows = ({
+  scrollRef,
+  count,
+  loading,
+  viewKey,
+  store,
+  ensureRange,
+  columnIds,
+  renderCell,
+  selectedRows,
+  onToggleRow,
+  menuCell,
+  pinned,
+  rangeStore,
+  settledRangeStore,
+  fitting,
+  columnSizing,
+  onColumnSizingChange,
+}: {
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  count: number;
+  loading: boolean;
+  viewKey: string | null;
+  store: TableBlockStore;
+  ensureRange: (start: number, end: number) => void;
+  columnIds: string[];
+  renderCell: CellRenderer;
+  selectedRows: Record<string, Item>;
+  onToggleRow: (entry: TableRowEntry, selected: boolean) => void;
+  menuCell: { column: string; rowKey: string } | null;
+  pinned: readonly RowPinningAnchor[];
+  rangeStore: ValueStore<RowRange>;
+  settledRangeStore: ValueStore<RowRange>;
+  fitting: boolean;
+  columnSizing: ColumnSizingState;
+  onColumnSizingChange: (next: ColumnSizingState) => void;
+}) => {
+  // The store is read during render (`getRow`); a memoizing compiler must
+  // not cache those reads on the store's (unchanging) identity.
+  "use no memo";
+
+  // Re-render when a block lands or leaves.
+  React.useSyncExternalStore(store.subscribe, store.getVersion);
+  const {
+    window: { start, end, visibleStart, visibleEnd },
+    remeasure,
+  } = useRowWindow(scrollRef, count);
+
+  // A new view (search, filter, sort) starts at the top: the old scroll
+  // position means nothing to it. Before paint, and re-measured at once, so
+  // no frame shows the old position's window over the new rows.
+  const viewKeyRef = React.useRef<string | null>(null);
+  const [startedView, setStartedView] = React.useState<string | null>(null);
+  React.useLayoutEffect(() => {
+    if (viewKey === null || viewKeyRef.current === viewKey) return;
+    const element = scrollRef.current;
+    if (viewKeyRef.current !== null && element) element.scrollTop = 0;
+    viewKeyRef.current = viewKey;
+    remeasure();
+    setStartedView(viewKey);
+  }, [remeasure, scrollRef, viewKey]);
+
+  // Ask for the rows drawn, once the window belongs to the current view.
+  React.useEffect(() => {
+    if (startedView === null || startedView !== viewKey) return;
+    if (end > start) ensureRange(start, end);
+  }, [end, ensureRange, start, startedView, viewKey]);
+
+  // The footer reads the visible rows now; the anchors overlay once the
+  // scroll rests, so a flick does not re-partition on every row.
+  React.useEffect(() => {
+    const range = { start: visibleStart, end: visibleEnd };
+    rangeStore.set(range);
+    const timer = setTimeout(() => settledRangeStore.set(range), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [rangeStore, settledRangeStore, visibleEnd, visibleStart]);
+
+  const firstLoad = loading && count === 0;
+  let drawnLoaded = false;
+  const rows: React.ReactNode[] = [];
+  for (let index = start; index < end; index += 1) {
+    const entry = store.getRow(index);
+    if (entry) drawnLoaded = true;
+    rows.push(
+      <VirtualRow
+        key={index}
+        index={index}
+        entry={entry}
+        columnIds={columnIds}
+        renderCell={renderCell}
+        selected={entry ? entry.key in selectedRows : false}
+        menuColumn={entry && menuCell?.rowKey === entry.key ? menuCell.column : null}
+        pinned={pinned}
+        onToggle={onToggleRow}
+      />,
+    );
+  }
+
+  // The grid is in `auto` layout while any visible column has no width yet,
+  // and in `fixed` layout at the recorded widths once every column has one.
+  // A fit needs content to fit against: real rows, or the headers alone for
+  // a result with none. Fitting against skeletons would size every column to
+  // its header. Layout effect, not effect: the measurement and the switch to
+  // fixed widths happen before the auto-layout frame is painted, so the
+  // reader never sees the columns fitted and then re-fitted.
+  const canFit = !loading && (drawnLoaded || count === 0);
+  React.useLayoutEffect(() => {
+    if (!fitting || !canFit) return;
+    const root = scrollRef.current;
+    if (!root) return;
+    const measured = Array.from(
+      root.querySelectorAll<HTMLTableCellElement>("th[data-column-id]"),
+    ).map((cell) => ({
+      id: cell.dataset.columnId ?? "",
+      width: cell.getBoundingClientRect().width,
+    }));
+    const next = mergeMeasuredWidths(columnSizing, measured);
+    if (next) onColumnSizingChange(next);
+  }, [canFit, columnSizing, fitting, onColumnSizingChange, scrollRef]);
+
+  if (firstLoad) {
+    return (
+      <TableBody>
+        <SkeletonRows columnIds={columnIds} count={SKELETON_ROWS} />
+      </TableBody>
+    );
+  }
+
+  if (count === 0) {
+    return (
+      <TableBody>
+        <TableRow>
+          <TableCell colSpan={columnIds.length} className="h-24 text-center">
+            No results.
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    );
+  }
+
+  const paddingTop = start * ROW_HEIGHT;
+  const paddingBottom = Math.max(0, count - end) * ROW_HEIGHT;
+
+  return (
+    <TableBody>
+      {paddingTop > 0 && (
+        <tr aria-hidden style={{ height: paddingTop }}>
+          <td colSpan={columnIds.length} className="p-0" />
+        </tr>
+      )}
+      {rows}
+      {paddingBottom > 0 && (
+        <tr aria-hidden style={{ height: paddingBottom }}>
+          <td colSpan={columnIds.length} className="p-0" />
+        </tr>
+      )}
+    </TableBody>
+  );
+};
+
+const formatCount = (value: number) => value.toLocaleString();
+
+/** "Rows 1,201–1,230 of 48,000": follows the scroll without re-rendering the page. */
+const VisibleRows = ({
+  rangeStore,
+  total,
+  sheetRows,
+  countKnown,
+}: {
+  rangeStore: ValueStore<RowRange>;
+  total: number;
+  sheetRows: number;
+  countKnown: boolean;
+}) => {
+  const range = React.useSyncExternalStore(rangeStore.subscribe, rangeStore.get);
+  if (total === 0) return <span>No rows.</span>;
+  const first = Math.min(range.start + 1, sheetRows);
+  const last = Math.min(Math.max(range.end, first), sheetRows);
+  return (
+    <span className="tabular-nums">
+      Rows {formatCount(first)}–{formatCount(last)} of {formatCount(total)}
+      {countKnown ? "" : "+"}
+      {sheetRows < total && ` (the first ${formatCount(sheetRows)} can be scrolled to; search, filter or sort to reach the rest)`}
+    </span>
+  );
+};
+
+/** The thin "working" sweep under the header, while any block is on its way. */
+const FetchSweep = ({ store, loading }: { store: TableBlockStore; loading: boolean }) => {
+  "use no memo";
+  React.useSyncExternalStore(store.subscribe, store.getVersion);
+  if (!loading && !store.fetching) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-px top-9 z-30 h-0.5 overflow-hidden rounded-full">
+      <div className="h-full w-1/3 animate-task-sweep rounded-full bg-primary/70" />
+    </div>
+  );
+};
+
+/**
+ * The anchors overlay, partitioned over the rows on screen once the scroll
+ * rests (and again when a block fills them in).
+ */
+const AnchorsOverlayHost = ({
+  tableId,
+  anchors,
+  store,
+  settledRangeStore,
+}: {
+  tableId: string;
+  anchors: readonly ThinTableAnchor[];
+  store: TableBlockStore;
+  settledRangeStore: ValueStore<RowRange>;
+}) => {
+  "use no memo";
+  const range = React.useSyncExternalStore(settledRangeStore.subscribe, settledRangeStore.get);
+  // Re-render when a block fills in the rows on screen.
+  React.useSyncExternalStore(store.subscribe, store.getVersion);
+  // No memo: this renders only when the scroll rests or a block lands, and
+  // then the rows under it are what changed.
+  const rows = store.rowsIn(range.start, range.end);
+  const keys = new Map(rows.map((row) => [row.record, row.key]));
+  const partition = partitionTableAnchors(
+    anchors,
+    rows.map((row) => row.record),
+    (record) => keys.get(record) ?? "",
+  );
+
+  return <TableAnchorsOverlay tableId={tableId} anchors={anchors} partition={partition} />;
+};
 
 export const TableDatasetTable = (props: {
   table: TableDatasetFragment;
@@ -522,15 +883,11 @@ export const TableDatasetTable = (props: {
    * keying it (`TableDataset.keyedBy`). Their cells link to each mesh's page.
    */
   meshLinks?: ReadonlyMap<string, string>;
-  /** The table's own row count (no search, no filter), once a page has answered it. */
+  /** The table's own row count (no search, no filter), once known. */
   onRowCount?: (rows: number) => void;
 }) => {
   "use no memo";
 
-  const [pagination, setPagination] = React.useState({
-    pageIndex: 0,
-    pageSize: 25,
-  });
   const [search, setSearch] = React.useState("");
   const [columnFilters, setColumnFilters] = React.useState<TableColumnFilters>({});
   // The cell a right-click landed on, for the context menu to act on.
@@ -543,33 +900,58 @@ export const TableDatasetTable = (props: {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
-  // Fitted once from the first page, then kept — see `columnSizing.ts`.
+  // Fitted once from the first rows, then kept — see `columnSizing.ts`.
   const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>({});
   const gridRef = React.useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = React.useState(false);
-  // The selection stores the row *data*, not just its key: a row selected on
-  // page 1 is gone from `rows` by the time the user hits export on page 4, and
-  // there is no id to re-query it by. Keeping the record means a selection
-  // export is a client-side write with no second trip to DuckDB.
+  // Ticked rows, record and all (see `toggleRowSelection`).
   const [selectedRows, setSelectedRows] = React.useState<Record<string, Item>>(
     {},
   );
+  // What the grid shows, shared with the footer and the anchors overlay
+  // without passing through this component's state.
+  const [rangeStore] = React.useState(() =>
+    createValueStore<RowRange>({ start: 0, end: 0 }, sameRowRange),
+  );
+  const [settledRangeStore] = React.useState(() =>
+    createValueStore<RowRange>({ start: 0, end: 0 }, sameRowRange),
+  );
 
-  const { rows, totalRowCount, loading, error, exportAsCsv } = useDuckDbTable({
+  const columnNames = React.useMemo(
+    () => props.table.columns.map((column) => column.name),
+    [props.table.columns],
+  );
+  const rowKey = React.useCallback(
+    (row: Item) => resolveRowKey(row, columnNames),
+    [columnNames],
+  );
+
+  const {
+    store,
+    totalRowCount,
+    countKnown,
+    loading,
+    error,
+    viewKey,
+    ensureRange,
+    exportAsCsv,
+  } = useDuckDbTable({
     table: props.table,
-    pagination,
     sorting,
     search,
     columnFilters,
+    rowKey,
   });
+  const sheetRows = Math.min(totalRowCount, MAX_SHEET_ROWS);
 
-  // What the table holds, whatever is searched for: the count a page with no
-  // search answered with. Reported, not shown here — the page header says it.
+  // What the table holds, whatever is searched for: the count of the view
+  // with no search and no filter. Reported, not shown here — the page header
+  // says it.
   const { onRowCount } = props;
   const unfiltered = search.trim() === "" && !hasActiveFilters(columnFilters);
   React.useEffect(() => {
-    if (unfiltered && !loading && !error) onRowCount?.(totalRowCount);
-  }, [unfiltered, loading, error, totalRowCount, onRowCount]);
+    if (unfiltered && !loading && !error && countKnown) onRowCount?.(totalRowCount);
+  }, [unfiltered, loading, error, countKnown, totalRowCount, onRowCount]);
 
   const handleColumnSortingChange = React.useCallback(
     (columnName: string, direction: SortDirection) => {
@@ -602,11 +984,6 @@ export const TableDatasetTable = (props: {
     setColumnVisibility((current) => ({ ...current, [columnName]: false }));
   }, []);
 
-  const columnNames = React.useMemo(
-    () => props.table.columns.map((column) => column.name),
-    [props.table.columns],
-  );
-
   // The thin projection of the table's coordinate anchors: enough for the
   // row markers and the overlay's collapsed pill. The full payload is the
   // overlay's business, fetched when it unfolds. Cache-first: anchors do not
@@ -617,98 +994,36 @@ export const TableDatasetTable = (props: {
   });
   const anchors: readonly ThinTableAnchor[] =
     anchorsData?.tableDataset.anchors ?? EMPTY_ANCHORS;
-
-  // One partition per page, shared by the markers and the overlay so they
-  // agree about what is in view. Keyed on exactly the inputs that move it —
-  // a search keystroke reaches it only once DuckDB answers with new rows.
-  const anchorPartition = React.useMemo(
-    () =>
-      partitionTableAnchors(anchors, rows, (row) =>
-        resolveRowKey(row, columnNames),
-      ),
-    [anchors, columnNames, rows],
-  );
-
-  const anchorLabelsByRowKey = React.useMemo(() => {
-    const map = new Map<string, string[]>();
-    anchorPartition.inView.forEach(({ anchor, pins, rowKeys }) => {
-      const caption = anchorCaption(anchor, pins);
-      rowKeys.forEach((rowKey) => {
-        const labels = map.get(rowKey);
-        if (labels) labels.push(caption);
-        else map.set(rowKey, [caption]);
-      });
-    });
-    return map;
-  }, [anchorPartition]);
-
-  // Stable across renders that do not move the partition — it is a column
-  // definition input, and a fresh function would rebuild every column def.
-  const anchorLabelsForRow = React.useCallback(
-    (rowKey: string): readonly string[] =>
-      anchorLabelsByRowKey.get(rowKey) ?? EMPTY_LABELS,
-    [anchorLabelsByRowKey],
-  );
+  // Read once per anchor list; each drawn row is tested against these.
+  const pinned = React.useMemo(() => rowPinningAnchors(anchors), [anchors]);
 
   const columns = React.useMemo(
     () =>
       calculateColumns(props.table.columns, {
         store: props.table.store,
-        rowIndexOffset: pagination.pageIndex * pagination.pageSize,
         sorting,
         onColumnSortingChange: handleColumnSortingChange,
         onHideColumn: handleHideColumn,
         columnFilters,
         onColumnFilterChange: handleColumnFilterChange,
-        anchorLabelsForRow,
-        meshLinks: props.meshLinks,
       }),
     [
-      props.meshLinks,
-      anchorLabelsForRow,
       handleColumnSortingChange,
       handleHideColumn,
       columnFilters,
       handleColumnFilterChange,
-      pagination.pageIndex,
-      pagination.pageSize,
       props.table.columns,
       props.table.store,
       sorting,
     ],
   );
 
-  const pageRowsByKey = React.useMemo(() => {
-    const map: Record<string, Item> = {};
+  const renderCell = React.useMemo(() => createCellRenderer(props.meshLinks), [props.meshLinks]);
 
-    rows.forEach((row) => {
-      map[resolveRowKey(row, columnNames)] = row;
-    });
-
-    return map;
-  }, [columnNames, rows]);
-
-  const rowSelection = React.useMemo<RowSelectionState>(
-    () =>
-      Object.fromEntries(Object.keys(selectedRows).map((key) => [key, true])),
-    [selectedRows],
-  );
-
-  const handleRowSelectionChange = React.useCallback<
-    OnChangeFn<RowSelectionState>
-  >(
-    (updater) => {
-      setSelectedRows((current) => {
-        const currentSelection: RowSelectionState = Object.fromEntries(
-          Object.keys(current).map((key) => [key, true]),
-        );
-        const next =
-          typeof updater === "function" ? updater(currentSelection) : updater;
-
-        return mergeRowSelection(current, next, pageRowsByKey);
-      });
-    },
-    [pageRowsByKey],
+  const handleToggleRow = React.useCallback(
+    (entry: TableRowEntry, selected: boolean) =>
+      setSelectedRows((current) => toggleRowSelection(current, entry, selected)),
+    [],
   );
 
   const selectedRowList = React.useMemo(
@@ -725,10 +1040,6 @@ export const TableDatasetTable = (props: {
   }, []);
 
   React.useEffect(() => {
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
-  }, [props.table.id, search, columnFilters]);
-
-  React.useEffect(() => {
     setSearch("");
     setSorting([]);
     setSelectedRows({});
@@ -736,24 +1047,12 @@ export const TableDatasetTable = (props: {
     setColumnSizing({});
   }, [props.table.id]);
 
-  const pageCount = Math.max(1, Math.ceil(totalRowCount / pagination.pageSize));
-  const pageStart =
-    totalRowCount === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
-  const pageEnd = Math.min(
-    totalRowCount,
-    (pagination.pageIndex + 1) * pagination.pageSize,
-  );
-
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
-    data: rows,
+    // Headers only: the body is `VirtualRows`, read from the block cache.
+    data: EMPTY_ROWS,
     columns,
-    pageCount,
-    manualPagination: true,
     manualSorting: true,
-    onPaginationChange: setPagination,
-    getRowId: (row) => resolveRowKey(row, columnNames),
-    enableRowSelection: true,
     enableColumnResizing: true,
     // Live: the column follows the pointer while it is dragged, as a
     // spreadsheet's does, rather than snapping on release.
@@ -763,44 +1062,21 @@ export const TableDatasetTable = (props: {
       sorting,
       columnVisibility,
       columnSizing,
-      pagination,
-      rowSelection,
     },
     getCoreRowModel: getCoreRowModel(),
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onColumnSizingChange: setColumnSizing,
-    onRowSelectionChange: handleRowSelectionChange,
   });
 
-  // The grid is in `auto` layout while any visible column has no width yet,
-  // and in `fixed` layout at the recorded widths once every column has one.
-  const fitting =
-    unsizedColumns(
-      table.getVisibleLeafColumns().map((column) => column.id),
-      columnSizing,
-    ).length > 0;
-  // A fit needs content to fit against: the first page of rows, or the
-  // headers alone for a table that has no rows at all. Fitting against a
-  // "Loading…" placeholder would size every column to its header.
-  const canFit = !loading && (rows.length > 0 || totalRowCount === 0);
+  const visibleColumnIds = table.getVisibleLeafColumns().map((column) => column.id);
+  // A stable list while the columns do not change, so the memoized rows do
+  // not all re-render on every render of this component.
+  const visibleColumnKey = visibleColumnIds.join("\u0001");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rowColumnIds = React.useMemo(() => visibleColumnIds, [visibleColumnKey]);
 
-  // Layout effect, not effect: the measurement and the switch to fixed
-  // widths happen before the auto-layout frame is painted, so the reader
-  // never sees the columns fitted and then re-fitted.
-  React.useLayoutEffect(() => {
-    if (!fitting || !canFit) return;
-    const root = gridRef.current;
-    if (!root) return;
-    const measured = Array.from(
-      root.querySelectorAll<HTMLTableCellElement>("th[data-column-id]"),
-    ).map((cell) => ({
-      id: cell.dataset.columnId ?? "",
-      width: cell.getBoundingClientRect().width,
-    }));
-    const next = mergeMeasuredWidths(columnSizing, measured);
-    if (next) setColumnSizing(next);
-  }, [canFit, columnSizing, fitting, rows]);
+  const fitting = unsizedColumns(visibleColumnIds, columnSizing).length > 0;
 
   const visibleExportColumns = React.useMemo(
     () =>
@@ -842,7 +1118,7 @@ export const TableDatasetTable = (props: {
   }, [downloadCsv, exportAsCsv, visibleExportColumns]);
 
   // No query for this one — the picked rows are already in memory, and going
-  // back to DuckDB could not reproduce a selection that spans pages anyway.
+  // back to DuckDB could not reproduce a hand-picked selection anyway.
   const handleExportSelectionCsv = React.useCallback(() => {
     downloadCsv(rowsToCsv(selectedRowList, visibleExportColumns), "_selection");
   }, [downloadCsv, selectedRowList, visibleExportColumns]);
@@ -953,11 +1229,10 @@ export const TableDatasetTable = (props: {
           tall as the whole table rather than the part on screen. */}
       <div className="relative flex min-h-0 flex-grow flex-col">
         {/* The rows are what scrolls — `min-h-0` lets this shrink below its
-            content height so the search bar above and the pager below stay put
-            instead of being pushed off the page by a full page of rows. */}
-        {/* One box scrolls the rows both ways, framed like a sheet, so the
-            header row can stick to its top (see `containerClassName`). */}
-        {/* One menu for the whole grid, not one per cell: a right-click
+            content height so the search bar above and the footer below stay
+            put. One box scrolls the rows both ways, framed like a sheet, so
+            the header row can stick to its top (see `containerClassName`).
+            One menu for the whole grid, not one per cell: a right-click
             records which cell it landed on, and the menu acts on that. */}
         <ContextMenu onOpenChange={(open) => !open && setMenuCell(null)}>
         <ContextMenuTrigger asChild>
@@ -968,13 +1243,13 @@ export const TableDatasetTable = (props: {
             const cell = (event.target as HTMLElement).closest<HTMLElement>("td[data-column-id]");
             const column = cell?.dataset.columnId;
             const rowKey = cell?.dataset.rowKey;
-            // Not on a data cell (a header, the gutter, the empty space under
-            // the rows): no menu.
-            if (!column || !rowKey || GUTTER_COLUMNS.has(column) || !(rowKey in pageRowsByKey)) {
+            const entry = rowKey ? store.rowByKey(rowKey) : undefined;
+            // Not on a data cell (a header, the gutter, a placeholder): no menu.
+            if (!column || !rowKey || GUTTER_COLUMNS.has(column) || !entry) {
               event.preventDefault();
               return;
             }
-            setMenuCell({ column, rowKey, value: pageRowsByKey[rowKey][column] });
+            setMenuCell({ column, rowKey, value: entry.record[column] });
           }}
         >
           {/* The table's width is the SUM of its columns, not the container's:
@@ -1050,55 +1325,27 @@ export const TableDatasetTable = (props: {
                 </TableRow>
               ))}
             </TableHeader>
-            {/* The previous page stays on screen, dimmed, while the next one
-                loads: swapping twenty-five rows for one "Loading…" line and
-                back is a flash on every sort, and there is nothing in it for
-                the reader. The skeleton is for the very first load only (and
-                for a filter that emptied the page while the next answer runs). */}
-            <TableBody
-              className={cn("transition-opacity", loading && rows.length > 0 && "opacity-50")}
-            >
-              {loading && rows.length === 0 ? (
-                <SkeletonRows
-                  columnIds={table.getVisibleLeafColumns().map((column) => column.id)}
-                  count={Math.min(pagination.pageSize, SKELETON_ROWS)}
-                />
-              ) : table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    className="group/row"
-                    data-state={row.getIsSelected() && "selected"}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        data-column-id={cell.column.id}
-                        data-row-key={row.id}
-                        className={cn(
-                          gutterClasses(cell.column.id),
-                          menuCell?.rowKey === row.id && menuCell.column === cell.column.id && "bg-primary/10",
-                        )}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    No results.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
+            {/* While a new search, filter or sort runs, the old rows stay on
+                screen until its first rows land; the sweep says it is working. */}
+            <VirtualRows
+              scrollRef={gridRef}
+              count={sheetRows}
+              loading={loading}
+              viewKey={viewKey}
+              store={store}
+              ensureRange={ensureRange}
+              columnIds={rowColumnIds}
+              renderCell={renderCell}
+              selectedRows={selectedRows}
+              onToggleRow={handleToggleRow}
+              menuCell={menuCell}
+              pinned={pinned}
+              rangeStore={rangeStore}
+              settledRangeStore={settledRangeStore}
+              fitting={fitting}
+              columnSizing={columnSizing}
+              onColumnSizingChange={setColumnSizing}
+            />
           </Table>
         </div>
         </ContextMenuTrigger>
@@ -1111,76 +1358,61 @@ export const TableDatasetTable = (props: {
             onClearFilter={() => handleColumnFilterChange(menuCell.column, null)}
             selected={menuCell.rowKey in selectedRows}
             onToggleRow={() => {
-              // The page may have moved on while the menu was open; then the
-              // row is gone and there is nothing to tick.
-              try {
-                table.getRow(menuCell.rowKey).toggleSelected();
-              } catch {
-                /* not on this page any more */
+              // The row may have been evicted while the menu was open (a new
+              // search); then there is no record to keep, and nothing to tick.
+              const entry = store.rowByKey(menuCell.rowKey);
+              if (entry) handleToggleRow(entry, !(entry.key in selectedRows));
+              else if (menuCell.rowKey in selectedRows) {
+                setSelectedRows((current) => {
+                  const next = { ...current };
+                  delete next[menuCell.rowKey];
+                  return next;
+                });
               }
             }}
           />
         )}
         </ContextMenu>
-        {loading && rows.length > 0 && (
-          // Says "working" while the dimmed page waits for the next one,
-          // under the sticky header so it is seen wherever the rows are scrolled.
-          <div className="pointer-events-none absolute inset-x-px top-9 z-30 h-0.5 overflow-hidden rounded-full">
-            <div className="h-full w-1/3 animate-task-sweep rounded-full bg-primary/70" />
-          </div>
+        <FetchSweep store={store} loading={loading && totalRowCount > 0} />
+        {anchors.length > 0 && (
+          <AnchorsOverlayHost
+            tableId={props.table.id}
+            anchors={anchors}
+            store={store}
+            settledRangeStore={settledRangeStore}
+          />
         )}
-        <TableAnchorsOverlay
-          tableId={props.table.id}
-          anchors={anchors}
-          partition={anchorPartition}
-        />
       </div>
 
-      <div className="flex flex-initial items-center justify-end space-x-2 pt-3">
-        <div className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
-          {loading && rows.length === 0 ? (
-            <Skeleton className="h-4 w-44" />
-          ) : (
-            <span>
-              Showing {pageStart}-{pageEnd} of {totalRowCount} rows.
+      <div className="flex flex-initial items-center gap-2 pt-3 text-sm text-muted-foreground">
+        {loading && totalRowCount === 0 ? (
+          <Skeleton className="h-4 w-44" />
+        ) : (
+          <VisibleRows
+            rangeStore={rangeStore}
+            total={totalRowCount}
+            sheetRows={sheetRows}
+            countKnown={countKnown}
+          />
+        )}
+        {/* Selections survive scrolling (and evictions), so the count has to
+            be visible from anywhere — otherwise rows picked far up are
+            exported unannounced. */}
+        {selectedRowList.length ? (
+          <>
+            <span className="text-foreground">
+              {selectedRowList.length} row(s) selected.
             </span>
-          )}
-          {/* Selections survive paging, so the count has to be visible from any
-              page — otherwise rows picked earlier are exported unannounced. */}
-          {selectedRowList.length ? (
-            <>
-              <span className="text-foreground">
-                {selectedRowList.length} row(s) selected.
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2"
-                onClick={clearSelection}
-              >
-                Clear
-              </Button>
-            </>
-          ) : null}
-        </div>
-        <div className="space-x-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => table.previousPage()}
-            disabled={pagination.pageIndex === 0 || loading}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => table.nextPage()}
-            disabled={pagination.pageIndex + 1 >= pageCount || loading}
-          >
-            Next
-          </Button>
-        </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2"
+              onClick={clearSelection}
+            >
+              Clear
+            </Button>
+          </>
+        ) : null}
       </div>
     </div>
   );

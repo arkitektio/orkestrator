@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   anchorCaption,
+  anchorLabelsForRow,
   describeTablePins,
   partitionTableAnchors,
   readTablePins,
+  rowPinningAnchors,
   sameValue,
 } from "./tableAnchors";
 
@@ -111,5 +113,19 @@ describe("captions", () => {
       "DAPI",
     );
     expect(anchorCaption({ id: "a", coordinates: {} }, pins)).toBe("c=0");
+  });
+});
+
+describe("anchorLabelsForRow", () => {
+  it("captions the anchors that pin a row, ignoring whole-table anchors", () => {
+    const pinned = rowPinningAnchors([
+      { id: "a", coordinates: { t: 5 }, channelLabel: { label: "DAPI" } },
+      { id: "b", coordinates: { t: 6 } },
+      { id: "c", coordinates: {} },
+    ]);
+    expect(pinned).toHaveLength(2);
+    expect(anchorLabelsForRow(pinned, { t: "5", v: 1 })).toEqual(["DAPI"]);
+    expect(anchorLabelsForRow(pinned, { t: 6 })).toEqual(["t=6"]);
+    expect(anchorLabelsForRow(pinned, { t: 7 })).toEqual([]);
   });
 });

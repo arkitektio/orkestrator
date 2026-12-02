@@ -138,13 +138,14 @@ export const MIKRO_HELP = {
       intro="The rows of one table dataset. Everything about the table itself (what it describes, how many rows and columns it has, who made it, its columns, axes, joins and where it came from) is in the Info tab of the sidebar."
       steps={[
         <>Open the <b>Info</b> tab and click a source under <b>Describes</b> to open the mask or meshes this table measures.</>,
+        <>Scroll the rows to read further; drag the scrollbar to jump anywhere in the table. The line under the rows says which rows are on screen.</>,
         <>Type into <b>Search all columns…</b> to filter the rows.</>,
         <>Click the sort arrow in a column header to order by that column.</>,
         <>Click a column’s name to see its values. On a number column, drag across the bars (or type the bounds) to keep only that range; on any other column, click values to keep only their rows. Each filter shows as a chip next to the search; press its × to remove it.</>,
         <>Right-click a cell to keep only rows with the same value, a similar one (±10%), at least or at most it, or to exclude it. You can also copy the value or select the row from there.</>,
         <>Press <b>All columns</b> to hide the columns you do not need; it then says how many are shown. <b>Clear filters</b> brings the search and every column back.</>,
         <>Press <b>Export as CSV</b> to download the table with the columns currently shown.</>,
-        <>Tick the checkboxes of some rows, then press <b>Export … selected</b> to download just those.</>,
+        <>Point at a row and tick its checkbox (or right-click a cell and choose <b>Select row</b>) to select it, then press <b>Export … selected</b> to download the selected rows. A selection stays while you scroll.</>,
       ]}
       tips={[
         <>Drag the edge of a column header to resize it; double-click the edge to fit the content.</>,

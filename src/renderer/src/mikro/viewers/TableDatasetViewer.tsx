@@ -7,7 +7,7 @@ import { ViewerNotice } from "./EmbeddedScene";
 
 /**
  * The viewer for `@mikro/tabledataset`: the table's rows, as its page shows them
- * (search, paging, column popovers, export), without the page around them.
+ * (search, scrolling, column popovers, export), without the page around them.
  */
 const TableDatasetViewer = ({ id, className }: ViewerWidgetProps) => {
   const { data, loading, error } = useGetTableDatasetQuery({ variables: { id } });

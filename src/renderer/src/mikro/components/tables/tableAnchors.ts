@@ -133,3 +133,26 @@ export const describeTablePins = (pins: readonly TablePin[]): string =>
 /** What a row marker's tooltip calls an anchor: its channel, else its pins. */
 export const anchorCaption = (anchor: TableAnchorLike, pins: readonly TablePin[]) =>
   anchor.channelLabel?.label ?? describeTablePins(pins);
+
+/** An anchor that names rows (it pins at least one column), ready to test rows against. */
+export type RowPinningAnchor = { pins: TablePin[]; caption: string };
+
+/**
+ * The anchors that can mark individual rows, with their captions, read once
+ * per anchor list. Whole-table anchors name no row and are left out, as in
+ * `partitionTableAnchors`.
+ */
+export const rowPinningAnchors = (anchors: readonly TableAnchorLike[]): RowPinningAnchor[] =>
+  anchors.flatMap((anchor) => {
+    const pins = readTablePins(anchor.coordinates);
+    return pins.length ? [{ pins, caption: anchorCaption(anchor, pins) }] : [];
+  });
+
+/**
+ * The captions of the anchors that pin one row: what its `#` marker shows.
+ * Per row, so a virtualized grid asks only about the rows it draws.
+ */
+export const anchorLabelsForRow = (
+  anchors: readonly RowPinningAnchor[],
+  row: Record<string, unknown>,
+): string[] => anchors.filter((anchor) => rowMeetsPins(row, anchor.pins)).map((anchor) => anchor.caption);
