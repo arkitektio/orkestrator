@@ -135,11 +135,12 @@ export function AttributeProbeTracker() {
 
       // The system's mesh-sample plans declare the id → collection linkage
       // (cached by the time any plan settles — plansFor ran first).
-      const meshPlans = (service.peekPlans(key.systemId) ?? []).filter((candidate) =>
-        isMeshSample(candidate.sample),
+      const meshStoreIds = new Set(
+        (service.peekPlans(key.systemId) ?? []).flatMap((candidate) =>
+          isMeshSample(candidate.sample) ? [candidate.sample.store.id] : [],
+        ),
       );
-      if (meshPlans.length === 0) return;
-      const meshStoreIds = new Set(meshPlans.map((candidate) => candidate.sample.store.id));
+      if (meshStoreIds.size === 0) return;
 
       const systems = meshApi.getState().meshSystems;
       for (const [layerId, manager] of Object.entries(systems)) {

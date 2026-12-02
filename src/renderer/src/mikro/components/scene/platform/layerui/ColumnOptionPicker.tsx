@@ -16,6 +16,7 @@ import {
   useMeshFilterByOptionsLazyQuery,
   useNetworkColorByOptionsLazyQuery,
   useNetworkFilterByOptionsLazyQuery,
+  useAnnotationColorByOptionsLazyQuery,
 } from "@/mikro/api/graphql";
 import {
   isColumnOption,
@@ -71,7 +72,8 @@ export type ColumnOptionPickerMode = "color" | "filter";
 export type ColumnOptionSource =
   | { kind: "mesh"; meshCollection: string }
   | { kind: "label"; lens: string }
-  | { kind: "network"; networkCollection: string };
+  | { kind: "network"; networkCollection: string }
+  | { kind: "annotation"; annotationCollection: string };
 
 export const ColumnOptionPicker = ({
   source,
@@ -96,9 +98,13 @@ export const ColumnOptionPicker = ({
   const [runLabelFilterBy, labelFilterByResult] = useLabelFilterByOptionsLazyQuery();
   const [runNetworkColorBy, networkColorByResult] = useNetworkColorByOptionsLazyQuery();
   const [runNetworkFilterBy, networkFilterByResult] = useNetworkFilterByOptionsLazyQuery();
+  // Colour only: an annotation layer publishes no filters.
+  const [runAnnotationColorBy, annotationColorByResult] = useAnnotationColorByOptionsLazyQuery();
 
   const result =
-    source.kind === "label"
+    source.kind === "annotation"
+      ? annotationColorByResult
+      : source.kind === "label"
       ? mode === "color"
         ? labelColorByResult
         : labelFilterByResult
@@ -114,7 +120,9 @@ export const ColumnOptionPicker = ({
   // collapsed into one `run(variables)` call — `meshCollection`, `lens` and
   // `networkCollection` are different arguments to different fields.
   const sourceKey =
-    source.kind === "label"
+    source.kind === "annotation"
+      ? source.annotationCollection
+      : source.kind === "label"
       ? source.lens
       : source.kind === "network"
         ? source.networkCollection
@@ -124,7 +132,9 @@ export const ColumnOptionPicker = ({
     (term: string) => {
       const filters = term.trim() ? { search: term.trim() } : undefined;
       const request =
-        source.kind === "label"
+        source.kind === "annotation"
+          ? runAnnotationColorBy({ variables: { annotationCollection: sourceKey, filters } })
+          : source.kind === "label"
           ? (mode === "color" ? runLabelColorBy : runLabelFilterBy)({
               variables: { lens: sourceKey, filters },
             })
@@ -149,6 +159,7 @@ export const ColumnOptionPicker = ({
       runMeshFilterBy,
       runNetworkColorBy,
       runNetworkFilterBy,
+      runAnnotationColorBy,
     ],
   );
 

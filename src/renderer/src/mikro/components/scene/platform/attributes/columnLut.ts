@@ -4,7 +4,14 @@ import type {
   AttributeRow,
   ParquetStoreLike,
 } from "@/mikro/lib/attributes/attributeTypes";
-import { isMeshSample, isNetworkSample, isTableHop, landingOf } from "@/mikro/lib/attributes/attributeTypes";
+import {
+  isAnnotationSample,
+  isMeshSample,
+  isNetworkSample,
+  isPickSample,
+  isTableHop,
+  landingOf,
+} from "@/mikro/lib/attributes/attributeTypes";
 import type { AttributeLookupEngine } from "@/mikro/lib/attributes/lookupEngine";
 import { escapeSqlIdentifier, escapeSqlLiteral } from "@/mikro/lib/attributes/sqlBind";
 import { sampleColorMapRgb } from "../gpu/colormaps";
@@ -123,6 +130,7 @@ export type TableAccess = { store: ParquetStoreLike; keyColumn: string };
 export type PlanWant =
   | { kind: "mesh" }
   | { kind: "network" }
+  | { kind: "annotation"; collectionId: string }
   | { kind: "array"; storeId: string };
 
 /** An entry reaches its column directly when it takes no `references` hop. */
@@ -149,9 +157,12 @@ export const accessForTable = (
     if (!isTableHop(landing) || landing.table.id !== tableId) return false;
     if (want.kind === "mesh") return isMeshSample(candidate.sample);
     if (want.kind === "network") return isNetworkSample(candidate.sample);
+    // Keyed by THIS collection's shape indices, never a mask under the shapes.
+    if (want.kind === "annotation")
+      return isAnnotationSample(candidate.sample) && candidate.sample.collection.id === want.collectionId;
     // An array-sampled plan over THIS array. `sample.store` is the zarr store
     // the values are sampled from, which is what identifies the mask.
-    if (isMeshSample(candidate.sample) || isNetworkSample(candidate.sample)) return false;
+    if (isPickSample(candidate.sample)) return false;
     return candidate.sample.store?.id === want.storeId;
   });
   const landing = plan ? landingOf(plan) : null;

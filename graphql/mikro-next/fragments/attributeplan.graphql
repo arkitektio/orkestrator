@@ -232,6 +232,12 @@ fragment AttributePlan on AttributePlan {
         ...KonnektionStore
       }
     }
+    # Drawn shapes: bind the picked shape's `index`, never its `id`.
+    ... on AnnotationSample {
+      collection {
+        id
+      }
+    }
   }
   # The chain, in execution order; a hop's parent always precedes it.
   hops {

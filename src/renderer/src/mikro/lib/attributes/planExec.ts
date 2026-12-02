@@ -1,7 +1,6 @@
 import type { AxisCoords } from "../coords/axisPath";
 import {
-  isMeshSample,
-  isNetworkSample,
+  isPickSample,
   type AttributePlanLike,
   type TableHopLike,
 } from "./attributeTypes";
@@ -128,7 +127,7 @@ export function resolveSampleIndex(
 ): number[] | null {
   // A mesh or network sample has no array to index — the id rides on
   // geometry rows, so only a pick can execute such a plan.
-  if (isMeshSample(plan.sample) || isNetworkSample(plan.sample)) return null;
+  if (isPickSample(plan.sample)) return null;
   const axes = [...plan.sample.system.axes].sort((a, b) => a.order - b.order);
   if (axes.length === 0) return null;
   const shape = plan.sample.store.shape ?? null;

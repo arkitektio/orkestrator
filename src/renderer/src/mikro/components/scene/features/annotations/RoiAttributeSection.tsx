@@ -1,12 +1,17 @@
-import { useMemo } from "react";
-import { useAttributesAt } from "@/mikro/lib/attributes/AttributeServiceProvider";
+import { useEffect, useMemo, useState } from "react";
+import {
+  useAttributeServiceOrNull,
+  useAttributesAt,
+} from "@/mikro/lib/attributes/AttributeServiceProvider";
+import { executeOptionsFor, selectHops } from "@/mikro/lib/attributes/attributeSelection";
+import { hopMetasOf, isAnnotationSample } from "@/mikro/lib/attributes/attributeTypes";
 import {
   buildRoiLookupTargets,
   roiLookupPoints,
   type RoiLookupTarget,
 } from "./roiAttributeLookup";
 import type { SelectedRoi } from "./roiSelectionStore";
-import { HopBlocks } from "../../platform/layerui/AttributeRowsSection";
+import { HopBlocks, type HopBlock } from "../../platform/layerui/AttributeRowsSection";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 
 /**
@@ -69,6 +74,62 @@ const RoiTargetAttributes = ({
   );
 };
 
+/**
+ * The shape's own rows: tables its collection keys by shape `index`, through
+ * the value-known executor (a pick, like a mesh object). Only plans sampled
+ * from THIS collection: a mask-keyed plan on the same system would read the
+ * index as another object's id.
+ */
+const RoiIndexAttributes = ({
+  systemId,
+  collectionId,
+  index,
+}: {
+  systemId: string;
+  collectionId: string;
+  index: number;
+}) => {
+  const service = useAttributeServiceOrNull();
+  const selection = useViewerStore((s) => s.attributeSelection);
+  const key = `${systemId}|${collectionId}|${index}`;
+  const [found, setFound] = useState<{ key: string; blocks: HopBlock[] } | null>(null);
+
+  useEffect(() => {
+    if (!service) return;
+    let stale = false;
+    void (async () => {
+      const plans = (await service.plansFor(systemId)).filter(
+        (plan) => isAnnotationSample(plan.sample) && plan.sample.collection.id === collectionId,
+      );
+      const perPlan = await Promise.all(
+        plans.map(async (plan): Promise<HopBlock[]> => {
+          const hops = selectHops(selection, plan);
+          if (hops.length === 0) return [];
+          const states = await service.executePlanWithValue(plan, {}, index, {
+            ...executeOptionsFor(selection, plan),
+            isStale: () => stale,
+          });
+          if (!states) return [];
+          return hopMetasOf(plan, hops).flatMap((meta) => {
+            const state = states[meta.hopKey];
+            return state && state.status !== "unreachable" ? [{ meta, state }] : [];
+          });
+        }),
+      );
+      if (!stale) setFound({ key, blocks: perPlan.flat() });
+    })().catch((error: unknown) => {
+      if (!stale) console.warn("[annotations] could not read the shape's rows:", error);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [service, systemId, collectionId, index, selection, key]);
+
+  const blocks = found?.key === key ? found.blocks : [];
+  if (blocks.length === 0) return null;
+  return <HopBlocks blocks={blocks} />;
+};
+
 export const RoiAttributeSection = ({ roi }: { roi: SelectedRoi }) => {
   const targets = useMemo(() => {
     if (!roi.systemId) return [];
@@ -80,11 +141,21 @@ export const RoiAttributeSection = ({ roi }: { roi: SelectedRoi }) => {
     });
   }, [roi.systemId, roi.axisNames, roi.coordinates, roi.kind, roi.vectors]);
 
-  if (targets.length === 0) return null;
+  // A null index (a row made outside the mutations) looks nothing up: the id
+  // is never a stand-in for it.
+  const keyed = roi.systemId && roi.collectionId && roi.index != null;
+  if (targets.length === 0 && !keyed) return null;
 
   const showLabels = targets.length > 1;
   return (
     <div className="mt-2 space-y-1.5">
+      {keyed && (
+        <RoiIndexAttributes
+          systemId={roi.systemId as string}
+          collectionId={roi.collectionId as string}
+          index={roi.index as number}
+        />
+      )}
       {targets.map((target) => (
         <RoiTargetAttributes key={target.key} target={target} showLabel={showLabels} />
       ))}

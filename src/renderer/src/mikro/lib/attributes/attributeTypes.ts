@@ -110,13 +110,29 @@ export type NetworkSampleLike = SampleStepCommonLike & {
   store: { id: string; bucket?: string; key?: string };
 };
 
-export type SampleLike = ArraySampleLike | MeshSampleLike | NetworkSampleLike;
+/** The id is a drawn shape's `index` in its collection — never its `id`.
+ * Like a mesh pick, nothing is sampled: the hovered shape holds it. */
+export type AnnotationSampleLike = SampleStepCommonLike & {
+  __typename: "AnnotationSample";
+  collection: { id: string };
+};
+
+export type SampleLike = ArraySampleLike | MeshSampleLike | NetworkSampleLike | AnnotationSampleLike;
 
 export const isMeshSample = (sample: SampleLike): sample is MeshSampleLike =>
   sample.__typename === "MeshSample";
 
 export const isNetworkSample = (sample: SampleLike): sample is NetworkSampleLike =>
   sample.__typename === "NetworkSample";
+
+export const isAnnotationSample = (sample: SampleLike): sample is AnnotationSampleLike =>
+  sample.__typename === "AnnotationSample";
+
+/** Whether only a pick can execute the plan: the id rides on an object, not a pixel. */
+export const isPickSample = (
+  sample: SampleLike,
+): sample is MeshSampleLike | NetworkSampleLike | AnnotationSampleLike =>
+  isMeshSample(sample) || isNetworkSample(sample) || isAnnotationSample(sample);
 
 // ---- sparse (matrix) shapes --------------------------------------------------
 

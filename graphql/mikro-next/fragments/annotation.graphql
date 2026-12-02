@@ -47,6 +47,9 @@ fragment Annotation on Annotation {
 # The browse list has its own `ListAnnotation` below.
 fragment SceneAnnotation on Annotation {
   id
+  # The shape's id within its collection: what a table keyed by the collection
+  # reads (null only on rows made outside the mutations).
+  index
   name
   kind
   vectors

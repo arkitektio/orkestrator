@@ -131,6 +131,13 @@ mutation UpdateNetworkLayer($input: UpdateNetworkLayerInput!) {
   }
 }
 
+# An annotation layer's colour picker: `[]` clears, an omitted field keeps it.
+mutation UpdateAnnotationLayer($input: UpdateAnnotationLayerInput!) {
+  updateAnnotationLayer(input: $input) {
+    ...SceneLayer
+  }
+}
+
 # Retune a fixed-shape lens layer. These are patches — an omitted field keeps its
 # value. The generic `updateLayer` cannot serve them: it takes a `renderGraph`
 # and returns an `ImageLayer`, and none of these three HAS a graph. That is the

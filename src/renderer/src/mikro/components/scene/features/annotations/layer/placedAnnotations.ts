@@ -33,6 +33,7 @@ export type PlacementIdentity = {
   layerId: string;
   systemId: string | null;
   axisNames: string[];
+  collectionId: string;
 };
 
 type CacheSlot = {
@@ -70,6 +71,8 @@ export function placeAnnotations(
         axisNames: identity.axisNames,
         vectors: annotation.vectors ?? [],
         coordinates: annotation.coordinates ?? [],
+        collectionId: identity.collectionId,
+        index: annotation.index ?? null,
       },
     };
     PLACEMENT_CACHE.set(annotation, { matrix, identity, entry });

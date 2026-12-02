@@ -34,6 +34,7 @@ import {
   staticInteriorTriangles,
 } from "../interiorBatch";
 import { useSceneAnnotations } from "../sceneVectors";
+import { useAnnotationColoring, useColoredAnnotations } from "./annotationColoring";
 import { prunedSelections, repairedSelections } from "../selectionRepair";
 import { useLiveSceneAnnotations } from "../../../../../lib/annotations/useLiveSceneAnnotations";
 import {
@@ -172,7 +173,12 @@ const AnnotationCollectionGroup = ({
   // every other one. The drawer's plane gets every click until it is finished.
   const shapeInProgress = useRoiDrawingStore((s) => s.shapeInProgress);
 
-  const annotations = useSceneAnnotations(collection.id);
+  // Coloured by the layer's active picker entry, when it has one: the shape's
+  // row in a table this collection keys, written into its own stroke and fill.
+  const activeColorBy =
+    layer.activeColorBy == null ? null : (layer.colorBys?.[layer.activeColorBy] ?? null);
+  const indexColors = useAnnotationColoring(activeColorBy, collection);
+  const annotations = useColoredAnnotations(useSceneAnnotations(collection.id), indexColors);
 
   // Shapes made from other shapes of this collection are hidden unless the
   // layer shows them, and drawn as an overlay over the shape whose card is
@@ -214,6 +220,7 @@ const AnnotationCollectionGroup = ({
       layerId,
       systemId,
       axisNames: (collection.coordinateSystem.axes ?? []).map((axis) => axis.name),
+      collectionId: collection.id,
     }),
     [layerId, systemId, collection],
   );

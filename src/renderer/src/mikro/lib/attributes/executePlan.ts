@@ -22,8 +22,7 @@ import {
   hopSource,
   hopViaName,
   isArrayHop,
-  isMeshSample,
-  isNetworkSample,
+  isPickSample,
   isSparseHop,
   isTableHop,
   landingOf,
@@ -623,10 +622,9 @@ export async function executePlanAt(
   const isStale = opts.isStale ?? (() => false);
   const landing = hopSource(landingOf(plan)).name;
 
-  // A MeshSample or NetworkSample carries no array to index: the id rides on
-  // geometry rows, so only a PICK (the value-known path below) can execute
-  // such a plan.
-  if (isMeshSample(plan.sample) || isNetworkSample(plan.sample)) {
+  // A mesh, network or annotation sample carries no array to index: the id
+  // rides on the picked object, so only the value-known path below runs it.
+  if (isPickSample(plan.sample)) {
     return allUnreachable(plan, opts, "a geometry-sampled plan needs a picked instance id", { landing });
   }
 

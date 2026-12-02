@@ -106,6 +106,7 @@
       "TableLens"
     ],
     "SampleStep": [
+      "AnnotationSample",
       "ArraySample",
       "MeshSample",
       "NetworkSample"

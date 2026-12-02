@@ -18,7 +18,12 @@ import {
 const annotation = (id: string, kind: AnnotationKind, vectors: number[][]): SceneAnnotationFragment =>
   ({ id, name: id, kind, vectors, coordinates: [], strokeColor: null, fillColor: null, strokeWidth: 1.5, filled: false }) as unknown as SceneAnnotationFragment;
 
-const identity: PlacementIdentity = { layerId: "layer", systemId: "cs", axisNames: ["z", "y", "x"] };
+const identity: PlacementIdentity = {
+  layerId: "layer",
+  systemId: "cs",
+  axisNames: ["z", "y", "x"],
+  collectionId: "collection",
+};
 const matrix = new THREE.Matrix4();
 
 describe("placeAnnotations", () => {

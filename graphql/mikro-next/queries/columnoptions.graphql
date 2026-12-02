@@ -219,3 +219,19 @@ query NetworkFilterByOptions(
     ...FilterByOption
   }
 }
+
+# What an annotation layer may be coloured by: tables its collection keys by
+# shape `index`, never the source image's mask-keyed ones.
+query AnnotationColorByOptions(
+  $annotationCollection: ID!
+  $filters: ColumnOptionFilter
+  $maxJoinDepth: Int
+) {
+  options: annotationColorByOptions(
+    annotationCollection: $annotationCollection
+    filters: $filters
+    maxJoinDepth: $maxJoinDepth
+  ) {
+    ...ColorByOption
+  }
+}

@@ -1,5 +1,5 @@
 import {
-  isMeshSample,
+  isPickSample,
   type AttributePlanLike,
 } from "@/mikro/lib/attributes/attributeTypes";
 import type { HeldValue } from "@/mikro/lib/attributes/planExec";
@@ -60,7 +60,7 @@ const findResidentBinding = (
 ): ResidentBinding | null => {
   // A mesh sample has no array to read residently (its store is a fabriks
   // prefix, and store ids are not comparable across kinds).
-  if (isMeshSample(plan.sample)) return null;
+  if (isPickSample(plan.sample)) return null;
   for (const layer of layers) {
     const level0 = level0Of(layer);
     if (!level0 || level0.store.id !== plan.sample.store.id) continue;

@@ -1,7 +1,24 @@
 import { Button } from "@/core/ui/button";
 import { Eye, EyeOff, GitBranch, Radio, SquareDashed } from "lucide-react";
-import { memo, useMemo } from "react";
-import { type SceneLayerFragment } from "@/mikro/api/graphql";
+import { memo, useCallback, useMemo, useRef } from "react";
+import {
+  useUpdateAnnotationLayerMutation,
+  type SceneLayerFragment,
+  type UpdateAnnotationLayerInput,
+  UpdateAnnotationLayerDocument,
+} from "@/mikro/api/graphql";
+import { useStagedLayerMutation } from "../../platform/float/stagedMutation";
+import type { ColumnOptionSource } from "../../platform/layerui/ColumnOptionPicker";
+import {
+  ColorBySection,
+  type DefaultColorRow,
+  type EntriesPatch,
+  type PickPatch,
+} from "../../platform/layerui/entrySections";
+import { useOptimisticLayerPatch } from "../../platform/layerui/useOptimisticLayerPatch";
+import { resolveEntryInputs } from "../../platform/layerui/entryInputs";
+import type { ColorByInputLike } from "../../platform/layerui/columnOptions";
+import { useLensRegistry } from "@/mikro/lib/lenses/useLensRegistry";
 import { useSceneAnnotations } from "./sceneVectors";
 import { useRoiSelectionStore } from "./roiSelectionStore";
 import {
@@ -27,9 +44,9 @@ import { partitionDerived } from "../../../../lib/annotations/derivedShapes";
  * scene sit under the header whether the card is folded or not; every shape,
  * with its measure, actions and a go-to, is in the fold.
  *
- * Every control is a SESSION-LOCAL patch (`patchSceneLayer`): there is no
- * `updateAnnotationLayer` mutation, so visibility lives for the session and no
- * longer — the same bound the mesh card's render settings work under.
+ * The colour picker persists (`updateAnnotationLayer`): each shape takes the
+ * row its `index` keys in a table of this collection. Every other control is a
+ * SESSION-LOCAL patch (`patchSceneLayer`).
  *
  * "Live" is one of them. The layer's shapes are fetched once and never polled;
  * our own draws and deletes are written straight into that list. Live adds
@@ -48,6 +65,15 @@ type AnnotationLayerVariant = Extract<
   { __typename: "AnnotationLayer" }
 > &
   AnnotationLayerSessionState;
+
+type AnnotationPatch = Omit<UpdateAnnotationLayerInput, "id">;
+
+const DEFAULT_ROW: DefaultColorRow = {
+  title: "Each shape's own stroke and fill",
+  label: "own colours",
+  detail: "as drawn",
+  swatchCSS: "linear-gradient(90deg, #f59e0b, #3b82f6)",
+};
 
 /** Plural-aware kind caption: "3 rectangles", "1 point". */
 const kindCaption = (kind: string, count: number): string => {
@@ -74,6 +100,41 @@ export const AnnotationLayerCard = memo(
     const collection = layer.annotationCollection;
     const live = layer.liveAnnotations === true;
     const showDerived = layer.showDerivedAnnotations === true;
+
+    // ---- the colour picker (persisted, like the network card's) ---------
+    const [updateAnnotationLayer] = useStagedLayerMutation(
+      useUpdateAnnotationLayerMutation(),
+      UpdateAnnotationLayerDocument,
+    );
+    const registry = useLensRegistry();
+    const toInput = useCallback(
+      async (patch: AnnotationPatch): Promise<AnnotationPatch> => {
+        if (!patch.colorBys) return patch;
+        const { colorBys } = await resolveEntryInputs(registry, {
+          colorBys: patch.colorBys as ColorByInputLike[],
+        });
+        return { ...patch, colorBys };
+      },
+      [registry],
+    );
+    const persist = useOptimisticLayerPatch<AnnotationPatch>(
+      layer.id,
+      updateAnnotationLayer,
+      "[annotations]",
+      toInput,
+    );
+    const pickerRef = useRef({ persist });
+    pickerRef.current = { persist };
+    const persistEntries = useCallback((patch: EntriesPatch) => {
+      pickerRef.current.persist(patch as AnnotationPatch);
+    }, []);
+    const persistPick = useCallback((patch: PickPatch) => {
+      pickerRef.current.persist(patch as AnnotationPatch);
+    }, []);
+    const source = useMemo<ColumnOptionSource | null>(
+      () => (collection ? { kind: "annotation", annotationCollection: collection.id } : null),
+      [collection],
+    );
 
     // The renderer runs this exact query for the same collection, so this is
     // a read of the one cache entry every draw, delete and live event is
@@ -235,6 +296,17 @@ export const AnnotationLayerCard = memo(
             </>
           )}
         </div>
+
+        {source && (
+          <ColorBySection
+            source={source}
+            colorBys={layer.colorBys ?? []}
+            activeColorBy={layer.activeColorBy ?? null}
+            persistEntries={persistEntries}
+            persistPick={persistPick}
+            defaultRow={DEFAULT_ROW}
+          />
+        )}
 
         {collection && annotations && annotations.length > 0 && (
           <AnnotationList layer={layer} annotations={listed ?? []} selectedIds={selectedIds} />

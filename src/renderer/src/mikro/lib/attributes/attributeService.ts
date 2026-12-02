@@ -6,8 +6,7 @@ import { createArrayLineReader } from "./arrayLine";
 import {
   hopMetaOf,
   isArrayHop,
-  isMeshSample,
-  isNetworkSample,
+  isPickSample,
   isSparseHop,
   type AttributeColumnLike,
   type AttributeHopLike,
@@ -209,7 +208,7 @@ export function createAttributeService(
     sampleExact: (plan: AttributePlanLike, index: readonly number[]) =>
       // Mesh and network samples have no array; executePlanAt guards earlier,
       // this is type-narrowing plus defense in depth.
-      isMeshSample(plan.sample) || isNetworkSample(plan.sample)
+      isPickSample(plan.sample)
         ? Promise.resolve(null)
         : sampler.readExact(plan.sample.store, index).catch(() => null),
   };

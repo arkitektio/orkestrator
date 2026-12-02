@@ -539,6 +539,11 @@ fragment SceneLayer on Layer {
     clip {
       ...LensWindow
     }
+    # Colours each shape by its row in a table the collection keys.
+    activeColorBy
+    colorBys {
+      ...LabelColorBy
+    }
   }
   ... on PointLayer {
     tableDataset {

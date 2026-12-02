@@ -19,6 +19,9 @@ export interface SelectedRoi {
   vectors: number[][];
   /** The annotation's pinned discrete coords. */
   coordinates: { name: string; value: number }[];
+  /** The collection, and the shape's index in it: what a keyed table reads. */
+  collectionId?: string | null;
+  index?: number | null;
 }
 
 /** A point in scene world coordinates. */

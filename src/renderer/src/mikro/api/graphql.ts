@@ -316,6 +316,8 @@ export type Annotation = {
   /** Whether the geometry is filled with fill_color */
   filled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
+  /** The shape's index in its collection: positive, unique there, never handed out twice. A table keyed by the collection is looked up by it, never by `id`. Null only for a shape no mutation drew */
+  index?: Maybe<Scalars['Int']['output']>;
   /** The annotation's bounding box in the nearest intrinsic space its collection's chain reaches, derived from every corner of its geometry (an affine-transformed box is not a box: min/max alone gives a strictly too-small answer under rotation or shear). Intrinsic, not world: world is scene-owned, and one collection can sit in two scenes under two registrations. **Not always a dataset's pixel grid**: a registration, or a derivation that changes rank, is not something a box can be pushed across -- it says nothing about the axes it does not name, so there is no extent to give them -- and the box then stays in the collection's own drawing space. Boxes compare only within one frame, which is why the spatial filters require a collection or coordinate system alongside */
   intrinsicBbox?: Maybe<BoundingBox>;
   kind: AnnotationKind;
@@ -440,6 +442,8 @@ export type AnnotationCollection = {
   annotations: Array<Annotation>;
   /** Who assigned the task it was made through, if any: who asked for it */
   assigner?: Maybe<User>;
+  /** Every column an annotation layer over this collection can be coloured by -- the same set `createAnnotationLayer(colorBys:)` accepts: tables this collection keys, never tables keyed by what the shapes were drawn over */
+  colorByOptions: Array<ColorByOption>;
   /** The coordinate system the annotations' vectors are expressed in. The collection owns it; `derivedFrom` relates it to whatever the shapes are drawn over */
   coordinateSystem: CoordinateSystem;
   createdAt: Scalars['DateTime']['output'];
@@ -477,6 +481,12 @@ export type AnnotationCollectionAnnotationsArgs = {
   filters?: InputMaybe<AnnotationFilter>;
   ordering?: Array<AnnotationOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A named set of human-drawn annotations, owning the coordinate system they are drawn in. The CRUD counterpart of a table dataset's machine-produced rows: shapes a person draws and edits, sharing one drawing space and one registration story */
+export type AnnotationCollectionColorByOptionsArgs = {
+  maxJoinDepth?: Scalars['Int']['input'];
 };
 
 
@@ -557,6 +567,14 @@ export type AnnotationCollectionFilter = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields an ANNOTATION_COLLECTION identification reads. Published for codegen; the wire type is the flat IdentificationInput */
+export type AnnotationCollectionIdentifiesInput = {
+  annotationCollection: Scalars['ID']['input'];
+  kind?: IdentificationKind;
+  name?: InputMaybe<Scalars['String']['input']>;
+  validity?: InputMaybe<PlacementValidity>;
+};
+
 export type AnnotationCollectionOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
@@ -634,6 +652,8 @@ export type AnnotationFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the shapes with these indices: from a row of a table the collection keys back to its shape. Indices are unique per collection only, so pair it with `collection` */
+  indices?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates */
   intersects?: InputMaybe<BoundingBoxInput>;
   kind?: InputMaybe<AnnotationKindChoices>;
@@ -693,6 +713,8 @@ export enum AnnotationKindChoices {
 /** A layer that renders an annotation collection's drawn shapes (polygons, boxes, ellipses, lines, paths) in a scene. One layer per collection: per-shape styling lives on the annotations themselves. */
 export type AnnotationLayer = Layer & {
   __typename?: 'AnnotationLayer';
+  /** Which entry of `colorBys` is drawn, as an index into it. Null draws each shape in its own stroke and fill */
+  activeColorBy?: Maybe<Scalars['Int']['output']>;
   /** The annotation collection whose shapes this layer renders: the container of the lens. Its own coordinate system is the layer's space */
   annotationCollection: AnnotationCollection;
   /** This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one */
@@ -702,6 +724,8 @@ export type AnnotationLayer = Layer & {
   blending: Blending;
   /** The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens */
   clip: Array<Window>;
+  /** The colourings this layer offers, in the order a picker should show them. Each names a column of a table keyed by this collection: a shape takes the value of the row its `index` keys. Empty means there is nothing to pick */
+  colorBys: Array<LabelColorBy>;
   /** The task it was made through, if any */
   createdThrough?: Maybe<Task>;
   /** The user who made it */
@@ -858,6 +882,21 @@ export type AnnotationRelationInput = {
   relation?: AnnotationLensRelation;
 };
 
+/** An annotation collection whose shapes carry the ids. **Nothing is sampled at a coordinate here**: the id is the picked shape's `index` -- never its `id`, which addresses the row in the server, not the position along the keyed axis. Only shapes with an area carry one. A headless worker reads the shapes from `collection` */
+export type AnnotationSample = SampleStep & {
+  __typename?: 'AnnotationSample';
+  /** The annotation collection whose shapes are the map. Their `index` is the id */
+  collection: AnnotationCollection;
+  /** The axes the point is resolved against, in the field system's axis order, e.g. ['y', 'x'] -- what you index an array with, or what your pick resolved for a collection */
+  consumes: Array<Scalars['String']['output']>;
+  /** The axes the edge did not consume, e.g. ['t']: their coordinates pass through by name and join the produced values as lookup keys */
+  passthrough: Array<Scalars['String']['output']>;
+  /** The axis names the resulting id produces, per-edge: two sibling edges off one mask may name their produced axis differently (`i`, `label_id`), so always zip the value against THIS edge's names, never a shared key set */
+  produces: Array<Scalars['String']['output']>;
+  /** The coordinate system whose contents are the map. Equal to the queried system when the thing's own contents are the map (a label mask, a mesh collection); a different, array-backed system when the map is a separate field. `consumes` is stated in this system's axis order */
+  system: CoordinateSystem;
+};
+
 /** One shape a new shape was made from, and how */
 export type AnnotationSourceInput = {
   annotation: Scalars['ID']['input'];
@@ -872,6 +911,7 @@ export type AnnotationSpecInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
+  index?: InputMaybe<Scalars['Int']['input']>;
   kind: AnnotationKind;
   name?: InputMaybe<Scalars['String']['input']>;
   strokeColor?: InputMaybe<Array<Scalars['Int']['input']>>;
@@ -1435,7 +1475,7 @@ export type AttributePlan = {
   hops: Array<Hop>;
   /** The steps from the PROBED system to this plan's root (the key's input system -- equal to `sample.system` when the mask's own pixels are the map). Empty when the plan is rooted where you probed. Compose in order, inverting the flagged steps, to map a probed-space point into the space `consumes` and `passthrough` are stated in -- the same contract as `pathToWorld`. The path crosses derivations, levels, lenses and physical spaces, never a registration */
   path: Array<PlacementStep>;
-  /** Where the id comes from: an `ArraySample` to read at the (path-mapped) point, or a `MeshSample`/`NetworkSample` whose id the client already picked */
+  /** Where the id comes from: an `ArraySample` to read at the (path-mapped) point, or a `MeshSample`/`NetworkSample`/`AnnotationSample` whose id the client already picked */
   sample: SampleStep;
 };
 
@@ -2924,6 +2964,7 @@ export type CreateAnnotationInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
+  index?: InputMaybe<Scalars['Int']['input']>;
   kind: AnnotationKind;
   name?: InputMaybe<Scalars['String']['input']>;
   scene?: InputMaybe<Scalars['ID']['input']>;
@@ -2935,7 +2976,9 @@ export type CreateAnnotationInput = {
 
 /** Create a layer that renders an annotation collection's drawn shapes in a scene. The collection's own coordinate system is the layer's space, so it must already have a path to the scene's world */
 export type CreateAnnotationLayerInput = {
+  activeColorBy?: InputMaybe<Scalars['Int']['input']>;
   blending?: InputMaybe<Blending>;
+  colorBys?: InputMaybe<Array<LabelColorByInput>>;
   lens: Scalars['ID']['input'];
   opacity?: InputMaybe<Scalars['Float']['input']>;
   order?: InputMaybe<Scalars['Int']['input']>;
@@ -5669,8 +5712,10 @@ export type IdFilterLookup = {
   startsWith?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION` and `NETWORK_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis */
+/** What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION`, `NETWORK_COLLECTION` and `ANNOTATION_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis */
 export type IdentificationInput = {
+  /** (ANNOTATION_COLLECTION) The annotation collection whose shapes carry the positions: a point inside a shape with an area yields that shape's `index`. Its drawing space is both the edge's input and its field */
+  annotationCollection?: InputMaybe<Scalars['ID']['input']>;
   /** (DATASET) The label dataset whose pixel values are the positions along this axis. Its own pixel grid is both the edge's input and its field, which is what a label mask is */
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Which sort of thing identifies this column or axis. It fixes which id field below is read; any other is rejected */
@@ -5689,6 +5734,8 @@ export type IdentificationInput = {
 
 /** How one axis is identified -- the discriminator of `IdentificationInput`, and the same question whether the axis belongs to a sparse matrix or to a table. An axis of positions means nothing until something says what those positions *are*, and there are exactly these five ways to answer. Three of them author a FIELD edge, which is also what makes the data reachable from a layer over that source; `TABLE` and `NETWORK_COLLECTION_NODES` author none -- a table states a foreign key, and a node axis states which collection's nodes it enumerates, scoped by the sibling axis that collection's objects key */
 export enum IdentificationKind {
+  /** An annotation collection, through its drawing space: a position is the `index` of the shape containing it. Only shapes with an area (polygons, boxes, circles, ...) contain anything. Authors a FIELD edge, exactly as MESH_COLLECTION does. */
+  AnnotationCollection = 'ANNOTATION_COLLECTION',
   /** A label mask, through its intrinsic pixel grid: its pixel values are the positions along this axis. Authors a FIELD edge, so it is also what makes the data reachable from a layer over that mask. */
   Dataset = 'DATASET',
   /** A mesh collection, through its vertex coordinate system: the ids ride on the geometry rows, so a client that picked a surface is already holding one. Authors a FIELD edge, exactly as DATASET does. */
@@ -8079,6 +8126,8 @@ export type Mutation = {
   updateAnimation: Animation;
   /** Edit an annotation: name, kind, vectors, pins or styling. New vectors re-derive the bounding box against the current transform chain */
   updateAnnotation: Annotation;
+  /** Retune how an annotation layer is drawn: its colour picker over the tables the collection keys, and its compositing. A patch -- an omitted field keeps its value */
+  updateAnnotationLayer: AnnotationLayer;
   /** Rename a dataset or redescribe it -- the whole of what is editable, and audited on `provenanceEntries`. Its arrays, axes and coordinate systems are fixed at creation; a recomputation is a new dataset */
   updateArrayDataset: ArrayDataset;
   /** Rename or re-describe a chart. Its world is fixed */
@@ -8881,6 +8930,11 @@ export type MutationUpdateAnimationArgs = {
 
 export type MutationUpdateAnnotationArgs = {
   input: UpdateAnnotationInput;
+};
+
+
+export type MutationUpdateAnnotationLayerArgs = {
+  input: UpdateAnnotationLayerInput;
 };
 
 
@@ -10412,6 +10466,8 @@ export type Query = {
   annotationCollection: AnnotationCollection;
   /** List annotation collections (named sets of human-drawn shapes, each owning the coordinate system they are drawn in) */
   annotationCollections: Array<AnnotationCollection>;
+  /** Everything an annotation layer over one collection can be coloured by: columns of tables the collection keys (`identifiedBy: {kind: ANNOTATION_COLLECTION}`), never tables keyed by what the shapes were drawn over. **Exactly the set `createAnnotationLayer(colorBys:)` accepts.** Searchable and pageable like `colorByOptions` */
+  annotationColorByOptions: Array<ColorByOption>;
   /** List annotations (human-drawn shapes, each in its collection's coordinate system) */
   annotations: Array<Annotation>;
   /** Get statistics about annotations: counts over the annotations of the current organization */
@@ -10422,7 +10478,7 @@ export type Query = {
   arrayDatasets: Array<ArrayDataset>;
   /** Get statistics about array datasets: counts and time-bucketed series over the datasets of the current organization */
   arrayDatasetsStats: ArrayDatasetStats;
-  /** Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. The server reads no store and composes nothing */
+  /** Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. `tables` keeps only the plans landing on those tables: several runs can key one source, and only the reader can say which it reads. The server reads no store and composes nothing */
   attributePlans: Array<AttributePlan>;
   /** Get available permissions for a specific identifier */
   availablePermissions: Array<PermissionOption>;
@@ -10641,6 +10697,14 @@ export type QueryAnnotationCollectionsArgs = {
 };
 
 
+export type QueryAnnotationColorByOptionsArgs = {
+  annotationCollection: Scalars['ID']['input'];
+  filters?: InputMaybe<ColumnOptionFilter>;
+  maxJoinDepth?: Scalars['Int']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryAnnotationsArgs = {
   filters?: InputMaybe<AnnotationFilter>;
   ordering?: Array<AnnotationOrder>;
@@ -10674,6 +10738,7 @@ export type QueryAttributePlansArgs = {
   maxDepth?: InputMaybe<Scalars['Int']['input']>;
   maxJoinDepth?: Scalars['Int']['input'];
   system: Scalars['ID']['input'];
+  tables?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 
@@ -13689,6 +13754,24 @@ export type UpdateAnnotationInput = {
   vectors?: InputMaybe<Array<Scalars['ThreeDVector']['input']>>;
 };
 
+/** Retune how an annotation layer is drawn. A patch: an omitted field keeps its value, an explicit `null` on `activeColorBy` draws no colouring */
+export type UpdateAnnotationLayerInput = {
+  /** Which entry of `colorBys` is drawn. `null` draws none; omit to leave the choice alone. A new, shorter `colorBys` that loses the active entry draws none */
+  activeColorBy?: InputMaybe<Scalars['Int']['input']>;
+  /** Layer-level blend mode */
+  blending?: InputMaybe<Blending>;
+  /** Replaces the published picker wholesale. Pass `[]` to remove every colouring */
+  colorBys?: InputMaybe<Array<LabelColorByInput>>;
+  /** The ID of the annotation layer to update */
+  id: Scalars['ID']['input'];
+  /** Layer alpha, from 0 (transparent) to 1 (opaque) */
+  opacity?: InputMaybe<Scalars['Float']['input']>;
+  /** Explicit z-index for back-to-front compositing */
+  order?: InputMaybe<Scalars['Int']['input']>;
+  /** Whether the layer participates in compositing */
+  visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 /** Input for renaming or redescribing a dataset. These two fields are the whole of what is editable: the arrays, the axes and the coordinate systems built from them are fixed at creation, and a recomputation is a new dataset */
 export type UpdateArrayDatasetInput = {
   description?: InputMaybe<Scalars['String']['input']>;
@@ -14818,7 +14901,7 @@ export type AnnotationFragment = { __typename?: 'Annotation', id: string, name: 
     & CoordinateSystemFragment
   ) | null, coordinates: Array<{ __typename?: 'Coordinate', name: string, value: number }>, intrinsicBbox?: { __typename?: 'BoundingBox', min: Array<number>, max: Array<number> } | null };
 
-export type SceneAnnotationFragment = { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, vectors: Array<Array<number>>, strokeColor?: Array<number> | null, fillColor?: Array<number> | null, strokeWidth: number, filled: boolean, sourceIds: Array<string>, coordinates: Array<{ __typename?: 'Coordinate', name: string, value: number }> };
+export type SceneAnnotationFragment = { __typename?: 'Annotation', id: string, index?: number | null, name: string, kind: AnnotationKind, vectors: Array<Array<number>>, strokeColor?: Array<number> | null, fillColor?: Array<number> | null, strokeWidth: number, filled: boolean, sourceIds: Array<string>, coordinates: Array<{ __typename?: 'Coordinate', name: string, value: number }> };
 
 export type ListAnnotationFragment = { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, coordinates: Array<{ __typename?: 'Coordinate', name: string, value: number }>, collection: { __typename?: 'AnnotationCollection', id: string, name: string, scene?: { __typename?: 'Scene', id: string, name: string } | null } };
 
@@ -14947,7 +15030,7 @@ export type AttributePlanFragment = { __typename?: 'AttributePlan', edge: { __ty
     ) | (
       { __typename?: 'UnmappableTransformation', version: number }
       & Transformation_UnmappableTransformation_Fragment
-    ) }>, sample: { __typename: 'ArraySample', consumes: Array<string>, produces: Array<string>, passthrough: Array<string>, store: (
+    ) }>, sample: { __typename: 'AnnotationSample', consumes: Array<string>, produces: Array<string>, passthrough: Array<string>, collection: { __typename?: 'AnnotationCollection', id: string }, system: { __typename?: 'CoordinateSystem', id: string, name: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, order: number, type: AxisType }> } } | { __typename: 'ArraySample', consumes: Array<string>, produces: Array<string>, passthrough: Array<string>, store: (
       { __typename?: 'ZarrStore' }
       & ZarrStoreFragment
     ), system: { __typename?: 'CoordinateSystem', id: string, name: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, order: number, type: AxisType }> } } | { __typename: 'MeshSample', consumes: Array<string>, produces: Array<string>, passthrough: Array<string>, store: (
@@ -15742,7 +15825,7 @@ export type LayerRenderGraphFragment = { __typename?: 'LayerRenderGraph', root: 
     & RenderNodeCommon_BlendNode_Fragment
   ) };
 
-type SceneLayer_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, annotationCollection: (
+type SceneLayer_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', activeColorBy?: number | null, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, annotationCollection: (
     { __typename?: 'AnnotationCollection' }
     & AnnotationCollectionFragment
   ), lens: (
@@ -15751,6 +15834,9 @@ type SceneLayer_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', id: 
   ), clip: Array<(
     { __typename?: 'Window' }
     & LensWindowFragment
+  )>, colorBys: Array<(
+    { __typename?: 'LabelColorBy' }
+    & LabelColorByFragment
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
@@ -17656,6 +17742,16 @@ export type UpdateNetworkLayerMutationVariables = Exact<{
 export type UpdateNetworkLayerMutation = { __typename?: 'Mutation', updateNetworkLayer: (
     { __typename?: 'NetworkLayer' }
     & SceneLayer_NetworkLayer_Fragment
+  ) };
+
+export type UpdateAnnotationLayerMutationVariables = Exact<{
+  input: UpdateAnnotationLayerInput;
+}>;
+
+
+export type UpdateAnnotationLayerMutation = { __typename?: 'Mutation', updateAnnotationLayer: (
+    { __typename?: 'AnnotationLayer' }
+    & SceneLayer_AnnotationLayer_Fragment
   ) };
 
 export type UpdateIntensityLayerMutationVariables = Exact<{
@@ -19928,6 +20024,18 @@ export type NetworkFilterByOptionsQueryVariables = Exact<{
 export type NetworkFilterByOptionsQuery = { __typename?: 'Query', options: Array<(
     { __typename?: 'FilterByOption' }
     & FilterByOptionFragment
+  )> };
+
+export type AnnotationColorByOptionsQueryVariables = Exact<{
+  annotationCollection: Scalars['ID']['input'];
+  filters?: InputMaybe<ColumnOptionFilter>;
+  maxJoinDepth?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type AnnotationColorByOptionsQuery = { __typename?: 'Query', options: Array<(
+    { __typename?: 'ColorByOption' }
+    & ColorByOptionFragment
   )> };
 
 export type GetCoordinateSystemQueryVariables = Exact<{
@@ -22210,6 +22318,7 @@ export const FullCoordinateAnchorFragmentDoc = gql`
 export const SceneAnnotationFragmentDoc = gql`
     fragment SceneAnnotation on Annotation {
   id
+  index
   name
   kind
   vectors
@@ -22859,6 +22968,11 @@ export const AttributePlanFragmentDoc = gql`
     ... on NetworkSample {
       store {
         ...KonnektionStore
+      }
+    }
+    ... on AnnotationSample {
+      collection {
+        id
       }
     }
   }
@@ -24679,6 +24793,10 @@ export const SceneLayerFragmentDoc = gql`
     clip {
       ...LensWindow
     }
+    activeColorBy
+    colorBys {
+      ...LabelColorBy
+    }
   }
   ... on PointLayer {
     tableDataset {
@@ -24793,9 +24911,9 @@ ${LabelRenderFragmentDoc}
 ${AnnotationCollectionFragmentDoc}
 ${LayerLensFragmentDoc}
 ${LensWindowFragmentDoc}
+${LabelColorByFragmentDoc}
 ${SceneTableDatasetFragmentDoc}
 ${LabelFilterByFragmentDoc}
-${LabelColorByFragmentDoc}
 ${MeshCollectionFragmentDoc}
 ${MeshColorByFragmentDoc}
 ${MeshFilterByFragmentDoc}
@@ -28419,6 +28537,39 @@ export function useUpdateNetworkLayerMutation(baseOptions?: ApolloReactHooks.Mut
 export type UpdateNetworkLayerMutationHookResult = ReturnType<typeof useUpdateNetworkLayerMutation>;
 export type UpdateNetworkLayerMutationResult = Apollo.MutationResult<UpdateNetworkLayerMutation>;
 export type UpdateNetworkLayerMutationOptions = Apollo.BaseMutationOptions<UpdateNetworkLayerMutation, UpdateNetworkLayerMutationVariables>;
+export const UpdateAnnotationLayerDocument = gql`
+    mutation UpdateAnnotationLayer($input: UpdateAnnotationLayerInput!) {
+  updateAnnotationLayer(input: $input) {
+    ...SceneLayer
+  }
+}
+    ${SceneLayerFragmentDoc}`;
+export type UpdateAnnotationLayerMutationFn = Apollo.MutationFunction<UpdateAnnotationLayerMutation, UpdateAnnotationLayerMutationVariables>;
+
+/**
+ * __useUpdateAnnotationLayerMutation__
+ *
+ * To run a mutation, you first call `useUpdateAnnotationLayerMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateAnnotationLayerMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateAnnotationLayerMutation, { data, loading, error }] = useUpdateAnnotationLayerMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateAnnotationLayerMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateAnnotationLayerMutation, UpdateAnnotationLayerMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateAnnotationLayerMutation, UpdateAnnotationLayerMutationVariables>(UpdateAnnotationLayerDocument, options);
+      }
+export type UpdateAnnotationLayerMutationHookResult = ReturnType<typeof useUpdateAnnotationLayerMutation>;
+export type UpdateAnnotationLayerMutationResult = Apollo.MutationResult<UpdateAnnotationLayerMutation>;
+export type UpdateAnnotationLayerMutationOptions = Apollo.BaseMutationOptions<UpdateAnnotationLayerMutation, UpdateAnnotationLayerMutationVariables>;
 export const UpdateIntensityLayerDocument = gql`
     mutation UpdateIntensityLayer($input: UpdateIntensityLayerInput!) {
   updateIntensityLayer(input: $input) {
@@ -31666,6 +31817,47 @@ export function useNetworkFilterByOptionsLazyQuery(baseOptions?: ApolloReactHook
 export type NetworkFilterByOptionsQueryHookResult = ReturnType<typeof useNetworkFilterByOptionsQuery>;
 export type NetworkFilterByOptionsLazyQueryHookResult = ReturnType<typeof useNetworkFilterByOptionsLazyQuery>;
 export type NetworkFilterByOptionsQueryResult = Apollo.QueryResult<NetworkFilterByOptionsQuery, NetworkFilterByOptionsQueryVariables>;
+export const AnnotationColorByOptionsDocument = gql`
+    query AnnotationColorByOptions($annotationCollection: ID!, $filters: ColumnOptionFilter, $maxJoinDepth: Int) {
+  options: annotationColorByOptions(
+    annotationCollection: $annotationCollection
+    filters: $filters
+    maxJoinDepth: $maxJoinDepth
+  ) {
+    ...ColorByOption
+  }
+}
+    ${ColorByOptionFragmentDoc}`;
+
+/**
+ * __useAnnotationColorByOptionsQuery__
+ *
+ * To run a query within a React component, call `useAnnotationColorByOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAnnotationColorByOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAnnotationColorByOptionsQuery({
+ *   variables: {
+ *      annotationCollection: // value for 'annotationCollection'
+ *      filters: // value for 'filters'
+ *      maxJoinDepth: // value for 'maxJoinDepth'
+ *   },
+ * });
+ */
+export function useAnnotationColorByOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>(AnnotationColorByOptionsDocument, options);
+      }
+export function useAnnotationColorByOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>(AnnotationColorByOptionsDocument, options);
+        }
+export type AnnotationColorByOptionsQueryHookResult = ReturnType<typeof useAnnotationColorByOptionsQuery>;
+export type AnnotationColorByOptionsLazyQueryHookResult = ReturnType<typeof useAnnotationColorByOptionsLazyQuery>;
+export type AnnotationColorByOptionsQueryResult = Apollo.QueryResult<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>;
 export const GetCoordinateSystemDocument = gql`
     query GetCoordinateSystem($id: ID!) {
   coordinateSystem(id: $id) {

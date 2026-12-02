@@ -381,6 +381,11 @@ type Annotation {
   id: ID!
 
   """
+  The shape's index in its collection: positive, unique there, never handed out twice. A table keyed by the collection is looked up by it, never by `id`. Null only for a shape no mutation drew
+  """
+  index: Int
+
+  """
   The annotation's bounding box in the nearest intrinsic space its collection's chain reaches, derived from every corner of its geometry (an affine-transformed box is not a box: min/max alone gives a strictly too-small answer under rotation or shear). Intrinsic, not world: world is scene-owned, and one collection can sit in two scenes under two registrations. **Not always a dataset's pixel grid**: a registration, or a derivation that changes rank, is not something a box can be pushed across -- it says nothing about the axes it does not name, so there is no extent to give them -- and the box then stays in the collection's own drawing space. Boxes compare only within one frame, which is why the spatial filters require a collection or coordinate system alongside
   """
   intrinsicBbox: BoundingBox
@@ -506,6 +511,11 @@ type AnnotationCollection {
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
+
+  """
+  Every column an annotation layer over this collection can be coloured by -- the same set `createAnnotationLayer(colorBys:)` accepts: tables this collection keys, never tables keyed by what the shapes were drawn over
+  """
+  colorByOptions(maxJoinDepth: Int! = 1): [ColorByOption!]!
 
   """
   The coordinate system the annotations' vectors are expressed in. The collection owns it; `derivedFrom` relates it to whatever the shapes are drawn over
@@ -653,6 +663,16 @@ input AnnotationCollectionFilter {
   search: String
 }
 
+"""
+The fields an ANNOTATION_COLLECTION identification reads. Published for codegen; the wire type is the flat IdentificationInput
+"""
+input AnnotationCollectionIdentifiesInput {
+  annotationCollection: ID!
+  kind: IdentificationKind! = ANNOTATION_COLLECTION
+  name: String = null
+  validity: PlacementValidity = null
+}
+
 input AnnotationCollectionOrder @oneOf {
   createdAt: Ordering
   id: Ordering
@@ -763,6 +783,11 @@ input AnnotationFilter {
   inCollaboration: ID
 
   """
+  Filter to the shapes with these indices: from a row of a table the collection keys back to its shape. Indices are unique per collection only, so pair it with `collection`
+  """
+  indices: [Int!]
+
+  """
   Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates
   """
   intersects: BoundingBoxInput
@@ -864,6 +889,11 @@ A layer that renders an annotation collection's drawn shapes (polygons, boxes, e
 """
 type AnnotationLayer implements Layer {
   """
+  Which entry of `colorBys` is drawn, as an index into it. Null draws each shape in its own stroke and fill
+  """
+  activeColorBy: Int
+
+  """
   The annotation collection whose shapes this layer renders: the container of the lens. Its own coordinate system is the layer's space
   """
   annotationCollection: AnnotationCollection!
@@ -881,6 +911,11 @@ type AnnotationLayer implements Layer {
   The lens' windows as a clip box in the collection's own space: geometry outside it is not drawn. The selection the layer draws, derived from the lens; empty for a whole lens
   """
   clip: [Window!]!
+
+  """
+  The colourings this layer offers, in the order a picker should show them. Each names a column of a table keyed by this collection: a shape takes the value of the row its `index` keys. Empty means there is nothing to pick
+  """
+  colorBys: [LabelColorBy!]!
 
   """The task it was made through, if any"""
   createdThrough: Task
@@ -1103,6 +1138,36 @@ input AnnotationRelationInput {
   relation: AnnotationLensRelation! = OVERLAPS
 }
 
+"""
+An annotation collection whose shapes carry the ids. **Nothing is sampled at a coordinate here**: the id is the picked shape's `index` -- never its `id`, which addresses the row in the server, not the position along the keyed axis. Only shapes with an area carry one. A headless worker reads the shapes from `collection`
+"""
+type AnnotationSample implements SampleStep {
+  """
+  The annotation collection whose shapes are the map. Their `index` is the id
+  """
+  collection: AnnotationCollection!
+
+  """
+  The axes the point is resolved against, in the field system's axis order, e.g. ['y', 'x'] -- what you index an array with, or what your pick resolved for a collection
+  """
+  consumes: [String!]!
+
+  """
+  The axes the edge did not consume, e.g. ['t']: their coordinates pass through by name and join the produced values as lookup keys
+  """
+  passthrough: [String!]!
+
+  """
+  The axis names the resulting id produces, per-edge: two sibling edges off one mask may name their produced axis differently (`i`, `label_id`), so always zip the value against THIS edge's names, never a shared key set
+  """
+  produces: [String!]!
+
+  """
+  The coordinate system whose contents are the map. Equal to the queried system when the thing's own contents are the map (a label mask, a mesh collection); a different, array-backed system when the map is a separate field. `consumes` is stated in this system's axis order
+  """
+  system: CoordinateSystem!
+}
+
 """One shape a new shape was made from, and how"""
 input AnnotationSourceInput {
   annotation: ID!
@@ -1119,6 +1184,7 @@ input AnnotationSpecInput {
   description: String = null
   fillColor: [Int!] = null
   filled: Boolean = null
+  index: Int = null
   kind: AnnotationKind!
   name: String = null
   strokeColor: [Int!] = null
@@ -1899,7 +1965,7 @@ type AttributePlan {
   path: [PlacementStep!]!
 
   """
-  Where the id comes from: an `ArraySample` to read at the (path-mapped) point, or a `MeshSample`/`NetworkSample` whose id the client already picked
+  Where the id comes from: an `ArraySample` to read at the (path-mapped) point, or a `MeshSample`/`NetworkSample`/`AnnotationSample` whose id the client already picked
   """
   sample: SampleStep!
 }
@@ -3867,6 +3933,7 @@ input CreateAnnotationInput {
   description: String = null
   fillColor: [Int!] = null
   filled: Boolean = null
+  index: Int = null
   kind: AnnotationKind!
   name: String = null
   scene: ID = null
@@ -3880,7 +3947,9 @@ input CreateAnnotationInput {
 Create a layer that renders an annotation collection's drawn shapes in a scene. The collection's own coordinate system is the layer's space, so it must already have a path to the scene's world
 """
 input CreateAnnotationLayerInput {
+  activeColorBy: Int = null
   blending: Blending = null
+  colorBys: [LabelColorByInput!] = null
   lens: ID!
   opacity: Float = null
   order: Int = null
@@ -7403,9 +7472,14 @@ input IDFilterLookup {
 }
 
 """
-What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION` and `NETWORK_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis
+What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION`, `NETWORK_COLLECTION` and `ANNOTATION_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis
 """
 input IdentificationInput {
+  """
+  (ANNOTATION_COLLECTION) The annotation collection whose shapes carry the positions: a point inside a shape with an area yields that shape's `index`. Its drawing space is both the edge's input and its field
+  """
+  annotationCollection: ID = null
+
   """
   (DATASET) The label dataset whose pixel values are the positions along this axis. Its own pixel grid is both the edge's input and its field, which is what a label mask is
   """
@@ -7446,6 +7520,11 @@ input IdentificationInput {
 How one axis is identified -- the discriminator of `IdentificationInput`, and the same question whether the axis belongs to a sparse matrix or to a table. An axis of positions means nothing until something says what those positions *are*, and there are exactly these five ways to answer. Three of them author a FIELD edge, which is also what makes the data reachable from a layer over that source; `TABLE` and `NETWORK_COLLECTION_NODES` author none -- a table states a foreign key, and a node axis states which collection's nodes it enumerates, scoped by the sibling axis that collection's objects key
 """
 enum IdentificationKind {
+  """
+  An annotation collection, through its drawing space: a position is the `index` of the shape containing it. Only shapes with an area (polygons, boxes, circles, ...) contain anything. Authors a FIELD edge, exactly as MESH_COLLECTION does.
+  """
+  ANNOTATION_COLLECTION
+
   """
   A label mask, through its intrinsic pixel grid: its pixel values are the positions along this axis. Authors a FIELD edge, so it is also what makes the data reachable from a layer over that mask.
   """
@@ -10925,6 +11004,11 @@ type Mutation {
   updateAnnotation(input: UpdateAnnotationInput!): Annotation!
 
   """
+  Retune how an annotation layer is drawn: its colour picker over the tables the collection keys, and its compositing. A patch -- an omitted field keeps its value
+  """
+  updateAnnotationLayer(input: UpdateAnnotationLayerInput!): AnnotationLayer!
+
+  """
   Rename a dataset or redescribe it -- the whole of what is editable, and audited on `provenanceEntries`. Its arrays, axes and coordinate systems are fixed at creation; a recomputation is a new dataset
   """
   updateArrayDataset(input: UpdateArrayDatasetInput!): ArrayDataset!
@@ -12908,6 +12992,11 @@ type Query {
   annotationCollections(filters: AnnotationCollectionFilter, ordering: [AnnotationCollectionOrder!]! = [], pagination: OffsetPaginationInput): [AnnotationCollection!]!
 
   """
+  Everything an annotation layer over one collection can be coloured by: columns of tables the collection keys (`identifiedBy: {kind: ANNOTATION_COLLECTION}`), never tables keyed by what the shapes were drawn over. **Exactly the set `createAnnotationLayer(colorBys:)` accepts.** Searchable and pageable like `colorByOptions`
+  """
+  annotationColorByOptions(annotationCollection: ID!, filters: ColumnOptionFilter = null, maxJoinDepth: Int! = 1, pagination: OffsetPaginationInput = null): [ColorByOption!]!
+
+  """
   List annotations (human-drawn shapes, each in its collection's coordinate system)
   """
   annotations(filters: AnnotationFilter, ordering: [AnnotationOrder!]! = [], pagination: OffsetPaginationInput): [Annotation!]!
@@ -12931,9 +13020,9 @@ type Query {
   arrayDatasetsStats(filters: ArrayDatasetFilter = null): ArrayDatasetStats!
 
   """
-  Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. The server reads no store and composes nothing
+  Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. `tables` keeps only the plans landing on those tables: several runs can key one source, and only the reader can say which it reads. The server reads no store and composes nothing
   """
-  attributePlans(maxDepth: Int = null, maxJoinDepth: Int! = 1, system: ID!): [AttributePlan!]!
+  attributePlans(maxDepth: Int = null, maxJoinDepth: Int! = 1, system: ID!, tables: [ID!] = null): [AttributePlan!]!
 
   """Get available permissions for a specific identifier"""
   availablePermissions(identifier: String!, search: String = null, values: [ID!] = null): [PermissionOption!]!
@@ -16667,6 +16756,36 @@ input UpdateAnnotationInput {
   strokeWidth: Float = null
   tracedOn: ID = null
   vectors: [ThreeDVector!] = null
+}
+
+"""
+Retune how an annotation layer is drawn. A patch: an omitted field keeps its value, an explicit `null` on `activeColorBy` draws no colouring
+"""
+input UpdateAnnotationLayerInput {
+  """
+  Which entry of `colorBys` is drawn. `null` draws none; omit to leave the choice alone. A new, shorter `colorBys` that loses the active entry draws none
+  """
+  activeColorBy: Int
+
+  """Layer-level blend mode"""
+  blending: Blending = null
+
+  """
+  Replaces the published picker wholesale. Pass `[]` to remove every colouring
+  """
+  colorBys: [LabelColorByInput!] = null
+
+  """The ID of the annotation layer to update"""
+  id: ID!
+
+  """Layer alpha, from 0 (transparent) to 1 (opaque)"""
+  opacity: Float = null
+
+  """Explicit z-index for back-to-front compositing"""
+  order: Int = null
+
+  """Whether the layer participates in compositing"""
+  visible: Boolean = null
 }
 
 """
