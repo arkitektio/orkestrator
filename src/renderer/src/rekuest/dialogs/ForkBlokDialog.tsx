@@ -25,7 +25,7 @@ export const ForkBlokDialog = (props: { id: string; name: string }) => {
       return data?.forkBlok.id;
     },
     {
-      errorTitle: "Couldn't fork the blok",
+      errorTitle: "Couldn't copy the blok",
       onSuccess: (id) => {
         if (id) navigate(RekuestBlok.linkBuilder(id));
       },
@@ -41,16 +41,17 @@ export const ForkBlokDialog = (props: { id: string; name: string }) => {
       }}
     >
       <DialogHeader>
-        <DialogTitle>Fork {props.name}</DialogTitle>
+        <DialogTitle>Make {props.name} your own</DialogTitle>
         <DialogDescription>
           An app's agents keep this blok in step with their registrations, so it can't be
-          changed by hand. A fork is yours: edit it, or materialize it with other agents.
+          changed by hand. A copy is yours: edit it, or install it on other agents. To use it beside
+          what other agents bring, remix it instead.
         </DialogDescription>
       </DialogHeader>
 
       <Input
         value={name}
-        aria-label="Name of the fork"
+        aria-label="Name of your copy"
         autoFocus
         onChange={(event) => setName(event.target.value)}
       />
@@ -59,7 +60,7 @@ export const ForkBlokDialog = (props: { id: string; name: string }) => {
           Cancel
         </Button>
         <Button type="submit" disabled={submitting || !name.trim()}>
-          Fork
+          Make a copy
         </Button>
       </DialogFooter>
     </form>

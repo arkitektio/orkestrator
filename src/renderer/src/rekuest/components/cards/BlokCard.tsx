@@ -31,7 +31,7 @@ const TheCard = ({ item }: Props) => {
             <Name>{item.name}</Name>
           </RekuestBlok.DetailLink>
         }
-        facts={[context ? `${context.label} template` : "Template", item.app && <span title="Provided by this app's agents">{item.app.identifier}</span>].filter(Boolean)}
+        facts={[context ? context.label : "Blok", item.app && <span title="Provided by this app's agents">{item.app.identifier}</span>].filter(Boolean)}
         menu
       >
         <BlokScreen blok={item} />

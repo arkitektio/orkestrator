@@ -145,7 +145,7 @@ const ReviewStep = (props: Picked) => {
       errorTitle: "Couldn't install the blok",
       close: false,
       onSuccess: (template) =>
-        openDialog("materializeblok", { id: template.id, lead: `${template.name} is now a template of your organization.` }),
+        openDialog("materializeblok", { id: template.id, lead: `${template.name} is now one of your organization's bloks.` }),
     },
   );
 
@@ -154,7 +154,7 @@ const ReviewStep = (props: Picked) => {
       <DialogHeader>
         <DialogTitle>Install {fallback}</DialogTitle>
         <DialogDescription>
-          From <span className="font-mono">{props.fileName}</span>. It becomes a template of your organization; next you
+          From <span className="font-mono">{props.fileName}</span>. It becomes one of your organization's bloks; next you
           choose the agents it runs on.
         </DialogDescription>
       </DialogHeader>

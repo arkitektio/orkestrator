@@ -994,7 +994,7 @@ export const EditMaterializedBlokEditorPage = asDetailQueryRoute(useMaterialized
           variant="compact"
           icon={GitFork}
           title={`${name} comes with its app`}
-          description="Its app's agents keep it in step with what they register, so it is not changed by hand. Make it your own: its template is forked, a blok of the copy is installed on the same agents, and that one opens here, ready to edit. This one stays as it is."
+          description="Its app's agents keep it in step with what they register, so it is not changed by hand. Make it your own: it is copied, the copy is installed on the same agents, and that one opens here, ready to edit. This one stays as it is."
           actions={<Button onClick={() => openDialog("rematerializeblok", { id: materialized.id, then: "edit" })}>Make it your own</Button>}
         />
       </PageLayout>

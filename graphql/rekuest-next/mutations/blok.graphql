@@ -114,3 +114,12 @@ mutation UpdateMaterializedBlok($input: UpdateMaterializedBlokInput!) {
 mutation DeleteMaterializedBlok($input: DeleteMaterializedBlokInput!) {
   deleteMaterializedBlok(input: $input)
 }
+
+# Draw agents' own bloks together in a new custom blok, installed on their agents.
+mutation RemixBlok($input: RemixBlokInput!) {
+  remixBlok(input: $input) {
+    id
+    name
+  }
+}
+

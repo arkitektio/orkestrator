@@ -55,7 +55,7 @@ const BlokStage = ({ blok }: { blok: DetailBlok }) => {
         </ErrorBoundary>
       </div>
       <figcaption className="text-xs text-muted-foreground">
-        A template, shown with its demo values and running on no agent. Install it to make a blok that runs on yours.
+        Shown with its demo values, running on no agent. Install it to make a blok that runs on yours.
       </figcaption>
     </figure>
   );
@@ -155,7 +155,7 @@ export const BlokPage = asDetailQueryRoute(useGetBlokQuery, ({ data }) => {
             onClick={() => openDialog("forkblok", { id: blok.id, name: blok.name })}
           >
             <GitFork className="h-4 w-4" />
-            Fork Template
+            Make Your Own
           </Button>
         </PageAction.Slot>
         </>
@@ -206,7 +206,7 @@ export const BlokPage = asDetailQueryRoute(useGetBlokQuery, ({ data }) => {
             {context && (
               <span className="flex items-center gap-1.5 text-foreground">
                 <context.icon className="size-3.5" />
-                {context.label} template
+                {context.label}
               </span>
             )}
             {context && blok.description && <span>·</span>}
@@ -246,7 +246,7 @@ export const BlokPage = asDetailQueryRoute(useGetBlokQuery, ({ data }) => {
         {blok.materializedBloks.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              Bloks made from it
+              Bloks installed from it
               <span className="ml-1.5 font-normal tabular-nums text-muted-foreground/60">
                 {blok.materializedBloks.length}
               </span>

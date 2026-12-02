@@ -41,6 +41,7 @@ import AgentImplementationCard from "../components/cards/AgentImplementationCard
 import AgentTaskCard from "../components/cards/AgentTaskCard";
 import { AgentFacts } from "../sidebars/AgentInfoSidebar";
 import { AgentTasksSidebar } from "../sidebars/AgentTasksSidebar";
+import { AgentBloksSidebar } from "../sidebars/AgentBloksSidebar";
 import { REKUEST_HELP } from "../help";
 import { agentPanelLink } from "./agent/AgentPanelPage";
 import { OwnBlokLogo } from "../components/logo/OwnBlokLogo";
@@ -257,6 +258,9 @@ export const AgentPage = asDetailQueryRoute(
             </Sidebars.Tab>
             <Sidebars.Tab label="Knowledge">
               <RekuestAgent.Knowledge object={data?.agent} />
+            </Sidebars.Tab>
+            <Sidebars.Tab label="Bloks">
+              <AgentBloksSidebar agent={data.agent.id} />
             </Sidebars.Tab>
             <Sidebars.Tab label="Tasks">
               <AgentTasksSidebar agent={data.agent.id} />

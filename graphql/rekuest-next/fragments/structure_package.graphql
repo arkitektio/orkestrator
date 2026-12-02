@@ -60,8 +60,14 @@ fragment ListStructure on Structure {
   id: identifier
   identifier
   key
+  label
+  description
   package {
     key
+  }
+  service {
+    id
+    name
   }
 }
 
@@ -92,6 +98,10 @@ fragment Interface on Interface {
 fragment StructurePackage on StructurePackage {
   id: key
   key
+  service {
+    id
+    name
+  }
   structures {
     ...ListStructure
   }
@@ -103,4 +113,14 @@ fragment StructurePackage on StructurePackage {
 fragment ListStructurePackage on StructurePackage {
   id: key
   key
+  service {
+    id
+    name
+  }
+  structures {
+    id: identifier
+  }
+  interfaces {
+    id: identifier
+  }
 }

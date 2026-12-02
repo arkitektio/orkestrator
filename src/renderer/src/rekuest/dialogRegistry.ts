@@ -12,6 +12,7 @@ import { MaterializeBlokDialog } from "./dialogs/MaterializeBlokDialog";
 import { OpenBlokDialog } from "./dialogs/OpenBlokDialog";
 import { PinRevisionDialog } from "./dialogs/PinRevisionDialog";
 import { RematerializeBlokDialog } from "./dialogs/RematerializeBlokDialog";
+import { RemixBlokDialog } from "./dialogs/RemixBlokDialog";
 import { ReplyerAssignForm } from "./dialogs/ReplyerAssignForm";
 import { ReportBugDialog } from "./dialogs/ReportBugDialog";
 import { ShareWorkflowDialog } from "./dialogs/ShareWorkflowDialog";
@@ -34,6 +35,8 @@ export const REKUEST_DIALOGS = {
   // per row reads better than a page-wide strip
   assign: prefersSize("medium", AssignDialog),
   createshortcut: CreateShortcutDialog,
+  // agents' own bloks drawn together in a blok of your own
+  remixblok: prefersSize("medium", RemixBlokDialog),
   // an admin pins a shortcut for members, in one app or every app
   bindshortcut: needsRoles(REKUEST_ADMIN, prefersSize("small", BindShortcutDialog)),
   // an action on a clock ("cron job") or on a signal: one builder for both

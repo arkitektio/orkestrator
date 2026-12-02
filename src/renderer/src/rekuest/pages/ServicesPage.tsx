@@ -1,15 +1,18 @@
 import { QueryError } from "@/core/layout/fallbacks/ErrorPage";
 import { RekuestService } from "@/core/linkers";
-import { CommandActionIcon } from "@/core/smart/extensions/CommandActionRow";
 import { Button } from "@/core/ui/button";
 import { CollapsibleSearch } from "@/core/ui/collapsible-search";
 import { Skeleton } from "@/core/ui/skeleton";
 import { parseAsString, useQueryState } from "@/core/util/hooks/use-search-param-state";
 import { useListServicesQuery } from "@/rekuest/api/graphql";
-import { describeService, matchesWords } from "@/rekuest/lib/service";
-import { Server } from "lucide-react";
+import { matchesWords } from "@/rekuest/lib/service";
+import { cn } from "@/core/util/utils";
+import { ArrowRight, Radio, Server, Shapes } from "lucide-react";
 import { useMemo } from "react";
+import { MetaChip, TILE_CLASS, TileGrid, TileIcon } from "../components/structure/parts";
 import { REKUEST_HELP } from "../help";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * The services of this hub as rekuest knows them: who sends signals and who
@@ -44,15 +47,15 @@ const Page = () => {
         />
       }
     >
-      <div className="max-w-3xl p-3">
-
+      <div className="flex w-full flex-col p-6">
         {error && !services ? (
           <QueryError error={error} onRetry={() => refetch()} />
         ) : !services ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-2/3" />
-          </div>
+          <TileGrid className="grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-28 rounded-xl" />
+            ))}
+          </TileGrid>
         ) : shown.length === 0 ? (
           <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground">
             {services.length > 0 ? (
@@ -70,39 +73,41 @@ const Page = () => {
             )}
           </div>
         ) : (
-          <div className="-mx-2 flex flex-col gap-0.5">
+          <TileGrid className="grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
             {shown.map((service) => (
               <RekuestService.Smart key={service.id} object={service}>
-                <RekuestService.DetailLink
-                  object={service}
-                  className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent"
-                >
-                  <CommandActionIcon icon={Server} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-md text-foreground">
-                      {service.name}
+                <RekuestService.DetailLink object={service} className="block h-full hover:text-foreground">
+                  <span className={cn(TILE_CLASS, "p-4")}>
+                    <TileIcon className="h-10 w-10 rounded-xl [&_svg]:h-5 [&_svg]:w-5">
+                      <Server />
+                    </TileIcon>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="flex items-center gap-1 text-base font-medium leading-tight">
+                        <span className="truncate">{service.name}</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 opacity-0 transition-all group-hover/tile:translate-x-0 group-hover/tile:opacity-100" />
+                      </span>
                       {service.identifier && (
-                        <span className="ml-2 font-mono text-xs text-muted-foreground">
+                        <span className="truncate font-mono text-[11px] text-muted-foreground">
                           {service.identifier}
                         </span>
                       )}
-                    </span>
-                    {service.description && (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {service.description}
+                      {service.description && (
+                        <span className="mt-1.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
+                          {service.description}
+                        </span>
+                      )}
+                      <span className="mt-3 flex flex-wrap gap-1.5">
+                        <MetaChip icon={<Shapes />}>
+                          {plural(service.structures.length, "structure")}
+                        </MetaChip>
+                        <MetaChip icon={<Radio />}>{plural(service.signals.length, "signal")}</MetaChip>
                       </span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {describeService({
-                      signals: service.signals.length,
-                      structures: service.structures.length,
-                    })}
+                    </span>
                   </span>
                 </RekuestService.DetailLink>
               </RekuestService.Smart>
             ))}
-          </div>
+          </TileGrid>
         )}
       </div>
     </RekuestService.ListPage>

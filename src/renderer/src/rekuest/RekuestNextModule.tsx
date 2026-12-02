@@ -9,8 +9,6 @@ import Blok from "./pages/Blok";
 import Bloks from "./pages/Bloks";
 import ProvidedBloks from "./pages/ProvidedBloks";
 import { EditBlokEditorPage, EditMaterializedBlokEditorPage, NewBlokEditorPage } from "./pages/BlokEditor";
-import Dashboard from "./pages/Dashboard";
-import Dashboards from "./pages/Dashboards";
 import Dependency from "./pages/Dependency";
 import AgentsPage from "./pages/AgentsPage";
 import Home from "./pages/Home";
@@ -98,8 +96,6 @@ const Module: React.FC = () => {
         <Route path="toolboxes" element={<Toolboxes />} />
         <Route path="toolboxes/:id" element={<Toolbox />} />
         <Route path="actions" element={<Actions />} />
-        <Route path="dashboards" element={<Dashboards />} />
-        <Route path="dashboards/:id" element={<Dashboard />} />
         <Route path="structurepackages" element={<StructurePackages />} />
         <Route path="structurepackages/:id" element={<StructurePackage />} />
         <Route path="resolutions/:id" element={<ResolutionPage />} />

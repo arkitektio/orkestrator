@@ -22,7 +22,7 @@ const List = ({ filters, pagination = FIRST_PAGE }: Props) => {
       <ListRender
         array={data?.bloks}
         title={
-          <RekuestBlok.ListLink className="flex-0">Templates</RekuestBlok.ListLink>
+          <RekuestBlok.ListLink className="flex-0">Sources</RekuestBlok.ListLink>
         }
         refetch={() => refetch()}
       >

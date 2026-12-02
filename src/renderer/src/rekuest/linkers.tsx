@@ -30,6 +30,5 @@ export const RekuestStructurePackage = smartOf(manifest, "@rekuest/structurepack
 export const RekuestStructure = smartOf(manifest, "@rekuest/structure");
 export const RekuestInterface = smartOf(manifest, "@rekuest/interface");
 export const RekuestDescriptor = smartOf(manifest, "@rekuest/descriptor");
-export const RekuestDashboard = smartOf(manifest, "@rekuest/dashboard");
 export const RekuestSpace = smartOf(manifest, "@rekuest/space");
 export const RekuestAgentScene = smartOf(manifest, "@rekuest/agentscene");

@@ -87,6 +87,8 @@ export const REKUEST_HELP = {
         <>Press <b>Pin</b> to pin the agent, and <b>Unpin</b> to undo it.</>,
         <>Press <b>Bounce</b> to send the agent a bounce request.</>,
         <>Press <b>Copy Python</b> to copy a Python declaration of this agent’s actions to the clipboard.</>,
+        <>Open the <b>Bloks</b> tab of the sidebar for what the agent brings: its <b>Logos</b>, <b>Panels</b> and <b>Scenes</b>, its own and those of its actions. Switch between <b>All</b>, <b>Agent</b> and <b>Actions</b> at the top to see whose. They come and go with the agent, so they are never deleted by hand.</>,
+        <>Press <b>Remix</b> beside a panel or a scene in the <b>Bloks</b> tab to use it in a blok of your own, beside what other agents bring. Where one was remixed is listed under it, after <b>Remixed in</b>; <b>Your bloks on it</b> lists every blok of your own that runs on this agent.</>,
         <>Right-click the agent and choose <b>Create Blok from Agent</b> to get a custom blok made from its states and actions, already bound to this agent; it opens in the editor for you to change. With several agents selected, the same makes one blok with a part for each of them.</>,
         <>In debug mode (Settings → Developer), the <b>Debug</b> tab lists the bloks drawn on this page. Pick one to see what it sends, receives, writes and logs, and what it holds now under <b>Live state</b>.</>,
       ]}
@@ -162,11 +164,11 @@ export const REKUEST_HELP = {
       steps={[
         <>Click a blok to open it and use its controls.</>,
         <>Click the <b>Bloks</b> heading to see the bloks of all agents.</>,
-        <>Right-click one and choose <b>Delete Blok</b> to remove it; its template stays.</>,
+        <>Right-click one of your own and choose <b>Delete Blok</b> to remove it.</>,
       ]}
       tips={[
-        <>An empty list means no blok runs on this agent yet. Open a template from <b>Blok Templates</b> and press <b>Install</b> to make one.</>,
-        <>For a template its app provides, the agent keeps its own blok, in step with its registrations.</>,
+        <>An empty list means no blok runs on this agent yet. Press <b>New Blok</b> on the <b>Bloks</b> page to write one, or remix what an agent brings.</>,
+        <>What its app brings, the agent keeps itself, in step with its registrations: those are remixed, never deleted.</>,
       ]}
     />
   ),
@@ -175,7 +177,7 @@ export const REKUEST_HELP = {
       intro="The panels of this agent: bloks whose controls act on it. Each opens on a page of its own below the agent."
       steps={[
         <>Click a panel to open it and use its controls.</>,
-        <>On the page of a panel its app provides, press <b>Fork</b> to copy its template into one of your own.</>,
+        <>On the page of a panel its app provides, press <b>Remix…</b> to use it in a blok of your own, beside panels of other agents.</>,
       ]}
       tips={[
         <>The same panels sit as buttons in the agent page's header.</>,
@@ -185,23 +187,22 @@ export const REKUEST_HELP = {
   ),
   customBloks: (
     <PageHelp
-      intro="Templates are what bloks are made of: a piece of interface written in BSX, running on no agent. Installing one makes a blok that runs on your agents. This page lists the templates people made, installed from a repository or a file, or forked from an app."
+      intro="The BSX your bloks are written in, running on no agent. Installing a source makes a blok that runs on your agents. This page lists the sources people wrote, installed from a repository or a file, or remixed."
       steps={[
-        <>Click a template to see a preview and the bloks made from it.</>,
-        <>Press <b>New Template</b> in the header to write one in BSX, or right-click a template and choose <b>Edit Template</b> to change it.</>,
-        <>Open a template and press <b>Install</b>: name the blok, choose the agents it runs on and press <b>Install</b>. The new blok opens.</>,
-        <>Press <b>Install from file…</b> in the header and choose or drop a blok file someone exported. You see what is in it; press <b>Install</b> to make it a template and go on to choose its agents, or <b>Open in editor</b> to look at it first.</>,
-        <>Right-click a template and choose <b>Export Template…</b> to save it as a file, or <b>Delete Template</b> to remove it.</>,
+        <>Click a source to see a preview and the bloks installed from it.</>,
+        <>Press <b>New Blok</b> in the header to write one in BSX, or right-click a source and choose <b>Edit</b> to change it.</>,
+        <>Open a source and press <b>Install</b>: name the blok, choose the agents it runs on and press <b>Install</b>. The new blok opens.</>,
+        <>Press <b>Install from file…</b> in the header and choose or drop a blok file someone exported. You see what is in it; press <b>Install</b> and go on to choose its agents, or <b>Open in editor</b> to look at it first.</>,
+        <>Right-click a source and choose <b>Export Source…</b> to save it as a file, or <b>Delete Source</b> to remove it with every blok installed from it.</>,
       ]}
       tips={[
-        <>Most of the time you work with bloks, not templates: they are on the <b>Bloks</b> page, and editing a blok edits its template.</>,
-        <>The templates your apps bring along are on the <b>App-provided Templates</b> page.</>,
+        <>Most of the time you work with bloks, not their sources: they are on the <b>Bloks</b> page, and editing a blok edits its source.</>,
       ]}
     />
   ),
   blokEditor: (
     <PageHelp
-      intro="Write a blok in BSX: tags for the components, attributes for their props. What you write is its template, shared by every blok made from it. The preview on the right follows as you type, running live on the blok you opened, or drawn against the demo."
+      intro="Write a blok in BSX: tags for the components, attributes for their props. What you write is shared by every blok installed from it. The preview on the right follows as you type, running live on the blok you opened, or drawn against the demo."
       steps={[
         <>Type <b>&lt;</b> to see the components that fit where the cursor is; a part of its parent (a <b>SelectItem</b> in a <b>Select</b>) comes first. Accepting one fills in the props it needs.</>,
         <>Inside a tag, start typing to see its props; hover a tag or a prop to read what it does.</>,
@@ -211,11 +212,11 @@ export const REKUEST_HELP = {
         <>A green dot before an action or a state means the source uses it. A yellow row is something the source names but nothing declares: click it to declare it.</>,
         <>Press <b>Code</b>, <b>Split</b> or <b>Preview</b> at the top to show the source, the preview, or both; the choice is kept.</>,
         <>Open the <b>Chat</b> tab (shown when Alpaka is installed) to design the blok with an assistant: it reads the source as it stands in the editor and writes its changes into it, where you see them in the preview. Nothing it writes is saved until you press <b>Save</b>.</>,
-        <>Press <b>Export</b> to save the draft as a file; <b>Install from file…</b> on the <b>Bloks</b> or <b>Blok Templates</b> page installs such a file.</>,
-        <>Switch what the preview runs on with the select over it: <b>Demo values</b>, or one of the bloks made from this template. The line under the source says whether it would save, and why not.</>,
+        <>Press <b>Export</b> to save the draft as a file; <b>Install from file…</b> on the <b>Bloks</b> page installs such a file.</>,
+        <>Switch what the preview runs on with the select over it: <b>Demo values</b>, or one of the bloks installed from this source. The line under the source says whether it would save, and why not.</>,
         <>Everything is inside one <b>&lt;Blok kind=&quot;custom&quot; context=&quot;panel&quot;&gt;</b> (or <b>context=&quot;scene&quot;</b>). Declare form state with <b>{'<local name="x" default={3} persist />'}</b> as the first children of the element it is for (a control binds it with <b>{"bind={x}"}</b>; <b>persist</b> keeps it on this device), and reads as children of the <b>&lt;Blok&gt;</b>: <b>{'<query name="q" service="mikro" document="...">'}</b> with <b>&lt;var key value /&gt;</b> children, read as <b>queries.&lt;name&gt;</b> (pass <b>then</b> as a variable to read the moment viewed while time-travelling).</>,
-        <>Open the <b>Preview on</b> tab and click one of the bloks made from this template to run the draft on its agents while you type, with live values; click <b>Demo values</b> to go back. The line over the preview says which one is shown.</>,
-        <>Opened from a blok (its <b>Edit</b> button), the preview starts on that blok, and a line over the editor says what a save reaches: the other bloks made from the template change too, unless held at a revision. A blok held at one is not changed by your save; press <b>Follow latest</b> there to let it take the new revision.</>,
+        <>Open the <b>Preview on</b> tab and click one of the bloks installed from this source to run the draft on its agents while you type, with live values; click <b>Demo values</b> to go back. The line over the preview says which one is shown.</>,
+        <>Opened from a blok (its <b>Edit</b> button), the preview starts on that blok, and a line over the editor says what a save reaches: the other bloks installed from the same source change too, unless held at a revision. A blok held at one is not changed by your save; press <b>Follow latest</b> there to let it take the new revision.</>,
         <>Fill the <b>Demo</b> tab with JSON to see the preview with values: <b>{"{deps, args, task, queries}"}</b>, as the blok reads them.</>,
         <>Give it a logo with a <b>&lt;logo title=&quot;…&quot;&gt;</b> at the top of the <b>&lt;Blok&gt;</b>, holding a drawing on a 24-unit grid: <b>{'<Circle cx="12" cy="12" r="7" />'}</b>, <b>{'<Path d="M12 5v14" />'}</b>. It stands for the blok in lists, pins and tabs instead of the panel icon; the <b>Details</b> tab shows it as you write it. It is a fixed drawing in the logo pens (<b>ink</b>, <b>brand</b>, <b>muted</b>, …).</>,
         <>Press <b>Create blok</b> or <b>Save</b>, say in a sentence what changed if you like, and press <b>Save revision</b>. Every save is a revision of its own.</>,
@@ -226,66 +227,41 @@ export const REKUEST_HELP = {
       tips={[
         <>A red underline marks what will not save: BSX that does not parse, a prop the component does not have, or an agent the <b>Agents</b> tab does not declare.</>,
         <>Wrap what loads in <b>&lt;suspense&gt;</b> with a <b>&lt;fallback&gt;</b> and an <b>&lt;error&gt;</b>; without one each component shows its own skeleton.</>,
-        <>A blok an app provides is made your own first (<b>Make it your own</b>): its template is forked, a blok of the copy is installed on the same agents, and that one opens in the editor. The copy reads the app&apos;s agent as <b>agents.&lt;app&gt;</b>, one it runs on.</>,
+        <>A blok an app provides is made your own first (<b>Make it your own</b>): it is copied, the copy is installed on the same agents, and that one opens in the editor. The copy reads the app&apos;s agent as <b>agents.&lt;app&gt;</b>, one it runs on.</>,
       ]}
     />
   ),
   providedBloks: (
     <PageHelp
-      intro="The templates your apps provide: what their App Bloks are made of. Their agents keep each one in step with what they register, and install it themselves."
+      intro="The BSX behind your App Bloks. Their agents keep each source in step with what they register, and install it themselves."
       steps={[
-        <>Click a template to see a preview and which agents provide it.</>,
-        <>Right-click a template and choose <b>Fork Template</b> to make a copy of your own you can change and install on other agents.</>,
+        <>Click a source to see a preview and which agents bring it.</>,
+        <>Right-click a source and choose <b>Make Your Own</b> to copy it into one you can change and install on other agents.</>,
       ]}
       tips={[
-        <>A provided template carries its app’s name. It changes, and goes, with its agents’ registrations, so it can’t be changed, installed or deleted by hand.</>,
+        <>To use App Bloks of several agents together, open one and press <b>Remix…</b>.</>,
+        <>A source an app brings carries its app’s name. It changes, and goes, with its agents’ registrations, so it can’t be changed, installed or deleted by hand.</>,
         <>To change an App Blok, open it and press <b>Edit</b>: it is made your own first.</>,
       ]}
     />
   ),
   blok: (
     <PageHelp
-      intro="One blok template: what it looks like, drawn large with its demo values, and the bloks made from it, which run on real agents."
+      intro="The source of a blok: what it looks like, drawn large with its demo values, and the bloks installed from it, which run on real agents."
       steps={[
         <>Press <b>Install</b>, name the blok, choose an agent for each one it asks for and press <b>Install</b>. The new blok opens.</>,
-        <>For a template an app provides, press <b>Fork Template</b> instead, give the copy a name and press <b>Fork</b>. The new template opens.</>,
-        <>Look at the template itself at the top of the page to see what it looks like before installing it; a 3D scene can be turned and framed.</>,
-        <>Click a card under <b>Bloks made from it</b> to open one.</>,
+        <>For one an app brings, press <b>Make Your Own</b> instead, give the copy a name and press <b>Make a copy</b>. The copy opens.</>,
+        <>Look at the preview at the top of the page to see what it looks like before installing it; a 3D scene can be turned and framed.</>,
+        <>Click a card under <b>Bloks installed from it</b> to open one.</>,
         <>Open the <b>Info</b> tab of the sidebar for its kind, module, revision and the agents it asks for.</>,
-        <>Press <b>Export Template…</b> to save it as a file. The dialog says what goes in, and that which agents it runs on stays here.</>,
-        <>Press <b>Delete Template</b> to remove a template. You are taken back to the list.</>,
+        <>Press <b>Export Source…</b> to save it as a file. The dialog says what goes in, and that which agents it runs on stays here.</>,
+        <>Press <b>Delete Source</b> to remove it, with every blok installed from it. You are taken back to the list.</>,
       ]}
       tips={[
         <>The preview is filled with demo state, not with live values from an agent.</>,
-        <>Templates are not pinned; pin the bloks made from them.</>,
-        <>A yellow note above the template lists problems found in its definition.</>,
-        <><b>Provided by</b> in the <b>Info</b> tab names the app whose agents provide the template, and <b>Its agents</b> lists them, with a green dot for the connected ones.</>,
-      ]}
-    />
-  ),
-  dashboards: (
-    <PageHelp
-      intro="Dashboards arrange bloks, the interface panels of your apps, on one screen so you can watch and control several devices together."
-      steps={[
-        <>Press <b>Create Dashboard</b>. It appears as “New Dashboard”.</>,
-        <>Click the dashboard to open it and add panels.</>,
-        <>Right-click a dashboard and choose <b>Delete Dashboard</b> to remove it.</>,
-      ]}
-    />
-  ),
-  dashboard: (
-    <PageHelp
-      intro="A dashboard holds panels, each a blok connected to your agents. Panels can sit side by side, stacked or in tabs."
-      steps={[
-        <>Open the <b>Bloks</b> tab of the sidebar and drag a blok onto the dashboard. In <b>Install Blok</b>, choose the agents it should run on and press <b>Install</b>.</>,
-        <>Drop an agent card onto the dashboard instead to pick a blok for that agent. The agent is preselected in the dialog.</>,
-        <>Drag a panel by its tab to move it next to, below or behind another panel.</>,
-        <>Press <b>Edit</b>, then hover a tab and press its cross to close the panel. <b>Reset</b> discards the arrangement and reopens every panel, and <b>Done</b> leaves editing.</>,
-        <>Press <b>Refresh</b> to reload the dashboard from the server.</>,
-        <>Press <b>Delete Dashboard</b> to remove it. You are taken back to the list.</>,
-      ]}
-      tips={[
-        <>The arrangement of the panels is remembered on this computer.</>,
+        <>Sources are not pinned; pin the bloks installed from them.</>,
+        <>A yellow note above the preview lists problems found in its definition.</>,
+        <><b>Provided by</b> in the <b>Info</b> tab names the app whose agents bring it, and <b>Its agents</b> lists them, with a green dot for the connected ones.</>,
       ]}
     />
   ),
@@ -364,7 +340,8 @@ export const REKUEST_HELP = {
         <>Click a blok to open it and use it.</>,
         <>Right-click one and choose <b>Edit</b> to change it in BSX, <b>Pin Blok</b> to keep it first, or <b>Delete Blok</b> to remove it.</>,
         <>Press <b>Install from file…</b> in the header and choose or drop a blok file someone exported to install it here.</>,
-        <>Press <b>Templates</b> in the header to install another from a template, or to write a new one.</>,
+        <>Press <b>New Blok</b> in the header to write one in BSX.</>,
+        <>To use panels or scenes your agents bring, open one on the <b>App Bloks</b> page or in an agent's <b>Bloks</b> tab and press <b>Remix…</b>. With several bloks selected, right-click and choose <b>Remix…</b> to put them side by side.</>,
       ]}
       tips={[
         <>The bloks your apps bring along are on the <b>App Bloks</b> page.</>,
@@ -378,7 +355,7 @@ export const REKUEST_HELP = {
       steps={[
         <>Click a blok to open it and use it.</>,
         <>Open one and press <b>Edit</b> to change it: it is made your own first, a copy on the same agents, and that copy opens in the editor.</>,
-        <>Open one and press <b>Install Again…</b> to make a copy of your own without editing it.</>,
+        <>Open one and press <b>Remix…</b> to use it in a blok of your own: add panels of other agents in the dialog, and they sit side by side. The original stays as it is.</>,
       ]}
     />
   ),
@@ -388,24 +365,25 @@ export const REKUEST_HELP = {
       steps={[
         <>Use the controls in the panel as you would on the device itself.</>,
         <>Open the <b>Bindings</b> tab of the sidebar to see which agent stands behind each part of the blok. Click an agent to open it.</>,
-        <>Click the name under <b>Made from the template</b> in the <b>Bindings</b> tab to open its template.</>,
-        <>Press <b>Edit</b> to change it in BSX, with the draft running live on its agents as you type. Saving changes its template, so the other bloks made from it change too. One its app provides is made your own first.</>,
+        <>Click the name under <b>Source</b> in the <b>Bindings</b> tab to open its BSX source.</>,
+        <>Press <b>Edit</b> to change it in BSX, with the draft running live on its agents as you type. Saving changes its source, so the other bloks installed from it change too. One its app provides is made your own first.</>,
         <>Press <b>Export…</b> to save it as a file to install elsewhere. The dialog says what goes in, and that which agents it runs on stays here.</>,
         <>In debug mode (Settings → Developer), open the <b>Debug</b> tab to follow what the blok does. Pick a blok from the list at its top; under <b>Events</b>, <b>Out</b> lists the actions it calls, <b>In</b> the task events and agent states that come back, <b>State</b> every value it writes and <b>Logs</b> the tasks' log lines, newest first. Click a row to see its value; type in the filter to narrow the list. <b>Live state</b> shows everything the blok holds right now. Pause, clear or copy the record with the buttons at the top.</>,
         <>Press <b>History</b> in the header to see the panel as it was earlier. In the bar below it, drag the slider, press the arrows to go to the change before or after, or press play to let it run on from there. Click the time to jump to another one. Press <b>Go live</b> to return to the present.</>,
         <>Press <b>Revisions</b> in that bar to go through the past one recorded change of an agent at a time instead: the arrows go to the revision before or after, the slider runs over all revisions since the agent started, and typing a number into <b>Revision</b> and pressing Enter goes straight to it. With more than one agent, choose whose revisions to step through. Press <b>Time</b> to get the slider back.</>,
         <>Press <b>Reinstantiate</b> to choose again what the blok is opened for. The form starts from what it shows now; press <b>Open</b> to show the new items, or <b>Cancel</b> to keep them.</>,
-        <>Press <b>Install Again…</b> to make another blok of the same template, with the current agents filled in. A template an app provides is forked first, so name the copy and press <b>Fork</b>. The new one opens; this one stays as it is.</>,
-        <>Press the <b>Rev</b> button in the header to choose which revision of its template this shows: the latest, which follows every save, or one it stays at while the template changes on. It reads <b>Held at rev</b> while it stays at one.</>,
+        <>Press <b>Install Again…</b> to make another blok like it, with the current agents filled in. The new one opens; this one stays as it is.</>,
+        <>For one an agent brings, press <b>Remix…</b> instead to use it in a blok of your own, beside what other agents bring. The <b>Remixes</b> tab lists where it was remixed, or, on a remix, what it was remixed from.</>,
+        <>Press the <b>Rev</b> button in the header to choose which revision this shows: the latest, which follows every save, or one it stays at while its source changes on. It reads <b>Held at rev</b> while it stays at one.</>,
         <>Press <b>Pin</b> to pin it for yourself: it is listed first, and shows on the Rekuest home and in ⌘K. Press <b>Unpin</b> to undo it.</>,
-        <>Press <b>Delete Blok</b> to remove it; its template stays. You are taken back to the list.</>,
+        <>Press <b>Delete Blok</b> to remove it; its source stays. You are taken back to the list. One an agent brings goes only with its agent.</>,
       ]}
       tips={[
         <>While the bar says <b>PAST</b> the panel only shows what was: its controls run nothing.</>,
         <>A revision number counts within one run of an agent and starts again when the agent restarts. The other agents are shown as they were at the moment of the revision.</>,
         <>A button that needs an agent which is offline, or a part no agent is bound to, is grayed out: hover it to see why. The <b>Bindings</b> tab lists what is <b>Not bound</b>.</>,
         <>In the <b>Bindings</b> tab a green dot means the agent is connected, a grey one that it is offline.</>,
-        <><b>Belongs to</b> in the <b>Bindings</b> tab names the agent that keeps this blok, for a template its app provides.</>,
+        <><b>Belongs to</b> in the <b>Bindings</b> tab names the agent that keeps this blok, for one its app brings.</>,
       ]}
     />
   ),
@@ -631,7 +609,7 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="The services of this server as the automation system knows them: which one sends which signals, and which structures it hosts."
       steps={[
-        <>Read a row for the service's name, what it says it is, and how much it declares.</>,
+        <>Read a tile for the service's name, its identifier, what it says it is, and how many structures and signals it declares.</>,
         <>Use the search to find a service by its name or description.</>,
         <>Click a service to open what it declares.</>,
       ]}
@@ -642,15 +620,17 @@ export const REKUEST_HELP = {
   ),
   service: (
     <PageHelp
-      intro="One service and what it declares: the signals it sends when its objects change, and the structures it hosts, each with the descriptors its objects carry."
+      intro="One service and what it declares: the structures it hosts, each with the descriptors its objects carry and the signals the service sends when one changes."
       steps={[
-        <>Under <b>Signals</b>, hover one and press its lightning button to make an automation on it. The names after the arrow are your triggers already waiting for it.</>,
         <>Under <b>Structures</b>, click one to see the actions that take or return it.</>,
-        <>Read a structure's descriptors for what a trigger's conditions can test: the key, and what kind of value it holds.</>,
+        <>Read the chips under a structure for what a trigger's conditions can test: the descriptor's key, and what kind of value it holds. Hover one for what it means.</>,
+        <>Next to a structure, under <b>Signals</b>, hover one and press its lightning button to make an automation on it. The names after the arrow are your triggers already waiting for it.</>,
         <>Press <b>What it sent</b> to open the signal feed narrowed to this service.</>,
+        <>Open the <b>Info</b> tab of the sidebar for its identifier and how many triggers wait on its signals.</>,
       ]}
       tips={[
-        <>The search narrows both lists by identifier, label, description and descriptor key.</>,
+        <>The search narrows the page by identifier, label, description and descriptor key. A structure stays when one of its signals matches.</>,
+        <>Signals about structures it does not host are listed under <b>Other signals</b>.</>,
       ]}
     />
   ),
@@ -751,8 +731,9 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="A structure package is a collection of data types and interfaces that belong together and can be used in actions. This page lists the packages your apps have registered."
       steps={[
-        <>Click a package to see the types and interfaces in it.</>,
-        <>From there, click a type to see which actions use it.</>,
+        <>Read a tile for how many structures and interfaces the package has, and the service that hosts them.</>,
+        <>Use the search to find a package by its key.</>,
+        <>Click a package to see the structures and interfaces in it.</>,
       ]}
       tips={[
         <>Packages are registered by apps; there is nothing to create here.</>,
@@ -763,8 +744,9 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="One structure package and what it contains."
       steps={[
-        <>Look under <b>Interfaces in this Package</b> and click one to open it.</>,
-        <>Look under <b>Types in this Package</b> and click a type to see which actions use it.</>,
+        <>Look under <b>Structures</b> and click one to see which actions take or return it.</>,
+        <>Look under <b>Interfaces</b> and click one to open it.</>,
+        <>Click the service chip under the title to open the service that hosts the package.</>,
         <>Open the <b>Knowledge</b> tab of the sidebar for what has been recorded about the package.</>,
       ]}
     />
@@ -773,8 +755,10 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="A structure is a kind of data that actions can take or return, such as an image or a table. This page lists the structures your apps have registered."
       steps={[
-        <>Read the line under each name: it is the full identifier of that kind of data.</>,
-        <>Click a structure to see which actions produce it and which accept it.</>,
+        <>Structures are grouped by their package; click a package's name to open it.</>,
+        <>Read a tile for the structure's name, its full identifier, what it is and the service that hosts it.</>,
+        <>Use the search to find a structure by its identifier.</>,
+        <>Click a structure to see which actions take it and which return it.</>,
       ]}
       tips={[
         <>To find actions for a kind of data directly, use <b>Works on</b> on the <b>Actions</b> page.</>,
@@ -783,14 +767,16 @@ export const REKUEST_HELP = {
   ),
   structure: (
     <PageHelp
-      intro="One kind of data and where it is used. The line under the title is its full identifier."
+      intro="One kind of data and where it is used. The line under the title is its full identifier; the chips under it open the service that hosts it and its package."
       steps={[
-        <>Look under <b>Used in Actions</b> for the actions that return this kind of data, and click one to open it.</>,
-        <>Look under <b>Used as Input in Actions</b> for the actions that accept it.</>,
-        <>Open the <b>Knowledge</b> tab of the sidebar for what has been recorded about the structure.</>,
+        <>Look under <b>Taken by</b> for the actions that accept this kind of data, and click one to open it. The highlighted names are the ports it goes into.</>,
+        <>Look under <b>Returned by</b> for the actions that produce it.</>,
+        <>Press <b>Open in Actions</b> to see the same actions on the Actions page, with all its filters.</>,
+        <>Read <b>Descriptors</b> for what its objects carry, and <b>Signals</b> for what its service announces when one changes.</>,
+        <>Open the <b>Info</b> tab of the sidebar for its identifier, package and service, or <b>Knowledge</b> for what has been recorded about it.</>,
       ]}
       tips={[
-        <>A heading is left out when no action uses the structure that way.</>,
+        <>A section is left out when there is nothing in it.</>,
       ]}
     />
   ),

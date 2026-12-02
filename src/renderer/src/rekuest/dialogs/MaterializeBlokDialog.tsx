@@ -35,7 +35,7 @@ export const MaterializeBlokDialog = (props: {
         <DialogHeader>
           <DialogTitle>{blok.name} comes with its app</DialogTitle>
           <DialogDescription>
-            The app's agents install this template themselves. Fork it to run it on other agents.
+            The app's agents install this themselves. Make your own copy to run it on other agents.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

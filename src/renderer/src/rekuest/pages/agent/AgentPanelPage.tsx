@@ -5,7 +5,7 @@ import { useDialog } from "@/core/dialogs/registry";
 import { RekuestAgent } from "@/core/linkers";
 import { PageAction } from "@/core/ui/page-action";
 import { useAgentQuery, useMaterializedBlokQuery } from "@/rekuest/api/graphql";
-import { Copy, LayoutPanelTop } from "lucide-react";
+import { LayoutPanelTop, Shuffle } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { BlokDebugTab, useBlokDebugTab } from "../../components/BlokDebugTab";
 import MaterializedBlokById from "../../components/MaterializedBlokById";
@@ -66,14 +66,15 @@ const AgentPanelPage = asDetailQueryRoute(useAgentQuery, ({ data }) => {
         <>
           {/* Pinned for the viewer like any materialization: on Home and in the palette. */}
           {materialized && <PinMaterializedBlokAction materializedBlok={materialized} what="panel" />}
-          {/* Only a blok an app provides is forked; a custom one is already the viewer's. */}
-          {blok?.provided && (
+          {/* The agent's own panel is remixed into a blok of the viewer's; a custom one is already theirs. */}
+          {blok?.provided && panel && (
             <PageAction
               size="sm"
-              icon={<Copy className="h-4 w-4" />}
-              onClick={() => openDialog("forkblok", { id: blok.id, name: blok.name })}
+              icon={<Shuffle className="h-4 w-4" />}
+              title="Use it in a blok of your own, beside what other agents bring"
+              onClick={() => openDialog("remixblok", { materializedBloks: [panel] })}
             >
-              Fork
+              Remix…
             </PageAction>
           )}
         </>

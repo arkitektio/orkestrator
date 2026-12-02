@@ -16,3 +16,59 @@ query OpenableBloks($filters: MaterializedBlokFilter, $pagination: OffsetPaginat
     ...OpenableBlok
   }
 }
+
+# What an agent brings (its own bloks) and the custom bloks bound to it.
+query AgentBloks($agent: ID!) {
+  own: materializedBloks(filters: { declaredBy: $agent }, pagination: { limit: 200 }) {
+    ...AgentOwnBlok
+  }
+  custom: materializedBloks(filters: { agent: $agent, provided: false }, pagination: { limit: 200 }) {
+    ...ListMaterializedBlok
+  }
+}
+
+# Agents' own bloks of one context, for the Remix dialog.
+query RemixCandidates($contexts: [ComponentContext!], $search: String) {
+  materializedBloks(filters: { provided: true, contexts: $contexts, search: $search }, pagination: { limit: 60 }) {
+    ...RemixCandidate
+  }
+}
+
+
+# The bloks the Remix dialog starts from.
+query RemixSelection($ids: [ID!]) {
+  materializedBloks(filters: { ids: $ids }, pagination: { limit: 60 }) {
+    ...RemixCandidate
+  }
+}
+
+# The bloks an agent's actions bring: their logos, and the panels and scenes they show runs in.
+query AgentActionBloks($agent: ID!) {
+  agent(id: $agent) {
+    id
+    implementations {
+      id
+      action {
+        id
+        name
+        logo {
+          ...BlokLogo
+          name
+        }
+        bloks {
+          id
+          context
+          phase
+          blok {
+            id
+            name
+            description
+            context
+            hash
+            hasLogo
+          }
+        }
+      }
+    }
+  }
+}

@@ -1365,6 +1365,8 @@ export type Blok = {
   providers: Array<Agent>;
   /** The `<query>` declarations of its tree (derived from it), read as `queries.<key>`. */
   queries: Array<BlokQuery>;
+  /** The agents' own bloks this custom blok was remixed from (`remixBlok`, or an edit that made an agent's blok a user's own). Empty for one written from scratch. */
+  remixedFrom: Array<MaterializedBlok>;
   /** The `<local>` declarations of its tree as they resolve, each with its node and a kind (a left-out kind inferred from its default, the argument it borrows with `like`, the task argument it is passed to or the control bound to it; ANY when nothing tells). Derived from the tree on every write: what renderers type the locals with, never part of `hash`. */
   resolvedLocals: Array<ResolvedBlokLocal>;
   /** What a person answers through this blok when a task asks with it, declared like an action's returns: the values `blok.answer` hands back. Empty for a blok that answers nothing. */
@@ -1385,6 +1387,13 @@ export type BlokDependenciesArgs = {
 
 
 export type BlokMaterializedBloksArgs = {
+  filters?: InputMaybe<MaterializedBlokFilter>;
+  ordering?: Array<MaterializedBlokOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type BlokRemixedFromArgs = {
   filters?: InputMaybe<MaterializedBlokFilter>;
   ordering?: Array<MaterializedBlokOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -2172,14 +2181,6 @@ export type CreateBlokInput = {
   vocab: Scalars['Int']['input'];
 };
 
-/** Input for creating a dashboard, optionally specifying its name and the bloks to include. It is owned by the caller's organization. */
-export type CreateDashboardInput = {
-  /** The list of blok IDs to include in the dashboard. */
-  bloks?: Array<Scalars['String']['input']>;
-  /** The name of the dashboard. */
-  name: Scalars['String']['input'];
-};
-
 /** Deploy a higher-order implementation: a wrapper onto the agent of the implementation it wraps. */
 export type CreateHigherOrderImplementationInput = {
   /** Projection config: bound params + arg/dependency/return maps (see Implementation.higher_order_config). */
@@ -2351,48 +2352,6 @@ export type CustomReturnWidgetInput = {
   props?: InputMaybe<Array<ComponentPropInput>>;
 };
 
-export type Dashboard = {
-  __typename?: 'Dashboard';
-  id: Scalars['ID']['output'];
-  name?: Maybe<Scalars['String']['output']>;
-  placements: Array<DashboardPlacement>;
-};
-
-
-export type DashboardPlacementsArgs = {
-  filters?: InputMaybe<DashboardPlacementFilter>;
-  ordering?: Array<DashboardPlacementOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-/** A placement of an agent in a space. */
-export type DashboardPlacement = {
-  __typename?: 'DashboardPlacement';
-  blok?: Maybe<MaterializedBlok>;
-  dashboard: Dashboard;
-  id: Scalars['ID']['output'];
-};
-
-/** A way to filter placements (space memberships) */
-export type DashboardPlacementFilter = {
-  AND?: InputMaybe<DashboardPlacementFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<DashboardPlacementFilter>;
-  OR?: InputMaybe<DashboardPlacementFilter>;
-  /** Filter by agent */
-  agent?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Search by name */
-  search?: InputMaybe<Scalars['String']['input']>;
-  /** Filter by space */
-  space?: InputMaybe<Scalars['ID']['input']>;
-};
-
-export type DashboardPlacementOrder =
-  { createdAt: Ordering; role?: never; }
-  |  { createdAt?: never; role: Ordering; };
-
 /** The input for deciding a held task. */
 export type DecideInput = {
   /** What the person says with the decision. A child gets it as its Assign's message; a task's own hold gets it back. */
@@ -2470,19 +2429,13 @@ export type DeleteBlokInput = {
   id: Scalars['ID']['input'];
 };
 
-/** Input for deleting a dashboard. This is used to delete a dashboard by its ID. */
-export type DeleteDashboardInput = {
-  /** The ID of the dashboard to delete. */
-  id: Scalars['ID']['input'];
-};
-
 /** The input for deleting a implementation. */
 export type DeleteImplementationInput = {
   /** The implementation ID to delete. This is used to identify the implementation in the system. */
   implementation: Scalars['ID']['input'];
 };
 
-/** Input for updating a dashboard. This is used to update the properties of a dashboard, such as its name, associated bloks, or organization. */
+/** Input for deleting a materialized blok. */
 export type DeleteMaterializedBlokInput = {
   /** The ID of the materialized blok to delete. */
   id: Scalars['ID']['input'];
@@ -3431,7 +3384,7 @@ export type MappedAgentInput = {
   key: Scalars['String']['input'];
 };
 
-/** Where a materialization lives: DASHBOARD ones are listed and placed on dashboards; a MESSAGE one belongs to the message it was made for, a TASK one to the task that showed it (to ask or to inform). Neither is listed; each is reached by its id. */
+/** Where a materialization lives: DASHBOARD ones are listed (a user made them; the name is historical); a MESSAGE one belongs to the message it was made for, a TASK one to the task that showed it (to ask or to inform). Neither is listed; each is reached by its id. */
 export enum MaterializationScope {
   Dashboard = 'DASHBOARD',
   Message = 'MESSAGE',
@@ -3443,17 +3396,15 @@ export type MaterializeBlokInput = {
   /** The agent mappings for the blok. This is used to map the blok dependencies to agents in the system. */
   agentMappings?: InputMaybe<Array<BlokAgentMappingInput>>;
   blok: Scalars['ID']['input'];
-  /** The dashboard ID to materialize the blok in. If not provided, the blok will be materialized in the default dashboard. */
-  dashboard?: InputMaybe<Scalars['ID']['input']>;
   /** Description of this materialization. Defaults to the blok's description. */
   description?: InputMaybe<Scalars['String']['input']>;
   /** Display name of this materialization. Defaults to the blok's name. */
   name?: InputMaybe<Scalars['String']['input']>;
-  /** MESSAGE: made for one chat message, to show inline in it. It is never listed, takes no dashboard, and may materialize a blok an app provides (bound to any agents). */
+  /** DASHBOARD (the default): a listed materialization a user made. MESSAGE: made for one chat message, to show inline in it. It is never listed, and may materialize a blok an app provides (bound to any agents). */
   scope?: MaterializationScope;
 };
 
-/** A materialized instance of a Blok that can be placed on dashboards and linked to agent states. */
+/** A materialized instance of a Blok: the blok bound to the agents it runs on. */
 export type MaterializedBlok = {
   __typename?: 'MaterializedBlok';
   /** Mappings of states to this materialized blok. */
@@ -3462,8 +3413,6 @@ export type MaterializedBlok = {
   args: Scalars['Args']['output'];
   blok: Blok;
   createdAt: Scalars['DateTime']['output'];
-  /** Placements of this materialized blok on dashboards. */
-  dashboardPlacements: Array<DashboardPlacement>;
   /** The agent this materialization belongs to, for a blok its app provides; null when a user made it. An agent's materialization follows its registrations. */
   declaredBy?: Maybe<Agent>;
   description?: Maybe<Scalars['String']['output']>;
@@ -3475,9 +3424,11 @@ export type MaterializedBlok = {
   pinned: Scalars['Boolean']['output'];
   /** The revision this materialization stays at; null when it follows its blok's head. */
   pinnedRevision?: Maybe<BlokRevision>;
+  /** The custom bloks remixed from this agent's own blok. Empty for any other materialization. */
+  remixes: Array<Blok>;
   /** The revision this materialization shows: the pinned one, else its blok's head. Null for a provided blok, which has none. */
   revision?: Maybe<BlokRevision>;
-  /** Where it lives: DASHBOARD, MESSAGE when it was made for one chat message to show inline, or TASK when a task showed it. */
+  /** Where it lives: DASHBOARD for a listed one a user made, MESSAGE when it was made for one chat message to show inline, or TASK when a task showed it. */
   scope: MaterializationScope;
   /** Why its task showed it (scope TASK): ASK holds the task until a person answers through it, INFORM shows it while the task carries on. Null for any other. */
   taskRole?: Maybe<TaskBlokRole>;
@@ -3487,10 +3438,9 @@ export type MaterializedBlok = {
 };
 
 
-/** A materialized instance of a Blok that can be placed on dashboards and linked to agent states. */
-export type MaterializedBlokDashboardPlacementsArgs = {
-  filters?: InputMaybe<DashboardPlacementFilter>;
-  ordering?: Array<DashboardPlacementOrder>;
+/** A materialized instance of a Blok: the blok bound to the agents it runs on. */
+export type MaterializedBlokRemixesArgs = {
+  filters?: InputMaybe<BlokFilter>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -3508,6 +3458,8 @@ export type MaterializedBlokFilter = {
   blokName?: InputMaybe<Scalars['String']['input']>;
   /** Only bloks that render in one of these contexts: PANEL and SCENE are interfaces to open, LOGO draws an agent or an action. */
   contexts?: InputMaybe<Array<ComponentContext>>;
+  /** Only the bloks this agent brings: its own materializations of what its app provides, whether or not they read the agent. */
+  declaredBy?: InputMaybe<Scalars['ID']['input']>;
   /** Only materialized bloks whose blok's args accept these demands: what an item opens in. See `BlokFilter.demands`. */
   demands?: InputMaybe<Array<PortDemandInput>>;
   /** Filter by IDs */
@@ -3732,8 +3684,6 @@ export type Mutation = {
   createAsset: Asset;
   /** Create a user interface panel. */
   createBlok: Blok;
-  /** Create a dashboard layout. */
-  createDashboard: Dashboard;
   /** Deploy a higher-order implementation: a wrapper onto the agent of the implementation it wraps, linked to it. */
   createHigherOrderImplementation: Implementation;
   /** Create a recurring assignment of an action. Its next run is planned immediately. */
@@ -3754,8 +3704,6 @@ export type Mutation = {
   deleteBlok: Scalars['Boolean']['output'];
   /** Take everything rekuest put in a collaboration (by its key) out of it: whoever was granted it sees nothing of it here any more. lok's collaboration, and its grants, stay */
   deleteCollaboration: Scalars['ID']['output'];
-  /** Delete a dashboard by ID. */
-  deleteDashboard: Scalars['Boolean']['output'];
   /** Delete a registered implementation. */
   deleteImplementation: Scalars['String']['output'];
   /** Delete a materialized blok by ID. */
@@ -3768,7 +3716,7 @@ export type Mutation = {
   deleteTrigger: Scalars['ID']['output'];
   /** Delete a wiregram and the rules it owns. */
   deleteWiregram: Scalars['ID']['output'];
-  /** Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant at a dashboard). A provided blok is forked first. With dryRun, every check runs and nothing is kept. */
+  /** Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant beside it). A provided blok is forked first. With dryRun, every check runs and nothing is kept. */
   editBlok: BlokEdit;
   /** Ensure agent record exists or is up to date. */
   ensureAgent: Agent;
@@ -3790,7 +3738,7 @@ export type Mutation = {
   interrupt: Task;
   /** Kick an agent to force disconnect. It will fail and not reconnect. */
   kick: Agent;
-  /** Materialize a UI blok into a concrete instance on a dashboard. */
+  /** Materialize a UI blok: bind it to the agents it runs on. */
   materializeBlok: MaterializedBlok;
   /** Pause an ongoing task. */
   pause: Task;
@@ -3810,6 +3758,8 @@ export type Mutation = {
   refreshMediaUpload: MediaUploadGrant;
   /** Register a module: the components and operations a UI app can render and evaluate beyond the spec's catalogs, and the catalogs it implements whole (upsert by name in the caller's organization). Bloks (`module`) and definitions (`catalogs`) that name it are validated against it. */
   registerModule: Module;
+  /** Remix agents' own bloks (panels, or scenes) into one custom blok that draws them together, side by side in a grid for panels, and install it on their agents. The custom blok remembers what it was remixed from. */
+  remixBlok: MaterializedBlok;
   /** Take a task out of a collaboration, with what it brought that nothing else there needs */
   removeFromCollaboration: Collaboration;
   /** A media upload grant for one asset. Issued for a file the caller's own agent declares (it registered with it), or, to an admin, for a file an agent of the organization names a source for; and only if its size passes the policy. */
@@ -3846,8 +3796,6 @@ export type Mutation = {
   updateAgent: Agent;
   /** Update properties of a blok such as its name, description, components, module, or dependencies. */
   updateBlok: Blok;
-  /** Update properties of a dashboard such as its name, associated bloks, or organization. */
-  updateDashboard: Dashboard;
   /** Update properties of a materialized blok such as its agent mappings. */
   updateMaterializedBlok: MaterializedBlok;
   /** Change a schedule; a waiting run is re-planned. */
@@ -3942,12 +3890,6 @@ export type MutationCreateBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
-export type MutationCreateDashboardArgs = {
-  input: CreateDashboardInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
 export type MutationCreateHigherOrderImplementationArgs = {
   input: CreateHigherOrderImplementationInput;
 };
@@ -4004,12 +3946,6 @@ export type MutationDeleteBlokArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationDeleteCollaborationArgs = {
   key: Scalars['ID']['input'];
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationDeleteDashboardArgs = {
-  input: DeleteDashboardInput;
 };
 
 
@@ -4176,6 +4112,12 @@ export type MutationRegisterModuleArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationRemixBlokArgs = {
+  input: RemixBlokInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationRemoveFromCollaborationArgs = {
   input: CollaborationObjectInput;
 };
@@ -4280,12 +4222,6 @@ export type MutationUpdateAgentArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationUpdateBlokArgs = {
   input: UpdateBlokInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationUpdateDashboardArgs = {
-  input: UpdateDashboardInput;
 };
 
 
@@ -4711,10 +4647,6 @@ export type Query = {
   collaborations: Array<Collaboration>;
   /** How many collaborations hold tasks here (a guest: of those granted to them), and how many objects are in them */
   collaborationsStats: CollaborationStats;
-  /** Get dashboard by ID. */
-  dashboard: Dashboard;
-  /** All dashboards. */
-  dashboards: Array<Dashboard>;
   /** Fetch a dependency by ID. */
   dependency: Dependency;
   /** What assigning an implementation with these overwrites would bind, level by level, and what is unmet: a dry run of the assign's dependency resolution. */
@@ -4981,16 +4913,6 @@ export type QueryCollaborationArgs = {
 
 
 export type QueryCollaborationsArgs = {
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
-export type QueryDashboardArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryDashboardsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -5471,6 +5393,14 @@ export type Release = {
   id: Scalars['ID']['output'];
   /** Version string of the release. */
   version: Scalars['String']['output'];
+};
+
+/** Remix agents' own bloks into one custom blok that draws them together, installed on those agents. */
+export type RemixBlokInput = {
+  /** The agents' own bloks (their materializations) to remix, in the order they are drawn: from one agent or several. All panels, or all scenes. */
+  materializedBloks: Array<Scalars['ID']['input']>;
+  /** The custom blok's name. Defaults to the names of the bloks it remixes. */
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Ask for a grant to upload one asset: one the caller's agent declares, or, for an admin, one an agent of the organization names a source for. */
@@ -7597,16 +7527,6 @@ export type UpdateBlokInput = {
   source?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** Input for updating a dashboard: its name and associated bloks. Ownership cannot be reassigned. */
-export type UpdateDashboardInput = {
-  /** The new list of blok IDs to include in the dashboard. This will replace the existing list if provided. */
-  bloks?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** The ID of the dashboard to update. */
-  id: Scalars['ID']['input'];
-  /** The new name of the dashboard. */
-  name?: InputMaybe<Scalars['String']['input']>;
-};
-
 /** Input for updating a materialized blok. This is used to update the properties of a materialized blok, such as its associated agent mappings. */
 export type UpdateMaterializedBlokInput = {
   /** The list of mapped agents to update the materialized blok with. This is used to update the agent mappings of the materialized blok. */
@@ -8190,7 +8110,7 @@ export type BlokFragment = { __typename?: 'Blok', id: string, name: string, pinn
   )> };
 
 export type MaterializedBlokFragment = { __typename?: 'MaterializedBlok', id: string, name?: string | null, pinned: boolean, isDefault: boolean, createdAt: any, unboundDependencies: Array<string>, args: any, taskRole?: TaskBlokRole | null, declaredBy?: { __typename?: 'Agent', id: string, name: string, connected: boolean } | null, blok: (
-    { __typename?: 'Blok', hash: string }
+    { __typename?: 'Blok', hash: string, remixedFrom: Array<{ __typename?: 'MaterializedBlok', id: string, name?: string | null, declaredBy?: { __typename?: 'Agent', id: string, name: string } | null }> }
     & BlokFragment
   ), revision?: { __typename?: 'BlokRevision', id: string, number: number, componentTree: any, vocab: number, catalogs: Array<string>, resolvedLocals: Array<(
       { __typename?: 'ResolvedBlokLocal' }
@@ -8201,7 +8121,10 @@ export type MaterializedBlokFragment = { __typename?: 'MaterializedBlok', id: st
       )> }>, subscriptions: Array<{ __typename?: 'BlokSubscription', key: string, service: string, document: string, keep?: number | null, history?: string | null, variables: Array<(
         { __typename?: 'ActionArgument' }
         & BlokArgumentFragment
-      )> }> } | null, pinnedRevision?: { __typename?: 'BlokRevision', id: string, number: number } | null, agentMappings: Array<{ __typename?: 'BlokAgentMapping', key: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean } }> };
+      )> }> } | null, pinnedRevision?: { __typename?: 'BlokRevision', id: string, number: number } | null, remixes: Array<(
+    { __typename?: 'Blok' }
+    & RemixOfFragment
+  )>, agentMappings: Array<{ __typename?: 'BlokAgentMapping', key: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean } }> };
 
 export type ListBlokFragment = { __typename?: 'Blok', id: string, name: string, pinned: boolean, description?: string | null, context: ComponentContext, hash: string, hasLogo: boolean, provided: boolean, origin?: string | null, originHash?: string | null, app?: { __typename?: 'App', id: string, identifier: string } | null };
 
@@ -8258,16 +8181,18 @@ export type TaskBlokFragment = { __typename?: 'TaskBlok', role: TaskBlokRole, st
     & MaterializedBlokFragment
   ) };
 
+export type AgentOwnBlokFragment = { __typename?: 'MaterializedBlok', id: string, name?: string | null, description?: string | null, isDefault: boolean, blok: { __typename?: 'Blok', id: string, name: string, description?: string | null, context: ComponentContext, hash: string, hasLogo: boolean }, remixes: Array<(
+    { __typename?: 'Blok' }
+    & RemixOfFragment
+  )> };
+
+export type RemixCandidateFragment = { __typename?: 'MaterializedBlok', id: string, name?: string | null, blok: { __typename?: 'Blok', id: string, name: string, context: ComponentContext, hash: string, hasLogo: boolean }, declaredBy?: { __typename?: 'Agent', id: string, name: string, connected: boolean } | null };
+
+export type RemixOfFragment = { __typename?: 'Blok', id: string, name: string, materializedBloks: Array<{ __typename?: 'MaterializedBlok', id: string }> };
+
 export type ClientFragment = { __typename?: 'Client', id: string, clientId: string };
 
 export type ListClientFragment = { __typename?: 'Client', id: string, clientId: string, release?: { __typename?: 'Release', id: string, version: string, app: { __typename?: 'App', id: string, identifier: string } } | null };
-
-export type DashboardFragment = { __typename?: 'Dashboard', id: string, name?: string | null, placements: Array<{ __typename?: 'DashboardPlacement', blok?: (
-      { __typename?: 'MaterializedBlok' }
-      & MaterializedBlokFragment
-    ) | null }> };
-
-export type ListDashboardFragment = { __typename?: 'Dashboard', id: string, name?: string | null };
 
 export type MediaUploadGrantFragment = { __typename?: 'MediaUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: number, store: string };
 
@@ -9047,7 +8972,7 @@ export type StructureFragment = { __typename?: 'Structure', identifier: string, 
     & ListInputStructureUsageFragment
   )> };
 
-export type ListStructureFragment = { __typename?: 'Structure', identifier: string, key: string, id: string, package: { __typename?: 'StructurePackage', key: string } };
+export type ListStructureFragment = { __typename?: 'Structure', identifier: string, key: string, label?: string | null, description?: string | null, id: string, package: { __typename?: 'StructurePackage', key: string }, service?: { __typename?: 'Service', id: string, name: string } | null };
 
 export type ListInterfaceFragment = { __typename?: 'Interface', identifier: string, key: string, id: string, package: { __typename?: 'StructurePackage', key: string } };
 
@@ -9059,7 +8984,7 @@ export type InterfaceFragment = { __typename?: 'Interface', identifier: string, 
     & ListInputInterfaceUsageFragment
   )> };
 
-export type StructurePackageFragment = { __typename?: 'StructurePackage', key: string, id: string, structures: Array<(
+export type StructurePackageFragment = { __typename?: 'StructurePackage', key: string, id: string, service?: { __typename?: 'Service', id: string, name: string } | null, structures: Array<(
     { __typename?: 'Structure' }
     & ListStructureFragment
   )>, interfaces: Array<(
@@ -9067,7 +8992,7 @@ export type StructurePackageFragment = { __typename?: 'StructurePackage', key: s
     & ListInterfaceFragment
   )> };
 
-export type ListStructurePackageFragment = { __typename?: 'StructurePackage', key: string, id: string };
+export type ListStructurePackageFragment = { __typename?: 'StructurePackage', key: string, id: string, service?: { __typename?: 'Service', id: string, name: string } | null, structures: Array<{ __typename?: 'Structure', id: string }>, interfaces: Array<{ __typename?: 'Interface', id: string }> };
 
 export type PostmanTaskFragment = { __typename?: 'Task', id: string, policy: TaskPolicy, latestEventKind: TaskEventKind, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, args: any, reference?: string | null, isDone: boolean, dependencyMethod?: string | null, dependency?: string | null, dependencies: any, createdAt: any, finishedAt?: any | null, events: Array<(
     { __typename?: 'TaskEvent' }
@@ -9629,32 +9554,12 @@ export type DeleteMaterializedBlokMutationVariables = Exact<{
 
 export type DeleteMaterializedBlokMutation = { __typename?: 'Mutation', deleteMaterializedBlok: boolean };
 
-export type CreateDashboardMutationVariables = Exact<{
-  input: CreateDashboardInput;
+export type RemixBlokMutationVariables = Exact<{
+  input: RemixBlokInput;
 }>;
 
 
-export type CreateDashboardMutation = { __typename?: 'Mutation', createDashboard: (
-    { __typename?: 'Dashboard' }
-    & DashboardFragment
-  ) };
-
-export type UpdateDashboardMutationVariables = Exact<{
-  input: UpdateDashboardInput;
-}>;
-
-
-export type UpdateDashboardMutation = { __typename?: 'Mutation', updateDashboard: (
-    { __typename?: 'Dashboard' }
-    & DashboardFragment
-  ) };
-
-export type DeleteDashboardMutationVariables = Exact<{
-  input: DeleteDashboardInput;
-}>;
-
-
-export type DeleteDashboardMutation = { __typename?: 'Mutation', deleteDashboard: boolean };
+export type RemixBlokMutation = { __typename?: 'Mutation', remixBlok: { __typename?: 'MaterializedBlok', id: string, name?: string | null } };
 
 export type RequestMediaUploadMutationVariables = Exact<{
   input: RequestMediaUploadInput;
@@ -10402,26 +10307,6 @@ export type BindingClientsQueryVariables = Exact<{
 
 export type BindingClientsQuery = { __typename?: 'Query', clients: Array<{ __typename?: 'Client', id: string, clientId: string, release?: { __typename?: 'Release', id: string, version: string, app: { __typename?: 'App', id: string, identifier: string } } | null, device?: { __typename?: 'Device', id: string, deviceId: string } | null }> };
 
-export type GetDashboardQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetDashboardQuery = { __typename?: 'Query', dashboard: (
-    { __typename?: 'Dashboard' }
-    & DashboardFragment
-  ) };
-
-export type ListDashboardsQueryVariables = Exact<{
-  pagination?: InputMaybe<OffsetPaginationInput>;
-}>;
-
-
-export type ListDashboardsQuery = { __typename?: 'Query', dashboards: Array<(
-    { __typename?: 'Dashboard' }
-    & ListDashboardFragment
-  )> };
-
 export type DependencyQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -10640,6 +10525,50 @@ export type OpenableBloksQuery = { __typename?: 'Query', materializedBloks: Arra
     { __typename?: 'MaterializedBlok' }
     & OpenableBlokFragment
   )> };
+
+export type AgentBloksQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentBloksQuery = { __typename?: 'Query', own: Array<(
+    { __typename?: 'MaterializedBlok' }
+    & AgentOwnBlokFragment
+  )>, custom: Array<(
+    { __typename?: 'MaterializedBlok' }
+    & ListMaterializedBlokFragment
+  )> };
+
+export type RemixCandidatesQueryVariables = Exact<{
+  contexts?: InputMaybe<Array<ComponentContext>>;
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type RemixCandidatesQuery = { __typename?: 'Query', materializedBloks: Array<(
+    { __typename?: 'MaterializedBlok' }
+    & RemixCandidateFragment
+  )> };
+
+export type RemixSelectionQueryVariables = Exact<{
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+}>;
+
+
+export type RemixSelectionQuery = { __typename?: 'Query', materializedBloks: Array<(
+    { __typename?: 'MaterializedBlok' }
+    & RemixCandidateFragment
+  )> };
+
+export type AgentActionBloksQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentActionBloksQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, implementations: Array<{ __typename?: 'Implementation', id: string, action: { __typename?: 'Action', id: string, name: string, logo?: (
+          { __typename?: 'Blok', name: string }
+          & BlokLogoFragment
+        ) | null, bloks: Array<{ __typename?: 'ActionBlok', id: string, context: ComponentContext, phase: ActionBlokPhase, blok: { __typename?: 'Blok', id: string, name: string, description?: string | null, context: ComponentContext, hash: string, hasLogo: boolean } }> } }> } };
 
 export type MemoryShelvesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -13096,6 +13025,15 @@ ${BlokArgumentFragmentDoc}
 ${ArgPortFragmentDoc}
 ${ReturnPortFragmentDoc}
 ${BlokDiagnosticFragmentDoc}`;
+export const RemixOfFragmentDoc = gql`
+    fragment RemixOf on Blok {
+  id
+  name
+  materializedBloks(pagination: {limit: 1}) {
+    id
+  }
+}
+    `;
 export const MaterializedBlokFragmentDoc = gql`
     fragment MaterializedBlok on MaterializedBlok {
   id
@@ -13111,6 +13049,14 @@ export const MaterializedBlokFragmentDoc = gql`
   blok {
     ...Blok
     hash
+    remixedFrom {
+      id
+      name
+      declaredBy {
+        id
+        name
+      }
+    }
   }
   revision {
     id
@@ -13156,6 +13102,9 @@ export const MaterializedBlokFragmentDoc = gql`
   unboundDependencies
   args
   taskRole
+  remixes {
+    ...RemixOf
+  }
   agentMappings {
     key
     agent {
@@ -13167,7 +13116,8 @@ export const MaterializedBlokFragmentDoc = gql`
 }
     ${BlokFragmentDoc}
 ${ResolvedBlokLocalFragmentDoc}
-${BlokArgumentFragmentDoc}`;
+${BlokArgumentFragmentDoc}
+${RemixOfFragmentDoc}`;
 export const TaskBlokFragmentDoc = gql`
     fragment TaskBlok on TaskBlok {
   role
@@ -13181,6 +13131,43 @@ export const TaskBlokFragmentDoc = gql`
   }
 }
     ${MaterializedBlokFragmentDoc}`;
+export const AgentOwnBlokFragmentDoc = gql`
+    fragment AgentOwnBlok on MaterializedBlok {
+  id
+  name
+  description
+  isDefault
+  blok {
+    id
+    name
+    description
+    context
+    hash
+    hasLogo
+  }
+  remixes {
+    ...RemixOf
+  }
+}
+    ${RemixOfFragmentDoc}`;
+export const RemixCandidateFragmentDoc = gql`
+    fragment RemixCandidate on MaterializedBlok {
+  id
+  name
+  blok {
+    id
+    name
+    context
+    hash
+    hasLogo
+  }
+  declaredBy {
+    id
+    name
+    connected
+  }
+}
+    `;
 export const ClientFragmentDoc = gql`
     fragment Client on Client {
   id
@@ -13199,23 +13186,6 @@ export const ListClientFragmentDoc = gql`
       identifier
     }
   }
-}
-    `;
-export const DashboardFragmentDoc = gql`
-    fragment Dashboard on Dashboard {
-  id
-  name
-  placements {
-    blok {
-      ...MaterializedBlok
-    }
-  }
-}
-    ${MaterializedBlokFragmentDoc}`;
-export const ListDashboardFragmentDoc = gql`
-    fragment ListDashboard on Dashboard {
-  id
-  name
 }
     `;
 export const MediaUploadGrantFragmentDoc = gql`
@@ -14320,8 +14290,14 @@ export const ListStructureFragmentDoc = gql`
   id: identifier
   identifier
   key
+  label
+  description
   package {
     key
+  }
+  service {
+    id
+    name
   }
 }
     `;
@@ -14339,6 +14315,10 @@ export const StructurePackageFragmentDoc = gql`
     fragment StructurePackage on StructurePackage {
   id: key
   key
+  service {
+    id
+    name
+  }
   structures {
     ...ListStructure
   }
@@ -14352,6 +14332,16 @@ export const ListStructurePackageFragmentDoc = gql`
     fragment ListStructurePackage on StructurePackage {
   id: key
   key
+  service {
+    id
+    name
+  }
+  structures {
+    id: identifier
+  }
+  interfaces {
+    id: identifier
+  }
 }
     `;
 export const LiveTaskFragmentDoc = gql`
@@ -16429,103 +16419,40 @@ export function useDeleteMaterializedBlokMutation(baseOptions?: ApolloReactHooks
 export type DeleteMaterializedBlokMutationHookResult = ReturnType<typeof useDeleteMaterializedBlokMutation>;
 export type DeleteMaterializedBlokMutationResult = Apollo.MutationResult<DeleteMaterializedBlokMutation>;
 export type DeleteMaterializedBlokMutationOptions = Apollo.BaseMutationOptions<DeleteMaterializedBlokMutation, DeleteMaterializedBlokMutationVariables>;
-export const CreateDashboardDocument = gql`
-    mutation CreateDashboard($input: CreateDashboardInput!) {
-  createDashboard(input: $input) {
-    ...Dashboard
+export const RemixBlokDocument = gql`
+    mutation RemixBlok($input: RemixBlokInput!) {
+  remixBlok(input: $input) {
+    id
+    name
   }
-}
-    ${DashboardFragmentDoc}`;
-export type CreateDashboardMutationFn = Apollo.MutationFunction<CreateDashboardMutation, CreateDashboardMutationVariables>;
-
-/**
- * __useCreateDashboardMutation__
- *
- * To run a mutation, you first call `useCreateDashboardMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useCreateDashboardMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [createDashboardMutation, { data, loading, error }] = useCreateDashboardMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useCreateDashboardMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateDashboardMutation, CreateDashboardMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<CreateDashboardMutation, CreateDashboardMutationVariables>(CreateDashboardDocument, options);
-      }
-export type CreateDashboardMutationHookResult = ReturnType<typeof useCreateDashboardMutation>;
-export type CreateDashboardMutationResult = Apollo.MutationResult<CreateDashboardMutation>;
-export type CreateDashboardMutationOptions = Apollo.BaseMutationOptions<CreateDashboardMutation, CreateDashboardMutationVariables>;
-export const UpdateDashboardDocument = gql`
-    mutation UpdateDashboard($input: UpdateDashboardInput!) {
-  updateDashboard(input: $input) {
-    ...Dashboard
-  }
-}
-    ${DashboardFragmentDoc}`;
-export type UpdateDashboardMutationFn = Apollo.MutationFunction<UpdateDashboardMutation, UpdateDashboardMutationVariables>;
-
-/**
- * __useUpdateDashboardMutation__
- *
- * To run a mutation, you first call `useUpdateDashboardMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useUpdateDashboardMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [updateDashboardMutation, { data, loading, error }] = useUpdateDashboardMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useUpdateDashboardMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateDashboardMutation, UpdateDashboardMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<UpdateDashboardMutation, UpdateDashboardMutationVariables>(UpdateDashboardDocument, options);
-      }
-export type UpdateDashboardMutationHookResult = ReturnType<typeof useUpdateDashboardMutation>;
-export type UpdateDashboardMutationResult = Apollo.MutationResult<UpdateDashboardMutation>;
-export type UpdateDashboardMutationOptions = Apollo.BaseMutationOptions<UpdateDashboardMutation, UpdateDashboardMutationVariables>;
-export const DeleteDashboardDocument = gql`
-    mutation DeleteDashboard($input: DeleteDashboardInput!) {
-  deleteDashboard(input: $input)
 }
     `;
-export type DeleteDashboardMutationFn = Apollo.MutationFunction<DeleteDashboardMutation, DeleteDashboardMutationVariables>;
+export type RemixBlokMutationFn = Apollo.MutationFunction<RemixBlokMutation, RemixBlokMutationVariables>;
 
 /**
- * __useDeleteDashboardMutation__
+ * __useRemixBlokMutation__
  *
- * To run a mutation, you first call `useDeleteDashboardMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useDeleteDashboardMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useRemixBlokMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRemixBlokMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [deleteDashboardMutation, { data, loading, error }] = useDeleteDashboardMutation({
+ * const [remixBlokMutation, { data, loading, error }] = useRemixBlokMutation({
  *   variables: {
  *      input: // value for 'input'
  *   },
  * });
  */
-export function useDeleteDashboardMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteDashboardMutation, DeleteDashboardMutationVariables>) {
+export function useRemixBlokMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RemixBlokMutation, RemixBlokMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<DeleteDashboardMutation, DeleteDashboardMutationVariables>(DeleteDashboardDocument, options);
+        return ApolloReactHooks.useMutation<RemixBlokMutation, RemixBlokMutationVariables>(RemixBlokDocument, options);
       }
-export type DeleteDashboardMutationHookResult = ReturnType<typeof useDeleteDashboardMutation>;
-export type DeleteDashboardMutationResult = Apollo.MutationResult<DeleteDashboardMutation>;
-export type DeleteDashboardMutationOptions = Apollo.BaseMutationOptions<DeleteDashboardMutation, DeleteDashboardMutationVariables>;
+export type RemixBlokMutationHookResult = ReturnType<typeof useRemixBlokMutation>;
+export type RemixBlokMutationResult = Apollo.MutationResult<RemixBlokMutation>;
+export type RemixBlokMutationOptions = Apollo.BaseMutationOptions<RemixBlokMutation, RemixBlokMutationVariables>;
 export const RequestMediaUploadDocument = gql`
     mutation RequestMediaUpload($input: RequestMediaUploadInput!) {
   requestMediaUpload(input: $input) {
@@ -19316,76 +19243,6 @@ export function useBindingClientsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type BindingClientsQueryHookResult = ReturnType<typeof useBindingClientsQuery>;
 export type BindingClientsLazyQueryHookResult = ReturnType<typeof useBindingClientsLazyQuery>;
 export type BindingClientsQueryResult = Apollo.QueryResult<BindingClientsQuery, BindingClientsQueryVariables>;
-export const GetDashboardDocument = gql`
-    query GetDashboard($id: ID!) {
-  dashboard(id: $id) {
-    ...Dashboard
-  }
-}
-    ${DashboardFragmentDoc}`;
-
-/**
- * __useGetDashboardQuery__
- *
- * To run a query within a React component, call `useGetDashboardQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetDashboardQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetDashboardQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetDashboardQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetDashboardQuery, GetDashboardQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetDashboardQuery, GetDashboardQueryVariables>(GetDashboardDocument, options);
-      }
-export function useGetDashboardLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetDashboardQuery, GetDashboardQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetDashboardQuery, GetDashboardQueryVariables>(GetDashboardDocument, options);
-        }
-export type GetDashboardQueryHookResult = ReturnType<typeof useGetDashboardQuery>;
-export type GetDashboardLazyQueryHookResult = ReturnType<typeof useGetDashboardLazyQuery>;
-export type GetDashboardQueryResult = Apollo.QueryResult<GetDashboardQuery, GetDashboardQueryVariables>;
-export const ListDashboardsDocument = gql`
-    query ListDashboards($pagination: OffsetPaginationInput) {
-  dashboards(pagination: $pagination) {
-    ...ListDashboard
-  }
-}
-    ${ListDashboardFragmentDoc}`;
-
-/**
- * __useListDashboardsQuery__
- *
- * To run a query within a React component, call `useListDashboardsQuery` and pass it any options that fit your needs.
- * When your component renders, `useListDashboardsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useListDashboardsQuery({
- *   variables: {
- *      pagination: // value for 'pagination'
- *   },
- * });
- */
-export function useListDashboardsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ListDashboardsQuery, ListDashboardsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<ListDashboardsQuery, ListDashboardsQueryVariables>(ListDashboardsDocument, options);
-      }
-export function useListDashboardsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ListDashboardsQuery, ListDashboardsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<ListDashboardsQuery, ListDashboardsQueryVariables>(ListDashboardsDocument, options);
-        }
-export type ListDashboardsQueryHookResult = ReturnType<typeof useListDashboardsQuery>;
-export type ListDashboardsLazyQueryHookResult = ReturnType<typeof useListDashboardsLazyQuery>;
-export type ListDashboardsQueryResult = Apollo.QueryResult<ListDashboardsQuery, ListDashboardsQueryVariables>;
 export const DependencyDocument = gql`
     query Dependency($id: ID!) {
   dependency(id: $id) {
@@ -20202,6 +20059,181 @@ export function useOpenableBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type OpenableBloksQueryHookResult = ReturnType<typeof useOpenableBloksQuery>;
 export type OpenableBloksLazyQueryHookResult = ReturnType<typeof useOpenableBloksLazyQuery>;
 export type OpenableBloksQueryResult = Apollo.QueryResult<OpenableBloksQuery, OpenableBloksQueryVariables>;
+export const AgentBloksDocument = gql`
+    query AgentBloks($agent: ID!) {
+  own: materializedBloks(filters: {declaredBy: $agent}, pagination: {limit: 200}) {
+    ...AgentOwnBlok
+  }
+  custom: materializedBloks(
+    filters: {agent: $agent, provided: false}
+    pagination: {limit: 200}
+  ) {
+    ...ListMaterializedBlok
+  }
+}
+    ${AgentOwnBlokFragmentDoc}
+${ListMaterializedBlokFragmentDoc}`;
+
+/**
+ * __useAgentBloksQuery__
+ *
+ * To run a query within a React component, call `useAgentBloksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentBloksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentBloksQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *   },
+ * });
+ */
+export function useAgentBloksQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentBloksQuery, AgentBloksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentBloksQuery, AgentBloksQueryVariables>(AgentBloksDocument, options);
+      }
+export function useAgentBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentBloksQuery, AgentBloksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentBloksQuery, AgentBloksQueryVariables>(AgentBloksDocument, options);
+        }
+export type AgentBloksQueryHookResult = ReturnType<typeof useAgentBloksQuery>;
+export type AgentBloksLazyQueryHookResult = ReturnType<typeof useAgentBloksLazyQuery>;
+export type AgentBloksQueryResult = Apollo.QueryResult<AgentBloksQuery, AgentBloksQueryVariables>;
+export const RemixCandidatesDocument = gql`
+    query RemixCandidates($contexts: [ComponentContext!], $search: String) {
+  materializedBloks(
+    filters: {provided: true, contexts: $contexts, search: $search}
+    pagination: {limit: 60}
+  ) {
+    ...RemixCandidate
+  }
+}
+    ${RemixCandidateFragmentDoc}`;
+
+/**
+ * __useRemixCandidatesQuery__
+ *
+ * To run a query within a React component, call `useRemixCandidatesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRemixCandidatesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRemixCandidatesQuery({
+ *   variables: {
+ *      contexts: // value for 'contexts'
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useRemixCandidatesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<RemixCandidatesQuery, RemixCandidatesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RemixCandidatesQuery, RemixCandidatesQueryVariables>(RemixCandidatesDocument, options);
+      }
+export function useRemixCandidatesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RemixCandidatesQuery, RemixCandidatesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RemixCandidatesQuery, RemixCandidatesQueryVariables>(RemixCandidatesDocument, options);
+        }
+export type RemixCandidatesQueryHookResult = ReturnType<typeof useRemixCandidatesQuery>;
+export type RemixCandidatesLazyQueryHookResult = ReturnType<typeof useRemixCandidatesLazyQuery>;
+export type RemixCandidatesQueryResult = Apollo.QueryResult<RemixCandidatesQuery, RemixCandidatesQueryVariables>;
+export const RemixSelectionDocument = gql`
+    query RemixSelection($ids: [ID!]) {
+  materializedBloks(filters: {ids: $ids}, pagination: {limit: 60}) {
+    ...RemixCandidate
+  }
+}
+    ${RemixCandidateFragmentDoc}`;
+
+/**
+ * __useRemixSelectionQuery__
+ *
+ * To run a query within a React component, call `useRemixSelectionQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRemixSelectionQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRemixSelectionQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useRemixSelectionQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<RemixSelectionQuery, RemixSelectionQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RemixSelectionQuery, RemixSelectionQueryVariables>(RemixSelectionDocument, options);
+      }
+export function useRemixSelectionLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RemixSelectionQuery, RemixSelectionQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RemixSelectionQuery, RemixSelectionQueryVariables>(RemixSelectionDocument, options);
+        }
+export type RemixSelectionQueryHookResult = ReturnType<typeof useRemixSelectionQuery>;
+export type RemixSelectionLazyQueryHookResult = ReturnType<typeof useRemixSelectionLazyQuery>;
+export type RemixSelectionQueryResult = Apollo.QueryResult<RemixSelectionQuery, RemixSelectionQueryVariables>;
+export const AgentActionBloksDocument = gql`
+    query AgentActionBloks($agent: ID!) {
+  agent(id: $agent) {
+    id
+    implementations {
+      id
+      action {
+        id
+        name
+        logo {
+          ...BlokLogo
+          name
+        }
+        bloks {
+          id
+          context
+          phase
+          blok {
+            id
+            name
+            description
+            context
+            hash
+            hasLogo
+          }
+        }
+      }
+    }
+  }
+}
+    ${BlokLogoFragmentDoc}`;
+
+/**
+ * __useAgentActionBloksQuery__
+ *
+ * To run a query within a React component, call `useAgentActionBloksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentActionBloksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentActionBloksQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *   },
+ * });
+ */
+export function useAgentActionBloksQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentActionBloksQuery, AgentActionBloksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentActionBloksQuery, AgentActionBloksQueryVariables>(AgentActionBloksDocument, options);
+      }
+export function useAgentActionBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentActionBloksQuery, AgentActionBloksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentActionBloksQuery, AgentActionBloksQueryVariables>(AgentActionBloksDocument, options);
+        }
+export type AgentActionBloksQueryHookResult = ReturnType<typeof useAgentActionBloksQuery>;
+export type AgentActionBloksLazyQueryHookResult = ReturnType<typeof useAgentActionBloksLazyQuery>;
+export type AgentActionBloksQueryResult = Apollo.QueryResult<AgentActionBloksQuery, AgentActionBloksQueryVariables>;
 export const MemoryShelvesDocument = gql`
     query MemoryShelves($pagination: OffsetPaginationInput, $filters: MemoryShelveFilter, $ordering: [MemoryShelveOrder!]) {
   memoryShelves(ordering: $ordering, pagination: $pagination, filters: $filters) {

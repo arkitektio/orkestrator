@@ -32,12 +32,13 @@ import { useCallback, useMemo } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { MaterializedBlokFragment, useMaterializedBlokQuery } from "../api/graphql";
 import { REKUEST_HELP } from "../help";
+import { RemixesSidebar } from "../sidebars/RemixesSidebar";
 import { useTabGlyph } from "@/core/tabs/useTabGlyph";
 
 const BindingsSidebar = ({ materializedBlok }: { materializedBlok: MaterializedBlokFragment }) => (
   <div className="flex flex-col gap-4 p-3 text-sm">
     <div className="flex flex-col gap-1">
-      <div className="text-xs text-muted-foreground">Made from the template</div>
+      <div className="text-xs text-muted-foreground">Source</div>
       <RekuestBlok.DetailLink object={materializedBlok.blok} className="font-medium">
         {materializedBlok.blok.name}
       </RekuestBlok.DetailLink>
@@ -59,7 +60,7 @@ const BindingsSidebar = ({ materializedBlok }: { materializedBlok: MaterializedB
           {materializedBlok.declaredBy.name || materializedBlok.declaredBy.id}
         </RekuestAgent.DetailLink>
         <p className="text-xs text-muted-foreground">
-          Its app provides the template; the agent keeps this blok in step with its registrations.
+          It comes with the agent, which keeps it in step with its registrations. Remix it to use it in a blok of your own.
         </p>
       </div>
     )}
@@ -221,8 +222,8 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
               onClick={() => openDialog("pinrevision", { id: materializedBlok.id })}
               title={
                 materializedBlok.pinnedRevision
-                  ? "It stays at this revision of its template. Choose another, or follow the latest again."
-                  : "It follows its template's latest revision. Keep it at one instead."
+                  ? "It stays at this revision. Choose another, or follow the latest again."
+                  : "It follows its latest revision. Keep it at one instead."
               }
             >
               <History className="h-4 w-4" />
@@ -231,8 +232,15 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
                 : `Rev ${materializedBlok.revision.number} · latest`}
             </PageAction>
           )}
-          <LocalActionButton name={"rekuest-rematerialize-blok" as keyof typeof registry} state={self} />
-          <LocalActionButton name={"rekuest-delete-materialized-blok" as keyof typeof registry} state={self} />
+          {materializedBlok.declaredBy ? (
+            // An agent's own: it goes with its agent, so it is remixed, never deleted or reinstalled.
+            <LocalActionButton name={"rekuest-remix-bloks" as keyof typeof registry} state={self} />
+          ) : (
+            <>
+              <LocalActionButton name={"rekuest-rematerialize-blok" as keyof typeof registry} state={self} />
+              <LocalActionButton name={"rekuest-delete-materialized-blok" as keyof typeof registry} state={self} />
+            </>
+          )}
         </>
       )}
       sidebars={
@@ -240,6 +248,11 @@ export const MaterializedBlokPage = asDetailQueryRoute(useMaterializedBlokQuery,
           <Sidebars.Tab label="Bindings">
             <BindingsSidebar materializedBlok={materializedBlok} />
           </Sidebars.Tab>
+          {(materializedBlok.remixes.length > 0 || materializedBlok.blok.remixedFrom.length > 0) && (
+            <Sidebars.Tab label="Remixes">
+              <RemixesSidebar materializedBlok={materializedBlok} />
+            </Sidebars.Tab>
+          )}
           {debug.enabled && (
             <Sidebars.Tab label="Debug">
               <BlokDebugTab scope={debug.scope} />

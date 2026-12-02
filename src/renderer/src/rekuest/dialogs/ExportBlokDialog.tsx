@@ -69,7 +69,7 @@ export const ExportBlokDialog = (props: {
       <DialogHeader>
         <DialogTitle>Export {props.name ?? blok.name}</DialogTitle>
         <DialogDescription>
-          A file to install in another organization, or to keep. Installing it there makes a template of it, run on
+          A file to install in another organization, or to keep. Installing it there makes a blok of it, run on
           that organization's agents.
         </DialogDescription>
       </DialogHeader>

@@ -1,112 +1,162 @@
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { RekuestStructure } from "@/core/linkers";
-import {
-  useGetStructureQuery
-} from "@/rekuest/api/graphql";
+import { RekuestService, RekuestStructure, RekuestStructurePackage } from "@/core/linkers";
+import { CopyButton } from "@/core/ui/copy-button";
+import { InfoList } from "@/core/ui/info-list";
+import { useGetStructureQuery } from "@/rekuest/api/graphql";
+import { Package, Shapes } from "lucide-react";
 import { DeclarationRow } from "../components/automation/DeclarationRow";
-import InputStructureUsageCard from "../components/cards/InputStructureUsageCard";
-import OutputStructureUsageCard from "../components/cards/OutputStructureUsageCard";
+import {
+  DescriptorTable,
+  DetailHeader,
+  MetaChip,
+  Section,
+  SectionLink,
+  ServiceChip,
+  UsageTiles,
+} from "../components/structure/parts";
 import { REKUEST_HELP } from "../help";
 
+/** The Actions page narrowed to what takes (`consumes`) or returns (`produces`) a structure. */
+const actionsWorkingOn = (identifier: string, dir: "consumes" | "produces") =>
+  `/rekuest/actions?structure=${encodeURIComponent(identifier)}&dir=${dir}`;
+
+/**
+ * One kind of data: who hosts it, what its objects carry, the signals sent
+ * about it, and the actions that take or return it.
+ */
 export const StructurePage = asDetailQueryRoute(useGetStructureQuery, ({ data }) => {
+  const structure = data.structure;
+  const name = structure.label || structure.key;
+  const takenBy = new Set(structure.inputUsages.map((usage) => usage.action.id)).size;
+  const returnedBy = new Set(structure.outputUsages.map((usage) => usage.action.id)).size;
+
   return (
     <RekuestStructure.ModelPage
-      title={data.structure.label || data.structure.key}
+      title={name}
       help={REKUEST_HELP.structure}
-      object={data.structure}
+      object={structure}
+      crumbs={{ [structure.id]: name }}
       sidebars={
-        <Sidebars>
+        <Sidebars sidebarKey="RekuestStructureDetail" defaultTab="Info">
+          <Sidebars.Tab label="Info">
+            <InfoList
+              rows={[
+                [
+                  "Identifier",
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className="truncate font-mono text-xs">{structure.identifier}</span>
+                    <CopyButton value={structure.identifier} title="Copy identifier" />
+                  </span>,
+                ],
+                ["Key", <span className="font-mono text-xs">{structure.key}</span>],
+                [
+                  "Package",
+                  <RekuestStructurePackage.DetailLink
+                    object={{ id: structure.package.key }}
+                    className="font-mono text-xs hover:underline"
+                  >
+                    @{structure.package.key}
+                  </RekuestStructurePackage.DetailLink>,
+                ],
+                [
+                  "Service",
+                  structure.service ? (
+                    <RekuestService.DetailLink object={structure.service} className="hover:underline">
+                      {structure.service.name}
+                    </RekuestService.DetailLink>
+                  ) : (
+                    <span className="text-muted-foreground">Not hosted on this server</span>
+                  ),
+                ],
+                ["Taken by", `${takenBy} action${takenBy === 1 ? "" : "s"}`],
+                ["Returned by", `${returnedBy} action${returnedBy === 1 ? "" : "s"}`],
+              ]}
+            />
+          </Sidebars.Tab>
           <Sidebars.Tab label="Knowledge">
-            <RekuestStructure.Knowledge object={data?.structure} />
+            <RekuestStructure.Knowledge object={structure} />
           </Sidebars.Tab>
         </Sidebars>
       }
     >
-      <div className=" p-6">
-        <div className="mb-3">
-          <h1 className="scroll-m-20 text-4xl font-extrabold tracking-tight lg:text-5xl cursor-pointer">
-            {data.structure.label || data.structure.key}
-          </h1>
-          <p className="mt-3 text-xl text-muted-foreground max-w-[80%]">
-            {data.structure.identifier}
-            {data.structure.service && (
-              <span className="ml-3 text-base">from {data.structure.service.name}</span>
-            )}
-          </p>
-          {data.structure.description && (
-            <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
-              {data.structure.description}
-            </p>
-          )}
-        </div>
-      </div>
+      <div className="flex w-full flex-col gap-8 p-6">
+        <DetailHeader
+          icon={<Shapes />}
+          title={name}
+          identifier={structure.identifier}
+          description={structure.description}
+          meta={
+            <>
+              {structure.service && <ServiceChip service={structure.service} />}
+              <RekuestStructurePackage.DetailLink
+                object={{ id: structure.package.key }}
+                className="rounded-full"
+              >
+                <MetaChip icon={<Package />} className="hover:border-primary/40 hover:text-foreground">
+                  @{structure.package.key}
+                </MetaChip>
+              </RekuestStructurePackage.DetailLink>
+              {structure.descriptors.length > 0 && (
+                <MetaChip>
+                  {structure.descriptors.length} descriptor
+                  {structure.descriptors.length === 1 ? "" : "s"}
+                </MetaChip>
+              )}
+            </>
+          }
+        />
 
-      {data.structure.descriptors.length > 0 && (
-        <div className="p-6 pt-0">
-          <h2 className="mb-2 text-sm font-medium">Descriptors</h2>
-          <dl className="grid max-w-3xl grid-cols-[max-content_max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm">
-            {data.structure.descriptors.map((descriptor) => (
-              <div key={descriptor.key} className="contents">
-                <dt className="font-mono text-xs leading-5">{descriptor.key}</dt>
-                <dd className="text-xs leading-5 text-muted-foreground">
-                  {descriptor.type.toLowerCase()}
-                </dd>
-                <dd className="min-w-0 text-muted-foreground">{descriptor.description}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
-      {data.structure.signals.length > 0 && (
-        <div className="p-6 pt-0">
-          <h2 className="mb-2 text-sm font-medium">Signals</h2>
-          <ul className="-mx-1.5 flex max-w-3xl flex-col">
-            {data.structure.signals.map((declaration) => (
-              <DeclarationRow key={declaration.id} declaration={declaration} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="p-6 pt-0">
-        {data.structure.outputUsages.length > 0 && (
-          <>
-            <h2 className="scroll-m-20 text-2xl font-bold tracking-tight lg:text-3xl mb-4">
-              Used in Actions
-            </h2>
-            <div className="mb-6 grid md:grid-cols-7 gap-2 md:items-center">
-              {data.structure.outputUsages.map((type, index) => (
-                <OutputStructureUsageCard
-                  key={`${type.action.id}-${type.keyPath}-${index}`}
-                  item={type}
-                />
-              ))}
-            </div>
-          </>
+        {structure.inputUsages.length > 0 && (
+          <Section
+            title="Taken by"
+            count={takenBy}
+            aside={
+              <SectionLink to={actionsWorkingOn(structure.identifier, "consumes")}>
+                Open in Actions
+              </SectionLink>
+            }
+          >
+            <UsageTiles usages={structure.inputUsages} />
+          </Section>
         )}
-      </div>
-      <div className="p-6 pt-0">
-        {data.structure.inputUsages.length > 0 && (
-          <>
-            <h2 className="scroll-m-20 text-2xl font-bold tracking-tight lg:text-3xl mb-4">
-              Used as Input in Actions
-            </h2>
-            <div className="mb-6 grid md:grid-cols-7 gap-2 md:items-center">
-              {data.structure.inputUsages.map((type, index) => (
-                <InputStructureUsageCard
-                  key={`${type.action.id}-${type.keyPath}-${index}`}
-                  item={type}
-                />
+
+        {structure.outputUsages.length > 0 && (
+          <Section
+            title="Returned by"
+            count={returnedBy}
+            aside={
+              <SectionLink to={actionsWorkingOn(structure.identifier, "produces")}>
+                Open in Actions
+              </SectionLink>
+            }
+          >
+            <UsageTiles usages={structure.outputUsages} />
+          </Section>
+        )}
+
+        {structure.descriptors.length > 0 && (
+          <Section title="Descriptors" count={structure.descriptors.length}>
+            <DescriptorTable descriptors={structure.descriptors} />
+          </Section>
+        )}
+
+        {structure.signals.length > 0 && (
+          <Section title="Signals" count={structure.signals.length}>
+            <ul className="flex flex-col rounded-xl border border-border/50 p-1">
+              {structure.signals.map((declaration) => (
+                <DeclarationRow key={declaration.id} declaration={declaration} />
               ))}
-            </div>
-          </>
+            </ul>
+          </Section>
+        )}
+
+        {structure.inputUsages.length === 0 && structure.outputUsages.length === 0 && (
+          <p className="text-sm text-muted-foreground">No action takes or returns it yet.</p>
         )}
       </div>
     </RekuestStructure.ModelPage>
   );
 });
-
 
 export default StructurePage;

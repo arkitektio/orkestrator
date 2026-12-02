@@ -1,5 +1,3 @@
-import { LayoutDashboard } from "lucide-react";
-
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { satisfiesRoles } from "@/core/connection/roles";
 import { isModuleAllowed, moduleNavLinks } from "@/core/modules/registries";
@@ -12,20 +10,15 @@ export type CatalogRoute = NavLinkDecl & {
   module: string;
 };
 
-/** The host's own pages (blok is the host's renderer, not a module). */
-const HOST_ROUTES: CatalogRoute[] = [
-  { module: "blok", label: "Dashboards", route: "/blok/dashboards", group: "Bloks", icon: LayoutDashboard, description: "Composed blok dashboards" },
-];
-
 /**
- * Every page of every module, as data: each module's `navLinks` builtin plus
- * the host's own pages. Derived, so a module arriving brings its pages.
+ * Every page of every module, as data: each module's `navLinks` builtin.
+ * Derived, so a module arriving brings its pages.
  *
  * The one list behind both the palette's navigation rows ("tasks" finds
  * Rekuest › Tasks without opening a module first) and the popout on a module's
  * rail tile — neither has a hand-written copy to drift from it.
  */
-export const routeCatalog = derived((): CatalogRoute[] => [...moduleNavLinks(), ...HOST_ROUTES]);
+export const routeCatalog = derived((): CatalogRoute[] => [...moduleNavLinks()]);
 
 /** The pages a user with `roles` may be offered: the link's own `roles` and its module's. */
 export const allowedRoutes = (

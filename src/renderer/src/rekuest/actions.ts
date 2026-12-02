@@ -23,9 +23,6 @@ import {
   GetBlokQuery,
   GetBlokQueryVariables,
   DeleteBlokMutationVariables,
-  DeleteDashboardDocument,
-  DeleteDashboardMutation,
-  DeleteDashboardMutationVariables,
   DeleteAgentDocument,
   DeleteMaterializedBlokDocument,
   MaterializedBlokDocument,
@@ -112,7 +109,7 @@ import { scaffoldAgentsBlok } from './lib/agentBlokScaffold'
 import type { ModuleServices } from '@/core/connection/arkitekt/host'
 import { buildDeleteAction } from '@/core/smart/localactions/builders/deleteAction'
 import { Action } from '@/core/smart/localactions/LocalActionProvider'
-import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, ShieldCheck, ToggleLeft, Trash2, Upload, Zap } from 'lucide-react'
+import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, Shuffle, ShieldCheck, ToggleLeft, Trash2, Upload, Zap } from 'lucide-react'
 import { toast } from "@/core/notify";
 import { REKUEST_ADMIN } from './roles'
 import { isPausable, isResumable } from '@/rekuest/lib/taskStatus'
@@ -284,7 +281,7 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
     collections: ['io'],
   },
   'rekuest-export-blok': {
-    title: 'Export Template…',
+    title: 'Export Source…',
     description: 'Save it as a file (its BSX, demo and the agents it asks for) to install elsewhere',
     icon: Share,
     conditions: only('@rekuest/blok'),
@@ -316,8 +313,8 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
     collections: ['io'],
   },
   'rekuest-fork-blok': {
-    title: 'Fork Template',
-    description: 'Copy a template an app provides into one of your own, to edit it or run it on other agents',
+    title: 'Make Your Own',
+    description: 'Copy what an app provides into a blok of your own, to edit it or run it on other agents',
     icon: Copy,
     conditions: only('@rekuest/blok'),
     execute: async ({ services, state, dialog }) => {
@@ -329,15 +326,15 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
         variables: { id: selected(state, '@rekuest/blok') },
       })
       if (!data.blok.provided) {
-        throw new Error(`${data.blok.name} is already yours to change; only a template an app provides is forked`)
+        throw new Error(`${data.blok.name} is already yours to change; only what an app provides is copied`)
       }
       dialog.openDialog('forkblok', { id: data.blok.id, name: data.blok.name })
     },
     collections: ['io'],
   },
   'rekuest-edit-blok': {
-    title: 'Edit Template',
-    description: 'Open a template as BSX, with a live preview, to change it and every blok made from it',
+    title: 'Edit',
+    description: 'Open its BSX, with a live preview, to change it and every blok installed from it',
     icon: Code,
     conditions: only('@rekuest/blok'),
     execute: async ({ state, navigate }) => {
@@ -376,7 +373,7 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
   },
   'rekuest-choose-revision': {
     title: 'Choose Revision',
-    description: "Keep a blok at one revision of its template, or let it follow the latest",
+    description: "Keep a blok at one revision, or let it follow the latest",
     icon: History,
     conditions: only('@rekuest/materialized_blok'),
     execute: async ({ state, dialog }) => {
@@ -385,7 +382,7 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
   },
   'rekuest-follow-latest-revision': {
     title: 'Follow Latest Revision',
-    description: 'Let a blok held at one revision show its template\'s latest revision again',
+    description: 'Let a blok held at one revision show the latest revision again',
     icon: RotateCcw,
     conditions: only('@rekuest/materialized_blok'),
     execute: async ({ services, state }) => {
@@ -409,16 +406,33 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
   },
   'rekuest-materialize-blok': {
     title: 'Install…',
-    description: 'Make a blok of this template, running on your agents, and open it',
+    description: 'Make a blok of this source, running on your agents, and open it',
     icon: Download,
     conditions: only('@rekuest/blok'),
     execute: async ({ state, dialog }) => {
       dialog.openDialog('materializeblok', { id: selected(state, '@rekuest/blok') })
     },
   },
+  'rekuest-remix-bloks': {
+    title: 'Remix…',
+    description: "Use what agents bring in a blok of your own: their panels side by side, or their scenes as one",
+    icon: Shuffle,
+    conditions: [
+      { type: 'identifier', identifier: '@rekuest/materialized_blok' },
+      { type: 'homogenous' },
+      { type: 'nopartner' },
+    ],
+    execute: async ({ state, dialog }) => {
+      dialog.openDialog('remixblok', {
+        materializedBloks: state.left
+          .filter((structure) => structure.identifier === '@rekuest/materialized_blok')
+          .map((structure) => structure.id),
+      })
+    },
+  },
   'rekuest-rematerialize-blok': {
     title: 'Install Again…',
-    description: 'Make another blok of the same template, on the same agents to start with; one an app provides is forked first',
+    description: 'Install another one like it, on the same agents to start with; one an app provides is copied first',
     icon: RefreshCw,
     conditions: only('@rekuest/materialized_blok'),
     execute: async ({ state, dialog }) => {
@@ -426,8 +440,8 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
     },
   },
   'rekuest-delete-blok': {
-    title: 'Delete Template',
-    description: 'Delete the template and return to the template list',
+    title: 'Delete Source',
+    description: 'Delete the source, and every blok installed from it',
     icon: Trash2,
     conditions: [
       {
@@ -472,7 +486,7 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
   },
   'rekuest-delete-materialized-blok': {
     title: 'Delete Blok',
-    description: 'Delete the blok and return to the list; its template stays',
+    description: 'Delete the blok and return to the list; its source stays',
     icon: Trash2,
     conditions: [
       {
@@ -524,51 +538,6 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
 
       services.rekuest.client.cache.gc()
       navigate('/rekuest/materialized_bloks')
-    },
-    collections: ['io'],
-  },
-  'rekuest-delete-dashboard': {
-    title: 'Delete Dashboard',
-    description: 'Delete the dashboard and return to the dashboard list',
-    icon: Trash2,
-    conditions: [
-      {
-        type: 'identifier',
-        identifier: '@rekuest/dashboard'
-      },
-      {
-        type: 'nopartner'
-      }
-    ],
-    execute: async ({ services, state, navigate }) => {
-      if (!services.rekuest) {
-        throw new Error('Rekuest service not available')
-      }
-
-      for (const structure of state.left) {
-        if (structure.identifier !== '@rekuest/dashboard') {
-          continue
-        }
-
-        await services.rekuest.client.mutate<DeleteDashboardMutation, DeleteDashboardMutationVariables>({
-          mutation: DeleteDashboardDocument,
-          variables: {
-            input: {
-              id: structure.id,
-            },
-          },
-        })
-
-        services.rekuest.client.cache.evict({
-          id: services.rekuest.client.cache.identify({
-            __typename: 'Dashboard',
-            id: structure.id,
-          }),
-        })
-      }
-
-      services.rekuest.client.cache.gc()
-      navigate('/rekuest/dashboards')
     },
     collections: ['io'],
   },

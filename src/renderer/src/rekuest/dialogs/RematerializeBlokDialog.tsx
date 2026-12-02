@@ -46,14 +46,14 @@ const ForkStep = (props: { blok: BlokFragment; title: string; onForked: (fork: B
       <DialogHeader>
         <DialogTitle>{props.title}</DialogTitle>
         <DialogDescription>
-          Its app's agents keep this template and change it with their registrations. Fork it into a
-          template of your own first; a blok is then made of the fork, on the same agents.
+          It comes with its app's agents, which change it with their registrations. Copy it into a
+          blok of your own first; that copy is then installed on the same agents.
         </DialogDescription>
       </DialogHeader>
 
       <Input
         value={name}
-        aria-label="Name of your template"
+        aria-label="Name of your copy"
         autoFocus
         onChange={(event) => setName(event.target.value)}
       />

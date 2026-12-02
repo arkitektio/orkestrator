@@ -230,6 +230,15 @@ fragment MaterializedBlok on MaterializedBlok {
     ...Blok
     # Keys its kept preview (core/blok/preview): an embed off screen shows that.
     hash
+    # The agents' own bloks a remix draws.
+    remixedFrom {
+      id
+      name
+      declaredBy {
+        id
+        name
+      }
+    }
   }
   # What it shows: the pinned revision, else its blok's head (null for a provided blok).
   revision {
@@ -279,6 +288,10 @@ fragment MaterializedBlok on MaterializedBlok {
   args
   # Why a task showed it (ASK / INFORM); null for any other materialization.
   taskRole
+  # The custom bloks remixed from it (an agent's own blok only).
+  remixes {
+    ...RemixOf
+  }
   agentMappings {
     key
     agent {
@@ -509,3 +522,50 @@ fragment TaskBlok on TaskBlok {
     ...MaterializedBlok
   }
 }
+
+# An agent's own blok, on its page: what draws it, and the custom bloks remixed from it.
+fragment AgentOwnBlok on MaterializedBlok {
+  id
+  name
+  description
+  isDefault
+  blok {
+    id
+    name
+    description
+    context
+    hash
+    hasLogo
+  }
+  remixes {
+    ...RemixOf
+  }
+}
+
+# One agent's own blok the Remix dialog offers to draw beside the others.
+fragment RemixCandidate on MaterializedBlok {
+  id
+  name
+  blok {
+    id
+    name
+    context
+    hash
+    hasLogo
+  }
+  declaredBy {
+    id
+    name
+    connected
+  }
+}
+
+# A custom blok remixed from an agent's own: opened where it is installed.
+fragment RemixOf on Blok {
+  id
+  name
+  materializedBloks(pagination: { limit: 1 }) {
+    id
+  }
+}
+

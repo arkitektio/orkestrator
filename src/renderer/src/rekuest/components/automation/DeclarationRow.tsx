@@ -9,11 +9,14 @@ import { Zap } from "lucide-react";
  * One signal a service declares it sends: the structure, what happens to
  * it, and the descriptors it carries. Hovering offers a rule on it. With
  * `triggers`, the rules already waiting for it are named underneath.
+ * `hideIdentifier` drops the structure where the row already sits under it.
  */
 export const DeclarationRow = ({
   declaration,
+  hideIdentifier,
 }: {
   declaration: SignalDeclarationFragment & { triggers?: readonly { id: string; name: string }[] };
+  hideIdentifier?: boolean;
 }) => {
   const { openDialog } = useDialog();
   return (
@@ -23,8 +26,14 @@ export const DeclarationRow = ({
     >
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm">
-          <span className="font-mono text-xs">{declaration.identifier}</span>{" "}
-          <span className="text-muted-foreground">{KIND_LABELS[declaration.kind]}</span>
+          {hideIdentifier ? (
+            <span className="capitalize">{KIND_LABELS[declaration.kind]}</span>
+          ) : (
+            <>
+              <span className="font-mono text-xs">{declaration.identifier}</span>{" "}
+              <span className="text-muted-foreground">{KIND_LABELS[declaration.kind]}</span>
+            </>
+          )}
         </div>
         {declaration.descriptorKeys.length > 0 && (
           <div className="truncate text-xs text-muted-foreground/70">

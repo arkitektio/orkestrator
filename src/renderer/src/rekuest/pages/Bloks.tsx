@@ -6,14 +6,14 @@ import { useNavigate } from "react-router-dom";
 import BlokList from "../components/lists/BlokList";
 import { REKUEST_HELP } from "../help";
 
-/** The templates people made, installed or forked: theirs to edit, install and delete. */
+/** The sources of bloks people wrote, installed or remixed: theirs to edit, install and delete. */
 const Page = () => {
   const navigate = useNavigate();
   const { openDialog } = useDialog();
   return (
     <RekuestBlok.ListPage
-      title={"Blok Templates"}
-      description="What bloks are made of: interfaces written in BSX. Install one to make a blok that runs on your agents."
+      title={"Blok Sources"}
+      description="The BSX your bloks are written in. Editing one changes every blok installed from it."
       help={REKUEST_HELP.customBloks}
       pageActions={
         <>
@@ -21,7 +21,7 @@ const Page = () => {
           Install from file…
         </PageAction>
         <PageAction alwaysShow size="sm" icon={<FilePlus2 className="h-4 w-4" />} onClick={() => navigate("/rekuest/bloks/new")}>
-          New Template
+          New Blok
         </PageAction>
         </>
       }

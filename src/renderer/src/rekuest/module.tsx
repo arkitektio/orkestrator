@@ -16,7 +16,6 @@ import { REKUEST_DIALOGS } from "./dialogRegistry";
 import { ActionDisplay } from "./displays/ActionDisplay";
 import { AgentDisplay } from "./displays/AgentDisplay";
 import { BlokDisplay } from "./displays/BlokDisplay";
-import { DashboardDisplay } from "./displays/DashboardDisplay";
 import { DependencyDisplay } from "./displays/DependencyDisplay";
 import { FiringDisplay } from "./displays/FiringDisplay";
 import { ImplementationDisplay } from "./displays/ImplementationDisplay";
@@ -81,7 +80,6 @@ export const REKUEST_MODULE = defineModule({
       "@rekuest/toolbox": ToolboxDisplay,
       "@rekuest/blok": BlokDisplay,
       "@rekuest/materialized_blok": MaterializedBlokDisplay,
-      "@rekuest/dashboard": DashboardDisplay,
       "@rekuest/space": SpaceDisplay,
       "@rekuest/structure": StructureDisplay,
       "@rekuest/interface": InterfaceDisplay,

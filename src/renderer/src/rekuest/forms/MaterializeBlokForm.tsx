@@ -34,7 +34,6 @@ const formSchema = z.object({
 
 export type MaterializeBlokFormProps = {
   blokId: string;
-  dashboardId?: string;
   prefilledAgentId?: string;
   /** Per-dependency agents to start from (a rematerialization's old bindings). */
   prefilledMappings?: BlokMapping[];
@@ -73,8 +72,8 @@ export const MaterializeBlokForm = (
   const [materialize, { loading }] = useMaterializeBlokMutation({
     refetchQueries: ["GetBlok", "ListMaterializedBloks"],
   });
-  // Shown above the buttons: the form also lives in a plain <Dialog> (the
-  // dashboard's drop), outside a registry dialog's error scope.
+  // Shown above the buttons, so the form reports its own failure wherever it
+  // is mounted.
   const [failure, setFailure] = useState<unknown>(null);
 
   const normalizedDependencies: ListDependencyFragment[] = props.dependencies.map(
@@ -125,7 +124,6 @@ export const MaterializeBlokForm = (
         variables: {
           input: {
             blok: props.blokId,
-            dashboard: props.dashboardId,
             // Left as the template's when it was not asked for, or is unchanged.
             name: props.defaultName !== undefined && name && name !== props.defaultName ? name : null,
             agentMappings: data.dependencies.map(d => ({

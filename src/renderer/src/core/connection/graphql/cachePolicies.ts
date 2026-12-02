@@ -270,7 +270,6 @@ export const REKUEST_PAGINATED_FIELDS: PaginatedFieldMap = {
   agents: ["filters", "ordering"],
   bloks: ["filters"],
   clients: ["filters", "ordering"],
-  dashboards: [],
   firings: ["filters", "ordering"],
   implementations: ["filters", "ordering"],
   interfaces: ["search"],
