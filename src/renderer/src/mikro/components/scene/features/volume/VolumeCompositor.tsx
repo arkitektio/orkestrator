@@ -996,5 +996,17 @@ export const VolumeCompositor = () => {
     }
   };
 
-  return <primitive object={quad} />;
+  // On the scene's root, never under whatever group holds the compositor: a stage that
+  // mounts a mikro scene (SceneMount) frames that group by its bounds, and this
+  // full-frustum plane, measured where its parents put it, would be framed instead of
+  // the layers (2×2 of the scene's units at its origin).
+  const root = useThree((state) => state.scene);
+  useEffect(() => {
+    root.add(quad);
+    return () => {
+      root.remove(quad);
+    };
+  }, [root, quad]);
+
+  return null;
 };

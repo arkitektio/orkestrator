@@ -1,5 +1,6 @@
 import * as React from "react";
-import { useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { useFrame, useThree } from "@react-three/fiber";
 
 import { asStructure } from "@arkitektio/bsx/renderer/bloks/shared/index";
 import { useSceneNotice } from "@arkitektio/bsx/renderer/bloks/scene/context";
@@ -31,10 +32,25 @@ const useCompositorClaim = (id: string): boolean => {
   return owns;
 };
 
-/** The scene's layers, once its stores are built: in the mount's frame, framed by the stage. */
+const sized = new THREE.Box3();
+
+/**
+ * The scene's layers, once its stores are built: in the mount's frame, framed by the stage.
+ *
+ * Ready only once a layer has put something with a size under the mount. The bricks load
+ * after the mount does, and the stage frames a mount once, when it says it is ready: said
+ * at once, the stage framed an empty group (its fallback, a box tens of centimetres wide)
+ * and a scene a fraction of a millimetre across stayed an invisible speck in it.
+ */
 const ReadyScene = () => {
   const frame = useMountObject();
-  useMountReady(true);
+  const [hasSize, setHasSize] = React.useState(false);
+  useFrame(() => {
+    if (hasSize || !frame) return;
+    sized.setFromObject(frame);
+    if (!sized.isEmpty()) setHasSize(true);
+  });
+  useMountReady(hasSize);
   return <Scene.Mount frame={frame} />;
 };
 

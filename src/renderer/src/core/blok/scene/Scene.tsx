@@ -109,7 +109,8 @@ const CameraRig = ({pose}: {pose?: ScenePose | null}) => {
       if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-0.15, 0, -0.15), new THREE.Vector3(0.15, 0.3, 0.15));
       bounds.getBoundingSphere(sphere);
       const fov = ((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180;
-      const distance = (Math.max(sphere.radius, 0.01) / Math.sin(fov / 2)) * 1.15;
+      // No floor at a centimetre: a microscope's tiles are a fraction of a millimetre across.
+      const distance = (Math.max(sphere.radius, 1e-9) / Math.sin(fov / 2)) * 1.15;
       const direction = new THREE.Vector3(...VIEW_DIRECTIONS[name]).normalize();
       controls.target.copy(sphere.center);
       camera.position.copy(sphere.center).addScaledVector(direction, distance);
@@ -136,6 +137,28 @@ const CameraRig = ({pose}: {pose?: ScenePose | null}) => {
     controls.update();
     return true;
   }, [pose, ready, three]);
+
+  // The clip planes follow the orbit: zoomed in a thousandfold from where a view was
+  // framed, a near plane left at the framing's distance would cut away what is looked at.
+  const controls = useThree(state => state.controls) as unknown as
+    | (THREE.EventDispatcher<{change: object}> & {target: THREE.Vector3})
+    | null;
+  React.useEffect(() => {
+    if (!controls) return;
+    const follow = () => {
+      const camera = three().camera as THREE.PerspectiveCamera;
+      const distance = camera.position.distanceTo(controls.target);
+      if (!(distance > 0)) return;
+      const near = Math.max(distance / 200, 1e-9);
+      // Only on a real change of scale: a pan or a turn leaves the planes be.
+      if (Math.abs(Math.log(near / camera.near)) < 0.2) return;
+      camera.near = near;
+      camera.far = distance * 200;
+      camera.updateProjectionMatrix();
+    };
+    controls.addEventListener('change', follow);
+    return () => controls.removeEventListener('change', follow);
+  }, [controls, three]);
 
   React.useEffect(() => {
     if (view.serial === 0 && restore()) return;
