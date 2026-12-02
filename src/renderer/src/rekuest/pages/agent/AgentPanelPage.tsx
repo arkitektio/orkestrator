@@ -12,6 +12,7 @@ import MaterializedBlokById from "../../components/MaterializedBlokById";
 import { PinMaterializedBlokAction } from "../../components/PinBlokActions";
 import { REKUEST_HELP } from "../../help";
 import { useTabGlyph } from "@/core/tabs/useTabGlyph";
+import { useRefetchOnRegistration } from "../../hooks/useRefetchOnRegistration";
 
 /** Where one of an agent's panels is shown: a page below the agent's. */
 export const agentPanelLink = (agent: string, panel: string) =>
@@ -37,9 +38,12 @@ const AgentPanelPage = asDetailQueryRoute(useAgentQuery, ({ data }) => {
   const { panel } = useParams<{ panel: string }>();
   const { openDialog } = useDialog();
   // The same query the panel below is read with: answered from the cache.
-  const materialized = useMaterializedBlokQuery({ variables: { id: panel ?? "" }, skip: !panel }).data
-    ?.materializedBlok;
+  const panelQuery = useMaterializedBlokQuery({ variables: { id: panel ?? "" }, skip: !panel });
+  const materialized = panelQuery.data?.materializedBlok;
   const blok = materialized?.blok;
+  // The panel keeps its id when the agent registers it again with new content (a dev reload):
+  // asked again then, and drawn afresh from the new template.
+  useRefetchOnRegistration(panel ? data.agent.id : undefined, panelQuery.refetch);
   const panelName = materialized?.name || blok?.name;
   // In debug mode, the panel's blok in a Debug tab, like any blok's page.
   const debug = useBlokDebugTab();
@@ -83,7 +87,7 @@ const AgentPanelPage = asDetailQueryRoute(useAgentQuery, ({ data }) => {
       <div className="h-full w-full p-3">
         <BlokDebugTab.Scope scope={debug.scope}>
           <MaterializedBlokById
-            key={panel}
+            key={`${panel}:${blok?.hash ?? ""}`}
             materializedBlokId={panel}
             surfaceId={`agent-panel-${panel}`}
             chrome="none"
