@@ -199,7 +199,9 @@ The source root holds only the entry files (`main.tsx`, `App.tsx`,
   (smart objects, menu sections, local actions, displays, `structure.ts`),
   `ports` (engine, widgets), `command` (palette), `tabs` (+ sharing), `dnd`
   (+ selection), `dialogs`, `ui` (shadcn + generic primitives), `forms`,
-  `layout` (page layouts, fallbacks, routes, `PageSections`), `data` (zarr,
+  `layout` (page layouts, fallbacks, routes, `PageSections`), `graphlayout`
+  (where React Flow nodes go: layered, force and radial layouts on d3-force,
+  warm-started from what is on screen; there is no ELK), `data` (zarr,
   parquet, sparse, arrays, s3, scene, color, `plot`: the one-axis plot engine
   under elektro's experiment timeline and mikro's chart), `datalayer`, `settings` (store,
   theme), `debug`, `dashboard`, `updates`, `agent`, `blok`, `voice`, `util`,

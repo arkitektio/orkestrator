@@ -31,15 +31,11 @@ import {
   Cog,
   FileText,
   Grid3x3,
-  Loader2,
   LucideIcon,
   Columns2,
-  Minus,
-  MoreHorizontal,
   Network,
   PanelLeftOpen,
   PenTool,
-  Plus,
   Shapes,
   Spline,
   Table2,
@@ -58,6 +54,7 @@ import {
   SCHEMATIC_HEIGHT,
   TASK_NODE_SIZE,
 } from "./layout";
+import { plural, UnfoldButton } from "../explore/UnfoldButton";
 import { SideControl } from "./lineageExplore";
 import {
   Direction,
@@ -122,8 +119,6 @@ export type LineageEdgeType = Edge<{ label?: string; unmappable: boolean }, "lin
 // nothing to grab — nothing here is connectable.
 const HIDDEN_HANDLE = "!h-0 !w-0 !min-h-0 !min-w-0 !border-0 !bg-transparent";
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 /** What a side button says, in its tooltip and to a screen reader. */
 const sideLabel = (side: "left" | "right", control: NonNullable<SideControl>) => {
   const what = side === "left" ? "what this was made from" : "what was made from this";
@@ -133,11 +128,7 @@ const sideLabel = (side: "left" | "right", control: NonNullable<SideControl>) =>
   return `Show only ${what}${control.count > 0 ? ` (${plural(control.count, "object", "objects")} hidden)` : ""}`;
 };
 
-/**
- * One side of a tile: "+" unfolds that way only (what is folded away, and
- * what is not loaded yet), "−" folds it back, and "…" says the server left
- * some out because there were too many.
- */
+/** One side of a tile: "+" / "−" / "…" for its parents (left) or its children (right), level with the header. */
 const SideButton = ({
   side,
   control,
@@ -148,43 +139,16 @@ const SideButton = ({
   control: NonNullable<SideControl>;
   busy: boolean;
   onClick: () => void;
-}) => {
-  const label = sideLabel(side, control);
-  const inert = control.action === "capped";
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          style={{ top: HEADER_CENTRE }}
-          aria-label={label}
-          aria-disabled={inert}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!busy && !inert) onClick();
-          }}
-          className={cn(
-            // `nodrag nopan`: a click here is a click, not the start of a pan.
-            "nodrag nopan pointer-events-auto absolute z-20 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm",
-            inert ? "cursor-default border-dashed" : "hover:bg-accent hover:text-accent-foreground",
-            side === "left" ? "-left-2.5" : "-right-2.5",
-          )}
-        >
-          {busy ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : control.action === "unfold" ? (
-            <Plus className="h-3 w-3" />
-          ) : control.action === "fold" ? (
-            <Minus className="h-3 w-3" />
-          ) : (
-            <MoreHorizontal className="h-3 w-3" />
-          )}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="border bg-popover text-popover-foreground">{label}</TooltipContent>
-    </Tooltip>
-  );
-};
+}) => (
+  <UnfoldButton
+    control={control}
+    busy={busy}
+    label={sideLabel(side, control)}
+    onClick={onClick}
+    style={{ top: HEADER_CENTRE }}
+    className={cn("-translate-y-1/2", side === "left" ? "-left-2.5" : "-right-2.5")}
+  />
+);
 
 /**
  * Open the object's own page from its tile, in a new tab or beside this
@@ -245,7 +209,7 @@ export const schematicAxesOf = (node: LineageNodeData): SchematicAxis[] | undefi
 /** The band between header and lenses: the schematic, for an array dataset whose shape is known. */
 export const bandOf = (node: LineageNodeData) => (schematicAxesOf(node) ? SCHEMATIC_HEIGHT : 0);
 
-/** How tall a data node draws, for React Flow and ELK alike. */
+/** How tall a data node draws, for React Flow and the layout alike. */
 export const heightOf = (node: LineageNodeData) =>
   dataNodeHeight(node.lenses.length, node.lensCount > node.lenses.length, bandOf(node));
 
@@ -387,7 +351,7 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
                 type="source"
                 position={Position.Right}
                 // Centred on its row (React Flow's default `top: 50%`, of the row):
-                // the same y `lensRowCentre` gives ELK for this port.
+                // the same y `lensRowCentre` gives the layout for this port.
                 className="!right-0 !h-1.5 !w-1.5 !min-h-0 !min-w-0 !border-0 !bg-muted-foreground/60"
                 isConnectable={false}
               />

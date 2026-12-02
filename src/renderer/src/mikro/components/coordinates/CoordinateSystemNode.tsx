@@ -1,7 +1,10 @@
 import { MikroCoordinateSystem } from "@/core/linkers";
 import { NodeProps } from "@xyflow/react";
 import { Boxes, Globe } from "lucide-react";
+import { SideControl } from "../explore/explore";
+import { plural, UnfoldButton } from "../explore/UnfoldButton";
 import CircleNode from "./CircleNode";
+import { NODE_DIAMETER } from "./nodeSize";
 import { RESIDENT_ICON, RESIDENT_KIND_LABEL } from "./ResidentLink";
 import { isReferenceFrame, occupancyLabel, residentName } from "./residents";
 import { CoordinateSystemNode as TNode } from "./types";
@@ -122,8 +125,17 @@ const InlineResidents = ({
   );
 };
 
+/** What the orb's "+" / "−" says, in its tooltip and to a screen reader. */
+const unfoldLabel = (control: NonNullable<SideControl>) => {
+  if (control.action === "fold") return `Hide the spaces unfolded from here (${plural(control.count, "space", "spaces")})`;
+  if (control.action === "capped") return "Not every linked space is shown";
+  return control.count > 0
+    ? `Show the spaces linked to this one (${plural(control.count, "space", "spaces")} folded away)`
+    : "Show the spaces linked to this one";
+};
+
 export const CoordinateSystemNode = ({ data }: NodeProps<TNode>) => {
-  const { system, isRoot, group, inlineResidents } = data;
+  const { system, isRoot, group, inlineResidents, explore } = data;
   const residents = (group ?? [system]).flatMap((member) => member.residents);
   const occupancy: Occupancy = isReferenceFrame(system) ? "frame" : "inhabited";
 
@@ -147,6 +159,7 @@ export const CoordinateSystemNode = ({ data }: NodeProps<TNode>) => {
     : "";
 
   return (
+    <>
     <CircleNode
       icon={OCCUPANCY_ICON[occupancy]}
       title={`${system.name}\n${occupancyLabel(system)}\n${axes}\n\n${OCCUPANCY_TITLE[occupancy]}${members}${living}`}
@@ -161,9 +174,13 @@ export const CoordinateSystemNode = ({ data }: NodeProps<TNode>) => {
         .slice(0, 5)
         .join("")}${group ? ` · ×${group.length}` : ""}`}
     >
-      <MikroCoordinateSystem.DetailLink object={system}>
-        {system.name}
-      </MikroCoordinateSystem.DetailLink>
+      {/* The name goes to the space's page; a click anywhere else on the orb
+          unfolds it, so the link keeps its click to itself. */}
+      <span onClick={(event) => event.stopPropagation()}>
+        <MikroCoordinateSystem.DetailLink object={system}>
+          {system.name}
+        </MikroCoordinateSystem.DetailLink>
+      </span>
       {group && (
         <span className="font-normal text-muted-foreground">
           {" "}
@@ -171,6 +188,20 @@ export const CoordinateSystemNode = ({ data }: NodeProps<TNode>) => {
         </span>
       )}
     </CircleNode>
+    {/* On the orb's lower rim: a circle has no left or right to put a
+        "parents" and a "children" button on, so one button does both. */}
+    {explore?.control && (
+      <UnfoldButton
+        control={explore.control}
+        busy={explore.busy}
+        label={unfoldLabel(explore.control)}
+        onClick={() => explore.onToggle(explore.keys)}
+        showCount={explore.showCount}
+        style={{ top: NODE_DIAMETER - 10 }}
+        className="left-1/2 -translate-x-1/2"
+      />
+    )}
+    </>
   );
 };
 

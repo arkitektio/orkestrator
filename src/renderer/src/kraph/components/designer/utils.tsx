@@ -1,4 +1,5 @@
-import { Position } from "@xyflow/react";
+import { forceLayout, layeredLayout, radialLayout, sizeOf } from "@/core/graphlayout";
+import { Node, Position } from "@xyflow/react";
 
 import {
   CategoryNodePositionInput,
@@ -180,71 +181,54 @@ export const nodeToNodePositionInput = (
   };
 };
 
-export const layeredLayout = {
-  "elk.algorithm": "layered",
-  "elk.layered.nodePlacement.strategy": "SIMPLE",
-  "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-  "elk.layered.crossingMinimization.minimize": "LAYER_SWEEP",
-  "elk.layered.spacing.nodeNode": "100",
-  "elk.spacing.nodeNode": "100",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "100",
-  "elk.direction": "RIGHT",
-};
+/**
+ * The layouts the designers offer (`core/graphlayout`): springs and
+ * repulsion, layers left to right, a top-down tree, and rings around the first
+ * node. Each places every node from scratch.
+ */
+export type DesignerLayout = "force" | "layered" | "tree" | "circle";
+export const DESIGNER_LAYOUTS: { kind: DesignerLayout; label: string }[] = [
+  { kind: "force", label: "Force" },
+  { kind: "layered", label: "Layered" },
+  { kind: "tree", label: "Tree" },
+  { kind: "circle", label: "Circle" },
+];
 
-export const forceLayout = {
-  "elk.algorithm": "force",
-  "elk.force.ungroupedNodeRepulsion": "1000",
-  "elk.force.groupRepulsion": "1000",
-  "elk.force.nodeNodeRepulsion": "1000",
-  "elk.layered.spacing.nodeNode": "100",
-  "elk.spacing.nodeNode": "100",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "100",
-  "elk.direction": "RIGHT",
-};
-
-export const discoLayout = {
-  "elk.algorithm": "disco",
-  "elk.drawing.strategy": "POLYLINE",
-  "elk.spacing.nodeNode": "100",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "100",
-  "elk.layered.spacing.nodeNode": "100",
-  "elk.direction": "RIGHT",
-  "elk.layered.nodePlacement.strategy": "SIMPLE",
-  "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-};
-
-export const treeLayout = {
-  "elk.algorithm": "mrtree",
-  "elk.layered.nodePlacement.strategy": "SIMPLE",
-  "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-  "elk.layered.crossingMinimization.minimize": "LAYER_SWEEP",
-  "elk.layered.spacing.nodeNode": "100",
-  "elk.spacing.nodeNode": "100",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "100",
-  "elk.direction": "RIGHT",
-  "elk.layered.nodePlacement.bk.fixedAlignment": "LEFT",
-};
-
-export const stressLayout = {
-  "elk.algorithm": "stress",
-  "org.eclipse.elk.stress.desiredEdgeLength": "200",
-  "org.eclipse.elk.stress.dimension": "XY",
-  "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-  "elk.layered.crossingMinimization.minimize": "LAYER_SWEEP",
-  "elk.layered.spacing.nodeNode": "200",
-  "elk.spacing.nodeNode": "200",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "200",
-  "elk.direction": "RIGHT",
-  "elk.layered.nodePlacement.bk.fixedAlignment": "LEFT",
-};
-
-export const radialLayout = {
-  "elk.algorithm": "radial",
-  "elk.radial.radius": "200",
-  "elk.radial.compactionStrategy": "NONE",
-  "elk.radial.wedgeToLength": "32",
-  "elk.spacing.nodeNode": "50",
-  "elk.direction": "RIGHT",
+export const layoutDesigner = <N extends Node>(
+  kind: DesignerLayout,
+  nodes: N[],
+  edges: { source: string; target: string }[],
+): N[] => {
+  const sized = nodes.map((node) => ({ id: node.id, ...sizeOf(node) }));
+  let placed: Map<string, { x: number; y: number }>;
+  switch (kind) {
+    case "layered":
+      placed = layeredLayout({ nodes: sized, edges, direction: "RIGHT", layerGap: 100, nodeGap: 100 });
+      break;
+    case "tree":
+      placed = layeredLayout({ nodes: sized, edges, direction: "DOWN", layerGap: 100, nodeGap: 60 });
+      break;
+    case "circle":
+      placed = radialLayout({ nodes: sized, edges, root: nodes[0]?.id ?? "", ringGap: 200, nodeGap: 50 });
+      break;
+    case "force": {
+      const centres = forceLayout({
+        nodes: sized.map((node) => ({ id: node.id, radius: Math.hypot(node.width, node.height) / 2 })),
+        edges: edges.map((edge) => ({ source: edge.source, target: edge.target, length: 250, strength: 0.4 })),
+        charge: 1500,
+        range: 800,
+        gap: 40,
+      });
+      placed = new Map(
+        sized.map((node) => {
+          const at = centres.get(node.id)!;
+          return [node.id, { x: at.x - node.width / 2, y: at.y - node.height / 2 }];
+        }),
+      );
+      break;
+    }
+  }
+  return nodes.map((node) => ({ ...node, position: placed.get(node.id) ?? node.position }));
 };
 
 export const hashGraph = (graph: GraphFragment) => {

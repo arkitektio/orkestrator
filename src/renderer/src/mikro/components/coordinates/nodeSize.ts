@@ -2,11 +2,10 @@
  * Every node in the coordinate graph occupies the same square footprint, and
  * draws a circle inside it.
  *
- * The FOOTPRINT is uniform because one of the two layouts (see layout.ts) is a
- * tension simulation that does not consider node sizes AT ALL — stress will put
- * two boxes on top of each other, measurably. One footprint means one radius,
- * so one `desiredEdgeLength` comfortably larger than it keeps every node clear
- * of every other. It also means the centre of anything is its position plus
+ * The FOOTPRINT is uniform because the layout (forceLayout.ts) is a force
+ * simulation over points: one footprint means one radius, so one minimum gap
+ * between centres keeps every node clear of every other, and one spring length
+ * comfortably larger than it spaces them. It also means the centre of anything is its position plus
  * half a footprint, which is what the edge-handle geometry in
  * CoordinateGraphFlow relies on.
  *
@@ -18,9 +17,8 @@
  * are untouched by it.
  *
  * Circles because a circle attaches equally well on any side. A box has a left
- * edge and a right edge and implies a flow across them, and under stress there
- * is no flow to imply; under the tree fallback there is already more direction
- * than the schema has, and round nodes keep that from being overstated.
+ * edge and a right edge and implies a flow across them, and under a force
+ * layout there is no flow to imply.
  */
 export const NODE_DIAMETER = 112;
 
@@ -38,8 +36,8 @@ export const NODE_SIZE = {
 } as const;
 
 /**
- * The rest length of every spring in the stress layout. Comfortably more than a
- * footprint, so nodes settle clear of each other rather than being pushed apart
- * afterwards. Unused by the tree fallback, which honours sizes itself.
+ * The rest length of a transformation's spring in the force layout. Comfortably
+ * more than a footprint, so nodes settle clear of each other rather than being
+ * pushed apart afterwards.
  */
 export const DESIRED_EDGE_LENGTH = 200;

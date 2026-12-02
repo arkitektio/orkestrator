@@ -4,6 +4,7 @@ import {
   TransformationFragment,
 } from "@/mikro/api/graphql";
 import { Edge, Node } from "@xyflow/react";
+import type { SideControl } from "../explore/explore";
 
 /**
  * Composites expand only to a fixed depth, so their children come back as
@@ -28,6 +29,18 @@ export type CoordinateSystemNodeData = {
    * rather than as nodes of their own.
    */
   inlineResidents?: boolean;
+  /**
+   * Unfolding it (`explore/`): the spaces it stands for, what clicking it
+   * would do, whether they are loading, and the click itself.
+   */
+  explore?: {
+    keys: string[];
+    control: SideControl;
+    /** Whether the button says how many it would show or hide. */
+    showCount: boolean;
+    busy: boolean;
+    onToggle: (keys: string[]) => void;
+  };
 };
 
 export type CoordinateSystemNode = Node<

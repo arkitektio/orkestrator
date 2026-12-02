@@ -32,7 +32,6 @@ import {
   useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import ELK from "elkjs/lib/elk.bundled.js";
 import { ExternalLink, Filter, Plus, X } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { CypherQueryDisplay } from "./components/CypherQueryDisplay";
@@ -56,15 +55,12 @@ import { MyEdge, MyNode } from "./types";
 import {
   BUILDER_EDGE_TYPES,
   BUILDER_NODE_TYPES,
-  discoLayout,
-  forceLayout,
   hashGraph,
-  layeredLayout,
   ontologyToEdges,
   ontologyToNodes,
-  radialLayout,
-  stressLayout,
-  treeLayout,
+  DESIGNER_LAYOUTS,
+  DesignerLayout,
+  layoutDesigner,
 } from "./utils";
 
 // Node property configurations
@@ -510,128 +506,8 @@ export const QueryBuilderGraph = ({
     }
   }, [reactFlowInstance, hashGraph(graph)]);
 
-  const layout = (layout: { [key: string]: string }) => {
-    const elk = new ELK();
-    const the_nodes = nodes;
-
-    const graph = {
-      id: "root",
-      layoutOptions: layout,
-      children: the_nodes.map((node) => ({
-        id: node.id,
-        x: node.position.x,
-        y: node.position.y,
-        width: node.width,
-        height: node.height,
-      })),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        sources: [edge.source],
-        targets: [edge.target],
-      })),
-    };
-
-    elk.layout(graph).then(({ children }) => {
-      // By mutating the children in-place we saves ourselves from creating a
-      // needless copy of the nodes array.
-      if (!children) {
-        return;
-      }
-
-      const newNodes = children
-        .map((node) => {
-          const child = the_nodes.find((n) => n.id === node.id);
-          if (!child) return undefined;
-          return { ...child, position: { x: node.x, y: node.y } };
-        })
-        .filter((n): n is MyNode => n !== undefined);
-
-      setNodes(newNodes);
-    });
-  };
-
-  const nodelayout = (layout: { [key: string]: string }, root: string) => {
-    const elk = new ELK();
-    const the_nodes = nodes;
-
-    // Filter out self-referencing edges and duplicate edges to prevent cycles
-    const filteredEdges = edges.filter((edge, index, arr) => {
-      // Remove self-referencing edges
-      if (edge.source === edge.target) {
-        return false;
-      }
-
-      // Remove duplicate edges (same source and target)
-      const firstIndex = arr.findIndex(
-        (e) => e.source === edge.source && e.target === edge.target,
-      );
-      return index === firstIndex;
-    });
-
-    const graph = {
-      id: "root",
-      layoutOptions: {
-        ...layout,
-        "elk.radial.rootNode": root, // Specify the root node for radial layout
-      },
-      children: the_nodes.map((node) => ({
-        id: node.id,
-        x: node.position.x,
-        y: node.position.y,
-        width: node.width,
-        height: node.height,
-      })),
-      edges: filteredEdges.map((edge) => ({
-        id: edge.id,
-        sources: [edge.source],
-        targets: [edge.target],
-      })),
-    };
-
-    elk
-      .layout(graph)
-      .then(({ children }) => {
-        // By mutating the children in-place we saves ourselves from creating a
-        // needless copy of the nodes array.
-        if (!children) {
-          return;
-        }
-
-        const newNodes = children
-          .map((node) => {
-            const child = the_nodes.find((n) => n.id === node.id);
-            if (!child) return undefined;
-            return { ...child, position: { x: node.x, y: node.y } };
-          })
-          .filter((n): n is MyNode => n !== undefined);
-
-        setNodes(newNodes);
-      })
-      .catch((error) => {
-        console.error("ELK Layout failed:", error);
-        console.error(
-          "This might be due to circular dependencies or self-referencing nodes",
-        );
-        // Fallback: Just arrange nodes in a simple circle manually
-        const centerX = 400;
-        const centerY = 300;
-        const radius = 200;
-        const angleStep = (2 * Math.PI) / the_nodes.length;
-
-        const fallbackNodes = the_nodes.map((node, index) => {
-          const angle = index * angleStep;
-          return {
-            ...node,
-            position: {
-              x: centerX + radius * Math.cos(angle),
-              y: centerY + radius * Math.sin(angle),
-            },
-          };
-        });
-
-        setNodes(fallbackNodes);
-      });
-  };
+  /** Lay every node out again, one of the designer layouts (`layoutDesigner`). */
+  const relayout = (kind: DesignerLayout) => setNodes(layoutDesigner(kind, nodes, edges));
 
   const onNodeClick = (_event: React.MouseEvent, node: MyNode) => {
     // Only allow clicking nodes that are in the possibleNodes list
@@ -1150,33 +1026,11 @@ export const QueryBuilderGraph = ({
 
           {/* Layout buttons overlay */}
           <div className="absolute top-0 left-0 p-3 gap-2 flex flex-row flex-wrap">
-            <Button onClick={() => layout(stressLayout)} variant={"outline"} size="sm">
-              Stress
-            </Button>
-            <Button onClick={() => layout(forceLayout)} variant={"outline"} size="sm">
-              Force
-            </Button>
-            <Button onClick={() => layout(discoLayout)} variant={"outline"} size="sm">
-              Disco
-            </Button>
-            <Button onClick={() => layout(treeLayout)} variant={"outline"} size="sm">
-              Tree
-            </Button>
-            <Button onClick={() => layout(layeredLayout)} variant={"outline"} size="sm">
-              Layered
-            </Button>
-            <Button
-              onClick={() => {
-                const rootNode = nodes.at(0)?.id;
-                if (rootNode) {
-                  nodelayout(radialLayout, rootNode);
-                }
-              }}
-              variant={"outline"}
-              size="sm"
-            >
-              Circle
-            </Button>
+            {DESIGNER_LAYOUTS.map(({ kind, label }) => (
+              <Button key={kind} onClick={() => relayout(kind)} variant={"outline"} size="sm">
+                {label}
+              </Button>
+            ))}
           </div>
 
           {/* Left sidebar overlay - Query Builder Controls */}

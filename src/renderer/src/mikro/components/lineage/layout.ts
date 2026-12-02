@@ -1,10 +1,8 @@
-import ELKWorker from "elkjs/lib/elk-api.js";
-import ELK from "elkjs/lib/elk.bundled.js";
-import elkWorkerUrl from "elkjs/lib/elk-worker.min.js?url";
+import { layeredLayout } from "@/core/graphlayout";
 
 /**
  * Fixed sizes, so React Flow draws every node and edge without measuring
- * anything and ELK gets the same boxes the nodes paint.
+ * anything and the layout gets the same boxes the nodes paint.
  */
 export const DATA_NODE_SIZE = { width: 232, height: 52 } as const;
 export const TASK_NODE_SIZE = { width: 208, height: 36 } as const;
@@ -34,52 +32,9 @@ export const lensRowCentre = (index: number, band = 0) =>
   DATA_NODE_SIZE.height + band + index * LENS_ROW_HEIGHT + LENS_ROW_HEIGHT / 2;
 
 /**
- * ELK `layered`, left to right: provenance reads as a direction — the file on
- * the left, what came of it to the right — and layered is the one ELK
- * algorithm that keeps a DAG's direction and routes around crossings.
- *
- * Layered is near-linear, unlike the coordinate graph's stress layout (3s at
- * 150 nodes; see `coordinates/layout.ts`) — but the test beside this still
- * measures ~70ms at the walk's 300-node limit, a visible hitch on every step
- * of an expansion. So it runs in ELK's own worker, loaded the way duckdb loads
- * its worker (`?url`, which survives the packaged app's file://).
- */
-export const LAYOUT_OPTIONS = {
-  "elk.algorithm": "layered",
-  "elk.direction": "RIGHT",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "56",
-  "elk.spacing.nodeNode": "20",
-  "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-  "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-  // Disconnected pieces (a file reached through a node the walk later
-  // dropped) pack beside the rest instead of stacking far below it.
-  "elk.separateConnectedComponents": "true",
-} as const;
-
-// One engine each, module-scoped, as the coordinate graph does: each serialises
-// its own work. The inline one is what the tests use (no Worker there) and what
-// takes over if the worker never answers.
-// Both built on first layout, not at import: `elk-api` starts its Worker (the
-// 1.6 MB layout script) in its constructor, and every window imports this file.
-let inlineEngine: InstanceType<typeof ELK> | undefined;
-const inline = () => (inlineEngine ??= new ELK());
-let workerEngine: InstanceType<typeof ELKWorker> | null | undefined;
-const worker = () =>
-  workerEngine !== undefined
-    ? workerEngine
-    : (workerEngine = typeof Worker === "undefined" ? null : new ELKWorker({ workerUrl: elkWorkerUrl }));
-
-// `elk-api` does not reject when its worker script fails to load (a packaged
-// build that lost the asset): the layout just never settles. So the worker gets
-// a deadline far above any real layout (~70ms at the walk's limit), and once it
-// misses one the inline engine does every layout after it.
-const WORKER_DEADLINE_MS = 5000;
-let workerFailed = false;
-
-/**
  * A data node says how tall it is and where its out-ports are (handle id and
- * y, from `lensRowCentre` / `HEADER_CENTRE`), so ELK orders the edges by the
- * row they leave from instead of crossing them inside the tile.
+ * y, from `lensRowCentre` / `HEADER_CENTRE`), so an edge leaving a lens row
+ * pulls its target level with that row rather than with the tile's header.
  */
 export type LayoutNode = {
   id: string;
@@ -89,74 +44,52 @@ export type LayoutNode = {
 };
 export type LayoutEdge = { id: string; source: string; sourceHandle?: string; target: string };
 
-const IN_PORT = "in";
-const portId = (node: string, handle: string) => `${node}::${handle}`;
+type XY = { x: number; y: number };
 
-const graphOf = (nodes: LayoutNode[], edges: LayoutEdge[]) => {
-  const dataNodes = new Set(nodes.filter((node) => node.type === "data").map((node) => node.id));
-  const portsOf = new Map(nodes.map((node) => [node.id, new Set((node.ports ?? []).map((port) => port.handle))]));
-  return {
-    id: "root",
-    layoutOptions: LAYOUT_OPTIONS,
-    children: nodes.map((node) =>
+/**
+ * Left to right, in layers (`core/graphlayout`): provenance reads as a
+ * direction, the file on the left and what came of it to the right. An edge
+ * leaving a lens row pulls its target level with that row; edges come into a
+ * tile at its header and into a task at its middle.
+ *
+ * Warm-started from `previous` (where every node is on screen, top-left), so
+ * unfolding moves what is new and nudges the rest; folding moves nothing. A few
+ * ms for a typical graph, on the main thread.
+ */
+export const layoutLineageSync = (
+  nodes: LayoutNode[],
+  edges: LayoutEdge[],
+  previous: Map<string, XY> = new Map(),
+): Map<string, XY> =>
+  layeredLayout({
+    nodes: nodes.map((node) =>
       node.type === "task"
         ? { id: node.id, ...TASK_NODE_SIZE }
         : {
             id: node.id,
             width: DATA_NODE_SIZE.width,
             height: node.height ?? DATA_NODE_SIZE.height,
-            layoutOptions: { "elk.portConstraints": "FIXED_POS" },
-            ports: [
-              { id: portId(node.id, IN_PORT), x: 0, y: HEADER_CENTRE, width: 0, height: 0, layoutOptions: { "elk.port.side": "WEST" } },
-              ...(node.ports ?? []).map((port) => ({
-                id: portId(node.id, port.handle),
-                x: DATA_NODE_SIZE.width,
-                y: port.y,
-                width: 0,
-                height: 0,
-                layoutOptions: { "elk.port.side": "EAST" },
-              })),
-            ],
+            inlet: HEADER_CENTRE,
+            ports: Object.fromEntries((node.ports ?? []).map((port) => [port.handle, port.y])),
           },
     ),
-    edges: edges.map((edge) => ({
-      id: edge.id,
-      sources: [edge.sourceHandle && portsOf.get(edge.source)?.has(edge.sourceHandle) ? portId(edge.source, edge.sourceHandle) : edge.source],
-      targets: [dataNodes.has(edge.target) ? portId(edge.target, IN_PORT) : edge.target],
-    })),
-  };
-};
+    edges,
+    direction: "RIGHT",
+    layerGap: 64,
+    nodeGap: 20,
+    previous,
+  });
 
-const inWorker = async (nodes: LayoutNode[], edges: LayoutEdge[]) => {
-  const engine = workerFailed ? null : worker();
-  if (!engine) return undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      engine.layout(graphOf(nodes, edges)),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`no answer in ${WORKER_DEADLINE_MS}ms`)), WORKER_DEADLINE_MS);
-      }),
-    ]);
-  } catch (error) {
-    console.warn("[Lineage] ELK worker failed; laying out on the main thread from now on", error);
-    workerFailed = true;
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
+/** The same, as a promise, for callers written against the old asynchronous layout. */
 export const layoutLineage = async (
   nodes: LayoutNode[],
   edges: LayoutEdge[],
-): Promise<Map<string, { x: number; y: number }>> => {
-  const result = (await inWorker(nodes, edges)) ?? (await inline().layout(graphOf(nodes, edges)));
-  return new Map((result.children ?? []).map((child) => [child.id, { x: child.x ?? 0, y: child.y ?? 0 }]));
-};
+  previous?: Map<string, XY>,
+): Promise<Map<string, XY>> => layoutLineageSync(nodes, edges, previous);
+
 
 /**
- * Where nodes go when ELK fails outright: data in columns by depth, tasks in a
+ * Where nodes go when the layout fails outright: data in columns by depth, tasks in a
  * column of their own. Overlapping edges, but every node visible and clickable,
  * which beats a canvas stuck on "Laying out…".
  */

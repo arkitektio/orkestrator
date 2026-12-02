@@ -105,7 +105,10 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="One coordinate system, drawn as a graph: the spaces that map into it and the spaces it maps into. Each connection is a registration or a calibration."
       steps={[
-        <>Pan and zoom the graph to follow how this space connects to others.</>,
+        <>Pan and zoom the graph to follow how this space connects to others. It opens on this space and the spaces directly linked to it.</>,
+        <>Click a space to unfold it: every space one connection away grows out of it and the others move aside. Click it again to fold them back in. The <b>+</b> / <b>−</b> under a space does the same. Click a space’s name to open its page instead.</>,
+        <><b>Simplify</b> is on at first: residents are counted inside their space, pyramid levels are hidden and look-alike spaces are drawn as one. Turn it off to see every space and resident as its own node; the <b>+</b> / <b>−</b> then also says how many spaces it would show or hide.</>,
+        <>Press <b>Fold all back to …</b> under the graph to return to the neighbourhood the page opened on.</>,
         <>On a space that holds no data of its own, press <b>Register…</b> to place a dataset, a table or another space into it.</>,
         <>On a dataset’s own space, press <b>Calibrate…</b> to give its pixels physical units.</>,
         <>Open the <b>Registrations</b> tab of the sidebar to see every connection as a table, one direction each.</>,

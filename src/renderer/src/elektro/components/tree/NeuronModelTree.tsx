@@ -8,7 +8,7 @@ import {
   useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import ELK from "elkjs/lib/elk.bundled.js";
+import { layeredLayout } from "@/core/graphlayout";
 import { Maximize, Minus, Plus } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { MorphologyModelFragment } from "../../api/graphql";
@@ -29,19 +29,9 @@ import {
 
 const nodeTypes = { section: SectionNode };
 
-// Built on first layout, not at import: every window imports this file.
-let elkEngine: InstanceType<typeof ELK> | undefined;
-const elkInstance = () => (elkEngine ??= new ELK());
-
-// Top-down layered layout: parents above, children below — the natural shape
-// for a NEURON morphology tree (and forests, when a model has multiple roots).
-const treeLayout = {
-  "elk.algorithm": "layered",
-  "elk.direction": "DOWN",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "80",
-  "elk.spacing.nodeNode": "40",
-  "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-};
+// Top-down layers: parents above, children below — the natural shape for a
+// NEURON morphology tree (and forests, when a model has multiple roots).
+const TREE_LAYOUT = { direction: "DOWN", layerGap: 80, nodeGap: 40 } as const;
 
 export type Props = {
   model: MorphologyModelFragment;
@@ -89,40 +79,13 @@ export const NeuronModelTree: React.FC<Props> = ({ model, embedded = false }) =>
       return;
     }
 
-    const graph = {
-      id: "root",
-      layoutOptions: treeLayout,
-      children: the_nodes.map((node) => ({
-        id: node.id,
-        width: node.width,
-        height: node.height,
-      })),
-      edges: the_edges.map((edge) => ({
-        id: edge.id,
-        sources: [edge.source],
-        targets: [edge.target],
-      })),
-    };
-
-    let cancelled = false;
-    elkInstance().layout(graph).then(({ children }) => {
-      if (cancelled || !children) return;
-
-      const positioned = the_nodes
-        .map((node) => {
-          const laid = children.find((c) => c.id === node.id);
-          if (!laid) return null;
-          return { ...node, position: { x: laid.x || 0, y: laid.y || 0 } };
-        })
-        .filter((n): n is SectionNodeType => n !== null);
-
-      setNodes(positioned);
-      setEdges(the_edges);
+    const placed = layeredLayout({
+      nodes: the_nodes.map((node) => ({ id: node.id, width: node.width ?? 160, height: node.height ?? 60 })),
+      edges: the_edges,
+      ...TREE_LAYOUT,
     });
-
-    return () => {
-      cancelled = true;
-    };
+    setNodes(the_nodes.map((node) => ({ ...node, position: placed.get(node.id) ?? { x: 0, y: 0 } })));
+    setEdges(the_edges);
   }, [model, setNodes, setEdges]);
 
   useEffect(() => {

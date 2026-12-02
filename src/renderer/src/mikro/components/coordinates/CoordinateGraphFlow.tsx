@@ -1,5 +1,11 @@
 import { Switch } from "@/core/ui/switch";
-import { GetCoordinateGraphQuery, PlacementValidity } from "@/mikro/api/graphql";
+import { useMikro } from "@/mikro/api/funcs";
+import {
+  GetCoordinateGraphDocument,
+  GetCoordinateGraphQuery,
+  GetCoordinateGraphQueryVariables,
+  PlacementValidity,
+} from "@/mikro/api/graphql";
 import {
   Background,
   Controls,
@@ -8,20 +14,28 @@ import {
   PanelPosition,
   ReactFlow,
   ReactFlowInstance,
-  useEdgesState,
-  useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import ELK from "elkjs/lib/elk.bundled.js";
 import React from "react";
+import { combineControls } from "../explore/explore";
+import { FoldAllButton } from "../explore/FoldAllButton";
+import { useExploration } from "../explore/useExploration";
+import { useTween } from "../explore/useTween";
+import {
+  coordinateWalkState,
+  CoordinateState,
+  initialCoordinates,
+  mergeCoordinates,
+  toCoordinateGraph,
+} from "./coordinateExplore";
 import CoordinateSystemNode, {
   OCCUPANCY_LABEL,
   OCCUPANCY_SWATCH,
   Occupancy,
 } from "./CoordinateSystemNode";
 import { facingHandles, sourceHandleId, targetHandleId } from "./handles";
-import { layoutOptionsFor } from "./layout";
-import { NODE_DIAMETER, NODE_SIZE } from "./nodeSize";
+import { forceLayout, RESIDENCY_SPRING, TRANSFORMATION_SPRING } from "./forceLayout";
+import { NODE_DIAMETER } from "./nodeSize";
 import ResidentNode, { RESIDENT_SWATCH } from "./ResidentNode";
 import { partitionSystems, transformationKey } from "./simplify";
 import { describeTransformation, GraphEdge, GraphNode } from "./types";
@@ -32,14 +46,6 @@ const nodeTypes = {
   coordinateSystem: CoordinateSystemNode,
   resident: ResidentNode,
 };
-
-// One engine, module-scoped — the same thing the kraph path graph has always
-// done. `new ELK()` per effect meant every mounted graph on a page (a dataset
-// page shows several) built its own, and they all contended for the one thread
-// they share. Constructed once, reused, and it serialises its own work.
-// Built on first layout, not at import: every window imports this file.
-let elkEngine: InstanceType<typeof ELK> | undefined;
-const elkInstance = () => (elkEngine ??= new ELK());
 
 // `currentColor`, not `hsl(var(--muted-foreground))`: this app's design tokens
 // are Tailwind v4 oklch() values, so wrapping one in hsl() yields an invalid
@@ -87,6 +93,9 @@ const residencyStyle = {
   opacity: 0.5,
 };
 
+/** Every residency edge's id starts so: what tells it from a transformation in the layout. */
+const RESIDENCY_PREFIX = "lives-in-";
+
 const residentNodeId = (systemId: string, resident: { __typename: string; id: string }) =>
   `r-${systemId}-${resident.__typename}-${resident.id}`;
 
@@ -102,11 +111,10 @@ const isPyramidOnly =
 /**
  * Coordinate systems and their residents are the nodes; the transformations
  * between systems are the edges, labelled with what the map actually does and
- * drawn in their true stored direction (input → output). An edge whose input or
- * output falls outside the returned component is dropped rather than drawn
- * dangling — which is a live case now that CoordinateGraphView bounds the walk
- * (DEFAULT_MAX_DEPTH). While the walk was unbounded it returned whole connected
- * components, so nothing could fall outside one and `dropped` was always 0.
+ * drawn in their true stored direction (input → output). It draws what the
+ * exploration unfolded (`coordinateExplore.ts`), which only ever holds edges
+ * between two drawn spaces; one with an endpoint missing anyway is dropped
+ * rather than drawn dangling, and counted.
  *
  * `simplify` hides pyramids, folds interchangeable systems into one node
  * (simplify.ts) that lists its residents inside the orb, and folds the equal
@@ -192,7 +200,7 @@ const buildGraph = (
         data: { resident, systemId: system.id },
       });
       edges.push({
-        id: `lives-in-${id}`,
+        id: `${RESIDENCY_PREFIX}${id}`,
         source: system.id,
         target: id,
         // Straight: residency is a tie, not a route.
@@ -300,11 +308,13 @@ const Legend = ({
   systems,
   residents,
   transformations,
+  folded,
   dropped,
 }: {
   systems: number;
   residents: number;
   transformations: number;
+  folded: number;
   dropped: number;
 }) => (
   <div className="flex max-w-[440px] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-background/80 px-2 py-1 text-[10px] text-foreground backdrop-blur">
@@ -335,21 +345,48 @@ const Legend = ({
     <span className="w-full border-t pt-1 font-mono text-muted-foreground">
       {systems} systems · {residents} residents · {transformations}{" "}
       transformations
+      {folded > 0 && <> · {folded} folded away</>}
       {dropped > 0 && (
         <span className="text-warning">
           {" "}
-          · {dropped} not drawn (endpoint outside the walk)
+          · {dropped} not drawn (no input or output)
         </span>
       )}
+    </span>
+    <span className="w-full text-muted-foreground">
+      Click a space to unfold what it is linked to; click it again to fold.
     </span>
   </div>
 );
 
+type Positioned = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** Where new nodes grow out of: the space that was unfolded. */
+  origin: { x: number; y: number } | null;
+};
+
+/**
+ * The coordinate graph around one space, explored like the lineage graph is
+ * (`explore/`): it opens on the neighbourhood the page walked, and clicking a
+ * space unfolds it, asking the server for every space one transformation away
+ * and merging them in; clicking it again folds back what it brought in. The
+ * new spaces grow out of the clicked one and push the others aside; nothing
+ * else moves, and the clicked space stays where it is (`forceLayout`,
+ * `useTween`).
+ *
+ * Unfolding is both ways at once and by click only: a stress layout has no
+ * left or right to put a "parents" and a "children" button on.
+ */
 export const CoordinateGraphFlow = ({
   graph,
+  maxDepth,
   legendPosition = "top-left",
 }: {
+  /** The page's first walk. A new root is a new graph: key this component by it. */
   graph: CoordinateGraph;
+  /** How far that walk went (`null`: all of it), so the canvas knows which spaces it already walked. */
+  maxDepth?: number | null;
   /**
    * Where the legend parks. A page that puts its own title over the canvas owns
    * that corner, and the flow cannot know — so the caller says. Default is the
@@ -357,169 +394,198 @@ export const CoordinateGraphFlow = ({
    */
   legendPosition?: PanelPosition;
 }) => {
-  const [instance, setInstance] =
-    React.useState<ReactFlowInstance<GraphNode, GraphEdge> | null>(null);
-  const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([]);
-  const [dropped, setDropped] = React.useState(0);
-  const [laidOut, setLaidOut] = React.useState(false);
-  const [simplified, setSimplified] = React.useState(false);
+  const client = useMikro();
+  const [instance, setInstance] = React.useState<ReactFlowInstance<GraphNode, GraphEdge> | null>(null);
+  // Simplified by default: residents inside their space, pyramid levels
+  // hidden, look-alike tiles folded into one. The switch shows it all.
+  const [simplified, setSimplified] = React.useState(true);
 
+  const [start] = React.useState(() => initialCoordinates(graph, maxDepth));
+  const [state, setState] = React.useState<CoordinateState>(start.state);
+  // A refetch of the same root folds in.
+  const merged = React.useRef(graph);
   React.useEffect(() => {
-    const { nodes: rawNodes, edges: rawEdges, dropped } = buildGraph(
-      graph,
-      simplified,
-    );
-    let cancelled = false;
+    if (merged.current === graph) return;
+    merged.current = graph;
+    setState((current) => mergeCoordinates(current, graph, start.complete));
+  }, [graph, start]);
 
-    // Nothing is painted until ELK answers. The previous version put the nodes
-    // in FIRST so that a rejected layout would still show the graph — but every
-    // node starts at {x:0,y:0}, so what that actually rendered was the whole
-    // graph in one stack at the origin, held there for as long as the layout
-    // took. The failure it was guarding against is handled in `catch` instead,
-    // where it costs nothing on the path that works.
-    setDropped(dropped);
-    setLaidOut(false);
-
-    elkInstance()
-      .layout({
-        id: "root",
-        // Chosen by size: the stress layout tells the truth about a web of
-        // registrations but stalls the thread superlinearly, so it is used
-        // only while that stall is affordable. See layout.ts.
-        layoutOptions: layoutOptionsFor(rawNodes.length),
-        // One size for everything — see nodeSize.ts. Stress ignores these
-        // outright (the uniform footprint is what compensates); mrtree honours
-        // them.
-        children: rawNodes.map((node) => ({ id: node.id, ...NODE_SIZE })),
-        edges: rawEdges.map((edge) => ({
-          id: edge.id,
-          sources: [edge.source],
-          targets: [edge.target],
-        })),
-      })
-      .then(({ children }) => {
-        if (cancelled) return;
-
-        const at = new Map((children ?? []).map((child) => [child.id, child]));
-        const positions = new Map(
-          rawNodes.map((node) => [
-            node.id,
-            { x: at.get(node.id)?.x ?? 0, y: at.get(node.id)?.y ?? 0 },
-          ]),
-        );
-
-        setNodes(
-          rawNodes.map((node) => ({
-            ...node,
-            position: positions.get(node.id)!,
-          })),
-        );
-
-        // Which side each edge attaches to is only knowable once everything has
-        // settled. Same size for every node, so the centre is the position plus
-        // one radius. This is O(edges) bookkeeping over ELK's answer, not a
-        // layout of its own — the placement is entirely ELK's.
-        const centre = (id: string) => {
-          const position = positions.get(id)!;
-          return {
-            x: position.x + NODE_DIAMETER / 2,
-            y: position.y + NODE_DIAMETER / 2,
-          };
-        };
-
-        setEdges(
-          rawEdges.map((edge) => {
-            const from = centre(edge.source);
-            const to = centre(edge.target);
-            const sides = facingHandles(to.x - from.x, to.y - from.y);
-            return {
-              ...edge,
-              sourceHandle: sourceHandleId(sides.source),
-              targetHandle: targetHandleId(sides.target),
-            };
-          }),
-        );
-
-        setLaidOut(true);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        console.error("[CoordinateGraph] ELK layout failed", error);
-        // A failed layout should read as "these are the nodes, badly placed",
-        // not as an empty canvas that never resolves.
-        setNodes(rawNodes);
-        setEdges(rawEdges);
-        setLaidOut(true);
+  /** Every space one transformation away from `key`, either way, merged in: `key` is then walked. */
+  const load = React.useCallback(
+    async (key: string) => {
+      const { data } = await client.query<GetCoordinateGraphQuery, GetCoordinateGraphQueryVariables>({
+        query: GetCoordinateGraphDocument,
+        variables: { coordinateSystem: key, maxDepth: 1 },
+        // Each answer is merged into the graph once; caching it would only
+        // keep a second copy.
+        fetchPolicy: "no-cache",
       });
-
-    return () => {
-      cancelled = true;
-    };
-    // NOT `instance`: including it re-ran the entire layout a second time the
-    // moment React Flow mounted, doubling the cost of the thing that was
-    // already too slow. Fitting the view is a separate concern, below.
-  }, [graph, simplified]);
-
-  React.useEffect(() => {
-    if (laidOut) instance?.fitView({ padding: 0.2 });
-  }, [laidOut, nodes, instance]);
-
-  const residents = React.useMemo(
-    () =>
-      graph.systems.reduce((sum, system) => sum + system.residents.length, 0),
-    [graph],
+      setState((latest) => mergeCoordinates(latest, data.coordinateGraph, [key]));
+    },
+    [client],
   );
 
+  /** Where every node is drawn right now, kept by the tween. */
+  const onScreen = React.useRef(new Map<string, { x: number; y: number }>());
+  const exploration = useExploration({
+    onScreen,
+    graph: state,
+    initialUnfolded: () => start.unfolded,
+    walkState: (key) => coordinateWalkState(state, key),
+    load,
+    errorTitle: "Couldn't load more of the coordinate graph",
+  });
+  const { picture, sides, expanding, toggleNode, controlOf, settle } = exploration;
+
+  const drawnGraph = React.useMemo(() => toCoordinateGraph(picture), [picture]);
+  const built = React.useMemo(() => buildGraph(drawnGraph, simplified), [drawnGraph, simplified]);
+  const [positioned, setPositioned] = React.useState<Positioned | null>(null);
+
+  /**
+   * Lay the drawn graph out: warm, from where everything is on screen, so
+   * what was drawn stays put while what is new finds room (`forceLayout`).
+   * Quick enough to run here (a few ms for a typical neighbourhood, under
+   * 200ms at 600 nodes), so there is no "laying out" state at all.
+   */
+  React.useEffect(() => {
+    const { nodes: rawNodes, edges: rawEdges } = built;
+    const half = NODE_DIAMETER / 2;
+    const previous = new Map(
+      [...onScreen.current].map(([id, at]) => [id, { x: at.x + half, y: at.y + half }]),
+    );
+    // The root first: on a cold start it is the middle the rest grows from.
+    const order = [...rawNodes].sort(
+      (a, b) => Number(b.type === "coordinateSystem" && b.data.isRoot) - Number(a.type === "coordinateSystem" && a.data.isRoot),
+    );
+    const centres = forceLayout({
+      nodes: order.map((node) => node.id),
+      edges: rawEdges.map((edge) => ({
+        source: edge.source,
+        target: edge.target,
+        ...(edge.id.startsWith(RESIDENCY_PREFIX) ? RESIDENCY_SPRING : TRANSFORMATION_SPRING),
+      })),
+      previous,
+    });
+    const { positions, origin } = exploration.placed(
+      new Map([...centres].map(([id, at]) => [id, { x: at.x - half, y: at.y - half }])),
+    );
+    const at = (id: string) => positions.get(id) ?? { x: 0, y: 0 };
+    // Which side each edge attaches to, from where its ends landed. Same size
+    // for every node, so the centre is the position plus one radius.
+    const centre = (id: string) => ({ x: at(id).x + half, y: at(id).y + half });
+    setPositioned({
+      // A fixed footprint, so React Flow can frame the graph before it has
+      // measured anything.
+      nodes: rawNodes.map((node) => ({ ...node, position: at(node.id), width: NODE_DIAMETER, height: NODE_DIAMETER })),
+      edges: rawEdges.map((edge) => {
+        const from = centre(edge.source);
+        const to = centre(edge.target);
+        const sides = facingHandles(to.x - from.x, to.y - from.y);
+        return { ...edge, sourceHandle: sourceHandleId(sides.source), targetHandle: targetHandleId(sides.target) };
+      }),
+      origin,
+    });
+    // `placed` is stable; `onScreen` is a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [built]);
+
+  // Each layout moves in from what is on screen: spaces slide aside, new ones
+  // grow out of the space that was unfolded, folded ones go back into it.
+  const tween = useTween(positioned, onScreen);
+
+  // Frame everything the first time.
+  const drawn = tween.nodes.length > 0;
+  React.useEffect(() => {
+    if (drawn && instance) settle(instance);
+  }, [drawn, instance, settle]);
+
+  // What changes on every click (the spinner, what is left to unfold) is laid
+  // onto the positioned nodes here, so it never triggers a layout.
+  const nodes = React.useMemo(
+    () =>
+      tween.nodes.map((node): GraphNode => {
+        if (node.type !== "coordinateSystem") return node;
+        // A folded node stands for every space alike: it unfolds them all.
+        const keys = (node.data.group ?? [node.data.system]).map((member) => member.id);
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            explore: {
+              keys,
+              control: combineControls(keys.flatMap((key) => [controlOf(key, "up"), controlOf(key, "down")])),
+              // Simplified, some of what a space unfolds is hidden (pyramid
+              // levels): a count would promise more than appears.
+              showCount: !simplified,
+              busy: keys.some((key) => key in expanding),
+              onToggle: toggleNode,
+            },
+          },
+        };
+      }),
+    // `state` and `sides` are what `controlOf` reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tween.nodes, expanding, state, sides, controlOf, toggleNode, simplified],
+  );
+
+  const counts = React.useMemo(() => {
+    const systems = Object.values(picture.nodes);
+    return {
+      systems: systems.length,
+      residents: systems.reduce((sum, system) => sum + system.residents.length, 0),
+      transformations: Object.keys(picture.edges).length,
+      folded: Object.keys(state.nodes).length - systems.length,
+      broken: Object.keys(state.broken).length,
+    };
+  }, [picture, state]);
+
   const drawnSystems = React.useMemo(
-    () => nodes.filter((node) => node.type === "coordinateSystem").length,
-    [nodes],
+    () => built.nodes.filter((node) => node.type === "coordinateSystem").length,
+    [built],
   );
 
   return (
     // `text-muted-foreground` on the wrapper is load-bearing: the edges stroke
     // with `currentColor`, so this is what colours them.
-    <div
-      style={{ width: "100%", height: "100%" }}
-      className="relative text-muted-foreground"
-    >
+    <div style={{ width: "100%", height: "100%" }} className="relative text-muted-foreground">
       <ReactFlow<GraphNode, GraphEdge>
         nodes={nodes}
-        edges={edges}
+        edges={tween.edges}
         nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onInit={(reactFlow) => setInstance(reactFlow)}
+        onNodesChange={tween.onNodesChange}
+        onNodeClick={(_, node) => {
+          // A space unfolds (every space one transformation away joins the
+          // picture) or folds back. A resident is not a place to walk from.
+          if (node.type === "coordinateSystem") toggleNode(node.data.explore?.keys ?? [node.id]);
+        }}
+        onInit={setInstance}
         defaultEdgeOptions={{ type: "default" }}
         nodesConnectable={false}
-        fitView
+        minZoom={0.1}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={16} size={1} />
-        {/* The canvas is genuinely empty until ELK answers, and an empty canvas
-            and an empty graph look identical. Says which one this is. */}
-        {!laidOut && (
-          <Panel position="top-center">
-            <span className="rounded-md border bg-background/80 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur">
-              Laying out {graph.systems.length} systems…
-            </span>
-          </Panel>
-        )}
         <Controls showInteractive={false} />
-        <Panel position="bottom-center">
+        <Panel position="bottom-center" className="flex items-center gap-2">
           <SimplifyToggle
             simplified={simplified}
             onChange={setSimplified}
-            systems={graph.systems.length}
+            systems={counts.systems}
             drawn={drawnSystems}
           />
+          {exploration.canFoldAll && (
+            <span className="rounded-md border bg-background/80 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur">
+              <FoldAllButton name={state.rootSystem.name} onClick={() => exploration.foldAll()} />
+            </span>
+          )}
         </Panel>
         <Panel position={legendPosition}>
           <Legend
-            systems={graph.systems.length}
-            residents={residents}
-            transformations={graph.transformations.length}
-            dropped={dropped}
+            systems={counts.systems}
+            residents={counts.residents}
+            transformations={counts.transformations}
+            folded={counts.folded}
+            dropped={counts.broken + built.dropped}
           />
         </Panel>
       </ReactFlow>

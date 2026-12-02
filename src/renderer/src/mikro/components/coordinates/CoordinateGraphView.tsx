@@ -3,33 +3,26 @@ import type { PanelPosition } from "@xyflow/react";
 import CoordinateGraphFlow from "./CoordinateGraphFlow";
 
 /**
- * The connected component of the coordinate graph around one system, rendered
- * as a flow. Reachability is undirected — a calibration pointing *into* the
- * system you started from belongs to its component just as much as an edge
- * pointing out — so the walk shows a dataset's whole neighbourhood: its pyramid
- * levels, its calibrations, and the scenes it is registered into.
+ * The coordinate graph around one system, rendered as a flow that opens on its
+ * neighbourhood (`maxDepth` hops) and unfolds from there on click.
+ * Reachability is undirected: a calibration pointing *into* the system you
+ * started from is as much its neighbour as an edge pointing out.
  */
 /**
- * How far the walk goes when a caller does not say.
+ * How far the first walk goes when a caller does not say: one hop, the space
+ * and what is directly linked to it. The canvas unfolds from there on click,
+ * one space at a time.
  *
  * `maxDepth` is optional on the server and an absent one walks the WHOLE
- * connected component — and the schema is blunt about what that costs here:
- * `coordinateGraph` "crosses every edge touching a space, so a registration
- * pulls in everything else registered into the same world". Opening one tile
- * therefore reached the stage frame, then every other tile on that stage, then
- * each of their pyramid levels and lenses as resident nodes of their own, then
- * the world and everything else adopting it. Hundreds of nodes to answer
- * "where does this thing sit".
- *
- * Two is that question's actual answer: from a dataset's grid it reaches the
- * calibration and the stage frame it registers into — its neighbourhood —
- * and stops before the shared world drags the rest of the instrument in.
- *
- * This also makes CoordinateGraphFlow's dropped-edge counter mean something.
- * It has always rendered "N not drawn (endpoint outside the walk)", which was
- * unreachable while the walk had no edge to fall outside of.
+ * connected component, which crosses registrations: opening one tile reached
+ * the stage frame, every other tile on that stage, their levels and lenses,
+ * and the world above. Hundreds of nodes to answer "where does this sit".
+ * Depth 2 still opened on the calibration, the stage frame and their
+ * neighbours at once, which read as too much; one hop is the smallest picture
+ * that answers the question, and every edge touching the space is in it (what
+ * the coordinate system page counts its registrations from).
  */
-export const DEFAULT_MAX_DEPTH = 2;
+export const DEFAULT_MAX_DEPTH = 1;
 
 export const CoordinateGraphView = ({
   coordinateSystem,
@@ -64,7 +57,10 @@ export const CoordinateGraphView = ({
 
   return (
     <CoordinateGraphFlow
+      // A new root is a new graph: the canvas keeps what it unfolded per root.
+      key={coordinateSystem}
       graph={data.coordinateGraph}
+      maxDepth={maxDepth}
       legendPosition={legendPosition}
     />
   );

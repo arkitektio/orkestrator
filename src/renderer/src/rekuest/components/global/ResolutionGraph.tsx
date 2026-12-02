@@ -13,7 +13,7 @@ import {
   Panel,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import ELK from "elkjs/lib/elk.bundled.js";
+import { layeredLayout, sizeOf } from "@/core/graphlayout";
 import {
   Card,
   CardDescription,
@@ -24,9 +24,87 @@ import { AgentSelectionDialog } from "@/rekuest/dialogs/AgentSelectionDialog";
 import { Button } from "@/core/ui/button";
 import { ResolutionFragment } from "@/rekuest/api/graphql";
 
-// Built on first layout, not at import: every window imports this file.
-let elkEngine: InstanceType<typeof ELK> | undefined;
-const elkInstance = () => (elkEngine ??= new ELK());
+/** Inside a group: room for its title on top, and a margin round the rest. */
+const GROUP_PADDING = { top: 50, left: 20, bottom: 20, right: 20 };
+const GROUP_SPACING = 40;
+
+/**
+ * Lay the resolution out: dependency groups hold agent groups, which hold the
+ * implementations. Nothing inside a group links to anything else inside it
+ * (every edge runs from an implementation out to another dependency group),
+ * so each group's contents are simply set side by side across the layout
+ * direction and the group sized round them; the top level (the root and the
+ * dependency groups) is then laid out in layers, with every edge lifted to
+ * the outermost group its ends sit in. Positions inside a group are relative
+ * to it, as React Flow wants them.
+ */
+export const layoutResolution = (nodes: Node[], edges: Edge[], direction: "DOWN" | "RIGHT"): Node[] => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const childrenOf = (id?: string) => nodes.filter((node) => node.parentId === id);
+  const size = new Map<string, { width: number; height: number }>();
+  const position = new Map<string, { x: number; y: number }>();
+
+  // Bottom up: a group's size is its contents in a row (DOWN) or a column (RIGHT).
+  const measure = (node: Node): { width: number; height: number } => {
+    const children = childrenOf(node.id);
+    if (children.length === 0) {
+      const own = sizeOf(node);
+      size.set(node.id, own);
+      return own;
+    }
+    let along = 0;
+    let across = 0;
+    children.forEach((child, index) => {
+      const at = measure(child);
+      const gap = index === 0 ? 0 : GROUP_SPACING;
+      if (direction === "DOWN") {
+        position.set(child.id, { x: GROUP_PADDING.left + along + gap, y: GROUP_PADDING.top });
+        along += gap + at.width;
+        across = Math.max(across, at.height);
+      } else {
+        position.set(child.id, { x: GROUP_PADDING.left, y: GROUP_PADDING.top + along + gap });
+        along += gap + at.height;
+        across = Math.max(across, at.width);
+      }
+    });
+    const inner = direction === "DOWN" ? { width: along, height: across } : { width: across, height: along };
+    const own = {
+      width: inner.width + GROUP_PADDING.left + GROUP_PADDING.right,
+      height: inner.height + GROUP_PADDING.top + GROUP_PADDING.bottom,
+    };
+    size.set(node.id, own);
+    return own;
+  };
+  const top = childrenOf(undefined);
+  top.forEach(measure);
+
+  const outermost = (id: string) => {
+    let node = byId.get(id);
+    while (node?.parentId && byId.has(node.parentId)) node = byId.get(node.parentId);
+    return node?.id ?? id;
+  };
+  const placed = layeredLayout({
+    nodes: top.map((node) => ({ id: node.id, ...size.get(node.id)! })),
+    edges: edges.map((edge) => ({ source: outermost(edge.source), target: outermost(edge.target) })),
+    direction,
+    layerGap: 100,
+    nodeGap: 80,
+  });
+  for (const [id, at] of placed) position.set(id, at);
+
+  return nodes.map((node) => {
+    const own = size.get(node.id);
+    const isGroup = childrenOf(node.id).length > 0;
+    return {
+      ...node,
+      sourcePosition: direction === "RIGHT" ? Position.Right : Position.Bottom,
+      targetPosition: direction === "RIGHT" ? Position.Left : Position.Top,
+      position: position.get(node.id) ?? { x: 0, y: 0 },
+      // A group's size is the layout's to set; a plain node keeps its own.
+      style: isGroup && own ? { ...node.style, width: own.width, height: own.height } : node.style,
+    };
+  });
+};
 
 interface GraphResolution {
   id: string;
@@ -58,102 +136,11 @@ const useLayout = () => {
   const { getNodes, getEdges, setNodes, fitView } = useReactFlow();
 
   const onLayout = useCallback(
-    ({
-      direction,
-      useInitialNodes = false,
-    }: {
-      direction: "DOWN" | "RIGHT";
-      useInitialNodes?: boolean;
-    }) => {
-      const opts = {
-        "elk.direction": direction,
-        "elk.algorithm": "layered",
-        "elk.layered.spacing.nodeNodeBetweenLayers": "100",
-        "elk.spacing.nodeNode": "80",
-        "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-        "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-        "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
-      };
-
-      const ns = useInitialNodes ? getNodes() : getNodes();
-      const es = useInitialNodes ? getEdges() : getEdges();
-
-
-      // Reconstruct hierarchy for ELK
-      const buildElkHierarchy = (nodes: Node[], parentId?: string): any[] => {
-        return nodes
-          .filter((n) => n.parentId === parentId)
-          .map((n) => {
-            const children = buildElkHierarchy(nodes, n.id);
-            const elkNode: any = {
-              id: n.id,
-              width: n.measured?.width ?? 200,
-              height: n.measured?.height ?? 100,
-            };
-
-            if (children.length > 0) {
-              elkNode.children = children;
-              elkNode.layoutOptions = {
-                "elk.padding": "[top=50,left=20,bottom=20,right=20]",
-                "elk.direction": direction,
-                "elk.spacing.nodeNode": "40",
-                "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-                "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
-              };
-            }
-            return elkNode;
-          });
-      };
-
-      const rootChildren = buildElkHierarchy(ns, undefined);
-
-      const graph: any = {
-        id: "root",
-        layoutOptions: opts,
-        children: rootChildren,
-        edges: es.map((e) => ({
-          id: e.id,
-          sources: [e.source],
-          targets: [e.target],
-        })),
-      };
-
-      elkInstance()
-        .layout(graph)
-        .then((g) => {
-          const newNodes: Node[] = [];
-
-          const processNode = (elkNode: any) => {
-            const originalNode = ns.find((n) => n.id === elkNode.id);
-            if (originalNode) {
-              newNodes.push({
-                ...originalNode,
-                sourcePosition:
-                  direction === "RIGHT" ? Position.Right : Position.Bottom,
-                targetPosition:
-                  direction === "RIGHT" ? Position.Left : Position.Top,
-                position: { x: elkNode.x!, y: elkNode.y! },
-                style: {
-                  ...originalNode.style,
-                  width: elkNode.width,
-                  height: elkNode.height,
-                },
-              });
-            }
-
-            if (elkNode.children) {
-              elkNode.children.forEach((c: any) => processNode(c));
-            }
-          };
-
-          g.children?.forEach((c: any) => processNode(c));
-
-          setNodes(newNodes);
-          window.requestAnimationFrame(() => {
-            fitView();
-          });
-        })
-        .catch((err) => console.error("ELK Layout Error:", err));
+    ({ direction }: { direction: "DOWN" | "RIGHT"; useInitialNodes?: boolean }) => {
+      setNodes(layoutResolution(getNodes(), getEdges(), direction));
+      window.requestAnimationFrame(() => {
+        fitView();
+      });
     },
     [getNodes, getEdges, setNodes, fitView]
   );
@@ -410,7 +397,7 @@ export const ResolutionGraph = ({
               type: "group",
               data: { label: agentName, id: agentId },
               position: { x: 0, y: 0 },
-              style: { width: 0, height: 0 }, // Initial size, will be set by ELK
+              style: { width: 0, height: 0 }, // Initial size, set by `layoutResolution`
               parentId: depGroupId,
               extent: "parent",
             });

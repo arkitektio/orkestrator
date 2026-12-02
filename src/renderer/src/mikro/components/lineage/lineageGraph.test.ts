@@ -283,7 +283,7 @@ describe("lens ports", () => {
       { id: "b", source: "root", sourceHandle: "lens:0", target: "fromFirst" },
     ];
     const positions = await layoutLineage(nodes, edges);
-    // The child of the top row sits above the child of the bottom row: ELK read the ports.
+    // The child of the top row sits above the child of the bottom row: the layout read the ports.
     expect(positions.get("fromFirst")!.y).toBeLessThan(positions.get("fromLast")!.y);
     const root = positions.get("root")!;
     const first = positions.get("fromFirst")!;
