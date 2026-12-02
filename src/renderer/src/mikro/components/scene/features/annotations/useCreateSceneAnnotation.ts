@@ -86,7 +86,9 @@ export const useCreateSceneAnnotation = () => {
           pairLayerId(null, viewerStoreApi.getState().dataLayerId, layers),
           layers,
         );
-        const input = { scene: sceneId, kind, vectors };
+        // `tracedOn` stores that lens as what the shape was drawn over: a fact
+        // of the draw, not geometry (where it lies is the server's `relatedTo`).
+        const input = { scene: sceneId, kind, vectors, ...(lens ? { tracedOn: lens.id } : {}) };
         const options = {
           // Annotating the scene mints its annotation collection, the
           // collection's registration into the world AND the AnnotationLayer
