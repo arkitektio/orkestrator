@@ -17,6 +17,7 @@ export type MeshChild = {
   stdout: Readable;
   stderr?: Readable | null;
   on(event: "exit", listener: (code: number | null) => void): unknown;
+  on(event: "error", listener: (error: Error) => void): unknown;
   once(event: "exit", listener: (code: number | null) => void): unknown;
   kill(): unknown;
 };
@@ -102,6 +103,7 @@ export class MeshdProcess {
       throw error;
     }
     this.child = child;
+    guardPipes(child, this.deps.log);
     await new Promise<void>((resolve, reject) => {
       let settled = false;
       const fail = (reason: "spawn-failed" | "outdated", error: Error) => {
@@ -178,6 +180,26 @@ export class MeshdProcess {
     });
   }
 }
+
+/**
+ * A write to a sidecar that already exited fails LATER, as an `error` event on
+ * its stdin (EPIPE), not as a throw the caller's try/catch sees. With no
+ * listener Node turns that into an uncaught exception, which Electron shows as
+ * "A JavaScript error occurred in the main process": most often at quit,
+ * when `stop` writes `shutdown` to a meshd that is already gone. The exit is
+ * what reports a dead sidecar; a broken pipe only says so again.
+ */
+const guardPipes = (child: MeshChild, log: (message: string) => void) => {
+  const note = (where: string) => (error: Error & { code?: string }) => {
+    if (error.code === "EPIPE" || error.code === "ERR_STREAM_DESTROYED") return;
+    log(`${where}: ${error.message}`);
+  };
+  child.stdin.on("error", note("stdin"));
+  child.stdout.on("error", note("stdout"));
+  child.stderr?.on("error", note("stderr"));
+  // A failed kill (or spawn) is an `error` on the child itself.
+  child.on("error", note("process"));
+};
 
 /** Ask a child to shut down (closing stdin tears its nodes down), kill it if it hangs. */
 const stop = (child: MeshChild): Promise<void> => {

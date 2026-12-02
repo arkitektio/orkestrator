@@ -706,6 +706,18 @@ describe("MeshService", () => {
     expect(payload.sidecar).toEqual({ state: "ready", version: "test" });
   });
 
+  it("survives a broken pipe to a sidecar that is already gone (EPIPE at quit)", async () => {
+    await h.service.claim(1, { mesh: LAB });
+    await flush();
+    const child = h.children[0];
+    const epipe = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
+    // Unhandled, either of these throws: Electron's main-process error dialog.
+    expect(() => child.stdin.emit("error", epipe)).not.toThrow();
+    expect(() => child.emit("error", new Error("kill ESRCH"))).not.toThrow();
+    h.service.onBeforeQuit();
+    expect(() => child.stdin.emit("error", epipe)).not.toThrow();
+  });
+
   it("refuses a restart while Tailnet Lock is being set up", async () => {
     await h.service.claim(1, { mesh: LAB });
     await flush();
