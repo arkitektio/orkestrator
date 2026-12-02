@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { linkBuilder } from "@/core/smart/builder";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroTableDataset } from "@/core/linkers";
@@ -7,6 +9,7 @@ import CoordinateGraphView from "../components/coordinates/CoordinateGraphView";
 import { AttributeServiceProvider } from "../lib/attributes/AttributeServiceProvider";
 import { TableDatasetInfoSidebar } from "../components/sidebars/TableDatasetInfoSidebar";
 import { TableDatasetTable } from "../components/tables/TableDatasetTable";
+import { VisualizeControl } from "../components/visualize/VisualizeControl";
 import { MIKRO_HELP } from "../help";
 import { wholeLensContexts } from "../lenses";
 
@@ -29,6 +32,7 @@ export const TableDatasetPage = asDetailQueryRoute(
   useGetTableDatasetQuery,
   ({ data }) => {
     const dataset = data.tableDataset;
+    const navigate = useNavigate();
     // An id column a mesh collection keys links each value to that mesh's page.
     const meshLinks = useMemo(
       () =>
@@ -94,11 +98,25 @@ export const TableDatasetPage = asDetailQueryRoute(
             {/* Its name and what it is, then the rows. The facts (what it
                 describes, its size, who made it, where it came from) are the
                 Info rail's. */}
-            <header className="flex min-w-0 flex-col gap-1">
-              <h1 className="break-all text-2xl font-semibold tracking-tight">{dataset.name}</h1>
-              {dataset.description && (
-                <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{dataset.description}</p>
-              )}
+            <header className="flex min-w-0 flex-row items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="break-all text-2xl font-semibold tracking-tight">{dataset.name}</h1>
+                {dataset.description && (
+                  <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{dataset.description}</p>
+                )}
+              </div>
+              {/* The rows stay the page: visualizing opens what it makes on its
+                  own page (a chart along a metric column, a chart of the
+                  values of a table of objects, a scene over coordinates), and
+                  the Info rail's "Shown in" lists it from then on. Once one
+                  exists, another is a second one, so the button steps back. */}
+              <VisualizeControl
+                lens={dataset.fullLens?.id}
+                onScene={(scene) => navigate(linkBuilder("mikro/scenes")(scene))}
+                errorTitle="Couldn't visualize the table"
+                size="sm"
+                variant={dataset.visualizations.length > 0 ? "outline" : "default"}
+              />
             </header>
 
             {/* `min-h-0` so the table's own scroll container is what scrolls:

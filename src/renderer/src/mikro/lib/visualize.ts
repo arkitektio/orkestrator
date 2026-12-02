@@ -80,7 +80,9 @@ export const useVisualizeLens = (onScene: (sceneId: string) => void) => {
   const navigate = useNavigate();
   const [mutate, { loading }] = useAutoVisualizeMutation({
     // Awaited, so `onScene` never names a scene the page cannot find yet.
-    refetchQueries: ["GetLens", "GetArrayDataset"],
+    // Named, so only the page on screen runs again: a lens', a dataset's, or a
+    // table's, whose Info rail lists what draws it.
+    refetchQueries: ["GetLens", "GetArrayDataset", "GetTableDataset"],
     awaitRefetchQueries: true,
     onCompleted: ({ autoVisualize }) =>
       autoVisualize.__typename === "Chart" || autoVisualize.__typename === "Grid"
