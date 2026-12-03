@@ -603,13 +603,17 @@ export class BrickResidencyManager {
     const atlas = pool.atlas;
     if (this.pendingGrowth.has(atlas) || this.growthRefused.has(atlas)) return;
     if (targetAtlasBytes <= atlas.byteLength) return;
-    // Pools kept off screen give up their room to a pool in view.
-    this.releaseOffscreenPools(targetAtlasBytes - atlas.byteLength, pool);
+    const slotBytes = atlas.byteLength / atlas.capacity;
+    // Pools kept off screen give up their room to a pool in view, but only
+    // for a grow that can happen (z room left, a whole z-layer more): an
+    // atlas at its ceiling asks again on every settled replan.
+    const wanted = planAtlasGrowth(atlas, Math.floor(targetAtlasBytes / slotBytes));
+    if (!wanted) return;
+    this.releaseOffscreenPools(wanted.byteLength - atlas.byteLength, pool);
 
     // Room left on the device: every live atlas, and every grown one still
     // waiting (old and new both exist until the switch).
     const allocated = this.allocatedAtlasBytes();
-    const slotBytes = atlas.byteLength / atlas.capacity;
     const targetBytes = resolveAtlasGrowthBytes({
       targetAtlasBytes,
       atlasBytes: atlas.byteLength,

@@ -538,6 +538,10 @@ export function planLayerNodes({
     slabZ,
     nodes: [],
     planBytes: 0,
+    // On EVERY empty return, not just the off-screen one below: a layer off
+    // screen that is also cropped away must still say so, or residency and
+    // the tracker (which reads the range) count it differently.
+    ...(viewRange === null ? { offscreen: true as const } : {}),
   });
   if (numLevels === 0) return empty(0, null);
 
@@ -623,7 +627,7 @@ export function planLayerNodes({
   // them; residency releases the whole pool once every member has been off
   // screen for `OFFSCREEN_POOL_GRACE_MS`, or sooner when an on-screen pool
   // needs the room.
-  if (viewRange === null) return { ...empty(coarsest, null), offscreen: true };
+  if (viewRange === null) return empty(coarsest, null);
   if (
     clipBox &&
     mode === "2D" &&

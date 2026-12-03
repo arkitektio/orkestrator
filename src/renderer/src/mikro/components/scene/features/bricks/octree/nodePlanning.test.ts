@@ -153,6 +153,14 @@ describe("planLayerNodes under a crop box", () => {
       return b.min[0] < box.max[0] && b.min[1] < box.max[1];
     });
 
+  it("says off screen on every empty plan of a layer measured off screen", () => {
+    // Off screen AND cropped away: the clip return comes first, and the plan
+    // must still say so, or residency counts the pool on screen while the
+    // tracker (which reads the range) does not.
+    expect(cropped("outside", null as never).offscreen).toBe(true);
+    expect(cropped("outside").offscreen).toBeUndefined();
+  });
+
   it("plans nothing outside the box — not even as prefetch margin", () => {
     // The view range already ends at the box; without the clamp the 25%
     // prefetch band would reach a quarter of it further on every side.

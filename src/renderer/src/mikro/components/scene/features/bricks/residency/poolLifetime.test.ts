@@ -200,6 +200,27 @@ describe("pool lifetime follows visibility", () => {
     teardown();
   });
 
+  it("gives a grow the room of kept pools, but only a grow that can happen", () => {
+    const { manager, publish, teardown } = setup([well("a"), well("b")]);
+    publish({ a: false, b: false });
+    publish({ a: false, b: true }); // b kept, in its grace
+    manager.attachRenderer({} as never, () => {});
+    const a = manager.getLayerPool("a")!;
+    const layerBytes =
+      a.atlas.slotGrid[0] * a.atlas.slotGrid[1] * (a.atlas.byteLength / a.atlas.capacity);
+    // The device exactly full: any grow needs room.
+    budget.bytes = a.atlas.byteLength + manager.getLayerPool("b")!.atlas.byteLength;
+
+    // Less than a whole z-layer more: no grow, so b must stay.
+    manager.requestAtlasGrowth(a.poolKey, a.atlas.byteLength + layerBytes - 1);
+    expect(manager.getLayerPool("b")).not.toBeNull();
+
+    // A whole z-layer more: b makes room for it.
+    manager.requestAtlasGrowth(a.poolKey, a.atlas.byteLength + layerBytes);
+    expect(manager.getLayerPool("b")).toBeNull();
+    teardown();
+  });
+
   it("leaves no timer behind on dispose", () => {
     const { publish, teardown } = setup([well("a")]);
     publish({ a: false });
