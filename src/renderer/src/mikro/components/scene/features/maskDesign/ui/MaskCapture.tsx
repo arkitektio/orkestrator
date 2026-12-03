@@ -249,7 +249,17 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
         at.plane,
         at.point,
         (value) =>
-          tool === "fill" ? (value === state.activeId ? null : labelRgb(state.activeId)) : value === 0 ? null : ([1, 1, 1] as const),
+          tool === "fill"
+            ? value === state.activeId
+              ? null
+              : labelRgb(state.activeId)
+            : tool === "merge"
+              ? value === 0 || value === state.activeId
+                ? null
+                : labelRgb(state.activeId)
+              : value === 0
+                ? null
+                : ([1, 1, 1] as const),
         PREVIEW_FLOOD_LIMIT,
       );
       if (flood.preview) preview.show(frameRef.current, at.plane, flood.preview);
@@ -488,6 +498,15 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
           state.setMessage("The region reaches the edge of what was read around the click; it may go on past it.");
         }
         state.settled();
+        return;
+      }
+      case "merge": {
+        const id = pickAt(editor, at.plane, at.point);
+        if (id === UNLOADED_ID) {
+          ready(at.plane, around(at.point, 0));
+          state.setMessage(LOADING_MESSAGE);
+        } else if (id === 0) state.setMessage("Background — no object there to merge.");
+        else state.mergeIntoActive(id);
         return;
       }
       case "pick": {

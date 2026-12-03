@@ -94,8 +94,9 @@ export const SCENE_SHORTCUTS: SceneShortcutGroup[] = [
     shortcuts: [
       ...MASK_TOOLS.map((tool) => tool.shortcut),
       { keys: ["N"], description: "Start a new object" },
+      { keys: ["Del"], description: "Delete the active object, everywhere in the mask (fn ⌫ on a Mac)" },
       { keys: ["[", "]"], description: "Smaller or larger brush" },
-      { keys: ["⌘", "Z"], description: "Undo the last stroke or fill (⇧ redoes)" },
+      { keys: ["⌘", "Z"], description: "Undo the last stroke, fill, merge or deletion (⇧ redoes)" },
     ],
   },
   {

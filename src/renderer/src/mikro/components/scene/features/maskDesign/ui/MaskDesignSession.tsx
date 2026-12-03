@@ -228,7 +228,8 @@ const drawTile = (
   });
   const sx = strides[xAxis];
   const sy = strides[yAxis];
-  const read = (i: number, j: number) => buffer[base + (inX + i) * sx + (inY + j) * sy];
+  // Through the session's id map: a merged object draws as its target, a deleted one not at all.
+  const read = (i: number, j: number) => editor.mapId(buffer[base + (inX + i) * sx + (inY + j) * sy]);
 
   let texture = tile?.texture;
   if (texture && texture.image.width === width && texture.image.height === height) {

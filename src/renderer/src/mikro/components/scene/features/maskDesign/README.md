@@ -8,8 +8,8 @@ chunks it touched; the commit bakes and uploads everything client-side.
 Status (2026-12-03): create and edit mode work end to end in code — "New
 mask" on an image row, "Edit mask" on a label row, the 2D tools with their
 previews and the wand, the draft, the staging card and the commit dialog —
-tested in units and compiled, **not yet tried in the running app**. Merging
-and deleting whole objects is next
+tested in units and compiled, **not yet tried in the running app**. Objects
+merge (J) and delete (Del) across the whole mask
 (plan: `~/.claude/plans/mighty-wishing-dijkstra-of-79d6fd82-82ec-4a35-9596-40e97ac10174.md`).
 
 ## Using it
@@ -18,7 +18,14 @@ and deleting whole objects is next
   and hands DESIGN to it in the 2D view (`modeStore.designTarget = "mask"`;
   the mesh designer's toolbar, keys and card step aside meanwhile).
 - Tools act while their key is held, as in the mesh designer: **B** paint,
-  **E** erase, **G** fill, **W** wand, **L** lasso, **I** pick.
+  **E** erase, **G** fill, **W** wand, **L** lasso, **I** pick, **J** join
+  (click an object to merge it into the active one).
+- **Del** (fn ⌫ on a Mac; never ⌫, which deletes selected annotations), the
+  toolbar's bin or a row's bin in the staging card deletes an object.
+  Merging and deleting act on the WHOLE mask, chunks never loaded included:
+  they are the session's id map (`MaskEditor.merge` / `remove`), applied
+  wherever the mask is read — draft, tools, counts, bake — and never written
+  into chunks. Each is one undo step holding the map before and after.
 - Wherever the pointer rests, the selected tool previews exactly what it
   would change (`tools/preview.ts`, the same geometry the tool runs): the
   brush's footprint in the new colour (erase in red), with the voxels it would

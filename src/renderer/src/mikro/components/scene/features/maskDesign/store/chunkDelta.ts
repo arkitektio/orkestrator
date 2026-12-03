@@ -47,8 +47,16 @@ export type ChunkEdit = {
   after: Uint32Array | null;
 };
 
-/** One gesture's undo entry. */
-export type DeltaEdit = { label: string; chunks: ChunkEdit[] };
+/**
+ * One gesture's undo entry. A merge or a deletion changes no chunk: it
+ * changes the session's id map (`MaskEditor.remap`), kept here whole before
+ * and after — it is a handful of entries.
+ */
+export type DeltaEdit = {
+  label: string;
+  chunks: ChunkEdit[];
+  remap?: { before: [number, number][]; after: [number, number][] };
+};
 
 export class ChunkDelta {
   private readonly chunks = new Map<string, Uint32Array>();

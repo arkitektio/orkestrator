@@ -193,6 +193,6 @@ describe("mask tool registry", () => {
       expect(RESERVED_SCENE_KEYS as readonly string[]).not.toContain(key);
     }
     expect(maskToolByKey("b")?.id).toBe("paint");
-    expect(MASK_TOOLS.map((tool) => tool.id).sort()).toEqual(["erase", "fill", "lasso", "paint", "pick", "wand"]);
+    expect(MASK_TOOLS.map((tool) => tool.id).sort()).toEqual(["erase", "fill", "lasso", "merge", "paint", "pick", "wand"]);
   });
 });

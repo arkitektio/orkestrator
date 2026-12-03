@@ -1,4 +1,4 @@
-import { Brush, Eraser, Lasso, PaintBucket, Pipette, WandSparkles, type LucideIcon } from "lucide-react";
+import { Brush, Eraser, Lasso, Merge, PaintBucket, Pipette, WandSparkles, type LucideIcon } from "lucide-react";
 
 import type { MaskToolId } from "../../../platform/stores/modeStore";
 
@@ -73,6 +73,14 @@ export const MASK_TOOLS: readonly MaskTool[] = [
     icon: Pipette,
     hint: "Click an object to make it the active one",
     shortcut: { keys: ["I"], description: "Hold and click an object to make it active" },
+  },
+  {
+    id: "merge",
+    key: "j",
+    label: "Join",
+    icon: Merge,
+    hint: "Click an object to merge it into the active one, everywhere in the mask",
+    shortcut: { keys: ["J"], description: "Hold and click an object to merge it into the active one" },
   },
 ];
 

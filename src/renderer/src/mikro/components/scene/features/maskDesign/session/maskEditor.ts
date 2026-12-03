@@ -1,6 +1,7 @@
 import { chunkKey, chunkStrides, chunkLength, parseChunkKey } from "../grid/chunks";
 import type { MaskGrid } from "../grid/maskGrid";
 import { ChunkDelta, type DeltaEdit, type DeltaRecorder } from "../store/chunkDelta";
+import { resolveIdRemap } from "../store/ids";
 
 /**
  * One plane of the mask, in grid terms: which grid axes are the plane's x and
@@ -81,6 +82,15 @@ export class MaskEditor {
   private version = 0;
   private recorder: DeltaRecorder | null = null;
   private refusedWrites = 0;
+  /**
+   * Merges and deletions: stored id → the id it now reads as (0 = deleted),
+   * resolved (no chains). Applied wherever the mask is READ — the draft, the
+   * tools, the counts, the bake — never written into the chunks, so a merge
+   * of objects that span chunks the session never loaded costs nothing, and
+   * undoing it is putting the map back.
+   */
+  private remap = new Map<number, number>();
+  private remapVersion = 0;
   private undoStack: DeltaEdit[] = [];
   private redoStack: DeltaEdit[] = [];
 
@@ -119,6 +129,54 @@ export class MaskEditor {
   /** Voxels the open (or last) edit could not write: their chunk of the base had not loaded. */
   get refused(): number {
     return this.refusedWrites;
+  }
+
+  /** What a stored id reads as now. */
+  mapId(id: number): number {
+    if (id === 0 || this.remap.size === 0) return id;
+    const to = this.remap.get(id);
+    return to === undefined ? id : to;
+  }
+
+  /** The id map, for the bake. */
+  idRemap(): ReadonlyMap<number, number> {
+    return new Map(this.remap);
+  }
+
+  /**
+   * Merge `ids` into `into`: every voxel of them reads as `into` from now on,
+   * across the whole mask. One undo step. False when nothing changes.
+   */
+  merge(ids: Iterable<number>, into: number, label = "Merge"): boolean {
+    const target = this.mapId(into);
+    if (target === 0) return false;
+    return this.changeRemap(label, ids, target);
+  }
+
+  /** Delete objects: their voxels read as background, across the whole mask. One undo step. */
+  remove(ids: Iterable<number>, label = "Delete"): boolean {
+    return this.changeRemap(label, ids, 0);
+  }
+
+  private changeRemap(label: string, ids: Iterable<number>, to: number): boolean {
+    if (this.recorder) this.end();
+    const next = new Map(this.remap);
+    let changed = false;
+    for (const id of ids) {
+      const now = this.mapId(id);
+      if (now === 0 || now === to) continue;
+      // Keyed on what the id reads as now: the earlier entries pointing at it follow.
+      next.set(now, to);
+      changed = true;
+    }
+    if (!changed) return false;
+    const before = [...this.remap];
+    this.remap = resolveIdRemap(next);
+    const edit: DeltaEdit = { label, chunks: [], remap: { before, after: [...this.remap] } };
+    this.undoStack = [...this.undoStack.slice(-(UNDO_DEPTH - 1)), edit];
+    this.redoStack = [];
+    this.remapVersion = ++this.version;
+    return true;
   }
 
   /** The chunk as a read sees it: the session's copy, else the base's; `undefined` = not loaded. */
@@ -203,7 +261,10 @@ export class MaskEditor {
    */
   voxelCounts(): Map<number, number> {
     const out = new Map<number, number>();
-    for (const [id, count] of this.counts) if (id !== 0 && count > 0) out.set(id, count);
+    for (const [stored, count] of this.counts) {
+      const id = this.mapId(stored);
+      if (id !== 0 && count > 0) out.set(id, (out.get(id) ?? 0) + count);
+    }
     return out;
   }
 
@@ -213,7 +274,7 @@ export class MaskEditor {
    * tile of the chunks it restores. 0 for one never touched.
    */
   versionOf(key: string, tx: number, ty: number): number {
-    return Math.max(this.versions.get(key) ?? 0, this.tileVersions.get(tileKey(key, tx, ty)) ?? 0);
+    return Math.max(this.remapVersion, this.versions.get(key) ?? 0, this.tileVersions.get(tileKey(key, tx, ty)) ?? 0);
   }
 
   /** The touched chunks, copied: what a commit bakes while the session goes on. */
@@ -276,7 +337,7 @@ export class MaskEditor {
           cache.set(slot, buffer);
         }
         if (buffer === UNLOADED) return UNLOADED_ID;
-        return buffer ? buffer[offsetOf(x, y, cx, cy)] : 0;
+        return buffer ? this.mapId(buffer[offsetOf(x, y, cx, cy)]) : 0;
       },
       write: (x, y, id, allow) => {
         if (x < 0 || y < 0 || x >= width || y >= height) return;
@@ -307,7 +368,8 @@ export class MaskEditor {
         }
         const offset = offsetOf(x, y, cx, cy);
         const old = buffer[offset];
-        if (old === id || (allow && !allow(old))) return;
+        // `allow` judges what the voxel reads as (a merged object is its target).
+        if (old === id || (allow && !allow(this.mapId(old)))) return;
         buffer[offset] = id;
         this.bump(old, -1);
         this.bump(id, 1);
@@ -348,6 +410,10 @@ export class MaskEditor {
   }
 
   private applyEdit(edit: DeltaEdit, direction: "undo" | "redo"): void {
+    if (edit.remap) {
+      this.remap = new Map(direction === "undo" ? edit.remap.before : edit.remap.after);
+      this.remapVersion = ++this.version;
+    }
     for (const chunk of edit.chunks) {
       this.countChunk(this.delta.get(chunk.key), -1);
       this.delta.apply({ label: edit.label, chunks: [chunk] }, direction);

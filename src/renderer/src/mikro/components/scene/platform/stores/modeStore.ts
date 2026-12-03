@@ -81,7 +81,7 @@ export type DesignTarget = "mesh" | "mask";
  * `selectedMaskTool` is whose panel shows, `maskTool` is the one holding the
  * left button right now.
  */
-export type MaskToolId = "paint" | "erase" | "fill" | "wand" | "lasso" | "pick";
+export type MaskToolId = "paint" | "erase" | "fill" | "wand" | "lasso" | "pick" | "merge";
 
 export type DisplayMode = "2D" | "3D";
 /** See `ModeState.depthView`. */

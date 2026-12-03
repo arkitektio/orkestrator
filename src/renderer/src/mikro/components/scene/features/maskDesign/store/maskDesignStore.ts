@@ -49,6 +49,8 @@ export type MaskDesignState = {
   instances: MaskInstance[];
   /** Chunks the session holds a copy of: zero means nothing was changed yet. */
   changedChunks: number;
+  /** Objects merged away or deleted (entries of the editor's id map). */
+  remapped: number;
   /** The id paint writes and the pick sets. */
   activeId: number;
   /** The next unused id (create mode: ids are dense from 1). */
@@ -83,6 +85,10 @@ export type MaskDesignState = {
   undo: () => void;
   redo: () => void;
   newId: () => void;
+  /** Delete an object everywhere in the mask (the active one by default). */
+  deleteObject: (id?: number) => void;
+  /** Merge an object into the active one, everywhere in the mask. */
+  mergeIntoActive: (id: number) => void;
   setActiveId: (id: number) => void;
   setBrushRadius: (radius: number) => void;
   setProtectOthers: (protect: boolean) => void;
@@ -101,13 +107,14 @@ export const MAX_BRUSH_RADIUS = 200;
 
 const idle = (): Pick<
   MaskDesignState,
-  "session" | "editor" | "baseMask" | "instances" | "changedChunks" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing"
+  "session" | "editor" | "baseMask" | "instances" | "changedChunks" | "remapped" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing"
 > => ({
   session: null,
   editor: null,
   baseMask: null,
   instances: [],
   changedChunks: 0,
+  remapped: 0,
   activeId: 1,
   nextId: 2,
   canUndo: false,
@@ -145,6 +152,7 @@ export const createMaskDesignStore = () =>
         revision: state.revision + 1,
         instances,
         changedChunks: editor.delta.size,
+        remapped: editor.idRemap().size,
         // Never hand out an id the mask already holds (an undo may bring one back).
         nextId: Math.max(state.nextId, highest + 1, state.activeId >= floor ? state.activeId + 1 : floor),
         canUndo: editor.canUndo,
@@ -232,6 +240,29 @@ export const createMaskDesignStore = () =>
           return;
         }
         set({ activeId: nextId, nextId: nextId + 1, message: null });
+      },
+      deleteObject: (id) => {
+        const { editor, committing, activeId } = get();
+        if (!editor || committing || editor.editing) return;
+        const target = id ?? activeId;
+        if (!editor.remove([target])) {
+          set({ message: "There is no object there to delete." });
+          return;
+        }
+        settle();
+        // The active object is gone: paint goes on with a fresh one.
+        if (editor.mapId(get().activeId) === 0) get().newId();
+      },
+      mergeIntoActive: (id) => {
+        const { editor, committing, activeId } = get();
+        if (!editor || committing || editor.editing) return;
+        if (editor.mapId(id) === editor.mapId(activeId)) {
+          set({ message: "That is the active object already." });
+          return;
+        }
+        editor.merge([id], activeId);
+        set({ message: null });
+        settle();
       },
       setActiveId: (id) =>
         set((state) => ({

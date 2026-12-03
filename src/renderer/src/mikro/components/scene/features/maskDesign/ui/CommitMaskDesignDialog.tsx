@@ -24,6 +24,8 @@ export type CommitMaskDesignDialogProps = {
   sceneId: string;
   grid: MaskGrid;
   chunks: ReadonlyMap<string, Uint32Array>;
+  /** Merges and deletions (`MaskEditor.idRemap`). */
+  remap: ReadonlyMap<number, number>;
   imageDatasetId: string | null;
   /** Editing: the mask the session started from, read again in full by the commit. */
   base: BaseSource | null;
@@ -48,6 +50,7 @@ export const CommitMaskDesignDialog = ({
   sceneId,
   grid,
   chunks,
+  remap,
   imageDatasetId,
   base,
   sourceLabel,
@@ -89,6 +92,7 @@ export const CommitMaskDesignDialog = ({
           sceneId,
           grid,
           chunks,
+          remap,
           imageDatasetId,
           base: commitBase,
           name: name.trim() || defaultName,

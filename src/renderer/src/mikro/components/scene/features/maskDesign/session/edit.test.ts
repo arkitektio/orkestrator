@@ -186,3 +186,52 @@ describe("ids while editing", () => {
     store.getState().end();
   });
 });
+
+describe("merging and deleting objects", () => {
+  const twoObjects = () => {
+    const editor = new MaskEditor(grid);
+    editor.begin("Paint");
+    const access = editor.plane(plane);
+    access.write(0, 0, 1);
+    access.write(1, 0, 1);
+    access.write(5, 5, 2);
+    access.write(6, 5, 3);
+    editor.end();
+    return editor;
+  };
+
+  it("reads a merged object as its target and a deleted one as background, across chunks, and undoes", () => {
+    const editor = twoObjects();
+    expect(editor.merge([2], 1)).toBe(true);
+    const access = editor.plane(plane);
+    expect(access.read(5, 5)).toBe(1);
+    expect(editor.voxelCounts()).toEqual(new Map([[1, 3], [3, 1]]));
+    // Deleting the merged one deletes the object it became: both.
+    expect(editor.remove([2])).toBe(true);
+    expect(editor.plane(plane).read(0, 0)).toBe(0);
+    expect(editor.plane(plane).read(5, 5)).toBe(0);
+    expect(editor.voxelCounts()).toEqual(new Map([[3, 1]]));
+    expect(editor.undoLabel).toBe("Delete");
+    editor.undo();
+    expect(editor.plane(plane).read(5, 5)).toBe(1);
+    editor.undo();
+    expect(editor.plane(plane).read(5, 5)).toBe(2);
+    editor.redo();
+    expect(editor.plane(plane).read(5, 5)).toBe(1);
+    // Nothing to do: no undo step.
+    expect(editor.merge([1], 1)).toBe(false);
+  });
+
+  it("bakes through the map, and protect judges what a voxel reads as", async () => {
+    const editor = twoObjects();
+    editor.merge([3], 2);
+    editor.begin("Paint");
+    // Protecting others, paint with 2 may go over 3: it reads as 2 now.
+    editor.plane(plane).write(6, 5, 2, (old) => old === 0 || old === 2);
+    editor.end();
+    expect(editor.plane(plane).read(6, 5)).toBe(2);
+    editor.remove([1]);
+    const { levels } = await bakeToMemory({ grid, chunks: editor.snapshot(), remap: editor.idRemap(), base: null });
+    expect([...levels[0].files.keys()].sort()).toEqual(["c/1/1", "zarr.json"]);
+  });
+});

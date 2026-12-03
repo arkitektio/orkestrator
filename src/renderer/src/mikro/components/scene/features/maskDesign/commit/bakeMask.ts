@@ -23,6 +23,9 @@ import { ZARR_JSON, encodeMaskChunk, encodeZarrJson, maskArrayMetadata } from ".
  *   stays small — and dropped once the next is done.
  * - Only chunks holding an object are written; `zarr.json` closes each level.
  *
+ * Merges and deletions are the session's id map, applied to every chunk as
+ * it is read, before anything else looks at it.
+ *
  * Renumbering preserves id order (provisional ids are above every base id
  * before and after), so it commutes with MODE's lower-id tie-break.
  */
@@ -91,6 +94,8 @@ export const bakeMask = async (opts: {
   /** The session's level-0 chunks, by `chunkKey` (a snapshot: the bake reads them over time). */
   chunks: ReadonlyMap<string, Uint32Array>;
   base?: BakeBase | null;
+  /** Merges and deletions (`MaskEditor.idRemap`), applied to every chunk first. */
+  remap?: ReadonlyMap<number, number>;
   sink: BakeSink;
   signal?: AbortSignal;
   onProgress?: (progress: BakeProgress) => void;
@@ -103,11 +108,14 @@ export const bakeMask = async (opts: {
   const inside = (coord: readonly number[]) =>
     coord.length === level0Grid.length && coord.every((index, axis) => index >= 0 && index < level0Grid[axis]);
 
+  const remap = opts.remap ?? new Map<number, number>();
   const touched = new Map<string, Uint32Array>();
   const provisional = new Set<number>();
   let baseMax = 0;
-  for (const [key, buffer] of opts.chunks) {
+  for (const [key, source] of opts.chunks) {
     if (!inside(parseChunkKey(key))) continue;
+    const buffer = new Uint32Array(source);
+    applyIdRemap(buffer, remap);
     touched.set(key, buffer);
     let last = -1;
     for (let index = 0; index < buffer.length; index++) {
@@ -150,6 +158,7 @@ export const bakeMask = async (opts: {
         const buffer = await base.read(coord, signal);
         aborted(signal);
         scanned++;
+        if (buffer) applyIdRemap(buffer, remap);
         if (buffer && !isAllZero(buffer)) {
           for (let index = 0; index < buffer.length; index++) {
             const value = buffer[index];
@@ -170,9 +179,8 @@ export const bakeMask = async (opts: {
 
   summary.renumbering = provisionalRenumbering(provisional, baseMax);
   summary.baseMax = baseMax;
-  for (const [key, source] of touched) {
+  for (const [key, buffer] of touched) {
     aborted(signal);
-    const buffer = new Uint32Array(source);
     applyIdRemap(buffer, summary.renumbering);
     if (isAllZero(buffer)) continue;
     await emit(0, key, buffer, previous);

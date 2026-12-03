@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Redo2, Undo2 } from "lucide-react";
+import { Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 
 import { Button } from "@/core/ui/button";
 import { Slider } from "@/core/ui/slider";
@@ -21,6 +21,7 @@ export const MaskStagingCard = () => {
   const session = useMaskDesignStore((s) => s.session);
   const allInstances = useMaskDesignStore((s) => s.instances);
   const changedChunks = useMaskDesignStore((s) => s.changedChunks);
+  const remapped = useMaskDesignStore((s) => s.remapped);
   const activeId = useMaskDesignStore((s) => s.activeId);
   const opacity = useMaskDesignStore((s) => s.draftOpacity);
   const canUndo = useMaskDesignStore((s) => s.canUndo);
@@ -41,7 +42,7 @@ export const MaskStagingCard = () => {
   const editing = session.mode === "edit";
   // Editing, a base object's count would cover only the chunks touched: list the new ones.
   const instances = editing ? allInstances.filter((instance) => instance.id >= PROVISIONAL_ID_BASE) : allInstances;
-  const canCommit = editing ? changedChunks > 0 : instances.length > 0;
+  const canCommit = editing ? changedChunks > 0 || remapped > 0 : instances.length > 0;
 
   const drawing = interactionMode === "DESIGN" && designTarget === "mask";
   const close = () => {
@@ -63,7 +64,7 @@ export const MaskStagingCard = () => {
         </span>
         <span className="text-[10px] tabular-nums text-muted-foreground">
           {editing
-            ? `${changedChunks} chunk${changedChunks === 1 ? "" : "s"} changed`
+            ? `${changedChunks} chunk${changedChunks === 1 ? "" : "s"} changed${remapped > 0 ? `, ${remapped} object${remapped === 1 ? "" : "s"} merged or deleted` : ""}`
             : `${instances.length} object${instances.length === 1 ? "" : "s"}`}
         </span>
       </div>
@@ -90,19 +91,30 @@ export const MaskStagingCard = () => {
       ) : (
         <div className="flex max-h-40 flex-col overflow-y-auto">
           {instances.map((instance) => (
-            <button
+            <div
               key={instance.id}
-              type="button"
-              className={`flex items-center gap-2 rounded px-1 py-0.5 text-left text-[11px] hover:bg-muted/50 ${
-                instance.id === activeId ? "bg-muted/60" : ""
-              }`}
-              title="Make it the object paint writes"
-              onClick={() => maskApi.getState().setActiveId(instance.id)}
+              className={`group flex items-center gap-1 rounded hover:bg-muted/50 ${instance.id === activeId ? "bg-muted/60" : ""}`}
             >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labelCss(instance.id) }} />
-              <span className="flex-1 tabular-nums">{displayId(session, instance.id)}</span>
-              <span className="tabular-nums text-muted-foreground">{instance.voxels.toLocaleString()} vx</span>
-            </button>
+              <button
+                type="button"
+                className="flex flex-1 items-center gap-2 px-1 py-0.5 text-left text-[11px]"
+                title="Make it the object paint writes"
+                onClick={() => maskApi.getState().setActiveId(instance.id)}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labelCss(instance.id) }} />
+                <span className="flex-1 tabular-nums">{displayId(session, instance.id)}</span>
+                <span className="tabular-nums text-muted-foreground">{instance.voxels.toLocaleString()} vx</span>
+              </button>
+              <button
+                type="button"
+                className="invisible rounded p-0.5 text-muted-foreground hover:text-destructive group-hover:visible"
+                title="Delete this object, everywhere in the mask (undo brings it back)"
+                disabled={committing}
+                onClick={() => maskApi.getState().deleteObject(instance.id)}
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -130,6 +142,7 @@ export const MaskStagingCard = () => {
                 sceneId,
                 grid: session.grid,
                 chunks: state.editor.snapshot(),
+                remap: state.editor.idRemap(),
                 imageDatasetId: session.imageDatasetId,
                 base: session.base,
                 sourceLabel: session.sourceLabel,

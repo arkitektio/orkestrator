@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Plus, Redo2, Undo2 } from "lucide-react";
+import { Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 
 import { Button } from "@/core/ui/button";
 import { ButtonGroup } from "@/core/ui/button-group";
@@ -175,7 +175,11 @@ const MaskToolbar = () => {
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-      if (event.key.toLowerCase() === "n") mask.newId();
+      // Delete only, never Backspace: that one deletes selected annotations (`RoiDeleteKeybinding`).
+      if (event.key === "Delete") {
+        event.preventDefault();
+        mask.deleteObject();
+      } else if (event.key.toLowerCase() === "n") mask.newId();
       else if (event.key === "]") mask.setBrushRadius(stepRadius(mask.brushRadius, 1));
       else if (event.key === "[") mask.setBrushRadius(stepRadius(mask.brushRadius, -1));
     };
@@ -264,6 +268,14 @@ const MaskToolbar = () => {
             <Button variant="outline" size="xs" title="Start a new object — N" onClick={() => maskApi.getState().newId()}>
               <Plus className="h-3.5 w-3.5" />
               <span className="text-[9px] opacity-60">N</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              title="Delete the active object, everywhere in the mask — Del (undo brings it back)"
+              onClick={() => maskApi.getState().deleteObject()}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </ButtonGroup>
           <ButtonGroup>

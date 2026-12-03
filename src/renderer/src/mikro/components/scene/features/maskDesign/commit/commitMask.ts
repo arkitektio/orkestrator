@@ -42,6 +42,8 @@ export const commitMask = async (opts: {
   sceneId: string;
   grid: MaskGrid;
   chunks: ReadonlyMap<string, Uint32Array>;
+  /** Merges and deletions. */
+  remap?: ReadonlyMap<number, number>;
   /** The image the mask is drawn on, when there is one. */
   imageDatasetId: string | null;
   /** Editing: the mask the session started from. */
@@ -70,6 +72,7 @@ export const commitMask = async (opts: {
     grid,
     chunks: opts.chunks,
     base: opts.base ?? null,
+    remap: opts.remap,
     signal,
     onProgress: (bake) => {
       lastBake = bake;
