@@ -14,7 +14,6 @@ import {
   emitResolveBrickResidency,
   makeResidencyCache,
   makeTraversalNodes,
-  texture3DLoad,
   type ResolvedResidency,
   type TraversalNodesPublic,
   type UniformNodeLike,
@@ -166,8 +165,8 @@ const emitLutColor = emitValueLutColor;
  * identity test (`== background`, the hue hash, a LUT slot index, a contour's
  * neighbour test), and all of them break silently on that.
  *
- * `texture3DLoad` (an unfiltered fetch at an integer texel) rather than
- * `texture3D`: in 3D the pool's atlas is allocated with LINEAR filtering because
+ * A load (`t.brickAtlas.load`: an unfiltered fetch at an integer texel)
+ * rather than a sample: in 3D the pool's atlas is allocated with LINEAR filtering because
  * `spec.border` is 1, and a linear tap between two ids returns an id that is
  * neither. `floor(texel)` is the correct integer index — texel centres sit at
  * half-integers, which the tricubic path in the image material pins.
@@ -193,7 +192,7 @@ const emitDecodeId = (t: any, resolved: ResolvedResidency, named: string): any =
       id.assign(floor(resolved.emptyValue.add(0.5)));
     })
     .Else(() => {
-      const tap = texture3DLoad(t.brickAtlas, ivec3(floor(resolved.texelBase)));
+      const tap = t.brickAtlas.load(ivec3(floor(resolved.texelBase)));
       id.assign(floor(tap.r.mul(t.uAtlasScale).add(0.5)));
     });
   return id;

@@ -68,6 +68,7 @@ export type UniformArrayNodeLike<T> = { array: T[] };
 import { MAX_BRICK_LEVELS } from "../octree/brickEncoding";
 import { MAX_RAY_STEPS_CEILING } from "../../../platform/quality/qualityGovernor";
 import { NameScope } from "./tslNames";
+import { atlasNodesFor } from "./atlasNodes";
 import { ensureAggregate } from "./pageTableTexture";
 import {
   emitPlaneClipDiscard,
@@ -200,6 +201,9 @@ export function makeTraversalNodes(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
 ): any {
+  // Shared per atlas (atlasNodes.ts): a grown atlas swaps the texture and its
+  // extents for every material over the pool at once.
+  const atlas = atlasNodesFor(pool.atlas);
   const pageOffsets: THREE.Vector3[] = [];
   const levelShapes: THREE.Vector3[] = [];
   const levelScales: THREE.Vector3[] = [];
@@ -222,7 +226,7 @@ export function makeTraversalNodes(
      * coarse hop, and the hop emission calls ensureAggregate first — null
      * here is fine for every other material. */
     aggregate: pool.pageTable.aggregate,
-    brickAtlas: pool.atlas.texture,
+    brickAtlas: atlas.texture,
     uNumLevels: uniform(Math.min(pool.geometry.levels.length, MAX_BRICK_LEVELS), "int"),
     uPageOffset: uniformArray(pageOffsets, "ivec3"),
     uLevelShape: uniformArray(levelShapes, "ivec3"),
@@ -231,7 +235,7 @@ export function makeTraversalNodes(
     uSlotSize: uniform(v3(pool.atlas.slotSize), "ivec3"),
     uChannelSlabDepth: uniform(pool.spec.stored[2], "int"),
     uBrickBorder: uniform(pool.spec.border, "int"),
-    uAtlasTexels: uniform(v3(pool.atlas.size), "vec3"),
+    uAtlasTexels: atlas.texels,
     uAtlasScale: uniform(pool.atlas.dataScale, "float"),
     uEmptyDecodeMin: uniform(dataRange.minValue, "float"),
     uEmptyDecodeRange: uniform(dataRange.maxValue - dataRange.minValue, "float"),
@@ -838,7 +842,7 @@ export function emitChannelTap(
         raw.assign(selectLane(shared, address.mask).mul(t.uAtlasScale));
         return;
       }
-      const tap = texture3D(t.brickAtlas, texel.div(t.uAtlasTexels));
+      const tap = t.brickAtlas.sample(texel.div(t.uAtlasTexels));
       // Fast path: explicit-LOD tap (textureSampleLevel). The atlas has no
       // mips, so level 0 is the same texel data — but the implicit-derivative
       // textureSample this replaces costs derivative math on every tap and is
@@ -901,7 +905,7 @@ export function emitRgbTaps(
     const texel = vec3(resolved.texelBase).toVar(`${name}Texel`);
     texel.z.addAssign(a0.zOffset);
     const singleTap = () => {
-      const tap = shared ?? texture3D(t.brickAtlas, texel.div(t.uAtlasTexels)).level(0);
+      const tap = shared ?? t.brickAtlas.sample(texel.div(t.uAtlasTexels)).level(0);
       r.assign(selectLane(tap, a0.mask).mul(t.uAtlasScale));
       g.assign(selectLane(tap, a1.mask).mul(t.uAtlasScale));
       b.assign(selectLane(tap, a2.mask).mul(t.uAtlasScale));
@@ -977,7 +981,7 @@ function emitTricubicTap(
 
   const g1 = oneMinus(g0);
   const tap = (x: any, y: any, z: any) =>
-    selectLane(texture3D(t.brickAtlas, vec3(x, y, z).div(t.uAtlasTexels)).level(0), mask);
+    selectLane(t.brickAtlas.sample(vec3(x, y, z).div(t.uAtlasTexels)).level(0), mask);
   // 8 taps, weighted by the per-axis g products.
   const acc = tap(h0.x, h0.y, h0.z).mul(g0.x).mul(g0.y).mul(g0.z)
     .add(tap(h1.x, h0.y, h0.z).mul(g1.x).mul(g0.y).mul(g0.z))
@@ -1209,7 +1213,7 @@ function emitFieldGradient(
       float(
         normalize(
           selectLane(
-            texture3D(t.brickAtlas, base.add(offset).div(t.uAtlasTexels)).level(0),
+            t.brickAtlas.sample(base.add(offset).div(t.uAtlasTexels)).level(0),
             address.mask,
           ).mul(t.uAtlasScale),
         ),
@@ -2774,7 +2778,7 @@ export function createVolumeNodeMaterial(
             .and(smoothActive.not()),
           () => {
             sharedTap.assign(
-              texture3D(t.brickAtlas, vec3(resolved.texelBase).div(t.uAtlasTexels)).level(0),
+              t.brickAtlas.sample(vec3(resolved.texelBase).div(t.uAtlasTexels)).level(0),
             );
           },
         );
