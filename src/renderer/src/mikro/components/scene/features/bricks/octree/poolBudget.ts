@@ -345,3 +345,20 @@ export function resolvePlanBytesForAtlas(input: {
   // nothing (same rule as resolvePoolBudget).
   return Math.max(slotBytes, Math.min(resolvedMaxPlanBytes, liveAtlasBytes - headroomBytes));
 }
+
+/**
+ * The bytes a live atlas may grow to: what its pool's share asks for
+ * (`targetAtlasBytes`), but no further than the room the device budget has
+ * left beside every allocated atlas (grown ones still waiting to switch
+ * included). Never below what it has: atlases do not shrink here.
+ */
+export function resolveAtlasGrowthBytes(input: {
+  targetAtlasBytes: number;
+  atlasBytes: number;
+  /** Every atlas allocated on the device, this one included. */
+  allocatedBytes: number;
+  deviceBudgetBytes: number;
+}): number {
+  const room = Math.max(0, input.deviceBudgetBytes - input.allocatedBytes);
+  return Math.max(input.atlasBytes, Math.min(input.targetAtlasBytes, input.atlasBytes + room));
+}

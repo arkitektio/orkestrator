@@ -14,7 +14,7 @@ import { effectiveChunkShapeOf } from "@/core/data/zarr/runner/index";
 import { INTERACTIVE_FETCH_PRIORITY } from "@/core/data/zarr/pool/types";
 import { selectTrimCandidates } from "../octree/brickPoolState";
 import type { BrickArray } from "../octree/brickRepack";
-import { poolHeadroomSlots } from "../octree/poolBudget";
+import { poolHeadroomSlots, resolveAtlasGrowthBytes } from "../octree/poolBudget";
 import { normalizeSlabRanges } from "../octree/occupancySlabs";
 import type { RepackDispatcher } from "../octree/repackDispatcher";
 import {
@@ -48,7 +48,16 @@ import type { LayerState } from "../../../platform/model/layerModel";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
 import { atlasSlotBytes } from "../octree/atlasFormat";
-import { disposeBrickAtlas } from "../gpu/brickAtlas";
+import {
+  abandonAtlasGrowth,
+  beginAtlasGrowth,
+  commitAtlasGrowth,
+  disposeBrickAtlas,
+  planAtlasGrowth,
+  type AtlasGrowth,
+  type BrickAtlas,
+} from "../gpu/brickAtlas";
+import { getInitialVolumeTextureBudgetBytes } from "../../../platform/quality/lodPlanning";
 import {
   createGpuRepacker,
   type GpuFlushOutcome,
@@ -263,6 +272,11 @@ export class BrickResidencyManager {
    * camera is at rest — see startNextFetchesGlobal. */
   private inFlightOnScreen = 0;
   private disposed = false;
+  /** Grown atlases allocated and waiting for their error scopes
+   * (`requestAtlasGrowth`), by the atlas they replace. */
+  private readonly pendingGrowth = new Map<BrickAtlas, AtlasGrowth>();
+  /** Atlases whose grow the device refused: never asked again. */
+  private readonly growthRefused = new WeakSet<BrickAtlas>();
   private lastResidencyBumpAt = 0;
   /** Monotonic plan generation, used as the worker-pool priority of every
    * chunk task a brick fetch enqueues: the pool serves HIGHER priorities
@@ -458,6 +472,7 @@ export class BrickResidencyManager {
       slot.instance?.dispose();
       slot.instance = undefined;
     }
+    this.abandonPendingGrowth();
     for (const pool of this.pools.values()) this.disposePool(pool);
     this.pools.clear();
     this.layerToPoolKey.clear();
@@ -547,6 +562,80 @@ export class BrickResidencyManager {
    */
   poolAtlasBytes(poolKey: string): number | null {
     return this.pools.get(poolKey)?.atlas.byteLength ?? null;
+  }
+
+  /**
+   * Grow a pool's atlas toward `targetAtlasBytes` (what `resolvePoolBudget`
+   * gives the pool NOW), within what the device budget has left. Asked by the
+   * plan tracker when the live atlas is smaller: a pool made while more pools
+   * were open, or capped by the budget other atlases had taken, no longer
+   * keeps its small atlas for life.
+   *
+   * Two phases (`beginAtlasGrowth` / `commitAtlasGrowth`): the bigger texture
+   * is allocated beside the old one, and only once WebGPU says the allocation
+   * held does the atlas switch over, in one synchronous step. A refused grow
+   * leaves the pool as it was and is never asked again. Straight to the
+   * target in one step: every grow copies the whole atlas.
+   *
+   * Reads and writes allocation sizes only, never streaming state (P7). The
+   * switch bumps `atlasEpoch`, the tracker's cue to plan against the bigger
+   * atlas.
+   */
+  requestAtlasGrowth(poolKey: string, targetAtlasBytes: number): void {
+    const renderer = this.renderer;
+    if (this.disposed || renderer === null) return;
+    const pool = this.pools.get(poolKey);
+    if (!pool) return;
+    const atlas = pool.atlas;
+    if (this.pendingGrowth.has(atlas) || this.growthRefused.has(atlas)) return;
+    if (targetAtlasBytes <= atlas.byteLength) return;
+
+    // Room left on the device: every live atlas, and every grown one still
+    // waiting (old and new both exist until the switch).
+    let allocated = 0;
+    for (const other of this.pools.values()) allocated += other.atlas.byteLength;
+    for (const growth of this.pendingGrowth.values()) allocated += growth.plan.byteLength;
+    const slotBytes = atlas.byteLength / atlas.capacity;
+    const targetBytes = resolveAtlasGrowthBytes({
+      targetAtlasBytes,
+      atlasBytes: atlas.byteLength,
+      allocatedBytes: allocated,
+      deviceBudgetBytes: getInitialVolumeTextureBudgetBytes(),
+    });
+    const plan = planAtlasGrowth(atlas, Math.floor(targetBytes / slotBytes));
+    if (!plan) return;
+
+    let growth: AtlasGrowth;
+    try {
+      growth = beginAtlasGrowth(renderer, atlas, plan);
+    } catch (error) {
+      console.warn(`[bricks] atlas growth failed for ${poolKey}`, error);
+      this.growthRefused.add(atlas);
+      return;
+    }
+    this.pendingGrowth.set(atlas, growth);
+    void growth.ready.then((ok) => {
+      if (this.pendingGrowth.get(atlas) !== growth) return; // abandoned meanwhile
+      this.pendingGrowth.delete(atlas);
+      // The pool may have been disposed, rebuilt or moved to another key in
+      // the gap, or the renderer replaced: only an atlas some live pool still
+      // holds, on the device that made the new texture, may switch.
+      const owner = [...this.pools.values()].find((candidate) => candidate.atlas === atlas);
+      if (!ok || this.disposed || this.renderer !== renderer || !owner) {
+        if (!ok) this.growthRefused.add(atlas);
+        abandonAtlasGrowth(growth);
+        return;
+      }
+      commitAtlasGrowth(renderer, growth);
+      owner.pool.grow(atlas.slotGrid);
+      this.deps.viewerStore.getState().bumpAtlasEpoch();
+      this.invalidate();
+    });
+  }
+
+  private abandonPendingGrowth(): void {
+    for (const growth of this.pendingGrowth.values()) abandonAtlasGrowth(growth);
+    this.pendingGrowth.clear();
   }
 
   /** Structured snapshot for the DebugPanel's copyable report. */
@@ -1411,6 +1500,10 @@ export class BrickResidencyManager {
     for (const pool of this.pools.values()) {
       allocatedAtlasBytes += pool.atlas.byteLength;
     }
+    // A grown atlas waiting to switch is allocated already.
+    for (const growth of this.pendingGrowth.values()) {
+      allocatedAtlasBytes += growth.plan.byteLength;
+    }
     const pool = createLayerBrickPool({
       derivation,
       members,
@@ -2258,6 +2351,7 @@ export class BrickResidencyManager {
       slot.instance?.dispose();
       slot.instance = null;
     }
+    this.abandonPendingGrowth();
     for (const pool of this.pools.values()) this.disposePool(pool);
     this.pools.clear();
     this.renderer = null;

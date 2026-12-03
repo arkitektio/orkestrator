@@ -10,7 +10,8 @@ import type { BrickArray } from "../octree/brickRepack";
 import type { BrickSpec } from "../octree/brickSpec";
 import type { Vec3 } from "../../../platform/coords/levelGeometry";
 import { uploadTexSubImage3D } from "./texSubImage3d";
-import type { SceneRenderer } from "../../../platform/gpu/sceneRenderer";
+import { withGpuErrorScopes, type SceneRenderer } from "../../../platform/gpu/sceneRenderer";
+import { syncAtlasNodes } from "./atlasNodes";
 
 /**
  * The brick pool's GPU side: one big `Data3DTexture` per (layer, mode)
@@ -45,6 +46,25 @@ export type BrickAtlas = {
   /** GPU allocation size in bytes (texels × bytes/voxel) — the budget number
    * and, with no CPU mirror, the whole footprint. */
   byteLength: number;
+  /** The largest grid this atlas may reach (`maxSlotGrid`). It grows in z
+   * only (`growBrickAtlas`), so its own ceiling is `gx·gy·maxSlots[2]`. */
+  maxSlots: Vec3;
+  /** How the texture was made, so a grown one is made the same way. */
+  textureOptions: AtlasTextureOptions;
+};
+
+/**
+ * `texture`, `slotGrid`, `capacity`, `size` and `byteLength` CHANGE when the
+ * atlas grows. Read them from the atlas each time; never keep a copy (the
+ * materials read them through `atlasNodes.ts`, the repack and upload paths
+ * look the texture up when they encode).
+ */
+
+export type AtlasTextureOptions = {
+  kind: AtlasKind;
+  filter: "linear" | "nearest";
+  /** r32f + GPU repack: the texture is also a storage binding (P23). */
+  computeStorage: boolean;
 };
 
 /**
@@ -99,6 +119,52 @@ export function chooseSlotGrid(
 }
 
 /**
+ * A slot grid that can GROW to `ceilingSlots` by adding z-layers alone.
+ *
+ * Growing in z keeps every resident slot where it is: a slot index maps to
+ * `(i % gx, ⌊i/gx⌋ % gy, ⌊i/(gx·gy)⌋)`, which does not move while gx and gy
+ * stay, so a grown atlas is the old texture copied to its origin plus free
+ * slots, and no page entry is rewritten. So gx·gy is chosen for the CEILING,
+ * and only gz for the request.
+ *
+ * Today's factorization is kept whenever its own z room already reaches the
+ * ceiling (most small pyramids: their ceiling is a few slots), so those pools
+ * are allocated exactly as before. Otherwise the start may sit up to one
+ * z-layer below `desiredSlots`; it grows back on the first replan.
+ */
+export function chooseGrowableSlotGrid(
+  desiredSlots: number,
+  maxSlots: Vec3,
+  minSlots: number,
+  ceilingSlots: number,
+): { slotGrid: Vec3; capacity: number } {
+  const exact = chooseSlotGrid(desiredSlots, maxSlots, minSlots);
+  const reach = (grid: Vec3) => grid[0] * grid[1] * maxSlots[2];
+  if (ceilingSlots <= exact.capacity || reach(exact.slotGrid) >= ceilingSlots) return exact;
+
+  // The smallest gx·gy whose full z room covers the ceiling, wide first.
+  const wantedLayer = Math.ceil(ceilingSlots / maxSlots[2]);
+  let best: [number, number] | null = null;
+  for (let gx = Math.min(maxSlots[0], wantedLayer); gx >= 1; gx--) {
+    const gy = Math.ceil(wantedLayer / gx);
+    if (gy > maxSlots[1]) break;
+    if (best === null || gx * gy < best[0] * best[1]) best = [gx, gy];
+    if (gx * gy === wantedLayer) break;
+  }
+  // No layer covers it (the ceiling is past the extent itself): the largest
+  // layer the extent allows still grows the furthest.
+  const [gx, gy] = best ?? [maxSlots[0], maxSlots[1]];
+  const layer = gx * gy;
+  let gz = Math.min(maxSlots[2], Math.floor(Math.max(1, desiredSlots) / layer));
+  // A layer bigger than the request would overshoot the budget from the
+  // start: then today's grid is the better deal, growing only within its room.
+  if (gz < 1) return exact;
+  // The P16 coarsest-level floor overrides the budget, as in chooseSlotGrid.
+  if (layer * gz < minSlots) gz = Math.min(maxSlots[2], Math.ceil(minSlots / layer));
+  return { slotGrid: [gx, gy, gz], capacity: layer * gz };
+}
+
+/**
  * Slots per axis a page entry can address: its slot coordinates are one byte
  * each (`encodePageEntry`), so coordinate 256 would wrap to 0 and the brick
  * would be read out of somebody else's slot.
@@ -123,6 +189,12 @@ export function createBrickAtlas(opts: {
   desiredSlots: number;
   /** P16 coarsest-grid floor; overrides the byte budget when they conflict. */
   minSlots?: number;
+  /**
+   * The most slots this atlas may ever grow to (`growBrickAtlas`): the grid's
+   * x/y are sized so z-layers alone can reach it. Omitted = never grows past
+   * the room the request's own grid leaves.
+   */
+  ceilingSlots?: number;
   maxExtent: number;
   filter: "linear" | "nearest";
   /**
@@ -146,16 +218,46 @@ export function createBrickAtlas(opts: {
   const slotSize: Vec3 = [spec.stored[0], spec.stored[1], atlasSlotDepth(spec, kind)];
 
   const maxSlots = maxSlotGrid(slotSize, maxExtent);
-  const { slotGrid, capacity } = chooseSlotGrid(
+  const { slotGrid, capacity } = chooseGrowableSlotGrid(
     desiredSlots,
     maxSlots,
     opts.minSlots ?? 1,
+    opts.ceilingSlots ?? 0,
   );
-  const [gx, gy, gz] = slotGrid;
+  const size = gridTexels(slotGrid, slotSize);
+  const textureOptions: AtlasTextureOptions = {
+    kind,
+    filter,
+    computeStorage: opts.computeStorage === true,
+  };
 
-  const size: Vec3 = [gx * slotSize[0], gy * slotSize[1], gz * slotSize[2]];
-  const elementCount = size[0] * size[1] * size[2];
-  const bytesPerVoxel = atlasBytesPerVoxel(kind);
+  return {
+    texture: makeAtlasTexture(size, textureOptions),
+    kind,
+    channelsPerTexel: atlasChannelsPerTexel(kind),
+    slotSize,
+    slotGrid,
+    capacity,
+    size,
+    dataScale: kind === "r8" || kind === "rgba8" ? 255 : kind === "r16f" ? 65535 : 1,
+    byteLength: size[0] * size[1] * size[2] * atlasBytesPerVoxel(kind),
+    maxSlots,
+    textureOptions,
+  };
+}
+
+const gridTexels = (slotGrid: Vec3, slotSize: Vec3): Vec3 => [
+  slotGrid[0] * slotSize[0],
+  slotGrid[1] * slotSize[1],
+  slotGrid[2] * slotSize[2],
+];
+
+/**
+ * The atlas texture itself. The ONE factory for it: a grown atlas must be made
+ * exactly like the first, or it silently loses what these flags carry.
+ */
+function makeAtlasTexture(size: Vec3, options: AtlasTextureOptions): THREE.Data3DTexture {
+  const { kind, filter } = options;
   // No CPU backing: WebGPU textures are zero-initialized by spec, so a
   // null-data Data3DTexture starts black and every byte arrives via
   // writeTexture (this also skips the one-time full zero upload a mirror
@@ -179,6 +281,8 @@ export function createBrickAtlas(opts: {
   texture.wrapR = THREE.ClampToEdgeWrapping;
   texture.unpackAlignment = 1;
   texture.flipY = false;
+  // A copy into a grown atlas would otherwise rebuild mips it does not have.
+  texture.generateMipmaps = false;
   texture.needsUpdate = true; // create the GPU texture
   // The load-bearing line of a mirror-less atlas: three's Textures.updateTexture
   // runs `backend.createTexture` (pure GPU allocation — WebGPU zero-
@@ -191,7 +295,7 @@ export function createBrickAtlas(opts: {
   // byte arrives through `uploadTexSubImage3D`'s direct queue writes.
   texture.source.dataReady = false;
 
-  if (opts.computeStorage && kind === "r32f") {
+  if (options.computeStorage && kind === "r32f") {
     // In three r184 this flag's ONLY effect on a sampled Data3DTexture is
     // adding GPUTextureUsage.STORAGE_BINDING at createTexture
     // (WebGPUTextureUtils.js) — sampling bindings key off isData3DTexture and
@@ -199,18 +303,103 @@ export function createBrickAtlas(opts: {
     // r184 source; the gpu-repack parity self-test guards three upgrades.
     (texture as THREE.Data3DTexture & { isStorageTexture?: boolean }).isStorageTexture = true;
   }
+  return texture;
+}
 
+// ---------------------------------------------------------------------------
+// Growth
+// ---------------------------------------------------------------------------
+
+/** What an atlas becomes when it grows: z-layers added, x/y unchanged. */
+export type AtlasGrowthPlan = {
+  slotGrid: Vec3;
+  capacity: number;
+  size: Vec3;
+  byteLength: number;
+};
+
+/**
+ * The grid an atlas reaches on the way to `targetSlots`, or null when it
+ * cannot add even one z-layer (the target is within a layer of what it has,
+ * or its z room is spent). Never past `targetSlots`: the target is a byte
+ * budget's worth of slots.
+ */
+export function planAtlasGrowth(atlas: BrickAtlas, targetSlots: number): AtlasGrowthPlan | null {
+  const [gx, gy, gz] = atlas.slotGrid;
+  const layer = gx * gy;
+  const nextGz = Math.min(atlas.maxSlots[2], Math.floor(targetSlots / layer));
+  if (nextGz <= gz) return null;
+  const slotGrid: Vec3 = [gx, gy, nextGz];
+  const size = gridTexels(slotGrid, atlas.slotSize);
   return {
-    texture,
-    kind,
-    channelsPerTexel: atlasChannelsPerTexel(kind),
-    slotSize,
     slotGrid,
-    capacity,
+    capacity: layer * nextGz,
     size,
-    dataScale: kind === "r8" || kind === "rgba8" ? 255 : kind === "r16f" ? 65535 : 1,
-    byteLength: elementCount * bytesPerVoxel,
+    byteLength: size[0] * size[1] * size[2] * atlasBytesPerVoxel(atlas.kind),
   };
+}
+
+/** A grown texture allocated but not yet in use. */
+export type AtlasGrowth = {
+  atlas: BrickAtlas;
+  plan: AtlasGrowthPlan;
+  texture: THREE.Data3DTexture;
+  /** Resolves true once the allocation is known to have succeeded. */
+  ready: Promise<boolean>;
+};
+
+/**
+ * Phase one of a grow: allocate the bigger texture beside the old one, under
+ * WebGPU error scopes. WebGPU reports an allocation that ran out of memory
+ * only asynchronously, so nothing switches yet: the old atlas keeps serving
+ * and keeps taking uploads until `commitAtlasGrowth`.
+ */
+export function beginAtlasGrowth(
+  renderer: SceneRenderer,
+  atlas: BrickAtlas,
+  plan: AtlasGrowthPlan,
+): AtlasGrowth {
+  const texture = makeAtlasTexture(plan.size, atlas.textureOptions);
+  const ready = withGpuErrorScopes(renderer, () => {
+    (renderer as unknown as { initTexture?: (t: THREE.Texture) => void }).initTexture?.(texture);
+  });
+  return { atlas, plan, texture, ready };
+}
+
+/**
+ * Phase two, synchronous from start to end so no upload can land between the
+ * copy and the swap: copy the old texture into the new one's origin (slot
+ * coordinates do not move, see `chooseGrowableSlotGrid`), switch the atlas
+ * over, point every material at it, and release the old texture. Uploads
+ * queued before this run before the copy (one queue, in order) and are
+ * carried over; everything after it reads `atlas.texture` and finds the new
+ * one.
+ */
+export function commitAtlasGrowth(renderer: SceneRenderer, growth: AtlasGrowth): void {
+  const { atlas, plan, texture } = growth;
+  const old = atlas.texture;
+  const [w, h, d] = atlas.size;
+  // A FULL Box3: without a region the backend copies width × height × ONE
+  // slice (WebGPUBackend.copyTextureToTexture defaults depth to 1).
+  renderer.copyTextureToTexture(
+    old,
+    texture,
+    new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(w, h, d)),
+    new THREE.Vector3(0, 0, 0),
+  );
+  atlas.texture = texture;
+  atlas.slotGrid = plan.slotGrid;
+  atlas.capacity = plan.capacity;
+  atlas.size = plan.size;
+  atlas.byteLength = plan.byteLength;
+  syncAtlasNodes(atlas);
+  // WebGPU keeps the memory until the submitted copy has read it.
+  old.dispose();
+}
+
+/** A grow that will not happen: release the texture it allocated. */
+export function abandonAtlasGrowth(growth: AtlasGrowth): void {
+  growth.texture.dispose();
 }
 
 /**

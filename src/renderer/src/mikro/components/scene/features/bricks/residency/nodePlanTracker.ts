@@ -338,6 +338,18 @@ export function startNodePlanTracking({
       // level forever (P25).
       const liveAtlasBytes =
         viewerState.brickSystem?.poolAtlasBytes(members[0].poolKey) ?? null;
+      // The live atlas is smaller than the pool's share NOW — made while more
+      // pools were open, or capped by what other atlases had taken: grow it.
+      // Only while the camera rests (a grow copies the whole atlas), and the
+      // plan below still fits the atlas that exists; the bigger one reaches
+      // plans from the replan its switch triggers (`atlasEpoch`).
+      if (
+        liveAtlasBytes !== null &&
+        liveAtlasBytes < resolved.atlasBytes &&
+        !viewStore.getState().cameraMoving
+      ) {
+        viewerState.brickSystem?.requestAtlasGrowth(members[0].poolKey, resolved.atlasBytes);
+      }
       const maxPlanBytes =
         liveAtlasBytes === null
           ? resolved.maxPlanBytes
@@ -592,6 +604,7 @@ export function startNodePlanTracking({
   let lastDimSelections = initialViewer.dimSelections;
   let lastWorldSelections = initialViewer.worldSelections;
   let lastLayerAxisInstants = initialViewer.layerAxisInstants;
+  let lastAtlasEpoch = initialViewer.atlasEpoch;
   const unsubscribeViewer = viewerStore.subscribe((state) => {
     if (
       state.layerViewRanges !== lastViewRanges ||
@@ -608,7 +621,9 @@ export function startNodePlanTracking({
       state.currentZ !== lastCurrentZ ||
       state.dimSelections !== lastDimSelections ||
       state.worldSelections !== lastWorldSelections ||
-      state.layerAxisInstants !== lastLayerAxisInstants
+      state.layerAxisInstants !== lastLayerAxisInstants ||
+      // An atlas grew: plan against the bigger allocation.
+      state.atlasEpoch !== lastAtlasEpoch
     ) {
       lastViewRanges = state.layerViewRanges;
       lastViewSnapshot = state.viewSnapshot;
@@ -618,6 +633,7 @@ export function startNodePlanTracking({
       lastDimSelections = state.dimSelections;
       lastWorldSelections = state.worldSelections;
       lastLayerAxisInstants = state.layerAxisInstants;
+      lastAtlasEpoch = state.atlasEpoch;
       schedule();
     }
   });

@@ -278,9 +278,10 @@ export function createLayerBrickPool(input: {
     coarsestGrid[0] * coarsestGrid[1] * coarsestGrid[2] + MIN_POOL_HEADROOM_SLOTS,
   );
   // Creation-order overshoot guard: shares divide by the CURRENT pool count
-  // and existing atlases are never resized, so pools created when few
-  // existed keep their large allocations and the SUM across pools could
-  // exceed the device budget as layers open.
+  // and existing atlases never shrink, so pools created when few existed
+  // keep their large allocations and the SUM across pools could exceed the
+  // device budget as layers open. (They do GROW: a pool capped here grows
+  // toward its share once the budget frees up — `requestAtlasGrowth`.)
   // Cap this pool's allocation to what the device budget has LEFT, never
   // below the coarsest floor (the shader's fallback invariant, P18 —
   // `assessPoolViability` already vetted the floor itself as affordable).
@@ -306,6 +307,9 @@ export function createLayerBrickPool(input: {
     // The P16 floor travels with the request so the grid factorization can
     // tell "under budget" from "cannot hold the coarsest level".
     minSlots,
+    // How far it may ever grow: the whole pyramid, or the whole device
+    // budget, whichever is less. The grid's x/y are sized for it.
+    ceilingSlots: Math.min(maxUsefulSlots, Math.floor(deviceBudgetBytes / slotBytes)),
     maxExtent: maxTextureExtent,
     filter: spec.border > 0 ? "linear" : "nearest",
     // A phasor layer never repacks on the GPU (the kernel cannot reduce), so

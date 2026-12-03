@@ -317,12 +317,51 @@ removed. Kept as a snapshot rather than probed per launch because planner and
 allocator read it synchronously — some scene modules while they are being
 imported — and must agree: `getRendererBudget()` is the one resolved value
 both read. The decoded-chunk cache follows the same module (half the ceiling,
-at most an eighth of real RAM) and is sized once per session. Not handled: an
-atlas allocation that runs out of memory does not shrink and retry, and the
-ceiling is a share of the card's TOTAL, sampled once. Detection is the user's
+at most an eighth of real RAM) and is sized once per session. Not handled: a
+NEW atlas whose allocation runs out of memory does not shrink and retry (a
+grow does, see below), and the ceiling is a share of the card's TOTAL,
+sampled once. Detection is the user's
 to switch off (Settings → Bug reports, on by default): off means no probe, the
 snapshot is dropped and the old rule applies. The same snapshot is what a bug
 report attaches (also on by default, also switchable there).
+**Atlases grow (2026-12-03).** A live atlas is no longer its creation size
+for life. When the tracker finds a pool's atlas smaller than what
+`resolvePoolBudget` gives it now (it was made while more pools were open, or
+capped by what other atlases had taken) and the camera rests, it calls
+`BrickResidencyManager.requestAtlasGrowth`, which grows it straight to that
+share, within the room the device budget has left:
+
+- **z only.** A slot index maps to `(i % gx, ⌊i/gx⌋ % gy, ⌊i/(gx·gy)⌋)`, so
+  while gx and gy stay every resident keeps its coordinates: a grown atlas is
+  the old texture copied to its origin plus free slots, and no page entry is
+  rewritten (`BrickPoolState.grow`). `chooseGrowableSlotGrid` sizes gx·gy at
+  creation for the pool's CEILING (`min(totalBrickCount, budget/slotBytes)`)
+  and only gz for the request; today's factorization is kept whenever its
+  own z room already reaches the ceiling. The reach is at most z room × the
+  start (31× for a one-channel 3D slot, 15× for two, 7× for four); further
+  would need a re-grid, the same remap a shrink needs (not built).
+- **Two phases.** `beginAtlasGrowth` allocates the bigger texture beside the
+  old one under WebGPU out-of-memory and validation scopes
+  (`withGpuErrorScopes`, `sceneRenderer.ts`); the old atlas keeps serving
+  and taking uploads. Once the scopes resolve clean, `commitAtlasGrowth`
+  copies, switches and disposes in ONE synchronous step, so no upload lands
+  between the copy and the switch (uploads queued before it run before the
+  copy: one queue, in order). A refused grow leaves the pool as it was and is
+  never asked again; a pool disposed, moved or rebuilt in the gap abandons it.
+- **Every reader follows.** The materials sample through one shared node per
+  atlas (`gpu/atlasNodes.ts`: a base `texture3D` plus `uAtlasTexels`, tapped
+  with `.sample()` / `.load()`, whose clones read the base's value), so
+  `syncAtlasNodes` moves every material at once; the repack and upload paths
+  look `atlas.texture` up when they encode. The full `Box3` region matters:
+  without it three's backend copies one z-slice.
+- **Replan.** The switch bumps `atlasEpoch` (brick slice), a tracker trigger:
+  plans stay clamped to the atlas that exists, and the bigger one is spent
+  from the next plan on. An allocation size, not residency (P7).
+
+Atlases still never SHRINK: a plate of wells panned across grows each in
+turn and gives nothing back. That, and starting pools small on purpose, is
+the next step.
+
 The `totalBrickCount` cap matters: a tiny 4-brick debug layer must not allocate
 a 296-slot float32 atlas (pitfall P4).
 
@@ -1955,7 +1994,8 @@ No longer deferred:
 - **atlas-sum creation cap** (`ensurePool`): a new pool's allocation is capped
   to what the device budget has left across ALL live atlases (never below the
   coarsest floor), fixing the creation-order overshoot where early pools kept
-  budget/2-sized atlases as more layers opened;
+  budget/2-sized atlases as more layers opened — and since 2026-12-03 a pool
+  capped there grows into its share once the budget frees up (§2.5);
 - **step pitch on the MAX spatial scale component** (`levelPitch` — stepLen,
   refStep, `uMinDelta`, the tricubic gate, and the label raymarcher), closing
   the last `.x`-vs-max lockstep gap with `wantFiner`/`desiredLevelAt` —

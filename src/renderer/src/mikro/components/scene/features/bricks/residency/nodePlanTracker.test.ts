@@ -63,7 +63,13 @@ type ViewerSubset = Pick<
   | "getArrayForStoreId"
   | "setNodePlans"
   | "setUnplannableLayers"
-> & { brickSystem: { poolAtlasBytes: (poolKey: string) => number | null } | null };
+> & {
+  atlasEpoch: number;
+  brickSystem: {
+    poolAtlasBytes: (poolKey: string) => number | null;
+    requestAtlasGrowth: (poolKey: string, targetAtlasBytes: number) => void;
+  } | null;
+};
 
 const makeStores = (
   layers: LayerState[] = [layer],
@@ -71,6 +77,9 @@ const makeStores = (
    * null (default) = no pool allocated yet, which skips the tracker's clamp. */
   liveAtlasBytes: number | null = null,
 ) => {
+  // Mutable, so a test can grow the "live" atlas between replans.
+  const live = { atlasBytes: liveAtlasBytes };
+  const requestAtlasGrowth = vi.fn();
   const viewerStore = createStore<ViewerSubset>((set) => ({
     layerViewRanges: {},
     lodBias: 1,
@@ -78,7 +87,11 @@ const makeStores = (
     residencyVersion: 0,
     nodePlans: {},
     unplannableLayers: {},
-    brickSystem: liveAtlasBytes === null ? null : { poolAtlasBytes: () => liveAtlasBytes },
+    atlasEpoch: 0,
+    brickSystem:
+      liveAtlasBytes === null
+        ? null
+        : { poolAtlasBytes: () => live.atlasBytes, requestAtlasGrowth },
     getArrayForStoreId: ((storeId: string) => {
       const arr = ARRAYS[storeId];
       if (!arr) throw new Error(`unknown store ${storeId}`);
@@ -104,7 +117,7 @@ const makeStores = (
     displayMode: "2D" as const,
   })) as unknown as StoreApi<ModeState>;
 
-  return { viewerStore, sceneStore, viewStore, modeStore };
+  return { viewerStore, sceneStore, viewStore, modeStore, live, requestAtlasGrowth };
 };
 
 // Long enough to cross the tracker's MIN_REPLAN_INTERVAL_MS debounce.
@@ -168,6 +181,41 @@ describe("startNodePlanTracking", () => {
     expect(plan.planBudgetBytes).toBe(2 * SLOT_BYTES);
     expect(plan.planBytes).toBeLessThanOrEqual(3 * SLOT_BYTES);
 
+    stop();
+  });
+
+  it("asks a live atlas smaller than the pool's share to grow, and plans against it once it has", async () => {
+    // The atlas a pool got while more pools were open (or while others had
+    // taken the budget) no longer stays that size for life.
+    const stores = makeStores([layer], 3 * SLOT_BYTES);
+    const stop = startNodePlanTracking(stores);
+    stores.viewerStore.setState({ layerViewRanges: { [LAYER_ID]: FULL_VIEW } });
+    await settle();
+
+    expect(stores.requestAtlasGrowth).toHaveBeenCalled();
+    const [, target] = stores.requestAtlasGrowth.mock.calls.at(-1)!;
+    expect(target).toBeGreaterThan(3 * SLOT_BYTES);
+    expect(stores.viewerStore.getState().nodePlans[LAYER_ID].planBudgetBytes).toBe(2 * SLOT_BYTES);
+
+    // The grow lands: the manager bumps atlasEpoch, and the replan it triggers
+    // spends the bigger atlas.
+    stores.live.atlasBytes = PYRAMID_BRICKS * SLOT_BYTES;
+    stores.viewerStore.setState({ atlasEpoch: 1 });
+    await settle();
+    const plan = stores.viewerStore.getState().nodePlans[LAYER_ID];
+    expect(plan.planBudgetBytes).toBe(PYRAMID_BRICKS * SLOT_BYTES);
+    expect(plan.targetLevel).toBe(0);
+
+    stop();
+  });
+
+  it("does not ask for a grow while the camera moves", async () => {
+    const stores = makeStores([layer], 3 * SLOT_BYTES);
+    stores.viewStore.setState({ cameraMoving: true } as Partial<ViewState>);
+    const stop = startNodePlanTracking(stores);
+    stores.viewerStore.setState({ layerViewRanges: { [LAYER_ID]: FULL_VIEW } });
+    await new Promise((resolve) => setTimeout(resolve, 600)); // the motion interval
+    expect(stores.requestAtlasGrowth).not.toHaveBeenCalled();
     stop();
   });
 

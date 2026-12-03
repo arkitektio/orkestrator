@@ -16,8 +16,9 @@
  * atlas allocator both read the GPU ceiling and must see the same number, or a
  * plan is sized for an atlas that does not exist; a getter over one resolved
  * value makes disagreement impossible. A change reaches plans at the next
- * replan and atlases at the next pool creation — live atlases are never
- * resized.
+ * replan and atlases at the next pool creation; a live atlas GROWS toward a
+ * raised budget at the next settled replan (`requestAtlasGrowth`) and never
+ * shrinks.
  */
 
 const MiB = 1024 * 1024;

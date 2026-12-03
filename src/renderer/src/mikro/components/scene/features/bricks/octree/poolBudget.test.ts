@@ -18,6 +18,7 @@ import {
   resolveDecodeFloorBytes,
   resolveDecodeBudgetBytes,
   resolveAutoPlanCapBytes,
+  resolveAtlasGrowthBytes,
   resolvePlanBytesForAtlas,
   resolvePoolBudget,
 } from "./poolBudget";
@@ -486,5 +487,40 @@ describe("getDecodedChunkCacheBytes", () => {
   it("takes the stored size at the next start", () => {
     applyRendererBudgetSettings({ rendererHardware: hardware, rendererDecodeCacheMB: 1024 });
     expect(getDecodedChunkCacheBytes()).toBe(1024 * MiB);
+  });
+});
+
+describe("resolveAtlasGrowthBytes", () => {
+  it("grows to the pool's share when the device has the room", () => {
+    expect(
+      resolveAtlasGrowthBytes({
+        targetAtlasBytes: 300,
+        atlasBytes: 100,
+        allocatedBytes: 400,
+        deviceBudgetBytes: 1000,
+      }),
+    ).toBe(300);
+  });
+
+  it("stops at the room the other atlases leave", () => {
+    expect(
+      resolveAtlasGrowthBytes({
+        targetAtlasBytes: 300,
+        atlasBytes: 100,
+        allocatedBytes: 950,
+        deviceBudgetBytes: 1000,
+      }),
+    ).toBe(150);
+  });
+
+  it("never shrinks, even past the budget", () => {
+    expect(
+      resolveAtlasGrowthBytes({
+        targetAtlasBytes: 300,
+        atlasBytes: 100,
+        allocatedBytes: 1200,
+        deviceBudgetBytes: 1000,
+      }),
+    ).toBe(100);
   });
 });

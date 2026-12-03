@@ -15,13 +15,46 @@ export type SlotRef = { index: number; coords: Vec3 };
 export type ProtectedKeys = { has(key: string): boolean };
 
 export class BrickPoolState {
-  readonly capacity: number;
+  private _slotGrid: Vec3;
+  private _capacity: number;
   private readonly keyToSlot = new Map<string, number>();
   private readonly freeSlots: number[] = [];
 
-  constructor(readonly slotGrid: Vec3) {
-    this.capacity = slotGrid[0] * slotGrid[1] * slotGrid[2];
-    for (let i = this.capacity - 1; i >= 0; i--) this.freeSlots.push(i);
+  constructor(slotGrid: Vec3) {
+    this._slotGrid = slotGrid;
+    this._capacity = slotGrid[0] * slotGrid[1] * slotGrid[2];
+    for (let i = this._capacity - 1; i >= 0; i--) this.freeSlots.push(i);
+  }
+
+  get slotGrid(): Vec3 {
+    return this._slotGrid;
+  }
+
+  get capacity(): number {
+    return this._capacity;
+  }
+
+  /**
+   * Follow the atlas to a bigger grid (`commitAtlasGrowth`). Only z may grow:
+   * with gx and gy fixed every index keeps its coordinates, so residents stay
+   * put and the new indices are simply free — the lowest handed out first,
+   * as at construction.
+   */
+  grow(slotGrid: Vec3): void {
+    const [gx, gy, gz] = this._slotGrid;
+    if (slotGrid[0] !== gx || slotGrid[1] !== gy || slotGrid[2] < gz) {
+      throw new Error(
+        `BrickPoolState.grow: only z may grow (${this._slotGrid.join("×")} → ${slotGrid.join("×")})`,
+      );
+    }
+    const capacity = slotGrid[0] * slotGrid[1] * slotGrid[2];
+    // freeSlots is a stack popped from the end: put the new indices UNDER the
+    // free ones already there, highest first, so the existing order holds.
+    const added: number[] = [];
+    for (let i = capacity - 1; i >= this._capacity; i--) added.push(i);
+    this.freeSlots.unshift(...added);
+    this._slotGrid = slotGrid;
+    this._capacity = capacity;
   }
 
   get size(): number {
@@ -102,7 +135,7 @@ export class BrickPoolState {
   clear(): void {
     this.keyToSlot.clear();
     this.freeSlots.length = 0;
-    for (let i = this.capacity - 1; i >= 0; i--) this.freeSlots.push(i);
+    for (let i = this._capacity - 1; i >= 0; i--) this.freeSlots.push(i);
   }
 }
 

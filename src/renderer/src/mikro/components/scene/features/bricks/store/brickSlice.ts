@@ -42,6 +42,12 @@ export interface BrickSlice {
    * (their memos key on pool identity). */
   poolsVersion: number;
   bumpPoolsVersion: () => void;
+  /** Bumped when a pool's atlas GREW (`requestAtlasGrowth`). A replan
+   * trigger: plans are clamped to the atlas that exists, so the bigger one is
+   * only spent from the next plan on. Not residency (P7): it moves a handful
+   * of times per session, never per upload. */
+  atlasEpoch: number;
+  bumpAtlasEpoch: () => void;
   /** Handle to the brick residency manager (owned by BrickSystemProvider). */
   brickSystem: BrickResidencyManager | null;
   registerBrickSystem: (manager: BrickResidencyManager | null) => void;
@@ -62,6 +68,8 @@ export const createBrickSlice: ViewerSliceOf<BrickSlice> = (set) => ({
   bumpResidencyVersion: () => set((state) => ({ residencyVersion: state.residencyVersion + 1 })),
   poolsVersion: 0,
   bumpPoolsVersion: () => set((state) => ({ poolsVersion: state.poolsVersion + 1 })),
+  atlasEpoch: 0,
+  bumpAtlasEpoch: () => set((state) => ({ atlasEpoch: state.atlasEpoch + 1 })),
   brickSystem: null,
   registerBrickSystem: (manager) => set({ brickSystem: manager }),
   unplannableLayers: {},

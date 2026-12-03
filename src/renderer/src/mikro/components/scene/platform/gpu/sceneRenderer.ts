@@ -24,6 +24,8 @@ type MinimalGPUDevice = {
     ) => void;
   };
   limits: { maxTextureDimension3D?: number };
+  pushErrorScope?: (filter: "validation" | "out-of-memory" | "internal") => void;
+  popErrorScope?: () => Promise<{ message?: string } | null>;
   /** GPUAdapterInfo — on the device per the WebGPU spec. */
   adapterInfo?: { vendor?: string; architecture?: string; device?: string; description?: string };
 };
@@ -68,4 +70,42 @@ export function getGpuKey(renderer: SceneRenderer): string {
     if (key) return `webgpu:${key}`;
   }
   return "unknown";
+}
+
+/**
+ * Run `fn` (GPU object creation) under out-of-memory and validation error
+ * scopes. Resolves true when neither fired. WebGPU reports both only
+ * asynchronously: an allocation that failed hands back an invalid object
+ * synchronously, and only the popped scope says so. Without a device (tests,
+ * a detached renderer) `fn` runs and the answer is true.
+ */
+export function withGpuErrorScopes(renderer: SceneRenderer, fn: () => void): Promise<boolean> {
+  const device = getWebGPUDevice(renderer);
+  if (!device?.pushErrorScope || !device.popErrorScope) {
+    fn();
+    return Promise.resolve(true);
+  }
+  device.pushErrorScope("out-of-memory");
+  device.pushErrorScope("validation");
+  let thrown: unknown = null;
+  try {
+    fn();
+  } catch (error) {
+    thrown = error;
+  }
+  // Pop both, in reverse order, whatever fn did.
+  const validation = device.popErrorScope();
+  const outOfMemory = device.popErrorScope();
+  if (thrown !== null) {
+    void Promise.all([validation, outOfMemory]).catch(() => undefined);
+    throw thrown;
+  }
+  return Promise.all([validation, outOfMemory]).then(
+    ([validationError, memoryError]) => {
+      const error = memoryError ?? validationError;
+      if (error) console.warn("[gpu] allocation refused:", error.message ?? error);
+      return error === null;
+    },
+    () => false,
+  );
 }
