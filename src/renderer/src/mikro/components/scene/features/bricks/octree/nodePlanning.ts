@@ -119,6 +119,14 @@ export type LayerNodePlan = {
   slabZ: number | null;
   nodes: PlannedNode[];
   planBytes: number;
+  /**
+   * The layer was MEASURED off screen (`viewRange === null`): the plan is
+   * empty because nothing of it is near the view, not because it is cropped
+   * away or its slice is missing. Residency makes no pool for a group whose
+   * every plan says so, and releases one after it has said so for a while
+   * (`OFFSCREEN_POOL_GRACE_MS`).
+   */
+  offscreen?: true;
 };
 
 /**
@@ -610,11 +618,12 @@ export function planLayerNodes({
     return empty(coarsest, null);
   }
   if (clipBox === "outside") return empty(coarsest, null);
-  // Measured off screen: nothing to fetch. Its residents stay in the atlas:
-  // with nothing fetched nothing evicts them, and only the headroom trim
-  // (`trimUnreachableResidents`, finer than coarsest, when the pool is full)
-  // can release some. Panning back finds the rest.
-  if (viewRange === null) return empty(coarsest, null);
+  // Measured off screen: nothing to fetch. Its residents stay in the atlas
+  // for a while (nothing fetched, nothing evicted), so a quick pan back finds
+  // them; residency releases the whole pool once every member has been off
+  // screen for `OFFSCREEN_POOL_GRACE_MS`, or sooner when an on-screen pool
+  // needs the room.
+  if (viewRange === null) return { ...empty(coarsest, null), offscreen: true };
   if (
     clipBox &&
     mode === "2D" &&
@@ -1334,6 +1343,7 @@ export function sameNodePlan(a: LayerNodePlan, b: LayerNodePlan): boolean {
     a.targetLevel === b.targetLevel &&
     a.budgetMinLevel === b.budgetMinLevel &&
     a.slabZ === b.slabZ &&
+    a.offscreen === b.offscreen &&
     a.nodes.length === b.nodes.length &&
     a.nodes.every((node, i) => node.key === b.nodes[i].key && node.role === b.nodes[i].role)
   );

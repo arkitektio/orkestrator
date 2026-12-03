@@ -41,7 +41,7 @@ export const LayerRow = ({
   isSelected: boolean;
   onSelect: () => void;
   onUpdate: (updated: LayerState) => void;
-  onFocus: (layerId: string) => void;
+  onFocus: (layerId: string, layer?: LayerState) => void;
   /** Remove the layer from its scene. */
   onRemove?: () => void;
   /**
@@ -131,7 +131,8 @@ export const LayerRow = ({
           title="Fit camera to layer"
           onClick={(e) => {
             e.stopPropagation();
-            onFocus(layer.id);
+            // The layer too: one without a pool has nothing mounted to frame.
+            onFocus(layer.id, layer);
           }}
         >
           <Focus className="h-3 w-3" />

@@ -39,6 +39,20 @@ import type { LayerBrickPool, PoolDerivation } from "./residencyTypes";
  * wake-ups, `poolsVersion`, `volumeInputs`, frames).
  */
 
+/**
+ * How long a pool whose layers are all off screen is kept before it is
+ * released. Short on purpose: the visibility band (`OFFSCREEN_MARGIN`, a
+ * quarter of the view on each side) is the spatial hysteresis already, so
+ * this only covers a pan out and straight back. An on-screen pool that needs
+ * the room releases one sooner.
+ */
+export const OFFSCREEN_POOL_GRACE_MS = 5000;
+
+/** A group of layers as one key: their ids, sorted. Order-free, and stable
+ * across a slider move (which re-keys every pool). */
+export const membersKeyOf = (layerIds: Iterable<string>): string =>
+  [...layerIds].sort().join("\u0000");
+
 /** Page-table texture extent cap — also the WebGPU spec MINIMUM for
  * `maxTextureDimension3D`, so it doubles as the detached-renderer fallback. */
 export const PAGE_TEXTURE_MAX_EXTENT = 2048;
@@ -215,6 +229,22 @@ export function retargetMovedPool(
 }
 
 /**
+ * The atlas bytes a fresh pool for `derivation` asks for when `planCount`
+ * pools split the device budget (before the cap on what other atlases left).
+ * `createLayerBrickPool` allocates from it; the manager reads it to decide
+ * whether pools off screen must make room first.
+ */
+export function poolShareBytes(derivation: PoolDerivation, planCount: number): number {
+  const slotBytes = atlasSlotBytes(derivation.spec, atlasKindForGeometry(derivation.geometry));
+  return resolvePoolBudget({
+    deviceBudgetBytes: getInitialVolumeTextureBudgetBytes(),
+    poolCount: planCount,
+    slotBytes,
+    totalBrickBytes: totalBrickCount(derivation.geometry, derivation.spec) * slotBytes,
+  }).atlasBytes;
+}
+
+/**
  * Allocate a FRESH pool for one derivation group: page-table layout, the
  * budgeted atlas (see the budget notes inline), its eagerly created backend
  * texture, and the pool record. Null when the geometry has no page-table
@@ -253,14 +283,8 @@ export function createLayerBrickPool(input: {
   // that maxes the budget leaves zero free slots and the pool thrashes.
   const atlasKind = atlasKindForGeometry(geometry);
   const slotBytes = atlasSlotBytes(spec, atlasKind);
-  const maxUsefulSlotsForBudget = totalBrickCount(geometry, spec);
   const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
-  const { atlasBytes } = resolvePoolBudget({
-    deviceBudgetBytes,
-    poolCount: planCount,
-    slotBytes,
-    totalBrickBytes: maxUsefulSlotsForBudget * slotBytes,
-  });
+  const atlasBytes = poolShareBytes(derivation, planCount);
   const coarsestGrid = brickGridForLevel(geometry, spec, geometry.levels.length - 1);
   // `PAGE_TEXTURE_MAX_EXTENT` is 2048 and 2048 is also the WebGPU spec
   // MINIMUM for `maxTextureDimension3D`, so the detached fallback below is

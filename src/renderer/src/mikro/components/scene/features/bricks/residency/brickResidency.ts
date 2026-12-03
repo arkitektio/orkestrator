@@ -85,6 +85,9 @@ import {
   buildPoolDerivation,
   createLayerBrickPool,
   deriveLayerStructure,
+  membersKeyOf,
+  OFFSCREEN_POOL_GRACE_MS,
+  poolShareBytes,
   resetPoolContents,
   retargetMovedPool,
   type LayerStructure,
@@ -277,6 +280,15 @@ export class BrickResidencyManager {
   private readonly pendingGrowth = new Map<BrickAtlas, AtlasGrowth>();
   /** Atlases whose grow the device refused: never asked again. */
   private readonly growthRefused = new WeakSet<BrickAtlas>();
+  /**
+   * Pools kept while every layer of theirs is off screen, by when they went
+   * (`membersKeyOf` the layer ids). Keyed by members, not pool key: a slider
+   * move re-keys every pool and must not restart the clock.
+   */
+  private readonly offscreenSince = new Map<string, number>();
+  /** Wakes `reconcileAll` when the oldest kept pool's grace runs out: with
+   * the camera at rest no new plan would. */
+  private offscreenReleaseTimer: ReturnType<typeof setTimeout> | null = null;
   private lastResidencyBumpAt = 0;
   /** Monotonic plan generation, used as the worker-pool priority of every
    * chunk task a brick fetch enqueues: the pool serves HIGHER priorities
@@ -476,6 +488,8 @@ export class BrickResidencyManager {
     for (const pool of this.pools.values()) this.disposePool(pool);
     this.pools.clear();
     this.layerToPoolKey.clear();
+    this.offscreenSince.clear();
+    this.clearOffscreenReleaseTimer();
     this.renderer = null;
     this.invalidateFn = null;
   }
@@ -589,12 +603,12 @@ export class BrickResidencyManager {
     const atlas = pool.atlas;
     if (this.pendingGrowth.has(atlas) || this.growthRefused.has(atlas)) return;
     if (targetAtlasBytes <= atlas.byteLength) return;
+    // Pools kept off screen give up their room to a pool in view.
+    this.releaseOffscreenPools(targetAtlasBytes - atlas.byteLength, pool);
 
     // Room left on the device: every live atlas, and every grown one still
     // waiting (old and new both exist until the switch).
-    let allocated = 0;
-    for (const other of this.pools.values()) allocated += other.atlas.byteLength;
-    for (const growth of this.pendingGrowth.values()) allocated += growth.plan.byteLength;
+    const allocated = this.allocatedAtlasBytes();
     const slotBytes = atlas.byteLength / atlas.capacity;
     const targetBytes = resolveAtlasGrowthBytes({
       targetAtlasBytes,
@@ -962,9 +976,53 @@ export class BrickResidencyManager {
       }
     }
     // --- Pass 2: materialize ---------------------------------------------
-    const planCount = Math.max(1, groups.size);
+    // A group whose every plan is off screen (`LayerNodePlan.offscreen`) gets
+    // no pool: one is made when a member comes near the view. A pool it
+    // already has is kept for `OFFSCREEN_POOL_GRACE_MS`, so a quick pan back
+    // finds its bricks, then released; sooner when a pool in view needs the
+    // room. 96 wells with 6 in view hold 6 atlases, not 96.
+    const now = performance.now();
+    const onScreen: Group[] = [];
+    const offScreen: Group[] = [];
+    for (const group of groups.values()) {
+      (group.plans.every((plan) => plan.offscreen === true) ? offScreen : onScreen).push(group);
+    }
+    // The tracker splits the budget by the same count (`onScreenPools`): the
+    // two must agree, or a first plan does not fit the atlas it lands in.
+    const planCount = Math.max(1, onScreen.length);
     const live = new Set<string>();
-    for (const [poolKey, group] of groups) {
+    const keptOffscreen = new Set<string>();
+    for (const group of offScreen) {
+      const pool = this.pools.get(group.derivation.poolKey);
+      if (!pool) continue;
+      const memberIds = group.layers.map((l) => l.id);
+      const membersKey = membersKeyOf(memberIds);
+      const since = this.offscreenSince.get(membersKey) ?? now;
+      if (now - since >= OFFSCREEN_POOL_GRACE_MS) {
+        // Now, not with the unclaimed below: a pool made next gets the room.
+        this.releasePool(pool);
+        continue;
+      }
+      this.offscreenSince.set(membersKey, since);
+      keptOffscreen.add(membersKey);
+      live.add(pool.poolKey);
+      pool.members = new Set(memberIds);
+    }
+    for (const membersKey of [...this.offscreenSince.keys()]) {
+      if (!keptOffscreen.has(membersKey)) this.offscreenSince.delete(membersKey);
+    }
+
+    // Room for the pools about to be made, taken from kept ones first.
+    let neededBytes = 0;
+    for (const group of onScreen) {
+      if (this.pools.has(group.derivation.poolKey)) continue;
+      if (this.findMovablePool(group.derivation, group.layers)) continue;
+      neededBytes += poolShareBytes(group.derivation, planCount);
+    }
+    if (neededBytes > 0) this.releaseOffscreenPools(neededBytes);
+
+    for (const group of onScreen) {
+      const poolKey = group.derivation.poolKey;
       try {
         const pool = this.ensurePool(group.derivation, group.layers, planCount);
         if (!pool) continue;
@@ -981,12 +1039,13 @@ export class BrickResidencyManager {
     }
 
     // Pools nobody claims any more (layer removed, or its key moved and the
-    // pool could not be flushed in place).
+    // pool could not be flushed in place, or off screen past its grace).
     for (const [poolKey, pool] of [...this.pools]) {
       if (live.has(poolKey)) continue;
       this.disposePool(pool);
       this.pools.delete(poolKey);
     }
+    this.scheduleOffscreenRelease(now);
 
     // Rebuild the layer→pool index from what actually exists, rather than
     // patching it per group: a layer whose pool failed to materialize (store
@@ -1451,9 +1510,10 @@ export class BrickResidencyManager {
   /**
    * Get-or-create the pool for one derivation group.
    *
-   * `planCount` is the number of DISTINCT POOLS, not layers — it divides the
-   * volume-texture budget, and `nodePlanTracker` must count the same way or
-   * plans will request more slots than the atlas holds.
+   * `planCount` is the number of DISTINCT POOLS with a plan on screen, not
+   * layers — it divides the volume-texture budget, and `nodePlanTracker` must
+   * count the same way (`onScreenPools`) or plans will request more slots
+   * than the atlas holds.
    */
   private ensurePool(
     derivation: PoolDerivation,
@@ -1461,7 +1521,7 @@ export class BrickResidencyManager {
     planCount: number,
   ): LayerBrickPool | null {
     const viewerState = this.deps.viewerStore.getState();
-    const { levels, geometry, structureSignature, poolKey } = derivation;
+    const { levels, geometry, poolKey } = derivation;
     const layer = derivation.layer;
 
     const existing = this.pools.get(poolKey);
@@ -1473,12 +1533,7 @@ export class BrickResidencyManager {
     // atlas. Only valid when the whole membership moves together; a partial
     // move means some layers still need the old contents, so that pool stays
     // and this group gets a new one.
-    const movable = [...this.pools.values()].find(
-      (pool) =>
-        pool.structureSignature === structureSignature &&
-        pool.members.size === members.length &&
-        members.every((m) => pool.members.has(m.id)),
-    );
+    const movable = this.findMovablePool(derivation, members);
     if (movable) {
       this.pools.delete(movable.poolKey);
       this.prefetcher.forget(movable.poolKey);
@@ -1496,14 +1551,8 @@ export class BrickResidencyManager {
       return movable;
     }
 
-    let allocatedAtlasBytes = 0;
-    for (const pool of this.pools.values()) {
-      allocatedAtlasBytes += pool.atlas.byteLength;
-    }
     // A grown atlas waiting to switch is allocated already.
-    for (const growth of this.pendingGrowth.values()) {
-      allocatedAtlasBytes += growth.plan.byteLength;
-    }
+    const allocatedAtlasBytes = this.allocatedAtlasBytes();
     const pool = createLayerBrickPool({
       derivation,
       members,
@@ -1537,6 +1586,86 @@ export class BrickResidencyManager {
     this.deps.viewerStore.getState().bumpPoolsVersion();
     coldOpenTimeline.stamp("poolCreated");
     return pool;
+  }
+
+  /** A pool of exactly these members and this structure, under another key
+   * (see `ensurePool`). */
+  private findMovablePool(
+    derivation: PoolDerivation,
+    members: readonly LayerState[],
+  ): LayerBrickPool | undefined {
+    for (const pool of this.pools.values()) {
+      if (
+        pool.structureSignature === derivation.structureSignature &&
+        pool.members.size === members.length &&
+        members.every((m) => pool.members.has(m.id))
+      ) {
+        return pool;
+      }
+    }
+    return undefined;
+  }
+
+  /** Atlas bytes on the device: every live atlas, and every grown one still
+   * waiting (old and new both exist until the switch). */
+  private allocatedAtlasBytes(): number {
+    let allocated = 0;
+    for (const pool of this.pools.values()) allocated += pool.atlas.byteLength;
+    for (const growth of this.pendingGrowth.values()) allocated += growth.plan.byteLength;
+    return allocated;
+  }
+
+  /** Dispose one pool and forget it everywhere, outside the reconcile. */
+  private releasePool(pool: LayerBrickPool): void {
+    this.offscreenSince.delete(membersKeyOf(pool.members));
+    this.disposePool(pool);
+    this.pools.delete(pool.poolKey);
+    for (const layerId of pool.members) {
+      if (this.layerToPoolKey.get(layerId) === pool.poolKey) this.layerToPoolKey.delete(layerId);
+    }
+  }
+
+  /**
+   * Release pools kept off screen, longest off first, until `neededBytes`
+   * more fit the device budget (or none is left). `except` is never released.
+   */
+  private releaseOffscreenPools(neededBytes: number, except?: LayerBrickPool): void {
+    if (this.offscreenSince.size === 0) return;
+    const budget = getInitialVolumeTextureBudgetBytes();
+    let allocated = this.allocatedAtlasBytes();
+    if (allocated + neededBytes <= budget) return;
+    const kept = [...this.pools.values()]
+      .filter((pool) => pool !== except)
+      .map((pool) => ({ pool, since: this.offscreenSince.get(membersKeyOf(pool.members)) }))
+      .filter((entry): entry is { pool: LayerBrickPool; since: number } => entry.since !== undefined)
+      .sort((a, b) => a.since - b.since);
+    for (const { pool } of kept) {
+      if (allocated + neededBytes <= budget) break;
+      allocated -= pool.atlas.byteLength;
+      const growth = this.pendingGrowth.get(pool.atlas);
+      if (growth) allocated -= growth.plan.byteLength;
+      this.releasePool(pool);
+    }
+  }
+
+  private clearOffscreenReleaseTimer(): void {
+    if (this.offscreenReleaseTimer === null) return;
+    clearTimeout(this.offscreenReleaseTimer);
+    this.offscreenReleaseTimer = null;
+  }
+
+  /** Reconcile again when the longest-kept off-screen pool's grace runs out. */
+  private scheduleOffscreenRelease(now: number): void {
+    this.clearOffscreenReleaseTimer();
+    if (this.disposed || this.offscreenSince.size === 0) return;
+    let earliest = Infinity;
+    for (const since of this.offscreenSince.values()) earliest = Math.min(earliest, since);
+    // A few ms late, never early: a timer may fire a hair before its time.
+    const delay = Math.max(0, earliest + OFFSCREEN_POOL_GRACE_MS - now) + 16;
+    this.offscreenReleaseTimer = setTimeout(() => {
+      this.offscreenReleaseTimer = null;
+      this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
+    }, delay);
   }
 
   /** The phase a brick's FIRST fetch runs in for this pool (two-phase bricks). */
@@ -2317,6 +2446,13 @@ export class BrickResidencyManager {
   }
 
   private disposePool(pool: LayerBrickPool): void {
+    // Its grown atlas waiting to switch goes too, now: until its `ready`
+    // settles it would count against what new pools may take.
+    const growth = this.pendingGrowth.get(pool.atlas);
+    if (growth) {
+      this.pendingGrowth.delete(pool.atlas);
+      abandonAtlasGrowth(growth);
+    }
     for (const controller of pool.inFlight.values()) controller.abort();
     pool.inFlight.clear();
     this.prefetcher.forget(pool.poolKey);
@@ -2351,6 +2487,8 @@ export class BrickResidencyManager {
       slot.instance?.dispose();
       slot.instance = null;
     }
+    this.clearOffscreenReleaseTimer();
+    this.offscreenSince.clear();
     this.abandonPendingGrowth();
     for (const pool of this.pools.values()) this.disposePool(pool);
     this.pools.clear();

@@ -1,5 +1,7 @@
 import type { SliceGet, SliceSet } from "./sliceTypes";
-import { fitCameraToObject } from "@/core/data/scene/camera/cameraFit";
+import { applyFitToCamera, fitCameraToObject } from "@/core/data/scene/camera/cameraFit";
+import { computeSceneWorldBox } from "../../camera/sceneFit";
+import type { LayerState } from "../../model/layerModel";
 import * as THREE from "three";
 import type { CanvasContext, LayerViewRange, TrackableObject, ViewSnapshot } from "../viewerStore";
 /**
@@ -64,7 +66,11 @@ export interface ViewSlice {
   sharp: boolean | null;
   setSharp: (sharp: boolean | null) => void;
   /** Fit the camera so that the given layer fills the viewport */
-  fitToLayer: (layerId: string) => void;
+  /**
+   * Frame a layer. Its mounted object when it has one; else, given `layer`,
+   * its box from metadata (a well off screen has no pool, so nothing mounted).
+   */
+  fitToLayer: (layerId: string, layer?: LayerState) => void;
   worldUnitsPerPixel: number;
   setWorldUnitsPerPixel: (v: number) => void;
 }
@@ -101,7 +107,7 @@ export const createViewSlice = (
   registerCapture: (fn) => set({ captureScreenshot: fn }),
   sharp: null,
   setSharp: (sharp) => set({ sharp }),
-  fitToLayer: (layerId) => {
+  fitToLayer: (layerId, layer) => {
     const { trackables, canvas } = get();
 
     if (!canvas) throw new Error("Canvas context is not registered in viewer store");
@@ -114,9 +120,13 @@ export const createViewSlice = (
         break;
       }
     }
-    if (!target) throw new Error(`Target for layer ${layerId} not found`);
-
-    fitCameraToObject(target, canvas);
+    if (target) {
+      fitCameraToObject(target, canvas);
+      return;
+    }
+    const box = layer ? computeSceneWorldBox([layer]) : null;
+    if (!box) throw new Error(`Target for layer ${layerId} not found`);
+    applyFitToCamera(box, canvas);
   },
   worldUnitsPerPixel: 1,
   setWorldUnitsPerPixel: (v) => set({ worldUnitsPerPixel: v }),

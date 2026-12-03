@@ -183,11 +183,16 @@ export function startNodePlanTracking({
     // computed from — never from a live viewStore read. A live read paired a
     // fresh camera with one-visibility-hop-stale visible boxes on ~1 in 4
     // mid-orbit replans (the box also solely determines rootRange), and the
-    // coherence otherwise rested on listener-insertion order. Fallback to
-    // the live view only BEFORE the first visibility publish (ranges are
-    // empty then, so there is nothing to be incoherent with).
+    // coherence otherwise rested on listener-insertion order. With a camera
+    // and no publish yet this waits (below); the live fallback is for no
+    // camera at all.
     const snapshot = viewerState.viewSnapshot;
     const liveView = viewStore.getState();
+    // A camera and no visibility publish yet: that publish is one frame away
+    // and says which layers are off screen. Planning now would plan every
+    // layer's roots, and residency would make a pool for each (96 wells of a
+    // plate, most of them out of view). The publish schedules this again.
+    if (!snapshot && liveView.viewProjectionMatrix) return;
     const viewProjectionMatrix = snapshot?.viewProjectionMatrix ?? liveView.viewProjectionMatrix;
     const viewportSize = snapshot?.viewportSize ?? liveView.viewportSize;
     const cameraPose = snapshot ? snapshot.cameraPose : liveView.cameraPose;
@@ -216,7 +221,6 @@ export function startNodePlanTracking({
       poolKey: string;
     };
     const derived: Derived[] = [];
-    const poolKeys = new Set<string>();
 
     for (const layer of plannableLayers) {
       const cached = derivationCache.get(layer.id);
@@ -286,7 +290,6 @@ export function startNodePlanTracking({
         dataRange: resolveLayerDataRange(layer, geometry.levels[0].dtype),
         valueSemantics: poolValueSemantics(layer),
       });
-      poolKeys.add(poolKey);
       derived.push({ layer, levels, geometry, spec, poolKey });
     }
 
@@ -343,12 +346,12 @@ export function startNodePlanTracking({
         viewerState.brickSystem?.poolAtlasBytes(members[0].poolKey) ?? null;
       const resolved = resolvePoolBudget({
         deviceBudgetBytes,
-        // A pool not made yet is planned against the share `ensurePool` will
-        // make its atlas at (it splits by ALL pools), so the first plan fits
-        // the atlas it lands in. A live one plans against the on-screen
-        // share: the clamp below keeps the plan inside the atlas, and the
-        // grow request lifts the atlas toward that share.
-        poolCount: liveAtlasBytes === null ? poolKeys.size : Math.max(1, onScreenPools.size),
+        // The on-screen share, for a pool not made yet as much as for a live
+        // one: `ensurePool` makes an atlas at the same share (it counts the
+        // groups with a plan on screen, as here), so the first plan fits the
+        // atlas it lands in. For a live pool the clamp below keeps the plan
+        // inside the atlas, and the grow request lifts it toward the share.
+        poolCount: Math.max(1, onScreenPools.size),
         slotBytes,
         totalBrickBytes,
       });

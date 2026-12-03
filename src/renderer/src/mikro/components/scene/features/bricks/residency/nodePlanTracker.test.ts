@@ -641,6 +641,38 @@ describe("startNodePlanTracking", () => {
       }
     });
 
+    it("plans a pool not made yet at the on-screen share, as residency makes it", async () => {
+      // Residency makes no pool for the wells off screen and splits by the
+      // groups in view (`reconcileAll`'s planCount): the first plan of the
+      // one pool it makes must be sized by the same count, or not fit.
+      const wells = [layer, otherPool("well-b"), otherPool("well-c")];
+      applyRendererBudgetSettings({ rendererGpuBudgetMB: 256 });
+      const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
+      const share = (poolCount: number) =>
+        resolvePoolBudget({
+          deviceBudgetBytes,
+          poolCount,
+          slotBytes: SLOT_BYTES,
+          totalBrickBytes: PYRAMID_BRICKS * SLOT_BYTES,
+        }).maxPlanBytes;
+      expect(share(1)).not.toBe(share(3));
+
+      const stores = makeStores(wells); // no live atlas: no pool made yet
+      stores.viewerStore.setState({
+        layerViewRanges: { [LAYER_ID]: FULL_VIEW },
+        offscreenLayers: ["well-b", "well-c"],
+      });
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      expect(stores.viewerStore.getState().nodePlans[LAYER_ID].planBudgetBytes).toBe(share(1));
+      stop();
+      resetRendererBudgetForTests();
+      for (const id of ["well-b", "well-c"]) {
+        delete ARRAYS[`store-${id}-0`];
+        delete ARRAYS[`store-${id}-1`];
+      }
+    });
+
     it("asks only the on-screen pools to grow", async () => {
       const wells = [layer, otherPool("well-d")];
       const stores = makeStores(wells, 3 * SLOT_BYTES);
@@ -817,13 +849,35 @@ describe("startNodePlanTracking", () => {
       return stores.viewerStore.getState().nodePlans[LAYER_ID];
     };
 
-    const nearLive = await planFor(near, null);
-    const farLive = await planFor(far, null);
+    const nearLive = await planFor(near, near);
+    const farLive = await planFor(far, far);
     expect(nearLive.targetLevel).not.toBe(farLive.targetLevel); // the two views are distinguishable
     // Live view says FAR, snapshot says NEAR: the snapshot must win.
     const snapshotWins = await planFor(far, near);
     expect(snapshotWins.targetLevel).toBe(nearLive.targetLevel);
     expect(snapshotWins.nodes.map((n) => n.key)).toEqual(nearLive.nodes.map((n) => n.key));
+  });
+
+  it("waits for the first visibility publish once there is a camera", async () => {
+    // Before it, nothing says which layers are off screen: planning would
+    // plan every layer's roots and residency would make a pool for each.
+    const stores = makeStores();
+    stores.viewStore.setState({ viewProjectionMatrix: new THREE.Matrix4() } as never);
+    const stop = startNodePlanTracking(stores);
+    await settle();
+    expect(stores.viewerStore.getState().nodePlans[LAYER_ID]).toBeUndefined();
+
+    stores.viewerStore.setState({
+      viewSnapshot: {
+        viewProjectionMatrix: new THREE.Matrix4(),
+        viewportSize: { width: 800, height: 600 },
+        cameraPose: null,
+      },
+      offscreenLayers: [LAYER_ID],
+    } as never);
+    await settle();
+    expect(stores.viewerStore.getState().nodePlans[LAYER_ID].offscreen).toBe(true);
+    stop();
   });
 
   it("stops reacting after cleanup", async () => {

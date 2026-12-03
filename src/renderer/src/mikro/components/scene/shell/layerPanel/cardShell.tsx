@@ -28,7 +28,7 @@ export type LayerCardProps<L> = {
    */
   onSelect: (id: string, currentlyExpanded: boolean) => void;
   onUpdate: (updated: LayerState) => void;
-  onFocus: (layerId: string) => void;
+  onFocus: (layerId: string, layer?: LayerState) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
 };

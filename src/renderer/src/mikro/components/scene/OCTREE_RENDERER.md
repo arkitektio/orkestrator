@@ -368,22 +368,39 @@ plane does not exist yet is measured too) against the view widened by
 - **Off screen plans nothing**, in 2D and 3D. Before, "no range" always meant
   "not measured yet" and planned the whole root level (the cold-open
   backdrop); in 3D the frustum test dropped it again, in 2D nothing did, so
-  every tile of a plate fetched its backdrop. Residents stay in the atlas
-  (only the headroom trim can release finer ones), so a pan back is instant.
-  Off screen and not measured sign differently (`buildPlanInputSignature`).
-- **The budget splits among pools on screen.** The tracker's
-  `resolvePoolBudget` and decode share count only pools with a member not off
-  screen; off-screen pools are never asked to grow. A pool with no atlas yet
-  is still planned against `ensurePool`'s all-pools split, so its first plan
-  fits the atlas it lands in.
-- **Not solved by this:** an off-screen atlas still holds its memory, and
-  pools are still made for every layer. With per-pool floors, 96 3D wells can
-  exceed the budget before any is on screen; pools tied to visibility
-  (made on approach, disposed when off screen long enough) are the next step.
+  every tile of a plate fetched its backdrop. Such a plan says so
+  (`LayerNodePlan.offscreen`). Off screen and not measured sign differently
+  (`buildPlanInputSignature`).
+- **Pools follow visibility.** `reconcileAll` makes no pool for a group whose
+  every plan is off screen; one is made when a member comes within the band
+  (its range turns `undefined` or a range, and it plans again). A pool it
+  already has is kept `OFFSCREEN_POOL_GRACE_MS` (5 s, by member set, so a
+  slider move does not restart the clock; a timer wakes the reconcile when the
+  camera rests), so a pan out and back is instant, then disposed. Pools about
+  to be made, and a grow request, take their room from kept pools first,
+  longest off first (`releaseOffscreenPools`). A disposed pool's waiting grow
+  is abandoned at once.
+- **The budget splits among pools on screen**, on both sides: the tracker's
+  `resolvePoolBudget` and decode share, and `ensurePool`'s `planCount`, count
+  the groups with a member not off screen. A pool not made yet is planned at
+  that share, so its first plan fits the atlas it lands in. Off-screen pools
+  are never asked to grow.
+- **Cold open waits for visibility.** With a camera and no `viewSnapshot`
+  yet, the tracker does not plan: every range would be `undefined`, every
+  layer would plan its roots and get a pool. The first publish (one frame
+  later) carries `offscreenLayers` and schedules the plan.
+- **Without a pool a layer has nothing mounted**, so `fitToLayer` frames its
+  metadata box (`computeSceneWorldBox`) when given the layer. Its editor
+  shows no histogram until it is back in view, and a recreated pool fits its
+  auto-range again from the bricks it loads.
+- **Not solved by this:** a whole plate in view (the first frame of a plate
+  scene) still makes a pool per well, each at its floor (coarsest level + 64
+  slots). Wells too small on screen to need their own pool want a placeholder
+  instead; that is the next step.
 
-Atlases still never SHRINK: a plate of wells panned across grows each in
-turn and gives nothing back. Disposing off-screen pools (above) covers most
-of that for plates; starting pools small on purpose is the other half.
+Atlases still never SHRINK: a pool shrinks only by being disposed off screen
+(above), which covers most of it for plates; starting pools small on purpose
+is the other half.
 
 The `totalBrickCount` cap matters: a tiny 4-brick debug layer must not allocate
 a 296-slot float32 atlas (pitfall P4).
