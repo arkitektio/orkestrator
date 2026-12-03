@@ -19,12 +19,13 @@ import {
 import { atlasKindForGeometry, atlasSlotBytes } from "../octree/atlasFormat";
 import { BrickPoolState } from "../octree/brickPoolState";
 import { resolveBrickSpec, type BrickSpec } from "../octree/brickSpec";
-import { brickGridForLevel, totalBrickCount } from "../octree/nodeAddress";
+import { totalBrickCount } from "../octree/nodeAddress";
 import { createNodeKeyMemo } from "../octree/nodeKeyMemo";
 import type { LayerNodePlan } from "../octree/nodePlanning";
 import { occSlabCountFor } from "../octree/occupancySlabs";
 import { buildPageTableLayout } from "../octree/pageTableLayout";
-import { MIN_POOL_HEADROOM_SLOTS, resolvePoolBudget } from "../octree/poolBudget";
+import { resolvePoolBudget } from "../octree/poolBudget";
+import { poolFloorSlots } from "../octree/poolAdmission";
 import { buildPoolKey, buildStructureSignature, poolValueSemantics } from "../octree/poolKey";
 import { assessPoolViability } from "../octree/poolViability";
 import { computeFixedIndices } from "./brickChunks";
@@ -285,7 +286,6 @@ export function createLayerBrickPool(input: {
   const slotBytes = atlasSlotBytes(spec, atlasKind);
   const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
   const atlasBytes = poolShareBytes(derivation, planCount);
-  const coarsestGrid = brickGridForLevel(geometry, spec, geometry.levels.length - 1);
   // `PAGE_TEXTURE_MAX_EXTENT` is 2048 and 2048 is also the WebGPU spec
   // MINIMUM for `maxTextureDimension3D`, so the detached fallback below is
   // not a guess — it is the same number the min would have produced anyway.
@@ -297,10 +297,8 @@ export function createLayerBrickPool(input: {
   // there so small datasets get small atlases (the budget share only binds
   // for genuinely large pyramids).
   const maxUsefulSlots = totalBrickCount(geometry, spec);
-  const minSlots = Math.min(
-    maxUsefulSlots,
-    coarsestGrid[0] * coarsestGrid[1] * coarsestGrid[2] + MIN_POOL_HEADROOM_SLOTS,
-  );
+  // The floor the tracker admits pools by (`admitPools`): the two must agree.
+  const minSlots = poolFloorSlots(geometry, spec);
   // Creation-order overshoot guard: shares divide by the CURRENT pool count
   // and existing atlases never shrink, so pools created when few existed
   // keep their large allocations and the SUM across pools could exceed the

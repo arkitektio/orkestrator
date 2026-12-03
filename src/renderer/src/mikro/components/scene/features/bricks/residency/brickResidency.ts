@@ -40,6 +40,7 @@ import {
 } from "./twoPhase";
 import {
   compareFetchOrder,
+  isParkedPlan,
   type LayerNodePlan,
   type PlannedNode,
 } from "../octree/nodePlanning";
@@ -980,8 +981,9 @@ export class BrickResidencyManager {
       }
     }
     // --- Pass 2: materialize ---------------------------------------------
-    // A group whose every plan is off screen (`LayerNodePlan.offscreen`) gets
-    // no pool: one is made when a member comes near the view. A pool it
+    // A group whose every plan is parked (`isParkedPlan`: off screen, or on
+    // screen but not admitted, `LayerNodePlan.deferred`) gets no pool: one is
+    // made when a member comes near the view and is admitted. A pool it
     // already has is kept for `OFFSCREEN_POOL_GRACE_MS`, so a quick pan back
     // finds its bricks, then released; sooner when a pool in view needs the
     // room. 96 wells with 6 in view hold 6 atlases, not 96.
@@ -989,9 +991,9 @@ export class BrickResidencyManager {
     const onScreen: Group[] = [];
     const offScreen: Group[] = [];
     for (const group of groups.values()) {
-      (group.plans.every((plan) => plan.offscreen === true) ? offScreen : onScreen).push(group);
+      (group.plans.every(isParkedPlan) ? offScreen : onScreen).push(group);
     }
-    // The tracker splits the budget by the same count (`onScreenPools`): the
+    // The tracker splits the budget by the same count (`admittedPools`): the
     // two must agree, or a first plan does not fit the atlas it lands in.
     const planCount = Math.max(1, onScreen.length);
     const live = new Set<string>();

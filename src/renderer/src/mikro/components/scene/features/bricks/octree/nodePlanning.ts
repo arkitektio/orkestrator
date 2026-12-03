@@ -127,7 +127,19 @@ export type LayerNodePlan = {
    * (`OFFSCREEN_POOL_GRACE_MS`).
    */
   offscreen?: true;
+  /**
+   * On screen, but its pool was not admitted: the floors of the pools in
+   * view do not all fit the budget, and bigger ones on screen came first
+   * (`admitPools`). Empty like an off-screen plan, and parked the same way by
+   * residency; the scene draws its outline and asks to zoom in.
+   */
+  deferred?: true;
 };
+
+/** A plan residency makes no pool for (and releases one after a while):
+ * off screen, or deferred. */
+export const isParkedPlan = (plan: LayerNodePlan): boolean =>
+  plan.offscreen === true || plan.deferred === true;
 
 /**
  * The ONE 2D slab z-mapping convention: base slab z (an integer base-level
@@ -245,6 +257,8 @@ export type PlanLayerNodesInput = {
    * all that is drawn.
    */
   clipBox?: VoxelBox | "outside" | null;
+  /** Its pool was not admitted (`admitPools`): plan nothing, say so. */
+  deferred?: boolean;
   /**
    * Slack in the 3D frustum test, as a fraction of each node's own extent —
    * the anti-flicker hysteresis band. Defaults to `FRUSTUM_CULL_MARGIN`; 0 is
@@ -504,6 +518,7 @@ export function planLayerNodes({
   currentZ,
   dimSelections,
   clipBox = null,
+  deferred = false,
   frustumCullMargin = FRUSTUM_CULL_MARGIN,
   maxPlanBytes = Number.POSITIVE_INFINITY,
   decodeFloorBytes,
@@ -542,6 +557,7 @@ export function planLayerNodes({
     // screen that is also cropped away must still say so, or residency and
     // the tracker (which reads the range) count it differently.
     ...(viewRange === null ? { offscreen: true as const } : {}),
+    ...(deferred ? { deferred: true as const } : {}),
   });
   if (numLevels === 0) return empty(0, null);
 
@@ -627,7 +643,7 @@ export function planLayerNodes({
   // them; residency releases the whole pool once every member has been off
   // screen for `OFFSCREEN_POOL_GRACE_MS`, or sooner when an on-screen pool
   // needs the room.
-  if (viewRange === null) return empty(coarsest, null);
+  if (viewRange === null || deferred) return empty(coarsest, null);
   if (
     clipBox &&
     mode === "2D" &&
@@ -1348,6 +1364,7 @@ export function sameNodePlan(a: LayerNodePlan, b: LayerNodePlan): boolean {
     a.budgetMinLevel === b.budgetMinLevel &&
     a.slabZ === b.slabZ &&
     a.offscreen === b.offscreen &&
+    a.deferred === b.deferred &&
     a.nodes.length === b.nodes.length &&
     a.nodes.every((node, i) => node.key === b.nodes[i].key && node.role === b.nodes[i].role)
   );

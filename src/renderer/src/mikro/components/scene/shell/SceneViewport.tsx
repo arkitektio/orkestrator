@@ -70,6 +70,7 @@ import { PressLedgerDriver } from "./pointer/PressLedgerDriver";
 import { usePressLedger } from "../platform/input/sceneInput";
 import { CropChip } from "../features/crop/CropChip";
 import { LoadingClickChip } from "../features/probe/LoadingClickChip";
+import { DeferredHint } from "../features/bricks/DeferredHint";
 import { LayerRunFloat } from "../features/layerRun/LayerRunFloat";
 
 /**
@@ -513,6 +514,8 @@ export const SceneViewport = (props: {
           <CropChip />
           {/* Why a click on data still streaming in did nothing. */}
           <LoadingClickChip />
+          {/* Why some layers in view are only outlines. */}
+          <DeferredHint />
           <MeshDesignToolbar />
           {/* Last, and the only overlay that covers the canvas: on top of
               everything it documents. */}

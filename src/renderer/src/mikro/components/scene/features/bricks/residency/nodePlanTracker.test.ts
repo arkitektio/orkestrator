@@ -69,6 +69,8 @@ type ViewerSubset = Pick<
   | "getArrayForStoreId"
   | "setNodePlans"
   | "setUnplannableLayers"
+  | "deferredLayers"
+  | "setDeferredLayers"
 > & {
   atlasEpoch: number;
   brickSystem: {
@@ -106,6 +108,8 @@ const makeStores = (
     }) as ViewerSubset["getArrayForStoreId"],
     setNodePlans: (plans: Record<string, LayerNodePlan>) => set({ nodePlans: plans }),
     setUnplannableLayers: (unplannable) => set({ unplannableLayers: unplannable }),
+    deferredLayers: [],
+    setDeferredLayers: (deferred: string[]) => set({ deferredLayers: deferred }),
   })) as unknown as StoreApi<ViewerState & BrickSlice>;
 
   const sceneStore = createStore<Pick<SceneState, "layers">>(() => ({
@@ -668,6 +672,73 @@ describe("startNodePlanTracking", () => {
       stop();
       resetRendererBudgetForTests();
       for (const id of ["well-b", "well-c"]) {
+        delete ARRAYS[`store-${id}-0`];
+        delete ARRAYS[`store-${id}-1`];
+      }
+    });
+
+    it("defers the wells smallest on screen when their floors do not fit", async () => {
+      // A plate in view: four wells whose floor (coarsest 16×16 bricks + 64
+      // headroom slots, 80 MiB each) fits a 256 MB device three times.
+      applyRendererBudgetSettings({ rendererGpuBudgetMB: 256 });
+      const big = (id: string) => {
+        const base = otherPool(id); // registers its small stores: replaced below
+        ARRAYS[`store-${id}-0`] = { shape: [8192, 8192, 1], chunks: [256, 256, 1], dtype: "float32" };
+        ARRAYS[`store-${id}-1`] = { shape: [4096, 4096, 1], chunks: [256, 256, 1], dtype: "float32" };
+        return {
+          ...base,
+          lens: {
+            ...layer.lens,
+            shape: [8192, 8192, 1],
+            dataset: {
+              ...layer.lens.dataset,
+              dataArrays: [
+                { level: 0, scaleFactors: null, store: { id: `store-${id}-0` } },
+                { level: 1, scaleFactors: [2, 2, 1], store: { id: `store-${id}-1` } },
+              ],
+            },
+          },
+        } as unknown as LayerState;
+      };
+      const ids = ["w0", "w1", "w2", "w3"];
+      const scales: Record<string, number> = { w0: 0.03, w1: 0.04, w2: 0.05, w3: 0.02 };
+      const stores = makeStores(ids.map(big));
+      stores.viewerStore.setState({
+        layerViewRanges: Object.fromEntries(
+          ids.map((id) => [id, { xRange: [0, 8192], yRange: [0, 8192], zRange: null, scale: scales[id] }]),
+        ) as Record<string, LayerViewRange>,
+      });
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      const state = stores.viewerStore.getState();
+      expect(state.deferredLayers).toEqual(["w3"]); // the smallest on screen
+      expect(state.nodePlans.w3.deferred).toBe(true);
+      expect(state.nodePlans.w3.nodes).toEqual([]);
+      expect(state.nodePlans.w2.deferred).toBeUndefined();
+      expect(state.nodePlans.w2.nodes.length).toBeGreaterThan(0);
+      // The budget splits among the three admitted, as residency makes them.
+      const slot = 256 * 256 * 4;
+      const totalBrickBytes = (32 * 32 + 16 * 16) * slot;
+      expect(state.nodePlans.w2.planBudgetBytes).toBe(
+        resolvePoolBudget({
+          deviceBudgetBytes: getInitialVolumeTextureBudgetBytes(),
+          poolCount: 3,
+          slotBytes: slot,
+          totalBrickBytes,
+        }).maxPlanBytes,
+      );
+
+      // Zoomed onto w3 alone (the rest off screen): it loads.
+      stores.viewerStore.setState({
+        layerViewRanges: { w3: { xRange: [0, 8192], yRange: [0, 8192], zRange: null, scale: 0.1 } },
+        offscreenLayers: ["w0", "w1", "w2"],
+      });
+      await settle();
+      expect(stores.viewerStore.getState().deferredLayers).toEqual([]);
+      expect(stores.viewerStore.getState().nodePlans.w3.nodes.length).toBeGreaterThan(0);
+      stop();
+      resetRendererBudgetForTests();
+      for (const id of ids) {
         delete ARRAYS[`store-${id}-0`];
         delete ARRAYS[`store-${id}-1`];
       }

@@ -4,6 +4,7 @@ import { useViewerStore } from "../platform/stores/viewerStore";
 import { getInitialVolumeTextureBudgetBytes } from "../platform/quality/lodPlanning";
 import { selectLayersWithinBudget } from "../platform/quality/renderCost";
 import { LAYER_RENDERERS } from "./layerRegistry";
+import { DeferredPlaceholders } from "../features/bricks/layers/DeferredPlaceholders";
 import { isPlaceable } from "../platform/model/layerModel";
 
 // Draw-call backstop only — the primary display limit is the byte budget.
@@ -82,6 +83,8 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
         const Component = mode === "2D" ? renderers?.Layer2D : renderers?.Layer3D;
         return Component ? <Component key={layer.id} layerId={layer.id} /> : null;
       })}
+      {/* Layers in view whose pool was not admitted: their outline only. */}
+      <DeferredPlaceholders />
     </group>
   );
 };

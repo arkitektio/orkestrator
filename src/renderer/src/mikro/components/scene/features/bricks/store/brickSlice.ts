@@ -56,6 +56,11 @@ export interface BrickSlice {
    * brickResidency; read by the layer panel badge and DebugPanel. */
   unplannableLayers: Record<string, UnplannableLayerInfo>;
   setUnplannableLayers: (layers: Record<string, UnplannableLayerInfo>) => void;
+  /** Layers on screen whose pool was not admitted (`admitPools`): the
+   * scene draws their outline, the hint asks to zoom in, their card says
+   * why. Written by nodePlanTracker only when it changes. */
+  deferredLayers: string[];
+  setDeferredLayers: (layers: string[]) => void;
 
   lodBias: number;
   setLodBias: (bias: number) => void;
@@ -74,6 +79,8 @@ export const createBrickSlice: ViewerSliceOf<BrickSlice> = (set) => ({
   registerBrickSystem: (manager) => set({ brickSystem: manager }),
   unplannableLayers: {},
   setUnplannableLayers: (layers) => set({ unplannableLayers: layers }),
+  deferredLayers: [],
+  setDeferredLayers: (layers) => set({ deferredLayers: layers }),
   lodBias: 1,
   setLodBias: (bias) => set({ lodBias: bias }),
 });

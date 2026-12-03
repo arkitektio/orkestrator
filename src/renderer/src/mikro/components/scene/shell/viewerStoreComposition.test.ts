@@ -53,7 +53,7 @@ const EXPECTED_KEYS = [
   "setSharp", "sharp",
   "setUnplannableLayers", "setVisible", "setWorldUnitsPerPixel", "showLodReadout",
   "showScaleBar", "showScaleGrid", "showSceneAxis", "trackables",
-  "unplannableLayers", "unregister", "viewSnapshot", "visibleLayers",
+  "unplannableLayers", "deferredLayers", "setDeferredLayers", "unregister", "viewSnapshot", "visibleLayers",
   "volumeCompositorReport", "volumeInputs", "worldUnitsPerPixel",
   "cropBox", "cropPhase", "cropBoxBefore", "beginCrop", "anchorCrop", "fixCropRect",
   "setCropBox", "commitCrop", "cancelCrop", "clearCrop",

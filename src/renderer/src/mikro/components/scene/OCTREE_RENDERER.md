@@ -382,7 +382,8 @@ plane does not exist yet is measured too) against the view widened by
   is abandoned at once.
 - **The budget splits among pools on screen**, on both sides: the tracker's
   `resolvePoolBudget` and decode share, and `ensurePool`'s `planCount`, count
-  the groups with a member not off screen. A pool not made yet is planned at
+  the groups with a member not off screen and admitted (below). A pool not
+  made yet is planned at
   that share, so its first plan fits the atlas it lands in. Off-screen pools
   are never asked to grow.
 - **Cold open waits for visibility.** With a camera and no `viewSnapshot`
@@ -393,10 +394,23 @@ plane does not exist yet is measured too) against the view widened by
   metadata box (`computeSceneWorldBox`) when given the layer. Its editor
   shows no histogram until it is back in view, and a recreated pool fits its
   auto-range again from the bricks it loads.
-- **Not solved by this:** a whole plate in view (the first frame of a plate
-  scene) still makes a pool per well, each at its floor (coarsest level + 64
-  slots). Wells too small on screen to need their own pool want a placeholder
-  instead; that is the next step.
+- **Admission: a whole plate in view.** Every pool is allocated at least
+  its floor (coarsest level + 64 headroom slots, `poolFloorSlots`, shared
+  with `createLayerBrickPool`), so 96 3D wells in view can ask for more than
+  the device holds before a brick is finer than the coarsest. The tracker
+  ranks the pools on screen by size on screen (`scale` × the layer's largest
+  extent; not measured yet ranks first), then by distance of their centre
+  from the view's, an already admitted pool counting `ADMITTED_STICKINESS`
+  bigger, and admits them while their floors fit the device budget
+  (`admitPools`; one that does not fit is skipped, a smaller floor after it
+  may still fit). The rest are DEFERRED: an empty plan saying so
+  (`LayerNodePlan.deferred`), parked by residency like an off-screen one
+  (`isParkedPlan`), listed in `deferredLayers`. The scene draws their outline
+  from metadata (`DeferredPlaceholders`, not pickable), a chip asks to zoom
+  in (`DeferredHint`), and the layer card says why (`DeferredNotice`). The
+  budget, decode share and residency's `planCount` count admitted pools
+  only. Scenes whose floors fit (2D mosaics, image + label pairs: nearly all)
+  defer nothing.
 
 Atlases still never SHRINK: a pool shrinks only by being disposed off screen
 (above), which covers most of it for plates; starting pools small on purpose

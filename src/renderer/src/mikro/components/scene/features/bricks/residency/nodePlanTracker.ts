@@ -12,6 +12,7 @@ import {
   resolvePoolBudget,
 } from "../octree/poolBudget";
 import { assessPoolViability } from "../octree/poolViability";
+import { admitPools, poolFloorBytes, type AdmissionCandidate } from "../octree/poolAdmission";
 import { decodeCacheBytesPerScene, onDecodeShareChange } from "./sceneDecodeBudget";
 import { buildPlanInputSignature } from "../octree/planInputSignature";
 import { buildPoolKey, poolValueSemantics } from "../octree/poolKey";
@@ -35,8 +36,14 @@ import {
   type NodeCamera,
 } from "../octree/nodePlanning";
 import { buildAffineMatrix, voxelWorldSizeOf } from "../../../platform/coords/worldTransform";
-import { layerClipBox, lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
+import {
+  layerClipBox,
+  layerGridShape,
+  layerVoxelBox,
+  lensSpatialClip,
+} from "../../../platform/coords/layerVoxelBox";
 import type { ModeState } from "../../../platform/stores/modeStore";
+import type { LayerState } from "../../../platform/model/layerModel";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
 import type { BrickSlice, UnplannableLayerInfo } from "../store/brickSlice";
@@ -120,6 +127,19 @@ const scratchViewDirection = new THREE.Vector3();
  */
 const MIN_REPLAN_INTERVAL_MS = 200;
 
+const scratchCentre = new THREE.Vector3();
+/** How far a layer's box centre is from the view's, in NDC (0 with no camera). */
+const centreDistanceOf = (layer: LayerState, viewProjection: THREE.Matrix4 | null): number => {
+  if (!viewProjection) return 0;
+  const { min, max } = layerVoxelBox(layer);
+  const p = scratchCentre
+    .set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
+    .applyMatrix4(buildAffineMatrix(layer))
+    .applyMatrix4(viewProjection);
+  const distance = Math.hypot(p.x, p.y);
+  return Number.isFinite(distance) ? distance : Number.POSITIVE_INFINITY;
+};
+
 /** The previous plan's "keep" keys (nodes that were refined), built once per
  * plan object — the same representative serves every member of a merge
  * class on every replan. */
@@ -155,6 +175,8 @@ export function startNodePlanTracking({
   let stopped = false;
   let scheduled = false;
   let lastRecomputeAt = 0;
+  /** The pools the last plan admitted (`AdmissionCandidate.admittedBefore`). */
+  let lastAdmitted: ReadonlySet<string> = new Set<string>();
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Per-layer geometry/spec derivation cache, mirroring
@@ -325,21 +347,56 @@ export function startNodePlanTracking({
       if (bucket) bucket.push(entry);
       else classes.set(signature, [entry]);
     }
-    // The budget is split among the pools ON screen (or not measured yet):
-    // an off-screen pool plans nothing, so a share for it was taken from the
-    // ones in view. 96 wells with 6 in view split it 6 ways, not 96.
-    const onScreenPools = new Set<string>();
-    let onScreenClasses = 0;
-    for (const members of classes.values()) {
-      if (viewRangeOf(members[0].layer.id) === null) continue;
-      onScreenPools.add(members[0].poolKey);
-      onScreenClasses += 1;
-    }
-
     const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
+
+    // ADMISSION: of the pools on screen (or not measured yet), which are made
+    // at all. Each is allocated at least its floor, so a whole plate in view
+    // asks for a floor per well; the biggest on screen are admitted while the
+    // floors fit, the rest are deferred (`admitPools`). Nearly every scene
+    // fits and defers nothing.
+    const candidates = new Map<string, AdmissionCandidate>();
+    for (const members of classes.values()) {
+      const { layer, poolKey, geometry, spec } = members[0];
+      const range = viewRangeOf(layer.id);
+      if (range === null) continue;
+      let screenPx = Number.POSITIVE_INFINITY; // not measured: first
+      if (range) {
+        const [gx, gy, gz] = layerGridShape(layer);
+        screenPx = range.scale * Math.max(gx, gy, mode === "3D" ? gz : 0);
+      }
+      const centreDistance = centreDistanceOf(layer, viewProjectionMatrix);
+      const existing = candidates.get(poolKey);
+      if (existing) {
+        existing.screenPx = Math.max(existing.screenPx, screenPx);
+        existing.centreDistance = Math.min(existing.centreDistance, centreDistance);
+        continue;
+      }
+      candidates.set(poolKey, {
+        poolKey,
+        floorBytes: poolFloorBytes(geometry, spec),
+        screenPx,
+        centreDistance,
+        admittedBefore: lastAdmitted.has(poolKey),
+      });
+    }
+    // The budget is split among the ADMITTED pools: an off-screen or deferred
+    // pool plans nothing, so a share for it was taken from the ones that do.
+    // 96 wells with 6 in view split it 6 ways, not 96. Residency's
+    // `planCount` counts the same groups (the ones not parked).
+    const admittedPools = admitPools([...candidates.values()], deviceBudgetBytes);
+    lastAdmitted = admittedPools;
+    let admittedClasses = 0;
+    for (const members of classes.values()) {
+      if (admittedPools.has(members[0].poolKey) && viewRangeOf(members[0].layer.id) !== null) {
+        admittedClasses += 1;
+      }
+    }
+    const nextDeferred: string[] = [];
     for (const members of classes.values()) {
       const { layer, geometry, spec } = members[0];
       const isOffscreen = viewRangeOf(layer.id) === null;
+      const isDeferred = !isOffscreen && !admittedPools.has(members[0].poolKey);
+      if (isDeferred) for (const member of members) nextDeferred.push(member.layer.id);
       const slotBytes = atlasSlotBytes(spec, atlasKindForGeometry(geometry));
       const totalBrickBytes = totalBrickCount(geometry, spec) * slotBytes;
       const liveAtlasBytes =
@@ -351,7 +408,7 @@ export function startNodePlanTracking({
         // groups with a plan on screen, as here), so the first plan fits the
         // atlas it lands in. For a live pool the clamp below keeps the plan
         // inside the atlas, and the grow request lifts it toward the share.
-        poolCount: Math.max(1, onScreenPools.size),
+        poolCount: Math.max(1, admittedPools.size),
         slotBytes,
         totalBrickBytes,
       });
@@ -370,6 +427,7 @@ export function startNodePlanTracking({
       // plans from the replan its switch triggers (`atlasEpoch`).
       if (
         !isOffscreen &&
+        !isDeferred &&
         liveAtlasBytes !== null &&
         liveAtlasBytes < resolved.atlasBytes &&
         !viewStore.getState().cameraMoving
@@ -392,7 +450,7 @@ export function startNodePlanTracking({
       // (`sceneDecodeBudget`): this scene plans against its share of it.
       const decodeCacheShareBytes = resolveDecodeCacheShareBytes({
         decodedChunkCacheBytes: decodeCacheBytesPerScene(),
-        poolCount: Math.max(1, onScreenPools.size, onScreenClasses),
+        poolCount: Math.max(1, admittedPools.size, admittedClasses),
       });
 
       let camera: NodeCamera | null = null;
@@ -498,6 +556,7 @@ export function startNodePlanTracking({
         mode,
         viewRange: viewRangeOf(layer.id),
         clipBox,
+        deferred: isDeferred,
         camera,
         lodBias: viewerState.lodBias,
         currentZ: viewerState.currentZ,
@@ -584,6 +643,10 @@ export function startNodePlanTracking({
     // automatically when a layer becomes viable (e.g. after a mode switch).
     if (!sameUnplannable(viewerState.unplannableLayers, nextUnplannable)) {
       viewerState.setUnplannableLayers(nextUnplannable);
+    }
+    nextDeferred.sort();
+    if (nextDeferred.join("\u0000") !== viewerState.deferredLayers.join("\u0000")) {
+      viewerState.setDeferredLayers(nextDeferred);
     }
   };
 

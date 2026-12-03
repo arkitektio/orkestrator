@@ -99,11 +99,13 @@ const setup = (layers: LayerState[]) => {
     viewerStore.setState({
       nodePlans: Object.fromEntries(Object.entries(offscreen).map(([id, off]) => [id, plan(off)])),
     });
+  const publishPlans = (nodePlans: Record<string, LayerNodePlan>) =>
+    viewerStore.setState({ nodePlans });
   const teardown = () => {
     stop();
     manager.dispose();
   };
-  return { manager, publish, teardown };
+  return { manager, publish, publishPlans, teardown };
 };
 
 describe("pool lifetime follows visibility", () => {
@@ -218,6 +220,22 @@ describe("pool lifetime follows visibility", () => {
     // A whole z-layer more: b makes room for it.
     manager.requestAtlasGrowth(a.poolKey, a.atlas.byteLength + layerBytes);
     expect(manager.getLayerPool("b")).toBeNull();
+    teardown();
+  });
+
+  it("parks a deferred well like one off screen: no pool made, one kept then released", () => {
+    const { manager, publish, publishPlans, teardown } = setup([well("a"), well("b"), well("c")]);
+    const deferred = { ...plan(false), deferred: true as const };
+    publishPlans({ a: plan(false), c: deferred });
+    expect(manager.getLayerPool("c")).toBeNull();
+
+    publish({ a: false, b: false, c: false });
+    const b = manager.getLayerPool("b");
+    publishPlans({ a: plan(false), b: deferred, c: deferred }); // b lost admission
+    expect(manager.getLayerPool("b")).toBe(b);
+    vi.advanceTimersByTime(OFFSCREEN_POOL_GRACE_MS + 100);
+    expect(manager.getLayerPool("b")).toBeNull();
+    expect(manager.getLayerPool("a")).not.toBeNull();
     teardown();
   });
 

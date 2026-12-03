@@ -31,6 +31,7 @@ import { reportError, reportErrorAs } from "@/core/notify";
 import { readGains, storedGains } from "./whiteBalance";
 import { LayerRow } from "./LayerRow";
 import { UnplannableNotice } from "./UnplannableNotice";
+import { DeferredNotice } from "./DeferredNotice";
 import { type LayerCardProps } from "./cardShell";
 
 /**
@@ -347,6 +348,7 @@ export const FixedShapeLayerCard = memo(function FixedShapeLayerCard({
         onRemove={handleRemove}
       />
       {unplannable && <UnplannableNotice layer={layer} info={unplannable} />}
+      <DeferredNotice layerId={layer.id} />
       {/* Snap open, no height animation — same reason as the image card. */}
       <CollapsibleContent className="overflow-hidden">
         <div className="flex flex-col border-t border-foreground/10">

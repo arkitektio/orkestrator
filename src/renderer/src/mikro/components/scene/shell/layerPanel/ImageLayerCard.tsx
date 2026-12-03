@@ -8,6 +8,7 @@ import { LayerGraphFlyout } from "./LayerGraphFlyout";
 import { layerCardShellClasses } from "@/core/data/scene/layerui/cardControls";
 import { LayerRow } from "./LayerRow";
 import { UnplannableNotice } from "./UnplannableNotice";
+import { DeferredNotice } from "./DeferredNotice";
 import { type LayerCardProps } from "./cardShell";
 
 /**
@@ -53,6 +54,7 @@ export const ImageLayerCard = memo(function ImageLayerCard({
         onRemove={handleRemove}
       />
       {unplannable && <UnplannableNotice layer={layer} info={unplannable} />}
+      <DeferredNotice layerId={layer.id} />
       {/* NO open/close animation: the collapsible height animation forced
           layout + paint of the whole editor subtree on every toggle and kept
           animating during store-driven re-renders — the cards snap instead. */}
