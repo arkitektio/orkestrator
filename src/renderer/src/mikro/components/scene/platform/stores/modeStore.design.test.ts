@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DESIGN_TOOL_GESTURES, createModeStore } from "./modeStore";
+import { DESIGN_TOOL_GESTURES, createModeStore, designArmedOf } from "./modeStore";
 
 describe("design tool selection", () => {
   it("starts with Trace selected (its panel) but nothing armed — DESIGN navigates", () => {
@@ -38,5 +38,28 @@ describe("design tool selection", () => {
       .map(([id]) => id)
       .sort();
     expect(stroke).toEqual(["carve", "trace"]);
+  });
+});
+
+describe("design target", () => {
+  it("shapes meshes until a mask session takes DESIGN", () => {
+    const store = createModeStore();
+    expect(store.getState().designTarget).toBe("mesh");
+    store.getState().selectDesignTool("carve", true);
+    store.getState().setDesignTarget("mask");
+    // Switching drops whatever was armed: the held key belonged to the other vocabulary.
+    expect(store.getState().designTool).toBeNull();
+    expect(designArmedOf(store.getState())).toBe(false);
+  });
+
+  it("a held mask tool arms DESIGN like a mesh tool does", () => {
+    const store = createModeStore();
+    store.getState().setDesignTarget("mask");
+    store.getState().selectMaskTool("fill", true);
+    expect(store.getState()).toMatchObject({ selectedMaskTool: "fill", maskTool: "fill" });
+    expect(designArmedOf(store.getState())).toBe(true);
+    store.getState().releaseMaskTool();
+    expect(store.getState()).toMatchObject({ selectedMaskTool: "fill", maskTool: null });
+    expect(designArmedOf(store.getState())).toBe(false);
   });
 });

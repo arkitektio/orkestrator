@@ -47,11 +47,14 @@ export const BrushStrokeSession = () => {
   // tool, not the held one: letting go of the key must not cancel an
   // extraction in flight.
   const selectedDesignTool = useModeStore((s) => s.selectedDesignTool);
+  // Only while DESIGN shapes meshes: a mask session's tools are its own.
+  const designTarget = useModeStore((s) => s.designTarget);
   const designGesture = selectedDesignTool ? DESIGN_TOOL_GESTURES[selectedDesignTool] : null;
   const armed =
     interactionMode === "ANNOTATE"
       ? activeTool === "BRUSH"
       : interactionMode === "DESIGN" &&
+        designTarget === "mesh" &&
         (designGesture === "volume-stroke" || designGesture === "volume-click");
   // Gesture-cadence facts, fine to select on: which phase drives extraction
   // and whether a candidate line should be shown. `liveTube` moves at the

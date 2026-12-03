@@ -321,6 +321,15 @@ export function getStoreId(store: Readable): string {
 const WARNED_FILL_CHUNK_PATHS_CAP = 256
 const warnedFillChunkPaths = new Set<string>()
 
+/**
+ * An integer array whose fill is 0 — a label mask — leaves its background
+ * chunks out on purpose (the mask designer never uploads them), so a missing
+ * object there is the normal case and not worth a warning.
+ */
+function isSparseLabelFill(dtype: string, fillValue: unknown): boolean {
+  return (fillValue === 0 || fillValue === 0n) && /^u?int\d+$/.test(dtype)
+}
+
 function warnFillChunk(chunkPath: string, fillValue: unknown): void {
   // Capped: a genuinely sparse array has a missing object per empty chunk, and
   // a process-wide set grew by one path each. Past the cap, warn-once is warn-never.
@@ -1096,7 +1105,7 @@ export async function getChunkWorker<D extends DataType, Store extends Readable>
         cache.set(cacheKey, fetchedChunk)
         chunkToReturn = fetchedChunk
       } else {
-        warnFillChunk(chunkPath, fillValue)
+        if (!isSparseLabelFill(arr.dtype, fillValue)) warnFillChunk(chunkPath, fillValue)
         const fillStartedAt = performance.now()
         chunkToReturn = makeFillChunk()
         cache.set(cacheKey, chunkToReturn)

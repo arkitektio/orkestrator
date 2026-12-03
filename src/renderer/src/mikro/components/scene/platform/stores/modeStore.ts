@@ -66,6 +66,23 @@ export const DESIGN_TOOL_GESTURES: Record<
   split: "surface",
   trim: "screen",
 };
+/**
+ * What DESIGN is shaping: a mesh collection (`features/meshDesign`, the
+ * default) or an instance mask (`features/maskDesign`, while a mask session
+ * is open). One mode, two vocabularies: the same hold-a-key-to-act contract,
+ * but each target has its own tools and keys, so the mask tools are kept
+ * apart from `DesignToolId` (whose registry must cover it exactly).
+ */
+export type DesignTarget = "mesh" | "mask";
+
+/**
+ * The mask designer's tools (`features/maskDesign/tools/registry.ts`), all
+ * gestures on the 2D plane. Selected and armed like the mesh tools:
+ * `selectedMaskTool` is whose panel shows, `maskTool` is the one holding the
+ * left button right now.
+ */
+export type MaskToolId = "paint" | "erase" | "fill" | "wand" | "lasso" | "pick";
+
 export type DisplayMode = "2D" | "3D";
 /** See `ModeState.depthView`. */
 export type DepthView = "hues" | "relief";
@@ -157,6 +174,16 @@ export interface ModeState {
   designToolHeld: boolean;
   /** The ARMED design tool: the selected one while its key is held, else null. */
   designTool: DesignToolId | null;
+  /** What DESIGN shapes right now (see `DesignTarget`). */
+  designTarget: DesignTarget;
+  setDesignTarget: (target: DesignTarget) => void;
+  /** The mask tool whose panel is shown; sticky. */
+  selectedMaskTool: MaskToolId;
+  /** The ARMED mask tool: the selected one while its key is held, else null. */
+  maskTool: MaskToolId | null;
+  /** Pick the mask tool whose panel is shown; `held` also arms it. */
+  selectMaskTool: (tool: MaskToolId, held?: boolean) => void;
+  releaseMaskTool: () => void;
   /**
    * Space is held: the left button is the hand — it pans the view — in every
    * mode and view, and the tools leave presses alone meanwhile
@@ -268,6 +295,25 @@ export const createModeStore = ({
     selectedDesignTool: "trace",
     designToolHeld: false,
     designTool: null,
+    designTarget: "mesh",
+    setDesignTarget: (target) =>
+      set((state) => {
+        state.designTarget = target;
+        state.designToolHeld = false;
+        state.designTool = null;
+        state.maskTool = null;
+      }),
+    selectedMaskTool: "paint",
+    maskTool: null,
+    selectMaskTool: (tool, held = false) =>
+      set((state) => {
+        state.selectedMaskTool = tool;
+        state.maskTool = held ? tool : null;
+      }),
+    releaseMaskTool: () =>
+      set((state) => {
+        state.maskTool = null;
+      }),
     handHeld: false,
     setHandHeld: (held) =>
       set((state) => {
@@ -365,3 +411,10 @@ const {
 } = createScopedStoreHooks<ModeState>("ModeStore");
 
 export { ModeStoreContext, useModeStore, useModeStoreApi };
+
+/**
+ * Whether a DESIGN tool — mesh or mask — holds the left button right now: the
+ * camera's and the press ledger's one question about DESIGN.
+ */
+export const designArmedOf = (state: Pick<ModeState, "designTool" | "maskTool">): boolean =>
+  state.designTool !== null || state.maskTool !== null;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { InteractionMode, useModeStore, useModeStoreApi } from "../../platform/stores/modeStore";
 import { designToolByKey } from "../../features/meshDesign/tools/registry";
+import { maskToolByKey } from "../../features/maskDesign/tools/registry";
 import { isTypingTarget } from "../../platform/input/keyboardTarget";
 import { layersPlanKey } from "../../platform/model/layerPlanKey";
 import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
@@ -65,6 +66,7 @@ export const KeyboardModeController = () => {
       heldToolKey = null;
       const mode = modeApi.getState();
       if (mode.designToolHeld) mode.releaseDesignTool();
+      if (mode.maskTool) mode.releaseMaskTool();
     };
 
     // Space is the hand, in every mode: the left button pans while it is
@@ -133,7 +135,15 @@ export const KeyboardModeController = () => {
         return;
       }
 
-      if (modeApi.getState().interactionMode === "DESIGN") {
+      // A mask session has DESIGN: its tools, never the mesh tools.
+      if (modeApi.getState().interactionMode === "DESIGN" && modeApi.getState().designTarget === "mask") {
+        const maskKey = maskToolByKey(key);
+        if (maskKey) {
+          heldToolKey = key;
+          modeApi.getState().selectMaskTool(maskKey.id, true);
+          return;
+        }
+      } else if (modeApi.getState().interactionMode === "DESIGN") {
         const designKey = designToolByKey(key);
         if (designKey) {
           heldToolKey = key;

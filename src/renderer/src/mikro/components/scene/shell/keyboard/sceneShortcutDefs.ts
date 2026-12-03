@@ -1,4 +1,6 @@
 import { DESIGN_TOOLS } from "../../features/meshDesign/tools/registry";
+import { MASK_TOOLS } from "../../features/maskDesign/tools/registry";
+
 /**
  * Every key the scene answers to, in one place.
  *
@@ -85,6 +87,15 @@ export const SCENE_SHORTCUTS: SceneShortcutGroup[] = [
       ...DESIGN_TOOLS.map((tool) => tool.shortcut),
       { keys: ["Esc"], description: "Forget the first click of a two-click tool" },
       { keys: ["⌘", "Z"], description: "Undo the last step, a reconstruction included (⇧ redoes)" },
+    ],
+  },
+  {
+    title: "Mask design",
+    shortcuts: [
+      ...MASK_TOOLS.map((tool) => tool.shortcut),
+      { keys: ["N"], description: "Start a new object" },
+      { keys: ["[", "]"], description: "Smaller or larger brush" },
+      { keys: ["⌘", "Z"], description: "Undo the last stroke or fill (⇧ redoes)" },
     ],
   },
   {

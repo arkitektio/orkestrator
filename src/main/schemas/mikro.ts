@@ -9736,6 +9736,7 @@ export type ParquetUploadGrant = {
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
@@ -14457,6 +14458,7 @@ export type ZarrUploadGrant = {
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
@@ -14828,7 +14830,7 @@ export type BigFileUploadGrantFragment = { __typename?: 'BigFileUploadGrant', ac
 
 export type MediaUploadGrantFragment = { __typename?: 'MediaUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: any, store: string };
 
-export type ZarrUploadGrantFragment = { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: any, store: string };
+export type ZarrUploadGrantFragment = { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: any, store: string };
 
 export type ParquetUploadGrantFragment = { __typename?: 'ParquetUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: any, store: string };
 
@@ -15621,7 +15623,7 @@ export type RequestZarrUploadMutationVariables = Exact<{
 }>;
 
 
-export type RequestZarrUploadMutation = { __typename?: 'Mutation', requestZarrUpload: { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: any, store: string } };
+export type RequestZarrUploadMutation = { __typename?: 'Mutation', requestZarrUpload: { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: any, store: string } };
 
 export type FinishZarrUploadMutationVariables = Exact<{
   input: FinishZarrUploadInput;
@@ -16121,6 +16123,13 @@ export type EnsureAnnotationLensMutationVariables = Exact<{
 
 
 export type EnsureAnnotationLensMutation = { __typename?: 'Mutation', createAnnotationLens: { __typename: 'AnnotationLens', id: string, annotationCollection: { __typename?: 'AnnotationCollection', id: string } } };
+
+export type CreateMaskDatasetMutationVariables = Exact<{
+  input: CreateArrayDatasetInput;
+}>;
+
+
+export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
 
 export type CreateMeshCollectionMutationVariables = Exact<{
   input: CreateMeshCollectionInput;
@@ -19138,6 +19147,7 @@ export const ZarrUploadGrantFragmentDoc = gql`
   path
   key
   bucket
+  region
   expiresIn
   maxBytes
   store
@@ -21773,6 +21783,17 @@ export const EnsureAnnotationLensDocument = gql`
   }
 }
     ${LensSelectionFragmentDoc}`;
+export const CreateMaskDatasetDocument = gql`
+    mutation CreateMaskDataset($input: CreateArrayDatasetInput!) {
+  createArrayDataset(input: $input) {
+    id
+    name
+    fullLens {
+      id
+    }
+  }
+}
+    `;
 export const CreateMeshCollectionDocument = gql`
     mutation CreateMeshCollection($input: CreateMeshCollectionInput!) {
   createMeshCollection(input: $input) {
@@ -24340,6 +24361,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     EnsureAnnotationLens(variables: EnsureAnnotationLensMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EnsureAnnotationLensMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<EnsureAnnotationLensMutation>({ document: EnsureAnnotationLensDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EnsureAnnotationLens', 'mutation', variables);
+    },
+    CreateMaskDataset(variables: CreateMaskDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMaskDatasetMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateMaskDatasetMutation>({ document: CreateMaskDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMaskDataset', 'mutation', variables);
     },
     CreateMeshCollection(variables: CreateMeshCollectionMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMeshCollectionMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateMeshCollectionMutation>({ document: CreateMeshCollectionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMeshCollection', 'mutation', variables);

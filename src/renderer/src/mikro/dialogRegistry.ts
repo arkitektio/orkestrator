@@ -2,6 +2,7 @@ import { prefersSize } from "@/core/modules/host/dialogNeeds";
 import { CascadeDeleteDialog } from "./components/deletion/CascadeDeleteDialog";
 import { LightPath3DDialog } from "./components/lightpath/LightPath3DDialog";
 import { CommitMeshDesignDialog } from "./components/scene/features/meshDesign/ui/CommitMeshDesignDialog";
+import { CommitMaskDesignDialog } from "./components/scene/features/maskDesign/ui/CommitMaskDesignDialog";
 import { AddChartLayerForm } from "./forms/AddChartLayerForm";
 import { AddLayerForm } from "./forms/AddLayerForm";
 import { AddToCollaborationForm } from "./forms/AddToCollaborationForm";
@@ -26,6 +27,8 @@ import { DuplicateUploadForm } from "./forms/DuplicateUploadForm";
 export const MIKRO_DIALOGS = {
   // the scene's mesh designer commit (features/meshDesign)
   commitmeshdesign: CommitMeshDesignDialog,
+  // the scene's mask designer commit (features/maskDesign)
+  commitmaskdesign: CommitMaskDesignDialog,
   // the metadata panel's light path, to turn around (components/lightpath)
   lightpath3d: LightPath3DDialog,
   addchartlayer: AddChartLayerForm,

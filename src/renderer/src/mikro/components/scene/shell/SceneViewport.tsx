@@ -47,6 +47,7 @@ import { CenterLodReadout } from "../features/bricks/CenterLodReadout";
 import { DrawSizeReadout } from "../features/annotations/DrawSizeReadout";
 import { AnnotationToolbar } from "../features/annotations/AnnotationToolbar";
 import { MeshDesignToolbar } from "../features/meshDesign/ui/MeshDesignToolbar";
+import { MaskDesignToolbar } from "../features/maskDesign/ui/MaskDesignToolbar";
 import { SceneScreenshot } from "./chrome/SceneScreenshot";
 import { SceneAutoSnapshot } from "../features/animation/useAutoSnapshot";
 import { CanvasHueProbe } from "./theme/CanvasHueProbe";
@@ -514,6 +515,7 @@ export const SceneViewport = (props: {
           {/* Why a click on data still streaming in did nothing. */}
           <LoadingClickChip />
           <MeshDesignToolbar />
+          <MaskDesignToolbar />
           {/* Last, and the only overlay that covers the canvas: on top of
               everything it documents. */}
           <SceneShortcuts />

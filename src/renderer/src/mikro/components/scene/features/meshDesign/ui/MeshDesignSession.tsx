@@ -333,8 +333,9 @@ export const MeshDesignSession = () => {
   const selectedId = useMeshDesignStore((s) => s.selectedId);
   const select = useMeshDesignStore((s) => s.select);
   const surface = useSurfaceGesture();
+  const designTarget = useModeStore((s) => s.designTarget);
 
-  if (interactionMode !== "DESIGN") return null;
+  if (interactionMode !== "DESIGN" || designTarget !== "mesh") return null;
   return (
     <>
       {meshes.map((mesh) => (

@@ -117,6 +117,7 @@ const MeshRow = ({ mesh, selected }: { mesh: DesignMesh; selected: boolean }) =>
 
 export const DesignStagingCard = () => {
   const interactionMode = useModeStore((s) => s.interactionMode);
+  const designTarget = useModeStore((s) => s.designTarget);
   const meshes = useMeshDesignStore((s) => s.meshes);
   const selectedId = useMeshDesignStore((s) => s.selectedId);
   const status = useMeshDesignStore((s) => s.status);
@@ -138,7 +139,8 @@ export const DesignStagingCard = () => {
   // The staging entry exists while there is a session to manage — in any
   // interaction mode (reviewing before commit shouldn't require holding M) —
   // or while DESIGN is active with an empty session (so it is discoverable).
-  if (meshes.length === 0 && interactionMode !== "DESIGN") return null;
+  // An empty session stays out of the way of a mask session (`designTarget`).
+  if (meshes.length === 0 && (interactionMode !== "DESIGN" || designTarget === "mask")) return null;
 
   const triangles = totalTriangles(meshes);
   const committing = status === "baking" || status === "uploading" || status === "committing";

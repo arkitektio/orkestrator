@@ -8,7 +8,7 @@ import {
 } from "../../platform/input/navigationBindings";
 import { useCameraInteraction, usePressLedger } from "../../platform/input/sceneInput";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
-import { useModeStoreApi } from "../../platform/stores/modeStore";
+import { designArmedOf, useModeStoreApi } from "../../platform/stores/modeStore";
 import { useRoiDrawingStoreApi } from "../../features/annotations/roiDrawingStore";
 import { useRoiSelectionStoreApi } from "../../features/annotations/roiSelectionStore";
 
@@ -86,7 +86,7 @@ export const PressLedgerDriver = () => {
         (count) =>
           leftPressOwner({
             interactionMode: mode.interactionMode,
-            designArmed: mode.designTool !== null,
+            designArmed: designArmedOf(mode),
             handHeld: mode.handHeld,
             annotate,
             detail: count,
@@ -147,7 +147,7 @@ export const PressLedgerDriver = () => {
           displayMode: mode.displayMode,
           leftIsHand: restingLeftIsHand({
             interactionMode: mode.interactionMode,
-            designArmed: mode.designTool !== null,
+            designArmed: designArmedOf(mode),
             handHeld: mode.handHeld,
           }),
         });

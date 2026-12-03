@@ -95,8 +95,11 @@ export const MeshDesignToolbar = () => {
   const message = useMeshDesignStore((s) => s.message);
   const designApi = useMeshDesignStoreApi();
   const brushApi = useBrushSkeletonStoreApi();
+  const designTarget = useModeStore((s) => s.designTarget);
 
-  const inDesign = interactionMode === "DESIGN";
+  // A mask session has DESIGN (`designTarget`): its own toolbar and keys
+  // (`features/maskDesign`) take over — ⌘Z here would undo the mesh session too.
+  const inDesign = interactionMode === "DESIGN" && designTarget === "mesh";
 
   // The designer's keys — DESIGN only, never from an input. Lives here
   // (always mounted with the viewport) rather than in the sidebar card, which

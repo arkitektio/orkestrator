@@ -21,6 +21,7 @@ import { AnimationStoreContext } from "../platform/stores/animationStore";
 import { BrushSkeletonStoreContext } from "../features/annotations/enhancers/brushSkeletonStore";
 import { ModeStoreContext } from "../platform/stores/modeStore";
 import { MeshDesignStoreContext } from "../features/meshDesign/store/meshDesignStore";
+import { MaskDesignStoreContext } from "../features/maskDesign/store/maskDesignStore";
 import { RoiDrawSessionStoreContext } from "../features/annotations/roiDrawSessionStore";
 import { RoiDrawingStoreContext } from "../features/annotations/roiDrawingStore";
 import { RoiSelectionStoreContext } from "../features/annotations/roiSelectionStore";
@@ -209,6 +210,7 @@ export const SceneProvider = (props: {
         roiSelectionStore: scope?.roiSelectionStore ?? null,
         brushSkeletonStore: scope?.brushSkeletonStore ?? null,
         meshDesignStore: scope?.meshDesignStore ?? null,
+        maskDesignStore: scope?.maskDesignStore ?? null,
       }}
     >
       {/* Reads the scene stores, so it can only mount once
@@ -244,6 +246,7 @@ type SceneScopeValues = {
   roiSelectionStore: ContextValue<typeof RoiSelectionStoreContext>;
   brushSkeletonStore: ContextValue<typeof BrushSkeletonStoreContext>;
   meshDesignStore: ContextValue<typeof MeshDesignStoreContext>;
+  maskDesignStore: ContextValue<typeof MaskDesignStoreContext>;
 };
 
 type ContextValue<C> = C extends Context<infer V> ? V : never;
@@ -270,7 +273,9 @@ const SceneScopeProviders = ({ values: v, children }: { values: SceneScopeValues
                     <RoiSelectionStoreContext.Provider value={v.roiSelectionStore}>
                      <BrushSkeletonStoreContext.Provider value={v.brushSkeletonStore}>
                      <MeshDesignStoreContext.Provider value={v.meshDesignStore}>
+                     <MaskDesignStoreContext.Provider value={v.maskDesignStore}>
                       {children}
+                     </MaskDesignStoreContext.Provider>
                      </MeshDesignStoreContext.Provider>
                      </BrushSkeletonStoreContext.Provider>
                     </RoiSelectionStoreContext.Provider>
@@ -319,6 +324,7 @@ export const useSceneScopeBridge = (): ComponentType<{ children: ReactNode }> =>
     roiSelectionStore: useContext(RoiSelectionStoreContext),
     brushSkeletonStore: useContext(BrushSkeletonStoreContext),
     meshDesignStore: useContext(MeshDesignStoreContext),
+    maskDesignStore: useContext(MaskDesignStoreContext),
   };
   const key = Object.values(values);
   // A new bridge only when a value moved: the bridged subtree keeps its state.

@@ -10,6 +10,7 @@ import { RemoveLayerButton } from "../../platform/layerui/LayerCardActions";
 import { useLayerCardHeaderActions } from "../../platform/layerui/layerCardSlot";
 import { LayerNamePopover } from "../../platform/layerui/LayerNamePopover";
 import { Name } from "@/core/ui/name";
+import { NewMaskButton } from "../../features/maskDesign/ui/NewMaskButton";
 
 /**
  * A single compact layer row for the right-hand Layers panel. Displays a
@@ -124,6 +125,7 @@ export const LayerRow = ({
           className={`${buttonSize} ${iconMuted}`}
         />
         <LensButton lens={layer.lens} className={`${buttonSize} ${iconMuted}`} />
+        <NewMaskButton layer={layer} className={`${buttonSize} ${iconMuted}`} />
         <Button
           variant="ghost"
           size="xs"

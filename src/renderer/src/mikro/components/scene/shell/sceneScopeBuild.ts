@@ -15,6 +15,7 @@ import { createAnimationStore } from "../platform/stores/animationStore";
 import { createBrushSkeletonStore } from "../features/annotations/enhancers/brushSkeletonStore";
 import { createModeStore } from "../platform/stores/modeStore";
 import { createMeshDesignStore } from "../features/meshDesign/store/meshDesignStore";
+import { createMaskDesignStore } from "../features/maskDesign/store/maskDesignStore";
 import { createRoiDrawSessionStore } from "../features/annotations/roiDrawSessionStore";
 import { createRoiDrawingStore } from "../features/annotations/roiDrawingStore";
 import { createRoiSelectionStore } from "../features/annotations/roiSelectionStore";
@@ -59,6 +60,7 @@ export type SceneScope = {
   roiSelectionStore: ReturnType<typeof createRoiSelectionStore>;
   brushSkeletonStore: ReturnType<typeof createBrushSkeletonStore>;
   meshDesignStore: ReturnType<typeof createMeshDesignStore>;
+  maskDesignStore: ReturnType<typeof createMaskDesignStore>;
 };
 
 /**
@@ -200,6 +202,7 @@ export async function buildSceneScope(args: {
     roiSelectionStore: createRoiSelectionStore(),
     brushSkeletonStore: createBrushSkeletonStore(),
     meshDesignStore: createMeshDesignStore(),
+    maskDesignStore: createMaskDesignStore(),
   };
 }
 

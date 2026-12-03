@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
-import { useModeStore, useModeStoreApi } from "../stores/modeStore";
+import { designArmedOf, useModeStore, useModeStoreApi } from "../stores/modeStore";
 import { useViewerStore, useViewerStoreApi } from "../stores/viewerStore";
 import { useSceneStoreApi } from "../stores/sceneStore";
 import { useAnimationStore, useAnimationStoreApi } from "../stores/animationStore";
@@ -265,7 +265,7 @@ const PanScaleSync = () => {
 
 export const CameraController = () => {
   const interactionMode = useModeStore((s) => s.interactionMode);
-  const designTool = useModeStore((s) => s.designTool);
+  const designArmed = useModeStore(designArmedOf);
   const handHeld = useModeStore((s) => s.handHeld);
   const displayMode = useModeStore((s) => s.displayMode);
   const zoomToCursor = useModeStore((s) => s.zoomToCursor);
@@ -332,7 +332,7 @@ export const CameraController = () => {
     displayMode,
     leftIsHand: restingLeftIsHand({
       interactionMode,
-      designArmed: designTool !== null,
+      designArmed,
       handHeld,
     }),
   });

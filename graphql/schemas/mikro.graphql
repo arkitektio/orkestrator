@@ -12038,6 +12038,7 @@ type ParquetUploadGrant {
   maxBytes: ByteCount!
   originalFileName: String
   path: String!
+  region: String!
   secretKey: String!
   sessionToken: String!
   status: String!
@@ -17686,6 +17687,7 @@ type ZarrUploadGrant {
   maxBytes: ByteCount!
   originalFileName: String
   path: String!
+  region: String!
   secretKey: String!
   sessionToken: String!
   status: String!

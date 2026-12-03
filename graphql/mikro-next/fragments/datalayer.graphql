@@ -35,6 +35,9 @@ fragment ZarrUploadGrant on ZarrUploadGrant {
   path
   key
   bucket
+  # Needed to sign the PUTs: SigV4's credential scope includes the region
+  # (the mask designer writes zarr levels from the renderer).
+  region
   expiresIn
   maxBytes
   store

@@ -9741,6 +9741,7 @@ export type ParquetUploadGrant = {
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
@@ -14462,6 +14463,7 @@ export type ZarrUploadGrant = {
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
@@ -15488,7 +15490,7 @@ export type BigFileUploadGrantFragment = { __typename?: 'BigFileUploadGrant', ac
 
 export type MediaUploadGrantFragment = { __typename?: 'MediaUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: number, store: string };
 
-export type ZarrUploadGrantFragment = { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: number, store: string };
+export type ZarrUploadGrantFragment = { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: number, store: string };
 
 export type ParquetUploadGrantFragment = { __typename?: 'ParquetUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: number, store: string };
 
@@ -17979,6 +17981,13 @@ export type EnsureAnnotationLensMutation = { __typename?: 'Mutation', createAnno
     { __typename?: 'AnnotationLens' }
     & LensSelection_AnnotationLens_Fragment
   ) };
+
+export type CreateMaskDatasetMutationVariables = Exact<{
+  input: CreateArrayDatasetInput;
+}>;
+
+
+export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
 
 export type CreateMeshCollectionMutationVariables = Exact<{
   input: CreateMeshCollectionInput;
@@ -23435,6 +23444,7 @@ export const ZarrUploadGrantFragmentDoc = gql`
   path
   key
   bucket
+  region
   expiresIn
   maxBytes
   store
@@ -29267,6 +29277,43 @@ export function useEnsureAnnotationLensMutation(baseOptions?: ApolloReactHooks.M
 export type EnsureAnnotationLensMutationHookResult = ReturnType<typeof useEnsureAnnotationLensMutation>;
 export type EnsureAnnotationLensMutationResult = Apollo.MutationResult<EnsureAnnotationLensMutation>;
 export type EnsureAnnotationLensMutationOptions = Apollo.BaseMutationOptions<EnsureAnnotationLensMutation, EnsureAnnotationLensMutationVariables>;
+export const CreateMaskDatasetDocument = gql`
+    mutation CreateMaskDataset($input: CreateArrayDatasetInput!) {
+  createArrayDataset(input: $input) {
+    id
+    name
+    fullLens {
+      id
+    }
+  }
+}
+    `;
+export type CreateMaskDatasetMutationFn = Apollo.MutationFunction<CreateMaskDatasetMutation, CreateMaskDatasetMutationVariables>;
+
+/**
+ * __useCreateMaskDatasetMutation__
+ *
+ * To run a mutation, you first call `useCreateMaskDatasetMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateMaskDatasetMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createMaskDatasetMutation, { data, loading, error }] = useCreateMaskDatasetMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateMaskDatasetMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateMaskDatasetMutation, CreateMaskDatasetMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateMaskDatasetMutation, CreateMaskDatasetMutationVariables>(CreateMaskDatasetDocument, options);
+      }
+export type CreateMaskDatasetMutationHookResult = ReturnType<typeof useCreateMaskDatasetMutation>;
+export type CreateMaskDatasetMutationResult = Apollo.MutationResult<CreateMaskDatasetMutation>;
+export type CreateMaskDatasetMutationOptions = Apollo.BaseMutationOptions<CreateMaskDatasetMutation, CreateMaskDatasetMutationVariables>;
 export const CreateMeshCollectionDocument = gql`
     mutation CreateMeshCollection($input: CreateMeshCollectionInput!) {
   createMeshCollection(input: $input) {

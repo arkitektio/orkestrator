@@ -11,6 +11,7 @@ import { useSelectionStore } from "../../platform/stores/selectionStore";
 import { LayerState, useSceneStore } from "../../platform/stores/sceneStore";
 import { LAYER_CARDS, renderLayerCard, type AnyLayerCardEntry } from "./cardRegistry";
 import { DesignStagingCard } from "../../features/meshDesign/ui/DesignStagingCard";
+import { MaskStagingCard } from "../../features/maskDesign/ui/MaskStagingCard";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 import { useBrickStore } from "../../features/bricks/store/brickSlice";
 import { unplaceableReason } from "../../platform/model/layerModel";
@@ -209,6 +210,7 @@ export const LayerControlPanel = ({
             renders in the scene like a layer, so it is managed like one.
             Session-local — renders null outside a design session. */}
         <DesignStagingCard />
+        <MaskStagingCard />
         {/* One column while narrow; a wide rail unfolds into two and then three
             so the cards stay readable instead of stretching to a full page
             width. `items-start` keeps an unfolded card from dragging its row
