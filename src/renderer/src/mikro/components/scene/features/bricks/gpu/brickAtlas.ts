@@ -98,6 +98,25 @@ export function chooseSlotGrid(
   return { slotGrid: [gx, gy, gz], capacity: gx * gy * gz };
 }
 
+/**
+ * Slots per axis a page entry can address: its slot coordinates are one byte
+ * each (`encodePageEntry`), so coordinate 256 would wrap to 0 and the brick
+ * would be read out of somebody else's slot.
+ */
+export const MAX_SLOTS_PER_AXIS = 256;
+
+/**
+ * The largest slot grid an atlas may have: as many slots as the texture
+ * extent fits, and never more than a page entry can address. The extent alone
+ * lets a 2D one-channel atlas (256×256×1 slots) put 2048 slots in z, which only
+ * the byte budget kept out of reach until a user-set budget lifted it.
+ */
+export function maxSlotGrid(slotSize: Vec3, maxExtent: number): Vec3 {
+  const axis = (size: number) =>
+    Math.max(1, Math.min(MAX_SLOTS_PER_AXIS, Math.floor(maxExtent / size)));
+  return [axis(slotSize[0]), axis(slotSize[1]), axis(slotSize[2])];
+}
+
 export function createBrickAtlas(opts: {
   spec: BrickSpec;
   dtype: string;
@@ -126,11 +145,7 @@ export function createBrickAtlas(opts: {
   const kind = opts.kind ?? atlasKindForDtype(dtype);
   const slotSize: Vec3 = [spec.stored[0], spec.stored[1], atlasSlotDepth(spec, kind)];
 
-  const maxSlots: Vec3 = [
-    Math.max(1, Math.floor(maxExtent / slotSize[0])),
-    Math.max(1, Math.floor(maxExtent / slotSize[1])),
-    Math.max(1, Math.floor(maxExtent / slotSize[2])),
-  ];
+  const maxSlots = maxSlotGrid(slotSize, maxExtent);
   const { slotGrid, capacity } = chooseSlotGrid(
     desiredSlots,
     maxSlots,

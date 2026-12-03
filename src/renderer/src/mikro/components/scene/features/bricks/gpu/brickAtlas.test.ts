@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseSlotGrid } from "./brickAtlas";
+import { chooseSlotGrid, MAX_SLOTS_PER_AXIS, maxSlotGrid } from "./brickAtlas";
 import type { Vec3 } from "../../../platform/coords/levelGeometry";
 
 describe("chooseSlotGrid", () => {
@@ -72,6 +72,20 @@ describe("chooseSlotGrid", () => {
     const { slotGrid, capacity } = chooseSlotGrid(0, [31, 31, 13]);
     expect(capacity).toBe(1);
     expect(slotGrid).toEqual([1, 1, 1]);
+  });
+});
+
+describe("maxSlotGrid", () => {
+  it("never lets an axis hold more slots than a page entry's byte can address", () => {
+    // A 2D one-channel slot is 256×256×1 texels: the 2048 extent alone allows
+    // 2048 slots in z, and slot z = 256 would be stored as 0.
+    expect(maxSlotGrid([256, 256, 1], 2048)).toEqual([8, 8, MAX_SLOTS_PER_AXIS]);
+    expect(MAX_SLOTS_PER_AXIS).toBe(256);
+  });
+
+  it("is the extent cap where that is the tighter one", () => {
+    // 3D, a 66³ slot with two channel slabs: 31 × 31 × 15.
+    expect(maxSlotGrid([66, 66, 132], 2048)).toEqual([31, 31, 15]);
   });
 });
 
