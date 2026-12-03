@@ -50,7 +50,9 @@ export function setVolumeBudgetOverrideMB(mb: number | null): void {
  * load-bearing coupling: if they saw different values a plan would be sized
  * for a pool that does not exist. Both read the ONE resolved value
  * `getRendererBudget` holds, so they cannot disagree; a change takes effect for
- * plans at the next replan and for atlases at the next pool creation.
+ * plans at the next replan and for atlases at the next pool creation, and a
+ * live atlas grows into a raised budget at the next settled replan
+ * (`requestAtlasGrowth`).
  */
 export function getInitialVolumeTextureBudgetBytes(): number {
   return getRendererBudget().gpuBudgetBytes;
