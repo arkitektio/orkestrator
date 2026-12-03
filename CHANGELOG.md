@@ -1,3 +1,18 @@
+# [8.40.0](https://github.com/arkitektio/orkestrator/compare/v8.39.0...v8.40.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **blok:** a stage draws its live video and its mikro scene, and centres on them ([1190912](https://github.com/arkitektio/orkestrator/commit/1190912079bfca17f23febee9514ac5f3598220f))
+* **mesh:** a broken pipe to an exited sidecar no longer throws at quit ([2076121](https://github.com/arkitektio/orkestrator/commit/207612114662ee871463caa44609c2eed5815ab1))
+* **scene:** a blok Scene frames micrometre-sized mounts ([2d04415](https://github.com/arkitektio/orkestrator/commit/2d044155929daec02043c42ac9c920acbbbca18a))
+* **scene:** arrays that failed to open keep retrying, and a live scene catches up after subscribing ([cea41b1](https://github.com/arkitektio/orkestrator/commit/cea41b124f37c839907fba99817a81fc5c170f36))
+
+
+### Features
+
+* **blok:** a click on a mount says where on its plane ([ae0f4cc](https://github.com/arkitektio/orkestrator/commit/ae0f4cc8c6ce4c7e7f53bab2905f770304874001))
+
 # [8.39.0](https://github.com/arkitektio/orkestrator/compare/v8.38.0...v8.39.0) (2026-12-02)
 
 
