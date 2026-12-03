@@ -628,15 +628,9 @@ describe("startNodePlanTracking", () => {
       const plans = stores.viewerStore.getState().nodePlans;
       expect(plans[LAYER_ID].planBudgetBytes).toBe(planFor(1));
       expect(plans["well-b"].nodes).toEqual([]);
-
-      // All three on screen: split three ways again. Read from a well that
-      // just came on screen (layer-1 keeps its plan object: same bricks).
-      stores.viewerStore.setState({
-        layerViewRanges: { [LAYER_ID]: FULL_VIEW, "well-b": FULL_VIEW, "well-c": FULL_VIEW },
-        offscreenLayers: [],
-      });
-      await settle();
-      expect(stores.viewerStore.getState().nodePlans["well-b"].planBudgetBytes).toBe(planFor(3));
+      // (All three on screen split three ways: see the plate below. Here
+      // every live atlas is 4× the device, which admission rightly refuses
+      // to fit three times.)
       stop();
       resetRendererBudgetForTests();
       for (const id of ["well-b", "well-c"]) {
@@ -677,16 +671,24 @@ describe("startNodePlanTracking", () => {
       }
     });
 
-    it("defers the wells smallest on screen when their floors do not fit", async () => {
-      // A plate in view: four wells whose floor (coarsest 16×16 bricks + 64
-      // headroom slots, 80 MiB each) fits a 256 MB device three times.
+    // A plate in a row: four 8192² wells 9000 voxels apart, whose floor
+    // (coarsest 16×16 bricks + 64 headroom slots, 80 MiB each) fits a 256 MB
+    // device three times. The camera looks down on w1.
+    const plate = () => {
       applyRendererBudgetSettings({ rendererGpuBudgetMB: 256 });
-      const big = (id: string) => {
+      const ids = ["w0", "w1", "w2", "w3"];
+      const wells = ids.map((id, i) => {
         const base = otherPool(id); // registers its small stores: replaced below
         ARRAYS[`store-${id}-0`] = { shape: [8192, 8192, 1], chunks: [256, 256, 1], dtype: "float32" };
         ARRAYS[`store-${id}-1`] = { shape: [4096, 4096, 1], chunks: [256, 256, 1], dtype: "float32" };
         return {
           ...base,
+          affineMatrix: [
+            [1, 0, 0, i * 9000],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+          ],
           lens: {
             ...layer.lens,
             shape: [8192, 8192, 1],
@@ -699,49 +701,103 @@ describe("startNodePlanTracking", () => {
             },
           },
         } as unknown as LayerState;
-      };
-      const ids = ["w0", "w1", "w2", "w3"];
-      const scales: Record<string, number> = { w0: 0.03, w1: 0.04, w2: 0.05, w3: 0.02 };
-      const stores = makeStores(ids.map(big));
-      stores.viewerStore.setState({
-        layerViewRanges: Object.fromEntries(
-          ids.map((id) => [id, { xRange: [0, 8192], yRange: [0, 8192], zRange: null, scale: scales[id] }]),
-        ) as Record<string, LayerViewRange>,
       });
+      const camera = new THREE.OrthographicCamera(-25000, 25000, 18750, -18750, 0.1, 1e6);
+      camera.position.set(9000 + 4096, 4096, 1000);
+      camera.lookAt(9000 + 4096, 4096, 0);
+      camera.updateMatrixWorld(true);
+      const snapshot = {
+        viewProjectionMatrix: new THREE.Matrix4().multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+        viewportSize: { width: 800, height: 600 },
+        cameraPose: null,
+      };
+      const cleanup = () => {
+        resetRendererBudgetForTests();
+        for (const id of ids) {
+          delete ARRAYS[`store-${id}-0`];
+          delete ARRAYS[`store-${id}-1`];
+        }
+      };
+      return { ids, wells, snapshot, cleanup };
+    };
+    const rangeFor = (scale: number): LayerViewRange => ({
+      xRange: [0, 8192],
+      yRange: [0, 8192],
+      zRange: null,
+      scale,
+    });
+
+    it("defers the well farthest from the centre when their floors do not fit, and keeps it so", async () => {
+      const { wells, snapshot, cleanup } = plate();
+      const stores = makeStores(wells);
+      // Cold open: a camera, no ranges yet (nothing is mounted).
+      stores.viewerStore.setState({ viewSnapshot: snapshot } as never);
       const stop = startNodePlanTracking(stores);
       await settle();
-      const state = stores.viewerStore.getState();
-      expect(state.deferredLayers).toEqual(["w3"]); // the smallest on screen
+      let state = stores.viewerStore.getState();
+      expect(state.deferredLayers).toEqual(["w3"]);
       expect(state.nodePlans.w3.deferred).toBe(true);
       expect(state.nodePlans.w3.nodes).toEqual([]);
-      expect(state.nodePlans.w2.deferred).toBeUndefined();
-      expect(state.nodePlans.w2.nodes.length).toBeGreaterThan(0);
+      expect(state.nodePlans.w1.deferred).toBeUndefined();
       // The budget splits among the three admitted, as residency makes them.
       const slot = 256 * 256 * 4;
-      const totalBrickBytes = (32 * 32 + 16 * 16) * slot;
-      expect(state.nodePlans.w2.planBudgetBytes).toBe(
+      expect(state.nodePlans.w1.planBudgetBytes).toBe(
         resolvePoolBudget({
           deviceBudgetBytes: getInitialVolumeTextureBudgetBytes(),
           poolCount: 3,
           slotBytes: slot,
-          totalBrickBytes,
+          totalBrickBytes: (32 * 32 + 16 * 16) * slot,
         }).maxPlanBytes,
       );
 
+      // The admitted ones mount and are measured; the deferred one is not
+      // (nothing of it is mounted). It must not now outrank them.
+      stores.viewerStore.setState({
+        layerViewRanges: { w0: rangeFor(0.13), w1: rangeFor(0.13), w2: rangeFor(0.13) },
+        viewSnapshot: { ...snapshot },
+      } as never);
+      await settle();
+      state = stores.viewerStore.getState();
+      expect(state.deferredLayers).toEqual(["w3"]);
+      expect(state.nodePlans.w1.nodes.length).toBeGreaterThan(0);
+
       // Zoomed onto w3 alone (the rest off screen): it loads.
       stores.viewerStore.setState({
-        layerViewRanges: { w3: { xRange: [0, 8192], yRange: [0, 8192], zRange: null, scale: 0.1 } },
+        layerViewRanges: { w3: rangeFor(0.5) },
         offscreenLayers: ["w0", "w1", "w2"],
       });
       await settle();
       expect(stores.viewerStore.getState().deferredLayers).toEqual([]);
       expect(stores.viewerStore.getState().nodePlans.w3.nodes.length).toBeGreaterThan(0);
       stop();
-      resetRendererBudgetForTests();
-      for (const id of ids) {
-        delete ARRAYS[`store-${id}-0`];
-        delete ARRAYS[`store-${id}-1`];
-      }
+      cleanup();
+    });
+
+    it("charges a grown atlas what it holds, not its floor", async () => {
+      const { wells, snapshot, cleanup } = plate();
+      const stores = makeStores(wells);
+      // w1 grew to 160 MiB (a zoom into it, then out): with it, only one more fits.
+      stores.viewerStore.setState({
+        viewSnapshot: snapshot,
+        brickSystem: {
+          poolAtlasBytes: (poolKey: string) =>
+            poolKey.includes("store-w1-0") ? 160 * 1024 * 1024 : null,
+          requestAtlasGrowth: vi.fn(),
+        },
+      } as never);
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      // w1 (two floors' worth) leaves room for one more: one of its two
+      // equally near neighbours.
+      const deferred = stores.viewerStore.getState().deferredLayers;
+      expect(deferred).toHaveLength(2);
+      expect(deferred).toContain("w3");
+      expect(deferred).not.toContain("w1");
+      stop();
+      cleanup();
     });
 
     it("asks only the on-screen pools to grow", async () => {

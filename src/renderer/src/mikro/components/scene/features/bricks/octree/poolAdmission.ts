@@ -16,8 +16,8 @@ import type { LayerLevelGeometry } from "../../../platform/coords/levelGeometry"
  * while their floors fit the budget; the rest are DEFERRED: their plans are
  * empty and say so (`LayerNodePlan.deferred`), residency makes them no pool,
  * and the scene draws their outline and asks to zoom in. Scenes whose floors
- * fit, which is nearly all of them (2D mosaics, image + label pairs), defer
- * nothing.
+ * fit defer nothing: on the test server's corpus no 2D scene would, and 3 of
+ * 27 multi-dataset 3D scenes (already past the budget before).
  */
 
 /** Slots a fresh pool is never allocated below: the coarsest level plus the
@@ -37,8 +37,10 @@ export function poolFloorBytes(geometry: LayerLevelGeometry, spec: BrickSpec): n
 
 export type AdmissionCandidate = {
   poolKey: string;
+  /** What it costs: its floor, or its live atlas when that is bigger. */
   floorBytes: number;
-  /** Its largest member's size on screen, px (Infinity: not measured yet). */
+  /** Its largest member's size on screen, px, from metadata (Infinity: no
+   * camera yet, or a box reaching behind it). */
   screenPx: number;
   /** Its centre's distance from the view's, NDC (the tie-break: a plate's
    * wells are all one size, and the ones in the middle load first). */

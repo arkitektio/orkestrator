@@ -38,7 +38,6 @@ import {
 import { buildAffineMatrix, voxelWorldSizeOf } from "../../../platform/coords/worldTransform";
 import {
   layerClipBox,
-  layerGridShape,
   layerVoxelBox,
   lensSpatialClip,
 } from "../../../platform/coords/layerVoxelBox";
@@ -127,17 +126,47 @@ const scratchViewDirection = new THREE.Vector3();
  */
 const MIN_REPLAN_INTERVAL_MS = 200;
 
-const scratchCentre = new THREE.Vector3();
-/** How far a layer's box centre is from the view's, in NDC (0 with no camera). */
-const centreDistanceOf = (layer: LayerState, viewProjection: THREE.Matrix4 | null): number => {
-  if (!viewProjection) return 0;
+const scratchCorner = new THREE.Vector4();
+const scratchFootprint = new THREE.Matrix4();
+/**
+ * A layer's size on screen (px, the larger side of its projected box) and
+ * its centre's distance from the view's (NDC), from metadata alone: the
+ * layer's voxel box through its affine and the view. A box reaching behind
+ * the camera is as big as can be. No camera: everything ranks alike.
+ */
+const screenFootprintOf = (
+  layer: LayerState,
+  viewProjection: THREE.Matrix4 | null,
+  viewportSize: { width: number; height: number },
+): { screenPx: number; centreDistance: number } => {
+  if (!viewProjection) return { screenPx: Number.POSITIVE_INFINITY, centreDistance: 0 };
   const { min, max } = layerVoxelBox(layer);
-  const p = scratchCentre
-    .set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
-    .applyMatrix4(buildAffineMatrix(layer))
-    .applyMatrix4(viewProjection);
-  const distance = Math.hypot(p.x, p.y);
-  return Number.isFinite(distance) ? distance : Number.POSITIVE_INFINITY;
+  const toClip = scratchFootprint.multiplyMatrices(viewProjection, buildAffineMatrix(layer));
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const cx of [min[0], max[0]]) {
+    for (const cy of [min[1], max[1]]) {
+      for (const cz of [min[2], max[2]]) {
+        const p = scratchCorner.set(cx, cy, cz, 1).applyMatrix4(toClip);
+        if (!(p.w > 0)) return { screenPx: Number.POSITIVE_INFINITY, centreDistance: 0 };
+        x0 = Math.min(x0, p.x / p.w);
+        x1 = Math.max(x1, p.x / p.w);
+        y0 = Math.min(y0, p.y / p.w);
+        y1 = Math.max(y1, p.y / p.w);
+      }
+    }
+  }
+  const screenPx = Math.max(
+    ((x1 - x0) / 2) * viewportSize.width,
+    ((y1 - y0) / 2) * viewportSize.height,
+  );
+  const centreDistance = Math.hypot((x0 + x1) / 2, (y0 + y1) / 2);
+  return {
+    screenPx: Number.isFinite(screenPx) ? screenPx : Number.POSITIVE_INFINITY,
+    centreDistance: Number.isFinite(centreDistance) ? centreDistance : 0,
+  };
 };
 
 /** The previous plan's "keep" keys (nodes that were refined), built once per
@@ -359,21 +388,27 @@ export function startNodePlanTracking({
       const { layer, poolKey, geometry, spec } = members[0];
       const range = viewRangeOf(layer.id);
       if (range === null) continue;
-      let screenPx = Number.POSITIVE_INFINITY; // not measured: first
-      if (range) {
-        const [gx, gy, gz] = layerGridShape(layer);
-        screenPx = range.scale * Math.max(gx, gy, mode === "3D" ? gz : 0);
-      }
-      const centreDistance = centreDistanceOf(layer, viewProjectionMatrix);
+      // From the layer's own box, NOT its range: a range comes from a
+      // mounted object, and a deferred layer has none, so it would rank as
+      // not measured (first) on every plan and swap places with the ones
+      // admitted the plan before.
+      const { screenPx, centreDistance } = screenFootprintOf(
+        layer,
+        viewProjectionMatrix,
+        viewportSize,
+      );
       const existing = candidates.get(poolKey);
       if (existing) {
         existing.screenPx = Math.max(existing.screenPx, screenPx);
         existing.centreDistance = Math.min(existing.centreDistance, centreDistance);
         continue;
       }
+      // A live atlas costs what it holds: it may have grown far past its
+      // floor (a zoom into one well, then out), and atlases do not shrink.
+      const liveBytes = viewerState.brickSystem?.poolAtlasBytes(poolKey) ?? 0;
       candidates.set(poolKey, {
         poolKey,
-        floorBytes: poolFloorBytes(geometry, spec),
+        floorBytes: Math.max(poolFloorBytes(geometry, spec), liveBytes),
         screenPx,
         centreDistance,
         admittedBefore: lastAdmitted.has(poolKey),

@@ -398,19 +398,23 @@ plane does not exist yet is measured too) against the view widened by
   its floor (coarsest level + 64 headroom slots, `poolFloorSlots`, shared
   with `createLayerBrickPool`), so 96 3D wells in view can ask for more than
   the device holds before a brick is finer than the coarsest. The tracker
-  ranks the pools on screen by size on screen (`scale` × the layer's largest
-  extent; not measured yet ranks first), then by distance of their centre
-  from the view's, an already admitted pool counting `ADMITTED_STICKINESS`
-  bigger, and admits them while their floors fit the device budget
-  (`admitPools`; one that does not fit is skipped, a smaller floor after it
-  may still fit). The rest are DEFERRED: an empty plan saying so
+  ranks the pools on screen by size on screen, then by distance of their
+  centre from the view's, both from the layer's own box through the view
+  (`screenFootprintOf`; NOT from its range: ranges come from mounted objects,
+  a deferred layer has none, and it would outrank the admitted ones on every
+  plan), an already admitted pool counting `ADMITTED_STICKINESS` bigger. It
+  admits them while their costs fit the device budget (`admitPools`; one
+  that does not fit is skipped, a smaller one after it may still fit). A
+  pool's cost is its floor, or its live atlas when that has grown bigger
+  (atlases do not shrink). The rest are DEFERRED: an empty plan saying so
   (`LayerNodePlan.deferred`), parked by residency like an off-screen one
   (`isParkedPlan`), listed in `deferredLayers`. The scene draws their outline
   from metadata (`DeferredPlaceholders`, not pickable), a chip asks to zoom
   in (`DeferredHint`), and the layer card says why (`DeferredNotice`). The
   budget, decode share and residency's `planCount` count admitted pools
-  only. Scenes whose floors fit (2D mosaics, image + label pairs: nearly all)
-  defer nothing.
+  only. Scenes whose floors fit defer nothing: on the test server's corpus
+  (2026-12-03) no 2D scene and 3 of 27 multi-dataset 3D scenes (9–16
+  datasets, already past the budget before) would defer any.
 
 Atlases still never SHRINK: a pool shrinks only by being disposed off screen
 (above), which covers most of it for plates; starting pools small on purpose
