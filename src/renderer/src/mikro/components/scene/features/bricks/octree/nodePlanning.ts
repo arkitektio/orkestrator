@@ -211,7 +211,14 @@ export type PlanLayerNodesInput = {
   geometry: LayerLevelGeometry;
   spec: BrickSpec;
   mode: "2D" | "3D";
-  viewRange: LayerViewRange | undefined;
+  /**
+   * The visible voxel ranges. `undefined`: not measured yet, so the whole
+   * coarse backdrop is planned (cold open). `null`: measured OFF screen
+   * (`viewerStore.offscreenLayers`), so nothing is. Without the `null`, a 2D
+   * layer off screen planned its whole root level, since the 2D path has no
+   * frustum test to drop it: every tile of a plate fetched its backdrop.
+   */
+  viewRange: LayerViewRange | null | undefined;
   /** 3D only; null falls back to the orthographic footprint (viewRange.scale). */
   camera: NodeCamera | null;
   lodBias: number;
@@ -603,6 +610,11 @@ export function planLayerNodes({
     return empty(coarsest, null);
   }
   if (clipBox === "outside") return empty(coarsest, null);
+  // Measured off screen: nothing to fetch. Its residents stay in the atlas:
+  // with nothing fetched nothing evicts them, and only the headroom trim
+  // (`trimUnreachableResidents`, finer than coarsest, when the pool is full)
+  // can release some. Panning back finds the rest.
+  if (viewRange === null) return empty(coarsest, null);
   if (
     clipBox &&
     mode === "2D" &&

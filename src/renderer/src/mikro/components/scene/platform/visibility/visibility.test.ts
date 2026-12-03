@@ -176,6 +176,81 @@ describe("computeSceneVisibility", () => {
   });
 });
 
+describe("computeSceneVisibility: off screen", () => {
+  // The view is 100 world units wide; the band is 25 per side.
+  const at = (cx: number) => makeProjScreenMatrix(cx, 25, 50, 50);
+  const viewportSize = { width: 100, height: 100 };
+
+  it("marks a layer far outside the view off screen, mounted or not", () => {
+    for (const trackables of [[makeTrackable()], []]) {
+      const { offscreenIds, ranges } = computeSceneVisibility({
+        projScreenMatrix: at(1000),
+        viewportSize,
+        trackables,
+        layers: [makeLayer()],
+      });
+      expect(ranges[LAYER_ID]).toBeUndefined();
+      expect(offscreenIds.has(LAYER_ID)).toBe(true);
+    }
+  });
+
+  it("keeps a layer just beside the view (inside the band) NOT off screen", () => {
+    // View x ∈ [120, 220]; the layer ends at x = 100, 20 units away.
+    const { offscreenIds, ranges } = computeSceneVisibility({
+      projScreenMatrix: at(170),
+      viewportSize,
+      trackables: [makeTrackable()],
+      layers: [makeLayer()],
+    });
+    expect(ranges[LAYER_ID]).toBeUndefined();
+    expect(offscreenIds.has(LAYER_ID)).toBe(false);
+  });
+
+  it("marks it off screen once it is past the band", () => {
+    // View x ∈ [150, 250]: 50 units away, past the 25-unit band.
+    const { offscreenIds } = computeSceneVisibility({
+      projScreenMatrix: at(200),
+      viewportSize,
+      trackables: [makeTrackable()],
+      layers: [makeLayer()],
+    });
+    expect(offscreenIds.has(LAYER_ID)).toBe(true);
+  });
+
+  it("never marks an unmounted layer IN view off screen (it is just not measured)", () => {
+    const { offscreenIds, ranges } = computeSceneVisibility({
+      projScreenMatrix: at(50),
+      viewportSize,
+      trackables: [],
+      layers: [makeLayer()],
+    });
+    expect(ranges[LAYER_ID]).toBeUndefined();
+    expect(offscreenIds.size).toBe(0);
+  });
+
+  it("does not measure a layer whose grid is not known yet", () => {
+    const layer = { ...makeLayer(), lens: { axisNames: ["y", "x"], shape: [] } } as unknown as LayerState;
+    const { offscreenIds } = computeSceneVisibility({
+      projScreenMatrix: at(1000),
+      viewportSize,
+      trackables: [],
+      layers: [layer],
+    });
+    expect(offscreenIds.size).toBe(0);
+  });
+
+  it("marks a layer wholly outside the crop box off screen", () => {
+    const { offscreenIds } = computeSceneVisibility({
+      projScreenMatrix: at(50),
+      viewportSize,
+      trackables: [makeTrackable()],
+      layers: [makeLayer()],
+      cropBox: { min: [200, 0, -5], max: [300, 50, 5] },
+    });
+    expect(offscreenIds.has(LAYER_ID)).toBe(true);
+  });
+});
+
 describe("equality helpers", () => {
   it("sameVisibleIds compares by value", () => {
     expect(sameVisibleIds(["a", "b"], new Set(["b", "a"]))).toBe(true);

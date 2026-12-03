@@ -305,26 +305,50 @@ export function startNodePlanTracking({
     // above. `resolvePoolBudget` is shared with `brickResidency.ensurePool` —
     // that shared call is what keeps the plan inside the atlas it will land
     // in, headroom included.
+    //
+    // A layer's range has three states (`PlanLayerNodesInput.viewRange`): a
+    // range, `null` = measured off screen, `undefined` = not measured yet.
+    const offscreen = new Set(viewerState.offscreenLayers);
+    const viewRangeOf = (layerId: string) =>
+      viewerState.layerViewRanges[layerId] ?? (offscreen.has(layerId) ? null : undefined);
     const classes = new Map<string, Derived[]>();
     for (const entry of derived) {
       const signature = `${entry.poolKey}#${buildPlanInputSignature(
         entry.layer.affineMatrix,
         entry.layer.fixedLOD,
-        viewerState.layerViewRanges[entry.layer.id],
+        viewRangeOf(entry.layer.id),
       )}`;
       const bucket = classes.get(signature);
       if (bucket) bucket.push(entry);
       else classes.set(signature, [entry]);
     }
+    // The budget is split among the pools ON screen (or not measured yet):
+    // an off-screen pool plans nothing, so a share for it was taken from the
+    // ones in view. 96 wells with 6 in view split it 6 ways, not 96.
+    const onScreenPools = new Set<string>();
+    let onScreenClasses = 0;
+    for (const members of classes.values()) {
+      if (viewRangeOf(members[0].layer.id) === null) continue;
+      onScreenPools.add(members[0].poolKey);
+      onScreenClasses += 1;
+    }
 
     const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
     for (const members of classes.values()) {
       const { layer, geometry, spec } = members[0];
+      const isOffscreen = viewRangeOf(layer.id) === null;
       const slotBytes = atlasSlotBytes(spec, atlasKindForGeometry(geometry));
       const totalBrickBytes = totalBrickCount(geometry, spec) * slotBytes;
+      const liveAtlasBytes =
+        viewerState.brickSystem?.poolAtlasBytes(members[0].poolKey) ?? null;
       const resolved = resolvePoolBudget({
         deviceBudgetBytes,
-        poolCount: poolKeys.size,
+        // A pool not made yet is planned against the share `ensurePool` will
+        // make its atlas at (it splits by ALL pools), so the first plan fits
+        // the atlas it lands in. A live one plans against the on-screen
+        // share: the clamp below keeps the plan inside the atlas, and the
+        // grow request lifts the atlas toward that share.
+        poolCount: liveAtlasBytes === null ? poolKeys.size : Math.max(1, onScreenPools.size),
         slotBytes,
         totalBrickBytes,
       });
@@ -336,14 +360,13 @@ export function startNodePlanTracking({
       // pyramid (`resolvePlanBytesForAtlas`) — a flat 64 slots subtracted from a
       // small atlas left the plan ONE slot and pinned refinement at the coarsest
       // level forever (P25).
-      const liveAtlasBytes =
-        viewerState.brickSystem?.poolAtlasBytes(members[0].poolKey) ?? null;
       // The live atlas is smaller than the pool's share NOW — made while more
       // pools were open, or capped by what other atlases had taken: grow it.
       // Only while the camera rests (a grow copies the whole atlas), and the
       // plan below still fits the atlas that exists; the bigger one reaches
       // plans from the replan its switch triggers (`atlasEpoch`).
       if (
+        !isOffscreen &&
         liveAtlasBytes !== null &&
         liveAtlasBytes < resolved.atlasBytes &&
         !viewStore.getState().cameraMoving
@@ -366,7 +389,7 @@ export function startNodePlanTracking({
       // (`sceneDecodeBudget`): this scene plans against its share of it.
       const decodeCacheShareBytes = resolveDecodeCacheShareBytes({
         decodedChunkCacheBytes: decodeCacheBytesPerScene(),
-        poolCount: Math.max(poolKeys.size, classes.size),
+        poolCount: Math.max(1, onScreenPools.size, onScreenClasses),
       });
 
       let camera: NodeCamera | null = null;
@@ -470,7 +493,7 @@ export function startNodePlanTracking({
         geometry,
         spec,
         mode,
-        viewRange: viewerState.layerViewRanges[layer.id],
+        viewRange: viewRangeOf(layer.id),
         clipBox,
         camera,
         lodBias: viewerState.lodBias,
@@ -597,6 +620,7 @@ export function startNodePlanTracking({
   // churn the main thread while bricks stream in.
   const initialViewer = viewerStore.getState();
   let lastViewRanges = initialViewer.layerViewRanges;
+  let lastOffscreen = initialViewer.offscreenLayers;
   let lastViewSnapshot = initialViewer.viewSnapshot;
   let lastCropBox = initialViewer.cropBox;
   let lastLodBias = initialViewer.lodBias;
@@ -608,6 +632,9 @@ export function startNodePlanTracking({
   const unsubscribeViewer = viewerStore.subscribe((state) => {
     if (
       state.layerViewRanges !== lastViewRanges ||
+      // Published in the same write as the ranges, but can move alone (a
+      // layer added off screen changes no range).
+      state.offscreenLayers !== lastOffscreen ||
       // A snapshot can move with UNCHANGED ranges (e.g. a view change that
       // produces the same boxes). recompute() reads the snapshot, so it must
       // reschedule then too — the viewStore matrix trigger below can fire a
@@ -626,6 +653,7 @@ export function startNodePlanTracking({
       state.atlasEpoch !== lastAtlasEpoch
     ) {
       lastViewRanges = state.layerViewRanges;
+      lastOffscreen = state.offscreenLayers;
       lastViewSnapshot = state.viewSnapshot;
       lastCropBox = state.cropBox;
       lastLodBias = state.lodBias;

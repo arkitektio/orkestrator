@@ -50,7 +50,7 @@ export function startVisibilityTracking({
     perfMonitor.markVisibilityRecompute(); // no-op unless a perf recording is armed
     const spanStartedAt = perfMonitor.spanStart();
     const viewerState = viewerStore.getState();
-    const { visibleIds, ranges } = computeSceneVisibility({
+    const { visibleIds, ranges, offscreenIds } = computeSceneVisibility({
       projScreenMatrix: viewProjectionMatrix,
       viewportSize,
       trackables: viewerState.trackables,
@@ -79,10 +79,14 @@ export function startVisibilityTracking({
       prevSnapshot.viewportSize !== viewportSize ||
       prevSnapshot.cameraPose !== cameraPose;
     const rangesChanged = !sameViewRanges(viewerState.layerViewRanges, ranges);
-    if (rangesChanged || snapshotChanged) {
+    // The off-screen set rides in the SAME write: the planner reads a range
+    // and an off-screen mark as one answer, never one from each moment.
+    const offscreenChanged = !sameVisibleIds(viewerState.offscreenLayers, offscreenIds);
+    if (rangesChanged || snapshotChanged || offscreenChanged) {
       viewerState.setLayerViewRanges(
         rangesChanged ? ranges : viewerState.layerViewRanges,
         { viewProjectionMatrix, viewportSize, cameraPose },
+        offscreenChanged ? offscreenIds : undefined,
       );
     }
     perfMonitor.markSpan("visibility", spanStartedAt, rangesChanged ? "ranges" : undefined);

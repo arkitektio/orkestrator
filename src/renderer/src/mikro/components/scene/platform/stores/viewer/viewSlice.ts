@@ -20,12 +20,16 @@ export interface ViewSlice {
   /** See `ViewSnapshot`: the view the ranges above were computed from. Null
    * until the first visibility recompute. */
   viewSnapshot: ViewSnapshot | null
+  /** Layers measured OFF screen (`SceneVisibilityResult.offscreenIds`). A
+   * layer in neither this nor `layerViewRanges` is not measured yet. */
+  offscreenLayers: string[]
   /** `snapshot` is optional so range-only callers (tests, tools) keep
    * working; `visibilityTracker` — the production writer — always passes it,
-   * in the same atomic write as the ranges. */
+   * and `offscreen`, in the same atomic write as the ranges. */
   setLayerViewRanges: (
     ranges: Record<string, LayerViewRange>,
     snapshot?: ViewSnapshot,
+    offscreen?: Set<string>,
   ) => void
   frustumNear: number;
   frustumFar: number;
@@ -82,8 +86,13 @@ export const createViewSlice = (
   setVisible: (visibleSet) => set({ visibleLayers: Array.from(visibleSet) }),
   layerViewRanges: {},
   viewSnapshot: null,
-  setLayerViewRanges: (ranges, snapshot) =>
-    set(snapshot ? { layerViewRanges: ranges, viewSnapshot: snapshot } : { layerViewRanges: ranges }),
+  offscreenLayers: [],
+  setLayerViewRanges: (ranges, snapshot, offscreen) =>
+    set({
+      layerViewRanges: ranges,
+      ...(snapshot ? { viewSnapshot: snapshot } : {}),
+      ...(offscreen ? { offscreenLayers: Array.from(offscreen) } : {}),
+    }),
   frustumNear: 0.1,
   frustumFar: 100000,
   canvas: null,

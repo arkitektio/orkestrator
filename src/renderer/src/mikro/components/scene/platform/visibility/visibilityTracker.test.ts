@@ -47,6 +47,7 @@ const makeStores = () => {
     | "trackables"
     | "visibleLayers"
     | "layerViewRanges"
+    | "offscreenLayers"
     | "viewSnapshot"
     | "setVisible"
     | "setLayerViewRanges"
@@ -55,10 +56,15 @@ const makeStores = () => {
     trackables: new Set([trackable]) as ViewerSubset["trackables"],
     visibleLayers: [],
     layerViewRanges: {},
+    offscreenLayers: [],
     viewSnapshot: null,
     setVisible: (visibleSet) => set({ visibleLayers: Array.from(visibleSet) }),
-    setLayerViewRanges: (ranges, snapshot) =>
-      set(snapshot ? { layerViewRanges: ranges, viewSnapshot: snapshot } : { layerViewRanges: ranges }),
+    setLayerViewRanges: (ranges, snapshot, offscreen) =>
+      set({
+        layerViewRanges: ranges,
+        ...(snapshot ? { viewSnapshot: snapshot } : {}),
+        ...(offscreen ? { offscreenLayers: Array.from(offscreen) } : {}),
+      }),
   })) as unknown as StoreApi<ViewerState>;
 
   const sceneStore = createStore<Pick<SceneState, "layers">>(() => ({

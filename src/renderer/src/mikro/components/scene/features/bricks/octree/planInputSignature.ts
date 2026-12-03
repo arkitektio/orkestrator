@@ -13,12 +13,14 @@ import type { LayerViewRange } from "../../../platform/visibility/visibility";
  * member the same plan object — the common case (one layer per channel of one
  * image) collapses N identical DFS traversals into one. View ranges are
  * compared by VALUE: the visibility tracker keeps per-layer range objects, so
- * identity would split classes that are numerically identical.
+ * identity would split classes that are numerically identical. Off screen
+ * (`null`) and not measured (`undefined`) plan differently, so they sign
+ * differently.
  */
 export function buildPlanInputSignature(
   affineMatrix: readonly (readonly number[])[] | null | undefined,
   fixedLOD: number | null | undefined,
-  viewRange: LayerViewRange | undefined,
+  viewRange: LayerViewRange | null | undefined,
 ): string {
   const affine = affineMatrix ? affineMatrix.map((row) => row.join(",")).join(";") : "I";
   const lod = typeof fixedLOD === "number" ? String(fixedLOD) : "-";
@@ -31,6 +33,8 @@ export function buildPlanInputSignature(
         viewRange.zRange ? `${viewRange.zRange[0]}:${viewRange.zRange[1]}` : "-",
         viewRange.scale,
       ].join(",")
-    : "none";
+    : viewRange === null
+      ? "off" // measured off screen: never one class with a not-yet-measured layer
+      : "none";
   return `${affine}#${lod}#${range}`;
 }

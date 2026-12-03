@@ -7,7 +7,12 @@ import {
 } from "@/core/settings/renderer/rendererBudget";
 import { startNodePlanTracking } from "./nodePlanTracker";
 import type { LayerNodePlan } from "../octree/nodePlanning";
-import { resetDecodedChunkCacheBytesForTests, resolvePoolBudget } from "../octree/poolBudget";
+import {
+  resetDecodedChunkCacheBytesForTests,
+  resolvePlanBytesForAtlas,
+  resolvePoolBudget,
+} from "../octree/poolBudget";
+import { getInitialVolumeTextureBudgetBytes } from "../../../platform/quality/lodPlanning";
 import type { LayerState } from "../../../platform/model/layerModel";
 import type { ModeState } from "../../../platform/stores/modeStore";
 import type { SceneState } from "../../../platform/stores/sceneStore";
@@ -55,6 +60,7 @@ const PYRAMID_BRICKS = 5;
 type ViewerSubset = Pick<
   ViewerState,
   | "layerViewRanges"
+  | "offscreenLayers"
   | "lodBias"
   | "currentZ"
   | "residencyVersion"
@@ -82,6 +88,7 @@ const makeStores = (
   const requestAtlasGrowth = vi.fn();
   const viewerStore = createStore<ViewerSubset>((set) => ({
     layerViewRanges: {},
+    offscreenLayers: [],
     lodBias: 1,
     currentZ: 0,
     residencyVersion: 0,
@@ -530,6 +537,125 @@ describe("startNodePlanTracking", () => {
       expect(first.decodeAllowanceBytes).toBe(0);
       expect(first.decodeBudgetBytes).toBe(CHUNK_BUDGET);
       expect(first.targetLevel).toBe(0);
+    });
+  });
+
+  describe("a layer measured off screen", () => {
+    /** The same pyramid on its own stores: a different pool. */
+    const otherPool = (id: string) => {
+      ARRAYS[`store-${id}-0`] = { ...ARRAYS["store-0"] };
+      ARRAYS[`store-${id}-1`] = { ...ARRAYS["store-1"] };
+      return {
+        ...layer,
+        id,
+        lens: {
+          ...layer.lens,
+          dataset: {
+            ...layer.lens.dataset,
+            dataArrays: [
+              { level: 0, scaleFactors: null, store: { id: `store-${id}-0` } },
+              { level: 1, scaleFactors: [2, 2, 1], store: { id: `store-${id}-1` } },
+            ],
+          },
+        },
+      } as unknown as LayerState;
+    };
+
+    it("plans nothing in 2D, where an unmeasured one plans its whole root level", async () => {
+      const stores = makeStores();
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      // Not measured yet: the coarse backdrop (cold open).
+      expect(stores.viewerStore.getState().nodePlans[LAYER_ID].nodes.length).toBeGreaterThan(0);
+
+      stores.viewerStore.setState({ offscreenLayers: [LAYER_ID] });
+      await settle();
+      expect(stores.viewerStore.getState().nodePlans[LAYER_ID].nodes).toEqual([]);
+
+      // Back on screen: planned again.
+      stores.viewerStore.setState({ offscreenLayers: [], layerViewRanges: { [LAYER_ID]: FULL_VIEW } });
+      await settle();
+      expect(stores.viewerStore.getState().nodePlans[LAYER_ID].nodes.length).toBeGreaterThan(0);
+      stop();
+    });
+
+    it("is never one class with a co-pool twin that is not measured yet", async () => {
+      const twin = { ...layer, id: "layer-2" } as unknown as LayerState;
+      const stores = makeStores([layer, twin]);
+      stores.viewerStore.setState({ offscreenLayers: [LAYER_ID] });
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      const plans = stores.viewerStore.getState().nodePlans;
+      expect(plans[LAYER_ID].nodes).toEqual([]);
+      expect(plans["layer-2"].nodes.length).toBeGreaterThan(0);
+      stop();
+    });
+
+    it("takes no share of the budget, and is never asked to grow", async () => {
+      const wells = [layer, otherPool("well-b"), otherPool("well-c")];
+      // A small device: three ways, a share falls below the 128 MiB plan floor.
+      applyRendererBudgetSettings({ rendererGpuBudgetMB: 256 });
+      const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
+      const totalBrickBytes = PYRAMID_BRICKS * SLOT_BYTES;
+      // A live atlas far bigger than the share, so the plan reads the share.
+      const LIVE = 4 * deviceBudgetBytes;
+      const planFor = (poolCount: number) =>
+        resolvePlanBytesForAtlas({
+          liveAtlasBytes: LIVE,
+          resolvedMaxPlanBytes: resolvePoolBudget({
+            deviceBudgetBytes,
+            poolCount,
+            slotBytes: SLOT_BYTES,
+            totalBrickBytes,
+          }).maxPlanBytes,
+          slotBytes: SLOT_BYTES,
+          totalBrickBytes,
+        });
+      // The test only says something if the two splits differ.
+      expect(planFor(1)).not.toBe(planFor(3));
+
+      const stores = makeStores(wells, LIVE);
+      stores.viewerStore.setState({
+        layerViewRanges: { [LAYER_ID]: FULL_VIEW },
+        offscreenLayers: ["well-b", "well-c"],
+      });
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      const plans = stores.viewerStore.getState().nodePlans;
+      expect(plans[LAYER_ID].planBudgetBytes).toBe(planFor(1));
+      expect(plans["well-b"].nodes).toEqual([]);
+
+      // All three on screen: split three ways again. Read from a well that
+      // just came on screen (layer-1 keeps its plan object: same bricks).
+      stores.viewerStore.setState({
+        layerViewRanges: { [LAYER_ID]: FULL_VIEW, "well-b": FULL_VIEW, "well-c": FULL_VIEW },
+        offscreenLayers: [],
+      });
+      await settle();
+      expect(stores.viewerStore.getState().nodePlans["well-b"].planBudgetBytes).toBe(planFor(3));
+      stop();
+      resetRendererBudgetForTests();
+      for (const id of ["well-b", "well-c"]) {
+        delete ARRAYS[`store-${id}-0`];
+        delete ARRAYS[`store-${id}-1`];
+      }
+    });
+
+    it("asks only the on-screen pools to grow", async () => {
+      const wells = [layer, otherPool("well-d")];
+      const stores = makeStores(wells, 3 * SLOT_BYTES);
+      stores.viewerStore.setState({
+        layerViewRanges: { [LAYER_ID]: FULL_VIEW },
+        offscreenLayers: ["well-d"],
+      });
+      const stop = startNodePlanTracking(stores);
+      await settle();
+      const asked = new Set(stores.requestAtlasGrowth.mock.calls.map(([poolKey]) => poolKey));
+      expect(asked.size).toBe(1);
+      expect([...asked][0]).toContain("store-0");
+      stop();
+      delete ARRAYS["store-well-d-0"];
+      delete ARRAYS["store-well-d-1"];
     });
   });
 

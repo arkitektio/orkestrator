@@ -48,7 +48,25 @@ export type SceneVisibilityInput = {
 export type SceneVisibilityResult = {
   visibleIds: Set<string>;
   ranges: Record<string, LayerViewRange>;
+  /**
+   * Layers MEASURED to be off screen: no range, and not even within
+   * `OFFSCREEN_MARGIN` of the viewport. Measured from the layer's own box
+   * (`computeLayerViewRange`), not from a mounted object, so a layer counts
+   * whether or not its mesh exists yet. A layer whose grid is not known yet is
+   * in neither map: "not measured", which the planner keeps apart from
+   * "off screen" (it plans the coarse backdrop for the first, nothing for the
+   * second).
+   */
+  offscreenIds: Set<string>;
 };
+
+/**
+ * Fraction of the viewport, per side, within which a layer with no range is
+ * still NOT off screen. Matches the node planner's 2D prefetch band
+ * (`PREFETCH_MARGIN`): a tile beside the view keeps its coarse backdrop, so it
+ * is there when a pan brings it in.
+ */
+export const OFFSCREEN_MARGIN = 0.25;
 
 // Preallocated scratch objects (single-threaded, one computation at a time).
 // This runs once per camera write (~16/s during a zoom, where the 1% scale
@@ -59,6 +77,10 @@ const voxelToClip = new THREE.Matrix4();
 const localBox = new THREE.Box3();
 const scaleP0 = new THREE.Vector3();
 const scaleP1 = new THREE.Vector3();
+/** The projection widened by `OFFSCREEN_MARGIN`: NDC x/y scaled by 1/(1+2m). */
+const widenedProj = new THREE.Matrix4();
+const widenScale = 1 / (1 + 2 * OFFSCREEN_MARGIN);
+const WIDEN = new THREE.Matrix4().makeScale(widenScale, widenScale, 1);
 
 export function computeSceneVisibility({
   projScreenMatrix,
@@ -104,7 +126,24 @@ export function computeSceneVisibility({
     if (range) ranges[trackable.id] = range;
   }
 
-  return { visibleIds, ranges };
+  // Off screen: every layer with no range, tested against the WIDENED view.
+  // Only layers without a range pay for this, and only one box clip each.
+  const offscreenIds = new Set<string>();
+  let widened = false;
+  for (const layer of layers) {
+    if (ranges[layer.id]) continue;
+    const [xMax, yMax] = layerGridShape(layer);
+    if (!(xMax > 0 && yMax > 0)) continue; // grid not known yet: not measured
+    if (!widened) {
+      widenedProj.multiplyMatrices(WIDEN, projScreenMatrix);
+      widened = true;
+    }
+    if (!computeLayerViewRange(layer, widenedProj, viewportSize, coordinateSystem, cropBox)) {
+      offscreenIds.add(layer.id);
+    }
+  }
+
+  return { visibleIds, ranges, offscreenIds };
 }
 
 /** `affineToMatrix4` allocates a Matrix4 per call; the raw affine array's

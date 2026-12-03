@@ -28,11 +28,11 @@ const build = () =>
  */
 const EXPECTED_KEYS = [
   "attributeSelection", "setHopColumns", "setHopEnabled", "setSparseLimit",
-  "beginProbedAttributes", "brickSystem", "bumpMeshVersion", "bumpPoolsVersion",
+  "beginProbedAttributes", "brickSystem", "atlasEpoch", "bumpAtlasEpoch", "bumpMeshVersion", "bumpPoolsVersion",
   "bumpResidencyVersion", "canvas", "captureScreenshot", "clearProbedAttributes",
   "commitProbedAttributes", "currentZ", "debug", "dimSelections",
   "fitToLayer", "followAttributeReference", "frustumFar", "frustumNear",
-  "getArrayForStoreId", "hasArrayForStoreId", "layerViewRanges", "lodBias",
+  "getArrayForStoreId", "hasArrayForStoreId", "layerViewRanges", "offscreenLayers", "lodBias",
   "markProbedInstances", "mergeAttributeRows", "mergeExactProbeValues", "meshSelection",
   "meshSystems", "meshVersion", "nodePlans", "poolsVersion",
   "probeLayerId", "probeMode", "probeReadout", "probeThreshold",

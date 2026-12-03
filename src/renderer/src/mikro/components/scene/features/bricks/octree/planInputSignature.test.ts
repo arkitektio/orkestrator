@@ -51,4 +51,10 @@ describe("buildPlanInputSignature", () => {
     );
   });
 
+  it("off screen (null) and not measured (undefined) never share a class", () => {
+    const off = buildPlanInputSignature(null, null, null);
+    const unmeasured = buildPlanInputSignature(null, null, undefined);
+    expect(off).not.toBe(unmeasured);
+    expect(off).not.toBe(buildPlanInputSignature(null, null, range()));
+  });
 });

@@ -358,9 +358,32 @@ share, within the room the device budget has left:
   plans stay clamped to the atlas that exists, and the bigger one is spent
   from the next plan on. An allocation size, not residency (P7).
 
+**Off-screen layers (2026-12-03).** A layer's view range has three states:
+a range, `null` = measured OFF screen, `undefined` = not measured yet.
+`computeSceneVisibility` measures every layer with a known grid from its own
+box (`computeLayerViewRange`, not its mounted mesh, so a layer whose pool or
+plane does not exist yet is measured too) against the view widened by
+`OFFSCREEN_MARGIN` (0.25 per side, the 2D prefetch band), and publishes
+`offscreenLayers` in the same write as the ranges.
+- **Off screen plans nothing**, in 2D and 3D. Before, "no range" always meant
+  "not measured yet" and planned the whole root level (the cold-open
+  backdrop); in 3D the frustum test dropped it again, in 2D nothing did, so
+  every tile of a plate fetched its backdrop. Residents stay in the atlas
+  (only the headroom trim can release finer ones), so a pan back is instant.
+  Off screen and not measured sign differently (`buildPlanInputSignature`).
+- **The budget splits among pools on screen.** The tracker's
+  `resolvePoolBudget` and decode share count only pools with a member not off
+  screen; off-screen pools are never asked to grow. A pool with no atlas yet
+  is still planned against `ensurePool`'s all-pools split, so its first plan
+  fits the atlas it lands in.
+- **Not solved by this:** an off-screen atlas still holds its memory, and
+  pools are still made for every layer. With per-pool floors, 96 3D wells can
+  exceed the budget before any is on screen; pools tied to visibility
+  (made on approach, disposed when off screen long enough) are the next step.
+
 Atlases still never SHRINK: a plate of wells panned across grows each in
-turn and gives nothing back. That, and starting pools small on purpose, is
-the next step.
+turn and gives nothing back. Disposing off-screen pools (above) covers most
+of that for plates; starting pools small on purpose is the other half.
 
 The `totalBrickCount` cap matters: a tiny 4-brick debug layer must not allocate
 a 296-slot float32 atlas (pitfall P4).
