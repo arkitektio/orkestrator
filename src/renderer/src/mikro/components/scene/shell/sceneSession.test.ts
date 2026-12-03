@@ -57,6 +57,7 @@ const harness = () => {
     },
     retry: async (args) => {
       retries.push(args.scene);
+      return { failedStoreIds: [] };
     },
     setTimer: (fn) => {
       timers.push(fn);

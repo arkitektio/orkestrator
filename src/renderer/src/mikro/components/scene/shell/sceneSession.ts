@@ -77,8 +77,10 @@ export type SceneSession = {
   dispose(): void;
 };
 
-/** How long after a fold whose arrays did not all open the one retry runs. */
+/** How long after a fold whose arrays did not all open the first retry runs; each next one waits twice as long. */
 export const ARRAY_RETRY_MS = 2000;
+/** How many retries a fold's unopened arrays get (2, 4, 8, 16 s). */
+export const ARRAY_RETRY_ATTEMPTS = 4;
 
 const EMPTY: SceneSessionSnapshot = { built: null, failure: null };
 
@@ -184,21 +186,30 @@ export function createSceneSession(env: SceneSessionEnv): SceneSession {
       );
   };
 
-  const armRetry = (scope: SceneScope, gen: number) => {
+  const armRetry = (scope: SceneScope, gen: number, attempt = 0) => {
     clearRetry();
+    const token = foldToken;
     retryTimer = setTimer(() => {
       retryTimer = null;
-      // The fragment of NOW: layers may have come and gone in two seconds.
+      // The fragment of NOW: layers may have come and gone meanwhile.
       const current = input;
       if (gen !== generation || !current?.scene) return;
-      void env.retry({
-        scope,
-        scene: current.scene,
-        client: current.client,
-        datalayer: current.datalayer,
-        isCancelled: () => gen !== generation,
-      });
-    }, ARRAY_RETRY_MS);
+      void env
+        .retry({
+          scope,
+          scene: current.scene,
+          client: current.client,
+          datalayer: current.datalayer,
+          isCancelled: () => gen !== generation,
+        })
+        .then((result) => {
+          // A newer fold arms its own retries.
+          if (gen !== generation || token !== foldToken || retryTimer !== null) return;
+          if (result && result.failedStoreIds.length > 0 && attempt + 1 < ARRAY_RETRY_ATTEMPTS) {
+            armRetry(scope, gen, attempt + 1);
+          }
+        });
+    }, ARRAY_RETRY_MS * 2 ** attempt);
   };
 
   const startFold = (scope: SceneScope, current: SceneSessionInput, signature: string) => {

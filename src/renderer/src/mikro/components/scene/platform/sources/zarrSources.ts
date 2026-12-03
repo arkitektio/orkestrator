@@ -117,7 +117,15 @@ export async function openMissingSceneArrays(args: {
   const arrays = new Map<string, OpenedZarrArray>();
   if (missing.length === 0) return { arrays, failedStoreIds: [] };
 
-  const initial = await getGeneralAccess(client);
+  // No credentials: every missing store failed, said as such, so the caller's
+  // retry covers them (a throw here left them unopened for good).
+  let initial: Awaited<ReturnType<typeof getGeneralAccess>>;
+  try {
+    initial = await getGeneralAccess(client);
+  } catch (error) {
+    console.warn("[scene] no zarr credentials for the new arrays", error);
+    return { arrays, failedStoreIds: missing.map((descriptor) => descriptor.storeId) };
+  }
   const results = await Promise.allSettled(
     missing.map(async (descriptor) =>
       openZarrArray(await buildConfiguredStore(descriptor, initial, client, datalayer)),

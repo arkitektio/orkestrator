@@ -281,9 +281,10 @@ export async function foldSceneLayers(args: {
 }
 
 /**
- * One more attempt at the arrays a fold could not open. Nothing else would
+ * Another attempt at the arrays a fold could not open. Nothing else would
  * ever retry them: the planner only replans when the layers array identity
  * moves — so on success the same layers are republished to trigger it.
+ * Resolves the stores that still would not open.
  */
 export async function retryFailedArrays(args: {
   scope: SceneScope;
@@ -291,9 +292,9 @@ export async function retryFailedArrays(args: {
   client: MikroClient;
   datalayer: DatalayerEndpoint;
   isCancelled: () => boolean;
-}): Promise<void> {
+}): Promise<{ failedStoreIds: string[] }> {
   const { scope, scene, client, datalayer, isCancelled } = args;
-  if (!datalayer) return;
+  if (!datalayer) return { failedStoreIds: [] };
   try {
     const retried = await openMissingSceneArrays({
       scene,
@@ -301,10 +302,14 @@ export async function retryFailedArrays(args: {
       datalayer,
       isOpen: scope.viewerStore.getState().hasArrayForStoreId,
     });
-    if (isCancelled() || retried.arrays.size === 0) return;
-    scope.viewerStore.getState().registerArrays(retried.arrays);
-    scope.sceneStore.getState().touchImageLayers();
+    if (isCancelled()) return { failedStoreIds: [] };
+    if (retried.arrays.size > 0) {
+      scope.viewerStore.getState().registerArrays(retried.arrays);
+      scope.sceneStore.getState().touchImageLayers();
+    }
+    return { failedStoreIds: retried.failedStoreIds };
   } catch (error) {
     console.warn("[scene] zarr reopen retry failed", error);
+    return { failedStoreIds: [] };
   }
 }

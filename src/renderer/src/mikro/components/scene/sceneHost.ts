@@ -27,7 +27,8 @@ import { useModeStore, useModeStoreApi, type DisplayMode, type InteractionMode }
 import { useSceneStore, useSceneStoreApi, type SceneLayer } from "./platform/stores/sceneStore";
 import { useViewerStoreApi } from "./platform/stores/viewerStore";
 import { worldViewTriple } from "@/core/data/scene/coords/viewAxes";
-import { useWatchSceneLayersSubscription } from "@/mikro/api/graphql";
+import { GetSceneDocument, useWatchSceneLayersSubscription } from "@/mikro/api/graphql";
+import { useMikro } from "@/mikro/api/funcs";
 import { addSceneLayer, removeSceneLayer } from "@/mikro/lib/scene/sceneLayerCache";
 import { useSceneEventsApi } from "./platform/events/sceneEvents";
 import {
@@ -364,15 +365,37 @@ export const useSceneEvents = (handlers: SceneEventHandlers): void => {
   }, [key, wantsLayers, sceneApi]);
 };
 
+/** How long after subscribing the one catch-up `GetScene` is sent. */
+const LIVE_SCENE_CATCH_UP_MS = 1500;
+
 /**
  * Follow the scene as others change it: an action writing a layer or a shape
  * into it shows up here without a reload. Layers through `WatchSceneLayers`,
  * whose events carry the whole layer and are written into the cached scene
  * (`lib/scene/sceneLayerCache.ts`) — an edit in place, a create appended, a
- * delete dropped — so nothing refetches `GetScene`. Shapes through each
- * annotation collection's live list.
+ * delete dropped. Shapes through each annotation collection's live list.
+ *
+ * The subscription starts after `GetScene` answered, and the server replays
+ * nothing on joining: a layer committed in between was never heard of. One
+ * `GetScene` shortly after subscribing catches it up. A timer, because
+ * graphql-ws acknowledges no subscription: it narrows that window, it does not
+ * close it (that needs a server snapshot after the join).
  */
 export const useLiveScene = (sceneId: string, enabled = true): void => {
+  const client = useMikro();
+  useEffect(() => {
+    if (!enabled || !sceneId) return;
+    const timer = window.setTimeout(() => {
+      // `errorPolicy: "all"`, as every scene query: `asAffine` errors for a
+      // layer that will not condense, and would otherwise discard the answer.
+      // Through the cache, so the watched `GetScene` reconciles in place.
+      void client
+        .query({ query: GetSceneDocument, variables: { id: sceneId }, fetchPolicy: "network-only", errorPolicy: "all" })
+        .catch((error: unknown) => console.warn(`Catch-up of scene ${sceneId} failed:`, error));
+    }, LIVE_SCENE_CATCH_UP_MS);
+    return () => window.clearTimeout(timer);
+  }, [client, sceneId, enabled]);
+
   useWatchSceneLayersSubscription({
     variables: { scene: sceneId },
     skip: !enabled,
