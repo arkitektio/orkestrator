@@ -90,7 +90,8 @@ const BaseViewportLoader = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPl
     last.current.at = now;
     const rect = viewRect(camera, frame, 0.25);
     if (!rect) return;
-    const key = `${plane.fixed.join(",")}|${Math.floor(rect.minX)},${Math.floor(rect.minY)},${Math.floor(rect.maxX)},${Math.floor(rect.maxY)}`;
+    // The revision too: an undo can hand a chunk back to a base copy evicted meanwhile.
+    const key = `${plane.fixed.join(",")}|${Math.floor(rect.minX)},${Math.floor(rect.minY)},${Math.floor(rect.maxX)},${Math.floor(rect.maxY)}|${maskApi.getState().revision}`;
     if (key === last.current.key) return;
     last.current.key = key;
     const keys = editor.chunksIn(plane, rect);
