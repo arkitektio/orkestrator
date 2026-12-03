@@ -1,5 +1,5 @@
 import { labelRgb } from "../render/draftColors";
-import type { MaskEditor, MaskPlane } from "../session/maskEditor";
+import { UNLOADED_ID, type MaskEditor, type MaskPlane } from "../session/maskEditor";
 import { FILL_LIMIT, FILL_REACH, type BrushOptions } from "./apply";
 import { capsuleVoxels, floodVoxels, type Point2 } from "./raster";
 import type { FieldPlacement, WandRegion } from "./wand";
@@ -61,7 +61,9 @@ export const brushPreview = (
   const colour = tool === "paint" ? labelRgb(activeId) : ERASE_RGB;
   capsuleVoxels(point, point, r, access, (x, y) => {
     const old = access.read(x, y);
-    const allowed = !protectOthers || (tool === "paint" ? old === 0 || old === activeId : old === activeId);
+    // Not loaded yet (editing): nothing will be written there.
+    const allowed =
+      old !== UNLOADED_ID && (!protectOthers || (tool === "paint" ? old === 0 || old === activeId : old === activeId));
     const changes = allowed && (tool === "paint" ? old !== activeId : old !== 0);
     const cell = (y - originY) * width + (x - originX);
     if (changes) put(rgba, cell, colour, PREVIEW_ALPHA);

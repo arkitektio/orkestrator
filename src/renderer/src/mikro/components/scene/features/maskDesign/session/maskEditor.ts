@@ -27,6 +27,30 @@ export type PlaneAccess = {
 const UNDO_DEPTH = 100;
 
 /**
+ * What a read answers where the base mask has not loaded yet (edit mode).
+ * Never background and never an id a tool would take for one: a fill stops
+ * at it, a pick refuses it. The tools ask `missing` first and do not act
+ * until the chunks they reach have loaded, so this is the backstop.
+ */
+export const UNLOADED_ID = 0xffffffff;
+
+/**
+ * The mask being edited, chunk by chunk (`session/baseMask.ts`). `get` answers
+ * a chunk's buffer, `null` for one holding only background (or never written),
+ * and `undefined` while it has not loaded — the three must never be confused:
+ * a write into a chunk that has not loaded would start it from zeros and erase
+ * every object in it at commit.
+ */
+export type BaseChunks = {
+  get(key: string): Uint32Array | null | undefined;
+  /** The chunks loaded with something in them. */
+  loadedKeys(): Iterable<string>;
+};
+
+/** A rectangle on a plane, in voxels, both ends included. */
+export type PlaneRect = { minX: number; minY: number; maxX: number; maxY: number };
+
+/**
  * The draft's texture tile, in voxels along the plane's x and y. A zarr chunk
  * may be 1024² or a whole plane; re-uploading all of it on every pointer move
  * would stutter, so the draft draws and versions sub-tiles of this size.
@@ -34,6 +58,8 @@ const UNDO_DEPTH = 100;
 export const DRAFT_TILE = 128;
 
 const tileKey = (key: string, tx: number, ty: number) => `${key}#${tx}.${ty}`;
+
+const UNLOADED = "unloaded" as const;
 
 /**
  * The session's voxels: the level-0 chunks it touched (copy-on-write, a new
@@ -54,10 +80,14 @@ export class MaskEditor {
   private readonly tileVersions = new Map<string, number>();
   private version = 0;
   private recorder: DeltaRecorder | null = null;
+  private refusedWrites = 0;
   private undoStack: DeltaEdit[] = [];
   private redoStack: DeltaEdit[] = [];
 
-  constructor(readonly grid: MaskGrid) {
+  constructor(
+    readonly grid: MaskGrid,
+    readonly base: BaseChunks | null = null,
+  ) {
     this.delta = new ChunkDelta(chunkLength(grid.chunks));
     this.shape = grid.levels[0].shape;
     this.strides = chunkStrides(grid.chunks);
@@ -83,6 +113,51 @@ export class MaskEditor {
   begin(label: string): void {
     if (this.recorder) this.end();
     this.recorder = this.delta.record(label);
+    this.refusedWrites = 0;
+  }
+
+  /** Voxels the open (or last) edit could not write: their chunk of the base had not loaded. */
+  get refused(): number {
+    return this.refusedWrites;
+  }
+
+  /** The chunk as a read sees it: the session's copy, else the base's; `undefined` = not loaded. */
+  chunk(key: string): Uint32Array | null | undefined {
+    const own = this.delta.get(key);
+    if (own) return own;
+    return this.base ? this.base.get(key) : null;
+  }
+
+  /** The keys of the chunks of `plane` that `rect` overlaps. */
+  chunksIn(plane: MaskPlane, rect: PlaneRect): string[] {
+    const { chunks } = this.grid;
+    const { xAxis, yAxis } = plane;
+    const minX = Math.max(0, Math.floor(rect.minX));
+    const minY = Math.max(0, Math.floor(rect.minY));
+    const maxX = Math.min(this.shape[xAxis] - 1, Math.floor(rect.maxX));
+    const maxY = Math.min(this.shape[yAxis] - 1, Math.floor(rect.maxY));
+    if (maxX < minX || maxY < minY) return [];
+    const coord = plane.fixed.map((value, axis) => Math.floor(value / chunks[axis]));
+    const out: string[] = [];
+    for (let cy = Math.floor(minY / chunks[yAxis]); cy <= Math.floor(maxY / chunks[yAxis]); cy++) {
+      for (let cx = Math.floor(minX / chunks[xAxis]); cx <= Math.floor(maxX / chunks[xAxis]); cx++) {
+        coord[xAxis] = cx;
+        coord[yAxis] = cy;
+        out.push(chunkKey(coord));
+      }
+    }
+    return out;
+  }
+
+  /** The chunks `rect` overlaps whose base has not loaded: what a tool must wait for. */
+  missing(plane: MaskPlane, rect: PlaneRect): string[] {
+    if (!this.base) return [];
+    return this.chunksIn(plane, rect).filter((key) => this.chunk(key) === undefined);
+  }
+
+  /** Base chunks arrived: their tiles must be drawn again. */
+  baseArrived(keys: Iterable<string>): void {
+    for (const key of keys) if (!this.delta.has(key)) this.versions.set(key, ++this.version);
   }
 
   /** Close the open edit; an edit that changed nothing leaves no undo step. */
@@ -122,7 +197,10 @@ export class MaskEditor {
     return edit.label;
   }
 
-  /** Voxels per id (background excluded). Only ids with voxels are listed. */
+  /**
+   * Voxels per id (background excluded) in the chunks the session holds.
+   * Editing a mask, a base object's count covers only the chunks touched.
+   */
   voxelCounts(): Map<number, number> {
     const out = new Map<number, number>();
     for (const [id, count] of this.counts) if (id !== 0 && count > 0) out.set(id, count);
@@ -161,7 +239,8 @@ export class MaskEditor {
     });
     const width = this.shape[xAxis];
     const height = this.shape[yAxis];
-    const cache = new Map<number, Uint32Array | null>();
+    // `undefined` in the cache = not looked up; UNLOADED marks a base chunk not loaded yet.
+    const cache = new Map<number, Uint32Array | null | typeof UNLOADED>();
     const keys = new Map<number, string>();
     const writable = new Set<number>();
     const keyFor = (cx: number, cy: number): string => {
@@ -192,9 +271,11 @@ export class MaskEditor {
         const slot = cy * 1_000_003 + cx;
         let buffer = cache.get(slot);
         if (buffer === undefined) {
-          buffer = this.delta.get(keyFor(cx, cy)) ?? null;
+          const found = this.chunk(keyFor(cx, cy));
+          buffer = found === undefined ? UNLOADED : found;
           cache.set(slot, buffer);
         }
+        if (buffer === UNLOADED) return UNLOADED_ID;
         return buffer ? buffer[offsetOf(x, y, cx, cy)] : 0;
       },
       write: (x, y, id, allow) => {
@@ -205,12 +286,22 @@ export class MaskEditor {
         const cy = Math.floor(y / chunkY);
         const slot = cy * 1_000_003 + cx;
         const key = keyFor(cx, cy);
-        let buffer = cache.get(slot) ?? null;
-        if (!buffer || !writable.has(slot)) {
+        let buffer: Uint32Array | null = null;
+        if (writable.has(slot)) {
+          buffer = cache.get(slot) as Uint32Array;
+        } else {
+          const fresh = !this.delta.has(key);
+          const base = fresh && this.base ? this.base.get(key) : null;
+          if (base === undefined) {
+            // Not loaded: starting it from zeros would erase the base's objects.
+            this.refusedWrites++;
+            return;
+          }
           // Through the recorder once per chunk, so the edit keeps its
-          // "before" (idempotent across accesses of one edit). A new mask has
-          // no base: an untouched chunk starts as background.
-          buffer = recorder.touch(key, () => null);
+          // "before" (idempotent across accesses of one edit). A chunk enters
+          // the session as a copy of the base, or as background.
+          buffer = recorder.touch(key, () => base);
+          if (fresh) this.countChunk(buffer, 1);
           cache.set(slot, buffer);
           writable.add(slot);
         }
@@ -266,11 +357,13 @@ export class MaskEditor {
   }
 }
 
-/** The chunk keys of the delta that hold voxels of `plane`. */
+/** The chunk keys that hold voxels of `plane`: the session's, and the base's loaded ones. */
 export const chunksOnPlane = (editor: MaskEditor, plane: MaskPlane): string[] => {
   const { chunks } = editor.grid;
   const out: string[] = [];
-  for (const key of editor.delta.keys()) {
+  const keys = new Set(editor.delta.keys());
+  if (editor.base) for (const key of editor.base.loadedKeys()) keys.add(key);
+  for (const key of keys) {
     const coord = parseChunkKey(key);
     const onPlane = coord.every(
       (index, axis) =>

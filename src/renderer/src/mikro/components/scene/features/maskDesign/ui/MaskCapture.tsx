@@ -11,11 +11,11 @@ import { useViewerStoreApi } from "../../../platform/stores/viewerStore";
 import { labelRgb } from "../render/draftColors";
 import { PreviewSurface } from "../render/previewSurface";
 import { OUTLINE_RENDER_ORDER, PREVIEW_RENDER_ORDER } from "../render/renderOrder";
-import type { MaskPlane } from "../session/maskEditor";
+import { UNLOADED_ID, type MaskPlane, type PlaneRect } from "../session/maskEditor";
 import { latticeZOf, planeAtWorld, samePlane, type PlaneFrame } from "../session/planeMapping";
 import { planWandWindow, reachesOpenEdge, wandCellOf, type WandImage } from "../session/wandImage";
-import { useMaskDesignStoreApi, type MaskDesignState } from "../store/maskDesignStore";
-import { fillAt, lassoFill, pickAt, strokeSegment } from "../tools/apply";
+import { useMaskDesignStoreApi, type MaskDesignState, type MaskSession } from "../store/maskDesignStore";
+import { FILL_REACH, fillAt, lassoFill, pickAt, strokeSegment } from "../tools/apply";
 import { PREVIEW_ALPHA, PREVIEW_FLOOD_LIMIT, brushPreview, floodPreview, wandPreview } from "../tools/preview";
 import type { Point2 } from "../tools/raster";
 import { growWandRegion, wandWrite, type WandField, type WandRegion } from "../tools/wand";
@@ -79,7 +79,9 @@ const setLine = (line: THREE.Line, positions: Float32Array) => {
 const wandKeyOf = (state: MaskDesignState, image: WandImage, cell: readonly [number, number]) =>
   `${image.plan.key}|${cell[0]},${cell[1]}|${state.wandSmooth}|${JSON.stringify(state.wandOptions)}`;
 
-export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourceLayerId: string }) => {
+const LOADING_MESSAGE = "The mask is still loading here — try again in a moment.";
+
+export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: MaskSession }) => {
   const captureRef = useRef<THREE.Mesh>(null);
   const ledger = usePressLedger();
   const modeApi = useModeStoreApi();
@@ -157,7 +159,8 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
   /** Grow (or reuse) the wand's region at `at`; null while the image is still being read. */
   const wandAt = (at: At): WandResult | null => {
     const state = maskApi.getState();
-    const layer = sceneApi.getState().layers.find((candidate) => candidate.id === sourceLayerId);
+    if (!session.imageLayerId) return null;
+    const layer = sceneApi.getState().layers.find((candidate) => candidate.id === session.imageLayerId);
     if (!layer) return null;
     const plan = planWandWindow({
       layer,
@@ -181,6 +184,44 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
     return wand.current;
   };
 
+  // ── the base, where a tool reaches ──────────────────────────────────────
+
+  /**
+   * Editing, whether the chunks of `rect` have loaded; the missing ones are
+   * asked for. A tool acts only once they have: writing into a chunk that has
+   * not loaded would erase it (`MaskEditor` refuses that write anyway).
+   */
+  const ready = (plane: MaskPlane, rect: PlaneRect): boolean => {
+    const { editor, baseMask } = maskApi.getState();
+    if (!editor || !baseMask) return true;
+    const missing = editor.missing(plane, rect);
+    if (missing.length === 0) return true;
+    baseMask.request(missing);
+    return false;
+  };
+  const around = ([x, y]: Point2, reach: number): PlaneRect => ({
+    minX: x - reach,
+    minY: y - reach,
+    maxX: x + reach,
+    maxY: y + reach,
+  });
+  const boundsOf = (points: readonly Point2[]): PlaneRect => ({
+    minX: Math.min(...points.map((point) => point[0])),
+    minY: Math.min(...points.map((point) => point[1])),
+    maxX: Math.max(...points.map((point) => point[0])),
+    maxY: Math.max(...points.map((point) => point[1])),
+  });
+  /** The level-0 voxels a wand region covers. */
+  const wandRect = (result: WandResult): PlaneRect => {
+    const { originX, originY, stepX, stepY } = result.image.plan.placement;
+    return {
+      minX: originX + result.region.minX * stepX,
+      minY: originY + result.region.minY * stepY,
+      maxX: originX + (result.region.maxX + 1) * stepX - 1,
+      maxY: originY + (result.region.maxY + 1) * stepY - 1,
+    };
+  };
+
   // ── previews ────────────────────────────────────────────────────────────
 
   const hideRing = () => {
@@ -198,6 +239,11 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
       if (result) preview.show(frameRef.current, at.plane, wandPreview(result.region, result.field.width, result.image.plan.placement, state.activeId));
       else preview.hide();
     } else {
+      if (!ready(at.plane, around(at.point, FILL_REACH))) {
+        preview.hide();
+        invalidate();
+        return;
+      }
       const flood = floodPreview(
         editor,
         at.plane,
@@ -228,6 +274,7 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
       return;
     }
     if (tool === "paint" || tool === "erase") {
+      ready(at.plane, around(at.point, state.brushRadius + 1));
       const footprint = brushPreview(editor, at.plane, at.point, tool, {
         radius: state.brushRadius,
         activeId: state.activeId,
@@ -322,13 +369,20 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
         if (open.kind === "stroke") {
           if (end.reason === "released") editor.end();
           else editor.cancel();
+          if (end.reason === "released" && editor.refused > 0) {
+            state.setMessage("Part of that stroke fell where the mask had not loaded yet, and was left as it was.");
+          }
         } else {
           lassoLine.visible = false;
           lassoFillMesh.visible = false;
           if (end.reason === "released" && open.points.length >= 3) {
-            editor.begin("Lasso");
-            lassoFill(editor, open.plane, open.points, state);
-            editor.end();
+            if (ready(open.plane, boundsOf(open.points))) {
+              editor.begin("Lasso");
+              lassoFill(editor, open.plane, open.points, state);
+              editor.end();
+            } else {
+              state.setMessage(LOADING_MESSAGE);
+            }
           }
         }
         state.settled();
@@ -371,6 +425,10 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
     switch (tool) {
       case "paint":
       case "erase":
+        if (!ready(at.plane, around(at.point, state.brushRadius + 1))) {
+          state.setMessage(LOADING_MESSAGE);
+          return;
+        }
         editor.begin(tool === "paint" ? "Paint" : "Erase");
         strokeSegment(editor, at.plane, at.point, at.point, tool, {
           radius: state.brushRadius,
@@ -387,6 +445,10 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
         gesture.current = { kind: "lasso", plane: at.plane, points: [at.point] };
         return;
       case "fill": {
+        if (!ready(at.plane, around(at.point, FILL_REACH))) {
+          state.setMessage(LOADING_MESSAGE);
+          return;
+        }
         editor.begin("Fill");
         try {
           const result = fillAt(editor, at.plane, at.point, state.activeId);
@@ -406,9 +468,17 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
         return;
       }
       case "wand": {
+        if (!session.imageLayerId) {
+          state.setMessage("There is no image layer under this mask for the wand to read.");
+          return;
+        }
         const result = wandAt(at);
         if (!result) {
           state.setMessage("Reading the image under the wand — click again in a moment.");
+          return;
+        }
+        if (!ready(at.plane, wandRect(result))) {
+          state.setMessage(LOADING_MESSAGE);
           return;
         }
         editor.begin("Wand");
@@ -422,7 +492,10 @@ export const MaskCapture = ({ frame, sourceLayerId }: { frame: PlaneFrame; sourc
       }
       case "pick": {
         const id = pickAt(editor, at.plane, at.point);
-        if (id === 0) state.setMessage("Background — no object there to pick.");
+        if (id === UNLOADED_ID) {
+          ready(at.plane, around(at.point, 0));
+          state.setMessage(LOADING_MESSAGE);
+        } else if (id === 0) state.setMessage("Background — no object there to pick.");
         else state.setActiveId(id);
         return;
       }

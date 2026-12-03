@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Plus, Redo2, Undo2 } from "lucide-react";
 
 import { Button } from "@/core/ui/button";
@@ -6,16 +6,19 @@ import { ButtonGroup } from "@/core/ui/button-group";
 import { Slider } from "@/core/ui/slider";
 import { Switch } from "@/core/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group";
-import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
-import type { MikroClient } from "@/core/data/zarr/store/types";
-import { useMikro } from "@/mikro/api/funcs";
-import { createWindowReader } from "@/mikro/lib/zarr/windowReader";
 import { isTypingTarget } from "../../../platform/input/keyboardTarget";
 import { useModeStore } from "../../../platform/stores/modeStore";
 import { labelCss } from "../render/draftColors";
-import { MAX_BRUSH_RADIUS, MIN_BRUSH_RADIUS, useMaskDesignStore, useMaskDesignStoreApi } from "../store/maskDesignStore";
+import {
+  MAX_BRUSH_RADIUS,
+  MIN_BRUSH_RADIUS,
+  displayId,
+  useMaskDesignStore,
+  useMaskDesignStoreApi,
+} from "../store/maskDesignStore";
 import { MASK_TOOLS, maskToolById } from "../tools/registry";
 import type { WandMetric } from "../tools/wand";
+import { MaskSessionHost } from "./MaskSessionHost";
 
 /**
  * The mask designer's in-viewport toolbar, the mesh toolbar's idiom: tool
@@ -126,35 +129,6 @@ const WandPanel = () => {
   );
 };
 
-/**
- * The wand reads the image through a window reader, which needs the mikro
- * client: made here, in the DOM tree, and handed to the session store for the
- * capture inside the canvas.
- */
-const MaskImageReaderHost = () => {
-  const client = useMikro() as MikroClient | undefined;
-  const datalayer = useDatalayerEndpoint();
-  const live = useRef({ client, datalayer });
-  live.current = { client, datalayer };
-  const maskApi = useMaskDesignStoreApi();
-  const reader = useMemo(
-    () =>
-      createWindowReader(() => {
-        const { client: c, datalayer: d } = live.current;
-        return c && d ? { client: c, datalayer: d } : null;
-      }),
-    [],
-  );
-  useEffect(() => {
-    maskApi.getState().setImageReader(reader);
-    return () => {
-      maskApi.getState().setImageReader(null);
-      reader.dispose();
-    };
-  }, [maskApi, reader]);
-  return null;
-};
-
 /** Brush radius steps for `[` and `]`: about 20 % a press, at least half a voxel. */
 const stepRadius = (radius: number, direction: 1 | -1) =>
   direction > 0 ? Math.max(radius + 0.5, radius * 1.2) : Math.min(radius - 0.5, radius / 1.2);
@@ -163,7 +137,7 @@ export const MaskDesignToolbar = () => {
   const session = useMaskDesignStore((s) => s.session !== null);
   return (
     <>
-      {session && <MaskImageReaderHost />}
+      {session && <MaskSessionHost />}
       <MaskToolbar />
     </>
   );
@@ -285,7 +259,7 @@ const MaskToolbar = () => {
               onClick={() => selectMaskTool("pick")}
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: labelCss(activeId) }} />
-              <span className="text-[10px] tabular-nums">#{activeId}</span>
+              <span className="text-[10px] tabular-nums">{displayId(session, activeId)}</span>
             </Button>
             <Button variant="outline" size="xs" title="Start a new object — N" onClick={() => maskApi.getState().newId()}>
               <Plus className="h-3.5 w-3.5" />

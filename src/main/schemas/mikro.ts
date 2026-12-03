@@ -16131,6 +16131,13 @@ export type CreateMaskDatasetMutationVariables = Exact<{
 
 export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
 
+export type RefreshMaskZarrUploadMutationVariables = Exact<{
+  input: RefreshUploadInput;
+}>;
+
+
+export type RefreshMaskZarrUploadMutation = { __typename?: 'Mutation', refreshZarrUpload: { __typename?: 'ZarrUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: any, store: string } };
+
 export type CreateMeshCollectionMutationVariables = Exact<{
   input: CreateMeshCollectionInput;
 }>;
@@ -21794,6 +21801,13 @@ export const CreateMaskDatasetDocument = gql`
   }
 }
     `;
+export const RefreshMaskZarrUploadDocument = gql`
+    mutation RefreshMaskZarrUpload($input: RefreshUploadInput!) {
+  refreshZarrUpload(input: $input) {
+    ...ZarrUploadGrant
+  }
+}
+    ${ZarrUploadGrantFragmentDoc}`;
 export const CreateMeshCollectionDocument = gql`
     mutation CreateMeshCollection($input: CreateMeshCollectionInput!) {
   createMeshCollection(input: $input) {
@@ -24364,6 +24378,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     CreateMaskDataset(variables: CreateMaskDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMaskDatasetMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateMaskDatasetMutation>({ document: CreateMaskDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMaskDataset', 'mutation', variables);
+    },
+    RefreshMaskZarrUpload(variables: RefreshMaskZarrUploadMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RefreshMaskZarrUploadMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<RefreshMaskZarrUploadMutation>({ document: RefreshMaskZarrUploadDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RefreshMaskZarrUpload', 'mutation', variables);
     },
     CreateMeshCollection(variables: CreateMeshCollectionMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMeshCollectionMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateMeshCollectionMutation>({ document: CreateMeshCollectionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMeshCollection', 'mutation', variables);

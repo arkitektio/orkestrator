@@ -5,10 +5,11 @@ image, or open an existing one, edit it on the current plane, and commit a
 **new** ArrayDataset (never an edit in place). The session holds only the
 chunks it touched; the commit bakes and uploads everything client-side.
 
-Status (2026-12-03): create mode works end to end in code: "New mask" on an
-image layer's row, the 2D tools, the draft, the staging card and the commit
-dialog — tested in units and compiled, **not yet tried in the running app**.
-Edit mode (opening an existing mask) is not built yet
+Status (2026-12-03): create and edit mode work end to end in code — "New
+mask" on an image row, "Edit mask" on a label row, the 2D tools with their
+previews and the wand, the draft, the staging card and the commit dialog —
+tested in units and compiled, **not yet tried in the running app**. Merging
+and deleting whole objects is next
 (plan: `~/.claude/plans/mighty-wishing-dijkstra-of-79d6fd82-82ec-4a35-9596-40e97ac10174.md`).
 
 ## Using it
@@ -34,6 +35,49 @@ Edit mode (opening an existing mask) is not built yet
   paint off other objects and erase on the active one.
 - The staging card in the layer panel lists the objects, sets the draft's
   opacity, discards, and opens the commit dialog (`commitmaskdesign`).
+
+## Editing a mask
+
+- A label row's ruler button opens an edit session on that mask's own grid
+  (`ui/NewMaskButton.tsx`). The image under it — an image layer on the same
+  grid with the same placement — is what the wand reads and what the commit
+  derives from; without one the wand is off and the mask derives from the
+  mask alone.
+- **The base loads where the view is** (`session/baseMask.ts`): the chunks of
+  the plane on screen and a margin, nearest the centre first, each read at
+  exact fidelity (a label's ids must not go through float32) and laid into
+  the session's uint32 chunk layout, whatever the stored dtype, codecs or
+  sharding. Up to 512 MB stays loaded; past 256 MB in one view the session
+  asks to zoom in.
+- **Nothing is written where the base has not loaded.** The editor tells
+  loaded, known-empty and not-loaded chunks apart (`MaskEditor.chunk`); a
+  write into a chunk that has not loaded is refused and counted (it would
+  otherwise start from zeros and erase that chunk's objects at commit), a read
+  there answers `UNLOADED_ID`, which no tool takes for background. Each tool
+  asks for the chunks it reaches first (`missing`) and says "still loading"
+  instead of acting.
+- **The layer being edited is hidden** while the session is open
+  (`ui/MaskSessionHost.tsx`); the draft draws the base's loaded chunks itself,
+  edits included, so an erased object looks erased. Discard shows it again;
+  after a commit it stays hidden, the new mask's layer in its place. Colour-by
+  and filters of that layer do not show while editing.
+- **New objects take provisional ids** (from 2²³, shown as "new 1", "new 2"):
+  the base's highest id is known only once the commit has read all of it.
+  Picking a base object to paint with does not move them.
+- **The commit reads the whole base again** and writes a NEW dataset: every
+  chunk of the grid is visited, the session's copy where it has one, and
+  passed on to the upload as it is read; the touched chunks go last, their
+  provisional ids renumbered after the base's highest
+  (`commit/bakeMask.ts`). The base's layout does not carry over: the new mask
+  is always this designer's uint32 + gzip zarr. A base that already uses ids
+  in the provisional range cannot take new objects (the commit says so).
+- The new dataset derives from the image (IDENTITY, CATEGORIZED) and then
+  from the edited mask (lineage only, no transform); with no image, from the
+  mask alone (IDENTITY, CATEGORIZED). Both shapes were checked against
+  mikro's writer in a rolled-back transaction.
+- Uploads open one grant per level when that level's first chunk is ready
+  and renew it before it lapses (`refreshZarrUpload`): reading a large base
+  can outlast the grant's hour.
 
 ## What a committed mask is
 
@@ -61,8 +105,8 @@ Edit mode (opening an existing mask) is not built yet
 | `grid/` | chunk addressing (`chunks.ts`), the mask grid from an image (`maskGrid.ts`), MODE reduction and stale-parent propagation (`modeDownsample.ts`) — pure |
 | `store/` | the copy-on-write chunk delta with run-length undo records (`chunkDelta.ts`), id rules: display ceiling 2²⁴, provisional ids, remaps (`ids.ts`) |
 | `zarr/` | `zarr.json` and chunk encoding (`maskZarr.ts`) |
-| `commit/` | bake (`bakeMask.ts`) → upload per level (`uploadZarr.ts`) → register + label layer (`commitMask.ts`) |
-| `session/` | the session's voxels, counts and undo (`maskEditor.ts`); the grid from an image layer and world point → plane voxel (`planeMapping.ts`); the wand's image window (`wandImage.ts`) |
+| `commit/` | bake, streamed (`bakeMask.ts`) → upload per level, grant renewed (`uploadZarr.ts`) → register + label layer (`commitMask.ts`) |
+| `session/` | the session's voxels, counts and undo (`maskEditor.ts`); the grid from an image layer and world point → plane voxel (`planeMapping.ts`); the wand's image window (`wandImage.ts`); the base mask as it loads (`baseMask.ts`); the view's rectangle on the plane (`viewRect.ts`) |
 | `tools/` | the key registry (`registry.ts`), the plane geometry — capsule, polygon, flood (`raster.ts`) — what each tool writes (`apply.ts`), the wand's metric (`wand.ts`) and every tool's preview (`preview.ts`) |
 | `render/` | ids → the label material's colours, on the CPU (`draftColors.ts`); the preview quad (`previewSurface.ts`); draw order (`renderOrder.ts`) |
 | `ui/` | the 2D capture + draft tiles (`MaskDesignSession`), toolbar, staging card, commit dialog, the row's "New mask" button |
@@ -97,6 +141,7 @@ inverse affine gives mask voxels directly.
 - The zarr reader no longer warns about missing chunks of an integer array
   whose fill is 0 (`get-worker.ts`): that is how a sparse mask looks.
 - The brush radius is in image voxels, not screen pixels.
-- Edit mode: every untouched non-empty base chunk is downloaded and re-uploaded
-  into the new prefix (raw bytes when the layout matches) — a full transfer per
-  edit commit.
+- Edit mode: every chunk of the base is downloaded and re-encoded into the
+  new prefix — a full transfer per edit commit.
+- The draft is coloured with seed 0, as a new label layer is; an edited
+  mask whose layer used another seed changes colour while editing.

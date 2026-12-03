@@ -3,10 +3,12 @@ import { createStore } from "zustand/vanilla";
 import { createScopedStoreHooks } from "@/core/util/createScopedStore";
 import type { MaskGrid } from "../grid/maskGrid";
 import type { WindowReader } from "@/mikro/lib/zarr/windowReader";
+import { describeError, isAbort } from "@/core/notify";
+import { BaseMask, BaseValueError, type BaseSource } from "../session/baseMask";
 import { MaskEditor } from "../session/maskEditor";
 import { WandImageSource } from "../session/wandImage";
 import { DEFAULT_WAND_OPTIONS, DEFAULT_WAND_SMOOTH, type WandOptions } from "../tools/wand";
-import { MAX_DISPLAY_ID } from "./ids";
+import { MAX_DISPLAY_ID, PROVISIONAL_ID_BASE } from "./ids";
 
 /**
  * The mask designer's session: one per scene (`shell/sceneScopeBuild.ts`),
@@ -19,11 +21,19 @@ import { MAX_DISPLAY_ID } from "./ids";
  */
 
 export type MaskSession = {
-  /** The image layer the mask is drawn on: its grid and placement. */
+  /** "create": a new mask on an image. "edit": a copy of an existing mask, committed as a new one. */
+  mode: "create" | "edit";
+  /** The layer whose grid and placement the gestures go through: the image, or the mask being edited. */
   sourceLayerId: string;
+  /** What the session is called after: the image's name, or the mask's. */
   sourceLabel: string;
-  imageDatasetId: string;
+  /** The image under the mask: what the wand reads. Editing, the layer found to match the mask's grid, if any. */
+  imageLayerId: string | null;
+  /** The image the commit derives from, when there is one. */
+  imageDatasetId: string | null;
   grid: MaskGrid;
+  /** Editing: the mask the session started from. */
+  base: (BaseSource & { layerId: string }) | null;
 };
 
 export type MaskInstance = { id: number; voxels: number };
@@ -31,10 +41,14 @@ export type MaskInstance = { id: number; voxels: number };
 export type MaskDesignState = {
   session: MaskSession | null;
   editor: MaskEditor | null;
+  /** Editing: the base mask as it loads (not reactive; `revision` moves when chunks land). */
+  baseMask: BaseMask | null;
   /** Moves after every write: the overlay's cue. */
   revision: number;
-  /** The ids holding voxels, ascending; refreshed after each step. */
+  /** The ids holding voxels in the chunks the session holds, ascending; refreshed after each step. */
   instances: MaskInstance[];
+  /** Chunks the session holds a copy of: zero means nothing was changed yet. */
+  changedChunks: number;
   /** The id paint writes and the pick sets. */
   activeId: number;
   /** The next unused id (create mode: ids are dense from 1). */
@@ -50,12 +64,14 @@ export type MaskDesignState = {
   message: string | null;
   /** A commit is running: the tools are frozen. */
   committing: boolean;
+  /** The session ended in a commit: the edited mask's layer stays hidden (`ui/MaskSessionHost.tsx`). */
+  keepBaseHidden: boolean;
   /** The wand's metric (`tools/wand.ts`); session-independent, like the brush. */
   wandOptions: WandOptions;
   /** Box-blur passes over the image before the wand's metric reads it. */
   wandSmooth: number;
-  /** Reads windows of the image for the wand; set by the toolbar, outside the canvas. */
-  imageReader: WindowReader | null;
+  /** Reads windows of the image (the wand) and of the base mask; set by the toolbar, outside the canvas. */
+  windowReader: WindowReader | null;
   /** The wand's window cache (not reactive); `wandImageVersion` moves when a read lands. */
   wandSource: WandImageSource;
   wandImageVersion: number;
@@ -73,9 +89,11 @@ export type MaskDesignState = {
   setDraftOpacity: (opacity: number) => void;
   setMessage: (message: string | null) => void;
   setCommitting: (committing: boolean) => void;
+  /** Close the session after a commit. */
+  committed: () => void;
   setWandOptions: (patch: Partial<WandOptions>) => void;
   setWandSmooth: (smooth: number) => void;
-  setImageReader: (reader: WindowReader | null) => void;
+  setWindowReader: (reader: WindowReader | null) => void;
 };
 
 export const MIN_BRUSH_RADIUS = 0.5;
@@ -83,11 +101,13 @@ export const MAX_BRUSH_RADIUS = 200;
 
 const idle = (): Pick<
   MaskDesignState,
-  "session" | "editor" | "instances" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing"
+  "session" | "editor" | "baseMask" | "instances" | "changedChunks" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing"
 > => ({
   session: null,
   editor: null,
+  baseMask: null,
   instances: [],
+  changedChunks: 0,
   activeId: 1,
   nextId: 2,
   canUndo: false,
@@ -95,6 +115,18 @@ const idle = (): Pick<
   message: null,
   committing: false,
 });
+
+/**
+ * The lowest id "New object" may hand out. A new mask numbers from 1. Editing,
+ * the base's highest id is unknown until the commit has read all of it, so new
+ * objects take provisional ids, renumbered at the commit (`store/ids.ts`) — a
+ * picked base object's id must never push the next new one past it.
+ */
+const idFloor = (session: MaskSession | null): number => (session?.mode === "edit" ? PROVISIONAL_ID_BASE : 1);
+
+/** An id as people read it: a new object while editing is "new 1", "new 2", … */
+export const displayId = (session: MaskSession | null, id: number): string =>
+  session?.mode === "edit" && id >= PROVISIONAL_ID_BASE ? `new ${id - PROVISIONAL_ID_BASE + 1}` : `#${id}`;
 
 export const createMaskDesignStore = () =>
   createStore<MaskDesignState>()((set, get) => {
@@ -106,12 +138,15 @@ export const createMaskDesignStore = () =>
       const instances = [...counts]
         .map(([id, voxels]) => ({ id, voxels }))
         .sort((a, b) => a.id - b.id);
-      const highest = instances.at(-1)?.id ?? 0;
+      const floor = idFloor(get().session);
+      const own = instances.filter((instance) => instance.id >= floor);
+      const highest = own.at(-1)?.id ?? floor - 1;
       set((state) => ({
         revision: state.revision + 1,
         instances,
+        changedChunks: editor.delta.size,
         // Never hand out an id the mask already holds (an undo may bring one back).
-        nextId: Math.max(state.nextId, highest + 1, state.activeId + 1),
+        nextId: Math.max(state.nextId, highest + 1, state.activeId >= floor ? state.activeId + 1 : floor),
         canUndo: editor.canUndo,
         canRedo: editor.canRedo,
       }));
@@ -120,11 +155,12 @@ export const createMaskDesignStore = () =>
     return {
       ...idle(),
       revision: 0,
+      keepBaseHidden: false,
       wandOptions: DEFAULT_WAND_OPTIONS,
       wandSmooth: DEFAULT_WAND_SMOOTH,
-      imageReader: null,
+      windowReader: null,
       wandSource: new WandImageSource(
-        () => get().imageReader,
+        () => get().windowReader,
         () => set((state) => ({ wandImageVersion: state.wandImageVersion + 1 })),
         () => set({ message: "The wand could not read the image here." }),
       ),
@@ -133,10 +169,44 @@ export const createMaskDesignStore = () =>
       protectOthers: true,
       draftOpacity: 0.6,
 
-      start: (session) =>
-        set({ ...idle(), session, editor: new MaskEditor(session.grid), revision: get().revision + 1 }),
+      start: (session) => {
+        get().baseMask?.dispose();
+        let baseMask: BaseMask | null = null;
+        if (session.base) {
+          baseMask = new BaseMask(
+            session.grid,
+            session.base,
+            () => get().windowReader,
+            (keys) => {
+              get().editor?.baseArrived(keys);
+              set((state) => ({ revision: state.revision + 1 }));
+            },
+            (reason) => {
+              if (isAbort(reason)) return;
+              set({
+                message:
+                  reason instanceof BaseValueError
+                    ? reason.message
+                    : `Part of the mask could not be read. ${describeError(reason).message}`,
+              });
+            },
+          );
+        }
+        const floor = idFloor(session);
+        set({
+          ...idle(),
+          session,
+          baseMask,
+          editor: new MaskEditor(session.grid, baseMask),
+          activeId: floor,
+          nextId: floor + 1,
+          keepBaseHidden: false,
+          revision: get().revision + 1,
+        });
+      },
       end: () => {
         get().wandSource.dispose();
+        get().baseMask?.dispose();
         set({ ...idle(), revision: get().revision + 1 });
       },
       touched: () => set((state) => ({ revision: state.revision + 1 })),
@@ -164,16 +234,28 @@ export const createMaskDesignStore = () =>
         set({ activeId: nextId, nextId: nextId + 1, message: null });
       },
       setActiveId: (id) =>
-        set((state) => ({ activeId: id, nextId: Math.max(state.nextId, id + 1), message: null })),
+        set((state) => ({
+          activeId: id,
+          nextId: id >= idFloor(state.session) ? Math.max(state.nextId, id + 1) : state.nextId,
+          message: null,
+        })),
       setBrushRadius: (radius) =>
         set({ brushRadius: Math.max(MIN_BRUSH_RADIUS, Math.min(MAX_BRUSH_RADIUS, radius)) }),
       setProtectOthers: (protectOthers) => set({ protectOthers }),
       setDraftOpacity: (draftOpacity) => set({ draftOpacity }),
       setMessage: (message) => set({ message }),
       setCommitting: (committing) => set({ committing }),
+      committed: () => {
+        set({ keepBaseHidden: true });
+        get().end();
+      },
       setWandOptions: (patch) => set((state) => ({ wandOptions: { ...state.wandOptions, ...patch } })),
       setWandSmooth: (wandSmooth) => set({ wandSmooth: Math.max(0, Math.min(4, Math.round(wandSmooth))) }),
-      setImageReader: (imageReader) => set({ imageReader }),
+      setWindowReader: (windowReader) => {
+        set({ windowReader });
+        // Chunks asked for before the reader existed start now.
+        if (windowReader) get().baseMask?.request([]);
+      },
     };
   });
 

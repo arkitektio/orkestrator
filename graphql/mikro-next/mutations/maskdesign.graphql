@@ -10,3 +10,11 @@ mutation CreateMaskDataset($input: CreateArrayDatasetInput!) {
     }
   }
 }
+
+# A mask commit uploads level 0 while it is still reading the base mask, which
+# can outlast the grant's credentials (an hour): re-issued for the same key.
+mutation RefreshMaskZarrUpload($input: RefreshUploadInput!) {
+  refreshZarrUpload(input: $input) {
+    ...ZarrUploadGrant
+  }
+}

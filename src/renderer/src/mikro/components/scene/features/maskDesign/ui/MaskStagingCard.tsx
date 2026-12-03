@@ -7,7 +7,8 @@ import { useDialog } from "@/core/dialogs/registry";
 import { useModeStore, useModeStoreApi } from "../../../platform/stores/modeStore";
 import { useSceneStore } from "../../../platform/stores/sceneStore";
 import { labelCss } from "../render/draftColors";
-import { useMaskDesignStore, useMaskDesignStoreApi } from "../store/maskDesignStore";
+import { PROVISIONAL_ID_BASE } from "../store/ids";
+import { displayId, useMaskDesignStore, useMaskDesignStoreApi } from "../store/maskDesignStore";
 
 /**
  * The open mask session as a staging entry in the layer panel, beside the
@@ -18,7 +19,8 @@ import { useMaskDesignStore, useMaskDesignStoreApi } from "../store/maskDesignSt
  */
 export const MaskStagingCard = () => {
   const session = useMaskDesignStore((s) => s.session);
-  const instances = useMaskDesignStore((s) => s.instances);
+  const allInstances = useMaskDesignStore((s) => s.instances);
+  const changedChunks = useMaskDesignStore((s) => s.changedChunks);
   const activeId = useMaskDesignStore((s) => s.activeId);
   const opacity = useMaskDesignStore((s) => s.draftOpacity);
   const canUndo = useMaskDesignStore((s) => s.canUndo);
@@ -36,6 +38,10 @@ export const MaskStagingCard = () => {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   if (!session) return null;
+  const editing = session.mode === "edit";
+  // Editing, a base object's count would cover only the chunks touched: list the new ones.
+  const instances = editing ? allInstances.filter((instance) => instance.id >= PROVISIONAL_ID_BASE) : allInstances;
+  const canCommit = editing ? changedChunks > 0 : instances.length > 0;
 
   const drawing = interactionMode === "DESIGN" && designTarget === "mask";
   const close = () => {
@@ -51,22 +57,36 @@ export const MaskStagingCard = () => {
       <div className="flex items-baseline justify-between gap-2">
         <span
           className="text-[10px] font-medium uppercase text-success/90"
-          title="Uncommitted mask — commits as a new instance mask"
+          title={editing ? "Uncommitted edits — commit as a new instance mask; the original stays" : "Uncommitted mask — commits as a new instance mask"}
         >
-          Mask staging
+          {editing ? "Mask edit" : "Mask staging"}
         </span>
         <span className="text-[10px] tabular-nums text-muted-foreground">
-          {instances.length} object{instances.length === 1 ? "" : "s"}
+          {editing
+            ? `${changedChunks} chunk${changedChunks === 1 ? "" : "s"} changed`
+            : `${instances.length} object${instances.length === 1 ? "" : "s"}`}
         </span>
       </div>
-      <span className="truncate text-[10px] text-muted-foreground" title="The image the mask is drawn on">
-        on {session.sourceLabel}
+      <span
+        className="truncate text-[10px] text-muted-foreground"
+        title={editing ? "The mask being edited" : "The image the mask is drawn on"}
+      >
+        {editing ? "editing" : "on"} {session.sourceLabel}
       </span>
       {!sourceVisible && (
-        <span className="text-[10px] text-warning/90">The image this mask is drawn on is no longer in the scene.</span>
+        <span className="text-[10px] text-warning/90">
+          {editing ? "The mask being edited is no longer in the scene." : "The image this mask is drawn on is no longer in the scene."}
+        </span>
+      )}
+      {editing && !session.imageLayerId && (
+        <span className="text-[10px] text-muted-foreground">No image layer matches this mask, so the wand has nothing to read.</span>
       )}
       {instances.length === 0 ? (
-        <span className="text-[10px] text-muted-foreground">Nothing drawn yet — hold B in the 2D view and paint.</span>
+        <span className="text-[10px] text-muted-foreground">
+          {editing
+            ? "Pick an object (I) to change it, or start a new one (N)."
+            : "Nothing drawn yet — hold B in the 2D view and paint."}
+        </span>
       ) : (
         <div className="flex max-h-40 flex-col overflow-y-auto">
           {instances.map((instance) => (
@@ -80,7 +100,7 @@ export const MaskStagingCard = () => {
               onClick={() => maskApi.getState().setActiveId(instance.id)}
             >
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labelCss(instance.id) }} />
-              <span className="flex-1 tabular-nums">#{instance.id}</span>
+              <span className="flex-1 tabular-nums">{displayId(session, instance.id)}</span>
               <span className="tabular-nums text-muted-foreground">{instance.voxels.toLocaleString()} vx</span>
             </button>
           ))}
@@ -100,7 +120,7 @@ export const MaskStagingCard = () => {
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button
           size="xs"
-          disabled={committing || instances.length === 0}
+          disabled={committing || !canCommit}
           onClick={() => {
             const state = maskApi.getState();
             if (!state.editor) return;
@@ -111,10 +131,14 @@ export const MaskStagingCard = () => {
                 grid: session.grid,
                 chunks: state.editor.snapshot(),
                 imageDatasetId: session.imageDatasetId,
+                base: session.base,
                 sourceLabel: session.sourceLabel,
-                objectCount: state.instances.length,
+                objectCount: instances.length,
                 onBusy: (busy) => maskApi.getState().setCommitting(busy),
-                onCommitted: close,
+                onCommitted: () => {
+                  maskApi.getState().committed();
+                  close();
+                },
               },
               { size: "small" },
             );
@@ -158,10 +182,10 @@ export const MaskStagingCard = () => {
           size="xs"
           variant={confirmDiscard ? "destructive" : "ghost"}
           disabled={committing}
-          onClick={() => (confirmDiscard || instances.length === 0 ? close() : setConfirmDiscard(true))}
+          onClick={() => (confirmDiscard || !canCommit ? close() : setConfirmDiscard(true))}
           onBlur={() => setConfirmDiscard(false)}
         >
-          {confirmDiscard ? "Discard the mask?" : "Discard"}
+          {confirmDiscard ? (editing ? "Discard the edits?" : "Discard the mask?") : "Discard"}
         </Button>
       </div>
     </div>

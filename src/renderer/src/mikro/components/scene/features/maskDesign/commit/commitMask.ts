@@ -8,12 +8,14 @@ import {
 import type { MikroClient } from "@/core/data/zarr/store/types";
 import { lensRegistry } from "@/mikro/lib/lenses/lensRegistry";
 import type { MaskGrid } from "../grid/maskGrid";
-import { bakeNewMask, type BakeProgress } from "./bakeMask";
+import { bakeMask, type BakeBase, type BakeProgress } from "./bakeMask";
 import { maskDatasetInput } from "./maskDatasetInput";
-import { uploadZarrArray, type ZarrUploadProgress } from "./uploadZarr";
+import { ZarrLevelUpload, type ZarrUploadProgress } from "./uploadZarr";
 
 /**
- * Commit a NEW mask: bake → upload every level → register → draw it.
+ * Commit a mask — a new one, or an edited one as a NEW dataset: bake and
+ * upload as one stream (`bakeMask` hands each chunk to its level's upload as
+ * it is made) → register → draw it.
  *
  * Every level is its own datalayer store (level 0 is the dataset's `data`,
  * the rest its `scales`), uploaded sparse: only chunks holding an object.
@@ -26,48 +28,62 @@ import { uploadZarrArray, type ZarrUploadProgress } from "./uploadZarr";
  */
 
 export type MaskCommitProgress =
-  | { stage: "baking"; bake?: BakeProgress }
-  | { stage: "uploading"; level: number; levels: number; upload?: ZarrUploadProgress }
+  | { stage: "baking"; bake?: BakeProgress; upload?: ZarrUploadProgress }
   | { stage: "registering" };
 
 export type MaskCommitResult = { datasetId: string; lensId: string; layerId: string; name: string };
 
-export const commitNewMask = async (opts: {
+/** The mask being edited: where the bake reads it, and the dataset the new one derives from. */
+export type CommitBase = { datasetId: string; read: BakeBase["read"] };
+
+export const commitMask = async (opts: {
   client: MikroClient;
   datalayer: string;
   sceneId: string;
   grid: MaskGrid;
   chunks: ReadonlyMap<string, Uint32Array>;
-  imageDatasetId: string;
+  /** The image the mask is drawn on, when there is one. */
+  imageDatasetId: string | null;
+  /** Editing: the mask the session started from. */
+  base?: CommitBase | null;
   name: string;
   folder?: string | null;
   onProgress?: (progress: MaskCommitProgress) => void;
   signal?: AbortSignal;
 }): Promise<MaskCommitResult> => {
   const { client, grid, onProgress, signal } = opts;
-  if (opts.chunks.size === 0) throw new Error("Nothing to commit: the mask is empty.");
+  if (!opts.base && opts.chunks.size === 0) throw new Error("Nothing to commit: the mask is empty.");
 
-  onProgress?.({ stage: "baking" });
-  const levels = await bakeNewMask({
-    grid,
-    chunks: opts.chunks,
-    signal,
-    onProgress: (bake) => onProgress?.({ stage: "baking", bake }),
-  });
-  if (levels[0].chunkCount === 0) throw new Error("Nothing to commit: the mask is empty.");
-
-  const levelStores: string[] = [];
-  for (const level of levels) {
-    onProgress?.({ stage: "uploading", level: level.level, levels: levels.length });
-    levelStores.push(
-      await uploadZarrArray(client, opts.datalayer, level.files, {
+  const uploads = grid.levels.map(
+    (level) =>
+      new ZarrLevelUpload(client, opts.datalayer, {
         shape: level.shape,
         chunks: grid.chunks,
         signal,
-        onProgress: (upload) => onProgress?.({ stage: "uploading", level: level.level, levels: levels.length, upload }),
+        onProgress: (upload) => onProgress?.({ stage: "baking", upload }),
       }),
-    );
-  }
+  );
+  const levelStores: string[] = [];
+  let lastBake: BakeProgress | undefined;
+  onProgress?.({ stage: "baking" });
+  const summary = await bakeMask({
+    grid,
+    chunks: opts.chunks,
+    base: opts.base ?? null,
+    signal,
+    onProgress: (bake) => {
+      lastBake = bake;
+      onProgress?.({ stage: "baking", bake });
+    },
+    sink: {
+      put: (level, path, bytes) => uploads[level].put(path, bytes),
+      finishLevel: async (level, metadata) => {
+        levelStores[level] = await uploads[level].finish(metadata);
+        onProgress?.({ stage: "baking", bake: lastBake });
+      },
+    },
+  });
+  if (summary.levels[0].chunkCount === 0) throw new Error("Nothing to commit: the mask is empty.");
 
   onProgress?.({ stage: "registering" });
   const created = (await client.mutate({
@@ -78,6 +94,7 @@ export const commitNewMask = async (opts: {
         levelStores,
         name: opts.name,
         imageDatasetId: opts.imageDatasetId,
+        baseDatasetId: opts.base?.datasetId ?? null,
         folder: opts.folder,
       }),
     },

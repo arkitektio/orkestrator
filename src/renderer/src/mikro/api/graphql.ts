@@ -17989,6 +17989,16 @@ export type CreateMaskDatasetMutationVariables = Exact<{
 
 export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
 
+export type RefreshMaskZarrUploadMutationVariables = Exact<{
+  input: RefreshUploadInput;
+}>;
+
+
+export type RefreshMaskZarrUploadMutation = { __typename?: 'Mutation', refreshZarrUpload: (
+    { __typename?: 'ZarrUploadGrant' }
+    & ZarrUploadGrantFragment
+  ) };
+
 export type CreateMeshCollectionMutationVariables = Exact<{
   input: CreateMeshCollectionInput;
 }>;
@@ -29314,6 +29324,39 @@ export function useCreateMaskDatasetMutation(baseOptions?: ApolloReactHooks.Muta
 export type CreateMaskDatasetMutationHookResult = ReturnType<typeof useCreateMaskDatasetMutation>;
 export type CreateMaskDatasetMutationResult = Apollo.MutationResult<CreateMaskDatasetMutation>;
 export type CreateMaskDatasetMutationOptions = Apollo.BaseMutationOptions<CreateMaskDatasetMutation, CreateMaskDatasetMutationVariables>;
+export const RefreshMaskZarrUploadDocument = gql`
+    mutation RefreshMaskZarrUpload($input: RefreshUploadInput!) {
+  refreshZarrUpload(input: $input) {
+    ...ZarrUploadGrant
+  }
+}
+    ${ZarrUploadGrantFragmentDoc}`;
+export type RefreshMaskZarrUploadMutationFn = Apollo.MutationFunction<RefreshMaskZarrUploadMutation, RefreshMaskZarrUploadMutationVariables>;
+
+/**
+ * __useRefreshMaskZarrUploadMutation__
+ *
+ * To run a mutation, you first call `useRefreshMaskZarrUploadMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRefreshMaskZarrUploadMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [refreshMaskZarrUploadMutation, { data, loading, error }] = useRefreshMaskZarrUploadMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRefreshMaskZarrUploadMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RefreshMaskZarrUploadMutation, RefreshMaskZarrUploadMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RefreshMaskZarrUploadMutation, RefreshMaskZarrUploadMutationVariables>(RefreshMaskZarrUploadDocument, options);
+      }
+export type RefreshMaskZarrUploadMutationHookResult = ReturnType<typeof useRefreshMaskZarrUploadMutation>;
+export type RefreshMaskZarrUploadMutationResult = Apollo.MutationResult<RefreshMaskZarrUploadMutation>;
+export type RefreshMaskZarrUploadMutationOptions = Apollo.BaseMutationOptions<RefreshMaskZarrUploadMutation, RefreshMaskZarrUploadMutationVariables>;
 export const CreateMeshCollectionDocument = gql`
     mutation CreateMeshCollection($input: CreateMeshCollectionInput!) {
   createMeshCollection(input: $input) {

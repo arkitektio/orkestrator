@@ -2,8 +2,10 @@ import { AwsClient } from "aws4fetch";
 
 import {
   FinishZarrUploadDocument,
+  RefreshMaskZarrUploadDocument,
   RequestZarrUploadDocument,
   type FinishZarrUploadMutation,
+  type RefreshMaskZarrUploadMutation,
   type RequestZarrUploadMutation,
   type ZarrUploadGrantFragment,
 } from "@/mikro/api/graphql";
@@ -52,72 +54,151 @@ const regionOf = (grant: ZarrUploadGrantFragment): string => {
   return region;
 };
 
-export const uploadZarrArray = async (
-  client: MikroClient,
-  datalayer: string,
-  files: ReadonlyMap<string, Uint8Array>,
-  options: {
-    shape: readonly number[];
-    chunks: readonly number[];
-    parallelism?: number;
-    onProgress?: (progress: ZarrUploadProgress) => void;
-    signal?: AbortSignal;
-  },
-): Promise<string> => {
-  const metadata = files.get(ZARR_JSON);
-  if (!metadata) throw new ZarrUploadError(`The array has no ${ZARR_JSON}; nothing to register.`);
+type Grant = ZarrUploadGrantFragment;
 
-  let bytesTotal = 0;
-  for (const bytes of files.values()) bytesTotal += bytes.byteLength;
+/** Renew credentials this long before they lapse. */
+const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
-  const requested = (await client.mutate({
-    mutation: RequestZarrUploadDocument,
-    variables: { input: { shape: [...options.shape], chunks: [...options.chunks], version: "3" } },
-  })) as { data?: RequestZarrUploadMutation };
-  const grant = requested.data?.requestZarrUpload;
-  if (!grant) throw new ZarrUploadError("The datalayer refused a zarr upload grant.");
+/**
+ * One level's upload, opened when its first file arrives: a grant, PUTs kept
+ * `parallelism` deep (a `put` returns once its PUT has STARTED, so the bake
+ * keeps reading while files fly), the grant renewed for the same key before
+ * it lapses (`refreshZarrUpload`: a large base can take longer to read than
+ * an hour), and `finish` — every PUT landed, then `zarr.json`, then
+ * `finishZarrUpload` — answering the store's id.
+ */
+export class ZarrLevelUpload {
+  private grant: Grant | null = null;
+  private aws: AwsClient | null = null;
+  private expiresAt = 0;
+  private opening: Promise<void> | null = null;
+  private readonly inFlight = new Set<Promise<void>>();
+  private failure: unknown = null;
+  readonly progress: ZarrUploadProgress = { done: 0, total: 0, bytesDone: 0, bytesTotal: 0 };
 
-  const aws = new AwsClient({
-    accessKeyId: grant.accessKey,
-    secretAccessKey: grant.secretKey,
-    sessionToken: grant.sessionToken,
-    service: "s3",
-    region: regionOf(grant),
-  });
+  constructor(
+    private readonly client: MikroClient,
+    private readonly datalayer: string,
+    private readonly options: {
+      shape: readonly number[];
+      chunks: readonly number[];
+      parallelism?: number;
+      onProgress?: (progress: ZarrUploadProgress) => void;
+      signal?: AbortSignal;
+    },
+  ) {}
 
-  const progress: ZarrUploadProgress = { done: 0, total: files.size, bytesDone: 0, bytesTotal };
-  const put = async (relative: string, bytes: Uint8Array, contentType: string): Promise<void> => {
-    if (options.signal?.aborted) throw new DOMException("The upload was cancelled.", "AbortError");
-    const response = await aws.fetch(objectUrl(datalayer, grant.bucket, grant.key, relative), {
+  async put(relative: string, bytes: Uint8Array): Promise<void> {
+    this.check();
+    await this.ready();
+    while (this.inFlight.size >= Math.max(1, this.options.parallelism ?? DEFAULT_PARALLELISM)) {
+      await Promise.race(this.inFlight);
+      this.check();
+    }
+    this.progress.total += 1;
+    this.progress.bytesTotal += bytes.byteLength;
+    const flight: Promise<void> = this.send(relative, bytes, "application/octet-stream")
+      .catch((reason) => {
+        this.failure ??= reason;
+      })
+      .finally(() => this.inFlight.delete(flight));
+    this.inFlight.add(flight);
+  }
+
+  /** Every PUT landed, then `zarr.json`, then the store is finished. Answers its id. */
+  async finish(metadata: Uint8Array): Promise<string> {
+    await this.ready();
+    await Promise.all(this.inFlight);
+    this.check();
+    this.progress.total += 1;
+    this.progress.bytesTotal += metadata.byteLength;
+    await this.send(ZARR_JSON, metadata, "application/json");
+    const finished = (await this.client.mutate({
+      mutation: FinishZarrUploadDocument,
+      variables: { input: { storeId: this.grant!.store, valid: true } },
+    })) as { data?: FinishZarrUploadMutation };
+    const store = finished.data?.finishZarrUpload;
+    if (!store) throw new ZarrUploadError("The datalayer would not finish the zarr upload.");
+    return store.id;
+  }
+
+  private check(): void {
+    if (this.options.signal?.aborted) throw new DOMException("The upload was cancelled.", "AbortError");
+    if (this.failure) throw this.failure;
+  }
+
+  private ready(): Promise<void> {
+    this.opening ??= this.open();
+    return this.opening;
+  }
+
+  private async open(): Promise<void> {
+    const requested = (await this.client.mutate({
+      mutation: RequestZarrUploadDocument,
+      variables: { input: { shape: [...this.options.shape], chunks: [...this.options.chunks], version: "3" } },
+    })) as { data?: RequestZarrUploadMutation };
+    const grant = requested.data?.requestZarrUpload;
+    if (!grant) throw new ZarrUploadError("The datalayer refused a zarr upload grant.");
+    this.adopt(grant);
+  }
+
+  private adopt(grant: Grant): void {
+    this.grant = grant;
+    this.expiresAt = Date.now() + Math.max(0, grant.expiresIn) * 1000;
+    this.aws = new AwsClient({
+      accessKeyId: grant.accessKey,
+      secretAccessKey: grant.secretKey,
+      sessionToken: grant.sessionToken,
+      service: "s3",
+      region: regionOf(grant),
+    });
+  }
+
+  private async fresh(): Promise<AwsClient> {
+    if (Date.now() > this.expiresAt - REFRESH_MARGIN_MS) {
+      this.opening = (async () => {
+        const refreshed = (await this.client.mutate({
+          mutation: RefreshMaskZarrUploadDocument,
+          variables: { input: { storeId: this.grant!.store } },
+        })) as { data?: RefreshMaskZarrUploadMutation };
+        const grant = refreshed.data?.refreshZarrUpload;
+        if (!grant) throw new ZarrUploadError("The datalayer would not renew the upload's credentials.");
+        this.adopt(grant);
+      })();
+      await this.opening;
+    }
+    return this.aws!;
+  }
+
+  private async send(relative: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    this.check();
+    const aws = await this.fresh();
+    const grant = this.grant!;
+    const response = await aws.fetch(objectUrl(this.datalayer, grant.bucket, grant.key, relative), {
       method: "PUT",
       body: bytes as unknown as BodyInit,
       headers: { "Content-Type": contentType },
-      signal: options.signal,
+      signal: this.options.signal,
     });
     if (!response.ok) {
       throw new ZarrUploadError(`Uploading ${relative} failed: ${response.status} ${response.statusText}`);
     }
-    progress.done += 1;
-    progress.bytesDone += bytes.byteLength;
-    options.onProgress?.({ ...progress });
-  };
+    this.progress.done += 1;
+    this.progress.bytesDone += bytes.byteLength;
+    this.options.onProgress?.({ ...this.progress });
+  }
+}
 
-  const queue = [...files].filter(([path]) => path !== ZARR_JSON);
-  const workers = Array.from({ length: Math.max(1, options.parallelism ?? DEFAULT_PARALLELISM) }, async () => {
-    while (queue.length > 0) {
-      const [path, bytes] = queue.shift()!;
-      await put(path, bytes, "application/octet-stream");
-    }
-  });
-  await Promise.all(workers);
-
-  await put(ZARR_JSON, metadata, "application/json");
-
-  const finished = (await client.mutate({
-    mutation: FinishZarrUploadDocument,
-    variables: { input: { storeId: grant.store, valid: true } },
-  })) as { data?: FinishZarrUploadMutation };
-  const store = finished.data?.finishZarrUpload;
-  if (!store) throw new ZarrUploadError("The datalayer would not finish the zarr upload.");
-  return store.id;
+/** Ship one in-memory array: every file, `zarr.json` last. Answers the store's id. */
+export const uploadZarrArray = async (
+  client: MikroClient,
+  datalayer: string,
+  files: ReadonlyMap<string, Uint8Array>,
+  options: ConstructorParameters<typeof ZarrLevelUpload>[2],
+): Promise<string> => {
+  const metadata = files.get(ZARR_JSON);
+  if (!metadata) throw new ZarrUploadError(`The array has no ${ZARR_JSON}; nothing to register.`);
+  const upload = new ZarrLevelUpload(client, datalayer, options);
+  for (const [path, bytes] of files) if (path !== ZARR_JSON) await upload.put(path, bytes);
+  return upload.finish(metadata);
 };

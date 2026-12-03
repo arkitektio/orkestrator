@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 
 import { useModeStore } from "../../../platform/stores/modeStore";
 import { useSceneStore, useSceneStoreApi } from "../../../platform/stores/sceneStore";
@@ -9,6 +9,7 @@ import { chunkStrides, parseChunkKey } from "../grid/chunks";
 import { colorizePlane } from "../render/draftColors";
 import { DRAFT_RENDER_ORDER } from "../render/renderOrder";
 import { DRAFT_TILE, chunksOnPlane, type MaskEditor, type MaskPlane } from "../session/maskEditor";
+import { ZOOM_IN_MESSAGE, viewRect } from "../session/viewRect";
 import {
   latticeZOf,
   planeFrame,
@@ -17,7 +18,7 @@ import {
   samePlane,
   type PlaneFrame,
 } from "../session/planeMapping";
-import { useMaskDesignStore, type MaskSession } from "../store/maskDesignStore";
+import { useMaskDesignStore, useMaskDesignStoreApi, type MaskSession } from "../store/maskDesignStore";
 import { MaskCapture } from "./MaskCapture";
 
 /**
@@ -56,11 +57,66 @@ const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
   return (
     <>
       {plane && <DraftMaskOverlay frame={frame} plane={plane} />}
-      {interactionMode === "DESIGN" && !committing && <MaskCapture frame={frame} sourceLayerId={session.sourceLayerId} />}
+      {plane && session.base && <BaseViewportLoader frame={frame} plane={plane} />}
+      {interactionMode === "DESIGN" && !committing && <MaskCapture frame={frame} session={session} />}
     </>
   );
 };
 
+
+// ── the base, as far as the view reaches ─────────────────────────────────
+
+/** How often the loader looks at the view, at most. */
+const VIEW_CHECK_MS = 150;
+/** What the view may ask the base for at once; past it, the session asks to zoom in. */
+const VIEW_BUDGET_BYTES = 256 * 1024 * 1024;
+
+/**
+ * Editing, the base mask loads where the view is: the chunks of the plane on
+ * screen, nearest the centre first, with a margin so a pan finds them ready.
+ * Queued chunks the view has left are dropped. Zoomed out past
+ * `VIEW_BUDGET_BYTES` nothing new is asked for, and the toolbar says why.
+ */
+const BaseViewportLoader = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPlane }) => {
+  const baseMask = useMaskDesignStore((s) => s.baseMask);
+  const editor = useMaskDesignStore((s) => s.editor);
+  const maskApi = useMaskDesignStoreApi();
+  const last = useRef({ at: 0, key: "" });
+
+  useFrame(({ camera }) => {
+    if (!baseMask || !editor) return;
+    const now = performance.now();
+    if (now - last.current.at < VIEW_CHECK_MS) return;
+    last.current.at = now;
+    const rect = viewRect(camera, frame, 0.25);
+    if (!rect) return;
+    const key = `${plane.fixed.join(",")}|${Math.floor(rect.minX)},${Math.floor(rect.minY)},${Math.floor(rect.maxX)},${Math.floor(rect.maxY)}`;
+    if (key === last.current.key) return;
+    last.current.key = key;
+    const keys = editor.chunksIn(plane, rect);
+    const chunkBytes = editor.delta.chunkLength * 4;
+    const state = maskApi.getState();
+    if (keys.length * chunkBytes > VIEW_BUDGET_BYTES) {
+      if (state.message !== ZOOM_IN_MESSAGE) state.setMessage(ZOOM_IN_MESSAGE);
+      return;
+    }
+    if (state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
+    const cx = (rect.minX + rect.maxX) / 2;
+    const cy = (rect.minY + rect.maxY) / 2;
+    const { chunks } = editor.grid;
+    const distance = (chunk: string) => {
+      const coord = parseChunkKey(chunk);
+      return Math.hypot(
+        (coord[plane.xAxis] + 0.5) * chunks[plane.xAxis] - cx,
+        (coord[plane.yAxis] + 0.5) * chunks[plane.yAxis] - cy,
+      );
+    };
+    const wanted = new Set(keys);
+    baseMask.forgetQueued((chunk) => wanted.has(chunk));
+    baseMask.request([...keys].sort((a, b) => distance(a) - distance(b)));
+  });
+  return null;
+};
 
 // ── the draft ──────────────────────────────────────────────────────────────
 
@@ -148,7 +204,7 @@ const drawTile = (
   ty: number,
   tile: Tile | undefined,
 ): Omit<Tile, "version"> | null => {
-  const buffer = editor.delta.get(key);
+  const buffer = editor.chunk(key);
   if (!buffer) return null;
   const { chunks } = editor.grid;
   const shape = editor.shape;

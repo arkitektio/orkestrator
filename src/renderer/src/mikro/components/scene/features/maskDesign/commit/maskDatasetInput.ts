@@ -7,6 +7,7 @@ import {
   SegmentationKind,
   ValueRelation,
   type CreateArrayDatasetInput,
+  type DerivedFromInput,
 } from "@/mikro/api/graphql";
 import type { MaskGrid } from "../grid/maskGrid";
 
@@ -25,14 +26,42 @@ import type { MaskGrid } from "../grid/maskGrid";
  *   `translation`: mikro checks them against the shapes.
  * - One anchor with no axis anchors records the whole dataset as an INSTANCE
  *   segmentation (`ArrayDatasetFilter.segmentation` finds it).
+ * - An EDITED mask also names the mask it was made from, after the image and
+ *   without a transform: lineage only, so its placement cannot disagree with
+ *   the image's. With no image to name, the base mask is the primary edge
+ *   itself — IDENTITY and CATEGORIZED, the new mask sits where it sat.
  */
+const derivations = (
+  axisNames: string[],
+  imageDatasetId: string | null,
+  baseDatasetId: string | null,
+): DerivedFromInput[] => {
+  const primary = (dataset: string): DerivedFromInput => ({
+    kind: DerivationSourceKind.Dataset,
+    dataset,
+    valueRelation: ValueRelation.Categorized,
+    transform: {
+      kind: CreatableTransformKind.ByDimension,
+      parts: [{ kind: PartKind.Identity, inputAxes: axisNames, outputAxes: axisNames }],
+    },
+  });
+  if (imageDatasetId && baseDatasetId) {
+    return [primary(imageDatasetId), { kind: DerivationSourceKind.Dataset, dataset: baseDatasetId }];
+  }
+  const only = imageDatasetId ?? baseDatasetId;
+  if (!only) throw new Error("A mask must derive from the image it was drawn on or the mask it was edited from.");
+  return [primary(only)];
+};
+
 export const maskDatasetInput = (opts: {
   grid: MaskGrid;
   /** The datalayer store of each level, level 0 first. */
   levelStores: readonly string[];
   name: string;
-  /** The image the mask was drawn on. */
-  imageDatasetId: string;
+  /** The image the mask was drawn on, when known. */
+  imageDatasetId: string | null;
+  /** Editing: the mask this one was made from. */
+  baseDatasetId?: string | null;
   folder?: string | null;
 }): CreateArrayDatasetInput => {
   const { grid, levelStores } = opts;
@@ -53,16 +82,6 @@ export const maskDatasetInput = (opts: {
       translation: level.translation,
     })),
     anchors: [{ axisAnchors: [], segmentation: { kind: SegmentationKind.Instance } }],
-    derivedFrom: [
-      {
-        kind: DerivationSourceKind.Dataset,
-        dataset: opts.imageDatasetId,
-        valueRelation: ValueRelation.Categorized,
-        transform: {
-          kind: CreatableTransformKind.ByDimension,
-          parts: [{ kind: PartKind.Identity, inputAxes: axisNames, outputAxes: axisNames }],
-        },
-      },
-    ],
+    derivedFrom: derivations(axisNames, opts.imageDatasetId, opts.baseDatasetId ?? null),
   };
 };
