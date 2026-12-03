@@ -104,7 +104,12 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
   useLabelColorLut(bundle?.nodes, layer);
 
   if (layer?.visible === false) return null;
-  if (!planHasNodes || !pool || !displayed) return null;
+  // Mounted while the plan is EMPTY too (off screen, or a slab outside the
+  // stack), only not drawn: the group is what `fitToLayer` frames and what the
+  // visibility pass measures, so unmounting it made an off-screen tile
+  // unframeable, and a tile mounting after the pan stopped went unmeasured
+  // until the next camera move. No probe handlers without bricks to probe.
+  if (!pool || !displayed) return null;
 
   const base = pool.geometry.levels[0];
   const totalX = base.spatialShape[0] * base.scale[0];
@@ -117,7 +122,7 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
       ref={groupRef}
       // From `useBrickPlaneProbe` — spread rather than written out, because
       // `undefined` vs a function is the raycast gate (P20).
-      {...handlers}
+      {...(planHasNodes ? handlers : {})}
     >
       {/* Corner-anchored, exactly as the image plane: the unit quad is offset by
           half its size so group-local spans the lattice [0..shape], and a
@@ -128,6 +133,7 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
         scale={[totalX, totalY, 1]}
         position={[totalX / 2, totalY / 2, layer?.zAxis ? sliceToLatticeZ(0) : 0]}
         renderOrder={2}
+        visible={planHasNodes}
       >
         <planeGeometry args={[1, 1]} />
         <primitive object={displayed.material} attach="material" />
