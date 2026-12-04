@@ -98,6 +98,12 @@ export type UploadOptions = {
    * Many files at once (a dropped folder) skip: hundreds of questions are none.
    */
   onCopy?: "ask" | "skip";
+  /**
+   * With "skip": only a copy filed in this folder counts. A copy elsewhere is
+   * not where the file is going, so it goes up (a merged folder tree would
+   * otherwise miss the files someone once dropped loose on home).
+   */
+  copyIn?: string;
 };
 
 /** One question at a time: files dropped together are asked about in turn, never over each other. */
@@ -136,12 +142,15 @@ const uploadToStore = async (
   const uploadId = options?.id || crypto.randomUUID();
 
   return new Promise((resolve, reject) => {
-    if (options?.signal) {
-       options.signal.addEventListener("abort", () => {
-         window.api.cancelBigFile({ uploadId });
-         reject(new DOMException("Aborted", "AbortError"));
-       });
-    }
+    // Removed once the upload settles: a dropped folder shares one signal over
+    // all its files, so a listener left behind per file would pile up and, on
+    // a cancel, send a cancel for every file long since finished.
+    const onAbort = () => {
+      window.api.cancelBigFile({ uploadId });
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    options?.signal?.addEventListener("abort", onAbort, { once: true });
+    const settle = () => options?.signal?.removeEventListener("abort", onAbort);
 
     // In Electron, File objects dragged into the app might fall back to web standards depending on version/handling.
     // Use window.api.getFilePath(file) if available (via webUtils).
@@ -153,8 +162,10 @@ const uploadToStore = async (
        grant: z,
        endpointUrl
     }).then((resultStore: string) => {
+       settle();
        resolve(resultStore);
     }).catch((err: any) => {
+       settle();
        reject(err);
     });
   });
@@ -198,8 +209,14 @@ export const useMikroBigFileUpload = () => {
         candidates = same.length > 0 ? same : candidates.filter((candidate) => candidate.store.digest == null);
         if (candidates.length === 0) return;
         verified = same.length > 0;
-        // Skipping is for a proven copy only: one whose digest mikro does not know may differ.
-        if (options?.onCopy === "skip" && !verified) return;
+        if (options?.onCopy === "skip") {
+          // Skipping is for a proven copy only (one whose digest mikro does not
+          // know may differ), and only one already where this file is going.
+          if (!verified) return;
+          const copyIn = options.copyIn;
+          if (copyIn) candidates = candidates.filter((candidate) => candidate.folder?.id === copyIn);
+          if (candidates.length === 0) return;
+        }
       } catch (error) {
         if ((error as Error)?.name === "AbortError") throw error;
         console.warn("Could not check whether the file is already stored; uploading it.", error);

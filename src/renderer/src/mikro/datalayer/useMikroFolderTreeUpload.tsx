@@ -27,8 +27,8 @@ const AFTER_FILES = [...AFTER_FOLDERS, "GetFiles", "HomeRoots"];
  * left out, at the top level): one row in the upload island for the whole tree,
  * linking to its root folder once done.
  *
- * Folders merge by name with what is already there, files mikro holds (same
- * digest) are skipped, a tree holding a multi-file format (Zarr, VSI, …) is
+ * Folders merge by name with what is already there, a file whose copy (same
+ * digest) is already in the folder it would land in is skipped, a tree holding a multi-file format (Zarr, VSI, …) is
  * refused before anything is made. The rules are `folderTreeUpload`'s.
  */
 export const useMikroFolderTreeUpload = (target?: string) => {
@@ -87,7 +87,7 @@ export const useMikroFolderTreeUpload = (target?: string) => {
                 onLoaded(progress.loaded),
               );
               try {
-                const key = await upload(entry, { id, signal, onCopy: "skip" });
+                const key = await upload(entry, { id, signal, onCopy: "skip", copyIn: into });
                 if (!client) throw new Error("mikro is not connected");
                 await client.mutate<From_File_LikeMutation, From_File_LikeMutationVariables>({
                   mutation: From_File_LikeDocument,

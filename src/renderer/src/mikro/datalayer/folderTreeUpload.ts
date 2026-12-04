@@ -7,7 +7,8 @@ import type { DroppedFolderTree } from "@/core/datalayer/upload/dropped";
  *
  * Folders MERGE: a folder of the same name under the same parent is reused,
  * so dropping the same tree again fills in what is missing instead of making
- * a second copy. Files mikro already holds (same digest) are skipped. A file
+ * a second copy. A file already in the folder it would land in (same digest)
+ * is skipped, so a second drop sends only what is new. A file
  * that fails does not stop the others; it is counted and the rest go on.
  */
 

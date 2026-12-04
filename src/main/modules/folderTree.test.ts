@@ -119,6 +119,8 @@ describe("format rules", () => {
     expect(directoryFormat("a.N5", [])).toBe("N5");
     expect(directoryFormat("plain", ["zarr.json"])).toBe("Zarr");
     expect(directoryFormat("plain", ["a.tif"])).toBeUndefined();
+    // A generic name: an ordinary acquisition folder may hold one.
+    expect(directoryFormat("plain", ["attributes.json", "a.tif"])).toBeUndefined();
   });
 
   it("pairs a VSI or MIRAX file only with its own companion directory", () => {

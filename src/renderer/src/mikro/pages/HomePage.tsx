@@ -1,6 +1,7 @@
 import { PageLayout } from "@/core/layout/PageLayout";
 import { UploadWrapper } from "@/core/datalayer/upload/wrapper";
 import { useCreateFile } from "@/mikro/api/hooks";
+import { splitDrop } from "@/core/datalayer/upload/dropped";
 
 import { asParamlessRoute } from "@/core/layout/routes/ParamlessRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
@@ -72,7 +73,14 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
   const { startUpload } = useUpload();
   const homeFilters = useHomeFilters();
 
-  const handleFilesSelected = (files: File[]) => {
+  // The dialog's own drop zone can be handed a folder too: told apart like a page drop.
+  const handleFilesSelected = (dropped: File[]) =>
+    void splitDrop(dropped).then(({ files, folders }) => {
+      folders.forEach(uploadFolder);
+      uploadLooseFiles(files);
+    });
+
+  const uploadLooseFiles = (files: File[]) => {
     files.forEach((file) => {
       startUpload(
         file,

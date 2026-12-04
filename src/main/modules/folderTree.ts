@@ -55,13 +55,16 @@ const DATASET_DIRS: [string, string][] = [
   [".n5", "N5"],
 ];
 
-/** Markers that make any directory a Zarr or N5 store, whatever its name. */
+/**
+ * Markers that make any directory a Zarr store, whatever its name. N5's
+ * `attributes.json` is not one: plenty of acquisition folders hold a file of
+ * that name, so N5 is known by its `.n5` suffix alone.
+ */
 const STORE_MARKERS: [string, string][] = [
   [".zgroup", "Zarr"],
   [".zarray", "Zarr"],
   [".zattrs", "Zarr"],
   ["zarr.json", "Zarr"],
-  ["attributes.json", "N5"],
 ];
 
 /**
