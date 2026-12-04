@@ -177,6 +177,7 @@ overrides:
   dompurify: ^3.4.17
 
 patchedDependencies:
+  numcodecs@0.3.2: 52f8c01b6df5b9adf234ae7457d33f1e6ea8c0f639deb7634b247daa4a64b0c9
   three: 8228e62189dddbd7c5b0eb11cda9e7444b5f50c8986266572d1062ef6d471777
 
 importers:
@@ -17710,7 +17711,7 @@ snapshots:
 
   nullthrows@1.1.1: {}
 
-  numcodecs@0.3.2:
+  numcodecs@0.3.2(patch_hash=52f8c01b6df5b9adf234ae7457d33f1e6ea8c0f639deb7634b247daa4a64b0c9):
     dependencies:
       fflate: 0.8.3
 
@@ -20031,7 +20032,7 @@ snapshots:
   zarrita@0.5.3:
     dependencies:
       '@zarrita/storage': 0.1.4
-      numcodecs: 0.3.2
+      numcodecs: 0.3.2(patch_hash=52f8c01b6df5b9adf234ae7457d33f1e6ea8c0f639deb7634b247daa4a64b0c9)
 
   zen-observable-ts@1.2.5:
     dependencies:

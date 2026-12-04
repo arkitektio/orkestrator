@@ -5,7 +5,8 @@
 import type { Chunk, DataType } from 'zarrita'
 
 import { create_codec_pipeline, warmCommonCodecs } from './internals/codec-pipeline.js'
-import { createBuffer, get_ctr, get_strides } from './internals/util.js'
+import { decodeTargetFor, edgeChunkOf, keepsOwnDtype } from './internals/decodeTarget.js'
+import { createBuffer, get_ctr } from './internals/util.js'
 import {
   deserializeRequestInit,
   fetchS3Path,
@@ -38,36 +39,6 @@ try {
   performance.addEventListener('resourcetimingbufferfull', () => performance.clearResourceTimings())
 } catch {
   // Not every worker runtime exposes the Resource Timing buffer API.
-}
-
-function fixEdgeChunkShapeStride<D extends DataType>(
-  chunk: Chunk<D>,
-  actualChunkShape?: number[],
-): Chunk<D> {
-  if (actualChunkShape) {
-    const expectedElements = actualChunkShape.reduce((a, b) => a * b, 1)
-    const actualElements = (chunk.data as unknown as ArrayLike<unknown>).length
-    if (actualElements === expectedElements) {
-      return {
-        data: chunk.data,
-        shape: actualChunkShape,
-        stride: get_strides(actualChunkShape, 'C'),
-      }
-    }
-    if (actualElements > expectedElements) {
-      const src = chunk.data as unknown as { readonly [i: number]: unknown; readonly length: number }
-      const Ctr = (chunk.data as unknown as { constructor: new (n: number) => typeof chunk.data }).constructor
-      const dst = new Ctr(expectedElements)
-      const srcStrides = get_strides(chunk.shape, 'C')
-      copySubRegion(src, srcStrides, dst as unknown as { [i: number]: unknown; length: number }, actualChunkShape)
-      return {
-        data: dst,
-        shape: actualChunkShape,
-        stride: get_strides(actualChunkShape, 'C'),
-      }
-    }
-  }
-  return chunk
 }
 
 function convertChunkToTexturePrecision(
@@ -282,36 +253,6 @@ const DTYPE_BY_PROMOTED_ARRAY = new Map<Function, 'uint8' | 'uint16' | 'float32'
   [Float32Array, 'float32'],
 ])
 
-function copySubRegion(
-  src: { readonly [i: number]: unknown; readonly length: number },
-  srcStrides: number[],
-  dst: { [i: number]: unknown; length: number },
-  subShape: number[],
-  srcOffset = 0,
-  dstOffset = 0,
-  dim = 0,
-): void {
-  if (dim === subShape.length - 1) {
-    for (let i = 0; i < subShape[dim]; i++) {
-      dst[dstOffset + i] = src[srcOffset + i]
-    }
-    return
-  }
-
-  const dstStride = subShape.slice(dim + 1).reduce((a, b) => a * b, 1)
-  for (let i = 0; i < subShape[dim]; i++) {
-    copySubRegion(
-      src,
-      srcStrides,
-      dst,
-      subShape,
-      srcOffset + i * srcStrides[dim],
-      dstOffset + i * dstStride,
-      dim + 1,
-    )
-  }
-}
-
 const pipelineByMetaId = new Map<number, ReturnType<typeof create_codec_pipeline>>()
 const metaByMetaId = new Map<number, CodecChunkMeta>()
 
@@ -494,19 +435,33 @@ async function decodeOne(
   useSharedArrayBuffer: boolean,
 ): Promise<DecodedPartMessage> {
   const pipeline = getPipeline(metaId)
-  const decodeStartedAt = now()
-  let chunk = (await pipeline.decode(rawBytes)) as Chunk<DataType>
-  const decodeMs = now() - decodeStartedAt
-
-  const reshapeStartedAt = now()
-  chunk = fixEdgeChunkShapeStride(chunk, actualChunkShape)
-  const reshapeMs = now() - reshapeStartedAt
-
-  const promoteStartedAt = now()
   const meta = metaByMetaId.get(metaId)
   if (!meta) {
     throw new Error(`No metadata registered for metaId ${metaId}`)
   }
+  const decodeStartedAt = now()
+  // Where the chunk is going to live anyway (a SharedArrayBuffer in its own
+  // dtype), when that is known up front: the decompressor then writes there
+  // and nothing below copies. See `decodeTarget.ts` for when it is not.
+  const target = decodeTargetFor({
+    dataType: meta.data_type,
+    chunkShape: meta.chunk_shape,
+    textureFidelity,
+    useSharedArrayBuffer,
+    isEdgeChunk: actualChunkShape !== undefined,
+  })
+  let chunk = (await pipeline.decode(rawBytes, target)) as Chunk<DataType>
+  const decodeMs = now() - decodeStartedAt
+
+  const reshapeStartedAt = now()
+  chunk = edgeChunkOf(
+    chunk,
+    actualChunkShape,
+    useSharedArrayBuffer && keepsOwnDtype(meta.data_type, textureFidelity),
+  )
+  const reshapeMs = now() - reshapeStartedAt
+
+  const promoteStartedAt = now()
   const promoted = promoteChunkForTexture(chunk, meta.data_type, textureFidelity, useSharedArrayBuffer)
   const promoteMs = now() - promoteStartedAt
 

@@ -48,6 +48,7 @@ allowBuilds:
   msw: false
 
 patchedDependencies:
+  numcodecs@0.3.2: patches/numcodecs@0.3.2.patch
   three: patches/three.patch
 
 minimumReleaseAgeExclude:

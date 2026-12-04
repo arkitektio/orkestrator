@@ -2699,10 +2699,8 @@ one camera. What it costs:
   (0.55 for the 3D panel, 0.15 per slice), which the planner and the atlas
   allocator both read;
 - the decoded-chunk budget split four ways (`sceneDecodeBudget` counts each
-  panel as a scene), and NO sharing of decoded chunks between panels: each
-  scope opens its own zarr stores and the shared cache's keys name the store
-  object, so the XY panel and the 3D panel each fetch and decode what they
-  draw;
+  panel as a scene). Decoded chunks ARE shared between panels since R14 (the
+  cache key names the array, not the store object);
 - layer looks MIRRORED into the slice scopes (`layerMirror.ts`), because a
   layer card edits only its own scope.
 
@@ -2713,6 +2711,50 @@ compositor that renders per viewport. It retires the extra pools, the shares
 and the mirror. Measure the quad first: XZ / YZ on data stored in thin
 z-chunks read many chunks per slab, and that cost is the same in either
 design.
+
+**R14 — 16-bit texels, shared quad chunks, one copy less per chunk
+(2026-12-04).** Nothing here was seen on a GPU; each item says what to look at.
+
+- **`r16unorm` atlases** (`octree/atlasFormat.ts` kind `r16`). On a device
+  with `texture-formats-tier1` a uint16 intensity pool stores the RAW uint16:
+  the CPU repack writes straight into the transferable (no float scratch, no
+  scalar half encode), the GPU repack is the raw-uint16 arena kernel with the
+  encode line removed (`REPACK_KERNEL_R16_UNORM_WGSL`, derived from the u16
+  kernel's source), and a sample returns `raw / 65535` exactly where `r16f`
+  kept an 11-bit significand. Same 2 B/texel, same `dataScale`, same shader —
+  no plan or budget moves. Pools exist before the device does, so the kind is
+  a module flag set from the adapter probe before a scope is built
+  (`sceneScopeBuild.ts`, `adapterHasFeature`); `attachRenderer` checks the
+  device it is given and, if the hint was wrong, refuses the kind for the
+  session and rebuilds the pools as `r16f`. Labels and phasor slabs stay
+  `r32f`. *Check:* pool report `atlas.kind` "r16" on a uint16 image; picture
+  identical to before in MIP / VOLUME / ISO and under tricubic; DebugPanel GPU
+  self-test reports `r16unorm` passing.
+- **The quad view's panels share decoded chunks.** A scene image store names
+  its content (`ZarrStore.cacheIdentity`, set in `platform/sources/zarrSources.ts`),
+  and `getStoreId` uses that name instead of the store object's id, so four
+  scopes over one array hit the same entries of the shared decode cache (and
+  the same shard indexes). `SharedChunkCache` remembers every scope that read
+  or wrote an entry: releasing one scope passes the entry on instead of
+  dropping it under a panel that still draws it. NOT shared: fetches in
+  flight (each scope's `ChunkService` still dedupes only its own), so two
+  panels asking for the same chunk in the same moment both decode it. The
+  budget split per panel (R13) is unchanged. *Check:* opening the quad on a
+  loaded volume, `bytesDecoded` of the slice panels stays near zero for
+  levels the 3D panel already holds.
+- **A decoded chunk is copied once, not twice** (`runner/internals/decodeTarget.ts`,
+  `patches/numcodecs@0.3.2.patch`). The codec worker allocates the chunk's
+  SharedArrayBuffer up front and blosc / zstd / lz4 copy from the wasm heap
+  straight into it; before, the codec copied into a fresh array and the worker
+  copied that into the shared one. Applies when the chunk keeps its dtype
+  (uint8, float32, uint16 as raw16, anything at 'exact'); an edge chunk's
+  corner is cut straight into a shared buffer. MEASURED in node on a 16 MB
+  uint16 chunk (compression ratio ~1.7): 22.5 → 21.8 ms blosc-lz4, 23.3 →
+  22.7 ms blosc-zstd, 42.0 → 41.4 ms zstd — about 3%, one 16 MB copy being
+  ~0.9 ms. The saving is real but small: decompression is the cost, at
+  roughly 0.4–0.7 GB/s in the stock numcodecs wasm (built without SIMD).
+  Rebuilding the codecs with wasm SIMD is the remaining item and needs an
+  Emscripten toolchain.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices

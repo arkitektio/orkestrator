@@ -1,0 +1,91 @@
+diff --git a/dist/blosc.js b/dist/blosc.js
+index 811ca0132d4f11396928825f1b2995c30df6e854..a1b652eb242bd990d977e3522b1918a4bdd651ea 100644
+--- a/dist/blosc.js
++++ b/dist/blosc.js
+@@ -881,12 +881,21 @@ var Blosc = class Blosc2 {
+     }
+     const module = await emscriptenModule;
+     const view = module.decompress(data);
+-    const result = new Uint8Array(view);
+-    module.free_result();
+     if (out !== void 0) {
+-      out.set(result);
++      // orkestrator patch: copy straight out of the wasm heap into `out`
++      // (upstream copied the heap into a fresh array first, then that into
++      // `out`), and refuse a size mismatch instead of filling `out` partly.
++      const produced = view.length;
++      if (produced !== out.length) {
++        module.free_result();
++        throw new RangeError(`decoded ${produced} bytes into a buffer of ${out.length}`);
++      }
++      out.set(view);
++      module.free_result();
+       return out;
+     }
++    const result = new Uint8Array(view);
++    module.free_result();
+     return result;
+   }
+ };
+diff --git a/dist/lz4.js b/dist/lz4.js
+index bf038bb444e5a2c1821b37da3a0f4929c13d199a..8562355634309bc4d348ae27605970f1fee44a69 100644
+--- a/dist/lz4.js
++++ b/dist/lz4.js
+@@ -795,12 +795,21 @@ var LZ4 = class LZ42 {
+     }
+     const module = await emscriptenModule;
+     const view = module.decompress(data);
+-    const result = new Uint8Array(view);
+-    module.free_result();
+     if (out !== void 0) {
+-      out.set(result);
++      // orkestrator patch: copy straight out of the wasm heap into `out`
++      // (upstream copied the heap into a fresh array first, then that into
++      // `out`), and refuse a size mismatch instead of filling `out` partly.
++      const produced = view.length;
++      if (produced !== out.length) {
++        module.free_result();
++        throw new RangeError(`decoded ${produced} bytes into a buffer of ${out.length}`);
++      }
++      out.set(view);
++      module.free_result();
+       return out;
+     }
++    const result = new Uint8Array(view);
++    module.free_result();
+     return result;
+   }
+ };
+diff --git a/dist/zstd.js b/dist/zstd.js
+index 774fb3d2dda4508006cb72a34469ac4ca92a0fa1..1cd4a537c8bfa07eccddde301ab652711dcf7791 100644
+--- a/dist/zstd.js
++++ b/dist/zstd.js
+@@ -759,14 +759,25 @@ var Zstd = class Zstd2 {
+     const module = await emscriptenModule;
+     try {
+       const view = module.decompress(data);
+-      const result = new Uint8Array(view);
+-      module.free_result();
+       if (out !== void 0) {
+-        out.set(result);
++        // orkestrator patch: copy straight out of the wasm heap into `out`
++        // (upstream copied the heap into a fresh array first, then that into
++        // `out`), and refuse a size mismatch instead of filling `out` partly.
++        const produced = view.length;
++        if (produced !== out.length) {
++          module.free_result();
++          throw new RangeError(`decoded ${produced} bytes into a buffer of ${out.length}`);
++        }
++        out.set(view);
++        module.free_result();
+         return out;
+       }
++      const result = new Uint8Array(view);
++      module.free_result();
+       return result;
+     } catch (err) {
++      // orkestrator patch: the size refusal above is ours, not a C++ exception.
++      if (err instanceof RangeError) throw err;
+       throw new Error(module.getExceptionMessage(err).toString());
+     }
+   }

@@ -45,7 +45,14 @@ interface ArrayToBytesCodec<D extends DataType> {
 
 interface BytesToBytesCodec {
   encode: (data: Uint8Array) => Promise<Uint8Array>
-  decode: (data: Uint8Array) => Promise<Uint8Array>
+  /**
+   * `out`, when given, is where the decoded bytes should land. The numcodecs
+   * wasm codecs (blosc, zstd, lz4 — see `patches/numcodecs@0.3.2.patch`) copy
+   * straight from their heap into it and return it; they throw a `RangeError`
+   * when the decoded size is not exactly `out.length`. Codecs that know
+   * nothing of `out` ignore it and return an array of their own.
+   */
+  decode: (data: Uint8Array, out?: Uint8Array) => Promise<Uint8Array>
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +159,12 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
   const array_to_array: ArrayToArrayCodec<D>[] = []
   let array_to_bytes: ArrayToBytesCodec<D> | undefined
   const bytes_to_bytes: BytesToBytesCodec[] = []
+  // The bytes that come out of the LAST decoded bytes→bytes stage are the
+  // array's own bytes — one fixed-size element after another — exactly when
+  // the array→bytes codec is the plain `bytes` codec (or its default).
+  // Sharding, vlen-utf8 and the like give those bytes a structure of their
+  // own, and their size cannot be told from the chunk shape.
+  let plainBytes = true
 
   for await (const { CodecClass, meta } of promises) {
     const codec = CodecClass.fromConfig(meta.configuration, chunk_meta)
@@ -161,6 +174,7 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
         break
       case 'array_to_bytes':
         array_to_bytes = codec as unknown as ArrayToBytesCodec<D>
+        if (meta.name !== 'bytes') plainBytes = false
         break
       default:
         bytes_to_bytes.push(codec as unknown as BytesToBytesCodec)
@@ -172,7 +186,20 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
     array_to_bytes = createBytesCodec('little', chunk_meta)
   }
 
-  return { array_to_array, array_to_bytes, bytes_to_bytes }
+  return { array_to_array, array_to_bytes, bytes_to_bytes, plainBytes }
+}
+
+/**
+ * Bytes one decoded chunk of this shape and dtype holds, or `null` for a
+ * dtype without a fixed-size typed array (strings, objects).
+ */
+export function decodedChunkByteLength(data_type: DataType, shape: readonly number[]): number | null {
+  try {
+    const Ctr = get_ctr(data_type) as unknown as { BYTES_PER_ELEMENT: number }
+    return shape.reduce((count, extent) => count * extent, 1) * Ctr.BYTES_PER_ELEMENT
+  } catch {
+    return null
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -192,7 +219,16 @@ export function create_codec_pipeline<D extends DataType>(
   chunk_metadata: ChunkMetadata<D>,
 ): {
   encode(chunk: Chunk<D>): Promise<Uint8Array>
-  decode(bytes: Uint8Array): Promise<Chunk<D>>
+  /**
+   * `out` — a buffer of exactly the chunk's decoded byte length
+   * (`decodedChunkByteLength`) for the decompressed bytes to land in, so the
+   * chunk's typed array is a view of it. The caller passes a
+   * SharedArrayBuffer-backed one and saves the copy that used to move the
+   * result there afterwards. Used only where it is safe (a compressor as the
+   * last stage in front of the plain `bytes` codec); the returned chunk says
+   * whether it was: compare `chunk.data.buffer` with `out.buffer`.
+   */
+  decode(bytes: Uint8Array, out?: Uint8Array): Promise<Chunk<D>>
 } {
   let codecs: Awaited<ReturnType<typeof load_codecs<D>>>
 
@@ -208,9 +244,20 @@ export function create_codec_pipeline<D extends DataType>(
       }
       return bytes
     },
-    async decode(bytes: Uint8Array): Promise<Chunk<D>> {
+    async decode(bytes: Uint8Array, out?: Uint8Array): Promise<Chunk<D>> {
       if (!codecs) codecs = await load_codecs(chunk_metadata)
       for (let i = codecs.bytes_to_bytes.length - 1; i >= 0; i--) {
+        if (i === 0 && out && codecs.plainBytes) {
+          try {
+            bytes = await codecs.bytes_to_bytes[0].decode(bytes, out)
+            continue
+          } catch (error) {
+            // Not the size the shape promised (a writer that stores short
+            // chunks): decode it the ordinary way and let the caller's shape
+            // handling deal with what comes out. Any other failure is real.
+            if (!(error instanceof RangeError)) throw error
+          }
+        }
         bytes = await codecs.bytes_to_bytes[i].decode(bytes)
       }
       let chunk = await codecs.array_to_bytes.decode(bytes)
