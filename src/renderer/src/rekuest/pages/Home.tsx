@@ -70,11 +70,9 @@ const Page = () => {
       ordering: [{ lastSeen: Ordering.Desc }],
       pagination: { limit: HOME_AGENTS, offset: 0 },
     },
-    skip: filters.pending,
   });
   const { data: counts } = useAgentCountsQuery({
     variables: { filters: base, online: { ...base, connected: true } },
-    skip: filters.pending,
   });
 
   // The server answers every filter. Only what changed since is checked here:
@@ -123,7 +121,7 @@ const Page = () => {
         lead={
           <section>
             <HomeSectionHeading className="justify-between">
-              <span>Your apps</span>
+              <span>Apps</span>
               <span className="flex items-center gap-2 font-normal normal-case tracking-normal">
                 {counts && (
                   <span>
@@ -149,7 +147,7 @@ const Page = () => {
                     {hasFilter
                       ? "No apps match your filters"
                       : totalCount > 0
-                        ? "None of your apps is online"
+                        ? "No app is online"
                         : "No apps connected yet"}
                   </EmptyTitle>
                   <EmptyDescription>
@@ -157,7 +155,7 @@ const Page = () => {
                       ? "Try a different search or clear the active filters."
                       : totalCount > 0
                         ? "Only online apps are listed. Turn Online off to see the ones that are not reachable right now."
-                        : "Start an Arkitekt app and log it into this instance. It will show up here as soon as it connects. Apps of other users and webhooks are in the filter row."}
+                        : "Start an Arkitekt app and log it into this instance. It will show up here as soon as it connects. Webhooks are in the filter row."}
                   </EmptyDescription>
                 </EmptyHeader>
                 {hasFilter ? (

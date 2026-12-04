@@ -7,7 +7,7 @@ import { AgentKind } from "@/rekuest/api/graphql";
 import { useDebounce } from "@uidotdev/usehooks";
 import { AppWindow, Eye, MonitorSmartphone, Shapes, Users, Wifi } from "lucide-react";
 
-/** URL value that lifts a filter whose default is NOT "everything" (`user`, `kind`). */
+/** URL value that lifts a filter whose default is NOT "everything" (`kind`; an old `user=` link still reads as everyone). */
 export const ALL = "__all__";
 
 const DEFAULT_KIND = AgentKind.Websocket;
@@ -18,10 +18,10 @@ const KIND_LABELS: Record<AgentKind, string> = {
 
 /**
  * The home page's app filters, kept in the URL so a filtered home is a link.
- * Only what departs from the defaults is written. `user`, `kind` and `online`
- * have a default that is not "everything": absent means the signed-in user's
- * agents / the non-hook ones / the connected ones; `ALL` and `online=false`
- * lift them.
+ * Only what departs from the defaults is written. No `user` means every
+ * agent of the organization, whoever started it: there is no implicit "mine".
+ * `kind` and `online` have a default that is not "everything": absent means
+ * the non-hook ones / the connected ones; `ALL` and `online=false` lift them.
  */
 export const useAgentFilters = () => {
   const [search, setSearch] = useQueryState("search", parseAsString.withDefault(""));
@@ -35,26 +35,21 @@ export const useAgentFilters = () => {
   // Online only unless the URL says `online=false`: what can run comes first.
   const [onlineOnly, setOnlineOnly] = useQueryState("online", parseAsBoolean.withDefault(true));
 
-  // No `user` in the URL means the signed-in user's own agents.
-  const { userId } = useSelf();
-
   return {
-    state: { search, user, app, device, kind, supervisor, onlineOnly },
+    state: { search, user: user === ALL ? null : user, app, device, kind, supervisor, onlineOnly },
     /** What the list is narrowed to, defaults resolved. */
     resolved: {
       search: debouncedSearch,
-      user: user === ALL ? null : (user ?? userId ?? null),
+      user: user === ALL ? null : user,
       kind: kind === ALL ? null : ((kind as AgentKind | null) ?? DEFAULT_KIND),
       app,
       device,
       supervisor,
       onlineOnly,
     },
-    /** "Mine" before the identity is known would list everyone's agents. */
-    pending: user === null && !userId,
     // The typed text counts at once, so Clear shows while the search is still settling.
     // Showing offline apps too departs from the default, so it counts.
-    active: Boolean(search.trim() || user || app || device || kind || supervisor || !onlineOnly),
+    active: Boolean(search.trim() || (user && user !== ALL) || app || device || kind || supervisor || !onlineOnly),
     setSearch: (next: string) => setSearch(next || null),
     setUser,
     setApp,
@@ -97,8 +92,8 @@ export const AgentFilterBar = ({ filters, onlineCount }: { filters: AgentFilters
         label="People"
         value={state.user}
         onChange={setUser}
-        defaultLabel="Mine"
-        pinned={[{ value: ALL, label: "Everyone" }]}
+        defaultLabel="Everyone"
+        pinned={userId ? [{ value: userId, label: "Mine" }] : []}
         options={users.filter((option) => option.value !== userId)}
         heading="Members"
         searchable

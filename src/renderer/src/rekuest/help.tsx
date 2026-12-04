@@ -10,7 +10,7 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="The starting point for running things. It shows the apps you connected to this server (your “agents”) first, then the tasks that are running and the last few that finished. Every Rekuest page is listed in the sidebar, under Overview."
       steps={[
-        <>Look at <b>Your apps</b> to see which apps are connected. Only online apps are listed at first: press <b>Online</b> in the filter row above the grid to also see the ones that are not reachable right now.</>,
+        <>Look at <b>Apps</b> to see which apps of the organization are connected, whoever started them. Only online apps are listed at first: press <b>Online</b> in the filter row above the grid to also see the ones that are not reachable right now.</>,
         <>Type into <b>Search apps…</b>, or open <b>Any app</b>, <b>Any device</b> or <b>Any supervisor</b> and pick one, to narrow the grid. A filter that narrows is tinted.</>,
         <>The grid starts with your own apps only. Open <b>Mine</b> and pick <b>Everyone</b> or one person to see theirs. Open <b>Apps</b> and pick <b>Webhooks</b> or <b>All types</b> to include webhook agents. <b>Clear filters</b> goes back to your own online apps. The filters are part of the page address, so a filtered home can be copied as a link.</>,
         <>Click an app card to open the agent and see the actions it can run.</>,
