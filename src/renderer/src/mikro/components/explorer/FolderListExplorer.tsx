@@ -352,10 +352,11 @@ const ExplorerItemIcon = (props: { kind: ExplorerKind; className?: string }) => 
 
 /**
  * The explorer draws its own selection (a tinted row), so the smart card's
- * numbered corner badge and ring are switched off on its rows. The card keeps
+ * numbered corner badge and ring (a frame around the whole line) are switched
+ * off on its rows. The card keeps
  * everything else: drag source, drop target, right-click menu.
  */
-const QUIET_SELECTION = "selected:ring-0! selected:after:hidden!";
+const QUIET_SELECTION = "selected:ring-0! selected:ring-offset-0! selected:shadow-none! selected:after:hidden!";
 
 const ExplorerItemSmart = (props: {
   item: ExplorerItem;
@@ -389,14 +390,19 @@ type RowState = {
   onDoubleClick: () => void;
 };
 
-/** The row as a file manager draws it: tinted when selected, outlined when focused. */
+/**
+ * The row as a file manager draws it: a tint, never a frame around the line.
+ * Selected rows are tinted; a focused row that is not selected (Ctrl+arrows
+ * walk without selecting) gets the hover tint, so the keys stay visible.
+ */
 const rowStateClasses = (row: Pick<RowState, "selected" | "focused">) =>
   cn(
     "select-none",
-    row.selected ? "bg-primary/10 hover:bg-primary/15" : "hover:bg-muted/30",
-    // Only while the explorer itself has the keyboard: a focus mark on a list
-    // you are not typing into is noise.
-    row.focused && "group-focus/explorer:outline group-focus/explorer:outline-1 group-focus/explorer:-outline-offset-1 group-focus/explorer:outline-ring/70",
+    row.selected
+      ? "bg-primary/10 hover:bg-primary/15"
+      : row.focused
+        ? "group-focus/explorer:bg-muted/40 hover:bg-muted/30"
+        : "hover:bg-muted/30",
   );
 
 const ExplorerGridItem = (props: RowState) => {
