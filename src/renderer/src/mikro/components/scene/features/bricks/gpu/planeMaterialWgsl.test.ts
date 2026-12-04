@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Blending, ColorMap, ProjectionMode } from "@/mikro/api/graphql";
 import type { LayerState } from "../../../platform/model/layerModel";
@@ -81,5 +82,17 @@ describe("plane compositor WGSL", () => {
       buildRgbUniformData(layer(3), 2, 0, 255),
     );
     expect(fragmentWgsl(material)).toContain("pxBaseVoxel");
+  });
+
+  // A placement that mirrors the view's DEPTH axis (a NIfTI scan, x mirrored,
+  // in the YZ view) turns the quad away from the camera: a one-sided plane is
+  // culled and the panel draws nothing.
+  it("draws every plane from both sides", () => {
+    const sides = [
+      createPlaneNodeMaterial(makeTestPool(2), RANGE, buildChannelUniformData(layer(2), 1, 0, 255)),
+      createIntensityPlaneMaterial(makeTestPool(1), RANGE, buildIntensityUniformData(layer(1), 0, 0, 255)),
+      createRgbPlaneMaterial(makeTestPool(3), RANGE, buildRgbUniformData(layer(3), 2, 0, 255)),
+    ].map(({ material }) => material.side);
+    expect(sides).toEqual([THREE.DoubleSide, THREE.DoubleSide, THREE.DoubleSide]);
   });
 });

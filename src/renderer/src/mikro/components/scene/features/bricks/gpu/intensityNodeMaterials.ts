@@ -164,6 +164,11 @@ export function createIntensityPlaneMaterial(
   const material = new NodeMaterial();
   commonMaterialSettings(material);
   material.depthTest = false;
+  // Both sides, as the general plane (`createPlaneNodeMaterial`): a placement
+  // that mirrors the screen's DEPTH axis turns the quad away from the camera,
+  // and FrontSide culls the whole layer — a NIfTI scan (x mirrored) in the YZ
+  // view drew nothing.
+  material.side = THREE.DoubleSide;
 
   material.fragmentNode = Fn(() => {
     const baseVoxel = vec3(
@@ -302,6 +307,11 @@ export function createRgbPlaneMaterial(
   const material = new NodeMaterial();
   commonMaterialSettings(material);
   material.depthTest = false;
+  // Both sides, as the general plane (`createPlaneNodeMaterial`): a placement
+  // that mirrors the screen's DEPTH axis turns the quad away from the camera,
+  // and FrontSide culls the whole layer — a NIfTI scan (x mirrored) in the YZ
+  // view drew nothing.
+  material.side = THREE.DoubleSide;
 
   material.fragmentNode = Fn(() => {
     const baseVoxel = vec3(
