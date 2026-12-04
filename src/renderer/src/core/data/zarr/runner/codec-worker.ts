@@ -4,8 +4,9 @@
 
 import type { Chunk, DataType } from 'zarrita'
 
+import { adoptNativeCodecModule } from '../codecs/wasmCodecs.js'
 import { create_codec_pipeline, warmCommonCodecs } from './internals/codec-pipeline.js'
-import { decodeTargetFor, edgeChunkOf, keepsOwnDtype } from './internals/decodeTarget.js'
+import { decodeTargetFor, edgeChunkOf, keepsOwnDtype, widenTargetFor } from './internals/decodeTarget.js'
 import { createBuffer, get_ctr } from './internals/util.js'
 import {
   deserializeRequestInit,
@@ -391,6 +392,11 @@ type WorkerMessage =
   | {
       /** Coalesced read, decode half: one part's compressed bytes in, one
        * decoded and promoted chunk out. */
+      /** The compiled decompressors, from the window (`createDefaultWorker`). */
+      type: 'codec_module'
+      module: WebAssembly.Module
+    }
+  | {
       type: 'decode'
       id: number
       bytes: ArrayBuffer
@@ -450,7 +456,20 @@ async function decodeOne(
     useSharedArrayBuffer,
     isEdgeChunk: actualChunkShape !== undefined,
   })
-  let chunk = (await pipeline.decode(rawBytes, target)) as Chunk<DataType>
+  // Or, for a dtype that leaves here as float32 anyway, decode and widen in
+  // one go (`widenTargetFor`); `null` back means "not this chunk", and the
+  // ordinary decode below runs with nothing lost but the allocation.
+  const widenTarget = target
+    ? undefined
+    : widenTargetFor({
+        dataType: meta.data_type,
+        chunkShape: meta.chunk_shape,
+        textureFidelity,
+        useSharedArrayBuffer,
+        isEdgeChunk: actualChunkShape !== undefined,
+      })
+  const widened = widenTarget ? await pipeline.decodeWidened(rawBytes, widenTarget) : null
+  let chunk = (widened ?? (await pipeline.decode(rawBytes, target))) as Chunk<DataType>
   const decodeMs = now() - decodeStartedAt
 
   const reshapeStartedAt = now()
@@ -503,11 +522,20 @@ function beginRequest(id: number): AbortSignal {
   return controller.signal
 }
 
-// Spend the idle time between spawn and first task on the codec imports.
-warmCommonCodecs()
+// The decompressors are NOT loaded at spawn any more: the window compiles the
+// wasm module once and posts it (`codec_module`, right behind the spawn), and
+// this worker instantiates that. A chunk that arrives first makes the worker
+// compile its own, as it always did.
 
 ctx.onmessage = async (event: MessageEvent<WorkerMessage>) => {
   const msg = event.data
+
+  if (msg.type === 'codec_module') {
+    adoptNativeCodecModule(msg.module)
+    // Instantiate now, in the idle time before the first task.
+    warmCommonCodecs()
+    return
+  }
 
   if (msg.type === 'cancel') {
     // The request's own `finally` removes the entry; keeping it until then

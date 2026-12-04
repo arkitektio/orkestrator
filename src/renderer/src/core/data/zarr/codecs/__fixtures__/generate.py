@@ -22,7 +22,17 @@ u16 = (400 + ramp + rng.integers(0, 128, N)).astype("<u2")
 u32 = (70000 + ramp * 3 + rng.integers(0, 4096, N)).astype("<u4")
 f32 = (ramp / 9.0 + rng.normal(0, 0.5, N)).astype("<f4")
 u8 = (ramp % 251).astype("u1")
-RAW = {"uint16": u16, "uint32": u32, "float32": f32, "uint8": u8}
+# Signed and wide dtypes: what the scene widens to float32 (`decodeWidened`).
+# Values past 2^24 and of both signs, so the rounding to float32 is exercised.
+i8 = (ramp % 251 - 125).astype("i1")
+i16 = (ramp * 60 - 27000 + rng.integers(0, 128, N)).astype("<i2")
+i32 = (rng.integers(-(2**31), 2**31 - 1, N)).astype("<i4")
+u32big = rng.integers(0, 2**32 - 1, N, dtype=np.uint64).astype("<u4")
+f64 = (ramp / 7.0 + rng.normal(0, 1e-3, N)).astype("<f8")
+RAW = {
+    "uint16": u16, "uint32": u32, "float32": f32, "uint8": u8,
+    "int8": i8, "int16": i16, "int32": i32, "uint32big": u32big, "float64": f64,
+}
 
 
 def b64(data) -> str:
@@ -50,6 +60,11 @@ CASES = [
     ("zstd u16", "zstd", "uint16", Zstd(level=3), True),
     ("zstd f32", "zstd", "float32", Zstd(level=9), True),
     ("lz4 u16", "lz4", "uint16", LZ4(), True),
+    ("blosc lz4 shuffle i16", "blosc", "int16", blosc("lz4", Blosc.SHUFFLE), True),
+    ("blosc zstd bitshuffle i32", "blosc", "int32", blosc("zstd", Blosc.BITSHUFFLE), True),
+    ("blosc lz4 shuffle u32 wide", "blosc", "uint32big", blosc("lz4", Blosc.SHUFFLE), True),
+    ("zstd f64", "zstd", "float64", Zstd(level=3), True),
+    ("lz4 i8", "lz4", "int8", LZ4(), True),
 ]
 
 out = {

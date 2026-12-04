@@ -68,6 +68,7 @@ import {
   shardCoordOf,
   type ShardingLayout,
 } from "./sharding"
+import { nativeCodecModule } from "../codecs/wasmCodecs"
 import { DEFAULT_SHARD_INDEX_CACHE } from "./shardIndexCache"
 
 /**
@@ -82,9 +83,21 @@ import { DEFAULT_SHARD_INDEX_CACHE } from "./shardIndexCache"
  * asset, leaving its relative `./internals/*` imports unresolved.
  */
 export function createDefaultWorker(): Worker {
-  return new Worker(new URL("./codec-worker.js", import.meta.url), {
+  const worker = new Worker(new URL("./codec-worker.js", import.meta.url), {
     type: "module",
   })
+  // The decompressors, compiled ONCE in this window and handed to every
+  // worker (a `WebAssembly.Module` is posted, not recompiled). Best effort:
+  // a worker that never gets it compiles its own on its first chunk.
+  void nativeCodecModule().then((module) => {
+    if (!module) return
+    try {
+      worker.postMessage({ type: "codec_module", module })
+    } catch {
+      // Terminated meanwhile, or a module this worker cannot receive.
+    }
+  })
+  return worker
 }
 
 /** Shared TextDecoder instance. */

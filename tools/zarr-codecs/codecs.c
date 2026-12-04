@@ -57,3 +57,32 @@ int ork_lz4_decode(const void *src, size_t src_len, void *dst, size_t dst_len) {
   if (src_len > (size_t)INT32_MAX || dst_len > (size_t)INT32_MAX) return -1;
   return LZ4_decompress_safe((const char *)src, (char *)dst, (int)src_len, (int)dst_len);
 }
+
+/*
+ * Widen `count` little-endian elements at `src` to float32 at `dst` — what the
+ * scene's chunk cache holds for every dtype it does not keep as it is. The
+ * values are exactly those of JS `Float32Array.set(typedArray)` (round to
+ * nearest, ties to even). Here because V8 widens into a SharedArrayBuffer one
+ * element at a time, and these loops vectorize.
+ *
+ * kind: 1 int8, 2 int16, 3 uint16, 4 int32, 5 uint32, 6 float64.
+ * Returns 0, or -1 for an unknown kind. `src` and `dst` must not overlap.
+ */
+#define ORK_WIDEN(T)                                         \
+  {                                                          \
+    const T *restrict in = (const T *)src;                   \
+    for (size_t i = 0; i < count; i++) dst[i] = (float)in[i]; \
+    return 0;                                                \
+  }
+
+int ork_widen_f32(int kind, const void *restrict src, size_t count, float *restrict dst) {
+  switch (kind) {
+    case 1: ORK_WIDEN(int8_t)
+    case 2: ORK_WIDEN(int16_t)
+    case 3: ORK_WIDEN(uint16_t)
+    case 4: ORK_WIDEN(int32_t)
+    case 5: ORK_WIDEN(uint32_t)
+    case 6: ORK_WIDEN(double)
+    default: return -1;
+  }
+}

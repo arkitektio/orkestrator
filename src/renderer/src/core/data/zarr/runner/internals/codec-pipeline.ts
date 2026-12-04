@@ -10,6 +10,7 @@
 import { registry } from 'zarrita'
 import type { Chunk, CodecMetadata, DataType } from 'zarrita'
 import {
+  canWidenNatively,
   isNativeCodecName,
   nativeCodecs,
   recycleNativeCodecsIfLarge,
@@ -60,6 +61,11 @@ interface BytesToBytesCodec {
    * nothing of `out` ignore it and return an array of their own.
    */
   decode: (data: Uint8Array, out?: Uint8Array) => Promise<Uint8Array>
+  /**
+   * Decode and widen to float32 in one go (`NativeCodecs.decodeWidened`):
+   * `true` when `out` holds the chunk. Only the native-first codecs have it.
+   */
+  decodeWidened?: (data: Uint8Array, dataType: string, out: Float32Array) => Promise<boolean>
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +188,13 @@ function nativeFirstCodec<D extends DataType>(
       }
       return (await fallback()).decode(data, out)
     },
+    async decodeWidened(data, dataType, out) {
+      const native = await nativeCodecs()
+      if (!native) return false
+      const done = native.decodeWidened(name, data, dataType, out)
+      recycleNativeCodecsIfLarge()
+      return done
+    },
   }
 }
 
@@ -206,6 +219,8 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
   // Sharding, vlen-utf8 and the like give those bytes a structure of their
   // own, and their size cannot be told from the chunk shape.
   let plainBytes = true
+  // Whether those bytes are little-endian elements (what `decodeWidened` reads).
+  let littleEndian = true
 
   for await (const { CodecClass, meta } of promises) {
     const codec = CodecClass.fromConfig(meta.configuration, chunk_meta)
@@ -216,6 +231,7 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
       case 'array_to_bytes':
         array_to_bytes = codec as unknown as ArrayToBytesCodec<D>
         if (meta.name !== 'bytes') plainBytes = false
+        else if ((meta.configuration as { endian?: string } | undefined)?.endian === 'big') littleEndian = false
         break
       default:
         bytes_to_bytes.push(codec as unknown as BytesToBytesCodec)
@@ -227,7 +243,7 @@ async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
     array_to_bytes = createBytesCodec('little', chunk_meta)
   }
 
-  return { array_to_array, array_to_bytes, bytes_to_bytes, plainBytes }
+  return { array_to_array, array_to_bytes, bytes_to_bytes, plainBytes, littleEndian }
 }
 
 /**
@@ -270,6 +286,15 @@ export function create_codec_pipeline<D extends DataType>(
    * whether it was: compare `chunk.data.buffer` with `out.buffer`.
    */
   decode(bytes: Uint8Array, out?: Uint8Array): Promise<Chunk<D>>
+  /**
+   * Decode straight to float32: the chunk's values widened as
+   * `Float32Array.set` would, written into `out` (one element per voxel of
+   * the chunk shape). `null` when this pipeline cannot — anything but one of
+   * the native compressors in front of little-endian plain bytes, a dtype the
+   * build does not widen, a chunk of another size — and the caller decodes
+   * and widens the ordinary way; `out` is untouched then.
+   */
+  decodeWidened(bytes: Uint8Array, out: Float32Array): Promise<Chunk<'float32'> | null>
 } {
   let codecs: Awaited<ReturnType<typeof load_codecs<D>>>
 
@@ -306,6 +331,28 @@ export function create_codec_pipeline<D extends DataType>(
         chunk = await codecs.array_to_array[i].decode(chunk)
       }
       return chunk
+    },
+    async decodeWidened(bytes: Uint8Array, out: Float32Array): Promise<Chunk<'float32'> | null> {
+      if (!codecs) codecs = await load_codecs(chunk_metadata)
+      const stage = codecs.bytes_to_bytes.length === 1 ? codecs.bytes_to_bytes[0] : undefined
+      if (
+        !stage?.decodeWidened ||
+        !codecs.plainBytes ||
+        !codecs.littleEndian ||
+        codecs.array_to_array.length > 0 ||
+        !canWidenNatively(chunk_metadata.data_type)
+      ) {
+        return null
+      }
+      try {
+        if (!(await stage.decodeWidened(bytes, chunk_metadata.data_type, out))) return null
+      } catch (error) {
+        // A chunk stored short: the ordinary path knows what to do with it.
+        if (error instanceof RangeError) return null
+        throw error
+      }
+      const shape = chunk_metadata.shape
+      return { data: out, shape, stride: get_strides(shape, 'C') } as Chunk<'float32'>
     },
   }
 }

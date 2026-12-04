@@ -39,6 +39,7 @@ const EXPORTS = [
   "ork_zstd_size",
   "ork_zstd_decode",
   "ork_lz4_decode",
+  "ork_widen_f32",
 ];
 
 const run = (cmd, args, options = {}) =>

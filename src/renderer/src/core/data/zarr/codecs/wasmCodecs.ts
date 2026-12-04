@@ -31,6 +31,16 @@ export interface NativeCodecs {
    * `null`: not decoded here — use the fallback.
    */
   decode(codec: NativeCodecName, source: Uint8Array, out?: Uint8Array): Uint8Array | null;
+  /**
+   * Decode `source`, whose bytes are little-endian elements of `dataType`,
+   * and write them WIDENED to float32 into `out` (one element each): the
+   * conversion runs vectorized on the wasm heap and `out` receives a plain
+   * copy. The values are those of `Float32Array.set(typedArray)`. `true` when
+   * `out` was filled; `false` when this build does not do it (the dtype, or
+   * anything `decode` answers `null` for) — `out` is then untouched. Throws a
+   * `RangeError` when the decoded size is not `out.length` elements.
+   */
+  decodeWidened(codec: NativeCodecName, source: Uint8Array, dataType: string, out: Float32Array): boolean;
   /** Bytes of wasm memory this instance holds (it only ever grows). */
   readonly memoryBytes: number;
 }
@@ -45,7 +55,21 @@ type Exports = {
   ork_zstd_size(source: number, length: number): number;
   ork_zstd_decode(source: number, length: number, destination: number, capacity: number): number;
   ork_lz4_decode(source: number, length: number, destination: number, capacity: number): number;
+  ork_widen_f32(kind: number, source: number, count: number, destination: number): number;
 };
+
+/** `ork_widen_f32`'s element kinds (tools/zarr-codecs/codecs.c), by zarr dtype. */
+const WIDEN_KINDS: Record<string, { kind: number; bytes: number } | undefined> = {
+  int8: { kind: 1, bytes: 1 },
+  int16: { kind: 2, bytes: 2 },
+  uint16: { kind: 3, bytes: 2 },
+  int32: { kind: 4, bytes: 4 },
+  uint32: { kind: 5, bytes: 4 },
+  float64: { kind: 6, bytes: 8 },
+};
+
+/** Whether `decodeWidened` handles this dtype. */
+export const canWidenNatively = (dataType: string): boolean => WIDEN_KINDS[dataType] !== undefined;
 
 /** A decoded chunk larger than this is not ours to attempt (malloc is 32-bit). */
 const MAX_DECODED_BYTES = 0x7fff_ffff;
@@ -96,7 +120,18 @@ function instantiate(module: WebAssembly.Module): NativeCodecs {
 
   const heap = () => new Uint8Array(exports.memory.buffer);
 
-  const decode = (codec: NativeCodecName, source: Uint8Array, out?: Uint8Array): Uint8Array | null => {
+  /**
+   * Decode `source` on the wasm heap and hand the result to `use` while it is
+   * still there (pointer + byte size); both buffers are freed afterwards.
+   * `expectedBytes` is the size the caller's buffer promises: a decoded size
+   * that differs throws a `RangeError`. `null`: not decoded here.
+   */
+  const withDecoded = <T>(
+    codec: NativeCodecName,
+    source: Uint8Array,
+    expectedBytes: number | undefined,
+    use: (pointer: number, size: number) => T | null,
+  ): T | null => {
     let payload = source;
     let size: number;
     if (codec === "lz4") {
@@ -118,11 +153,11 @@ function instantiate(module: WebAssembly.Module): NativeCodecs {
         size = exports.ork_zstd_size(sourcePointer, payload.byteLength);
         // A streamed frame does not say how large it is. The caller's buffer
         // is the size the chunk shape promises: decode against that.
-        if (size === -1 && out) size = out.byteLength;
+        if (size === -1 && expectedBytes !== undefined) size = expectedBytes;
       }
       if (!(size >= 0) || size > MAX_DECODED_BYTES) return null;
-      if (out && size !== out.byteLength) {
-        throw new RangeError(`decoded ${size} bytes into a buffer of ${out.byteLength}`);
+      if (expectedBytes !== undefined && size !== expectedBytes) {
+        throw new RangeError(`decoded ${size} bytes into a buffer of ${expectedBytes}`);
       }
 
       // malloc(0) may answer 0; an empty chunk needs no destination at all.
@@ -137,23 +172,53 @@ function instantiate(module: WebAssembly.Module): NativeCodecs {
               ? exports.ork_zstd_decode(sourcePointer, payload.byteLength, destinationPointer, size)
               : exports.ork_lz4_decode(sourcePointer, payload.byteLength, destinationPointer, size);
       if (written !== size) return null;
-
-      // The one copy: wasm heap → where the chunk lives. (`heap()` again:
-      // the mallocs above may have grown, and so replaced, the buffer.)
-      const decoded = heap().subarray(destinationPointer, destinationPointer + size);
-      if (out) {
-        out.set(decoded);
-        return out;
-      }
-      return decoded.slice();
+      return use(destinationPointer, size);
     } finally {
       if (destinationPointer !== 0) exports.free(destinationPointer);
       exports.free(sourcePointer);
     }
   };
 
+  const decode = (codec: NativeCodecName, source: Uint8Array, out?: Uint8Array): Uint8Array | null =>
+    withDecoded(codec, source, out?.byteLength, (pointer, size) => {
+      // The one copy: wasm heap → where the chunk lives. (`heap()` afresh:
+      // the mallocs may have grown, and so replaced, the buffer.)
+      const decoded = heap().subarray(pointer, pointer + size);
+      if (out) {
+        out.set(decoded);
+        return out;
+      }
+      return decoded.slice();
+    });
+
+  const decodeWidened = (
+    codec: NativeCodecName,
+    source: Uint8Array,
+    dataType: string,
+    out: Float32Array,
+  ): boolean => {
+    const widen = WIDEN_KINDS[dataType];
+    if (!widen || out.length === 0) return false;
+    const done = withDecoded(codec, source, out.length * widen.bytes, (pointer, size) => {
+      const floatBytes = out.length * Float32Array.BYTES_PER_ELEMENT;
+      const floatPointer = exports.malloc(floatBytes);
+      if (floatPointer === 0) return null;
+      try {
+        if (exports.ork_widen_f32(widen.kind, pointer, size / widen.bytes, floatPointer) !== 0) return null;
+        // malloc aligns to 8, so the view is a legal Float32Array; a
+        // same-type `set` is a plain copy, into a shared buffer too.
+        out.set(new Float32Array(exports.memory.buffer, floatPointer, out.length));
+        return true;
+      } finally {
+        exports.free(floatPointer);
+      }
+    });
+    return done === true;
+  };
+
   return {
     decode,
+    decodeWidened,
     get memoryBytes() {
       return exports.memory.buffer.byteLength;
     },
@@ -199,6 +264,19 @@ let warned = false;
  */
 export async function nativeCodecs(): Promise<NativeCodecs | null> {
   if (instance) return instance;
+  const module = await nativeCodecModule();
+  if (!module) return null;
+  // Two awaiting decodes may both get here; the second reuses the first's.
+  instance ??= instantiate(module);
+  return instance;
+}
+
+/**
+ * The compiled module, for handing to other threads (`adoptNativeCodecModule`):
+ * a `WebAssembly.Module` crosses `postMessage` without being compiled again.
+ * `null` when it cannot be loaded here.
+ */
+export function nativeCodecModule(): Promise<WebAssembly.Module | null> {
   compiled ??= compileModule().catch((error) => {
     if (!warned) {
       warned = true;
@@ -206,16 +284,27 @@ export async function nativeCodecs(): Promise<NativeCodecs | null> {
     }
     return null;
   });
-  const module = await compiled;
-  if (!module) return null;
-  // Two awaiting decodes may both get here; the second reuses the first's.
-  instance ??= instantiate(module);
+  return compiled;
+}
+
+/**
+ * Use a module another thread compiled. Each codec worker used to fetch and
+ * compile the same few hundred kilobytes itself, up to twelve times over on a
+ * cold open; the window compiles once and posts it. Ignored when this thread
+ * already has one, or has started on its own (a chunk arrived first).
+ */
+export function adoptNativeCodecModule(module: WebAssembly.Module): void {
+  compiled ??= Promise.resolve(module);
+}
+
+/** This thread's decoders if they are loaded already — for synchronous callers. */
+export function nativeCodecsIfLoaded(): NativeCodecs | null {
   return instance;
 }
 
 /** Start loading the module without waiting for a chunk to ask. */
-export function warmNativeCodecs(): void {
-  void nativeCodecs();
+export function warmNativeCodecs(): Promise<void> {
+  return nativeCodecs().then(() => undefined);
 }
 
 /** Call after a decode: lets go of an instance whose memory grew past the cap. */

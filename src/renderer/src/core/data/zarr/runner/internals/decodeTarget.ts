@@ -14,6 +14,7 @@
 
 import type { Chunk, DataType } from 'zarrita'
 
+import { canWidenNatively } from '../../codecs/wasmCodecs.js'
 import { decodedChunkByteLength } from './codec-pipeline.js'
 import { createBuffer, get_strides } from './util.js'
 
@@ -57,6 +58,35 @@ export function decodeTargetFor(input: {
   const byteLength = decodedChunkByteLength(input.dataType, input.chunkShape)
   if (byteLength === null || byteLength === 0) return undefined
   return new Uint8Array(createBuffer(byteLength, true))
+}
+
+/**
+ * The float32 buffer to decode-and-widen into, or `undefined`.
+ *
+ * At the default fidelity every dtype but uint8 and float32 leaves the worker
+ * widened to float32 (`promoteChunkForTexture`). That was three passes over
+ * the chunk: decompress, copy out of the wasm heap, and widen into the
+ * shared buffer — the last one element at a time, which is how V8 writes a
+ * converting `set` into a SharedArrayBuffer (measured: 3.6 ms per 8 M int16
+ * against 0.7 ms into a plain buffer). The native build widens on its own
+ * heap, vectorized, and the shared buffer receives a plain copy
+ * (`codec-pipeline.ts` `decodeWidened`). Not for an edge chunk (cut down
+ * first, see `edgeChunkOf`) and not for dtypes the build does not widen
+ * (64-bit integers, bool): those take the old path.
+ */
+export function widenTargetFor(input: {
+  dataType: DataType
+  chunkShape: readonly number[]
+  textureFidelity: Fidelity
+  useSharedArrayBuffer: boolean
+  isEdgeChunk: boolean
+}): Float32Array | undefined {
+  if (input.textureFidelity !== 'default' || input.isEdgeChunk) return undefined
+  if (!canWidenNatively(input.dataType)) return undefined
+  const elements = input.chunkShape.reduce((count, extent) => count * extent, 1)
+  if (!(elements > 0)) return undefined
+  const shared = input.useSharedArrayBuffer && typeof SharedArrayBuffer !== 'undefined'
+  return new Float32Array(createBuffer(elements * Float32Array.BYTES_PER_ELEMENT, shared))
 }
 
 type NumericArray = {

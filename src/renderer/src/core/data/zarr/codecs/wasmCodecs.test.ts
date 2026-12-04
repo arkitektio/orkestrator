@@ -96,6 +96,109 @@ describe("native codecs (orkcodecs.wasm)", () => {
   });
 });
 
+/** The fixture's raw bytes as the typed array of its dtype ("uint32big" is uint32). */
+const typedRaw = (dtype: string) => {
+  const data = raw(dtype);
+  const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+  const name = dtype.replace("big", "");
+  const Ctr = {
+    int8: Int8Array,
+    uint8: Uint8Array,
+    int16: Int16Array,
+    uint16: Uint16Array,
+    int32: Int32Array,
+    uint32: Uint32Array,
+    float32: Float32Array,
+    float64: Float64Array,
+  }[name]!;
+  return { name, values: new Ctr(buffer) };
+};
+const WIDENED = new Set(["int8", "int16", "uint16", "int32", "uint32", "float64"]);
+
+describe("decode-and-widen (decodeWidened)", () => {
+  const widenable = cases.filter((entry) => entry.native && WIDENED.has(typedRaw(entry.dtype).name));
+
+  it("covers every dtype the build widens", () => {
+    expect(new Set(widenable.map((entry) => typedRaw(entry.dtype).name))).toEqual(WIDENED);
+  });
+
+  it.each(widenable)("widens $name exactly as Float32Array.set does", async ({ codec, dtype, encoded }) => {
+    const codecs = await load();
+    const { name, values } = typedRaw(dtype);
+    const expected = new Float32Array(values.length);
+    expected.set(values);
+    for (const out of [
+      new Float32Array(values.length),
+      new Float32Array(new SharedArrayBuffer(values.length * 4)),
+    ]) {
+      expect(codecs.decodeWidened(codec, bytes(encoded), name, out)).toBe(true);
+      expect(Buffer.compare(Buffer.from(out.buffer as ArrayBuffer), Buffer.from(expected.buffer))).toBe(0);
+    }
+  });
+
+  it("leaves the buffer alone for what it does not widen", async () => {
+    const codecs = await load();
+    const u16 = cases.find((entry) => entry.name === "blosc lz4 shuffle u16")!;
+    const out = new Float32Array(6000).fill(7);
+    // A dtype outside the table, and a compressor outside the build.
+    expect(codecs.decodeWidened("blosc", bytes(u16.encoded), "int64", out)).toBe(false);
+    const zlib = cases.find((entry) => !entry.native)!;
+    expect(codecs.decodeWidened("blosc", bytes(zlib.encoded), "uint16", out)).toBe(false);
+    expect(out.every((value) => value === 7)).toBe(true);
+    // The wrong element count is the caller's mistake, said loudly.
+    expect(() => codecs.decodeWidened("blosc", bytes(u16.encoded), "uint16", new Float32Array(5999))).toThrow(RangeError);
+  });
+
+  it("frees its buffers", async () => {
+    const codecs = await load();
+    const entry = widenable[0];
+    const out = new Float32Array(6000);
+    for (let i = 0; i < 20; i++) codecs.decodeWidened(entry.codec, bytes(entry.encoded), typedRaw(entry.dtype).name, out);
+    const settled = codecs.memoryBytes;
+    for (let i = 0; i < 300; i++) codecs.decodeWidened(entry.codec, bytes(entry.encoded), typedRaw(entry.dtype).name, out);
+    expect(codecs.memoryBytes).toBe(settled);
+  });
+});
+
+describe("the pipeline's decodeWidened", () => {
+  const BYTES_LE: CodecMetadata = { name: "bytes", configuration: { endian: "little" } };
+  const stage = (codec: string): CodecMetadata =>
+    codec === "blosc" ? { name: "blosc", configuration: {} } : { name: codec, configuration: {} };
+  const make = (dtype: string, codecs: CodecMetadata[]) =>
+    create_codec_pipeline({ data_type: dtype as DataType, shape: [6000], codecs });
+  const i16 = cases.find((entry) => entry.name === "blosc lz4 shuffle i16")!;
+
+  it("returns the widened chunk in the caller's buffer", async () => {
+    const out = new Float32Array(new SharedArrayBuffer(6000 * 4));
+    const chunk = await make("int16", [BYTES_LE, stage("blosc")]).decodeWidened(bytes(i16.encoded), out);
+    expect(chunk?.data).toBe(out);
+    expect(chunk?.shape).toEqual([6000]);
+    const expected = new Float32Array(6000);
+    expected.set(typedRaw("int16").values);
+    expect(Array.from(out)).toEqual(Array.from(expected));
+  });
+
+  it("declines whatever is not one native compressor over little-endian plain bytes", async () => {
+    const out = new Float32Array(6000).fill(7);
+    const input = () => bytes(i16.encoded);
+    // Big-endian elements, a dtype kept as it is, a transposed array, no compressor.
+    expect(await make("int16", [{ name: "bytes", configuration: { endian: "big" } }, stage("blosc")]).decodeWidened(input(), out)).toBeNull();
+    expect(await make("float32", [BYTES_LE, stage("blosc")]).decodeWidened(input(), out)).toBeNull();
+    expect(
+      await make("int16", [{ name: "transpose", configuration: { order: [0] } }, BYTES_LE, stage("blosc")]).decodeWidened(input(), out),
+    ).toBeNull();
+    expect(await make("int16", [BYTES_LE]).decodeWidened(input(), out)).toBeNull();
+    // A chunk of another size than the shape promises.
+    expect(
+      await create_codec_pipeline({ data_type: "int16", shape: [5000], codecs: [BYTES_LE, stage("blosc")] }).decodeWidened(
+        input(),
+        new Float32Array(5000),
+      ),
+    ).toBeNull();
+    expect(out.every((value) => value === 7)).toBe(true);
+  });
+});
+
 describe("the codec pipeline over the native build", () => {
   const SHAPE = [6000];
   const pipeline = (dtype: string, codecs: CodecMetadata[]) =>
@@ -113,7 +216,7 @@ describe("the codec pipeline over the native build", () => {
     );
 
   it.each(cases)("decodes $name (native or fallback) to the reference values", async ({ codec, dtype, encoded }) => {
-    const chunk = await pipeline(dtype, [BYTES, config(codec)]).decode(bytes(encoded));
+    const chunk = await pipeline(dtype.replace("big", ""), [BYTES, config(codec)]).decode(bytes(encoded));
     expect(Buffer.compare(valuesOf(chunk), Buffer.from(raw(dtype)))).toBe(0);
   });
 
@@ -121,7 +224,7 @@ describe("the codec pipeline over the native build", () => {
     for (const entry of cases) {
       const size = raw(entry.dtype).byteLength;
       const out = new Uint8Array(new SharedArrayBuffer(size));
-      const chunk = await pipeline(entry.dtype, [BYTES, config(entry.codec)]).decode(bytes(entry.encoded), out);
+      const chunk = await pipeline(entry.dtype.replace("big", ""), [BYTES, config(entry.codec)]).decode(bytes(entry.encoded), out);
       expect((chunk.data as Uint8Array).buffer).toBe(out.buffer);
       expect(Buffer.compare(Buffer.from(out), Buffer.from(raw(entry.dtype)))).toBe(0);
     }

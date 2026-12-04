@@ -2818,7 +2818,37 @@ design.
   *Check:* `workerDecodeMs` in the `__ZARR_TIMING__` log on a blosc pyramid,
   before and after; no "[zarr] native codecs unavailable" warning in a codec
   worker (that would mean the packaged app does not serve the `.wasm`).
-  Not done: the module is compiled once per worker, not once and shared.
+- **Widened dtypes are decoded and widened in one go**
+  (`decodeWidened`: `wasmCodecs.ts`, `codec-pipeline.ts`; `widenTargetFor` in
+  `decodeTarget.ts`). At the default fidelity int8/int16/int32/uint32/float64
+  (and uint16 where it is not kept raw) leave the worker as float32. That was
+  decompress, copy out of the heap, then a converting `set` into the shared
+  buffer — which V8 does one element at a time for a SharedArrayBuffer
+  (measured 3.6 ms per 8 M int16, 0.7 ms into a plain buffer). The module now
+  widens on its own heap (`ork_widen_f32`, vectorized) and the shared buffer
+  gets a plain copy: 2–7 ms less per 16 MB int16 chunk in node. Only for one
+  native compressor over little-endian plain bytes and a full chunk; anything
+  else takes the old path. Values are bit-identical to `Float32Array.set`
+  (tested per dtype). *Check:* `workerDecodeMs` + `promoteMs` on an int16
+  volume (promoteMs should read ~0).
+- **The module is compiled once per window** and posted to each codec worker
+  (`createDefaultWorker` → `codec_module` → `adoptNativeCodecModule`); a worker
+  whose first chunk beats the message compiles its own, as before. *Check:* one
+  request for `orkcodecs-*.wasm` in the network panel on a cold open, not one
+  per worker.
+- **`fzstd` is the fallback, not the decoder**, for fabriks blobs, konnektion
+  rows and Parquet pages (`core/data/zarr/codecs/zstd.ts`): the wasm zstd when
+  it is loaded on the thread (34 ms against 198 ms for a 16 MB frame, node),
+  `fzstd` until then and for what the build hands back.
+- **Requests carry a fetch priority** (`NetworkPriority` in `chunkService.ts`,
+  `SerializedRequestInit.priority`): `high` for the backdrop, on-screen bricks
+  and probes, `low` for the margin band, halo refines and the adjacent
+  prefetch. It orders what is already handed to the browser and is the stream
+  priority an HTTP/2 server is told; over HTTP/1.1 it only orders the queue
+  behind the six sockets. A chunk in flight keeps the hint it was sent with.
+  High and low requests never share a coalesced shard read (the batch key
+  carries the request options) — they are dispatched at different times
+  anyway. *Check:* the Priority column of the network panel during a 2D pan.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices
