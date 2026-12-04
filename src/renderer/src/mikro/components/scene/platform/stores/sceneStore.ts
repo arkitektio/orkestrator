@@ -401,7 +401,7 @@ export const createSceneStore = ({
       },
       sceneLayers,
       layers: brickLayers.map((layer) =>
-        normalizeBrickLayer(layer, defaultVolumeLods.get(layer.id) ?? null, scene, resolveLens),
+        normalizeBrickLayer(layer, defaultVolumeLods.get(layer.id) ?? null, transformContext, resolveLens),
       ),
       // The render graph is the single rendering truth: transfer edits flow
       // graph → store (RenderGraphSection derives the flat clim/colormap
