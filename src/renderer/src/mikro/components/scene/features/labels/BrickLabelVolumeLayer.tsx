@@ -9,7 +9,8 @@ import {
 import { buildLabelUniformData, labelDataSignature } from "./labelUniforms";
 import { useLabelColorLut } from "./useLabelColorLut";
 import { buildAffineMatrix } from "../../platform/coords/worldTransform";
-import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
+import { useViewerStoreApi } from "../../platform/stores/viewerStore";
+import { useLayerTrackable } from "../../platform/visibility/useLayerTrackable";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { useBrickLayer } from "../bricks/layers/useBrickPlaneProbe";
 import { intersectLocalVolumeBox, localCropClip } from "../bricks/probeMath";
@@ -64,8 +65,6 @@ import { useBrickStore, useBrickStoreApi } from "../bricks/store/brickSlice";
 export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
   perfMonitor.countRender("BrickLabelVolumeLayer"); // no-op unless a recording is armed
 
-  const register = useViewerStore((s) => s.register);
-  const unregister = useViewerStore((s) => s.unregister);
   // SCALAR plan subscriptions only (P9c/P17) — see BrickVolumeLayer.
   const planTargetLevel = useBrickStore((s) => s.nodePlans[layerId]?.targetLevel);
   const planMode = useBrickStore((s) => s.nodePlans[layerId]?.mode);
@@ -91,11 +90,8 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
    */
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
-  useEffect(() => {
-    const refProxy = { kind: "layer" as const, id: layerId, ref: groupRef };
-    register(refProxy);
-    return () => unregister(refProxy);
-  }, [layerId, register, unregister]);
+  // Again whenever the group mounts or unmounts, not once: see the hook.
+  useLayerTrackable(layerId, groupRef);
   const invalidate = useThree((state) => state.invalidate);
   const viewerStoreApi = useViewerStoreApi();
   const sceneStoreApi = useSceneStoreApi();

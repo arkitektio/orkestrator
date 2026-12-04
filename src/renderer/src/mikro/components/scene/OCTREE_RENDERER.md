@@ -1826,6 +1826,42 @@ mask everything downstream, so check touched files individually).
 
 ---
 
+**P36 — A layer's view range needs its object, and the object mounts late.**
+Reported as "2D and the quad often stay on the wrong pyramid level": a panel
+(any one of them, a different one each time) sat on the coarsest level with
+nothing in flight until the camera was touched. Not a budget and not a fetch
+stall — the PLAN held the root bricks only, because the layer had no
+`layerViewRanges` entry, and `planLayerNodes` without a view range plans
+exactly that. `computeSceneVisibility` gives a range only to a trackable whose
+`ref.current` exists, and a brick layer's group is not rendered until its plan
+has nodes, its pool exists and its material is compiled. The layers
+registered their trackable once, at mount, with the ref still empty; when the
+group appeared the trackable SET had not changed, and that set, the camera
+matrix and the layer list are all the visibility tracker listens to. So every
+open depended on a camera emission landing AFTER the shader compile (the
+fit, a resize), and a view whose camera was already at rest — a quad panel
+given its zoom by the link, a 2D view on a warm cache — never refined. The
+same hole on the way back: a pool rebuild (`rebuildPoolsForBudget`, a new
+device) unmounts the group, and a visibility pass in that window drops the
+range.
+Fix: `useLayerTrackable` (`platform/visibility/useLayerTrackable.ts`)
+registers again whenever the object behind the ref changes, which publishes
+a new set. Used by the plane, volume and label-volume layers; a new layer
+kind that tracks a late-mounting object must use it too. Symptom to
+recognise: the Center LOD badge at the coarsest level with the plan's target
+ALSO the coarsest at a zoom that wants finer, and the debug report's view
+range missing for the layer.
+Found beside it, narrower: an aborted brick fetch keeps its `inFlight` entry
+until it unwinds, and one aborted inside a POSTED repack unwinds only when
+the worker answers. A replan that took the brick back in that window skipped
+it as "being fetched" (reconcile, and `peekLiveFetch` dropped it from the
+queue), the fetch returned empty, and the brick stayed on its coarse parent
+until the plan next changed. `isFlying` no longer counts an aborted entry,
+and a fetch's `finally` removes only its own.
+*Check:* open a volume in the quad view several times, and a 2D view of one
+already cached: every panel reaches the level its zoom wants without being
+touched.
+
 ## 5. WebGPU backend (migration complete, 2026-07)
 
 The scene renders through three's **`WebGPURenderer`** on native WebGPU (macOS

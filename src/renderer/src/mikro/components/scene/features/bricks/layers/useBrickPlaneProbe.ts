@@ -29,6 +29,7 @@ import { DESIGN_TOOL_GESTURES, useModeStore } from "../../../platform/stores/mod
 import { usePressLedger } from "../../../platform/input/sceneInput";
 import { useSceneStore, useSceneStoreApi, type LayerState } from "../../../platform/stores/sceneStore";
 import { useViewerStore, useViewerStoreApi } from "../../../platform/stores/viewerStore";
+import { useLayerTrackable } from "../../../platform/visibility/useLayerTrackable";
 import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import type { LayerBrickPool } from "../residency/brickResidency";
 import { useBrickStore } from "../store/brickSlice";
@@ -91,8 +92,6 @@ export const useBrickPlaneProbe = ({
 }): { groupRef: React.MutableRefObject<THREE.Group>; handlers: BrickPlaneProbeHandlers } => {
   const groupRef = useRef<THREE.Group>(null!);
 
-  const register = useViewerStore((s) => s.register);
-  const unregister = useViewerStore((s) => s.unregister);
   const currentZ = useViewerStore((s) => s.currentZ);
   const planTargetLevel = useBrickStore((s) => s.nodePlans[layerId]?.targetLevel);
   const brickSystem = useBrickStore((s) => s.brickSystem);
@@ -141,11 +140,8 @@ export const useBrickPlaneProbe = ({
     [viewerStoreApi, sceneStoreApi, layerId],
   );
 
-  useEffect(() => {
-    const refProxy = { kind: "layer" as const, id: layerId, ref: groupRef };
-    register(refProxy);
-    return () => unregister(refProxy);
-  }, [layerId, register, unregister]);
+  // Again whenever the group mounts or unmounts, not once: see the hook.
+  useLayerTrackable(layerId, groupRef);
 
   // Reads shapes/scales from the pool's (deduplicated) level geometry — the
   // raw dataArrays list may contain duplicate resolutions, so its indices do

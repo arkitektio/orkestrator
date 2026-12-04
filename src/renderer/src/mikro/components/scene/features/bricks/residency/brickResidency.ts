@@ -170,6 +170,21 @@ type RendererBoundResource = { dispose(): void };
 const AUTO_RANGE_BUMP_MS = 150;
 
 /**
+ * Is a fetch of this brick under way that will still DELIVER it?
+ *
+ * An aborted fetch keeps its `inFlight` entry until it unwinds, and one caught
+ * inside a posted repack unwinds only when the worker answers. A replan that
+ * takes the brick back in that window used to read the dying entry as "being
+ * fetched" and skip it; the fetch then returned without a brick, and nothing
+ * asked again until the plan next changed — one brick left on its coarse
+ * parent. An aborted entry delivers nothing, so it does not count.
+ */
+export function isFlying(inFlight: ReadonlyMap<string, AbortController>, key: string): boolean {
+  const controller = inFlight.get(key);
+  return controller !== undefined && !controller.signal.aborted;
+}
+
+/**
  * What the governor's `streaming` flag should do this drain — hysteretic on
  * BOTH edges. Pure so the timing rules are stated once and testable, in the
  * idiom of `decideSettleRefine` / `occPromotionWorthwhile`.
@@ -1076,7 +1091,7 @@ export class BrickResidencyManager {
         if (
           pool.pool.has(node.key) ||
           pool.emptyValues.has(node.key) ||
-          pool.inFlight.has(node.key) ||
+          isFlying(pool.inFlight, node.key) ||
           pool.queuedKeys.has(node.key)
         ) {
           continue;
@@ -1216,7 +1231,7 @@ export class BrickResidencyManager {
         !pool.protectedKeys.has(node.key) ||
         pool.pool.has(node.key) ||
         pool.emptyValues.has(node.key) ||
-        pool.inFlight.has(node.key) ||
+        isFlying(pool.inFlight, node.key) ||
         pool.queuedKeys.has(node.key)
       ) {
         pool.pendingFetch.pop();
@@ -1753,7 +1768,9 @@ export class BrickResidencyManager {
       // Dead-queue cancellation: this brick no longer needs its chunks (see
       // ChunkService.releaseRef — never aborts a started shared decode).
       for (const chunkKey of acquiredChunkKeys) this.chunks.releaseRef(chunkKey, ownerToken);
-      pool.inFlight.delete(node.key);
+      // Only our own entry: a brick the plan took back while this (aborted)
+      // fetch was still in its repack has a newer fetch under the same key.
+      if (pool.inFlight.get(node.key) === controller) pool.inFlight.delete(node.key);
       if (
         retryNode &&
         !this.disposed &&
