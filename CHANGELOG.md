@@ -1,3 +1,10 @@
+## [8.42.1](https://github.com/arkitektio/orkestrator/compare/v8.42.0...v8.42.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** XZ and YZ views place layers under their own view ([d43da9f](https://github.com/arkitektio/orkestrator/commit/d43da9fa8ca9a55fde16cf3aba0d7938b536e434))
+
 # [8.42.0](https://github.com/arkitektio/orkestrator/compare/v8.41.0...v8.42.0) (2026-12-04)
 
 
