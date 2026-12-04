@@ -32,6 +32,8 @@ import { HubFacts } from "../components/HubFacts";
 import { HubHealthCard } from "../components/HubHealthCard";
 import { splitServices } from "../components/hubServices";
 import { ServiceRow } from "../components/ServiceRow";
+import { SwitchField } from "@/core/forms/SwitchField";
+import { SettingsForm } from "../components/SettingsForm";
 import { SettingsPage } from "../components/SettingsPage";
 
 /** Every service of the hub: what it granted this app as rows, the optional rest folded away. */
@@ -186,6 +188,22 @@ export const HubPage = () => {
       )}
 
       <HubFacts>{(hub) => <HubServices hub={hub} />}</HubFacts>
+
+      <SettingsForm>
+        <Card>
+          <CardHeader>
+            <CardTitle>Transport</CardTitle>
+            <CardDescription>Which of a service's addresses this app is willing to use.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SwitchField
+              name="requireTls"
+              label="Require TLS"
+              description="Never use a plain http address: another address of the service is tried instead, and a service without an https one counts as unreachable. Encrypted, and the only way data loads over HTTP/2"
+            />
+          </CardContent>
+        </Card>
+      </SettingsForm>
 
       <Card>
         <CardHeader>

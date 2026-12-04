@@ -1,3 +1,4 @@
+import { applyTransportPolicy } from "@/core/connection/arkitekt/alias/transportPolicy";
 import { getPlatform } from "@/core/util/platform";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import {
@@ -216,6 +217,7 @@ export function createSettingsStore(
 
     applyBrandSettings(normalizedSettings);
     applyRendererBudgetSettings(normalizedSettings);
+    applyTransportPolicy(normalizedSettings);
 
     if (
       isHydrating ||

@@ -79,6 +79,7 @@ import {
   shouldRefreshToken,
   offerManifestOnRefresh,
 } from "../runtime/auth";
+import { onTransportPolicyChange, tlsRequired } from "../alias/transportPolicy";
 import { disposeConnection, instantiateConnection, type ServiceMap } from "../runtime/connection";
 import {
   describeRefreshFailure,
@@ -713,6 +714,8 @@ export const createConnectionController = <T extends ServiceBuilderMap, S extend
           timeout: serviceBuilderMap[serviceKey]?.timeout ?? 5000,
           controller,
           routed,
+          // The user's "Require TLS": plain aliases are not candidates at all.
+          requireTls: tlsRequired(),
           meshUp: () => {
             if (!mesh?.enabled) return Promise.resolve();
             demandMesh(mesh.id, serviceKey);
@@ -1489,8 +1492,14 @@ export const createConnectionController = <T extends ServiceBuilderMap, S extend
     supervisor.linksChanged();
     const stopNetwork = watchNetwork(() => supervisor.networkChanged());
     const stopMesh = watchActiveMesh(supervisor);
+    // "Require TLS" switched: which aliases are candidates changed, so every
+    // service is checked again (and moves to another alias, or goes down).
+    const stopPolicy = onTransportPolicyChange(() => {
+      if (store.getState().connection) void validateServices(Object.keys(serviceBuilderMap));
+    });
     return () => {
       unsubscribe();
+      stopPolicy();
       stopNetwork();
       stopMesh();
       supervisor.dispose();

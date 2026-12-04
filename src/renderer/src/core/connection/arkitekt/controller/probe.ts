@@ -1,6 +1,7 @@
 import { sameAlias } from "../alias/helpers";
 import { checkAliasHealth, type AliasFailure } from "../alias/resolve";
 import { rankAliases, rankedFirst, usableAliases } from "../alias/serviceAlias";
+import { noTlsAliasMessage } from "../alias/transportPolicy";
 import type { Alias, Instance } from "../fakts/faktsSchema";
 
 /** One probe of one alias, as it starts and as it ends. */
@@ -45,7 +46,9 @@ export const PROBE_TIE_MS = 150;
  * when every usable alias said no, or with the caller's own cancel.
  *
  * `usableAliases` applies: a strict instance's plain aliases are used only on
- * loopback, the deployment's internal network or the mesh. `onAttempt` and `onMeshWait` narrate; they never change the race.
+ * loopback, the deployment's internal network or the mesh; with `requireTls`
+ * (the user's setting) only TLS aliases run at all, and an instance that has
+ * addresses but no TLS one is refused with that as the reason. `onAttempt` and `onMeshWait` narrate; they never change the race.
  */
 export const probeService = ({
   instance,
@@ -53,6 +56,7 @@ export const probeService = ({
   timeout = 5000,
   controller,
   routed = () => false,
+  requireTls = false,
   meshUp = async () => {},
   onAttempt,
   onMeshWait,
@@ -67,6 +71,8 @@ export const probeService = ({
   controller: AbortController;
   /** Does this alias go through the mesh? */
   routed?: (alias: Alias) => boolean;
+  /** Only TLS aliases are candidates (`alias/transportPolicy.ts`). */
+  requireTls?: boolean;
   /** Asks for the mesh; settles when mesh-routed aliases are worth trying. */
   meshUp?: () => Promise<unknown>;
   onAttempt?: (event: AliasAttemptEvent) => void;
@@ -77,7 +83,7 @@ export const probeService = ({
   tieMs?: number;
 }): Promise<Alias> =>
   new Promise<Alias>((resolve, reject) => {
-    const usable = usableAliases(instance, routed);
+    const usable = usableAliases(instance, routed, requireTls);
     // As fakts list it NOW, not as it was stored: the stored copy can predate
     // what lok says of the address, which decides its route. A cached plain
     // alias of an instance that has since become strict is not in `usable`.
@@ -137,7 +143,16 @@ export const probeService = ({
       // Whatever was tried said no: move on at once rather than sit out a timer.
       if (!direct.every((alias) => launched.has(alias))) return launchDirect();
       if (launched.size === order.length) {
-        return finish(() => reject(new Error(`No working alias found for service: ${instance.service}`)));
+        const refusedForTls = requireTls && order.length === 0 && instance.aliases.length > 0;
+        return finish(() =>
+          reject(
+            new Error(
+              refusedForTls
+                ? noTlsAliasMessage(instance.service)
+                : `No working alias found for service: ${instance.service}`,
+            ),
+          ),
+        );
       }
       askMesh();
     };
