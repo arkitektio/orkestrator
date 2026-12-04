@@ -793,6 +793,7 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
 
   const storeSelection = useSelectionSelector((state) => state.selection);
   const setSelection = useSelectionSelector((state) => state.setSelection);
+  const toggleBSelection = useSelectionSelector((state) => state.toggleBSelection);
 
   const order = useMemo(() => items.map(itemKey), [items]);
   const { itemByKey, rowKeyOfStructure } = useMemo(() => {
@@ -949,7 +950,17 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
     // The row owns its clicks: the smart card under it would otherwise also
     // toggle on Shift, its own convention elsewhere in the app.
     event.stopPropagation();
+    // The keys work on the list: take the focus explicitly rather than
+    // trusting the click to land it on the container.
+    containerRef.current?.focus({ preventScroll: true });
     const key = itemKey(item);
+    // Alt picks a partner (the "b" selection): what Ctrl+Shift does on a
+    // smart card elsewhere, which here is the range-add of a file manager.
+    if (event.altKey) {
+      const entry = structureOfItem(item);
+      if (entry) toggleBSelection(entry);
+      return;
+    }
     const modifiers = { range: event.shiftKey, toggle: event.ctrlKey || event.metaKey };
     const wasOnlySelection =
       !modifiers.range && !modifiers.toggle && selectedKeys.length === 1 && selectedKeys[0] === key;
@@ -989,8 +1000,13 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // React bubbles keys out of portals along the component tree: a row's
+    // ObjectButton menu or partner panel is drawn elsewhere in the page but
+    // still "inside" this list. Only keys from the list's own DOM count.
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (isTypingTarget(event.target)) return;
-    // A focused button inside a row (its hover actions) keeps Enter and Space.
+    // A focused button inside a row (its hover actions) keeps its own keys;
+    // the ones that change or leave the folder only act on the list itself.
     const onList = event.target === event.currentTarget;
     const mod = event.ctrlKey || event.metaKey;
     const focusIndex = focusedKey ? order.indexOf(focusedKey) : -1;
@@ -1030,6 +1046,7 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
         return;
       }
       case "F2": {
+        if (!onList) return;
         event.preventDefault();
         startRename(
           focusedKey && selectedSet.has(focusedKey)
@@ -1041,12 +1058,13 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
         return;
       }
       case "Delete": {
-        if (!canDelete) return;
+        if (!onList || !canDelete) return;
         event.preventDefault();
         void deleteSelected();
         return;
       }
       case "Backspace": {
+        if (!onList) return;
         event.preventDefault();
         goUp();
         return;

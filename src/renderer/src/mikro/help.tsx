@@ -272,6 +272,7 @@ export const MIKRO_HELP = {
       tips={[
         <>The path above the title leads to every folder this one sits in; the arrow before it, <b>Backspace</b> or <b>Alt+↑</b> go up one.</>,
         <>The arrow keys move through the list, <b>Shift</b>+arrow extends the selection, <b>Ctrl+A</b> selects the whole page, <b>Escape</b> clears it.</>,
+        <><b>Alt</b>-click an item to pick it as a partner, for actions that combine two things.</>,
       ]}
     />
   ),

@@ -12,7 +12,9 @@ import { cn } from "@/core/util/utils";
 import { Structure } from "@/core/types";
 import { ArrowUp, ChevronRight, Folder, MoreHorizontal } from "lucide-react";
 import { usePaneNavigate } from "@/core/tabs/usePaneNavigate";
-import { FilingTarget, useFileIntoFolder } from "./useFileIntoFolder";
+import { DragSession } from "@/core/dnd/engine";
+import { smartDragStructures } from "@/core/smart/dragPayload";
+import { FilingTarget, refusesInto, useFileIntoFolder } from "./useFileIntoFolder";
 
 type PathFolder = { id: string; name: string };
 
@@ -26,11 +28,21 @@ const VISIBLE_TAIL = 2;
  */
 const PathSegment = (props: { folder: PathFolder; target: FilingTarget }) => {
   const fileInto = useFileIntoFolder();
-  const [{ isOver }, dropRef] = useSmartDrop((structures: Structure[]) => {
-    fileInto(structures, props.target).catch((error) =>
-      reportError(error, `Couldn't move the items into “${props.folder.name}”`),
-    );
-  });
+  const [{ isOver }, dropRef] = useSmartDrop(
+    (structures: Structure[]) => {
+      fileInto(structures, props.target).catch((error) =>
+        reportError(error, `Couldn't move the items into “${props.folder.name}”`),
+      );
+    },
+    {
+      // A drag that holds only folders this one sits inside (or itself) has
+      // nowhere to go here: no highlight, no drop.
+      accepts: (session: DragSession) => {
+        const structures = smartDragStructures(session);
+        return structures === null || structures.some((entry) => !refusesInto(props.target, entry));
+      },
+    },
+  );
 
   return (
     <div ref={dropRef} className="min-w-0">
