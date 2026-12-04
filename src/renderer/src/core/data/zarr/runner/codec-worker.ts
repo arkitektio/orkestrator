@@ -282,9 +282,32 @@ function parseAbsoluteRange(header: string | null | undefined): { start: number;
 interface TransportInfo {
   fromHttpCache: boolean | null
   protocol: string | null
+  /** The entry was looked up (so a null protocol means "hidden", not "not asked"). */
+  sampled?: boolean
 }
 
 const UNKNOWN_TRANSPORT: TransportInfo = Object.freeze({ fromHttpCache: null, protocol: null })
+
+/**
+ * The protocol is sampled for the first requests to each origin even with
+ * timing off, so the window can say what the store speaks (`noteTransport`):
+ * until one names a protocol, a handful of times at most. Per worker.
+ */
+const ORIGIN_SAMPLE_ATTEMPTS = 3
+const originSamplesLeft = new Map<string, number>()
+
+function shouldSampleTransport(baseUrl: string): boolean {
+  const left = originSamplesLeft.get(baseUrl) ?? ORIGIN_SAMPLE_ATTEMPTS
+  if (left <= 0) return false
+  originSamplesLeft.set(baseUrl, left - 1)
+  return true
+}
+
+function sampleTransport(baseUrl: string, responseUrl: string): TransportInfo {
+  const info = transportInfoFor(responseUrl)
+  if (info.protocol) originSamplesLeft.set(baseUrl, 0)
+  return { ...info, sampled: true }
+}
 
 /**
  * Only called when the request asked for timing: `getEntriesByName` walks the
@@ -315,9 +338,10 @@ async function fetchChunkBytes(
 ): Promise<{ bytes: Uint8Array | undefined; transport: TransportInfo }> {
   const init: RequestInit = { ...(deserializeRequestInit(requestInit) ?? {}), signal }
   const response = await fetchS3Path(store, path, init)
+  const sample = timing || shouldSampleTransport(store.baseUrl)
 
   if (response.status === 404) {
-    return { bytes: undefined, transport: timing ? transportInfoFor(response.url) : UNKNOWN_TRANSPORT }
+    return { bytes: undefined, transport: sample ? sampleTransport(store.baseUrl, response.url) : UNKNOWN_TRANSPORT }
   }
 
   if (response.status !== 200 && response.status !== 206) {
@@ -325,7 +349,7 @@ async function fetchChunkBytes(
   }
 
   const body = new Uint8Array(await response.arrayBuffer())
-  const transport = timing ? transportInfoFor(response.url) : UNKNOWN_TRANSPORT
+  const transport = sample ? sampleTransport(store.baseUrl, response.url) : UNKNOWN_TRANSPORT
 
   // Sharded inner chunk: the main thread asked for `bytes=a-b` inside a shard.
   // A gateway that ignores Range answers 200 with the WHOLE shard — slice

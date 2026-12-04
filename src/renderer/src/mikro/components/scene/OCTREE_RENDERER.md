@@ -2849,6 +2849,15 @@ design.
   High and low requests never share a coalesced shard read (the batch key
   carries the request options) — they are dispatched at different times
   anyway. *Check:* the Priority column of the network panel during a 2D pan.
+- **The store's protocol is said once** (`noteTransport`, `runner/timing.ts`).
+  Each worker reads the Resource Timing entry of its first requests to an
+  origin (three at most, until one names a protocol); the window logs
+  `[zarr] <origin> answers over h2` once per origin, WARNS for `http/1.1`
+  (six requests on the wire, whatever the pool starts), and keeps it in the
+  debug report (`transport.origins`). A cross-origin response can hide the
+  protocol unless the gateway sends `Timing-Allow-Origin`; after six empty
+  samples that is logged once instead. It used to be recorded for ranged
+  (sharded) reads only, and nowhere but the debug report.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices

@@ -726,7 +726,6 @@ function executeShardRun(ctx: ShardRunContext, run: CoalescedRange<ShardBatchIte
   }
   fetched.promise.then(
     (result) => {
-      if (result.timings.protocol) zarrTransportStats.protocol = result.timings.protocol
       if (zarrTimingEnabled()) logChunkTiming("[zarr run timing]", {
         shardPath: ctx.shardPath,
         parts: run.items.length,
