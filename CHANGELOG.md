@@ -1,3 +1,23 @@
+# [8.41.0](https://github.com/arkitektio/orkestrator/compare/v8.40.0...v8.41.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** a dropped tree skips only copies already where a file is going ([3223350](https://github.com/arkitektio/orkestrator/commit/3223350ddb2324dfceb0d3049203c10f07f1f986))
+* **mikro:** an undo onto an evicted base chunk loads it again ([8e5ca64](https://github.com/arkitektio/orkestrator/commit/8e5ca64a413a90f774a1e02907068370b407d286))
+* **mikro:** explorer keys ignore portaled menus, clicks take focus, Alt-click picks a partner ([fec7ffa](https://github.com/arkitektio/orkestrator/commit/fec7ffab4e2bb5e3ead995519d816d003243840a))
+* **mikro:** folder rows are tinted, not framed, when focused or selected ([e59a3d2](https://github.com/arkitektio/orkestrator/commit/e59a3d25e24c8e313e075b5607d3ea1a303eb627))
+
+
+### Features
+
+* **mikro:** a dropped folder tree merges through ensureFolder ([885966c](https://github.com/arkitektio/orkestrator/commit/885966c3924abe99ae3f09915e6c2058870a6560))
+* **mikro:** a folder dropped from the OS is uploaded as a folder tree ([b12cc0e](https://github.com/arkitektio/orkestrator/commit/b12cc0e1d67aa8f5b0ff54c3854af2445f8fab5b))
+* **mikro:** a mask designer paints instance masks on an image and commits them as a new dataset ([a4df134](https://github.com/arkitektio/orkestrator/commit/a4df1340c3e9a769d9d54d8f61e7d334573748a6))
+* **mikro:** the folder page behaves like a file explorer ([0c8744c](https://github.com/arkitektio/orkestrator/commit/0c8744c1e5a613a147cabdecd2f777fd1f87a6a2))
+* **mikro:** the mask designer edits an existing mask and commits it as a new one ([0066ecf](https://github.com/arkitektio/orkestrator/commit/0066ecf58a2ada2ecbb54deb6a93e03e7398fd42))
+* **mikro:** the mask designer merges and deletes objects across the whole mask ([0938d97](https://github.com/arkitektio/orkestrator/commit/0938d97a16dd1e34fa9cb8eedfc6f0c8165a2adf))
+
 # [8.40.0](https://github.com/arkitektio/orkestrator/compare/v8.39.0...v8.40.0) (2026-12-03)
 
 
