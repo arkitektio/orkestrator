@@ -1,3 +1,15 @@
+# [8.43.0](https://github.com/arkitektio/orkestrator/compare/v8.42.2...v8.43.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** the quad view is offered only for volumes ([977d24b](https://github.com/arkitektio/orkestrator/commit/977d24b96eb64105413c5b456511ba0990c351a8))
+
+
+### Features
+
+* **settings:** scene theme sync is an experiment, off by default ([cccf177](https://github.com/arkitektio/orkestrator/commit/cccf177aa20d6b2a7b2abe9d1c654945cd7edaf2))
+
 ## [8.42.2](https://github.com/arkitektio/orkestrator/compare/v8.42.1...v8.42.2) (2026-12-04)
 
 
