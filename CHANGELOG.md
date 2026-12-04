@@ -1,3 +1,10 @@
+## [8.43.1](https://github.com/arkitektio/orkestrator/compare/v8.43.0...v8.43.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **layout:** the page card clips with a mask only around a canvas ([d55aef0](https://github.com/arkitektio/orkestrator/commit/d55aef08506dc600efc8c717e92345d8757817c2))
+
 # [8.43.0](https://github.com/arkitektio/orkestrator/compare/v8.42.2...v8.43.0) (2026-12-04)
 
 
