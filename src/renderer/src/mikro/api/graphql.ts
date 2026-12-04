@@ -5003,6 +5003,8 @@ export type FixtureLensActiveAnchorsArgs = {
 /** A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data. */
 export type Folder = {
   __typename?: 'Folder';
+  /** The folders this one sits in, outermost first and its own parent last: the path a file browser shows above it. Empty for a root folder */
+  ancestors: Array<Folder>;
   /** The annotation collections filed in this folder */
   annotationCollections: Array<AnnotationCollection>;
   /** The array datasets filed in this folder */
@@ -8138,6 +8140,8 @@ export type Mutation = {
   updateCoordinateSystem: CoordinateSystem;
   /** Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it */
   updateDistributionChartLayer: DistributionChartLayer;
+  /** Rename a file. Only the record changes: the stored bytes keep their key */
+  updateFile: File;
   /** Retune how a fixture layer is drawn: its material override, wireframe and compositing. A patch -- an omitted field keeps its value */
   updateFixtureLayer: FixtureLayer;
   /** Update folder metadata */
@@ -8960,6 +8964,11 @@ export type MutationUpdateCoordinateSystemArgs = {
 
 export type MutationUpdateDistributionChartLayerArgs = {
   input: UpdateDistributionChartLayerInput;
+};
+
+
+export type MutationUpdateFileArgs = {
+  input: UpdateFileInput;
 };
 
 
@@ -13831,6 +13840,14 @@ export type UpdateDistributionChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload */
+export type UpdateFileInput = {
+  /** The ID of the file to rename */
+  id: Scalars['ID']['input'];
+  /** The new name */
+  name: Scalars['String']['input'];
+};
+
 /** Retune how a fixture layer is drawn. A patch: an omitted field keeps its value, and an explicit `null` for `materialColor` returns to the model's own materials. The model and the scene are not editable */
 export type UpdateFixtureLayerInput = {
   /** Layer-level blend mode */
@@ -16910,6 +16927,14 @@ export type DeleteArrayDatasetMutationVariables = Exact<{
 
 export type DeleteArrayDatasetMutation = { __typename?: 'Mutation', deleteArrayDataset: string };
 
+export type UpdateArrayDatasetNameMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateArrayDatasetNameMutation = { __typename?: 'Mutation', updateArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string } };
+
 export type CreateChartMutationVariables = Exact<{
   input: CreateChartInput;
 }>;
@@ -17356,6 +17381,14 @@ export type DeleteFileMutationVariables = Exact<{
 
 
 export type DeleteFileMutation = { __typename?: 'Mutation', deleteFile: string };
+
+export type UpdateFileMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateFileMutation = { __typename?: 'Mutation', updateFile: { __typename?: 'File', id: string, name: string } };
 
 export type CreateFixtureMutationVariables = Exact<{
   input: CreateFixtureInput;
@@ -18112,6 +18145,22 @@ export type ShareWorkflowMutationVariables = Exact<{
 
 
 export type ShareWorkflowMutation = { __typename?: 'Mutation', shareWorkflow: { __typename?: 'WorkflowShare', collaboration: string, dryRun: boolean, covered: number, unknown: Array<string>, added: Array<{ __typename?: 'SharedObject', identifier?: string | null, object: string }>, skipped: Array<{ __typename?: 'SkippedObject', identifier?: string | null, object: string, wholeIdentifier?: string | null, whole: string }> } };
+
+export type DeleteTableDatasetMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  cascade?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type DeleteTableDatasetMutation = { __typename?: 'Mutation', deleteTableDataset: string };
+
+export type UpdateTableDatasetNameMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateTableDatasetNameMutation = { __typename?: 'Mutation', updateTableDataset: { __typename?: 'TableDataset', id: string, name: string } };
 
 export type CreateTransformationMutationVariables = Exact<{
   input: CreateTransformationInput;
@@ -20502,7 +20551,10 @@ export type GetFolderQueryVariables = Exact<{
 
 
 export type GetFolderQuery = { __typename?: 'Query', folder: (
-    { __typename?: 'Folder' }
+    { __typename?: 'Folder', ancestors: Array<(
+      { __typename?: 'Folder' }
+      & ListFolderFragment
+    )> }
     & FolderFragment
   ) };
 
@@ -25624,6 +25676,41 @@ export function useDeleteArrayDatasetMutation(baseOptions?: ApolloReactHooks.Mut
 export type DeleteArrayDatasetMutationHookResult = ReturnType<typeof useDeleteArrayDatasetMutation>;
 export type DeleteArrayDatasetMutationResult = Apollo.MutationResult<DeleteArrayDatasetMutation>;
 export type DeleteArrayDatasetMutationOptions = Apollo.BaseMutationOptions<DeleteArrayDatasetMutation, DeleteArrayDatasetMutationVariables>;
+export const UpdateArrayDatasetNameDocument = gql`
+    mutation UpdateArrayDatasetName($id: ID!, $name: String!) {
+  updateArrayDataset(input: {id: $id, name: $name}) {
+    id
+    name
+  }
+}
+    `;
+export type UpdateArrayDatasetNameMutationFn = Apollo.MutationFunction<UpdateArrayDatasetNameMutation, UpdateArrayDatasetNameMutationVariables>;
+
+/**
+ * __useUpdateArrayDatasetNameMutation__
+ *
+ * To run a mutation, you first call `useUpdateArrayDatasetNameMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateArrayDatasetNameMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateArrayDatasetNameMutation, { data, loading, error }] = useUpdateArrayDatasetNameMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      name: // value for 'name'
+ *   },
+ * });
+ */
+export function useUpdateArrayDatasetNameMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateArrayDatasetNameMutation, UpdateArrayDatasetNameMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateArrayDatasetNameMutation, UpdateArrayDatasetNameMutationVariables>(UpdateArrayDatasetNameDocument, options);
+      }
+export type UpdateArrayDatasetNameMutationHookResult = ReturnType<typeof useUpdateArrayDatasetNameMutation>;
+export type UpdateArrayDatasetNameMutationResult = Apollo.MutationResult<UpdateArrayDatasetNameMutation>;
+export type UpdateArrayDatasetNameMutationOptions = Apollo.BaseMutationOptions<UpdateArrayDatasetNameMutation, UpdateArrayDatasetNameMutationVariables>;
 export const CreateChartDocument = gql`
     mutation CreateChart($input: CreateChartInput!) {
   createChart(input: $input) {
@@ -27192,6 +27279,41 @@ export function useDeleteFileMutation(baseOptions?: ApolloReactHooks.MutationHoo
 export type DeleteFileMutationHookResult = ReturnType<typeof useDeleteFileMutation>;
 export type DeleteFileMutationResult = Apollo.MutationResult<DeleteFileMutation>;
 export type DeleteFileMutationOptions = Apollo.BaseMutationOptions<DeleteFileMutation, DeleteFileMutationVariables>;
+export const UpdateFileDocument = gql`
+    mutation UpdateFile($id: ID!, $name: String!) {
+  updateFile(input: {id: $id, name: $name}) {
+    id
+    name
+  }
+}
+    `;
+export type UpdateFileMutationFn = Apollo.MutationFunction<UpdateFileMutation, UpdateFileMutationVariables>;
+
+/**
+ * __useUpdateFileMutation__
+ *
+ * To run a mutation, you first call `useUpdateFileMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateFileMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateFileMutation, { data, loading, error }] = useUpdateFileMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      name: // value for 'name'
+ *   },
+ * });
+ */
+export function useUpdateFileMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateFileMutation, UpdateFileMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateFileMutation, UpdateFileMutationVariables>(UpdateFileDocument, options);
+      }
+export type UpdateFileMutationHookResult = ReturnType<typeof useUpdateFileMutation>;
+export type UpdateFileMutationResult = Apollo.MutationResult<UpdateFileMutation>;
+export type UpdateFileMutationOptions = Apollo.BaseMutationOptions<UpdateFileMutation, UpdateFileMutationVariables>;
 export const CreateFixtureDocument = gql`
     mutation CreateFixture($input: CreateFixtureInput!) {
   createFixture(input: $input) {
@@ -29702,6 +29824,73 @@ export function useShareWorkflowMutation(baseOptions?: ApolloReactHooks.Mutation
 export type ShareWorkflowMutationHookResult = ReturnType<typeof useShareWorkflowMutation>;
 export type ShareWorkflowMutationResult = Apollo.MutationResult<ShareWorkflowMutation>;
 export type ShareWorkflowMutationOptions = Apollo.BaseMutationOptions<ShareWorkflowMutation, ShareWorkflowMutationVariables>;
+export const DeleteTableDatasetDocument = gql`
+    mutation DeleteTableDataset($id: ID!, $cascade: Boolean = false) {
+  deleteTableDataset(input: {id: $id, cascade: $cascade})
+}
+    `;
+export type DeleteTableDatasetMutationFn = Apollo.MutationFunction<DeleteTableDatasetMutation, DeleteTableDatasetMutationVariables>;
+
+/**
+ * __useDeleteTableDatasetMutation__
+ *
+ * To run a mutation, you first call `useDeleteTableDatasetMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteTableDatasetMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteTableDatasetMutation, { data, loading, error }] = useDeleteTableDatasetMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      cascade: // value for 'cascade'
+ *   },
+ * });
+ */
+export function useDeleteTableDatasetMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteTableDatasetMutation, DeleteTableDatasetMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteTableDatasetMutation, DeleteTableDatasetMutationVariables>(DeleteTableDatasetDocument, options);
+      }
+export type DeleteTableDatasetMutationHookResult = ReturnType<typeof useDeleteTableDatasetMutation>;
+export type DeleteTableDatasetMutationResult = Apollo.MutationResult<DeleteTableDatasetMutation>;
+export type DeleteTableDatasetMutationOptions = Apollo.BaseMutationOptions<DeleteTableDatasetMutation, DeleteTableDatasetMutationVariables>;
+export const UpdateTableDatasetNameDocument = gql`
+    mutation UpdateTableDatasetName($id: ID!, $name: String!) {
+  updateTableDataset(input: {id: $id, name: $name}) {
+    id
+    name
+  }
+}
+    `;
+export type UpdateTableDatasetNameMutationFn = Apollo.MutationFunction<UpdateTableDatasetNameMutation, UpdateTableDatasetNameMutationVariables>;
+
+/**
+ * __useUpdateTableDatasetNameMutation__
+ *
+ * To run a mutation, you first call `useUpdateTableDatasetNameMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateTableDatasetNameMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateTableDatasetNameMutation, { data, loading, error }] = useUpdateTableDatasetNameMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      name: // value for 'name'
+ *   },
+ * });
+ */
+export function useUpdateTableDatasetNameMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateTableDatasetNameMutation, UpdateTableDatasetNameMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateTableDatasetNameMutation, UpdateTableDatasetNameMutationVariables>(UpdateTableDatasetNameDocument, options);
+      }
+export type UpdateTableDatasetNameMutationHookResult = ReturnType<typeof useUpdateTableDatasetNameMutation>;
+export type UpdateTableDatasetNameMutationResult = Apollo.MutationResult<UpdateTableDatasetNameMutation>;
+export type UpdateTableDatasetNameMutationOptions = Apollo.BaseMutationOptions<UpdateTableDatasetNameMutation, UpdateTableDatasetNameMutationVariables>;
 export const CreateTransformationDocument = gql`
     mutation CreateTransformation($input: CreateTransformationInput!) {
   createTransformation(input: $input) {
@@ -33186,9 +33375,13 @@ export const GetFolderDocument = gql`
     query GetFolder($id: ID!) {
   folder(id: $id) {
     ...Folder
+    ancestors {
+      ...ListFolder
+    }
   }
 }
-    ${FolderFragmentDoc}`;
+    ${FolderFragmentDoc}
+${ListFolderFragmentDoc}`;
 
 /**
  * __useGetFolderQuery__

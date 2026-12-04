@@ -15,3 +15,12 @@ mutation from_file_like(
 mutation DeleteFile($id: ID!, $cascade: Boolean = false) {
   deleteFile(input: { id: $id, cascade: $cascade })
 }
+
+# A rename in place (the folder explorer's F2). Only the record changes: the
+# stored bytes keep their key.
+mutation UpdateFile($id: ID!, $name: String!) {
+  updateFile(input: { id: $id, name: $name }) {
+    id
+    name
+  }
+}

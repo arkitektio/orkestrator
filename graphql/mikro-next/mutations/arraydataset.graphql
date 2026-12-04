@@ -3,3 +3,12 @@
 mutation DeleteArrayDataset($id: ID!, $cascade: Boolean = false) {
   deleteArrayDataset(input: { id: $id, cascade: $cascade })
 }
+
+# A rename in place (the folder explorer's F2). The dataset's arrays and axes
+# are fixed at creation: the name and description are all a dataset can change.
+mutation UpdateArrayDatasetName($id: ID!, $name: String!) {
+  updateArrayDataset(input: { id: $id, name: $name }) {
+    id
+    name
+  }
+}

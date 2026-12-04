@@ -16,6 +16,7 @@ import {
   CreateSceneFromCoordinateSystemMutation,
   CreateSceneFromCoordinateSystemMutationVariables,
   DeleteArrayDatasetDocument,
+  DeleteTableDatasetDocument,
   DeleteChartDocument,
   DeleteDerivedDocument,
   DeleteCollaborationDocument,
@@ -1696,6 +1697,15 @@ export const MIKRO_ACTIONS: Record<string, MikroAction> = {
     typename: 'ArrayDataset',
     mutation: DeleteArrayDatasetDocument,
     preflight: (client, ids) => preflightDeletes(client, "ArrayDataset", ids),
+  }),
+  'delete-mikro-tableDataset': buildDeleteAction<ModuleServices<"mikro">>({
+    title: 'Delete Table',
+    identifier: '@mikro/tabledataset',
+    description: 'Delete the table dataset and the store behind it',
+    service: 'mikro',
+    typename: 'TableDataset',
+    mutation: DeleteTableDatasetDocument,
+    preflight: (client, ids) => preflightDeletes(client, "TableDataset", ids),
   }),
   'delete-mikro-lens': buildDeleteAction<ModuleServices<"mikro">>({
     title: 'Delete Lens',

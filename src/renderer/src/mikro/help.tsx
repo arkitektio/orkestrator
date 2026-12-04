@@ -261,14 +261,17 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="The contents of one folder: its sub-folders, array datasets, table datasets and files. The Info tab of the sidebar holds everything about the folder itself."
       steps={[
-        <>Drop files from your computer anywhere on the list to upload them straight into this folder.</>,
-        <>Press <b>New Folder</b> to create a sub-folder.</>,
-        <>Type into <b>Search</b> to narrow the list, and switch between <b>Grid view</b>, <b>List view</b> and <b>Table view</b> with the toggle next to it.</>,
-        <>Drag a dataset, table or file onto a sub-folder and choose the <b>Move … to Folder</b> entry to file it away.</>,
-        <>Right-click any item for its own actions, for example <b>Visualize</b> on an array dataset.</>,
+        <>Click an item to select it, <b>Ctrl</b>-click to add or take one away, <b>Shift</b>-click to select a range. Double-click, or press <b>Enter</b>, to open it.</>,
+        <>Press <b>New folder</b> (or <b>Ctrl+Shift+N</b>), type the name and press <b>Enter</b>. <b>Escape</b> gives up.</>,
+        <>Press <b>F2</b>, or click the name of the selected item once more, to rename a folder, dataset, table or file in place.</>,
+        <>Press <b>Delete</b> to delete what is selected. A selection of several kinds is asked about once per kind.</>,
+        <>Drop files from your computer anywhere on the list, or right-click empty space and choose <b>Upload files…</b>, to upload them into this folder.</>,
+        <>Drag items onto a sub-folder, or onto a folder in the path above the title, to move them there.</>,
+        <>Right-click an item for its own actions, for example <b>Visualize</b> on an array dataset. Right-click empty space for <b>New folder</b>, <b>View</b>, <b>Sort by</b> and <b>Refresh</b>.</>,
       ]}
       tips={[
-        <>The small link above the title leads back to the parent folder.</>,
+        <>The path above the title leads to every folder this one sits in; the arrow before it, <b>Backspace</b> or <b>Alt+↑</b> go up one.</>,
+        <>The arrow keys move through the list, <b>Shift</b>+arrow extends the selection, <b>Ctrl+A</b> selects the whole page, <b>Escape</b> clears it.</>,
       ]}
     />
   ),

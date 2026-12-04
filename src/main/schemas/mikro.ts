@@ -4998,6 +4998,8 @@ export type FixtureLensActiveAnchorsArgs = {
 /** A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data. */
 export type Folder = {
   __typename?: 'Folder';
+  /** The folders this one sits in, outermost first and its own parent last: the path a file browser shows above it. Empty for a root folder */
+  ancestors: Array<Folder>;
   /** The annotation collections filed in this folder */
   annotationCollections: Array<AnnotationCollection>;
   /** The array datasets filed in this folder */
@@ -8133,6 +8135,8 @@ export type Mutation = {
   updateCoordinateSystem: CoordinateSystem;
   /** Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it */
   updateDistributionChartLayer: DistributionChartLayer;
+  /** Rename a file. Only the record changes: the stored bytes keep their key */
+  updateFile: File;
   /** Retune how a fixture layer is drawn: its material override, wireframe and compositing. A patch -- an omitted field keeps its value */
   updateFixtureLayer: FixtureLayer;
   /** Update folder metadata */
@@ -8955,6 +8959,11 @@ export type MutationUpdateCoordinateSystemArgs = {
 
 export type MutationUpdateDistributionChartLayerArgs = {
   input: UpdateDistributionChartLayerInput;
+};
+
+
+export type MutationUpdateFileArgs = {
+  input: UpdateFileInput;
 };
 
 
@@ -13826,6 +13835,14 @@ export type UpdateDistributionChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload */
+export type UpdateFileInput = {
+  /** The ID of the file to rename */
+  id: Scalars['ID']['input'];
+  /** The new name */
+  name: Scalars['String']['input'];
+};
+
 /** Retune how a fixture layer is drawn. A patch: an omitted field keeps its value, and an explicit `null` for `materialColor` returns to the model's own materials. The model and the scene are not editable */
 export type UpdateFixtureLayerInput = {
   /** Layer-level blend mode */
@@ -15340,6 +15357,14 @@ export type DeleteArrayDatasetMutationVariables = Exact<{
 
 export type DeleteArrayDatasetMutation = { __typename?: 'Mutation', deleteArrayDataset: string };
 
+export type UpdateArrayDatasetNameMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateArrayDatasetNameMutation = { __typename?: 'Mutation', updateArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string } };
+
 export type CreateChartMutationVariables = Exact<{
   input: CreateChartInput;
 }>;
@@ -15669,6 +15694,14 @@ export type DeleteFileMutationVariables = Exact<{
 
 
 export type DeleteFileMutation = { __typename?: 'Mutation', deleteFile: string };
+
+export type UpdateFileMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateFileMutation = { __typename?: 'Mutation', updateFile: { __typename?: 'File', id: string, name: string } };
 
 export type CreateFixtureMutationVariables = Exact<{
   input: CreateFixtureInput;
@@ -16206,6 +16239,22 @@ export type ShareWorkflowMutationVariables = Exact<{
 
 
 export type ShareWorkflowMutation = { __typename?: 'Mutation', shareWorkflow: { __typename?: 'WorkflowShare', collaboration: string, dryRun: boolean, covered: number, unknown: Array<string>, added: Array<{ __typename?: 'SharedObject', identifier?: string | null, object: string }>, skipped: Array<{ __typename?: 'SkippedObject', identifier?: string | null, object: string, wholeIdentifier?: string | null, whole: string }> } };
+
+export type DeleteTableDatasetMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  cascade?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type DeleteTableDatasetMutation = { __typename?: 'Mutation', deleteTableDataset: string };
+
+export type UpdateTableDatasetNameMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateTableDatasetNameMutation = { __typename?: 'Mutation', updateTableDataset: { __typename?: 'TableDataset', id: string, name: string } };
 
 export type CreateTransformationMutationVariables = Exact<{
   input: CreateTransformationInput;
@@ -16855,7 +16904,7 @@ export type GetFolderQueryVariables = Exact<{
 }>;
 
 
-export type GetFolderQuery = { __typename?: 'Query', folder: { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean, pinned: boolean, createdAt: any, tags: Array<string>, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, parent?: { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean } | null, creator: { __typename?: 'User', sub: string } } };
+export type GetFolderQuery = { __typename?: 'Query', folder: { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean, pinned: boolean, createdAt: any, tags: Array<string>, ancestors: Array<{ __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean }>, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, parent?: { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean } | null, creator: { __typename?: 'User', sub: string } } };
 
 export type GetFoldersQueryVariables = Exact<{
   filters?: InputMaybe<FolderFilter>;
@@ -21002,6 +21051,14 @@ export const DeleteArrayDatasetDocument = gql`
   deleteArrayDataset(input: {id: $id, cascade: $cascade})
 }
     `;
+export const UpdateArrayDatasetNameDocument = gql`
+    mutation UpdateArrayDatasetName($id: ID!, $name: String!) {
+  updateArrayDataset(input: {id: $id, name: $name}) {
+    id
+    name
+  }
+}
+    `;
 export const CreateChartDocument = gql`
     mutation CreateChart($input: CreateChartInput!) {
   createChart(input: $input) {
@@ -21344,6 +21401,14 @@ export const From_File_LikeDocument = gql`
 export const DeleteFileDocument = gql`
     mutation DeleteFile($id: ID!, $cascade: Boolean = false) {
   deleteFile(input: {id: $id, cascade: $cascade})
+}
+    `;
+export const UpdateFileDocument = gql`
+    mutation UpdateFile($id: ID!, $name: String!) {
+  updateFile(input: {id: $id, name: $name}) {
+    id
+    name
+  }
 }
     `;
 export const CreateFixtureDocument = gql`
@@ -21910,6 +21975,19 @@ export const ShareWorkflowDocument = gql`
       whole
     }
     unknown
+  }
+}
+    `;
+export const DeleteTableDatasetDocument = gql`
+    mutation DeleteTableDataset($id: ID!, $cascade: Boolean = false) {
+  deleteTableDataset(input: {id: $id, cascade: $cascade})
+}
+    `;
+export const UpdateTableDatasetNameDocument = gql`
+    mutation UpdateTableDatasetName($id: ID!, $name: String!) {
+  updateTableDataset(input: {id: $id, name: $name}) {
+    id
+    name
   }
 }
     `;
@@ -23112,9 +23190,13 @@ export const GetFolderDocument = gql`
     query GetFolder($id: ID!) {
   folder(id: $id) {
     ...Folder
+    ancestors {
+      ...ListFolder
+    }
   }
 }
-    ${FolderFragmentDoc}`;
+    ${FolderFragmentDoc}
+${ListFolderFragmentDoc}`;
 export const GetFoldersDocument = gql`
     query GetFolders($filters: FolderFilter, $pagination: OffsetPaginationInput, $ordering: [FolderOrder!]) {
   folders(filters: $filters, pagination: $pagination, ordering: $ordering) {
@@ -24046,6 +24128,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     DeleteArrayDataset(variables: DeleteArrayDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteArrayDatasetMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteArrayDatasetMutation>({ document: DeleteArrayDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteArrayDataset', 'mutation', variables);
     },
+    UpdateArrayDatasetName(variables: UpdateArrayDatasetNameMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateArrayDatasetNameMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateArrayDatasetNameMutation>({ document: UpdateArrayDatasetNameDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateArrayDatasetName', 'mutation', variables);
+    },
     CreateChart(variables: CreateChartMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateChartMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateChartMutation>({ document: CreateChartDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateChart', 'mutation', variables);
     },
@@ -24186,6 +24271,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     DeleteFile(variables: DeleteFileMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteFileMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteFileMutation>({ document: DeleteFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteFile', 'mutation', variables);
+    },
+    UpdateFile(variables: UpdateFileMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateFileMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateFileMutation>({ document: UpdateFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateFile', 'mutation', variables);
     },
     CreateFixture(variables: CreateFixtureMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateFixtureMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateFixtureMutation>({ document: CreateFixtureDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateFixture', 'mutation', variables);
@@ -24408,6 +24496,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     ShareWorkflow(variables: ShareWorkflowMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ShareWorkflowMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<ShareWorkflowMutation>({ document: ShareWorkflowDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ShareWorkflow', 'mutation', variables);
+    },
+    DeleteTableDataset(variables: DeleteTableDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteTableDatasetMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<DeleteTableDatasetMutation>({ document: DeleteTableDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteTableDataset', 'mutation', variables);
+    },
+    UpdateTableDatasetName(variables: UpdateTableDatasetNameMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateTableDatasetNameMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateTableDatasetNameMutation>({ document: UpdateTableDatasetNameDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateTableDatasetName', 'mutation', variables);
     },
     CreateTransformation(variables: CreateTransformationMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateTransformationMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateTransformationMutation>({ document: CreateTransformationDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateTransformation', 'mutation', variables);

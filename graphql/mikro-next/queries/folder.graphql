@@ -1,6 +1,12 @@
 query GetFolder($id: ID!) {
   folder(id: $id) {
     ...Folder
+    # The path bar: every folder above this one, outermost first. Here and not
+    # on the fragment, which every Put*InFolder mutation returns -- a move
+    # would walk the chain again for nothing.
+    ancestors {
+      ...ListFolder
+    }
   }
 }
 

@@ -1,39 +1,49 @@
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { Badge } from "@/core/ui/badge";
-import { UploadWrapper } from "@/core/datalayer/upload/wrapper";
+import { ElectronFile, UploadWrapper } from "@/core/datalayer/upload/wrapper";
+import { useUploadStore } from "@/core/datalayer/UploadProvider";
 import { useMikroBigFileUpload } from "@/mikro/datalayer/useMikroBigFileUpload";
 import { useCreateFile } from "@/mikro/api/hooks";
 import { MikroFolder } from "@/core/linkers";
-import { useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useGetFolderQuery } from "../api/graphql";
 import {
   FolderExplorerActions,
   FolderListExplorer,
   useFolderExplorer,
 } from "../components/explorer/FolderListExplorer";
-import { FolderTableExplorer } from "../components/explorer/FolderTableExplorer";
+import { FolderPathBar } from "../components/folder/FolderPathBar";
 import { FolderTitle } from "../components/folder/FolderTitle";
 import { FolderInfoSidebar } from "../components/sidebars/FolderInfoSidebar";
 import { MIKRO_HELP } from "../help";
 
-export type ViewType = "list" | "icons";
- const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
-  const [viewType, setViewType] = useState<ViewType>("icons");
-  // Before the branch: the table view used to return above this call, so
-  // switching views changed the hook count and React tore the page down.
-  const explorerState = useFolderExplorer(data.folder);
-  // Files dropped from the OS land in THIS folder, not the default one — the
-  // `fromFileLike` mutation takes the folder id, so nothing has to be moved
-  // afterwards. Hooks before the branch, for the reason above.
-  const performUpload = useMikroBigFileUpload();
-  const createFile = useCreateFile(data.folder.id);
-
-  if (viewType === "list") {
-    return <FolderTableExplorer folder={data.folder} setView={setViewType} />;
-  }
-
+const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
   const folder = data.folder;
+  const explorerState = useFolderExplorer(folder);
+  // Files dropped from the OS, or picked with "Upload files…", land in THIS
+  // folder, not the default one — the `fromFileLike` mutation takes the folder
+  // id, so nothing has to be moved afterwards.
+  const performUpload = useMikroBigFileUpload();
+  const createFile = useCreateFile(folder.id);
+  const startUpload = useUploadStore((state) => state.startUpload);
+
+  const uploadFiles = useCallback(
+    (files: File[]) => {
+      // The browser's own File objects: `window.api.getFilePath` needs them.
+      for (const file of files) {
+        startUpload(
+          file,
+          (upload, { id, onProgress, signal }) =>
+            performUpload(upload as ElectronFile, { id, onProgress, signal }),
+          (upload, key) => createFile(upload as ElectronFile, key),
+        ).catch(console.error);
+      }
+    },
+    [startUpload, performUpload, createFile],
+  );
+
+  const ancestorIds = useMemo(() => folder.ancestors.map((ancestor) => ancestor.id), [folder.ancestors]);
   const itemCount = explorerState.filteredAndSortedData.length;
 
   return (
@@ -42,9 +52,7 @@ export type ViewType = "list" | "icons";
       object={folder}
       help={MIKRO_HELP.folder}
       // The contents fill the middle, everything *about* the folder lives in the
-      // rail — the same split as the dataset pages. Only the icons view gets it:
-      // the `list` branch above returns `FolderTableExplorer` without a
-      // `ModelPage` at all, so it has no rail to hang a tab on.
+      // rail — the same split as the dataset pages.
       additionalSidebars={
         <Sidebars.Tab label="Info">
           <FolderInfoSidebar folder={folder} />
@@ -59,25 +67,19 @@ export type ViewType = "list" | "icons";
     >
       <div className="flex h-full w-full flex-col gap-2">
         {/* The breadcrumb trail above only knows the route (".../folders/5"),
-            so without this the page never says which folder you are in. Same
-            title treatment as the dataset pages. Inset to the explorer's row
-            content (card border + row `px-3`), so the name sits over the item
-            icons instead of on the card's outer edge. */}
-        <div className="flex flex-col gap-1 px-3.5 pt-1">
-          {folder.parent && (
-            <MikroFolder.DetailLink
-              object={folder.parent}
-              className="w-fit truncate text-xs text-muted-foreground hover:text-foreground"
-            >
-              ← {folder.parent.name}
-            </MikroFolder.DetailLink>
-          )}
-          <FolderTitle folder={folder} />
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {folder.description && <span className="truncate">{folder.description}</span>}
-            <Badge variant="outline" className="text-[0.625rem]">
-              {itemCount} item{itemCount === 1 ? "" : "s"}
-            </Badge>
+            so the folder's own path sits here: Up, every folder above it (each
+            a link and a drop target), then the folder. Inset to the explorer's
+            row content (card border + row `px-3`). */}
+        <div className="flex flex-col gap-1 px-2 pt-1">
+          <FolderPathBar folder={folder} ancestors={folder.ancestors} />
+          <div className="px-1.5">
+            <FolderTitle folder={folder} />
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {folder.description && <span className="truncate">{folder.description}</span>}
+              <Badge variant="outline" className="text-[0.625rem]">
+                {itemCount} item{itemCount === 1 ? "" : "s"}
+              </Badge>
+            </div>
           </div>
         </div>
 
@@ -91,8 +93,9 @@ export type ViewType = "list" | "icons";
           <UploadWrapper uploadFile={performUpload} createFile={createFile}>
             <FolderListExplorer
               folder={folder}
-              setView={setViewType}
+              ancestorIds={ancestorIds}
               explorerState={explorerState}
+              uploadFiles={uploadFiles}
             />
           </UploadWrapper>
         </div>

@@ -6692,6 +6692,11 @@ type FixtureLens implements Lens {
 A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data.
 """
 type Folder {
+  """
+  The folders this one sits in, outermost first and its own parent last: the path a file browser shows above it. Empty for a root folder
+  """
+  ancestors: [Folder!]!
+
   """The annotation collections filed in this folder"""
   annotationCollections(filters: AnnotationCollectionFilter, ordering: [AnnotationCollectionOrder!]! = [], pagination: OffsetPaginationInput): [AnnotationCollection!]!
 
@@ -11030,6 +11035,11 @@ type Mutation {
   Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it
   """
   updateDistributionChartLayer(input: UpdateDistributionChartLayerInput!): DistributionChartLayer!
+
+  """
+  Rename a file. Only the record changes: the stored bytes keep their key
+  """
+  updateFile(input: UpdateFileInput!): File!
 
   """
   Retune how a fixture layer is drawn: its material override, wireframe and compositing. A patch -- an omitted field keeps its value
@@ -16855,6 +16865,17 @@ input UpdateDistributionChartLayerInput {
   order: Int = null
   valueColumn: String = null
   visible: Boolean = null
+}
+
+"""
+Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload
+"""
+input UpdateFileInput {
+  """The ID of the file to rename"""
+  id: ID!
+
+  """The new name"""
+  name: String!
 }
 
 """

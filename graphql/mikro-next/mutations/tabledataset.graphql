@@ -1,0 +1,13 @@
+# `cascade` takes along everything made from it (see PreflightDeleteTableDataset);
+# without it a delete of something anything was made from is refused.
+mutation DeleteTableDataset($id: ID!, $cascade: Boolean = false) {
+  deleteTableDataset(input: { id: $id, cascade: $cascade })
+}
+
+# A rename in place (the folder explorer's F2).
+mutation UpdateTableDatasetName($id: ID!, $name: String!) {
+  updateTableDataset(input: { id: $id, name: $name }) {
+    id
+    name
+  }
+}

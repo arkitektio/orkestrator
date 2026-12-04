@@ -1,7 +1,19 @@
 import { reportError } from "@/core/notify";
-import { FormDialog } from "@/core/dialogs/FormDialog";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/core/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +34,7 @@ import { cn } from "@/core/util/utils";
 import { MikroArrayDataset, MikroFixture, MikroFile, MikroFolder, MikroSparseDataset, MikroTableDataset } from "@/core/linkers";
 
 import { useTabActions } from "@/core/tabs/TabsProvider";
+import { usePaneNavigate } from "@/core/tabs/usePaneNavigate";
 import { Name } from "@/core/ui/name";
 import { SmartObjectButtonProps } from "@/core/smart/buildSmartAdapters";
 import { useDebounce } from "@/core/util/hooks/use-debounce";
@@ -31,18 +44,16 @@ import {
   ChildrenQuery,
   FolderChildKind,
   FolderFragment,
+  GetFoldersDocument,
   useChildrenCountsQuery,
   useChildrenQuery,
-  usePutArrayDatasetsInFolderMutation,
-  usePutFilesInFolderMutation,
-  usePutFoldersInFolderMutation,
-  usePutTableDatasetsInFolderMutation,
+  useCreateFolderMutation,
 } from "@/mikro/api/graphql";
-import { ViewType } from "@/mikro/pages/FolderPage";
 import { DragSession } from "@/core/dnd/engine";
-import { useSelection } from "@/core/dnd/selection/SelectionContext";
+import { useSelection, useSelectionSelector } from "@/core/dnd/selection/SelectionContext";
 import { smartDragStructures } from "@/core/smart/dragPayload";
 import { useSmartCanDrop, useSmartDrop } from "@/core/smart/hooks";
+import { structure } from "@/core/smart/structure";
 import { Structure } from "@/core/types";
 import {
   ArrowLeft,
@@ -53,10 +64,10 @@ import {
   Filter,
   File as FileIcon,
   Folder,
+  FolderPlus,
   LayoutGrid,
   List,
   PenLine,
-  Plus,
   RefreshCw,
   Search,
   Shapes,
@@ -67,13 +78,17 @@ import {
   SortDesc,
   Table,
   Table2,
+  Upload,
   X
 } from "lucide-react";
-import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CreateFolderForm } from "../../forms/CreateFolderForm";
 import { datasetStoredBytes } from "../../specs";
+import { useFileIntoFolder } from "../folder/useFileIntoFolder";
 import { DatasetStoredSize } from "./DatasetStoredSize";
+import { clickSelection, freeName, moveSelection, stepFocus } from "./explorerSelection";
+import { InlineNameInput } from "./InlineNameInput";
+import { isRenameable, useExplorerDelete, useExplorerRename } from "./useExplorerCommands";
 
 
 type ViewMode = "grid" | "list" | "table";
@@ -91,21 +106,22 @@ interface ExplorerFilters {
 }
 
 /**
- * Everything the folder's header row shows: search, type, sort, new folder,
- * view mode, refresh and paging. None of it lives in the explorer — the list
- * is only the list.
+ * Everything the folder's header row shows: search, new folder, view mode,
+ * refresh and paging. None of it lives in the explorer — the list is only the
+ * list.
  */
 interface FolderActionsProps {
   folder: FolderFragment;
   explorerState: ReturnType<typeof useFolderExplorer>;
 }
 
-
-
 interface FolderListExplorerProps {
   folder: FolderFragment;
-  setView: (type: ViewType) => void;
+  /** Every folder above this one: a folder among them cannot be filed here. */
+  ancestorIds: readonly string[];
   explorerState: ReturnType<typeof useFolderExplorer>;
+  /** Files picked with "Upload files…", to upload into this folder. */
+  uploadFiles: (files: File[]) => void;
 }
 
 type RawChild = ChildrenQuery["children"][number];
@@ -258,6 +274,16 @@ const KIND_OBJECT_BUTTONS: Partial<
   Fixture: MikroFixture.ObjectButton,
 };
 
+
+/** One row's key in the explorer: unique across kinds, unlike a bare id. */
+const itemKey = (item: { __typename: string; id: string }) => `${item.__typename}:${item.id}`;
+
+/** The structure a row stands for, when its kind has a smart model. */
+const structureOfItem = (item: ExplorerItem): Structure | null => {
+  const identifier = KIND_IDENTIFIERS[item.__typename];
+  return identifier ? structure(identifier, item.id, { label: itemName(item) }) : null;
+};
+
 /**
  * The row's own actions, revealed on hover: "open to the side" as a button of
  * its own — the one thing a file manager is asked for constantly — and the
@@ -282,9 +308,11 @@ const ExplorerItemActions = (props: { item: ExplorerItem; className?: string }) 
         "group-hover:opacity-100 focus-within:opacity-100 [&:has([data-state=open])]:opacity-100",
         props.className,
       )}
-      // The row is a drag source and a link; the actions are neither.
+      // The row is a drag source and selects on click; the actions are neither.
       draggable={false}
       onDragStart={(event) => event.preventDefault()}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
     >
       {to ? (
         <Button
@@ -309,7 +337,7 @@ const ExplorerItemActions = (props: { item: ExplorerItem; className?: string }) 
   );
 };
 
-const ExplorerItemIcon = (props: { item: ExplorerItem; className?: string }) => {
+const ExplorerItemIcon = (props: { kind: ExplorerKind; className?: string }) => {
   return (
     <span
       className={cn(
@@ -317,10 +345,17 @@ const ExplorerItemIcon = (props: { item: ExplorerItem; className?: string }) => 
         props.className,
       )}
     >
-      {createElement(ITEM_ICONS[props.item.__typename], { className: "h-4 w-4" })}
+      {createElement(ITEM_ICONS[props.kind], { className: "h-4 w-4" })}
     </span>
   );
 };
+
+/**
+ * The explorer draws its own selection (a tinted row), so the smart card's
+ * numbered corner badge and ring are switched off on its rows. The card keeps
+ * everything else: drag source, drop target, right-click menu.
+ */
+const QUIET_SELECTION = "selected:ring-0! selected:after:hidden!";
 
 const ExplorerItemSmart = (props: {
   item: ExplorerItem;
@@ -328,77 +363,67 @@ const ExplorerItemSmart = (props: {
 }) => {
   switch (props.item.__typename) {
     case "Folder":
-      return <MikroFolder.Smart object={props.item}>{props.children}</MikroFolder.Smart>;
+      return <MikroFolder.Smart object={props.item} className={QUIET_SELECTION}>{props.children}</MikroFolder.Smart>;
     case "ArrayDataset":
-      return <MikroArrayDataset.Smart object={props.item}>{props.children}</MikroArrayDataset.Smart>;
+      return <MikroArrayDataset.Smart object={props.item} className={QUIET_SELECTION}>{props.children}</MikroArrayDataset.Smart>;
     case "TableDataset":
-      return <MikroTableDataset.Smart object={props.item}>{props.children}</MikroTableDataset.Smart>;
+      return <MikroTableDataset.Smart object={props.item} className={QUIET_SELECTION}>{props.children}</MikroTableDataset.Smart>;
     case "File":
-      return <MikroFile.Smart object={props.item}>{props.children}</MikroFile.Smart>;
+      return <MikroFile.Smart object={props.item} className={QUIET_SELECTION}>{props.children}</MikroFile.Smart>;
     case "Fixture":
-      return <MikroFixture.Smart object={props.item}>{props.children}</MikroFixture.Smart>;
+      return <MikroFixture.Smart object={props.item} className={QUIET_SELECTION}>{props.children}</MikroFixture.Smart>;
     // Mesh and annotation collections have no smart model yet.
     default:
       return <>{props.children}</>;
   }
 };
 
-const ExplorerItemLink = (props: {
+/** What a row needs from the explorer: its state, and where its clicks go. */
+type RowState = {
   item: ExplorerItem;
-  className?: string;
-  children: React.ReactNode;
-}) => {
-  switch (props.item.__typename) {
-    case "Folder":
-      return (
-        <MikroFolder.DetailLink object={props.item} className={props.className}>
-          {props.children}
-        </MikroFolder.DetailLink>
-      );
-    case "ArrayDataset":
-      return (
-        <MikroArrayDataset.DetailLink object={props.item} className={props.className}>
-          {props.children}
-        </MikroArrayDataset.DetailLink>
-      );
-    case "TableDataset":
-      return (
-        <MikroTableDataset.DetailLink object={props.item} className={props.className}>
-          {props.children}
-        </MikroTableDataset.DetailLink>
-      );
-    case "File":
-      return (
-        <MikroFile.DetailLink object={props.item} className={props.className}>
-          {props.children}
-        </MikroFile.DetailLink>
-      );
-    case "Fixture":
-      return (
-        <MikroFixture.DetailLink object={props.item} className={props.className}>
-          {props.children}
-        </MikroFixture.DetailLink>
-      );
-    // No detail route for these yet — show the label, unlinked.
-    default:
-      return <span className={props.className}>{props.children}</span>;
-  }
+  selected: boolean;
+  focused: boolean;
+  /** The rename field, when this row is being renamed. */
+  renaming: React.ReactNode | null;
+  onClick: (event: React.MouseEvent) => void;
+  onDoubleClick: () => void;
 };
 
-const ExplorerGridItem = (props: { item: ExplorerItem }) => {
+/** The row as a file manager draws it: tinted when selected, outlined when focused. */
+const rowStateClasses = (row: Pick<RowState, "selected" | "focused">) =>
+  cn(
+    "select-none",
+    row.selected ? "bg-primary/10 hover:bg-primary/15" : "hover:bg-muted/30",
+    // Only while the explorer itself has the keyboard: a focus mark on a list
+    // you are not typing into is noise.
+    row.focused && "group-focus/explorer:outline group-focus/explorer:outline-1 group-focus/explorer:-outline-offset-1 group-focus/explorer:outline-ring/70",
+  );
+
+const ExplorerGridItem = (props: RowState) => {
   return (
     <ExplorerItemSmart item={props.item}>
-      <div className="group relative rounded-xl border border-border/60 bg-background/70 p-3 transition-colors hover:bg-muted/30">
+      <div
+        data-explorer-key={itemKey(props.item)}
+        onClick={props.onClick}
+        onDoubleClick={props.onDoubleClick}
+        className={cn(
+          "group relative rounded-xl border border-border/60 bg-background/70 p-3 transition-colors",
+          rowStateClasses(props),
+          props.selected && "border-primary/50",
+        )}
+      >
         <ExplorerItemActions item={props.item} className="absolute right-2 top-2 z-10" />
         <div className="flex flex-col items-start gap-3">
-          <ExplorerItemIcon item={props.item} className="h-12 w-12 rounded-xl" />
-          <div className="min-w-0">
-            <ExplorerItemLink
-              item={props.item}
-              className="line-clamp-2 text-sm font-medium text-foreground"
-            >
-              {itemName(props.item)}
-            </ExplorerItemLink>
+          <ExplorerItemIcon kind={props.item.__typename} className="h-12 w-12 rounded-xl" />
+          <div className="w-full min-w-0">
+            {props.renaming ?? (
+              <span
+                data-explorer-name
+                className="line-clamp-2 text-sm font-medium text-foreground"
+              >
+                {itemName(props.item)}
+              </span>
+            )}
             <p className="mt-1 text-xs text-muted-foreground">
               {getItemTypeLabel(props.item)}
             </p>
@@ -409,12 +434,16 @@ const ExplorerGridItem = (props: { item: ExplorerItem }) => {
   );
 };
 
-const ExplorerListItem = (props: { item: ExplorerItem; detailed?: boolean }) => {
+const ExplorerListItem = (props: RowState & { detailed?: boolean }) => {
   return (
     <ExplorerItemSmart item={props.item}>
       <div
+        data-explorer-key={itemKey(props.item)}
+        onClick={props.onClick}
+        onDoubleClick={props.onDoubleClick}
         className={cn(
-          "group relative grid items-center gap-3 border-b border-border/50 px-3 py-2 transition-colors hover:bg-muted/30",
+          "group relative grid items-center gap-3 border-b border-border/50 px-3 py-2 transition-colors",
+          rowStateClasses(props),
           props.detailed
             ? "grid-cols-[minmax(0,1.6fr)_120px_minmax(0,0.9fr)]"
             : "grid-cols-[minmax(0,1fr)_120px]",
@@ -425,14 +454,16 @@ const ExplorerListItem = (props: { item: ExplorerItem; detailed?: boolean }) => 
           className="absolute right-3 top-1/2 z-10 -translate-y-1/2"
         />
         <div className="flex min-w-0 items-center gap-3">
-          <ExplorerItemIcon item={props.item} />
-          <div className="min-w-0">
-            <ExplorerItemLink
-              item={props.item}
-              className="block min-w-0 text-sm font-medium text-foreground"
-            >
-              <Name>{itemName(props.item)}</Name>
-            </ExplorerItemLink>
+          <ExplorerItemIcon kind={props.item.__typename} />
+          <div className="min-w-0 flex-1">
+            {props.renaming ?? (
+              <span
+                data-explorer-name
+                className="block min-w-0 text-sm font-medium text-foreground"
+              >
+                <Name>{itemName(props.item)}</Name>
+              </span>
+            )}
             <p className="truncate text-xs text-muted-foreground">
               {getItemMeta(props.item)}
             </p>
@@ -448,6 +479,45 @@ const ExplorerListItem = (props: { item: ExplorerItem; detailed?: boolean }) => 
         ) : null}
       </div>
     </ExplorerItemSmart>
+  );
+};
+
+/**
+ * The folder being named, before it exists: drawn where the new folder will
+ * be, in the view's own shape, with the name field open.
+ */
+const PendingFolder = (props: { viewMode: ViewMode; field: React.ReactNode }) => {
+  if (props.viewMode === "grid") {
+    return (
+      <div className="rounded-xl border border-primary/50 bg-primary/5 p-3">
+        <div className="flex flex-col items-start gap-3">
+          <ExplorerItemIcon kind="Folder" className="h-12 w-12 rounded-xl" />
+          <div className="w-full min-w-0">
+            {props.field}
+            <p className="mt-1 text-xs text-muted-foreground">Folder</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={cn(
+        "grid items-center gap-3 border-b border-border/50 bg-primary/5 px-3 py-2",
+        props.viewMode === "table"
+          ? "grid-cols-[minmax(0,1.6fr)_120px_minmax(0,0.9fr)]"
+          : "grid-cols-[minmax(0,1fr)_120px]",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <ExplorerItemIcon kind="Folder" />
+        <div className="min-w-0 flex-1">
+          {props.field}
+          <p className="truncate text-xs text-muted-foreground">New folder</p>
+        </div>
+      </div>
+      <div className="text-xs text-muted-foreground">Folder</div>
+    </div>
   );
 };
 
@@ -677,35 +747,351 @@ const ExplorerColumns = (props: {
   );
 };
 
-export const FolderListExplorer = (props: FolderListExplorerProps) => {
-  const refetchChildren = {
-    refetchQueries: ['Children'],
-    awaitRefetchQueries: true,
-  };
-  const [putFolders] = usePutFoldersInFolderMutation(refetchChildren);
-  const [putFiles] = usePutFilesInFolderMutation(refetchChildren);
-  const [putArrayDatasets] = usePutArrayDatasetsInFolderMutation(refetchChildren);
-  const [putTableDatasets] = usePutTableDatasetsInFolderMutation(refetchChildren);
 
-  // Use the explorer state passed from parent
+/** Keys a field is typing with: never the explorer's. */
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.closest("input, textarea, select") !== null);
+
+/** How long the second, separate click on a selected name waits before renaming. */
+const SLOW_CLICK_MS = 500;
+
+export const FolderListExplorer = (props: FolderListExplorerProps) => {
+  const navigate = usePaneNavigate();
+  const fileInto = useFileIntoFolder();
+  const rename = useExplorerRename();
+  const [createFolder] = useCreateFolderMutation({ refetchQueries: [GetFoldersDocument] });
+
   const {
     filters,
     updateFilters,
     getTypeCount,
     setSearchInput,
     viewMode,
+    setViewMode,
     loading,
     error,
-    filteredAndSortedData,
-    renderableChildren,
+    filteredAndSortedData: items,
     refetch,
     debouncedSearch,
     totalCount,
+    creating,
+    setCreating,
   } = props.explorerState;
 
   // The server counts what the search and the type filter page through, so
   // the footer says how many there are, not how many this page holds.
-  const totalItems = totalCount ?? filteredAndSortedData.length;
+  const totalItems = totalCount ?? items.length;
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const uploadRef = useRef<HTMLInputElement | null>(null);
+
+  /* ---------------------------------------------------------------- */
+  /* Selection: the app's, so a drag and the smart menu act on it.     */
+  /* ---------------------------------------------------------------- */
+
+  const storeSelection = useSelectionSelector((state) => state.selection);
+  const setSelection = useSelectionSelector((state) => state.setSelection);
+
+  const order = useMemo(() => items.map(itemKey), [items]);
+  const { itemByKey, rowKeyOfStructure } = useMemo(() => {
+    const itemByKey = new Map<string, ExplorerItem>();
+    const rowKeyOfStructure = new Map<string, string>();
+    for (const item of items) {
+      itemByKey.set(itemKey(item), item);
+      const identifier = KIND_IDENTIFIERS[item.__typename];
+      if (identifier) rowKeyOfStructure.set(structureKey(identifier, item.id), itemKey(item));
+    }
+    return { itemByKey, rowKeyOfStructure };
+  }, [items]);
+
+  /** The rows of this page that are selected, in display order. */
+  const selectedKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const entry of storeSelection) {
+      const key = rowKeyOfStructure.get(structureKey(entry.identifier, entry.id));
+      if (key) keys.add(key);
+    }
+    return order.filter((key) => keys.has(key));
+  }, [storeSelection, rowKeyOfStructure, order]);
+  const selectedSet = useMemo(() => new Set(selectedKeys), [selectedKeys]);
+
+  /** The selected rows as structures: what Delete acts on. */
+  const selectedStructures = useMemo(
+    () =>
+      selectedKeys
+        .map((key) => itemByKey.get(key))
+        .map((item) => (item ? structureOfItem(item) : null))
+        .filter((entry): entry is Structure => entry !== null),
+    [selectedKeys, itemByKey],
+  );
+
+  const anchorRef = useRef<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+  /**
+   * Put `keys` in the store. A plain pick replaces whatever was selected,
+   * anywhere; a Ctrl/⌘ pick keeps what is selected outside this folder.
+   */
+  const applySelection = useCallback(
+    (keys: string[], keepOutside: boolean) => {
+      const mine = keys
+        .map((key) => itemByKey.get(key))
+        .map((item) => (item ? structureOfItem(item) : null))
+        .filter((entry): entry is Structure => entry !== null);
+      const outside = keepOutside
+        ? storeSelection.filter(
+            (entry) => !rowKeyOfStructure.has(structureKey(entry.identifier, entry.id)),
+          )
+        : [];
+      setSelection([...outside, ...mine]);
+    },
+    [itemByKey, rowKeyOfStructure, storeSelection, setSelection],
+  );
+
+  const clearSelection = useCallback(() => {
+    anchorRef.current = null;
+    setSelection([]);
+  }, [setSelection]);
+
+  /* ---------------------------------------------------------------- */
+  /* Opening, renaming, creating, deleting                             */
+  /* ---------------------------------------------------------------- */
+
+  const open = useCallback(
+    (item: ExplorerItem) => {
+      const to = KIND_LINKS[item.__typename]?.(item.id);
+      if (to) navigate(to);
+    },
+    [navigate],
+  );
+
+  const goUp = useCallback(() => {
+    if (props.folder.parent) navigate(MikroFolder.linkBuilder(props.folder.parent.id));
+  }, [navigate, props.folder.parent]);
+
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const renameTimer = useRef<number | null>(null);
+  const cancelRenameTimer = () => {
+    if (renameTimer.current !== null) window.clearTimeout(renameTimer.current);
+    renameTimer.current = null;
+  };
+  useEffect(() => cancelRenameTimer, []);
+
+  const startRename = useCallback(
+    (key: string | null) => {
+      const item = key ? itemByKey.get(key) : undefined;
+      if (!key || !item || !isRenameable(item.__typename)) return;
+      setCreating(false);
+      setRenamingKey(key);
+    },
+    [itemByKey, setCreating],
+  );
+
+  /** Back to the list after a field closes, so the keys keep working. */
+  const refocus = () => containerRef.current?.focus({ preventScroll: true });
+
+  const commitRename = async (item: ExplorerItem, name: string) => {
+    if (!isRenameable(item.__typename)) return;
+    try {
+      await rename(item.__typename, item.id, name);
+    } catch (renameError) {
+      reportError(renameError, "Couldn't rename it");
+      throw renameError;
+    }
+    setRenamingKey(null);
+    refocus();
+  };
+
+  const newFolderName = useMemo(
+    () =>
+      freeName(
+        "New folder",
+        items.filter((item) => item.__typename === "Folder").map((item) => itemName(item) ?? ""),
+      ),
+    [items],
+  );
+
+  const commitCreate = async (name: string) => {
+    let id: string | undefined;
+    try {
+      const result = await createFolder({
+        variables: { input: { name, parent: props.folder.id } },
+      });
+      id = result.data?.createFolder.id;
+      await refetch();
+    } catch (createError) {
+      reportError(createError, "Couldn't create the folder");
+      throw createError;
+    }
+    setCreating(false);
+    if (id) {
+      // The new folder is what you are working with now, as in any file manager.
+      const key = `Folder:${id}`;
+      anchorRef.current = key;
+      setFocusedKey(key);
+      setSelection([structure("@mikro/folder", id, { label: name })]);
+    }
+    refocus();
+  };
+
+  const { deleteSelected, canDelete, confirmationDialogs } = useExplorerDelete(
+    selectedStructures,
+    () => void refetch(),
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* Mouse                                                             */
+  /* ---------------------------------------------------------------- */
+
+  const rowClick = (item: ExplorerItem) => (event: React.MouseEvent) => {
+    // The row owns its clicks: the smart card under it would otherwise also
+    // toggle on Shift, its own convention elsewhere in the app.
+    event.stopPropagation();
+    const key = itemKey(item);
+    const modifiers = { range: event.shiftKey, toggle: event.ctrlKey || event.metaKey };
+    const wasOnlySelection =
+      !modifiers.range && !modifiers.toggle && selectedKeys.length === 1 && selectedKeys[0] === key;
+
+    const step = clickSelection(order, selectedKeys, anchorRef.current, key, modifiers);
+    anchorRef.current = step.anchor;
+    applySelection(step.selected, modifiers.toggle);
+    setFocusedKey(key);
+
+    cancelRenameTimer();
+    // A second, unhurried click on the name of the one selected item renames
+    // it. A double click cancels this and opens instead.
+    if (
+      wasOnlySelection &&
+      event.detail === 1 &&
+      event.target instanceof HTMLElement &&
+      event.target.closest("[data-explorer-name]") &&
+      isRenameable(item.__typename)
+    ) {
+      renameTimer.current = window.setTimeout(() => startRename(key), SLOW_CLICK_MS);
+    }
+  };
+
+  const rowDoubleClick = (item: ExplorerItem) => () => {
+    cancelRenameTimer();
+    open(item);
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Keyboard: on the list itself, never while a field has the keys.  */
+  /* ---------------------------------------------------------------- */
+
+  const gridColumns = () => {
+    if (viewMode !== "grid" || !gridRef.current) return 1;
+    const template = getComputedStyle(gridRef.current).gridTemplateColumns;
+    return Math.max(1, template.split(" ").filter(Boolean).length);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (isTypingTarget(event.target)) return;
+    // A focused button inside a row (its hover actions) keeps Enter and Space.
+    const onList = event.target === event.currentTarget;
+    const mod = event.ctrlKey || event.metaKey;
+    const focusIndex = focusedKey ? order.indexOf(focusedKey) : -1;
+
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown":
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "Home":
+      case "End": {
+        if (event.key === "ArrowUp" && event.altKey) {
+          event.preventDefault();
+          goUp();
+          return;
+        }
+        const next = stepFocus(order.length, focusIndex, event.key, gridColumns());
+        if (next < 0) return;
+        event.preventDefault();
+        const key = order[next];
+        const step = moveSelection(order, selectedKeys, anchorRef.current, key, {
+          range: event.shiftKey,
+          toggle: mod,
+        });
+        anchorRef.current = step.anchor;
+        if (!(mod && !event.shiftKey)) applySelection(step.selected, false);
+        setFocusedKey(key);
+        return;
+      }
+      case "Enter": {
+        if (!onList) return;
+        const item = focusedKey ? itemByKey.get(focusedKey) : undefined;
+        if (item) {
+          event.preventDefault();
+          open(item);
+        }
+        return;
+      }
+      case "F2": {
+        event.preventDefault();
+        startRename(
+          focusedKey && selectedSet.has(focusedKey)
+            ? focusedKey
+            : selectedKeys.length === 1
+              ? selectedKeys[0]
+              : focusedKey,
+        );
+        return;
+      }
+      case "Delete": {
+        if (!canDelete) return;
+        event.preventDefault();
+        void deleteSelected();
+        return;
+      }
+      case "Backspace": {
+        event.preventDefault();
+        goUp();
+        return;
+      }
+      case "Escape": {
+        if (selectedKeys.length === 0) return;
+        event.preventDefault();
+        clearSelection();
+        return;
+      }
+      case "a":
+      case "A": {
+        if (!mod) return;
+        event.preventDefault();
+        anchorRef.current = order[0] ?? null;
+        applySelection(order, false);
+        return;
+      }
+      case "n":
+      case "N": {
+        if (!mod || !event.shiftKey) return;
+        event.preventDefault();
+        setRenamingKey(null);
+        setCreating(true);
+        return;
+      }
+    }
+  };
+
+  // Keep the focused row on screen as the arrows walk past the edge.
+  useEffect(() => {
+    if (!focusedKey) return;
+    containerRef.current
+      ?.querySelector(`[data-explorer-key="${CSS.escape(focusedKey)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [focusedKey]);
+
+  // Starting a new folder takes the keys from wherever they were.
+  useEffect(() => {
+    if (creating) setRenamingKey(null);
+  }, [creating]);
+
+  /* ---------------------------------------------------------------- */
+  /* Dropping structures in: filed into this folder.                   */
+  /* ---------------------------------------------------------------- */
 
   /**
    * What this folder already holds, by structure key — plus the folder
@@ -713,16 +1099,15 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
    */
   const members = useMemo(() => {
     const keys = new Set<string>([structureKey("@mikro/folder", props.folder.id)]);
-    for (const child of renderableChildren) {
+    for (const child of items) {
       const identifier = KIND_IDENTIFIERS[child.__typename];
       if (identifier) keys.add(structureKey(identifier, child.id));
     }
     return keys;
-  }, [renderableChildren, props.folder.id]);
+  }, [items, props.folder.id]);
 
   const isMember = useCallback(
-    (structure: Structure) =>
-      members.has(structureKey(structure.identifier, structure.id)),
+    (entry: Structure) => members.has(structureKey(entry.identifier, entry.id)),
     [members],
   );
 
@@ -747,32 +1132,16 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
 
   const canDrop = useSmartCanDrop(acceptsDrop);
   const [{ isOver }, dropRef] = useSmartDrop(
-    async (structures: Structure[]) => {
-      const idsFor = (identifier: string) =>
-        structures
-          .filter((item) => item.identifier === identifier && !isMember(item))
-          .map((item) => item.id);
-
-      // One mutation per kind — the backend files each kind separately.
-      const filings = [
-        [idsFor("@mikro/folder"), putFolders],
-        [idsFor("@mikro/file"), putFiles],
-        [idsFor("@mikro/arraydataset"), putArrayDatasets],
-        [idsFor("@mikro/tabledataset"), putTableDatasets],
-      ] as const;
-
-      try {
-        let filed = false;
-        for (const [selfs, mutate] of filings) {
-          if (selfs.length === 0) continue;
-          await mutate({ variables: { selfs, other: props.folder.id } });
-          filed = true;
-        }
-
-        if (filed) refetch?.();
-      } catch (dropError) {
-        reportError(dropError, "Couldn't move the items into the folder");
-      }
+    (structures: Structure[]) => {
+      fileInto(
+        structures,
+        { id: props.folder.id, ancestorIds: props.ancestorIds },
+        isMember,
+      )
+        .then((filed) => {
+          if (filed > 0) void refetch();
+        })
+        .catch((dropError) => reportError(dropError, "Couldn't move the items into the folder"));
     },
     { accepts: acceptsDrop },
   );
@@ -783,6 +1152,51 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
     },
     [dropRef],
   );
+
+  /* ---------------------------------------------------------------- */
+  /* Rendering                                                         */
+  /* ---------------------------------------------------------------- */
+
+  const rowState = (item: ExplorerItem): RowState => {
+    const key = itemKey(item);
+    return {
+      item,
+      selected: selectedSet.has(key),
+      focused: focusedKey === key,
+      renaming:
+        renamingKey === key ? (
+          <InlineNameInput
+            aria-label="New name"
+            initial={itemName(item) ?? ""}
+            keepExtension={item.__typename === "File"}
+            onCommit={(name) => commitRename(item, name)}
+            onCancel={() => {
+              setRenamingKey(null);
+              refocus();
+            }}
+          />
+        ) : null,
+      onClick: rowClick(item),
+      onDoubleClick: rowDoubleClick(item),
+    };
+  };
+
+  const pending = creating ? (
+    <PendingFolder
+      viewMode={viewMode}
+      field={
+        <InlineNameInput
+          aria-label="Folder name"
+          initial={newFolderName}
+          onCommit={commitCreate}
+          onCancel={() => {
+            setCreating(false);
+            refocus();
+          }}
+        />
+      }
+    />
+  ) : null;
 
   return (
     <div className="flex h-full w-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-background/80 shadow-sm">
@@ -823,60 +1237,159 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
             getTypeCount={getTypeCount}
           />
 
-          <div className="flex-1 overflow-auto p-2">
-            {viewMode === "grid" ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                {filteredAndSortedData.map((child) => (
-                  <ExplorerGridItem key={child.id} item={child} />
-                ))}
-              </div>
-            ) : null}
+          {/* Right-click on a row is the row's smart menu (the app-wide
+              surface claims it first, in the capture phase, and prevents
+              the default). What reaches this trigger is a right-click on
+              empty space: the folder's own menu. */}
+          <ContextMenu>
+            <ContextMenuTrigger asChild>
+              <div
+                ref={containerRef}
+                tabIndex={0}
+                role="listbox"
+                aria-multiselectable
+                aria-label={`Contents of ${props.folder.name}`}
+                onKeyDown={onKeyDown}
+                onClick={(event) => {
+                  // A click on empty space lets go of the selection.
+                  if (
+                    event.target instanceof Element &&
+                    !event.target.closest("[data-explorer-key]")
+                  ) {
+                    clearSelection();
+                  }
+                }}
+                className="group/explorer flex-1 overflow-auto p-2 outline-none"
+              >
+                {viewMode === "grid" ? (
+                  <div
+                    ref={gridRef}
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+                  >
+                    {pending}
+                    {items.map((child) => (
+                      <ExplorerGridItem key={itemKey(child)} {...rowState(child)} />
+                    ))}
+                  </div>
+                ) : (
+                  <div>
+                    {pending}
+                    {items.map((child) => (
+                      <ExplorerListItem
+                        key={itemKey(child)}
+                        {...rowState(child)}
+                        detailed={viewMode === "table"}
+                      />
+                    ))}
+                  </div>
+                )}
 
-            {viewMode === "list" ? (
-              <div>
-                {filteredAndSortedData.map((child) => (
-                  <ExplorerListItem key={child.id} item={child} />
-                ))}
-              </div>
-            ) : null}
+                {loading && (
+                  <div className="flex items-center justify-center py-12">
+                    <RefreshCw className="h-6 w-6 animate-spin" />
+                    <span className="ml-2">Loading...</span>
+                  </div>
+                )}
 
-            {viewMode === "table" ? (
-              <div>
-                {filteredAndSortedData.map((child) => (
-                  <ExplorerListItem key={child.id} item={child} detailed />
-                ))}
-              </div>
-            ) : null}
+                {error && (
+                  <div className="flex items-center justify-center py-12 text-destructive">
+                    {error.message}
+                  </div>
+                )}
 
-            {loading && (
-              <div className="flex items-center justify-center py-12">
-                <RefreshCw className="h-6 w-6 animate-spin" />
-                <span className="ml-2">Loading...</span>
+                {items.length === 0 && !creating && !loading && !error && (
+                  <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+                    <Folder className="mb-3 h-12 w-12" />
+                    <div className="text-lg font-medium">This folder is empty</div>
+                    <div className="mt-1 text-sm">
+                      {debouncedSearch || filters.type !== "all"
+                        ? "Try adjusting the search or active filter"
+                        : "Drag datasets, tables or folders here, drop files from your computer to upload them, or right-click for a new folder"}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-56">
+              <ContextMenuItem
+                onSelect={() => {
+                  setRenamingKey(null);
+                  setCreating(true);
+                }}
+              >
+                <FolderPlus className="mr-2 h-4 w-4" />
+                New folder
+                <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => uploadRef.current?.click()}>
+                <Upload className="mr-2 h-4 w-4" />
+                Upload files…
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuSub>
+                <ContextMenuSubTrigger>
+                  <LayoutGrid className="mr-2 h-4 w-4" />
+                  View
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  <ContextMenuRadioGroup
+                    value={viewMode}
+                    onValueChange={(value) => setViewMode(value as ViewMode)}
+                  >
+                    <ContextMenuRadioItem value="grid">Grid</ContextMenuRadioItem>
+                    <ContextMenuRadioItem value="list">List</ContextMenuRadioItem>
+                    <ContextMenuRadioItem value="table">Details</ContextMenuRadioItem>
+                  </ContextMenuRadioGroup>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+              <ContextMenuSub>
+                <ContextMenuSubTrigger>
+                  <SortAsc className="mr-2 h-4 w-4" />
+                  Sort by
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  <ContextMenuRadioGroup
+                    value={filters.sortField}
+                    onValueChange={(value) => updateFilters({ sortField: value as SortField })}
+                  >
+                    <ContextMenuRadioItem value="name">Name</ContextMenuRadioItem>
+                    <ContextMenuRadioItem value="kind">Type</ContextMenuRadioItem>
+                    <ContextMenuRadioItem value="size">Size</ContextMenuRadioItem>
+                  </ContextMenuRadioGroup>
+                  <ContextMenuSeparator />
+                  <ContextMenuRadioGroup
+                    value={filters.sortDirection}
+                    onValueChange={(value) => updateFilters({ sortDirection: value as SortDirection })}
+                  >
+                    <ContextMenuRadioItem value="asc">Ascending</ContextMenuRadioItem>
+                    <ContextMenuRadioItem value="desc">Descending</ContextMenuRadioItem>
+                  </ContextMenuRadioGroup>
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+              <ContextMenuItem onSelect={() => void refetch()}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Refresh
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
 
-            {error && (
-              <div className="flex items-center justify-center py-12 text-destructive">
-                {error.message}
-              </div>
-            )}
-
-            {filteredAndSortedData.length === 0 && !loading && !error && (
-              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-                <Folder className="mb-3 h-12 w-12" />
-                <div className="text-lg font-medium">This folder is empty</div>
-                <div className="mt-1 text-sm">
-                  {debouncedSearch || filters.type !== "all"
-                    ? "Try adjusting the search or active filter"
-                    : "Drag datasets, tables or folders here, or drop files from your computer to upload them"}
-                </div>
-              </div>
-            )}
-          </div>
+          <input
+            ref={uploadRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              // Cleared, so picking the same file again still fires.
+              event.target.value = "";
+              if (files.length > 0) props.uploadFiles(files);
+            }}
+          />
 
           <div className="flex items-center justify-between gap-3 border-t border-border/70 px-4 py-2 text-xs text-muted-foreground">
             <span>
               {totalItems} item{totalItems === 1 ? "" : "s"}
+              {selectedKeys.length > 0 ? ` · ${selectedKeys.length} selected` : ""}
             </span>
             {/* Every narrowing in force, each one clearable. The type filter
                 also shows on its own column; the search has no column to show
@@ -903,6 +1416,7 @@ export const FolderListExplorer = (props: FolderListExplorerProps) => {
           </div>
         </div>
       </div>
+      {confirmationDialogs}
     </div>
   );
 };
@@ -925,6 +1439,7 @@ export const FolderExplorerActions = ({ folder, explorerState }: FolderActionsPr
     data,
     totalCount,
     refetch,
+    setCreating,
   } = explorerState;
   const { selection, bselection } = useSelection();
 
@@ -952,21 +1467,19 @@ export const FolderExplorerActions = ({ folder, explorerState }: FolderActionsPr
         </div>
       </PageAction.Slot>
 
-      {/* New Folder */}
+      {/* New folder: opens a row in the list with its name ready to type,
+          as a file manager does — not a form. */}
       <PageAction.Slot alwaysShow collapse="icon">
-        <FormDialog
-          trigger={
-            <ActionTrigger size="sm" aria-label="New Folder" className="border-border/70 bg-background/80">
-              <Plus className="w-4 h-4" />
-              <ActionLabel>New Folder</ActionLabel>
-            </ActionTrigger>
-          }
-          onSubmit={() => {
-            // Refetch will be handled by the mutation
-          }}
+        <ActionTrigger
+          size="sm"
+          aria-label={`New folder in ${folder.name}`}
+          title="New folder (Ctrl+Shift+N)"
+          className="border-border/70 bg-background/80"
+          onClick={() => setCreating(true)}
         >
-          <CreateFolderForm parentFolderId={folder.id} />
-        </FormDialog>
+          <FolderPlus className="w-4 h-4" />
+          <ActionLabel>New folder</ActionLabel>
+        </ActionTrigger>
       </PageAction.Slot>
 
       {/* Selection Info: a readout, not an action — it goes rather than
@@ -976,20 +1489,6 @@ export const FolderExplorerActions = ({ folder, explorerState }: FolderActionsPr
           <Badge variant="secondary">{selection.length} selected</Badge>
           {bselection.length > 0 && <Badge variant="destructive">+{bselection.length}</Badge>}
         </PageAction.Slot>
-      )}
-
-      {/* Bulk Actions */}
-      {selection.length > 0 && (
-        <PageAction
-          priority={15}
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            console.log("Bulk actions for:", selection);
-          }}
-        >
-          Actions <ChevronDown className="w-4 h-4 ml-1" />
-        </PageAction>
       )}
 
       {/* View Mode Toggles: one control — a picker missing half its options
@@ -1018,8 +1517,8 @@ export const FolderExplorerActions = ({ folder, explorerState }: FolderActionsPr
           variant={viewMode === "table" ? "default" : "ghost"}
           size="sm"
           icon={<Table className="w-4 h-4" />}
-          menuLabel="Table view"
-          aria-label="Table view"
+          menuLabel="Details view"
+          aria-label="Details view"
           onClick={() => setViewMode("table")}
         />
       </PageActionGroup>
@@ -1082,7 +1581,6 @@ export const FolderExplorerActions = ({ folder, explorerState }: FolderActionsPr
   );
 };
 
-
 /** The kinds each type filter asks the server for. */
 const MATCHES_FILTER: Record<Exclude<FilterType, "all">, FolderChildKind[]> = {
   folders: [FolderChildKind.Folder],
@@ -1111,6 +1609,9 @@ export const useFolderExplorer = (folder: FolderFragment) => {
     sortField: (searchParams.get('sortField') as SortField) || 'name',
     sortDirection: (searchParams.get('sortDirection') as SortDirection) || 'asc',
   });
+
+  // The inline "New folder" row: open while a name is being typed.
+  const [creating, setCreating] = useState(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>(
     (searchParams.get('viewMode') as ViewMode) || 'table'
@@ -1171,7 +1672,6 @@ export const useFolderExplorer = (folder: FolderFragment) => {
     () => (children ?? []).filter(isRenderable),
     [children],
   );
-  const renderableChildren = filteredAndSortedData;
 
   const setSearchInputValue = useCallback((value: string) => {
     setSearchInput(value);
@@ -1208,11 +1708,11 @@ export const useFolderExplorer = (folder: FolderFragment) => {
     loading,
     error,
     filteredAndSortedData,
-    // Everything the folder holds, before the client-side type filter — what
-    // the drop target checks a drag against.
-    renderableChildren,
+
+    creating,
 
     // Actions
+    setCreating,
     setSearchInput: setSearchInputValue,
     setFilters,
     setViewMode,
