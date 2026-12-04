@@ -24,8 +24,6 @@ export const settingsValidator = zod.object({
    * here, on this machine only.
    */
   brandSource: zod.enum(["membership", "local"]),
-  /** Let the open scene's main layer drive the brand hue. */
-  sceneThemeSync: zod.boolean(),
   /**
    * Take a scene's thumbnail automatically the first time it is opened.
    *
@@ -106,6 +104,12 @@ export const settingsValidator = zod.object({
   experimentAnnotationHover: zod.boolean(),
   /** Running tasks as live rows in the rail, rather than only on their page. */
   experimentTaskIsland: zod.boolean(),
+  // To try, OFF by default (the switches below the card on that page).
+  /**
+   * Let the open scene's main layer drive the brand hue. Was `sceneThemeSync`
+   * (on by default) under Appearance; renamed so a saved "on" does not carry over.
+   */
+  experimentSceneThemeSync: zod.boolean(),
 
   // ── Voice input (see `src/renderer/src/voice`) ──
   /** Master switch. Off means nothing voice-related is loaded or run. */
@@ -234,7 +238,6 @@ export const defaultSettings: Settings = {
   brandHue: 267.256,
   brandChroma: 0.20962,
   brandSource: "membership",
-  sceneThemeSync: true,
   autoSceneSnapshot: true,
   sceneScrollGesture: "auto",
   keepAnnotatingWhileDrawing: true,
@@ -251,6 +254,7 @@ export const defaultSettings: Settings = {
   experimentMenuPrefetch: true,
   experimentAnnotationHover: true,
   experimentTaskIsland: true,
+  experimentSceneThemeSync: false,
   voiceControl: false,
   voiceEngine: "native",
   voiceLanguage: "auto",

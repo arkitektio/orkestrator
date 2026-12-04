@@ -88,7 +88,7 @@ export const CanvasHueProbe = () => {
   const viewerApi = useViewerStoreApi();
   const viewApi = useViewStoreApi();
   const { settings } = useSettings();
-  const enabled = settings.sceneThemeSync !== false;
+  const enabled = settings.experimentSceneThemeSync === true;
 
   // Frame-loop closures are long-lived; refs keep them reading current values
   // without resubscribing.

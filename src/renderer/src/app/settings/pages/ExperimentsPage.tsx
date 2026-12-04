@@ -30,6 +30,16 @@ export const ExperimentsPage = () => (
           />
         </CardContent>
       </Card>
+      {/* Only here to be tried: off by default. */}
+      <Card>
+        <CardContent className="space-y-6">
+          <SwitchField
+            name="experimentSceneThemeSync"
+            label="Scene theme sync"
+            description="Tint the app to the main layer's colormap while a scene or image is open (off by default)"
+          />
+        </CardContent>
+      </Card>
       {/* Not a recent feature on by default: off, and meant to stay off for most. */}
       <McpServerCard />
     </SettingsForm>

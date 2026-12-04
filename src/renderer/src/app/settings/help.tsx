@@ -23,11 +23,12 @@ export const SETTINGS_HELP: Record<string, ReactNode> = {
   ),
   experiments: (
     <PageHelp
-      intro="Recent features, on by default. Switch one off if it gets in the way: the app then works as it did before that feature landed."
+      intro="Recent features, on by default. Switch one off if it gets in the way: the app then works as it did before that feature landed. Below them are features to try, off by default."
       steps={[
         <>Switch <b>Menu prefetching</b> off if right-click menus misbehave. They then load when opened instead of on hover.</>,
         <>Switch <b>Annotation hover button</b> off to stop the button that follows the pointer over annotations in a scene.</>,
         <>Switch <b>Live tasks in the sidebar</b> off to see running tasks only on their own page.</>,
+        <>Switch <b>Scene theme sync</b> on to tint the app to the main layer’s colormap while a scene or image is open. It is off by default.</>,
       ]}
       tips={[
         <>Changes are saved as you make them.</>,
@@ -39,7 +40,6 @@ export const SETTINGS_HELP: Record<string, ReactNode> = {
       intro="How the app looks: light or dark, its colours, how large content is drawn and how the sidebar sits over your desktop."
       steps={[
         <>Under <b>Colour</b>, choose light or dark mode and the brand colours the app is tinted with.</>,
-        <>Switch <b>Scene theme sync</b> on to tint the app to the main layer’s colormap while a scene or image is open.</>,
         <>Under <b>Size</b>, zoom the page content in or out. The sidebar keeps its size.</>,
         <>Under <b>Menus</b>, choose how strongly the right-click menu lifts off the page.</>,
         <>Switch <b>Translucent sidebar</b> on to let the desktop show through the sidebar, and set how much.</>,

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetBrandTheme, setBrandBase } from "./brandTheme";
 import { unwrapHue, useBrandOverride } from "./useBrandOverride";
 
-const settings = { sceneThemeSync: true };
+const settings = { experimentSceneThemeSync: true };
 
 vi.mock("./SettingsContext", () => ({
   useSettings: () => ({ settings, setSettings: () => {} }),
@@ -51,7 +51,7 @@ describe("useBrandOverride", () => {
     resetBrandTheme();
     document.documentElement.classList.remove("brand-animating");
     setBrandBase({ hue: BASE_HUE, chroma: BASE_CHROMA });
-    settings.sceneThemeSync = true;
+    settings.experimentSceneThemeSync = true;
   });
 
   afterEach(() => {
@@ -87,7 +87,7 @@ describe("useBrandOverride", () => {
   });
 
   it("is inert when the setting is off", () => {
-    settings.sceneThemeSync = false;
+    settings.experimentSceneThemeSync = false;
     renderHook(() => useBrandOverride({ hue: 30, chroma: 0.2 }));
 
     expect(renderedHue()).toBeCloseTo(BASE_HUE, 5);

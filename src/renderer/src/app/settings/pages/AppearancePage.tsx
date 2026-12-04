@@ -151,11 +151,6 @@ export const AppearancePage = () => (
         </CardHeader>
         <CardContent className="space-y-6">
           <ColorModeField />
-          <SwitchField
-            name="sceneThemeSync"
-            label="Scene theme sync"
-            description="Tint the app to the main layer's colormap while a scene or image is open"
-          />
           <BrandFields />
         </CardContent>
       </Card>

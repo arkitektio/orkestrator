@@ -66,12 +66,12 @@ export const unwrapHue = (from: number, to: number) =>
  * Pass null when there is nothing to tint to at all (no layer) — the user's own
  * brand color is then left alone. A target with a null HUE is different: it
  * still applies its chroma, so a grey colormap desaturates the app rather than
- * being ignored. Honours the `sceneThemeSync` setting; with it off the hook is
+ * being ignored. Honours the `experimentSceneThemeSync` setting; with it off the hook is
  * inert.
  */
 export const useBrandOverride = (target: BrandTarget | null) => {
   const { settings } = useSettings();
-  const enabled = settings.sceneThemeSync !== false;
+  const enabled = settings.experimentSceneThemeSync === true;
 
   const hue = target?.hue ?? null;
   const chroma = target?.chroma ?? null;
