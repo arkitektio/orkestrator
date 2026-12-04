@@ -1,3 +1,15 @@
+# [8.42.0](https://github.com/arkitektio/orkestrator/compare/v8.41.0...v8.42.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** a budget-share change rebuilds the scene's brick pools ([b1adef6](https://github.com/arkitektio/orkestrator/commit/b1adef67e300fade9a7949d18fe6c20a9d20f684))
+
+
+### Features
+
+* **mikro:** a quad view, XY / XZ / YZ slices beside the 3D view ([b17a3c8](https://github.com/arkitektio/orkestrator/commit/b17a3c8442b55fa23a49600225dd8226c8925f59))
+
 # [8.41.0](https://github.com/arkitektio/orkestrator/compare/v8.40.0...v8.41.0) (2026-12-04)
 
 
