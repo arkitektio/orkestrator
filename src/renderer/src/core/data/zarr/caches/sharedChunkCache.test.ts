@@ -65,6 +65,50 @@ describe("SharedChunkCache", () => {
     expect(cache.get("small")).toBeUndefined();
   });
 
+  it("keeps a chunk two owners use when one of them is released", () => {
+    // Two panels of a quad view over the same array (`ZarrStore.cacheIdentity`).
+    const cache = new SharedChunkCache(1000);
+    const panelA = {};
+    const panelB = {};
+    cache.view(panelA).set("shared", chunkOf(100));
+    cache.view(panelA).set("onlyA", chunkOf(30));
+    expect(cache.view(panelB).get("shared")).toBeDefined();
+
+    cache.release(panelA);
+    expect(cache.get("shared")).toBeDefined();
+    expect(cache.get("onlyA")).toBeUndefined();
+    // B pays for it now; the budget never counted it twice.
+    expect(cache.ownerSizeBytes(panelB)).toBe(100);
+    expect(cache.ownerSizeBytes(panelA)).toBe(0);
+    expect(cache.sizeBytes).toBe(100);
+
+    cache.release(panelB);
+    expect(cache.sizeBytes).toBe(0);
+  });
+
+  it("a second decode of a shared key does not take the first owner's claim away", () => {
+    const cache = new SharedChunkCache(1000);
+    const panelA = {};
+    const panelB = {};
+    cache.view(panelA).set("k", chunkOf(100));
+    cache.view(panelB).set("k", chunkOf(100));
+    expect(cache.sizeBytes).toBe(100);
+    cache.release(panelB);
+    expect(cache.get("k")).toBeDefined();
+    expect(cache.ownerSizeBytes(panelA)).toBe(100);
+  });
+
+  it("a released owner's late read claims nothing", () => {
+    const cache = new SharedChunkCache(1000);
+    const gone = {};
+    const live = {};
+    cache.view(live).set("k", chunkOf(10));
+    cache.release(gone);
+    cache.view(gone).get("k");
+    cache.release(live);
+    expect(cache.sizeBytes).toBe(0);
+  });
+
   it("moves an overwritten key's bytes to its new owner", () => {
     const cache = new SharedChunkCache(1000);
     const first = {};

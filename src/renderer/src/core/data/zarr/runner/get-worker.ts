@@ -304,7 +304,14 @@ const DEFAULT_CHUNK_CACHE: ChunkCache = {
 const storeIdMap = new WeakMap<object, number>()
 let storeIdCounter = 0
 
+/**
+ * The cache namespace of a store: its declared `cacheIdentity` when it has
+ * one (store objects over the same content then share decoded chunks, shard
+ * indexes and coalesced range batches), else an id of the store OBJECT.
+ */
 export function getStoreId(store: Readable): string {
+  const identity = (store as { cacheIdentity?: unknown }).cacheIdentity
+  if (typeof identity === "string" && identity.length > 0) return `content_${identity}`
   if (!storeIdMap.has(store)) {
     storeIdMap.set(store, storeIdCounter++)
   }

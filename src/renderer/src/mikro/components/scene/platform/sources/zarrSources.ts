@@ -53,6 +53,12 @@ async function buildConfiguredStore(
 ): Promise<ZarrStore> {
   const store = new ConfiguredS3Store(buildS3FetchConfig(initial, descriptor, datalayer), {
     preloadMetadata: true,
+    // Every scope over this array shares its decoded chunks: the quad view is
+    // four scopes, each with stores of its own, and without this the XY panel
+    // and the 3D panel each fetched and decoded what they draw. Safe here
+    // because all scene image reads go through the one scene cache at one
+    // fidelity per dtype (`ZarrStore.cacheIdentity`).
+    cacheIdentity: `scene-image:${datalayer}:${descriptor.bucket}/${descriptor.key}`,
     // Scenes outlive their credentials — a viewer left open streams bricks
     // for hours. Re-credentialing goes through the shared provider, so all
     // of a scene's stores rotate on ONE mutation.

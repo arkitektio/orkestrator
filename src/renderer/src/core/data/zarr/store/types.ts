@@ -22,6 +22,17 @@ export type ByteRange = { offset: number; length: number } | { suffixLength: num
 
 export type ZarrStore = {
   url: string | URL;
+  /**
+   * Names the CONTENT this store reads, when its owner can vouch for it: two
+   * store objects with one identity read the same objects, so their decoded
+   * chunks and shard indexes are shared (`getStoreId`). Without it every
+   * store object is its own cache namespace — the safe default.
+   *
+   * Only set it when every reader of such stores agrees on the chunk
+   * representation and shares one cache: the key carries no fidelity. The
+   * scene's image stores do (one shared cache, `chunkFidelityForDtype`).
+   */
+  cacheIdentity?: string;
   get: (key: AbsolutePath, options?: RequestInit ) => Promise<Uint8Array | undefined>;
   /**
    * Ranged read of one object (zarr v3 shard indexes / inner chunks). Optional:
