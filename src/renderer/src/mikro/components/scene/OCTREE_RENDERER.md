@@ -2766,6 +2766,16 @@ design.
   `r32f`. *Check:* pool report `atlas.kind` "r16" on a uint16 image; picture
   identical to before in MIP / VOLUME / ISO and under tricubic; DebugPanel GPU
   self-test reports `r16unorm` passing.
+  **Having the format is not being able to filter it** (found live,
+  2026-12-04): with `texture-formats-tier1` Dawn still reported `R16Unorm` as
+  UnfilterableFloat, every `bindGroup_object` over such an atlas was refused
+  and uint16 layers drew nothing. The kind is now admitted only when a bind
+  group with `sampleType: "float"` over a 3D `r16unorm` texture validates
+  (`core/data/scene/gpu/formatFilterable.ts`): asked on a throwaway device in
+  the adapter probe, and again on the renderer's own device at attach (which
+  falls back to `r16f` and rebuilds the pools). *Check:* a uint16 volume
+  draws, no `CreateBindGroup` error; on such a device no `r16unorm` texture
+  is created at all.
 - **The quad view's panels share decoded chunks.** A scene image store names
   its content (`ZarrStore.cacheIdentity`, set in `platform/sources/zarrSources.ts`),
   and `getStoreId` uses that name instead of the store object's id, so four
@@ -2849,6 +2859,16 @@ design.
   High and low requests never share a coalesced shard read (the batch key
   carries the request options) — they are dispatched at different times
   anyway. *Check:* the Priority column of the network panel during a 2D pan.
+- **Downloaded parts decode before queued fetches**
+  (`downloadedDecodePriority`, `get-worker.ts`). A coalesced shard read
+  returns to the window as N compressed parts, each queued as its own decode
+  at its member's priority — which, FIFO within a priority, put it behind
+  every fetch of the same plan not yet started. On a cold open the first
+  shard's bytes sat downloaded while the slots went to starting requests.
+  The decode now rides half a step above its member (integers: generation,
+  −1 prefetch), so never above a more urgent request. *Check:* time from
+  first `fetch_range` answer to first brick on a cold sharded open; the
+  cold-open timeline's first-voxel stamp should move earlier.
 - **The store's protocol is said once** (`noteTransport`, `runner/timing.ts`).
   Each worker reads the Resource Timing entry of its first requests to an
   origin (three at most, until one names a protocol); the window logs

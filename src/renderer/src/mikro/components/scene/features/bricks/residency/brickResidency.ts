@@ -1,3 +1,4 @@
+import { deviceFiltersFormat, type FilterProbeDevice } from "@/core/data/scene/gpu/formatFilterable";
 import type { StoreApi } from "zustand/vanilla";
 import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import { coldOpenTimeline } from "../../../platform/perf/coldOpenTimeline";
@@ -11,6 +12,7 @@ import {
 import { qualityGovernor } from "../../../platform/quality/qualityGovernor";
 import {
   deviceHasFeature,
+  getWebGPUDevice,
   R16_UNORM_FEATURE,
   type SceneRenderer,
 } from "../../../platform/gpu/sceneRenderer";
@@ -51,7 +53,7 @@ import { PAGE_FLAG_UNMAPPED } from "../octree/pageTableLayout";
 import type { LayerState } from "../../../platform/model/layerModel";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
-import { atlasSlotBytes, refuseR16UnormAtlases } from "../octree/atlasFormat";
+import { atlasSlotBytes, r16UnormAtlasesEnabled, refuseR16UnormAtlases } from "../octree/atlasFormat";
 import { disposeBrickAtlas } from "../gpu/brickAtlas";
 import {
   createGpuRepacker,
@@ -449,6 +451,23 @@ export class BrickResidencyManager {
     } else if (!deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
       // No such pool yet: make sure none is made for this device later.
       refuseR16UnormAtlases();
+    } else if (r16UnormAtlasesEnabled()) {
+      // The device has the format; whether it can FILTER it was asked of the
+      // probe's adapter, and a renderer may sit on another GPU. Ask this
+      // device too, and fall back the same way if it says no.
+      const device = getWebGPUDevice(renderer) as unknown as FilterProbeDevice | null;
+      if (device) {
+        void deviceFiltersFormat(device, "r16unorm").then((filterable) => {
+          if (filterable || this.disposed || this.renderer !== renderer) return;
+          console.warn("[bricks] device cannot filter r16unorm; rebuilding uint16 pools as r16float");
+          refuseR16UnormAtlases();
+          for (const pool of this.pools.values()) this.disposePool(pool);
+          this.pools.clear();
+          this.layerToPoolKey.clear();
+          this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
+          this.invalidate();
+        });
+      }
     }
     for (const pool of this.pools.values()) {
       (

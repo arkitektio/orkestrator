@@ -10,7 +10,11 @@ import {
   openMissingSceneArrays,
 } from "../platform/sources/zarrSources";
 import { openSceneArrays } from "@/core/data/zarr/openArray";
-import { adapterHasFeature, assertWebGPUSupported } from "@/core/data/scene/gpu/webgpuSupport";
+import {
+  adapterFiltersR16Unorm,
+  adapterHasFeature,
+  assertWebGPUSupported,
+} from "@/core/data/scene/gpu/webgpuSupport";
 import { setR16UnormAtlases } from "../features/bricks/octree/atlasFormat";
 import { R16_UNORM_FEATURE } from "../platform/gpu/sceneRenderer";
 import { createAnimationStore } from "../platform/stores/animationStore";
@@ -150,7 +154,10 @@ export async function buildSceneScope(args: {
   // Before any pool exists: uint16 pools are `r16unorm` where the adapter has
   // the format, `r16float` elsewhere (atlasFormat.ts). The brick system
   // checks the device it is later given and falls back if this hint was wrong.
-  setR16UnormAtlases(adapterHasFeature(R16_UNORM_FEATURE));
+  // Having the format is not enough: the atlas is sampled with a linear
+  // filter, and some Dawn builds make `r16unorm` unfilterable (the bind group
+  // is then refused and the layer draws nothing), so that is probed too.
+  setR16UnormAtlases(adapterHasFeature(R16_UNORM_FEATURE) && adapterFiltersR16Unorm());
 
   if (!datalayer) {
     throw new Error("No datalayer endpoint configured");
