@@ -287,8 +287,10 @@ describe('getChunkGroupWorker', () => {
     expect(workerFetchRange).toHaveBeenCalledTimes(1)
     // Runs flush in offset order: the merged run's GET (offset 0) at
     // max(-1, 5), then A's far single at its own -1. Once the GET answers,
-    // each part decodes at ITS member's priority: inner 0 (B, 5), inner 1 (A, -1).
-    expect(priorities).toEqual([5, -1, 5, -1])
+    // each part decodes at ITS member's priority, lifted half a step over
+    // the fetches still queued at it: inner 0 (B, 5.5), inner 1 (A, -0.5) —
+    // so a prefetched part still waits for an on-screen fetch (0 > -0.5).
+    expect(priorities).toEqual([5, -1, 5.5, -0.5])
   })
 
   it('rejects without fetching when every member aborts before the flush', async () => {

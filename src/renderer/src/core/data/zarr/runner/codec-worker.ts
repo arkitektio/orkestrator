@@ -414,13 +414,13 @@ type WorkerMessage =
       parts: FetchRangePart[]
     }
   | {
-      /** Coalesced read, decode half: one part's compressed bytes in, one
-       * decoded and promoted chunk out. */
       /** The compiled decompressors, from the window (`createDefaultWorker`). */
       type: 'codec_module'
       module: WebAssembly.Module
     }
   | {
+      /** Coalesced read, decode half: one part's compressed bytes in, one
+       * decoded and promoted chunk out. */
       type: 'decode'
       id: number
       bytes: ArrayBuffer
