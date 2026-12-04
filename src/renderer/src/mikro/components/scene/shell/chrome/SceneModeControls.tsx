@@ -15,7 +15,8 @@ import {
   hasProbeableLayer,
   isInteractionModeAvailable,
 } from "../../features/annotations/modeCompat";
-import { displayModeToPreferredView } from "../../platform/camera/preferredView";
+import { viewToPreferredView } from "../../platform/camera/preferredView";
+import { useSceneLayoutControl } from "../quad/sceneLayoutContext";
 import { useScenePreferencesEditor } from "../../features/animation/useAnimationEditor";
 import { InteractionMode, useModeStore } from "../../platform/stores/modeStore";
 import { useSceneStore } from "../../platform/stores/sceneStore";
@@ -32,49 +33,64 @@ const INTERACTION_ICONS: Record<InteractionMode, LucideIcon> = {
   DESIGN: Boxes,
 };
 
-const DISPLAY_MODES = ["2D", "3D"] as const;
+type ViewChoice = "2D" | "3D" | "Quad";
+
+const VIEW_LABELS: Record<ViewChoice, string> = {
+  "2D": "2D view",
+  "3D": "3D view",
+  Quad: "Quad view: XY, XZ and YZ slices beside the 3D view, linked by one cursor",
+};
 
 /**
- * The 2D/3D switch: one pill, a thumb that slides behind the view you are
- * in. Reads as a state, not as a button that might name where you would go.
+ * The view switch: one pill, a thumb that slides behind the view you are in.
+ * Reads as a state, not as a button that might name where you would go. Two
+ * stops, or three where the host offers the quad (`Scene.Viewport layouts`).
  */
-const DisplayModeSwitch = ({
+const ViewSwitch = ({
+  options,
   value,
   onChange,
 }: {
-  value: (typeof DISPLAY_MODES)[number];
-  onChange: (mode: (typeof DISPLAY_MODES)[number]) => void;
-}) => (
-  <div
-    role="radiogroup"
-    aria-label="View"
-    className="relative grid h-7 grid-cols-2 rounded-md bg-background/60 p-0.5 ring-1 ring-foreground/10"
-  >
-    <span
-      aria-hidden
-      className={cn(
-        "absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-[5px] bg-primary shadow-sm transition-transform duration-200 ease-out",
-        value === "3D" && "translate-x-full",
-      )}
-    />
-    {DISPLAY_MODES.map((mode) => (
-      <BarTooltip key={mode} label={`${mode} view`}>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={value === mode}
-          onClick={() => onChange(mode)}
-          className={cn(
-            "relative z-10 w-8 text-[11px] font-semibold tracking-tight transition-colors",
-            value === mode ? "text-primary-foreground" : "text-foreground/55 hover:text-foreground",
-          )}
-        >
-          {mode}
-        </button>
-      </BarTooltip>
-    ))}
-  </div>
-);
+  options: readonly ViewChoice[];
+  value: ViewChoice;
+  onChange: (view: ViewChoice) => void;
+}) => {
+  const index = Math.max(0, options.indexOf(value));
+  return (
+    <div
+      role="radiogroup"
+      aria-label="View"
+      className="relative grid h-7 rounded-md bg-background/60 p-0.5 ring-1 ring-foreground/10"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-0.5 left-0.5 rounded-[5px] bg-primary shadow-sm transition-transform duration-200 ease-out"
+        style={{
+          width: `calc((100% - 4px) / ${options.length})`,
+          transform: `translateX(${index * 100}%)`,
+        }}
+      />
+      {options.map((view) => (
+        <BarTooltip key={view} label={VIEW_LABELS[view]}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === view}
+            onClick={() => onChange(view)}
+            className={cn(
+              "relative z-10 text-[11px] font-semibold tracking-tight transition-colors",
+              view === "Quad" ? "w-10" : "w-8",
+              value === view ? "text-primary-foreground" : "text-foreground/55 hover:text-foreground",
+            )}
+          >
+            {view}
+          </button>
+        </BarTooltip>
+      ))}
+    </div>
+  );
+};
 
 /**
  * The mode controls, docked bottom-right — under the gizmo, which answers the
@@ -111,13 +127,28 @@ export const SceneModeControls = () => {
   // DESIGN is not offered under an axis remap (`modeCompat.ts`).
   const remapped = useSceneStore((state) => isRemapActive(state.displayRemap));
 
+  // The quad is a LAYOUT the host offers, not a display mode: in it this
+  // scope is the 3D panel (`shell/quad`).
+  const layoutControl = useSceneLayoutControl();
+  const layout = layoutControl?.layout ?? "single";
+  const view: ViewChoice = layout === "quad" ? "Quad" : displayMode;
+  const viewOptions: readonly ViewChoice[] = layoutControl ? ["2D", "3D", "Quad"] : ["2D", "3D"];
+  const onView = (next: ViewChoice) => {
+    if (next === "Quad") {
+      setDisplayMode("3D");
+      layoutControl?.setLayout("quad");
+      return;
+    }
+    layoutControl?.setLayout("single");
+    setDisplayMode(next);
+  };
+
   const preferredView = useSceneStore((state) => state.preferredView);
   const { savePreferredView, saving } = useScenePreferencesEditor();
-  const isDefaultView = preferredView === displayModeToPreferredView(displayMode);
+  const currentPreferredView = viewToPreferredView(layout, displayMode);
+  const isDefaultView = preferredView === currentPreferredView;
   const onPinView = () =>
-    void savePreferredView(displayModeToPreferredView(displayMode)).catch(
-      reportErrorAs("Couldn't pin the view"),
-    );
+    void savePreferredView(currentPreferredView).catch(reportErrorAs("Couldn't pin the view"));
 
   // An option that would be inert is not offered — see `features/annotations/modeCompat.ts`.
   const modeContext = {
@@ -173,12 +204,12 @@ export const SceneModeControls = () => {
 
       {probeable && <LayerTargetPicker />}
 
-      <DisplayModeSwitch value={displayMode} onChange={setDisplayMode} />
+      <ViewSwitch options={viewOptions} value={view} onChange={onView} />
       <BarTooltip
         label={
           isDefaultView
-            ? `This scene opens in ${displayMode}`
-            : `Open this scene in ${displayMode} by default (and snapshot the current view)`
+            ? `This scene opens in ${view}`
+            : `Open this scene in ${view} by default (and snapshot the current view)`
         }
       >
         <Button

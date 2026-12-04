@@ -84,6 +84,7 @@ export const MIKRO_HELP = {
       ]}
       tips={[
         <>Drag the sliders at the right and bottom edge to move through Z and the other dimensions.</>,
+        <>Pick <b>Quad</b> in the view switch at the bottom right to see the XY, XZ and YZ slices beside the 3D view. Click in a slice to move the crosshair there: the other slices follow, and the 3D view shows where they cut. Zooming one slice zooms all three, and the button next to a panel’s name enlarges it.</>,
         <>To look at a stack from the side, open the view settings (the gear at the bottom right of the canvas) and pick another <b>Plane</b>, e.g. <b>XZ</b>; the Z slider then moves through the axis you now look down. Flat layers show <b>flat in this view</b> until you switch back, and camera tours only play in <b>XY</b>.</>,
         <>The <b>Info</b> tab shows what the dataset is, what it was derived from and what was derived from it.</>,
       ]}
@@ -363,6 +364,7 @@ export const MIKRO_HELP = {
         <>Press <b>S</b> to crop the scene to a box: click one corner, move to the opposite corner and click, scroll to set its depth, and click again. Only what is inside is loaded and shown; <b>Show all</b> brings the rest back.</>,
         <>Open the menu button at the right end of the page header and choose <b>Add Layer</b> to bring more data in, or <b>Align Layers…</b> to line layers up.</>,
         <>Open the <b>Animations</b> tab to build a camera tour: a sequence of stops the camera travels between.</>,
+        <>Pick <b>Quad</b> in the view switch at the bottom right to see the XY, XZ and YZ slices beside the 3D view. Click in a slice to move the crosshair there: the other slices follow, and the 3D view shows where they cut. Zooming one slice zooms all three, and the button next to a panel’s name enlarges it.</>,
         <>To look at a stack from the side, open the view settings (the gear at the bottom right of the canvas) and pick another <b>Plane</b>, e.g. <b>XZ</b>; the Z slider then moves through the axis you now look down. Flat layers show <b>flat in this view</b> until you switch back, and camera tours only play in <b>XY</b>.</>,
       ]}
       tips={[
@@ -450,6 +452,7 @@ export const MIKRO_HELP = {
       ]}
       tips={[
         <>Drag the sliders at the right and bottom edge to move through Z and the other dimensions; the <b>Layers</b> tab changes contrast, channels and visibility.</>,
+        <>Pick <b>Quad</b> in the view switch at the bottom right to see the XY, XZ and YZ slices beside the 3D view. Click in a slice to move the crosshair there: the other slices follow, and the 3D view shows where they cut. Zooming one slice zooms all three, and the button next to a panel’s name enlarges it.</>,
         <>To look at a stack from the side, open the view settings (the gear at the bottom right of the canvas) and pick another <b>Plane</b>, e.g. <b>XZ</b>; the Z slider then moves through the axis you now look down. Flat layers show <b>flat in this view</b> until you switch back, and camera tours only play in <b>XY</b>.</>,
         <>The <b>Info</b> tab shows the <b>Selection</b>, who created the lens and, for an array, what is <b>Derived from this lens</b>.</>,
         <>Only an array lens lists every scene that draws it; the other kinds list the scene they open on.</>,

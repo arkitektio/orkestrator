@@ -56,6 +56,14 @@ export function getInitialVolumeTextureBudgetBytes(): number {
   return getRendererBudget().gpuBudgetBytes;
 }
 
+/**
+ * What ONE scope's atlases may take: the device budget times the scope's share
+ * (`BudgetSlice.gpuBudgetShare`, 1 unless the scene is one panel of several).
+ */
+export function scopeVolumeBudgetBytes(share: number): number {
+  return getInitialVolumeTextureBudgetBytes() * share;
+}
+
 /** Raw `navigator.deviceMemory`, for the debug report — the resolved budget
  * alone cannot distinguish "8 GiB machine" from "override set". */
 export function getReportedDeviceMemoryGiB(): number | null {

@@ -58,7 +58,8 @@ const DetailPage = asDetailQueryRoute(
           sidebarKey="SceneDetail"
         >
           <div className="w-full h-full relative">
-            <Scene.Viewport />
+            {/* The scene page offers the quad view (four linked panels). */}
+            <Scene.Viewport layouts />
             <SceneTitleOverlay scene={data.scene} />
           </div>
         </MikroScene.ModelPage>

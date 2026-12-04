@@ -12888,6 +12888,11 @@ enum PreferredView {
   """
   AUTO
 
+  """
+  Open in four linked panels: the three orthogonal cross-sections (XY, XZ, YZ) beside the projection view, one cursor through all of them.
+  """
+  QUAD
+
   """Open volumetric: the projection view, looking at the data as a body."""
   THREE_D
 

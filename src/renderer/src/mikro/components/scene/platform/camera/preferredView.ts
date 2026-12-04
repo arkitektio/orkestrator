@@ -36,6 +36,9 @@ export const resolvePreferredDisplayMode = (
 ): DisplayMode => {
   switch (preferredView) {
     case PreferredView.ThreeD:
+    // The quad's own scope is its 3D panel (`shell/quad`): a host that shows
+    // one view of a quad scene shows that one.
+    case PreferredView.Quad:
       return "3D";
     case PreferredView.TwoD:
     case PreferredView.Auto:
@@ -47,3 +50,7 @@ export const resolvePreferredDisplayMode = (
 /** The display mode as a `PreferredView` — what the save path writes back. */
 export const displayModeToPreferredView = (mode: DisplayMode): PreferredView =>
   mode === "3D" ? PreferredView.ThreeD : PreferredView.TwoD;
+
+/** What is on screen as a `PreferredView`: the quad, or the single view's mode. */
+export const viewToPreferredView = (layout: "single" | "quad", mode: DisplayMode): PreferredView =>
+  layout === "quad" ? PreferredView.Quad : displayModeToPreferredView(mode);

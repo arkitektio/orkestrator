@@ -10396,6 +10396,8 @@ export type PositionLabel = {
 export enum PreferredView {
   /** No preference stated -- the viewer decides, e.g. from whether the data has a z axis with depth. The default: a scene nobody has expressed a preference for should not claim one. */
   Auto = 'AUTO',
+  /** Open in four linked panels: the three orthogonal cross-sections (XY, XZ, YZ) beside the projection view, one cursor through all of them. */
+  Quad = 'QUAD',
   /** Open volumetric: the projection view, looking at the data as a body. */
   ThreeD = 'THREE_D',
   /** Open flat: the cross-section view, one slice at a time. */

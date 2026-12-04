@@ -2685,6 +2685,32 @@ Compile-time switches: `DEPTH_TERMINATED_RAYS` (`gpu/brickNodeMaterials.ts`),
   looks. The shader's own hops are sound because they use same-level
   aggregates. A content box would have to come from the backend.
 
+**R13 — Native multi-view (2026-12-04, open).** The quad view (`shell/quad`,
+Neuroglancer's XY / XZ / YZ + 3D) shipped as FOUR SCOPES on FOUR CANVASES:
+the page's scope draws the 3D panel, and each slice is a `SceneProvider` of
+its own with a fixed `viewAxes`, pinned to 2D. That was the cheap path because
+everything below is single-view by construction: a scope slices only lattice
+z of the view it was built for (`viewLayer`, `BrickPlaneLayer`), 2D and 3D
+plan different brick specs (`resolveBrickSpec`), `VolumeCompositor` owns the
+canvas' render loop, and the planner, probe, crop and camera stores each know
+one camera. What it costs:
+- four WebGPU devices, and the same data held up to four times on the GPU (a
+  3D pool plus three slab pools). Bounded by `BudgetSlice.gpuBudgetShare`
+  (0.55 for the 3D panel, 0.15 per slice), which the planner and the atlas
+  allocator both read;
+- the decoded-chunk budget split four ways (`sceneDecodeBudget` counts each
+  panel as a scene). The shared cache dedupes the chunks;
+- layer looks MIRRORED into the slice scopes (`layerMirror.ts`), because a
+  layer card edits only its own scope.
+
+The native version is one canvas and one scope: slice materials that sample
+the 3D brick atlas on an axis-aligned (later oblique) plane, a planner that
+unions the needs of N views, per-viewport camera and pointer routing, and a
+compositor that renders per viewport. It retires the extra pools, the shares
+and the mirror. Measure the quad first: XZ / YZ on data stored in thin
+z-chunks read many chunks per slab, and that cost is the same in either
+design.
+
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices
 this renderer intentionally does not share; and the per-sample coarse-fallback

@@ -72,6 +72,10 @@ import { usePressLedger } from "../platform/input/sceneInput";
 import { CropChip } from "../features/crop/CropChip";
 import { LoadingClickChip } from "../features/probe/LoadingClickChip";
 import { LayerRunFloat } from "../features/layerRun/LayerRunFloat";
+import { useSceneLayout, useSetSceneLayout } from "../platform/stores/sceneLayout";
+import { QuadSceneFrame, type QuadPanelViewport } from "./quad/QuadSceneFrame";
+import { QuadPrimaryGuides } from "./quad/QuadPrimaryLink";
+import { SceneLayoutContext, type SceneLayoutControl } from "./quad/sceneLayoutContext";
 
 /**
  * R3F's default event manager raycasts the ENTIRE interaction set for every
@@ -336,7 +340,7 @@ export const DefaultScenePanels = () => (
  * rules as the scene's own overlays (P17 two-plane rule, P20 handler
  * attachment).
  */
-export const SceneViewport = (props: {
+export type SceneViewportProps = {
   children?: ReactNode;
   inCanvas?: ReactNode;
   /**
@@ -345,8 +349,77 @@ export const SceneViewport = (props: {
    * action on a draw, and the full action card would pop up inside its UI.
    */
   annotationCards?: boolean;
-}) => {
+  /**
+   * Offer the quad layout (default off): the view switch gains "Quad", and the
+   * viewport becomes four linked panels while it is chosen (`shell/quad`). For
+   * a host that gives the scene its whole content area — the scene page.
+   */
+  layouts?: boolean;
+};
+
+export const SceneViewport = (props: SceneViewportProps) => {
   const status = useSceneScopeStatus();
+  const sceneId = status.scene?.id ?? null;
+  const layout = useSceneLayout(sceneId, status.scene?.preferredView);
+  const setSceneLayout = useSetSceneLayout();
+  const layoutControl = useMemo<SceneLayoutControl | null>(
+    () =>
+      props.layouts && sceneId
+        ? { layout, setLayout: (next) => setSceneLayout(sceneId, next) }
+        : null,
+    [props.layouts, sceneId, layout, setSceneLayout],
+  );
+
+  if (!layoutControl || status.phase !== "ready") return <SceneViewportBody {...props} />;
+
+  const quad = layout === "quad";
+  return (
+    <SceneLayoutContext.Provider value={layoutControl}>
+      <SceneGuard>
+        <QuadSceneFrame
+          enabled={quad}
+          onLeave={() => layoutControl.setLayout("single")}
+          panelViewport={renderSlicePanel}
+        >
+          {/* The page's own viewport, in the same place either way: in the
+              quad it is the 3D panel, with the planes the slices cut drawn
+              in it. */}
+          <SceneViewportBody
+            {...props}
+            inCanvas={
+              <>
+                {quad && <QuadPrimaryGuides />}
+                {props.inCanvas}
+              </>
+            }
+          />
+        </QuadSceneFrame>
+      </SceneGuard>
+    </SceneLayoutContext.Provider>
+  );
+};
+
+/** A quad slice panel's viewport: the scene, its probe and its own Z slider, no chrome. */
+const renderSlicePanel: QuadPanelViewport = ({ inCanvas, children }) => (
+  <SceneViewportBody variant="panel" inCanvas={inCanvas}>
+    {children}
+  </SceneViewportBody>
+);
+
+const SceneViewportBody = (
+  props: SceneViewportProps & {
+    /**
+     * `panel`: one slice panel of the quad. It draws, navigates and probes,
+     * and nothing else: no HUD, no toolbars, no menus, no window-level key
+     * handlers (the 3D panel has them, and its mode reaches the slices
+     * through the quad's mirror), no snapshot and nothing written back to the
+     * scene. Four panels each answering every key would act four times.
+     */
+    variant?: "full" | "panel";
+  },
+) => {
+  const status = useSceneScopeStatus();
+  const full = props.variant !== "panel";
 
   if (status.phase !== "ready") {
     // A missing GPU is an environment problem, not a scene problem — saying
@@ -385,11 +458,11 @@ export const SceneViewport = (props: {
         className="dark relative h-full w-full overflow-hidden rounded-lg bg-black text-foreground"
         style={backgroundStyle(status.scene.backgroundColor)}
       >
-        <KeyboardModeController />
-        <KeyboardLayerVisibility />
+        {full && <KeyboardModeController />}
+        {full && <KeyboardLayerVisibility />}
         <ModeCompatGuard />
         {/* Gives the scene its card tile on first open. Renders null. */}
-        <SceneAutoSnapshot />
+        {full && <SceneAutoSnapshot />}
         {/* OUTSIDE <SceneWrapper> deliberately: the canvas awaits
             renderer.init() before mounting any child, and brick fetch/decode/
             repack need no device — starting here overlaps the network with
@@ -411,7 +484,7 @@ export const SceneViewport = (props: {
           {/* Also after CameraController: needs the installed controls to pan
               and dolly against. Arrow keys, so it lives in the canvas rather
               than with the other keyboard components outside it. */}
-          <KeyboardSceneNavigation />
+          {full && <KeyboardSceneNavigation />}
           {/* Trackpad swipe/pinch; also needs the installed controls. */}
           <ScrollGestureNavigation />
           {/* Must follow CameraController: fits the as-loaded scene extent
@@ -419,17 +492,17 @@ export const SceneViewport = (props: {
           <InitialCameraFit />
           {/* Also after CameraController: drives the camera along a playing
               tour. Idle (and free) until something calls `play`. */}
-          <AnimationPlayer />
+          {full && <AnimationPlayer />}
           <QualityAdapter />
           <CanvasSync />
           <TabVisibilitySync />
           {/* Annotation outlines are hairline-thin to pick without this. */}
           <LinePickTuning />
           {/* Right-click a shape or a mesh for its actions and workflows. */}
-          <SceneContextMenu />
-          <SceneScreenshot />
+          {full && <SceneContextMenu />}
+          {full && <SceneScreenshot />}
           {/* Feeds SceneBrandTheme the majority hue of the rendered pixels. */}
-          <CanvasHueProbe />
+          {full && <CanvasHueProbe />}
 
           {/* Interaction Layers */}
           {/* The SceneAxis is a simple XYZ axis helper that also shows the scale of the scene */}
@@ -438,10 +511,10 @@ export const SceneViewport = (props: {
 
           <SceneModeContent />
           {/* The crop box: its `s` gesture and its outline, in 2D and 3D. */}
-          <CropBoxGesture />
+          {full && <CropBoxGesture />}
           {/* A committed crop comes to the middle of the view (and is the
               orbit pivot in 3D). */}
-          <CropOrbitPivot />
+          {full && <CropOrbitPivot />}
 
           {props.inCanvas}
 
@@ -463,9 +536,11 @@ export const SceneViewport = (props: {
           {props.children ?? <DefaultScenePanels />}
         </LongCommitProfiler>
 
-        <WhenDebug>
-          <DebugPanel sections={DEBUG_SECTIONS} />
-        </WhenDebug>
+        {full && (
+          <WhenDebug>
+            <DebugPanel sections={DEBUG_SECTIONS} />
+          </WhenDebug>
+        )}
         {/* The renderer's own overlays, bracketed so their commits are
             attributable: the probe HUD in particular used to sit outside
             every profiler, which made a re-render storm show up as
@@ -474,13 +549,14 @@ export const SceneViewport = (props: {
           {/* The annotation and mesh lists live in their sidebar tabs; the
               viewport keeps the Backspace-delete keybinding — sidebar tabs
               unmount when inactive, and a keybinding may not go with them. */}
-          <RoiDeleteKeybinding />
+          {full && <RoiDeleteKeybinding />}
           {/* The button on the hovered annotation and the card it unfolds
               into — what is known about the shape and what runs on it with
               the image; a click on a shape opens the same card. The one
               overlay that follows a shape rather than a corner. */}
           {/* The floats draw a staged layer with its ordinary card; the
               cards are the shell's, so they are handed in here. */}
+          {full && (
           <LayerCardSlotContext.Provider value={SingleLayerCard}>
             {props.annotationCards !== false && <AnnotationHoverCard />}
             {props.annotationCards !== false && <MeshFloat />}
@@ -489,36 +565,39 @@ export const SceneViewport = (props: {
                 runs. Always: `SceneContextMenu` is. */}
             <LayerRunFloat />
           </LayerCardSlotContext.Provider>
+          )}
           <AttributeProbeTracker />
           <ProbePointPinner />
           <StaleProbeReconciler />
           <ProbeReadoutSettler />
           <ScaleBar />
           {/* While Q is held: what the depth hues mean. */}
-          <DepthCodeLegend />
+          {full && <DepthCodeLegend />}
           {/* Bottom-left, under the scale bar: both answer "what am I
               actually looking at" — one in world units, one in pixels. */}
-          <CenterLodReadout />
-          <DrawSizeReadout />
+          {full && <CenterLodReadout />}
+          {full && <DrawSizeReadout />}
           {/* The probe readout and the acquisition metadata are not here:
               they are the page sidebar's "Probe" tab
               (`features/probe/ProbePanel.tsx`,
               `features/annotations/ProbeMetadata.tsx`). */}
           {/* The bottom HUD row: the annotate palette (ANNOTATE only) sits
               beside the mode switch that armed it, on the same baseline. */}
-          <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-end gap-2">
-            <AnnotationToolbar />
-            <SceneModeControls />
-          </div>
+          {full && (
+            <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-end gap-2">
+              <AnnotationToolbar />
+              <SceneModeControls />
+            </div>
+          )}
 
-          <CropChip />
+          {full && <CropChip />}
           {/* Why a click on data still streaming in did nothing. */}
           <LoadingClickChip />
-          <MeshDesignToolbar />
-          <MaskDesignToolbar />
+          {full && <MeshDesignToolbar />}
+          {full && <MaskDesignToolbar />}
           {/* Last, and the only overlay that covers the canvas: on top of
               everything it documents. */}
-          <SceneShortcuts />
+          {full && <SceneShortcuts />}
         </LongCommitProfiler>
       </div>
       </SceneResultSink>

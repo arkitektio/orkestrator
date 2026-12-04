@@ -8,7 +8,7 @@ import {
 import { getMax3DTextureSize, type SceneRenderer } from "../../../platform/gpu/sceneRenderer";
 import { resolveLayerDataRange } from "../../../platform/model/dataRange";
 import type { LayerState } from "../../../platform/model/layerModel";
-import { getInitialVolumeTextureBudgetBytes } from "../../../platform/quality/lodPlanning";
+import { scopeVolumeBudgetBytes } from "../../../platform/quality/lodPlanning";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
 import { createBrickAtlas } from "../gpu/brickAtlas";
 import {
@@ -230,6 +230,8 @@ export function createLayerBrickPool(input: {
   allocatedAtlasBytes: number;
   ensureGpuRepacker: () => void;
   dimSelections: () => ViewerState["dimSelections"];
+  /** The scope's share of the device budget (`BudgetSlice.gpuBudgetShare`). */
+  budgetShare: number;
 }): LayerBrickPool | null {
   const {
     derivation,
@@ -239,6 +241,7 @@ export function createLayerBrickPool(input: {
     allocatedAtlasBytes,
     ensureGpuRepacker,
     dimSelections,
+    budgetShare,
   } = input;
   const { levels, geometry, spec, structureSignature, poolKey } = derivation;
   const layer = derivation.layer;
@@ -254,7 +257,7 @@ export function createLayerBrickPool(input: {
   const atlasKind = atlasKindForGeometry(geometry);
   const slotBytes = atlasSlotBytes(spec, atlasKind);
   const maxUsefulSlotsForBudget = totalBrickCount(geometry, spec);
-  const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
+  const deviceBudgetBytes = scopeVolumeBudgetBytes(budgetShare);
   const { atlasBytes } = resolvePoolBudget({
     deviceBudgetBytes,
     poolCount: planCount,

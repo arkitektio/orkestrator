@@ -28,6 +28,8 @@ import { RoiSelectionStoreContext } from "../features/annotations/roiSelectionSt
 import { SceneStoreContext } from "../platform/stores/sceneStore";
 import { DisplayRemapSync } from "./DisplayRemapSync";
 import { useSceneViewAxes } from "../platform/stores/sceneViewAxes";
+import type { ViewAxes } from "@/core/data/scene/coords/viewAxes";
+import type { DisplayMode } from "../platform/stores/modeStore";
 import { SelectionStoreContext } from "../platform/stores/selectionStore";
 import { ViewStoreContext } from "../platform/stores/viewStore";
 import { ViewerStoreContext } from "../platform/stores/viewerStore";
@@ -98,6 +100,22 @@ export const SceneProvider = (props: {
    * scene embedded beside others: the override is one per document.
    */
   brandTheme?: boolean;
+  /**
+   * The plane this scope looks in, instead of the session's choice for the
+   * scene (`sceneViewAxes.ts`). For a scope that is ONE PANEL of several
+   * showing the same scene (`shell/quad`): the session's view is keyed by
+   * scene id, so without this every panel would slice the same plane. Must be
+   * referentially stable (a `VIEW_PLANES` entry): a new array is a new view.
+   */
+  viewAxes?: ViewAxes;
+  /** Pins the scope's display mode, whatever the scene prefers (a quad's slice panels). */
+  displayMode?: DisplayMode;
+  /**
+   * This scope's fraction of the device's brick-atlas budget (default all of
+   * it). A panel among several takes a share, or four renderers on one card
+   * would each allocate the whole budget.
+   */
+  gpuBudgetShare?: number;
 }) => {
   const client = useMikro();
   const datalayer = useDatalayerEndpoint();
@@ -141,7 +159,8 @@ export const SceneProvider = (props: {
   // derived from it (`viewLayer`), so a change rebuilds the scope like a
   // structural change does; it is its own key so the layer fold below, which
   // compares structure signatures, is untouched by it.
-  const viewAxes = useSceneViewAxes(scene?.id);
+  const sessionViewAxes = useSceneViewAxes(scene?.id);
+  const viewAxes = props.viewAxes ?? sessionViewAxes;
   const viewKey = viewAxes.join("");
 
   // The lifecycle itself — build a scope, fold a changed layer set into it,
@@ -189,7 +208,18 @@ export const SceneProvider = (props: {
   const scope = status.phase === "ready" ? built!.scope : null;
   // The trackers that plan bricks live with the stores: every host under this
   // provider plans, whether it is the viewport or a stage mounting the scene.
-  useEffect(() => (scope ? startSceneTrackers(scope) : undefined), [scope]);
+  //
+  // A pinned display mode and the budget share go in BEFORE the trackers
+  // start, so the first plan is already the panel's own (a 3D plan against
+  // the whole budget would allocate pools the panel never draws).
+  const pinnedDisplayMode = props.displayMode;
+  const gpuBudgetShare = props.gpuBudgetShare;
+  useEffect(() => {
+    if (!scope) return undefined;
+    if (pinnedDisplayMode) scope.modeStore.getState().setDisplayMode(pinnedDisplayMode);
+    if (gpuBudgetShare !== undefined) scope.viewerStore.getState().setGpuBudgetShare(gpuBudgetShare);
+    return startSceneTrackers(scope);
+  }, [scope, pinnedDisplayMode, gpuBudgetShare]);
 
   return (
     <SceneScopeProviders

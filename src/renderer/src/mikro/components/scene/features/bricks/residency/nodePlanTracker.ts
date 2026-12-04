@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { StoreApi } from "zustand/vanilla";
 import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import { coldOpenTimeline } from "../../../platform/perf/coldOpenTimeline";
-import { getInitialVolumeTextureBudgetBytes } from "../../../platform/quality/lodPlanning";
+import { scopeVolumeBudgetBytes } from "../../../platform/quality/lodPlanning";
 import { resolveBrickSpec } from "../octree/brickSpec";
 import { atlasKindForGeometry, atlasSlotBytes } from "../octree/atlasFormat";
 import { totalBrickCount } from "../octree/nodeAddress";
@@ -317,7 +317,7 @@ export function startNodePlanTracking({
       else classes.set(signature, [entry]);
     }
 
-    const deviceBudgetBytes = getInitialVolumeTextureBudgetBytes();
+    const deviceBudgetBytes = scopeVolumeBudgetBytes(viewerState.gpuBudgetShare ?? 1);
     for (const members of classes.values()) {
       const { layer, geometry, spec } = members[0];
       const slotBytes = atlasSlotBytes(spec, atlasKindForGeometry(geometry));
@@ -592,6 +592,7 @@ export function startNodePlanTracking({
   let lastDimSelections = initialViewer.dimSelections;
   let lastWorldSelections = initialViewer.worldSelections;
   let lastLayerAxisInstants = initialViewer.layerAxisInstants;
+  let lastBudgetShare = initialViewer.gpuBudgetShare;
   const unsubscribeViewer = viewerStore.subscribe((state) => {
     if (
       state.layerViewRanges !== lastViewRanges ||
@@ -608,7 +609,8 @@ export function startNodePlanTracking({
       state.currentZ !== lastCurrentZ ||
       state.dimSelections !== lastDimSelections ||
       state.worldSelections !== lastWorldSelections ||
-      state.layerAxisInstants !== lastLayerAxisInstants
+      state.layerAxisInstants !== lastLayerAxisInstants ||
+      state.gpuBudgetShare !== lastBudgetShare
     ) {
       lastViewRanges = state.layerViewRanges;
       lastViewSnapshot = state.viewSnapshot;
@@ -618,6 +620,7 @@ export function startNodePlanTracking({
       lastDimSelections = state.dimSelections;
       lastWorldSelections = state.worldSelections;
       lastLayerAxisInstants = state.layerAxisInstants;
+      lastBudgetShare = state.gpuBudgetShare;
       schedule();
     }
   });

@@ -1423,6 +1423,7 @@ export class BrickResidencyManager {
         this.ensureGpuRepacker();
       },
       dimSelections: () => selectionsFor(this.deps.viewerStore.getState(), derivation.layer.id),
+      budgetShare: this.deps.viewerStore.getState().gpuBudgetShare ?? 1,
     });
     if (!pool) return null;
     this.pools.set(poolKey, pool);

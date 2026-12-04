@@ -168,6 +168,35 @@ fail silently rather than loudly:
   grant. A missing kind downloads nothing.
 `features/annotations/enhancers/registry.tsx` already follows the same shape.
 
+### The quad view (`shell/quad`)
+
+Four linked panels, as in Neuroglancer: XY, XZ and YZ cross-sections and the
+3D view. It is a LAYOUT of scopes, not a third display mode. `DisplayMode`
+stays `"2D" | "3D"`: a third value would silently take the 3D branch in the
+brick spec, the camera rig and the camera state.
+
+- The host opts in (`Scene.Viewport layouts`: the scene page and the dataset
+  workspace). The choice lives in `platform/stores/sceneLayout.ts`, outside
+  the scope like `sceneViewAxes.ts`, and it is seeded from
+  `PreferredView.QUAD`.
+- The page's own scope is the 3D panel. `QuadSceneFrame` keeps it in the same
+  keyed cell whether the quad is up or not, so toggling never remounts its
+  canvas.
+- Each slice is a `SceneProvider` with `viewAxes` (a `VIEW_PLANES` entry),
+  `displayMode="2D"` and a `gpuBudgetShare`. It is drawn by
+  `SceneViewportBody variant="panel"`: no HUD, no toolbars, no menus, no
+  window-level key handlers, no snapshot and no server writes.
+- What crosses scopes goes through `quadLink.ts`, a store plus a context
+  carrying the 3D scope's stores (the slice providers shadow the page's
+  contexts):
+  - one cursor, in world spatial order;
+  - the shared cross-section zoom;
+  - one way only, 3D → slices: layer looks (`layerMirror.ts`, never axes or
+    affine, which derive from each panel's view), non-spatial dims, probe
+    targets and the interaction mode (Navigate or Probe only).
+- The sidebar binds to the 3D scope, so a slice panel shows its own probe
+  readings in the panel.
+
 ## Import rules
 
 1. `platform/**` imports nothing from `features/**` or `shell/**`. No exceptions.

@@ -102,7 +102,9 @@ export const WorkspaceViewport = ({
     // Just the scrubbers: the view settings are a gear in the viewport's
     // bottom-right HUD, so the title card has the top-left corner to itself.
     return (
-      <Scene.Viewport key={scene.id}>
+      // The workspace gives the scene its whole content area, so it offers
+      // the quad view like the scene page does.
+      <Scene.Viewport key={scene.id} layouts>
         <Scene.Dock side="right">
           <Scene.ZSlider />
         </Scene.Dock>

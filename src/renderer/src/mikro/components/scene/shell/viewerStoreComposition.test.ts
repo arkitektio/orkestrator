@@ -55,6 +55,7 @@ const EXPECTED_KEYS = [
   "showScaleBar", "showScaleGrid", "showSceneAxis", "trackables",
   "unplannableLayers", "unregister", "viewSnapshot", "visibleLayers",
   "volumeCompositorReport", "volumeInputs", "worldUnitsPerPixel",
+  "gpuBudgetShare", "setGpuBudgetShare",
   "cropBox", "cropPhase", "cropBoxBefore", "beginCrop", "anchorCrop", "fixCropRect",
   "setCropBox", "commitCrop", "cancelCrop", "clearCrop",
   "cropNotice", "refuseCrop", "clearCropNotice",

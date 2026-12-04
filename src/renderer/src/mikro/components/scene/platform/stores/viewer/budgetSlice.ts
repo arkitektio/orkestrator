@@ -20,6 +20,17 @@ export interface BudgetSlice {
   /** Debug-report hook registered by the VolumeCompositor (DebugPanel). */
   volumeCompositorReport: (() => VolumeCompositorReport) | null;
   registerVolumeCompositor: (report: (() => VolumeCompositorReport) | null) => void;
+  /**
+   * This scope's fraction of the device's brick-atlas budget (1 = all of it).
+   * A scene drawn alone takes everything; the panels of a quad view are four
+   * renderers on one card and take a share each (`shell/quad`), or together
+   * they would allocate four budgets. The planner and the atlas allocator
+   * both read it (`scopeVolumeBudgetBytes`), so a plan always fits its pool;
+   * an atlas made under a smaller share is clamped by the planner's live-atlas
+   * read when the share grows back.
+   */
+  gpuBudgetShare: number;
+  setGpuBudgetShare: (share: number) => void;
 }
 
 export const createBudgetSlice = (
@@ -30,4 +41,6 @@ export const createBudgetSlice = (
   volumeInputs: createVolumeInputsTracker(),
   volumeCompositorReport: null,
   registerVolumeCompositor: (report) => set({ volumeCompositorReport: report }),
+  gpuBudgetShare: 1,
+  setGpuBudgetShare: (share) => set({ gpuBudgetShare: Math.min(1, Math.max(0.05, share)) }),
 });
