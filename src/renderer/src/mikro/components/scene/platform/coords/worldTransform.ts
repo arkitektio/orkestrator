@@ -88,6 +88,23 @@ export function getLayerZSize(layer: LayerState): number | null {
 }
 
 /**
+ * Whether some layer is a real volume: more than one voxel along each of its
+ * three spatial axes. A single plane (no z axis, or one z slice) has nothing
+ * for an XZ or YZ cross-section to show but a line, so the quad is not offered
+ * for it. Axis-agnostic on purpose: under an XZ or YZ session view the plane's
+ * missing depth sits on the layer's x or y axis, not its z.
+ */
+export function sceneHasVolume(layers: readonly LayerState[]): boolean {
+  return layers.some((layer) =>
+    [layer.xAxis, layer.yAxis, layer.zAxis].every((axis) => {
+      if (!axis) return false;
+      const index = layer.lens.axisNames.indexOf(axis);
+      return index !== -1 && (layer.lens.shape[index] ?? 0) > 1;
+    }),
+  );
+}
+
+/**
  * The first z slice a layer draws, in its frame (the dataset's level-0 grid):
  * where its lens' z slice starts, 0 for a whole stack.
  */

@@ -76,6 +76,8 @@ import { useSceneLayout, useSetSceneLayout } from "../platform/stores/sceneLayou
 import { QuadSceneFrame, type QuadPanelViewport } from "./quad/QuadSceneFrame";
 import { QuadPrimaryGuides } from "./quad/QuadPrimaryLink";
 import { SceneLayoutContext, type SceneLayoutControl } from "./quad/sceneLayoutContext";
+import { useSceneStore } from "../platform/stores/sceneStore";
+import { sceneHasVolume } from "../platform/coords/worldTransform";
 
 /**
  * R3F's default event manager raycasts the ENTIRE interaction set for every
@@ -359,42 +361,57 @@ export type SceneViewportProps = {
 
 export const SceneViewport = (props: SceneViewportProps) => {
   const status = useSceneScopeStatus();
+  if (!props.layouts || status.phase !== "ready") return <SceneViewportBody {...props} />;
+  return (
+    <SceneGuard>
+      <SceneViewportLayouts {...props} />
+    </SceneGuard>
+  );
+};
+
+/**
+ * The page's viewport with the quad on offer. Only for a volume
+ * (`sceneHasVolume`): a single plane's XZ and YZ cuts are lines, so a scene of
+ * planes neither offers the quad nor opens in it, even when pinned to QUAD.
+ * The frame stays mounted either way, so a layer that turns the scene into a
+ * volume (or stops it being one) never remounts the canvas.
+ */
+const SceneViewportLayouts = (props: SceneViewportProps) => {
+  const status = useSceneScopeStatus();
   const sceneId = status.scene?.id ?? null;
-  const layout = useSceneLayout(sceneId, status.scene?.preferredView);
+  const chosen = useSceneLayout(sceneId, status.scene?.preferredView);
   const setSceneLayout = useSetSceneLayout();
+  const volumetric = useSceneStore((state) => sceneHasVolume(state.layers));
+  const layout = volumetric ? chosen : "single";
   const layoutControl = useMemo<SceneLayoutControl | null>(
     () =>
-      props.layouts && sceneId
+      volumetric && sceneId
         ? { layout, setLayout: (next) => setSceneLayout(sceneId, next) }
         : null,
-    [props.layouts, sceneId, layout, setSceneLayout],
+    [volumetric, sceneId, layout, setSceneLayout],
   );
-
-  if (!layoutControl || status.phase !== "ready") return <SceneViewportBody {...props} />;
 
   const quad = layout === "quad";
   return (
     <SceneLayoutContext.Provider value={layoutControl}>
-      <SceneGuard>
-        <QuadSceneFrame
-          enabled={quad}
-          onLeave={() => layoutControl.setLayout("single")}
-          panelViewport={renderSlicePanel}
-        >
-          {/* The page's own viewport, in the same place either way: in the
-              quad it is the 3D panel, with the planes the slices cut drawn
-              in it. */}
-          <SceneViewportBody
-            {...props}
-            inCanvas={
-              <>
-                {quad && <QuadPrimaryGuides />}
-                {props.inCanvas}
-              </>
-            }
-          />
-        </QuadSceneFrame>
-      </SceneGuard>
+      <QuadSceneFrame
+        enabled={quad}
+        onLeave={() => layoutControl?.setLayout("single")}
+        panelViewport={renderSlicePanel}
+      >
+        {/* The page's own viewport, in the same place either way: in the
+            quad it is the 3D panel, with the planes the slices cut drawn
+            in it. */}
+        <SceneViewportBody
+          {...props}
+          inCanvas={
+            <>
+              {quad && <QuadPrimaryGuides />}
+              {props.inCanvas}
+            </>
+          }
+        />
+      </QuadSceneFrame>
     </SceneLayoutContext.Provider>
   );
 };

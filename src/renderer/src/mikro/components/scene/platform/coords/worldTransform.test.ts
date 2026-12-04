@@ -6,6 +6,7 @@ import {
   isLayerOutOfPlane,
   latticeZToSlice,
   physicalToVoxelZ,
+  sceneHasVolume,
   sceneZExtent,
   sliceToLatticeZ,
   voxelToPhysicalZ,
@@ -65,5 +66,32 @@ describe("a slice is its lattice cell, and sits at the cell's centre", () => {
     expect(isLayerOutOfPlane(layer, -1.1)).toBe(true);
     expect(isLayerOutOfPlane(layer, 70.9)).toBe(false);
     expect(isLayerOutOfPlane(layer, 71.1)).toBe(true);
+  });
+});
+
+describe("a scene is a volume only with depth on every spatial axis", () => {
+  const layer = (axisNames: string[], shape: number[], zAxis: string | null = "z"): LayerState =>
+    ({ xAxis: "x", yAxis: "y", zAxis, lens: { axisNames, shape } }) as unknown as LayerState;
+
+  it("offers the quad for a stack", () => {
+    expect(sceneHasVolume([layer(["c", "z", "y", "x"], [2, 36, 512, 512])])).toBe(true);
+  });
+
+  it("does not for one z slice, no z axis, or no layers", () => {
+    expect(sceneHasVolume([layer(["c", "z", "y", "x"], [2, 1, 512, 512])])).toBe(false);
+    expect(sceneHasVolume([layer(["c", "y", "x"], [2, 512, 512], null)])).toBe(false);
+    expect(sceneHasVolume([])).toBe(false);
+  });
+
+  it("finds the flat axis wherever the view put it", () => {
+    // Under an XZ view, the plane's single z slice is the layer's y axis.
+    const xz = { xAxis: "x", yAxis: "z", zAxis: "y", lens: { axisNames: ["z", "y", "x"], shape: [1, 512, 512] } };
+    expect(sceneHasVolume([xz as unknown as LayerState])).toBe(false);
+  });
+
+  it("is a volume when any one layer is", () => {
+    expect(
+      sceneHasVolume([layer(["y", "x"], [512, 512], null), layer(["z", "y", "x"], [8, 64, 64])]),
+    ).toBe(true);
   });
 });
