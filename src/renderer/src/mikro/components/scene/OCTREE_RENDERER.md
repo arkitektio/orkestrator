@@ -2751,10 +2751,38 @@ design.
   corner is cut straight into a shared buffer. MEASURED in node on a 16 MB
   uint16 chunk (compression ratio ~1.7): 22.5 → 21.8 ms blosc-lz4, 23.3 →
   22.7 ms blosc-zstd, 42.0 → 41.4 ms zstd — about 3%, one 16 MB copy being
-  ~0.9 ms. The saving is real but small: decompression is the cost, at
-  roughly 0.4–0.7 GB/s in the stock numcodecs wasm (built without SIMD).
-  Rebuilding the codecs with wasm SIMD is the remaining item and needs an
-  Emscripten toolchain.
+  ~0.9 ms. The saving is real but small: decompression is the cost.
+- **The decompressors are our own SIMD build** (`core/data/zarr/codecs/`:
+  `orkcodecs.wasm`, loader `wasmCodecs.ts`; sources `tools/zarr-codecs/codecs.c`
+  + c-blosc at a pinned commit; `pnpm build:zarr-codecs`, needs Emscripten;
+  the wasm is committed). One module holds blosc (lz4, lz4hc, zstd, blosclz),
+  zstd and lz4, decode only, with blosc's SSE2 shuffle / bitshuffle compiled
+  to wasm SIMD — numcodecs ships them scalar, as two base64-inlined modules.
+  The pipeline tries it first (`nativeFirstCodec` in `codec-pipeline.ts`) and
+  falls back to numcodecs for anything it hands back (`null`): blosc-zlib,
+  a zstd frame without a size and no target buffer, corrupt input, a module
+  that failed to load. numcodecs is imported only when that happens, and
+  still does all encoding. Each worker compiles the module at spawn
+  (`warmCommonCodecs`) and drops an instance whose memory grew past 192 MiB
+  (a wasm memory never shrinks). MEASURED in node (V8, Apple Silicon) on
+  16 MB uint16 chunks written by numcodecs-python, decoding into a shared
+  buffer:
+
+  | chunk | numcodecs | own build | |
+  |---|---|---|---|
+  | blosc lz4 + shuffle | 25.8 ms | 6.1 ms | 4.2× |
+  | blosc zstd + shuffle | 26.4 ms | 8.5 ms | 3.1× |
+  | blosc zstd + bitshuffle | 23.7 ms | 11.7 ms | 2.0× |
+  | zstd | 42.2 ms | 29.4 ms | 1.4× |
+  | lz4 | 19.3 ms | 4.6 ms | 4.2× |
+
+  Correctness is pinned against chunks written by the reference
+  implementations (`codecs/__fixtures__/generate.py`) — numcodecs.js cannot
+  write them, it always compresses with typesize 1 and never shuffles.
+  *Check:* `workerDecodeMs` in the `__ZARR_TIMING__` log on a blosc pyramid,
+  before and after; no "[zarr] native codecs unavailable" warning in a codec
+  worker (that would mean the packaged app does not serve the `.wasm`).
+  Not done: the module is compiled once per worker, not once and shared.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices

@@ -9,6 +9,13 @@
 
 import { registry } from 'zarrita'
 import type { Chunk, CodecMetadata, DataType } from 'zarrita'
+import {
+  isNativeCodecName,
+  nativeCodecs,
+  recycleNativeCodecsIfLarge,
+  warmNativeCodecs,
+  type NativeCodecName,
+} from '../../codecs/wasmCodecs.js'
 import { get_ctr, get_strides } from './util.js'
 
 // ---------------------------------------------------------------------------
@@ -126,30 +133,64 @@ function createBytesCodec<D extends DataType>(
 // ---------------------------------------------------------------------------
 
 /**
- * Start loading the compression codecs nearly every pyramid uses, without
- * waiting for a decode to ask.
+ * Start loading the decompressors nearly every pyramid uses, without waiting
+ * for a decode to ask: the app's own wasm build of blosc / zstd / lz4
+ * (`codecs/wasmCodecs.ts`), one module of a few hundred kilobytes, compiled
+ * PER WORKER. The pool hands the first tasks to the least-loaded workers,
+ * i.e. to every cold one in turn, so on a cold open each of the first bricks
+ * would otherwise pay that compile on the first-pixel path. A worker is
+ * spawned (prewarmed) well before its first task; this spends that idle time.
  *
- * Each is a dynamic import of a several-hundred-kilobyte module with its
- * wasm inlined, resolved PER WORKER — and the pool hands the first tasks to
- * the least-loaded workers, i.e. to every cold one in turn, so on a cold open
- * each of the first bricks used to pay that import on the first-pixel path.
- * A worker is spawned (prewarmed) well before its first task; this spends
- * that idle time. The module cache then answers `load_codecs` at once.
- * Best-effort: a codec that fails to load here fails again, loudly, when a
- * chunk actually needs it.
+ * numcodecs is NOT warmed any more: it is the fallback, loaded only by a
+ * chunk the native build hands back.
  */
-export function warmCommonCodecs(names: readonly string[] = ['blosc', 'zstd']): void {
-  for (const name of names) {
-    try {
-      void registry.get(name)?.().catch(() => {})
-    } catch {
-      // A synchronous factory failure is the same "not now".
-    }
+export function warmCommonCodecs(): void {
+  warmNativeCodecs()
+}
+
+/**
+ * blosc / zstd / lz4 as the pipeline uses them: the native build first, the
+ * registry's codec (numcodecs) for whatever it hands back and for encoding.
+ * The numcodecs module — several hundred kilobytes with its wasm inlined — is
+ * imported only when that first happens.
+ */
+function nativeFirstCodec<D extends DataType>(
+  name: NativeCodecName,
+  meta: CodecMetadata,
+  chunk_meta: ChunkMetadata<D>,
+): BytesToBytesCodec {
+  let stock: Promise<BytesToBytesCodec> | undefined
+  const fallback = (): Promise<BytesToBytesCodec> =>
+    (stock ??= (async () => {
+      const factory = registry.get(name)
+      if (!factory) throw new Error(`Unknown codec: ${name}`)
+      const CodecClass = (await factory()) as unknown as CodecEntry
+      return CodecClass.fromConfig(meta.configuration, chunk_meta) as unknown as BytesToBytesCodec
+    })())
+  return {
+    async encode(data) {
+      return (await fallback()).encode(data)
+    },
+    async decode(data, out) {
+      const native = await nativeCodecs()
+      if (native) {
+        // Throws a RangeError for an `out` of the wrong size, like the
+        // patched numcodecs codecs do: the pipeline handles that one.
+        const decoded = native.decode(name, data, out)
+        recycleNativeCodecsIfLarge()
+        if (decoded) return decoded
+      }
+      return (await fallback()).decode(data, out)
+    },
   }
 }
 
 async function load_codecs<D extends DataType>(chunk_meta: ChunkMetadata<D>) {
   const promises = chunk_meta.codecs.map(async (meta) => {
+    if (isNativeCodecName(meta.name)) {
+      const codec = nativeFirstCodec(meta.name, meta, chunk_meta)
+      return { CodecClass: { fromConfig: () => codec } as unknown as CodecEntry, meta }
+    }
     const factory = registry.get(meta.name)
     if (!factory) throw new Error(`Unknown codec: ${meta.name}`)
     const CodecClass = await factory()
