@@ -1,3 +1,11 @@
+## [8.42.2](https://github.com/arkitektio/orkestrator/compare/v8.42.1...v8.42.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** image planes draw from both sides, so YZ shows a mirrored scan ([9d64891](https://github.com/arkitektio/orkestrator/commit/9d64891de8779173979b2d715eb399c3bab3573c))
+* **rekuest:** the home lists every app of the organization, not only mine ([650cf3d](https://github.com/arkitektio/orkestrator/commit/650cf3d40e821ba745510fdaead6e48365a08a0b))
+
 ## [8.42.1](https://github.com/arkitektio/orkestrator/compare/v8.42.0...v8.42.1) (2026-12-04)
 
 
