@@ -152,7 +152,9 @@ const QuadPanelLabel = ({ panel }: { panel: QuadPanelId }) => {
   const names =
     panel === "3D" ? null : viewTriple(world ?? undefined, VIEW_PLANES[panel]).slice(0, 2);
   return (
-    <div className="pointer-events-none absolute left-2 top-2 z-30 flex items-center gap-1.5">
+    // Top-RIGHT: the page's title card owns the frame's top-left corner, which
+    // is the XY panel's. The slice Z slider docks at the right edge's middle.
+    <div className="pointer-events-none absolute right-2 top-2 z-30 flex items-center gap-1.5">
       <span className="rounded bg-background/60 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-foreground/80 backdrop-blur-sm">
         {panel === "3D" || !names
           ? "3D"

@@ -573,8 +573,14 @@ export class BrickResidencyManager {
   start(): () => void {
     const { viewerStore } = this.deps;
     let lastPlans = viewerStore.getState().nodePlans;
+    let lastBudgetShare = viewerStore.getState().gpuBudgetShare ?? 1;
     let cancelPending: (() => void) | null = null;
     const unsubscribe = viewerStore.subscribe((state) => {
+      const budgetShare = state.gpuBudgetShare ?? 1;
+      if (budgetShare !== lastBudgetShare) {
+        lastBudgetShare = budgetShare;
+        this.rebuildPoolsForBudget();
+      }
       if (state.nodePlans !== lastPlans) {
         lastPlans = state.nodePlans;
         const defer = this.deps.deferReconcile;
@@ -2221,6 +2227,27 @@ export class BrickResidencyManager {
     // PREVIOUS timepoint from the cached composite until streaming
     // happened to emit (or forever, if the refetch fails).
     this.deps.viewerStore.getState().volumeInputs.bump("pool-flush");
+    this.invalidate();
+  }
+
+  /**
+   * The scope's share of the device budget moved (`BudgetSlice.gpuBudgetShare`:
+   * this scene became, or stopped being, one panel of a quad view). Atlases
+   * are sized once, at creation, and never resized, so every pool is rebuilt
+   * at the new share — the path `detachRenderer` + `attachRenderer` take for a
+   * new device. Without it a pool made under the quad's smaller share would
+   * keep the single view it returns to planning against that share (the
+   * planner clamps to the LIVE atlas), and a full-size pool would stay full
+   * size beside the quad's slice panels. The refetch is served from the
+   * decoded-chunk cache, which survives this.
+   */
+  private rebuildPoolsForBudget(): void {
+    if (this.disposed || this.pools.size === 0) return;
+    for (const pool of this.pools.values()) this.disposePool(pool);
+    this.pools.clear();
+    this.layerToPoolKey.clear();
+    if (!this.renderer) return; // `attachRenderer` reconciles when it comes
+    this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
     this.invalidate();
   }
 

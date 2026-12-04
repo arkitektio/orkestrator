@@ -2699,7 +2699,10 @@ one camera. What it costs:
   (0.55 for the 3D panel, 0.15 per slice), which the planner and the atlas
   allocator both read;
 - the decoded-chunk budget split four ways (`sceneDecodeBudget` counts each
-  panel as a scene). The shared cache dedupes the chunks;
+  panel as a scene), and NO sharing of decoded chunks between panels: each
+  scope opens its own zarr stores and the shared cache's keys name the store
+  object, so the XY panel and the 3D panel each fetch and decode what they
+  draw;
 - layer looks MIRRORED into the slice scopes (`layerMirror.ts`), because a
   layer card edits only its own scope.
 

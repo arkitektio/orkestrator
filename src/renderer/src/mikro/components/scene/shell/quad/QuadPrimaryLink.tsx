@@ -55,11 +55,16 @@ export const QuadPrimaryLink = ({ onLeave }: { onLeave: () => void }) => {
     if (was === "3D" && displayMode === "2D") onLeave();
   }, [displayMode, modeApi, onLeave]);
 
+  // The share rebuilds the 3D scope's pools both ways (`rebuildPoolsForBudget`).
   useEffect(() => {
     const viewer = viewerApi.getState();
     viewer.setGpuBudgetShare(QUAD_PRIMARY_BUDGET_SHARE);
     return () => viewerApi.getState().setGpuBudgetShare(1);
   }, [viewerApi]);
+
+  // The link outlives the quad (it is the frame's, kept so the cursor and the
+  // zoom survive a round trip); a maximised panel does not.
+  useEffect(() => () => link.getState().setMaximized(null), [link]);
 
   // The scene's middle, once its extent is known.
   useEffect(() => {

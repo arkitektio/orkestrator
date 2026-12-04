@@ -25,9 +25,11 @@ export interface BudgetSlice {
    * A scene drawn alone takes everything; the panels of a quad view are four
    * renderers on one card and take a share each (`shell/quad`), or together
    * they would allocate four budgets. The planner and the atlas allocator
-   * both read it (`scopeVolumeBudgetBytes`), so a plan always fits its pool;
-   * an atlas made under a smaller share is clamped by the planner's live-atlas
-   * read when the share grows back.
+   * both read it (`scopeVolumeBudgetBytes`), so a plan always fits its pool.
+   * A change REBUILDS the scope's pools (`BrickResidencyManager`'s
+   * `rebuildPoolsForBudget`): atlases are sized once, so without that a pool
+   * made under a smaller share would hold the scope at that share after it
+   * grows back.
    */
   gpuBudgetShare: number;
   setGpuBudgetShare: (share: number) => void;
