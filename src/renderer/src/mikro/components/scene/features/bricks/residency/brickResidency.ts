@@ -783,7 +783,7 @@ export class BrickResidencyManager {
     const values = await readExactVoxel(pool, baseVoxel, (storeId, chunkCoords) =>
       // Interactive tier: a probe's exact-voxel read must not queue behind
       // streaming decodes (whose priorities scale with fetchGeneration).
-      this.chunks.fetchChunkShared(arr, storeId, chunkCoords, INTERACTIVE_FETCH_PRIORITY),
+      this.chunks.fetchChunkShared(arr, storeId, chunkCoords, INTERACTIVE_FETCH_PRIORITY, "high"),
     );
 
     if (this.disposed) return null;
@@ -1572,6 +1572,8 @@ export class BrickResidencyManager {
         level.storeId,
         chunkSpecs.map((spec) => spec.chunkCoords),
         fetchPriority,
+        // On screen (the backdrop and the visible bands) or ahead of need.
+        onScreen ? "high" : "low",
       );
       const fetches: Promise<GpuQueuedChunk>[] = chunkSpecs.map(
         ({ spatial, channelChunk, phasorChunk, chunkCoords }, index) =>

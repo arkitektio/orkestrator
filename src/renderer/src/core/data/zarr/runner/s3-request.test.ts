@@ -258,3 +258,16 @@ describe("HTTP cache participation", () => {
     expect(calls[0].init.cache).toBe("reload");
   });
 });
+
+describe("request init across the worker boundary", () => {
+  it("carries the fetch priority hint, and a Range beside it", async () => {
+    const { serializeRequestInit, deserializeRequestInit } = await import("./s3-request");
+    const wire = serializeRequestInit({ priority: "low", headers: { Range: "bytes=0-9" } });
+    // Plain data: this is posted to a codec worker.
+    expect(structuredClone(wire)).toEqual(wire);
+    const init = deserializeRequestInit(wire)!;
+    expect(init.priority).toBe("low");
+    expect(new Headers(init.headers).get("range")).toBe("bytes=0-9");
+    expect(deserializeRequestInit(serializeRequestInit({}))!.priority).toBeUndefined();
+  });
+});

@@ -15,6 +15,9 @@ export interface SerializedRequestInit {
   keepalive?: boolean
   method?: string
   mode?: RequestMode
+  /** Fetch priority hint (`high` | `low` | `auto`): the order the browser
+   * sends queued requests in, and the HTTP/2 stream priority it signals. */
+  priority?: RequestPriority
   redirect?: RequestRedirect
   referrer?: string
   referrerPolicy?: ReferrerPolicy
@@ -529,6 +532,7 @@ export function serializeRequestInit(
     keepalive: init.keepalive,
     method: init.method,
     mode: init.mode,
+    priority: init.priority,
     redirect: init.redirect,
     referrer: init.referrer,
     referrerPolicy: init.referrerPolicy,
@@ -550,6 +554,7 @@ export function deserializeRequestInit(
     keepalive: init.keepalive,
     method: init.method,
     mode: init.mode,
+    priority: init.priority,
     redirect: init.redirect,
     referrer: init.referrer,
     referrerPolicy: init.referrerPolicy,

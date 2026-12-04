@@ -129,7 +129,7 @@ export class AdjacentPrefetcher {
             // Fire-and-forget: results land in the chunk cache; failures
             // (abort on dispose, transient network) are non-events here.
             void this.chunks
-              .fetchChunkShared(arr, level.storeId, chunkCoords, -1)
+              .fetchChunkShared(arr, level.storeId, chunkCoords, -1, "low")
               .catch(() => {});
           }
         }
@@ -192,7 +192,7 @@ export class AdjacentPrefetcher {
       const dispatch = () => {
         for (const [storeId, group] of groups) {
           // Fire-and-forget, exactly like the slab prefetch.
-          for (const promise of this.chunks.fetchChunksShared(group.arr, storeId, group.coords, -1)) {
+          for (const promise of this.chunks.fetchChunksShared(group.arr, storeId, group.coords, -1, "low")) {
             void promise.catch(() => {});
           }
         }
