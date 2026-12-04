@@ -9,7 +9,11 @@ import {
   shouldDispatchFetch,
 } from "../../../platform/quality/uploadBudget";
 import { qualityGovernor } from "../../../platform/quality/qualityGovernor";
-import type { SceneRenderer } from "../../../platform/gpu/sceneRenderer";
+import {
+  deviceHasFeature,
+  R16_UNORM_FEATURE,
+  type SceneRenderer,
+} from "../../../platform/gpu/sceneRenderer";
 import { effectiveChunkShapeOf } from "@/core/data/zarr/runner/index";
 import { INTERACTIVE_FETCH_PRIORITY } from "@/core/data/zarr/pool/types";
 import { selectTrimCandidates } from "../octree/brickPoolState";
@@ -47,7 +51,7 @@ import { PAGE_FLAG_UNMAPPED } from "../octree/pageTableLayout";
 import type { LayerState } from "../../../platform/model/layerModel";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
-import { atlasSlotBytes } from "../octree/atlasFormat";
+import { atlasSlotBytes, refuseR16UnormAtlases } from "../octree/atlasFormat";
 import { disposeBrickAtlas } from "../gpu/brickAtlas";
 import {
   createGpuRepacker,
@@ -412,6 +416,25 @@ export class BrickResidencyManager {
     if (this.disposed) return;
     this.renderer = renderer;
     this.invalidateFn = invalidate;
+    // Pools were made before this device existed, on the adapter probe's word
+    // that `r16unorm` is a format here. If this device says otherwise, three
+    // would allocate `r16uint` for those atlases and every sample would be
+    // wrong: drop them, and let the reconcile below rebuild them as `r16f`.
+    // (Bricks already repacked for them go too; their chunks are in the
+    // decoded cache.)
+    if (
+      [...this.pools.values()].some((pool) => pool.atlas.kind === "r16") &&
+      !deviceHasFeature(renderer, R16_UNORM_FEATURE)
+    ) {
+      console.warn("[bricks] device has no r16unorm; rebuilding uint16 pools as r16float");
+      refuseR16UnormAtlases();
+      for (const pool of this.pools.values()) this.disposePool(pool);
+      this.pools.clear();
+      this.layerToPoolKey.clear();
+    } else if (!deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
+      // No such pool yet: make sure none is made for this device later.
+      refuseR16UnormAtlases();
+    }
     for (const pool of this.pools.values()) {
       (
         renderer as unknown as { initTexture?: (texture: unknown) => void }

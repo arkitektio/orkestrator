@@ -74,6 +74,22 @@ describe("repackDispatcher (sync impl)", () => {
     expect(outcome.data).toBeInstanceOf(Uint8Array);
   });
 
+  it("r16 (r16unorm): the payload is the raw uint16 brick, value for value", async () => {
+    const job = { ...buildJob([1, 1, 0]), kind: "r16" as const };
+    const outcome = await createSyncRepackDispatcher().repack(job);
+
+    const reference = new Float32Array(job.elementCount);
+    const referenceResult = repackBrick({ ...job.input, output: reference });
+
+    expect(outcome.data).toBeInstanceOf(Uint16Array);
+    expect(outcome.data.length).toBe(job.elementCount);
+    // No encode step: what the shader reads back × 65535 is the stored value.
+    expect(Array.from(outcome.data)).toEqual(Array.from(reference));
+    expect(outcome.min).toBe(referenceResult.min);
+    expect(outcome.max).toBe(referenceResult.max);
+    expect(outcome.uniformValue).toBe(referenceResult.uniformValue);
+  });
+
   it("r16f: raw min/max/uniform, half-float payload that rescales back (roadmap R3)", async () => {
     const { halfBitsToFloat } = await import("./halfFloat");
     const { R16F_DATA_SCALE } = await import("./atlasFormat");

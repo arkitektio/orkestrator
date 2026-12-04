@@ -11,6 +11,7 @@ import {
   MINMAX_INIT_MAX,
   MINMAX_INIT_MIN,
   REPACK_KERNEL_R16_U16_WGSL,
+  REPACK_KERNEL_R16_UNORM_WGSL,
   REPACK_KERNEL_R16_WGSL,
   REPACK_KERNEL_R8_WGSL,
   REPACK_KERNEL_RGBA8_WGSL,
@@ -92,9 +93,9 @@ const CHUNK_CACHE_BYTES = 128 * 1024 * 1024;
  * and `orkestrator.r16Atlas` on. Read once per repacker (scene mount).
  */
 /** Kinds whose output rides the u32 arena + copyBufferToTexture path. */
-type ArenaKind = "r8" | "r16f" | "rgba8";
+type ArenaKind = "r8" | "r16" | "r16f" | "rgba8";
 const usesArena = (kind: AtlasKind): kind is ArenaKind =>
-  kind === "r8" || kind === "r16f" || kind === "rgba8";
+  kind === "r8" || kind === "r16" || kind === "r16f" || kind === "rgba8";
 
 export type GpuRepackJob<Token> = {
   atlas: BrickAtlas;
@@ -170,6 +171,8 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
   private pipelineR16: GpuComputePipeline | null = null;
   /** r16f over RAW uint16 chunks (`orkestrator.raw16` fidelity). */
   private pipelineR16U16: GpuComputePipeline | null = null;
+  /** `r16` (r16unorm) atlases: raw uint16 chunks in, raw uint16 texels out. */
+  private pipelineR16Unorm: GpuComputePipeline | null = null;
   private pipelineRgba8: GpuComputePipeline | null = null;
   private broken = false;
   /** r8 / r16 / rgba8 module compile failures only — must not take the f32 path down. */
@@ -368,6 +371,30 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
             error,
           );
         });
+      // r16unorm atlases (`r16`): the raw-uint16 kernel without the half
+      // encode. Same layouts, same broken flag.
+      const moduleR16Unorm = device.createShaderModule({
+        label: "brick-repack-r16-unorm",
+        code: REPACK_KERNEL_R16_UNORM_WGSL,
+      });
+      device
+        .createComputePipelineAsync({
+          label: "brick-repack-r16-unorm",
+          layout: device.createPipelineLayout({
+            bindGroupLayouts: [this.group0R8Layout, this.group1Layout],
+          }),
+          compute: { module: moduleR16Unorm, entryPoint: "main" },
+        })
+        .then((pipeline) => {
+          this.pipelineR16Unorm = pipeline;
+        })
+        .catch((error) => {
+          this.r16Broken = true;
+          console.warn(
+            "[bricks] r16-unorm gpu repack pipeline failed to build; using CPU repack",
+            error,
+          );
+        });
     }
   }
 
@@ -412,6 +439,17 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
         !this.rgba8Broken &&
         chunks.every(
           (chunk) => chunk.data instanceof Uint8Array && chunk.data.byteLength <= maxBinding,
+        )
+      );
+    }
+    if (atlas.kind === "r16") {
+      // Raw uint16 chunks only (what every uint16 array decodes to); anything
+      // else — a fill chunk of another representation — is the CPU repack's.
+      return (
+        !this.r16Broken &&
+        this.pipelineR16Unorm !== null &&
+        chunks.every(
+          (chunk) => chunk.data instanceof Uint16Array && chunk.data.byteLength <= maxBinding,
         )
       );
     }
@@ -588,7 +626,9 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
       const r8 = arenaBase !== null;
       pass.setPipeline(
         r8
-          ? job.atlas.kind === "r16f"
+          ? job.atlas.kind === "r16"
+            ? this.pipelineR16Unorm!
+            : job.atlas.kind === "r16f"
             ? job.input.chunks[0]?.data instanceof Uint16Array
               ? this.pipelineR16U16!
               : this.pipelineR16!

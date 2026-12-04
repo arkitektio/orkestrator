@@ -23,6 +23,22 @@ type NavigatorGPU = { gpu?: { requestAdapter: () => Promise<unknown | null> } };
 
 let probe: Promise<void> | null = null;
 
+/** Features of the adapter the probe found; empty until it resolves. */
+let adapterFeatures: ReadonlySet<string> = new Set();
+
+/**
+ * Whether the probed adapter offers a WebGPU feature (`texture-formats-tier1`,
+ * …). Synchronous on purpose: callers ask after `assertWebGPUSupported()`
+ * resolved, and before it has, the answer is `false` — the conservative one.
+ *
+ * A HINT, not a guarantee: the probe asks for the default adapter, a renderer
+ * may ask with a `powerPreference` and get another one. Code that depends on
+ * the answer must check the device it is finally given.
+ */
+export function adapterHasFeature(name: string): boolean {
+  return adapterFeatures.has(name);
+}
+
 async function probeWebGPU(): Promise<void> {
   const gpu = (navigator as unknown as NavigatorGPU).gpu;
   if (!gpu) {
@@ -50,6 +66,13 @@ async function probeWebGPU(): Promise<void> {
         "rejected WebGPU (a blocklisted driver, or a headless/software session).",
     );
   }
+
+  const features = (adapter as { features?: Iterable<string> }).features;
+  try {
+    adapterFeatures = new Set(features ?? []);
+  } catch {
+    adapterFeatures = new Set();
+  }
 }
 
 /**
@@ -67,4 +90,5 @@ export function assertWebGPUSupported(): Promise<void> {
 /** Test seam: drops the memoized probe so a suite can vary `navigator.gpu`. */
 export function resetWebGPUSupportProbeForTests(): void {
   probe = null;
+  adapterFeatures = new Set();
 }

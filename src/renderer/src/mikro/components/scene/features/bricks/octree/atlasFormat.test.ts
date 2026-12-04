@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   atlasBytesPerVoxel,
   atlasKindForDtype,
   atlasKindForGeometry,
+  r16UnormAtlasesEnabled,
+  refuseR16UnormAtlases,
+  resetR16UnormAtlasesForTests,
+  setR16UnormAtlases,
 } from "./atlasFormat";
 import type { LayerLevelGeometry } from "../../../platform/coords/levelGeometry";
 
@@ -57,6 +61,43 @@ describe("atlasKindForGeometry (planner ↔ pool slot-byte agreement)", () => {
 
   it("r16f is 2 bytes per voxel (planner and pool must agree)", () => {
     expect(atlasBytesPerVoxel("r16f")).toBe(2);
+  });
+
+  describe("r16unorm atlases (a device with texture-formats-tier1)", () => {
+    afterEach(() => resetR16UnormAtlasesForTests());
+
+    it("are off until the scene says the adapter has the format", () => {
+      expect(r16UnormAtlasesEnabled()).toBe(false);
+      expect(atlasKindForGeometry(geo("uint16", false))).toBe("r16f");
+    });
+
+    it("replace r16f for uint16 intensities, and only for those", () => {
+      setR16UnormAtlases(true);
+      expect(atlasKindForGeometry(geo("uint16", false))).toBe("r16");
+      expect(atlasKindForDtype("<u2", true)).toBe("r16");
+      // Untouched: every other dtype, phasor slabs, and exact-value (label) layers.
+      expect(atlasKindForGeometry(geo("uint8", false))).toBe("r8");
+      expect(atlasKindForGeometry(geo("int16", false))).toBe("r32f");
+      expect(atlasKindForGeometry(geo("float32", false))).toBe("r32f");
+      expect(atlasKindForGeometry(geo("uint16", true))).toBe("r32f");
+      expect(
+        atlasKindForGeometry({ ...geo("uint16", false), exactValues: true } as unknown as LayerLevelGeometry),
+      ).toBe("r32f");
+    });
+
+    it("cost what r16f costs, so no plan or budget moves with the format", () => {
+      expect(atlasBytesPerVoxel("r16")).toBe(atlasBytesPerVoxel("r16f"));
+    });
+
+    it("stay off for the session once a device turned out not to have the format", () => {
+      setR16UnormAtlases(true);
+      refuseR16UnormAtlases();
+      expect(atlasKindForGeometry(geo("uint16", false))).toBe("r16f");
+      // The adapter hint of the next scene open must not turn it back on.
+      setR16UnormAtlases(true);
+      expect(r16UnormAtlasesEnabled()).toBe(false);
+      expect(atlasKindForGeometry(geo("uint16", false))).toBe("r16f");
+    });
   });
 
   it("regression: a uint8 PHASOR layer is r32f — the planner sizing it at " +

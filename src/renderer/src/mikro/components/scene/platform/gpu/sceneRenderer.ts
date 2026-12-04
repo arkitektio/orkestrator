@@ -24,6 +24,7 @@ type MinimalGPUDevice = {
     ) => void;
   };
   limits: { maxTextureDimension3D?: number };
+  features?: { has: (name: string) => boolean };
   /** GPUAdapterInfo — on the device per the WebGPU spec. */
   adapterInfo?: { vendor?: string; architecture?: string; device?: string; description?: string };
 };
@@ -46,6 +47,15 @@ export function isWebGPUBackend(renderer: SceneRenderer): boolean {
 export function getWebGPUDevice(renderer: SceneRenderer): MinimalGPUDevice | null {
   const backend = getBackend(renderer);
   return backend?.isWebGPUBackend ? (backend.device ?? null) : null;
+}
+
+/** The feature that makes `r16unorm` a texture format (the `r16` atlas kind). */
+export const R16_UNORM_FEATURE = "texture-formats-tier1";
+
+/** Whether the renderer's DEVICE was created with a feature. three requests
+ * every feature its adapter offers, so this is the adapter's answer too. */
+export function deviceHasFeature(renderer: SceneRenderer, name: string): boolean {
+  return getWebGPUDevice(renderer)?.features?.has(name) === true;
 }
 
 /** Backend-side data record for a texture (the GPUTexture handle). */

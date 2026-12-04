@@ -18,6 +18,7 @@ import {
   encodeOrderedF32,
   ownedGridBox,
   REPACK_KERNEL_R16_U16_WGSL,
+  REPACK_KERNEL_R16_UNORM_WGSL,
   REPACK_KERNEL_R16_WGSL,
   REPACK_KERNEL_R8_WGSL,
   REPACK_KERNEL_RGBA8_WGSL,
@@ -819,6 +820,19 @@ describe("r16f arena kernel parity with the worker's half-float encode", () => {
     expect(gpu.min).toBe(cpu.min);
     expect(gpu.max).toBe(cpu.max);
     expect(gpu.uniformValue).toBe(cpu.uniformValue);
+  });
+
+  it("the r16unorm kernel is the u16-source kernel with the half encode removed, and nothing else", () => {
+    expect(REPACK_KERNEL_R16_UNORM_WGSL).not.toContain("pack2x16float(vec2");
+    expect(REPACK_KERNEL_R16_UNORM_WGSL).toContain("let half = u32(value);");
+    // One line differs: addressing, the OR and the reduce are the u16 kernel's.
+    const differing = REPACK_KERNEL_R16_UNORM_WGSL.split("\n").filter(
+      (line, i) => line !== REPACK_KERNEL_R16_U16_WGSL.split("\n")[i],
+    );
+    expect(differing).toHaveLength(1);
+    expect(REPACK_KERNEL_R16_UNORM_WGSL).toContain("atomicOr(&out_words[word], half << (16u * (px & 1u)));");
+    // Same arena rows as r16f: two 16-bit texels per word.
+    expect(arenaJobLayoutForKind("r16", [66, 66, 66], 1)).toEqual(arenaJobLayoutForKind("r16f", [66, 66, 66], 1));
   });
 
   it("the u16-source kernel reads 16-bit lanes and otherwise mirrors the r16 kernel", () => {

@@ -12,7 +12,46 @@ import type { BrickSpec } from "./brickSpec";
  * atlas for 3/4-channel uint8 pools (an RGB image), so an rgb layer samples
  * ONE texel per step instead of three (see `atlasChannelsPerTexel`).
  */
-export type AtlasKind = "r8" | "r16f" | "r32f" | "rgba8";
+export type AtlasKind = "r8" | "r16" | "r16f" | "r32f" | "rgba8";
+
+/**
+ * `r16` — `r16unorm` atlases for unsigned-16-bit intensity pools: the texel
+ * IS the raw uint16, so the repack is a strided copy (no float scratch, no
+ * half encode) and a sample returns `raw / 65535` EXACTLY — the same number
+ * `r16f` approximates with an 11-bit significand, which is why the shader
+ * and `dataScale` are untouched. Same 2 B/texel as `r16f`, so no budget
+ * moves.
+ *
+ * `r16unorm` exists only on a device with the `texture-formats-tier1`
+ * feature, and pools are created BEFORE there is a device (the brick system
+ * starts outside the canvas). So this is a module flag like the ones below:
+ * the scene sets it from the adapter probe before it builds a scope
+ * (`sceneScopeBuild.ts`), and `attachRenderer` clears it and rebuilds the
+ * pools if the device that actually arrives lacks the feature. Off (the
+ * default, and what tests see) is the `r16f` path, bit for bit.
+ */
+let r16UnormAtlases = false;
+/** A device turned out not to have the format: the adapter hint is wrong on
+ * this machine, so no later hint may turn the kind back on this session. */
+let r16UnormRefused = false;
+
+export function setR16UnormAtlases(enabled: boolean): void {
+  r16UnormAtlases = enabled && !r16UnormRefused;
+}
+
+/** A renderer's device lacks `r16unorm`. Sticky; the caller rebuilds its pools. */
+export function refuseR16UnormAtlases(): void {
+  r16UnormRefused = true;
+  r16UnormAtlases = false;
+}
+
+/** Test seam. */
+export function resetR16UnormAtlasesForTests(): void {
+  r16UnormRefused = false;
+  r16UnormAtlases = false;
+}
+
+export const r16UnormAtlasesEnabled = (): boolean => r16UnormAtlases;
 
 /** R16F atlases store `raw / R16F_DATA_SCALE`; the shader multiplies back
  * through `uAtlasScale` (= this), exactly like the R8 path's 255. */
@@ -110,7 +149,7 @@ export const atlasKindForDtype = (dtype: string, allowHalf = false): AtlasKind =
   const isUnsigned8 = d === "uint8" || d === "uint8clamped" || d.includes("u1");
   if (isUnsigned8) return "r8";
   const isUnsigned16 = d === "uint16" || d.includes("u2");
-  if (isUnsigned16 && allowHalf) return "r16f";
+  if (isUnsigned16 && allowHalf) return r16UnormAtlases ? "r16" : "r16f";
   return "r32f";
 };
 
@@ -119,8 +158,10 @@ export const atlasKindForDtype = (dtype: string, allowHalf = false): AtlasKind =
  * (g, s ∈ [-1, 1] and a mean photon count), so its atlas is float regardless
  * of the source dtype; a layer with EXACT-value semantics (label ids —
  * `geometry.exactValues`) never uses R16F, whose 11-bit significand would
- * corrupt ids above 2048; everything else keys off the base level's dtype
- * with R16F allowed for unsigned 16-bit intensities.
+ * corrupt ids above 2048 (nor `r16`: the label shader reads ids from an r32f
+ * atlas, unscaled); everything else keys off the base level's dtype
+ * with a 16-bit atlas (`r16` or `r16f`) allowed for unsigned 16-bit
+ * intensities.
  *
  * This is the SINGLE source of truth for slot sizing — the planner's byte
  * accounting (`planLayerNodes`) and the pool's atlas allocation
@@ -155,7 +196,7 @@ export const atlasChannelsPerTexel = (kind: AtlasKind): number => (kind === "rgb
 
 /** Bytes per stored TEXEL for an atlas kind (an rgba8 texel is four slabs). */
 export const atlasBytesPerVoxel = (kind: AtlasKind): number =>
-  kind === "r8" ? 1 : kind === "r16f" ? 2 : 4;
+  kind === "r8" ? 1 : kind === "r16" || kind === "r16f" ? 2 : 4;
 
 /** Depth of one atlas slot in texels: the channel slabs stacked along z,
  * `channelsPerTexel` of them sharing each texel. */
