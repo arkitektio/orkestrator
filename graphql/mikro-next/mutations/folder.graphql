@@ -5,6 +5,16 @@ mutation CreateFolder($input: CreateFolderInput!) {
   }
 }
 
+# The folder of that name under that parent (the top level without one), made if
+# there is none -- whoever made it, since names are unique among siblings. What a
+# dropped folder tree merges through.
+mutation EnsureFolder($input: CreateFolderInput!) {
+  ensureFolder(input: $input) {
+    id
+    name
+  }
+}
+
 mutation UpdateFolder($id: ID!, $name: String!) {
   updateFolder(input: { id: $id, name: $name }) {
     id

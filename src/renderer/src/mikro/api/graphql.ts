@@ -17429,6 +17429,13 @@ export type CreateFolderMutationVariables = Exact<{
 
 export type CreateFolderMutation = { __typename?: 'Mutation', createFolder: { __typename?: 'Folder', id: string, name: string } };
 
+export type EnsureFolderMutationVariables = Exact<{
+  input: CreateFolderInput;
+}>;
+
+
+export type EnsureFolderMutation = { __typename?: 'Mutation', ensureFolder: { __typename?: 'Folder', id: string, name: string } };
+
 export type UpdateFolderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -27483,6 +27490,40 @@ export function useCreateFolderMutation(baseOptions?: ApolloReactHooks.MutationH
 export type CreateFolderMutationHookResult = ReturnType<typeof useCreateFolderMutation>;
 export type CreateFolderMutationResult = Apollo.MutationResult<CreateFolderMutation>;
 export type CreateFolderMutationOptions = Apollo.BaseMutationOptions<CreateFolderMutation, CreateFolderMutationVariables>;
+export const EnsureFolderDocument = gql`
+    mutation EnsureFolder($input: CreateFolderInput!) {
+  ensureFolder(input: $input) {
+    id
+    name
+  }
+}
+    `;
+export type EnsureFolderMutationFn = Apollo.MutationFunction<EnsureFolderMutation, EnsureFolderMutationVariables>;
+
+/**
+ * __useEnsureFolderMutation__
+ *
+ * To run a mutation, you first call `useEnsureFolderMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useEnsureFolderMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [ensureFolderMutation, { data, loading, error }] = useEnsureFolderMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useEnsureFolderMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<EnsureFolderMutation, EnsureFolderMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<EnsureFolderMutation, EnsureFolderMutationVariables>(EnsureFolderDocument, options);
+      }
+export type EnsureFolderMutationHookResult = ReturnType<typeof useEnsureFolderMutation>;
+export type EnsureFolderMutationResult = Apollo.MutationResult<EnsureFolderMutation>;
+export type EnsureFolderMutationOptions = Apollo.BaseMutationOptions<EnsureFolderMutation, EnsureFolderMutationVariables>;
 export const UpdateFolderDocument = gql`
     mutation UpdateFolder($id: ID!, $name: String!) {
   updateFolder(input: {id: $id, name: $name}) {

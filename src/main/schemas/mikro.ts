@@ -15739,6 +15739,13 @@ export type CreateFolderMutationVariables = Exact<{
 
 export type CreateFolderMutation = { __typename?: 'Mutation', createFolder: { __typename?: 'Folder', id: string, name: string } };
 
+export type EnsureFolderMutationVariables = Exact<{
+  input: CreateFolderInput;
+}>;
+
+
+export type EnsureFolderMutation = { __typename?: 'Mutation', ensureFolder: { __typename?: 'Folder', id: string, name: string } };
+
 export type UpdateFolderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -21449,6 +21456,14 @@ export const CreateFolderDocument = gql`
   }
 }
     `;
+export const EnsureFolderDocument = gql`
+    mutation EnsureFolder($input: CreateFolderInput!) {
+  ensureFolder(input: $input) {
+    id
+    name
+  }
+}
+    `;
 export const UpdateFolderDocument = gql`
     mutation UpdateFolder($id: ID!, $name: String!) {
   updateFolder(input: {id: $id, name: $name}) {
@@ -24289,6 +24304,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     CreateFolder(variables: CreateFolderMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateFolderMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateFolderMutation>({ document: CreateFolderDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateFolder', 'mutation', variables);
+    },
+    EnsureFolder(variables: EnsureFolderMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EnsureFolderMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<EnsureFolderMutation>({ document: EnsureFolderDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EnsureFolder', 'mutation', variables);
     },
     UpdateFolder(variables: UpdateFolderMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateFolderMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<UpdateFolderMutation>({ document: UpdateFolderDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateFolder', 'mutation', variables);

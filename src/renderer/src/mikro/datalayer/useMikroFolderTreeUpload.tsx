@@ -3,16 +3,12 @@ import type { DroppedFolder } from "@/core/datalayer/upload/dropped";
 import { reportError, toast } from "@/core/notify";
 import { useMikro } from "@/mikro/api/funcs";
 import {
-  CreateFolderDocument,
-  CreateFolderMutation,
-  CreateFolderMutationVariables,
+  EnsureFolderDocument,
+  EnsureFolderMutation,
+  EnsureFolderMutationVariables,
   From_File_LikeDocument,
   From_File_LikeMutation,
   From_File_LikeMutationVariables,
-  GetFoldersDocument,
-  GetFoldersQuery,
-  GetFoldersQueryVariables,
-  Ordering,
 } from "@/mikro/api/graphql";
 import { useMikroBigFileUpload } from "@/mikro/datalayer/useMikroBigFileUpload";
 import { useCallback } from "react";
@@ -36,29 +32,18 @@ export const useMikroFolderTreeUpload = (target?: string) => {
   const upload = useMikroBigFileUpload();
   const startUpload = useUploadStore((state) => state.startUpload);
 
+  // `ensureFolder`: the folder of that name in that place, whoever made it, made if
+  // there is none. Names are unique among siblings (and per organization at the top
+  // level, default folders aside), so this is the merge, decided by mikro in one call.
   const folder = useCallback(
     async (parent: string | null, name: string) => {
       if (!client) throw new Error("mikro is not connected");
-      const { data } = await client.query<GetFoldersQuery, GetFoldersQueryVariables>({
-        query: GetFoldersDocument,
-        variables: {
-          filters: parent
-            ? { parent, name: { exact: name } }
-            : { parentless: true, name: { exact: name } },
-          // Two of the same name already (made before merging existed): the oldest.
-          ordering: [{ createdAt: Ordering.Asc }],
-          pagination: { limit: 1 },
-        },
-        fetchPolicy: "network-only",
-      });
-      const existing = data?.folders[0];
-      if (existing) return existing.id;
-      const created = await client.mutate<CreateFolderMutation, CreateFolderMutationVariables>({
-        mutation: CreateFolderDocument,
+      const { data } = await client.mutate<EnsureFolderMutation, EnsureFolderMutationVariables>({
+        mutation: EnsureFolderDocument,
         variables: { input: { name, parent } },
       });
-      if (!created.data?.createFolder) throw new Error(`Couldn't create the folder ${name}`);
-      return created.data.createFolder.id;
+      if (!data?.ensureFolder) throw new Error(`Couldn't make the folder ${name}`);
+      return data.ensureFolder.id;
     },
     [client],
   );
