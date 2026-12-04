@@ -304,10 +304,13 @@ export class WindowManager implements AppModule {
         this.mainWindow.on("resize", () => {
             // `resize` fires continuously while the user drags a window edge;
             // only touch the zoom when Chromium has actually drifted from the
-            // stored value (setZoomFactor triggers a full relayout).
+            // stored value (setZoomFactor triggers a full relayout). Within a
+            // tolerance: Chromium keeps a zoom level (log base 1.2), so 1.1
+            // can come back as 1.0999…, and an exact compare would re-apply
+            // it, relayout and all, on every resize event.
             if (this.mainWindow) {
                 const webContents = this.mainWindow.webContents;
-                if (webContents.getZoomFactor() !== this.zoomFactor) {
+                if (Math.abs(webContents.getZoomFactor() - this.zoomFactor) > 1e-3) {
                     webContents.setZoomFactor(this.zoomFactor);
                 }
             }

@@ -139,11 +139,12 @@ export const TabOutlet = ({ routes }: { routes: React.ReactNode }) => {
               pane === "right" && "flex-1",
               // Each pane of a split is a card of its own — the same card the
               // content area is when whole (`AppLayout`), which steps back to
-              // let the window surface show through the gap between them. The
-              // clip-path and isolation are what keep a composited page layer
-              // (a scene canvas, a blur) inside the corners; see there.
+              // let the window surface show through the gap between them. A
+              // pane holding a canvas also takes a clip-path, to keep it
+              // inside the corners; only then, since a page-sized mask left
+              // holes at fractional page zoom on Windows. See there.
               pane !== null &&
-                "isolate overflow-hidden rounded-xl border bg-background shadow-sm [clip-path:inset(0_round_var(--radius-xl))]",
+                "isolate overflow-hidden rounded-xl border bg-background shadow-sm has-[canvas]:[clip-path:inset(0_round_var(--radius-xl))]",
               // The focused pane is told by its edge, and only while split:
               // with one pane there is nothing to tell apart.
               pane !== null && (active ? "border-primary/40" : "border-page-edge"),

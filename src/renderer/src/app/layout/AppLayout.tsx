@@ -195,13 +195,16 @@ export const AppLayout = ({ children, navigationBar }: AppLayoutProps) => {
           material as around them. A `has-` variant rather than a prop, so the
           layout need not know about tabs.
 
-          `isolate` and the `clip-path`: `overflow-hidden` alone does not hold
-          a composited descendant — a scene's canvas, anything transformed or
-          backdrop-blurred — inside rounded corners in Chromium; it paints
-          square over them. A clip-path clips every layer, and the isolation
-          keeps the page's stacking inside the card. Split, the panes clip
+          `isolate` keeps the page's stacking inside the card. The rounded
+          `overflow-hidden` clips the page; only a card holding a canvas (a
+          scene, a plot) also takes a `clip-path`, because Chromium can paint
+          a composited canvas square over rounded corners otherwise. Never on
+          every page: a page-sized clip-path mask, at a page zoom that puts
+          the card off the device-pixel grid (110%: an 8.8px margin), left
+          holes in the page on Windows GPUs, and the rail backdrop behind
+          showed through them as flickering bands. Split, the panes clip
           themselves the same way (`TabOutlet`), so this one steps back. */}
-      <div className="relative isolate flex-1 min-w-0 min-h-0 flex overflow-hidden z-2 bg-background rounded-xl border border-page-edge shadow-sm m-2 [clip-path:inset(0_round_var(--radius-xl))] has-[[data-split-divider]]:bg-transparent has-[[data-split-divider]]:border-transparent has-[[data-split-divider]]:shadow-none has-[[data-split-divider]]:[clip-path:none]">
+      <div className="relative isolate flex-1 min-w-0 min-h-0 flex overflow-hidden z-2 bg-background rounded-xl border border-page-edge shadow-sm m-2 [&:has(canvas):not(:has([data-split-divider]))]:[clip-path:inset(0_round_var(--radius-xl))] has-[[data-split-divider]]:bg-transparent has-[[data-split-divider]]:border-transparent has-[[data-split-divider]]:shadow-none">
         {/* Dialogs opened from the page cover the card, not the rail beside it. */}
         <PageDialogHost>{children}</PageDialogHost>
       </div>
