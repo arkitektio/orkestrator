@@ -1,3 +1,29 @@
+# [8.44.0](https://github.com/arkitektio/orkestrator/compare/v8.43.1...v8.44.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mikro:** a layer that mounts late no longer stays on the coarsest level ([a7e8968](https://github.com/arkitektio/orkestrator/commit/a7e8968e741959b09e0adda99243d9134ccb2596))
+* **mikro:** r16unorm atlases only where the device can filter the format ([1c488c7](https://github.com/arkitektio/orkestrator/commit/1c488c76289c829748f479bd353f0d2cfe31df66))
+* **mikro:** shading no longer declares the same shader variable names twice ([5bc2afe](https://github.com/arkitektio/orkestrator/commit/5bc2afe480014ed4ee0322f21615808edf0ea91e))
+
+
+### Features
+
+* **connection:** a Require TLS setting that only uses a service's https addresses ([a4a3aaf](https://github.com/arkitektio/orkestrator/commit/a4a3aaf4b2a9395526a91a2e1a33623ef67ba308))
+* **zarr:** log once what protocol each store origin answers over ([cda2ad8](https://github.com/arkitektio/orkestrator/commit/cda2ad8426fa57f20e6ce459c1db69237d8bcf34))
+
+
+### Performance Improvements
+
+* **mikro:** on-screen bricks fetch at high priority, prefetch at low ([b107b00](https://github.com/arkitektio/orkestrator/commit/b107b0062a76058a3fd4e5b0587a6e453c7cd343))
+* **mikro:** the quad view's panels share decoded chunks ([4884ae4](https://github.com/arkitektio/orkestrator/commit/4884ae4d214bfb7e0bbf6daefd77e372d822630d))
+* **mikro:** uint16 volumes are stored as r16unorm where the device has it ([8a84107](https://github.com/arkitektio/orkestrator/commit/8a84107c75ca6bcfdd1ebfa72db138dc327a97ec))
+* **zarr:** a decoded chunk is copied once on its way to the shared buffer ([a14897f](https://github.com/arkitektio/orkestrator/commit/a14897fd000ad60fbf0928a4872478095779d364))
+* **zarr:** chunks decode with our own SIMD build of blosc, zstd and lz4 ([0a84f12](https://github.com/arkitektio/orkestrator/commit/0a84f1211e4904ee7e63cdf463a846e49106610f))
+* **zarr:** downloaded shard parts decode before fetches still queued ([9b4cd7d](https://github.com/arkitektio/orkestrator/commit/9b4cd7d9418f39f90091755f3a2fc2cb5860fd59))
+* **zarr:** widen in wasm, compile the codecs once, zstd for meshes and tables ([d8ac4ca](https://github.com/arkitektio/orkestrator/commit/d8ac4caa9e54d6fb8498a958cab3d06342842cae))
+
 ## [8.43.1](https://github.com/arkitektio/orkestrator/compare/v8.43.0...v8.43.1) (2026-12-04)
 
 
