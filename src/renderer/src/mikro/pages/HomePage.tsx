@@ -39,6 +39,7 @@ import { useLiveLenses } from "../lib/lenses/useLiveLenses";
 import { isWholeLens } from "../lenses";
 import { HomeOverviewSidebar } from "../components/sidebars/HomeOverviewSidebar";
 import { useMikroBigFileUpload } from "@/mikro/datalayer/useMikroBigFileUpload";
+import { useMikroFolderTreeUpload } from "@/mikro/datalayer/useMikroFolderTreeUpload";
 import { MIKRO_HELP } from "../help";
 
 /**
@@ -66,6 +67,8 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
   useLiveLenses({ refetch: LIVE_REFETCH, when: isWholeLens });
   const performDataLayerUpload = useMikroBigFileUpload();
   const createFile = useCreateFile();
+  // A dropped folder becomes a top-level folder (merging with one of its name).
+  const uploadFolder = useMikroFolderTreeUpload();
   const { startUpload } = useUpload();
   const homeFilters = useHomeFilters();
 
@@ -117,6 +120,7 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
       <UploadWrapper
         uploadFile={performDataLayerUpload}
         createFile={createFile}
+        uploadFolder={uploadFolder}
       >
         <ModuleHome
           moduleKey="mikro"

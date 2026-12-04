@@ -12,6 +12,7 @@ import { Upload } from '@aws-sdk/lib-storage';
 import { NO_TRUST, pinnedTls, type NodeTrust } from '../trust/nodeFetch';
 import { BigFileUploadGrant } from '../schemas/mikro'; // or whatever the type is, I can use any here
 import { digestFile, partSizeFor, sampleFile } from './fileIdentity';
+import { scanDropped } from './folderTree';
 
 // The AWS SDK talks over Node's TLS stack, which the session's certificate
 // verify proc (src/main/trust) does not cover — that only applies to
@@ -150,6 +151,9 @@ export class BigFileUploadService implements AppModule {
         // The whole file's digest, read once: asked only when a sample matched, to tell a
         // copy from a file that only shares its size and those windows.
         ipcMain.handle("upload:digest", async (_event, args: { path: string }) => digestFile(args.path));
+        // What a drop from the OS holds: a dropped folder reaches the renderer as an
+        // empty File, so its tree is read here, from the paths the drop gave.
+        ipcMain.handle("upload:scanDropped", async (_event, args: { paths: string[] }) => scanDropped(args.paths));
 
         ipcMain.handle("upload:cancel", async (_event, args: { uploadId: string }) => {
             const upload = this.activeUploads.get(args.uploadId);

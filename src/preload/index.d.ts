@@ -4,6 +4,7 @@ import { ImplementationInput } from "@/rekuest/api/graphql";
 import { ElectronAPI } from "@electron-toolkit/preload";
 import type { ChromeTheme, ChromeThemeSource, WindowChromeState } from "../main/modules/WindowManager";
 import type { DialogRequest as ForwardedDialog } from "../main/modules/QuickPaletteWindow";
+import type { DroppedEntry } from "../main/modules/folderTree";
 import type {
   BluetoothAvailability,
   BluetoothCharacteristicRef,
@@ -226,6 +227,8 @@ declare global {
       sampleBigFile: (opts: { path: string }) => Promise<{ size: number; sample: string }>;
       /** The whole file's digest (SHA-256 composite over its parts), as mikro's `BigFileStore.digest`. Reads the file once. */
       digestBigFile: (opts: { path: string }) => Promise<{ size: number; digest: string }>;
+      /** What each dropped path is: a file, or a folder with its whole tree (main's `folderTree`). */
+      scanDropped: (opts: { paths: string[] }) => Promise<DroppedEntry[]>;
       downloadBigFile: (opts: { downloadId: string; grant: any; endpointUrl: string; fileName: string; savePath?: string }) => Promise<string>;
       cancelBigFileDownload: (opts: { downloadId: string }) => Promise<void>;
       showItemInFolder: (path: string) => Promise<void>;

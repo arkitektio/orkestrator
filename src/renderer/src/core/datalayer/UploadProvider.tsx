@@ -25,6 +25,9 @@ export type UploadRefs = {
   container?: Structure;
 };
 
+/** What a creator may return: the refs, and a word said beside the finished row's name. */
+export type UploadOutcome = UploadRefs & { note?: string };
+
 /**
  * What an uploader throws when the person chose the copy the service already
  * holds over sending the file again: nothing was uploaded, and `refs` is what
@@ -63,7 +66,7 @@ export interface UploadProps {
       }
     ) => Promise<U>,
     /** Registers the uploaded store; what it returns is what the row links to. */
-    creator?: (file: File, result: U) => Promise<UploadRefs | void>
+    creator?: (file: File, result: U) => Promise<UploadOutcome | void>
   ) => Promise<U | undefined>;
   cancelUpload: (id: string) => void;
   clearCompleted: () => void;
@@ -106,7 +109,7 @@ export const createUploadStore = () =>
           signal: AbortSignal;
         }
       ) => Promise<U>,
-      creator?: (file: File, result: U) => Promise<UploadRefs | void>
+      creator?: (file: File, result: U) => Promise<UploadOutcome | void>
     ) => {
       const id = uuidv4();
       const abortController = new AbortController();
@@ -170,15 +173,15 @@ export const createUploadStore = () =>
           if (abortController.signal.aborted) {
             throw new DOMException("Aborted", "AbortError");
           }
-          const refs = (await creator(file, result)) || undefined;
-          const done: Partial<UploadTask> = { status: "completed", progress: 100, refs };
+          const { note, ...refs }: UploadOutcome = (await creator(file, result)) || {};
+          const done: Partial<UploadTask> = { status: "completed", progress: 100, refs, note };
           set((state) => ({
             uploads: trimLinkedUploads(
               state.uploads.map((u) => (u.id === id ? { ...u, ...done } : u)),
             ),
           }));
           // Something to open: the row stays until it is dismissed.
-          if (!refs?.object && !refs?.container) scheduleEviction();
+          if (!refs.object && !refs.container) scheduleEviction();
           return result;
         }
 

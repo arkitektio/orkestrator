@@ -236,6 +236,7 @@ const api = {
   cancelBigFile: (opts: { uploadId: string; }) => ipcRenderer.invoke("upload:cancel", opts),
   sampleBigFile: (opts: { path: string }) => ipcRenderer.invoke("upload:sample", opts),
   digestBigFile: (opts: { path: string }) => ipcRenderer.invoke("upload:digest", opts),
+  scanDropped: (opts: { paths: string[] }) => ipcRenderer.invoke("upload:scanDropped", opts),
   downloadBigFile: (opts: { downloadId: string; grant: any; endpointUrl: string; fileName: string; savePath?: string; }) => ipcRenderer.invoke("download:bigFile", opts),
   cancelBigFileDownload: (opts: { downloadId: string; }) => ipcRenderer.invoke("download:cancel", opts),
   showItemInFolder: (path: string) => ipcRenderer.invoke("shell:showItemInFolder", { path }),

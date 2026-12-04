@@ -4,6 +4,7 @@ import { Badge } from "@/core/ui/badge";
 import { ElectronFile, UploadWrapper } from "@/core/datalayer/upload/wrapper";
 import { useUploadStore } from "@/core/datalayer/UploadProvider";
 import { useMikroBigFileUpload } from "@/mikro/datalayer/useMikroBigFileUpload";
+import { useMikroFolderTreeUpload } from "@/mikro/datalayer/useMikroFolderTreeUpload";
 import { useCreateFile } from "@/mikro/api/hooks";
 import { MikroFolder } from "@/core/linkers";
 import { useCallback, useMemo } from "react";
@@ -26,6 +27,8 @@ const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
   // id, so nothing has to be moved afterwards.
   const performUpload = useMikroBigFileUpload();
   const createFile = useCreateFile(folder.id);
+  // A dropped folder is rebuilt inside this one, merging with what is here.
+  const uploadFolder = useMikroFolderTreeUpload(folder.id);
   const startUpload = useUploadStore((state) => state.startUpload);
 
   const uploadFiles = useCallback(
@@ -90,7 +93,7 @@ const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
               explorer's own drop target only accepts structures, so a file
               drag falls through to this one — innermost-wins never applies,
               the two never both accept the same drag. */}
-          <UploadWrapper uploadFile={performUpload} createFile={createFile}>
+          <UploadWrapper uploadFile={performUpload} createFile={createFile} uploadFolder={uploadFolder}>
             <FolderListExplorer
               folder={folder}
               ancestorIds={ancestorIds}

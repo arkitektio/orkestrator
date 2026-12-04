@@ -91,6 +91,13 @@ export type UploadOptions = {
    * upload itself runs inside an awaited dialog: the question would replace it.
    */
   checkDuplicates?: boolean;
+  /**
+   * What a stored copy means: "ask" puts it to the person (default); "skip"
+   * ends the upload as `UploadAlreadyStored` without asking, and only for a
+   * verified copy (same digest) — a file merely sharing the sample goes up.
+   * Many files at once (a dropped folder) skip: hundreds of questions are none.
+   */
+  onCopy?: "ask" | "skip";
 };
 
 /** One question at a time: files dropped together are asked about in turn, never over each other. */
@@ -101,11 +108,18 @@ const oneAtATime = <T,>(ask: () => Promise<T>): Promise<T> => {
   return next;
 };
 
-const filePathOf = (file: File): string =>
-  window.api?.getFilePath ? window.api.getFilePath(file) : (file as any).path || file.name;
+/** A file named by its path on disk, with no `File` behind it: one found inside a dropped folder. */
+export type LocalFile = { name: string; size: number; path: string };
+
+export type UploadSource = File | LocalFile;
+
+const filePathOf = (file: UploadSource): string => {
+  if (!(file instanceof File)) return file.path;
+  return window.api?.getFilePath ? window.api.getFilePath(file) : (file as any).path || file.name;
+};
 
 const uploadToStore = async (
-  file: File,
+  file: UploadSource,
   endpointUrl: string,
   z: BigFileUploadGrantFragment,
   options?: UploadOptions,
@@ -161,7 +175,7 @@ export const useMikroBigFileUpload = () => {
    * is skipped: it never stops an upload.
    */
   const askAboutCopies = useCallback(
-    async (file: File, options?: UploadOptions) => {
+    async (file: UploadSource, options?: UploadOptions) => {
       if (!client || !window.api?.sampleBigFile || !window.api?.digestBigFile) return;
       const path = filePathOf(file);
       let candidates: FileCandidatesQuery["fileCandidates"] = [];
@@ -184,10 +198,22 @@ export const useMikroBigFileUpload = () => {
         candidates = same.length > 0 ? same : candidates.filter((candidate) => candidate.store.digest == null);
         if (candidates.length === 0) return;
         verified = same.length > 0;
+        // Skipping is for a proven copy only: one whose digest mikro does not know may differ.
+        if (options?.onCopy === "skip" && !verified) return;
       } catch (error) {
         if ((error as Error)?.name === "AbortError") throw error;
         console.warn("Could not check whether the file is already stored; uploading it.", error);
         return;
+      }
+
+      if (options?.onCopy === "skip") {
+        const copy = candidates[0];
+        throw new UploadAlreadyStored({
+          object: { identifier: "@mikro/file", id: copy.id, label: copy.name },
+          container: copy.folder
+            ? { identifier: "@mikro/folder", id: copy.folder.id, label: copy.folder.name }
+            : undefined,
+        });
       }
 
       const choice = await oneAtATime(() =>
@@ -214,7 +240,7 @@ export const useMikroBigFileUpload = () => {
   );
 
   const upload = useCallback(
-    async (file: File, options?: UploadOptions) => {
+    async (file: UploadSource, options?: UploadOptions) => {
       if (!client) {
         throw Error("No client configured");
       }
