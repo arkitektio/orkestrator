@@ -18,14 +18,17 @@ const Section = (props: { title: string; children: React.ReactNode }) => (
   </div>
 );
 
-/** The active session: what is moving, how it may move, by how much, and Save. */
-export const SessionPanel = () => {
+/**
+ * How the moving side may move and by how much: the freedom ladder, the
+ * numbers, the landmark pairs and the preview mode. Shared by every session,
+ * whatever it saves to (an existing edge here, a new one in `staging/`).
+ */
+export const SessionControls = () => {
   const api = useRegistrationApi();
   const session = useRegistration((state) => state.session);
   const constraint = useRegistration((state) => state.constraint);
   const applyMode = useRegistration((state) => state.applyMode);
   const layers = useSceneHostLayers();
-  const world = useSceneWorld();
   const fixedLayerId = useRegistration((state) => state.fixedLayerId);
   const getBox = useLayerWorldBoxGetter();
   if (!session) return null;
@@ -42,7 +45,7 @@ export const SessionPanel = () => {
       ? [fixedLayerId]
       : layers.filter((layer) => !members.has(layer.id) && layer.placeable && layer.visible).map((layer) => layer.id);
     // Both boxes as DRAWN, so the step composes onto whatever draft is there.
-    const moving = getBox([session.movingLayerId]);
+    const moving = getBox([session.movingLayerId]) ?? getBox(session.memberLayerIds);
     const fixed = getBox(reference);
     if (!moving || !fixed) {
       toast.error("Fitting needs an image or label layer on both sides — their extent is what gets matched.");
@@ -51,31 +54,8 @@ export const SessionPanel = () => {
     api.getState().applyStep(fitDelta(moving, fixed, constraint));
   };
 
-  const nameOf = (id: string) => layers.find((layer) => layer.id === id)?.name ?? id;
-  const others = session.memberLayerIds.filter((id) => id !== session.movingLayerId);
-
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <div className="flex flex-col gap-1 rounded border border-border p-2">
-        <div className="flex items-center gap-1.5 text-sm font-medium">
-          <Waypoints className="size-3.5 shrink-0" />
-          <span className="truncate">{nameOf(session.movingLayerId)}</span>
-        </div>
-        <div className="text-xs text-muted-foreground">into {world.name ?? "the scene's world"}</div>
-        {others.length > 0 && (
-          <div className="text-xs text-warning">
-            Also moves {others.map(nameOf).join(", ")} — {others.length === 1 ? "it shares" : "they share"} this
-            registration.
-          </div>
-        )}
-        {/* A registration belongs to the WORLD, not to this scene: "every scene
-            composing over this system sees the same list". Say so once, where
-            the decision to save is made. */}
-        <div className="text-[0.65rem] text-muted-foreground">
-          The registration belongs to the world space, so every scene over it moves too.
-        </div>
-      </div>
-
+    <>
       <Section title="Allow">
         <ToggleGroup
           type="single"
@@ -136,6 +116,43 @@ export const SessionPanel = () => {
           </ToggleGroupItem>
         </ToggleGroup>
       </Section>
+    </>
+  );
+};
+
+/** The active session: what is moving, how it may move, by how much, and Save. */
+export const SessionPanel = () => {
+  const session = useRegistration((state) => state.session);
+  const layers = useSceneHostLayers();
+  const world = useSceneWorld();
+  if (!session) return null;
+
+  const nameOf = (id: string) => layers.find((layer) => layer.id === id)?.name ?? id;
+  const others = session.memberLayerIds.filter((id) => id !== session.movingLayerId);
+
+  return (
+    <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 rounded border border-border p-2">
+        <div className="flex items-center gap-1.5 text-sm font-medium">
+          <Waypoints className="size-3.5 shrink-0" />
+          <span className="truncate">{nameOf(session.movingLayerId)}</span>
+        </div>
+        <div className="text-xs text-muted-foreground">into {world.name ?? "the scene's world"}</div>
+        {others.length > 0 && (
+          <div className="text-xs text-warning">
+            Also moves {others.map(nameOf).join(", ")} — {others.length === 1 ? "it shares" : "they share"} this
+            registration.
+          </div>
+        )}
+        {/* A registration belongs to the WORLD, not to this scene: "every scene
+            composing over this system sees the same list". Say so once, where
+            the decision to save is made. */}
+        <div className="text-[0.65rem] text-muted-foreground">
+          The registration belongs to the world space, so every scene over it moves too.
+        </div>
+      </div>
+
+      <SessionControls />
 
       <SaveBar />
     </div>
