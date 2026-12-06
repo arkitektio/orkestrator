@@ -1,3 +1,11 @@
+# [8.45.0](https://github.com/arkitektio/orkestrator/compare/v8.44.0...v8.45.0) (2026-12-06)
+
+
+### Features
+
+* **mikro:** align two coordinate systems by eye before anything is created ([1dd880d](https://github.com/arkitektio/orkestrator/commit/1dd880d183904816fc3e442083c1b5b5323a4845))
+* **mikro:** mask painting in the quad view, with 3D brush, fill and slice interpolation ([e10617f](https://github.com/arkitektio/orkestrator/commit/e10617f31721f09de1bddfc9338806d097653e5a))
+
 # [8.44.0](https://github.com/arkitektio/orkestrator/compare/v8.43.1...v8.44.0) (2026-12-04)
 
 
