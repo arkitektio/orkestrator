@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { EXCLUDE_FROM_CAPTURE } from "@/core/data/scene/capture/captureVisibility";
 import { VIEW_PLANES, type ViewPlane } from "@/core/data/scene/coords/viewAxes";
+import { stepSceneZ } from "@/core/data/scene/camera/sceneNavigation";
 import { computeSceneWorldBox } from "../../platform/camera/sceneFit";
+import { sceneZExtent } from "../../platform/coords/worldTransform";
+import { isTypingTarget } from "../../platform/input/keyboardTarget";
 import { PreviewLine, type PreviewLineHandle } from "../../platform/draw/PreviewLine";
 import { layersPlanKey } from "../../platform/model/layerPlanKey";
-import { useModeStoreApi } from "../../platform/stores/modeStore";
+import { designArmedOf, useModeStoreApi } from "../../platform/stores/modeStore";
 import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import {
@@ -14,6 +17,7 @@ import {
   cursorAtDepth,
   cursorToPanel,
   panelToCursor,
+  sliceStepForKey,
   useQuadLink,
   type QuadLinkState,
 } from "./quadLink";
@@ -39,12 +43,15 @@ const isOrtho = (camera: THREE.Camera): camera is THREE.OrthographicCamera =>
  * - the cursor's component along this panel's depth IS its slice, and the
  *   panel centres on the cursor when ANOTHER panel moved it;
  * - scrubbing the slice here (the panel's Z slider) moves the cursor along
- *   that depth, and a click (no drag) in Navigate or Probe puts it under the
- *   pointer;
+ *   that depth, and a click (no drag) in Navigate or Probe (or Design, with
+ *   no tool held) puts it under the pointer;
  * - the cross-section zoom is shared: a hand zoom here sets it, and the panel
  *   follows the others';
  * - a crosshair through the cursor: where the other two planes cut this one,
- *   each line in its world axis' colour.
+ *   each line in its world axis' colour — hidden while a tool is held (it
+ *   runs through what is being drawn) or when the quad's toggle says so;
+ * - the slice keys and Shift + wheel step THIS panel while the pointer is
+ *   over it (the page's own are the 3D scope's, which has no slice).
  *
  * Every write is value-deduped against what this panel last applied, so the
  * echo of its own write never comes back as a second move.
@@ -215,8 +222,10 @@ export const QuadFollowerLink = ({ panel }: { panel: ViewPlane }) => {
       down = null;
       if (!start || event.button !== 0) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP_PX) return;
-      const mode = modeApi.getState().interactionMode;
-      if (mode !== "NAVIGATE" && mode !== "PROBE") return;
+      // DESIGN too, between tools: with no tool's key held the press was the hand's.
+      const modes = modeApi.getState();
+      const mode = modes.interactionMode;
+      if (mode !== "NAVIGATE" && mode !== "PROBE" && !(mode === "DESIGN" && !designArmedOf(modes))) return;
       const rect = element.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       const hit = new THREE.Vector3(
@@ -238,9 +247,78 @@ export const QuadFollowerLink = ({ panel }: { panel: ViewPlane }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, camera, link, panel, modeApi, viewerApi]);
 
+  // The pointer over this panel makes it the one the slice keys step.
+  useEffect(() => {
+    const element = gl.domElement;
+    const step = (slices: number) => {
+      const extent = sceneZExtent(sceneApi.getState().layers);
+      if (!extent) return;
+      const viewer = viewerApi.getState();
+      let next = viewer.currentZ;
+      for (let index = 0; index < Math.abs(slices); index++) next = stepSceneZ(extent, next, slices > 0 ? 1 : -1);
+      // The cursor follows through the subscription above.
+      if (next !== viewer.currentZ) viewer.setCurrentZ(next);
+    };
+    const onEnter = () => link.getState().setHovered(panel);
+    const onLeave = () => {
+      if (link.getState().hovered === panel) link.getState().setHovered(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (link.getState().hovered !== panel) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null)) return;
+      const slices = sliceStepForKey(event.code, event.shiftKey);
+      if (slices === null) return;
+      event.preventDefault();
+      step(slices);
+    };
+    // Capture, and stopped: the controls on the canvas would dolly on the same tick.
+    const onWheel = (event: WheelEvent) => {
+      if (!event.shiftKey || event.target !== element) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // Some platforms turn a shifted wheel into a horizontal one.
+      const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (delta !== 0) step(delta > 0 ? 1 : -1);
+    };
+    element.addEventListener("pointerenter", onEnter);
+    element.addEventListener("pointerleave", onLeave);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("wheel", onWheel, { passive: false, capture: true });
+    return () => {
+      onLeave();
+      element.removeEventListener("pointerenter", onEnter);
+      element.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("wheel", onWheel, { capture: true });
+    };
+  }, [gl, link, panel, sceneApi, viewerApi]);
+
+  // The crosshair steps aside for a held tool, and for the quad's toggle.
+  const crosshairRef = useRef<THREE.Group>(null);
+  useEffect(() => {
+    const show = () => {
+      const group = crosshairRef.current;
+      if (!group) return;
+      const visible = link.getState().crosshair && !designArmedOf(modeApi.getState());
+      if (group.visible === visible) return;
+      group.visible = visible;
+      invalidate();
+    };
+    show();
+    const offLink = link.subscribe((state, previous) => {
+      if (state.crosshair !== previous.crosshair) show();
+    });
+    const offMode = modeApi.subscribe(show);
+    return () => {
+      offLink();
+      offMode();
+    };
+  }, [link, modeApi, invalidate]);
+
   return (
     // Furniture: never baked into screenshots or captures.
-    <group userData={{ [EXCLUDE_FROM_CAPTURE]: true }}>
+    <group ref={crosshairRef} userData={{ [EXCLUDE_FROM_CAPTURE]: true }}>
       {/* The horizontal line runs along screen x, the world axis view[0]. */}
       <PreviewLine ref={horizontalRef} color={WORLD_AXIS_COLORS[view[0]]} lineWidth={1} renderOrder={8} />
       <PreviewLine ref={verticalRef} color={WORLD_AXIS_COLORS[view[1]]} lineWidth={1} renderOrder={8} />

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { CopyPlus, Layers2, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 
 import { Button } from "@/core/ui/button";
 import { ButtonGroup } from "@/core/ui/button-group";
@@ -133,19 +133,20 @@ const WandPanel = () => {
 const stepRadius = (radius: number, direction: 1 | -1) =>
   direction > 0 ? Math.max(radius + 0.5, radius * 1.2) : Math.min(radius - 0.5, radius / 1.2);
 
-export const MaskDesignToolbar = () => {
+/**
+ * What an open session needs from outside the canvas (`MaskSessionHost`).
+ * Apart from the toolbar: a host may move the toolbar to another place in the
+ * page (the quad's bottom bar), and the session's reader must not go with it.
+ */
+export const MaskDesignHost = () => {
   const session = useMaskDesignStore((s) => s.session !== null);
-  return (
-    <>
-      {session && <MaskSessionHost />}
-      <MaskToolbar />
-    </>
-  );
+  return session ? <MaskSessionHost /> : null;
 };
 
-const MaskToolbar = () => {
+export const MaskDesignToolbar = () => {
   const interactionMode = useModeStore((s) => s.interactionMode);
   const displayMode = useModeStore((s) => s.displayMode);
+  const flatPanels = useModeStore((s) => s.flatPanels);
   const target = useModeStore((s) => s.designTarget);
   const selectedTool = useModeStore((s) => s.selectedMaskTool);
   const heldTool = useModeStore((s) => s.maskTool);
@@ -155,6 +156,7 @@ const MaskToolbar = () => {
   const activeId = useMaskDesignStore((s) => s.activeId);
   const brushRadius = useMaskDesignStore((s) => s.brushRadius);
   const protectOthers = useMaskDesignStore((s) => s.protectOthers);
+  const volumetric = useMaskDesignStore((s) => s.volumetric);
   const canUndo = useMaskDesignStore((s) => s.canUndo);
   const canRedo = useMaskDesignStore((s) => s.canRedo);
   const maskApi = useMaskDesignStoreApi();
@@ -162,7 +164,8 @@ const MaskToolbar = () => {
   const live = interactionMode === "DESIGN" && target === "mask" && session !== null;
 
   // The mask's keys, while it has DESIGN: undo / redo, a new object, the
-  // brush size. Never from an input.
+  // brush size, copy from the nearest slice (C), fill between slices (T),
+  // outlines (O), through the slices (3). Never from an input.
   useEffect(() => {
     if (!live) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -180,6 +183,10 @@ const MaskToolbar = () => {
         event.preventDefault();
         mask.deleteObject();
       } else if (event.key.toLowerCase() === "n") mask.newId();
+      else if (event.key.toLowerCase() === "c") mask.copyFromNearestSlice();
+      else if (event.key.toLowerCase() === "t") mask.fillBetweenSlices();
+      else if (event.key.toLowerCase() === "o") mask.setDraftOutline(!mask.draftOutline);
+      else if (event.key === "3") mask.setVolumetric(!mask.volumetric);
       else if (event.key === "]") mask.setBrushRadius(stepRadius(mask.brushRadius, 1));
       else if (event.key === "[") mask.setBrushRadius(stepRadius(mask.brushRadius, -1));
     };
@@ -195,7 +202,7 @@ const MaskToolbar = () => {
 
   return (
     <div className="absolute bottom-12 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1">
-      {(brush || wand || selectedTool === "lasso") && (
+      {(brush || wand || selectedTool === "lasso" || selectedTool === "fill") && (
         <div className={panelClass}>
           {wand && <WandPanel />}
           {brush && (
@@ -211,6 +218,18 @@ const MaskToolbar = () => {
               <span className="w-8 select-none text-[10px] tabular-nums text-muted-foreground">
                 {brushRadius < 10 ? brushRadius.toFixed(1) : Math.round(brushRadius)}
               </span>
+            </Row>
+          )}
+          {(brush || selectedTool === "fill") && (
+            <Row
+              label="3D"
+              title={
+                selectedTool === "fill"
+                  ? "Fill the region through the slices it runs on into, not just this one (3)"
+                  : "Paint a ball, not a disc: the brush reaches the slices within its radius (3)"
+              }
+            >
+              <Switch checked={volumetric} onCheckedChange={(on) => maskApi.getState().setVolumetric(on)} />
             </Row>
           )}
           <Row
@@ -229,12 +248,12 @@ const MaskToolbar = () => {
         <span className="text-[10px] text-foreground/70">
           {message ? (
             <span className="text-warning/90">{message}</span>
-          ) : displayMode !== "2D" ? (
+          ) : displayMode !== "2D" && !flatPanels ? (
             <span className="text-warning/90">The mask tools work in the 2D view</span>
           ) : heldTool && tool ? (
             <span className="text-success/90">{tool.hint}</span>
           ) : tool ? (
-            `Hold ${tool.key.toUpperCase()} — ${tool.hint.charAt(0).toLowerCase()}${tool.hint.slice(1)}`
+            `Hold ${tool.key.toUpperCase()} ${displayMode !== "2D" ? "in a slice panel " : ""}— ${tool.hint.charAt(0).toLowerCase()}${tool.hint.slice(1)}`
           ) : (
             "Navigate freely — hold a tool's key to use it"
           )}
@@ -276,6 +295,26 @@ const MaskToolbar = () => {
               onClick={() => maskApi.getState().deleteObject()}
             >
               <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </ButtonGroup>
+          <ButtonGroup>
+            <Button
+              variant="outline"
+              size="xs"
+              title="Copy the active object onto this slice from the nearest slice that has it — C"
+              onClick={() => maskApi.getState().copyFromNearestSlice()}
+            >
+              <CopyPlus className="h-3.5 w-3.5" />
+              <span className="text-[9px] opacity-60">C</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              title="Fill in the active object on the slices between the ones it is drawn on — T"
+              onClick={() => maskApi.getState().fillBetweenSlices()}
+            >
+              <Layers2 className="h-3.5 w-3.5" />
+              <span className="text-[9px] opacity-60">T</span>
             </Button>
           </ButtonGroup>
           <ButtonGroup>

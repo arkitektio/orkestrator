@@ -192,6 +192,13 @@ export interface ModeState {
   handHeld: boolean;
   setHandHeld: (held: boolean) => void;
   /**
+   * Flat panels of this scene are on screen beside this scope's own view (the
+   * quad's cross-sections, `shell/quad`): a tool that works on a plane acts
+   * there, so starting one need not switch this scope to 2D. Set by the quad.
+   */
+  flatPanels: boolean;
+  setFlatPanels: (on: boolean) => void;
+  /**
    * The depth view, while its key is held (`KeyboardModeController`):
    *  - `"hues"` (Q): 3D intensity volumes recoloured by view depth (warm near,
    *    cool far, brightness = intensity), relief-shaded;
@@ -318,6 +325,11 @@ export const createModeStore = ({
     setHandHeld: (held) =>
       set((state) => {
         if (state.handHeld !== held) state.handHeld = held;
+      }),
+    flatPanels: false,
+    setFlatPanels: (on) =>
+      set((state) => {
+        if (state.flatPanels !== on) state.flatPanels = on;
       }),
     depthView: null,
     setDepthView: (view) =>

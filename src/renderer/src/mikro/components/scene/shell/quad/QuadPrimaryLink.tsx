@@ -1,7 +1,9 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
+import { useStore } from "zustand";
 import { EXCLUDE_FROM_CAPTURE } from "@/core/data/scene/capture/captureVisibility";
 import type { ViewAxes } from "@/core/data/scene/coords/viewAxes";
+import { MaskDraftThroughPoint } from "../../features/maskDesign/ui/MaskDesignSession";
 import { computeSceneWorldBox } from "../../platform/camera/sceneFit";
 import { PreviewLine, type PreviewLineHandle } from "../../platform/draw/PreviewLine";
 import { layersPlanKey } from "../../platform/model/layerPlanKey";
@@ -30,7 +32,8 @@ const viewOf = (state: { transformContext: { viewAxes?: unknown } }) =>
  * - a probe point pinned in 3D (a Probe click) moves the cursor there, so the
  *   three slices go through what was just clicked;
  * - holds the scope in 3D and at its budget share while the quad is up, and
- *   leaves the quad when the scope is switched to 2D by other means (a key).
+ *   leaves the quad when the scope is switched to 2D by other means (a key);
+ * - says the slice panels are there (`modeStore.flatPanels`).
  */
 export const QuadPrimaryLink = ({ onLeave }: { onLeave: () => void }) => {
   const { link } = useQuadLink();
@@ -61,6 +64,13 @@ export const QuadPrimaryLink = ({ onLeave }: { onLeave: () => void }) => {
     viewer.setGpuBudgetShare(QUAD_PRIMARY_BUDGET_SHARE);
     return () => viewerApi.getState().setGpuBudgetShare(1);
   }, [viewerApi]);
+
+  // Flat panels are up: a plane tool (the mask designer) starts without
+  // sending this scope to 2D, which would read as leaving the quad.
+  useEffect(() => {
+    modeApi.getState().setFlatPanels(true);
+    return () => modeApi.getState().setFlatPanels(false);
+  }, [modeApi]);
 
   // The link outlives the quad (it is the frame's, kept so the cursor and the
   // zoom survive a round trip); a maximised panel does not.
@@ -173,8 +183,11 @@ export const QuadPrimaryGuides = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link, box, sceneApi, invalidate, view]);
 
+  const shown = useStore(link, (state) => state.crosshair);
+  useEffect(() => invalidate(), [shown, invalidate]);
+
   return (
-    <group userData={{ [EXCLUDE_FROM_CAPTURE]: true }}>
+    <group visible={shown} userData={{ [EXCLUDE_FROM_CAPTURE]: true }}>
       {[0, 1, 2].map((slot) => (
         <PreviewLine
           key={`plane-${slot}`}
@@ -196,4 +209,17 @@ export const QuadPrimaryGuides = () => {
       ))}
     </group>
   );
+};
+
+/**
+ * The mask being drawn in the slice panels, in the 3D view: the draft on the
+ * three planes through the cursor. Inside the 3D canvas (`inCanvas`).
+ */
+export const QuadPrimaryMaskDraft = () => {
+  const { link } = useQuadLink();
+  const cursor = useStore(link, (state) => state.cursor);
+  const view = useSceneStore((state) => viewOf(state));
+  const remap = useSceneStore((state) => state.displayRemap);
+  const point = useMemo(() => (cursor ? cursorToPanel(cursor, view, remap) : null), [cursor, view, remap]);
+  return <MaskDraftThroughPoint point={point} />;
 };

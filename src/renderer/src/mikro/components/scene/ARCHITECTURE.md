@@ -193,9 +193,23 @@ brick spec, the camera rig and the camera state.
   - the shared cross-section zoom;
   - one way only, 3D → slices: layer looks (`layerMirror.ts`, never axes or
     affine, which derive from each panel's view), non-spatial dims, probe
-    targets and the interaction mode (Navigate or Probe only).
+    targets, the interaction mode (Navigate, Probe, or Design while it shapes
+    a mask) and the held keys (Space's hand, the mask tool).
+- One store is SHARED rather than mirrored: the mask designer's. A slice
+  panel is given the page scope's (`QuadSlicePanel`), so the three planes
+  paint one session (`features/maskDesign/README.md`, "In the quad"). The 3D
+  scope says the panels are there with `modeStore.flatPanels`, so a plane
+  tool starts without switching it to 2D (which would leave the quad).
 - The sidebar binds to the 3D scope, so a slice panel shows its own probe
   readings in the panel.
+- The page viewport's bottom bar (mode switch, annotate palette, design tool
+  bars) is portalled over the whole frame while the quad is up
+  (`SceneHudSlotContext`, `SceneBottomBar`): it acts on all four panels.
+- The panel under the pointer (`link.hovered`) takes the slice keys — Page
+  Down / Up and . / , (Shift: ten slices) — and Shift + wheel; the page's own
+  slice keys belong to the 3D scope, which has no slice.
+- The cursor can be hidden (`link.crosshair`, the toggle on the 3D panel's
+  label) and hides itself in a slice panel while a tool is held.
 
 ## Import rules
 

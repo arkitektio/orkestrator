@@ -24,6 +24,7 @@ export const MaskStagingCard = () => {
   const remapped = useMaskDesignStore((s) => s.remapped);
   const activeId = useMaskDesignStore((s) => s.activeId);
   const opacity = useMaskDesignStore((s) => s.draftOpacity);
+  const outline = useMaskDesignStore((s) => s.draftOutline);
   const canUndo = useMaskDesignStore((s) => s.canUndo);
   const canRedo = useMaskDesignStore((s) => s.canRedo);
   const committing = useMaskDesignStore((s) => s.committing);
@@ -128,6 +129,15 @@ export const MaskStagingCard = () => {
           value={[opacity]}
           onValueChange={([value]) => maskApi.getState().setDraftOpacity(value)}
         />
+        <button
+          type="button"
+          aria-pressed={outline}
+          className={`rounded px-1 text-[10px] uppercase ${outline ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+          title="Draw objects by their edge, so the image under the mask shows — O"
+          onClick={() => maskApi.getState().setDraftOutline(!outline)}
+        >
+          Outline
+        </button>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Button
@@ -174,7 +184,7 @@ export const MaskStagingCard = () => {
             onClick={() => {
               const mode = modeApi.getState();
               mode.setDesignTarget("mask");
-              mode.setDisplayMode("2D");
+              if (!mode.flatPanels) mode.setDisplayMode("2D");
               mode.setInteractionMode("DESIGN");
             }}
           >

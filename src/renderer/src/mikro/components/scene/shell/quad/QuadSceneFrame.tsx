@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Crosshair, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/core/util/utils";
 import { VIEW_PLANES, viewTriple, type ViewPlane } from "@/core/data/scene/coords/viewAxes";
+import { MaskDesignStoreContext, useMaskDesignStoreApi } from "../../features/maskDesign/store/maskDesignStore";
 import { ProbeChannelValues, useProbedLayer } from "../../features/probe/ProbeChannelValues";
 import type { ProbeResult } from "../../platform/probe/probeTypes";
 import { useModeStore, useModeStoreApi } from "../../platform/stores/modeStore";
@@ -15,6 +16,7 @@ import { ZSliderPanel } from "../chrome/ZSliderPanel";
 import { QuadFollowerLink } from "./QuadFollowerLink";
 import { QuadFollowerMirror } from "./QuadFollowerMirror";
 import { QUAD_SLICE_BUDGET_SHARE, QuadPrimaryLink } from "./QuadPrimaryLink";
+import { SceneHudSlotContext } from "./sceneLayoutContext";
 import {
   QuadLinkContext,
   WORLD_AXIS_COLORS,
@@ -67,12 +69,14 @@ export const QuadSceneFrame = ({
   const sceneStore = useSceneStoreApi();
   const viewerStore = useViewerStoreApi();
   const modeStore = useModeStoreApi();
+  const maskDesignStore = useMaskDesignStoreApi();
   const [link] = useState(createQuadLinkStore);
   const value = useMemo<QuadLinkValue>(
-    () => ({ link, primary: { sceneStore, viewerStore, modeStore } }),
-    [link, sceneStore, viewerStore, modeStore],
+    () => ({ link, primary: { sceneStore, viewerStore, modeStore, maskDesignStore } }),
+    [link, sceneStore, viewerStore, modeStore, maskDesignStore],
   );
   const maximized = useStore(link, (state) => state.maximized);
+  const [hudSlot, setHudSlot] = useState<HTMLElement | null>(null);
 
   return (
     <div
@@ -86,9 +90,20 @@ export const QuadSceneFrame = ({
         {enabled ? (
           <QuadSlicePanels key="slices" onLeave={onLeave} panelViewport={panelViewport} maximized={maximized} />
         ) : null}
-        <QuadCell key="primary" panel="3D" quad={enabled} maximized={maximized}>
-          {children}
-        </QuadCell>
+        <SceneHudSlotContext.Provider value={enabled ? hudSlot : null}>
+          <QuadCell key="primary" panel="3D" quad={enabled} maximized={maximized}>
+            {children}
+          </QuadCell>
+        </SceneHudSlotContext.Provider>
+        {/* The page viewport's bottom bar, over all four panels (and over a
+            maximised one). `dark`: the viewport's own scope ends at its cell. */}
+        {enabled && (
+          <div
+            key="hud"
+            ref={setHudSlot}
+            className="dark pointer-events-none absolute inset-0 z-30 text-foreground"
+          />
+        )}
       </QuadLinkContext.Provider>
     </div>
   );
@@ -164,6 +179,7 @@ const QuadPanelLabel = ({ panel }: { panel: QuadPanelId }) => {
               </span>
             ))}
       </span>
+      {panel === "3D" && <QuadCrosshairToggle />}
       <button
         type="button"
         aria-label={maximized ? "Back to four panels" : "Maximise this panel"}
@@ -177,15 +193,44 @@ const QuadPanelLabel = ({ panel }: { panel: QuadPanelId }) => {
   );
 };
 
+/** Shows or hides the cursor in all four panels; on the 3D panel's label, once. */
+const QuadCrosshairToggle = () => {
+  const { link } = useQuadLink();
+  const shown = useStore(link, (state) => state.crosshair);
+  const title = shown ? "Hide the crosshair" : "Show the crosshair";
+  return (
+    <button
+      type="button"
+      aria-label={title}
+      aria-pressed={shown}
+      title={title}
+      className={cn(
+        "pointer-events-auto rounded bg-background/60 p-0.5 backdrop-blur-sm hover:text-foreground",
+        shown ? "text-foreground/80" : "text-foreground/30",
+      )}
+      onClick={() => link.getState().setCrosshair(!shown)}
+    >
+      <Crosshair className="h-3 w-3" />
+    </button>
+  );
+};
+
 /**
  * A slice panel: its own scope of the page's scene, looking in one plane,
  * pinned to 2D and to its share of the GPU budget, kept looking like the 3D
  * scope by the mirror and linked to the others through the cursor.
+ *
+ * One store is not its own: the mask designer's is the page scope's, provided
+ * again below the panel's provider. A mask session is voxels on the dataset's
+ * grid, whatever the view, so each panel draws and paints its own plane of
+ * the one session (`features/maskDesign/ui/MaskDesignSession.tsx`), and the
+ * toolbar, the staging card and the commit stay the page's.
  */
 const QuadSlicePanel = ({ plane, panelViewport }: { plane: ViewPlane; panelViewport: QuadPanelViewport }) => {
   // The scene as the page's scope draws it, staged layers included: a layer
   // staged in the 3D panel draws in the slices too.
   const status = useSceneScopeStatus();
+  const { primary } = useQuadLink();
   return (
     <SceneProvider
       scene={status.scene}
@@ -198,15 +243,17 @@ const QuadSlicePanel = ({ plane, panelViewport }: { plane: ViewPlane; panelViewp
         <QuadFollowerMirror />
         <QuadProbeReadout />
       </SceneGuard>
-      {panelViewport({
-        panel: plane,
-        inCanvas: <QuadFollowerLink panel={plane} />,
-        children: (
-          <SceneDock side="right">
-            <ZSliderPanel />
-          </SceneDock>
-        ),
-      })}
+      <MaskDesignStoreContext.Provider value={primary.maskDesignStore}>
+        {panelViewport({
+          panel: plane,
+          inCanvas: <QuadFollowerLink panel={plane} />,
+          children: (
+            <SceneDock side="right">
+              <ZSliderPanel accent={WORLD_AXIS_COLORS[VIEW_PLANES[plane][2]]} />
+            </SceneDock>
+          ),
+        })}
+      </MaskDesignStoreContext.Provider>
     </SceneProvider>
   );
 };

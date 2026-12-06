@@ -8,6 +8,7 @@ import { SceneResultSink } from "../features/results/SceneResultSink";
 import { useTabVisible } from "@/core/tabs/TabVisibilityContext";
 import { useKeepTabLive } from "@/core/tabs/keepLive";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { LongCommitProfiler } from "../platform/perf/commitProfiler";
 import {
   createWebGPURendererFactory,
@@ -47,7 +48,7 @@ import { CenterLodReadout } from "../features/bricks/CenterLodReadout";
 import { DrawSizeReadout } from "../features/annotations/DrawSizeReadout";
 import { AnnotationToolbar } from "../features/annotations/AnnotationToolbar";
 import { MeshDesignToolbar } from "../features/meshDesign/ui/MeshDesignToolbar";
-import { MaskDesignToolbar } from "../features/maskDesign/ui/MaskDesignToolbar";
+import { MaskDesignHost, MaskDesignToolbar } from "../features/maskDesign/ui/MaskDesignToolbar";
 import { SceneScreenshot } from "./chrome/SceneScreenshot";
 import { SceneAutoSnapshot } from "../features/animation/useAutoSnapshot";
 import { CanvasHueProbe } from "./theme/CanvasHueProbe";
@@ -74,8 +75,8 @@ import { LoadingClickChip } from "../features/probe/LoadingClickChip";
 import { LayerRunFloat } from "../features/layerRun/LayerRunFloat";
 import { useSceneLayout, useSetSceneLayout } from "../platform/stores/sceneLayout";
 import { QuadSceneFrame, type QuadPanelViewport } from "./quad/QuadSceneFrame";
-import { QuadPrimaryGuides } from "./quad/QuadPrimaryLink";
-import { SceneLayoutContext, type SceneLayoutControl } from "./quad/sceneLayoutContext";
+import { QuadPrimaryGuides, QuadPrimaryMaskDraft } from "./quad/QuadPrimaryLink";
+import { SceneLayoutContext, useSceneHudSlot, type SceneLayoutControl } from "./quad/sceneLayoutContext";
 import { useSceneStore } from "../platform/stores/sceneStore";
 import { sceneHasVolume } from "../platform/coords/worldTransform";
 
@@ -407,6 +408,7 @@ const SceneViewportLayouts = (props: SceneViewportProps) => {
           inCanvas={
             <>
               {quad && <QuadPrimaryGuides />}
+              {quad && <QuadPrimaryMaskDraft />}
               {props.inCanvas}
             </>
           }
@@ -414,6 +416,17 @@ const SceneViewportLayouts = (props: SceneViewportProps) => {
       </QuadSceneFrame>
     </SceneLayoutContext.Provider>
   );
+};
+
+/**
+ * The viewport's bottom bar: the mode switch with the annotate palette, and
+ * the design tool bars above it. In the quad it is drawn over the whole frame
+ * (`SceneHudSlotContext`) — these act on all four panels — and in the
+ * viewport otherwise. A portal, so the stores are the viewport's either way.
+ */
+const SceneBottomBar = ({ children }: { children: ReactNode }) => {
+  const slot = useSceneHudSlot();
+  return slot ? createPortal(children, slot) : <>{children}</>;
 };
 
 /** A quad slice panel's viewport: the scene, its probe and its own Z slider, no chrome. */
@@ -601,17 +614,22 @@ const SceneViewportBody = (
           {/* The bottom HUD row: the annotate palette (ANNOTATE only) sits
               beside the mode switch that armed it, on the same baseline. */}
           {full && (
-            <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-end gap-2">
-              <AnnotationToolbar />
-              <SceneModeControls />
-            </div>
+            <SceneBottomBar>
+              <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-end gap-2">
+                <AnnotationToolbar />
+                <SceneModeControls />
+              </div>
+              <MeshDesignToolbar />
+              <MaskDesignToolbar />
+            </SceneBottomBar>
           )}
 
           {full && <CropChip />}
           {/* Why a click on data still streaming in did nothing. */}
           <LoadingClickChip />
-          {full && <MeshDesignToolbar />}
-          {full && <MaskDesignToolbar />}
+          {/* Not in the bar: the bar moves when the quad comes or goes, and
+              the session's reader must stay mounted through that. */}
+          {full && <MaskDesignHost />}
           {/* Last, and the only overlay that covers the canvas: on top of
               everything it documents. */}
           {full && <SceneShortcuts />}

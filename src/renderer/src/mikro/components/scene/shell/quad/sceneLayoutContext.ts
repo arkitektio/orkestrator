@@ -15,3 +15,14 @@ export interface SceneLayoutControl {
 export const SceneLayoutContext = createContext<SceneLayoutControl | null>(null);
 
 export const useSceneLayoutControl = (): SceneLayoutControl | null => useContext(SceneLayoutContext);
+
+/**
+ * Where the page viewport's bottom bar goes while the quad is up: an overlay
+ * over the WHOLE frame (`QuadSceneFrame`), not the 3D cell the viewport sits
+ * in. The mode switch and the tool bars act on all four panels, so they span
+ * them; inside the cell they were cut off at its edge. Null outside the quad:
+ * the bar stays in the viewport.
+ */
+export const SceneHudSlotContext = createContext<HTMLElement | null>(null);
+
+export const useSceneHudSlot = (): HTMLElement | null => useContext(SceneHudSlotContext);

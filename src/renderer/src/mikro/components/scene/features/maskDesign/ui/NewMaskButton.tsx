@@ -18,7 +18,7 @@ import {
 
 /**
  * The mask designer's button on a layer row, opening a session in DESIGN in
- * the flat view:
+ * the flat view (in the quad: in its three slice panels, where it already is):
  *
  * - on an IMAGE layer, **New mask** on the image's grid;
  * - on a LABEL layer, **Edit mask**: the mask's own grid, its chunks read as
@@ -116,7 +116,8 @@ const MaskButtonIn = ({ layer, className }: Props) => {
         maskApi.getState().start(session);
         const mode = modeApi.getState();
         mode.setDesignTarget("mask");
-        mode.setDisplayMode("2D");
+        // The quad's slice panels are flat views already: the mask is drawn there, the 3D panel stays.
+        if (!mode.flatPanels) mode.setDisplayMode("2D");
         mode.setInteractionMode("DESIGN");
       }}
     >

@@ -6,6 +6,7 @@ import {
   type ViewAxes,
   type ViewPlane,
 } from "@/core/data/scene/coords/viewAxes";
+import type { MaskDesignState } from "../../features/maskDesign/store/maskDesignStore";
 import { remapViewPoint, unremapViewPoint, type DisplayRemap } from "../../platform/model/displayRemap";
 import type { ModeState } from "../../platform/stores/modeStore";
 import type { SceneState } from "../../platform/stores/sceneStore";
@@ -44,6 +45,14 @@ export interface QuadLinkState {
   userZoomed: boolean;
   /** The panel drawn over the whole frame, or none. */
   maximized: QuadPanelId | null;
+  /** The slice panel under the pointer: the one the slice keys step. */
+  hovered: ViewPlane | null;
+  /**
+   * Whether the cursor is drawn: the crosshair in the slice panels and the
+   * planes in the 3D one. It runs through exactly what is being looked at, so
+   * it can be put away (and steps aside by itself while a tool is held).
+   */
+  crosshair: boolean;
   setCursor: (cursor: WorldPoint, source: QuadPanelId) => void;
   setZoom: (zoom: number, source: QuadPanelId) => void;
   /**
@@ -53,6 +62,8 @@ export interface QuadLinkState {
    */
   offerFitZoom: (panel: ViewPlane, zoom: number) => void;
   setMaximized: (panel: QuadPanelId | null) => void;
+  setHovered: (panel: ViewPlane | null) => void;
+  setCrosshair: (on: boolean) => void;
 }
 
 const samePoint = (a: WorldPoint | null, b: WorldPoint): boolean =>
@@ -67,6 +78,8 @@ export const createQuadLinkStore = (): StoreApi<QuadLinkState> =>
     fitZooms: {},
     userZoomed: false,
     maximized: null,
+    hovered: null,
+    crosshair: true,
     setCursor: (cursor, source) => {
       if (!cursor.every(Number.isFinite)) return;
       if (samePoint(get().cursor, cursor)) return;
@@ -87,7 +100,21 @@ export const createQuadLinkStore = (): StoreApi<QuadLinkState> =>
       set({ fitZooms, zoom: smallest, zoomSource: "fit" });
     },
     setMaximized: (panel) => set({ maximized: panel }),
+    setHovered: (panel) => {
+      if (get().hovered !== panel) set({ hovered: panel });
+    },
+    setCrosshair: (on) => set({ crosshair: on }),
   }));
+
+/**
+ * What a key means to the slice panel under the pointer, in slices: Page
+ * Down / Up and . / , step one (Neuroglancer's and Freeview's keys), with
+ * Shift ten. Null for any other key.
+ */
+export const sliceStepForKey = (code: string, shift: boolean): number | null => {
+  const direction = code === "PageDown" || code === "Period" ? 1 : code === "PageUp" || code === "Comma" ? -1 : 0;
+  return direction === 0 ? null : direction * (shift ? 10 : 1);
+};
 
 /** A world point in a panel's three-space (its view, then the session's remap). */
 export const cursorToPanel = (
@@ -125,6 +152,12 @@ export interface QuadPrimaryStores {
   sceneStore: StoreApi<SceneState>;
   viewerStore: StoreApi<ViewerState>;
   modeStore: StoreApi<ModeState>;
+  /**
+   * The mask designer's session. Unlike the others this one is not mirrored
+   * but SHARED: a slice panel is given it in place of its own
+   * (`QuadSceneFrame`), so the three planes paint the same voxels.
+   */
+  maskDesignStore: StoreApi<MaskDesignState>;
 }
 
 export interface QuadLinkValue {

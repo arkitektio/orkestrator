@@ -148,6 +148,7 @@ export class BaseMask implements BaseChunks {
   private readonly queue: string[] = [];
   private readonly queued = new Set<string>();
   private readonly failed = new Set<string>();
+  private readonly views = new Map<string, { wanted: Set<string>; overBudget: boolean }>();
   private inFlight = 0;
   private clock = 0;
   private bytes = 0;
@@ -212,6 +213,42 @@ export class BaseMask implements BaseChunks {
     }
   }
 
+  /**
+   * What one view wants loaded, most wanted first, replacing what it wanted
+   * before. Several views may look at one session (the quad's three planes):
+   * a queued chunk is dropped only once NO view wants it, so one panel's pan
+   * never takes back what another is waiting for.
+   */
+  want(view: string, keys: readonly string[]): void {
+    this.views.set(view, { wanted: new Set(keys), overBudget: false });
+    this.forgetQueued((key) => this.wantedByAView(key));
+    this.request(keys);
+  }
+
+  /** A view takes in more than it may ask for: it asks for nothing new, and keeps what it had asked for. */
+  overBudget(view: string): void {
+    const entry = this.views.get(view);
+    if (entry) entry.overBudget = true;
+    else this.views.set(view, { wanted: new Set(), overBudget: true });
+  }
+
+  /** Whether some view is past its budget: what the "zoom in" line stands for. */
+  get anyOverBudget(): boolean {
+    for (const entry of this.views.values()) if (entry.overBudget) return true;
+    return false;
+  }
+
+  /** A view closed: what only it was waiting for is dropped. */
+  release(view: string): void {
+    if (!this.views.delete(view)) return;
+    this.forgetQueued((key) => this.wantedByAView(key));
+  }
+
+  private wantedByAView(key: string): boolean {
+    for (const entry of this.views.values()) if (entry.wanted.has(key)) return true;
+    return false;
+  }
+
   /** Every chunk failed so far gets another chance (the reader came back). */
   retryFailed(): void {
     this.failed.clear();
@@ -223,6 +260,7 @@ export class BaseMask implements BaseChunks {
     this.entries.clear();
     this.queue.length = 0;
     this.queued.clear();
+    this.views.clear();
   }
 
   private pump(): void {
