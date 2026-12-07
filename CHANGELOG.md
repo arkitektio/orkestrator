@@ -1,3 +1,18 @@
+# [8.47.0](https://github.com/arkitektio/orkestrator/compare/v8.46.0...v8.47.0) (2026-12-07)
+
+
+### Features
+
+* **core:** own marquee selection, replacing react-drag-to-select ([100ea97](https://github.com/arkitektio/orkestrator/commit/100ea97ab235ee0e75d190e60782b91c37a0f017))
+* **kuvert:** compose and reply on the shared rich-text editor ([236b2f8](https://github.com/arkitektio/orkestrator/commit/236b2f89d99f45673138b4b0d3774f7855a7e3a8))
+* **mikro:** blind to what a protocol used, per project, with codes as a choice ([328f19a](https://github.com/arkitektio/orkestrator/commit/328f19a58e84ef6d2715b308357f18c1d12dbe99))
+* **mikro:** custom elements and optical prescriptions in the light path ([64f9e01](https://github.com/arkitektio/orkestrator/commit/64f9e01a25a2087af2c38a2e2d887bc2e018a53d))
+* **mikro:** entities, protocols, projects, atlases and scalars ([ecf9c62](https://github.com/arkitektio/orkestrator/commit/ecf9c62a3fba782e979736dcc2914458949ef9c1))
+* **mikro:** inspect button on every acquisition schematic ([3c39bb2](https://github.com/arkitektio/orkestrator/commit/3c39bb2d98321ec059c4091ced11ed15a0c7b856))
+* **mikro:** light path elements drawn by their uploaded models ([072aa8b](https://github.com/arkitektio/orkestrator/commit/072aa8b8f0fccf5464f08a3c060492a3daec1507))
+* **mikro:** light paths are an instrument's engaged part, set by the anchor's state ([bbe2643](https://github.com/arkitektio/orkestrator/commit/bbe26432eb19493268c33ac9c1de90cfa92a3554))
+* **mikro:** rig, MR and CT spokes drawn as schematics ([d6980c6](https://github.com/arkitektio/orkestrator/commit/d6980c6bc6ca979d8e0c4a624e5083c78d63f9ee))
+
 # [8.46.0](https://github.com/arkitektio/orkestrator/compare/v8.45.0...v8.46.0) (2026-12-07)
 
 
