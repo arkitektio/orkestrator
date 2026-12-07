@@ -28,6 +28,7 @@ import {
   wavelengthToColor,
   type Arm,
   type PathElement,
+  type PathState,
 } from "./lightPathModel";
 
 declare module "react" {
@@ -255,16 +256,19 @@ const ARM_LABEL: Record<Arm, string> = {
 
 export const LightPath3DDialog = ({
   graph,
+  state,
   assets,
   title,
 }: {
   graph: LightpathGraphFragment;
+  /** How the instrument was set: beam colours and element settings. */
+  state?: PathState;
   /** The uploaded models the elements name, by `ref`. */
   assets?: KulisseStoreFragment[];
   /** What the light path belongs to, e.g. the channel's name. */
   title?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(graph)), [graph]);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(graph, state)), [graph, state]);
   const byRef = useMemo(
     () => new Map((assets ?? []).flatMap((store) => (store.ref ? [[store.ref, store] as const] : []))),
     [assets],
@@ -302,7 +306,7 @@ export const LightPath3DDialog = ({
 
         <ul className="w-64 shrink-0 space-y-0.5 overflow-y-auto pr-1 text-xs">
           {entries.map((entry, index) => {
-            const details = elementDetails(entry.element);
+            const details = elementDetails(entry.element, entry.state);
             const heads = index === 0 || entries[index - 1].arm !== entry.arm;
             return (
               <li key={entry.id}>

@@ -58,13 +58,11 @@ fragment OpticalSurface on OpticalSurface {
 fragment DetectorElement on DetectorElement {
   ...OpticalElement
   nepdWPerSqrtHz
-  gain
 }
 
 fragment LaserElement on LaserElement {
   ...OpticalElement
   nominalWavelength
-  power
   pulseKind
   repetitionRate
 }
@@ -155,7 +153,6 @@ fragment LensElement on LensElement {
 
 fragment PinholeElement on PinholeElement {
   ...OpticalElement
-  diameter
 }
 
 fragment SampleElement on SampleElement {
@@ -170,22 +167,20 @@ fragment LampElement on LampElement {
 
 fragment ApertureElement on ApertureElement {
   ...OpticalElement
-  diameter
 }
 
 fragment PolarizerElement on PolarizerElement {
   ...OpticalElement
-  angleDeg
+  extinctionRatio
 }
 
 fragment ShutterElement on ShutterElement {
   ...OpticalElement
-  isOpen
+  shutterType
 }
 
 fragment WaveplateElement on WaveplateElement {
   ...OpticalElement
-  angleDeg
   retardance
 }
 
@@ -197,12 +192,13 @@ fragment LightEdge on LightEdge {
   targetPortId
   medium
   pathLength
-  beam {
-    wavelength
-  }
 }
 
 fragment LightpathGraph on LightpathGraph {
+  groups {
+    name
+    elements
+  }
   elements {
     __typename
     ...OpticalElement
@@ -227,5 +223,72 @@ fragment LightpathGraph on LightpathGraph {
   }
   edges {
     ...LightEdge
+  }
+}
+
+# How one element of the instrument was set: only the slots its kind reads are filled.
+fragment ElementState on ElementState {
+  element
+  kind
+  engaged
+  on
+  power
+  wavelength
+  repetitionRate
+  intensity
+  open
+  transmission
+  exposure
+  gain
+  offset
+  voltage
+  binning
+  correctionCollar
+  iris
+  focalLength
+  transmittance
+  tiltX
+  tiltY
+  rFraction
+  diameter
+  angle
+  retardance
+  settings {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+}
+
+fragment EdgeBeam on EdgeBeam {
+  edge
+  wavelength
+  power
+  polarization
+}
+
+# The light path at an anchor: the instrument's engaged part, how it was set,
+# and the models its elements name.
+fragment MicroscopePath on OptikitState {
+  id
+  path {
+    ...LightpathGraph
+  }
+  instrument {
+    id
+    ref
+    assets {
+      ...KulisseStore
+    }
+  }
+  state {
+    elements {
+      ...ElementState
+    }
+    beams {
+      ...EdgeBeam
+    }
   }
 }

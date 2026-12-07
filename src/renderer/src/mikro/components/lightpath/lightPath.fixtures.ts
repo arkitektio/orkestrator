@@ -47,13 +47,12 @@ export const edge = (from: string, to: string, extra: Loose = {}) => {
     targetPortId: targetPort,
     medium: null,
     pathLength: null,
-    beam: null,
     ...extra,
   };
 };
 
 export const graph = (elements: Loose[], edges: Loose[]) =>
-  ({ elements, edges }) as unknown as LightpathGraphFragment;
+  ({ elements, edges, groups: [] }) as unknown as LightpathGraphFragment;
 
 /** What the MetaMorph converter writes: four elements, the objective passed twice. */
 export const widefield = graph(
@@ -85,7 +84,7 @@ export const confocal = graph(
     element("dichroic", ElementKind.Mirror, { angleDeg: 45, band: { min: "500 nm", max: "700 nm" } }),
     element("objective", ElementKind.Objective, { magnification: 40, numericalAperture: 1.3 }),
     element("sample", ElementKind.Sample),
-    element("pinhole", ElementKind.Pinhole, { diameter: "50 µm" }),
+    element("pinhole", ElementKind.Pinhole),
     element("splitter", ElementKind.BeamSplitter, { rFraction: 0.5, tFraction: 0.5, band: null }),
     element("green", ElementKind.Filter, {}, [port("out", [500, 550])]),
     element("red", ElementKind.Filter, {}, [port("out", [580, 650])]),

@@ -45,6 +45,18 @@ input AcquisitionWindowInput {
   start: DateTime!
 }
 
+"""
+Add a dataset to an atlas. An ANNOTATION volume must already key the structure table
+"""
+input AddAtlasVolumeInput {
+  atlas: ID!
+  dataset: ID!
+
+  """Voxel size in the frame's length unit"""
+  resolution: Float = null
+  role: VolumeRole!
+}
+
 """Objects to put in a collaboration at once: all of them, or none"""
 input AddManyToCollaborationInput {
   """The collaboration's key (lok's)"""
@@ -1250,7 +1262,7 @@ A stop: a hole of some diameter. A pinhole with no confocal claim attached
 """
 type ApertureElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -1258,7 +1270,6 @@ type ApertureElement implements OpticalElement {
   Where the model's frame sits in the element's. The model's coordinates are glTF metres
   """
   assetPose: Pose3D
-  diameter: Length
   id: ID!
 
   """Element kind"""
@@ -1285,8 +1296,7 @@ The fields an APERTURE element reads. Published for codegen; the wire type is th
 input ApertureElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
-  diameter: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = APERTURE
   label: String!
   manufacturer: String = null
@@ -1980,6 +1990,147 @@ input AssociateInput {
 }
 
 """
+An atlas: a shared frame, the volumes registered into it, and the structures its annotation volumes index
+"""
+type Atlas {
+  createdAt: DateTime!
+  createdThrough: Task
+  creator: User
+  creatorClient: Client
+  description: String
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """The shared space samples align to"""
+  frame: CoordinateSystem!
+  id: ID!
+  name: String!
+  reference: String
+  source: String
+
+  """One row per structure; its INDEX axis is the structure space"""
+  structureTable: TableDataset!
+
+  """Its structures; `roots` for the top of the tree"""
+  structures(roots: Boolean! = false, search: String = null): [AtlasStructure!]!
+  version: String
+  volumes: [AtlasVolume!]!
+}
+
+input AtlasFilter {
+  AND: AtlasFilter
+  DISTINCT: Boolean
+  NOT: AtlasFilter
+  OR: AtlasFilter
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
+  """Only atlases over this frame"""
+  frame: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+  reference: StrFilterLookup
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+}
+
+"""
+One structure of an atlas: an index of its annotation volumes, a node of its tree
+"""
+type AtlasStructure {
+  acronym: String!
+
+  """Its ancestors, nearest first"""
+  ancestors: [AtlasStructure!]!
+  atlas: Atlas!
+
+  """The structures directly part of this one"""
+  children(filters: AtlasStructureFilter, pagination: OffsetPaginationInput): [AtlasStructure!]!
+
+  """
+  Datasets claimed within it; `below` counts claims on its descendants, `coarser` claims on its ancestors
+  """
+  claimedDatasets(below: Boolean! = true, coarser: Boolean! = false): [ArrayDataset!]!
+  color: String
+  id: ID!
+  index: Int!
+  name: String!
+
+  """The structure this is part of"""
+  parent: AtlasStructure
+}
+
+input AtlasStructureFilter {
+  AND: AtlasStructureFilter
+  DISTINCT: Boolean
+  NOT: AtlasStructureFilter
+  OR: AtlasStructureFilter
+
+  """Only structures of this atlas"""
+  atlas: ID
+
+  """Only the structures below this one, transitively (not itself)"""
+  below: BelowInput
+
+  """Only the structures this dataset is claimed within"""
+  claimedBy: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Only these structure indices"""
+  indices: [Int!]
+
+  """Only the direct children of this structure"""
+  parent: ID
+
+  """Only roots (true) or only non-roots (false)"""
+  roots: Boolean
+
+  """Search acronym and name (case-insensitive substring)"""
+  search: String
+}
+
+"""One structure: its index in annotation volumes, and its parent's"""
+input AtlasStructureInput {
+  acronym: String!
+
+  """#rrggbb"""
+  color: String = null
+  index: Int!
+  name: String!
+
+  """The parent's index; none for a root"""
+  parent: Int = null
+}
+
+"""
+A dataset of an atlas: a template, or an annotation volume keying its structure table
+"""
+type AtlasVolume {
+  atlas: Atlas!
+  dataset: ArrayDataset!
+  id: ID!
+  resolution: Float
+  role: VolumeRole!
+}
+
+"""
 One executable answer to 'what is under this point?': map the point along `path` if the plan is not rooted where you probed, sample the field array, then run the hops -- the landing first, then every declared reference reachable from it, each bound from the one before. Plans are discovered across the fact component -- probe a source image and the plans of the instance mask derived from it are found through the derivation edge -- but never through a registration: which claims compose is a scene's say-so, and this query has no scene. A plan takes no coordinate -- it is the same plan for every point, so fetch it once, cache it, and execute per hover locally with zero round-trips. attributePlans returns instructions, never attributes: anything that wants values runs the plan
 """
 type AttributePlan {
@@ -2187,7 +2338,7 @@ type AxisVoxelSize {
 """Beam splitter"""
 type BeamSplitterElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -2227,7 +2378,7 @@ input BeamSplitterElementInput {
   assetPose: Pose3DInput = null
   bandMax: Length = null
   bandMin: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = BEAM_SPLITTER
   label: String!
   manufacturer: String = null
@@ -2240,20 +2391,10 @@ input BeamSplitterElementInput {
   tFraction: Float = null
 }
 
-"""Beam properties carried on a light edge"""
-type BeamState {
-  modeHint: String
-  polarization: String
-  power: Power
-  wavelength: Length
-}
-
-"""State of the optical beam on a particular path segment."""
-input BeamStateInput {
-  modeHint: String = null
-  polarization: String = null
-  power: Power = null
-  wavelength: Length = null
+"""A structure and how deep below it"""
+input BelowInput {
+  depth: Int! = 32
+  structure: ID!
 }
 
 """Temporary S3 credentials for reading a big file."""
@@ -2501,7 +2642,7 @@ scalar ByteCount
 """Detector"""
 type CCDElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -2537,7 +2678,7 @@ The fields a CCD element reads. Published for codegen; the wire type is the flat
 input CCDElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = CCD
   label: String!
   manufacturer: String = null
@@ -2703,6 +2844,16 @@ input ChangeFolderInput {
   parent: ID = null
 }
 
+"""
+Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), SPECTRUM (its wavelengths against the sample's fluorophores), DERIVED (the reagents that carried its fluorophore)
+"""
+enum ChannelEvidence {
+  ASSERTED
+  DERIVED
+  NAME
+  SPECTRUM
+}
+
 enum ChannelKind {
   FIBER_MM
   FIBER_SM
@@ -2718,6 +2869,41 @@ type ChannelLabel {
   label: String!
 }
 
+"""What each channel of a dataset shows, computed from the records"""
+type ChannelLabelling {
+  """When it was acquired; null means unknown, so every event counted"""
+  acquiredAt: DateTime
+  channels: [ChannelReading!]!
+
+  """What the dataset measures"""
+  entities: [Entity!]!
+}
+
+"""One channel: what it detects and what it shows"""
+type ChannelReading {
+  """Its anchor, once anything was said about it"""
+  anchor: CoordinateAnchor
+
+  """
+  Undecided: the fluorophores that could be it. Settle with a DETECTS mention
+  """
+  candidates: [EntityKind!]!
+
+  """A stored LABELS the records contradict"""
+  conflict: String
+  fluorophores: [DetectedFluorophore!]!
+
+  """Its index on the `c` axis; null for a dataset without one"""
+  index: Int
+
+  """Its recorded label"""
+  name: String
+  shows: [ShownKind!]!
+
+  """What it excited and detected, as recorded"""
+  spectrum: ChannelSpectrum
+}
+
 """
 A single intensity channel of the layer's lens, with its own transfer function
 """
@@ -2729,6 +2915,20 @@ type ChannelSourceNode implements LayerRenderNode {
   lens: ID
   transfer: TransferFunction!
   visible: Boolean!
+}
+
+"""What one channel excited and detected"""
+type ChannelSpectrum {
+  detection: Spectrum
+  emission: Length
+  excitation: Length
+}
+
+"""What one channel excited and detected, written on its `{c: i}` anchor"""
+input ChannelSpectrumInput {
+  detection: SpectrumInput = null
+  emission: Length = null
+  excitation: Length = null
 }
 
 """
@@ -3032,12 +3232,79 @@ input ChildrenPaginationInput {
 }
 
 """
+State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas
+"""
+input ClaimAtlasStructureInput {
+  dataset: ID!
+  structure: ID!
+}
+
+"""
 Which quantity the amplifier controlled: the potential (voltage clamp), the current (current clamp), or nothing at all (I=0)
 """
 enum ClampMode {
   CURRENT_CLAMP
   VOLTAGE_CLAMP
   ZERO_CURRENT
+}
+
+"""
+Data pointing at a kind: LABELS (a channel shows it) or CLASSIFIES (a shape or a semantic-mask label is one of it)
+"""
+type ClassMention {
+  anchor: CoordinateAnchor
+  annotation: Annotation
+  createdAt: DateTime!
+  id: ID!
+  kind: EntityKind!
+  label: Int
+  segmentation: CoordinateAnchor
+  verb: ClassVerb!
+}
+
+input ClassMentionFilter {
+  AND: ClassMentionFilter
+  DISTINCT: Boolean
+  NOT: ClassMentionFilter
+  OR: ClassMentionFilter
+
+  """Only mentions from this anchor"""
+  anchor: ID
+
+  """Only mentions from this shape"""
+  annotation: ID
+
+  """Only mentions from shapes of this annotation collection"""
+  annotationCollection: ID
+
+  """Only mentions from this array dataset: its anchors and its mask labels"""
+  dataset: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Only mentions of this kind (its id)"""
+  kind: ID
+
+  """Only mentions of this kind (its key)"""
+  kindKey: String
+
+  """Only mentions from anchors of this sparse dataset"""
+  sparseDataset: ID
+
+  """Only mentions from anchors of this table dataset"""
+  tableDataset: ID
+
+  """Only mentions saying this"""
+  verb: ClassVerb
+}
+
+"""What a class mention says about its kind"""
+enum ClassVerb {
+  CLASSIFIES
+  DETECTS
+  LABELS
 }
 
 """
@@ -3615,7 +3882,6 @@ type CoordinateAnchor {
   """
   defaultDisplay: DefaultDisplay
   id: ID!
-  lightGraph: LightPath
 
   """The microscope state recorded at this coordinate"""
   microscope: OptikitState
@@ -3687,7 +3953,6 @@ input CoordinateAnchorInput {
   ct: CtStateInput = null
   defaultDisplay: DefaultDisplayInput = null
   label: LabelInput = null
-  lightGraph: LightpathGraphInput = null
   microscope: OptikitStateInput = null
   mr: MrStateInput = null
   omeMetadata: OmeMetadataInput = null
@@ -4093,6 +4358,26 @@ input CreateArrayDatasetInput {
 }
 
 """
+An atlas over a shared frame, with its structures. With a `reference`, returns the atlas already holding it
+"""
+input CreateAtlasInput {
+  description: String = null
+
+  """The shared coordinate system its volumes are registered into"""
+  frame: ID!
+  name: String!
+  reference: String = null
+  source: String = null
+
+  """
+  A table dataset whose one coordinate is an INDEX column: the structure index
+  """
+  structureTable: ID!
+  structures: [AtlasStructureInput!]!
+  version: String = null
+}
+
+"""
 Input for drawing a table's rows in a grid: each row a cell at its position along the grid's axes -- the table's frame -- coloured by the value of `valueColumn`
 """
 input CreateCellsGridLayerInput {
@@ -4126,6 +4411,16 @@ input CreateChartInput {
   description: String = null
   layout: ChartLayout! = SHARED
   name: String!
+}
+
+"""
+Data showing a kind (LABELS: an anchor) or one of it (CLASSIFIES: a shape or a semantic-mask label)
+"""
+input CreateClassMentionInput {
+  kind: ID = null
+  kindKey: String = null
+  source: MentionSourceInput!
+  verb: ClassVerb!
 }
 
 """
@@ -4164,6 +4459,29 @@ input CreateDistributionChartLayerInput {
   order: Int = null
   valueColumn: String!
   visible: Boolean = null
+}
+
+"""An entity; with a `reference`, the one already holding it is returned"""
+input CreateEntityInput {
+  description: String = null
+
+  """Its own coordinate system, if it has one"""
+  frame: ID = null
+
+  """Its kind, by id"""
+  kind: ID = null
+
+  """Its kind, by key (made on first ask)"""
+  kindKey: String = null
+  name: String!
+
+  """The one thing it is part of"""
+  partOf: ID = null
+
+  """
+  Get-or-create identity: a URI (`mgi:animal/4411`) is global per organization, a plain key your app's
+  """
+  reference: String = null
 }
 
 """
@@ -4251,6 +4569,24 @@ input CreateHeatmapGridLayerInput {
   opacity: Float = null
   order: Int = null
   visible: Boolean = null
+}
+
+"""
+Data about one thing (MEASURES: an anchor or a scalar), or where it is (MARKS: a shape or an instance-mask label)
+"""
+input CreateInstanceMentionInput {
+  entity: ID!
+
+  """(MEASURES from an anchor) The measurement that acquired the data"""
+  measurement: ID = null
+
+  """(MEASURES from an anchor) Where in the entity: a REGION kind's id"""
+  region: ID = null
+
+  """As `region`, by key (made as a REGION on first ask)"""
+  regionKey: String = null
+  source: MentionSourceInput!
+  verb: InstanceVerb!
 }
 
 """
@@ -4372,11 +4708,6 @@ input CreateMeshLensInput {
   Windows, one per axis to restrict, each keeping the positions whose value lies between its min and its max (an omitted side is open). Omit for everything: the mesh collection's whole lens, or the lens cut from
   """
   windows: [WindowInput!] = null
-}
-
-"""Many metrics in one transaction, at most 5000"""
-input CreateMetricsInput {
-  metrics: [MetricInput!]!
 }
 
 """
@@ -4545,6 +4876,24 @@ input CreatePointsChartLayerInput {
   zColumn: String = null
 }
 
+"""A project, with the entities it starts with"""
+input CreateProjectInput {
+  description: String = null
+  entities: [ID!] = null
+  name: String!
+}
+
+"""A procedure; change it later with `updateProtocol`"""
+input CreateProtocolInput {
+  action: String = null
+  description: String = null
+  document: JSON = null
+  name: String!
+  parameters: [ParameterInput!] = null
+  participantParameters: [ParameterInput!] = null
+  roles: [RoleInput!] = null
+}
+
 """
 Create a layer that composites three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture
 """
@@ -4560,6 +4909,11 @@ input CreateRgbLayerInput {
   scene: ID!
   visible: Boolean = null
   whiteBalance: [Float!] = null
+}
+
+"""Many scalars in one transaction, at most 1000"""
+input CreateScalarDatasetsInput {
+  scalars: [ScalarInput!]!
 }
 
 """
@@ -4859,7 +5213,7 @@ input CtStateInput {
 """An element no other kind fits, named by what it is"""
 type CustomElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -4899,7 +5253,7 @@ input CustomElementInput {
   assetPose: Pose3DInput = null
   customKind: String!
   description: String = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = CUSTOM
   label: String!
   manufacturer: String = null
@@ -5078,6 +5432,13 @@ input DeleteArrayDatasetInput {
 }
 
 """
+Delete an atlas and its structures. Its frame, structure table and datasets stay
+"""
+input DeleteAtlasInput {
+  id: ID!
+}
+
+"""
 Why a delete cannot go ahead: one row it would delete that may not be deleted
 """
 type DeleteBlocker {
@@ -5157,6 +5518,19 @@ input DeleteDerivedInput {
   ownOnly: Boolean! = false
 }
 
+"""
+Delete by id; `cascade` also takes its parts, mentions and participations
+"""
+input DeleteEntityInput {
+  cascade: Boolean! = false
+  id: ID!
+}
+
+"""Delete a kind nothing is of and nothing mentions"""
+input DeleteEntityKindInput {
+  id: ID!
+}
+
 """Input for deleting a file by ID"""
 input DeleteFileInput {
   """
@@ -5213,6 +5587,11 @@ input DeleteLensInput {
   id: ID!
 }
 
+"""Delete a mention by id"""
+input DeleteMentionInput {
+  id: ID!
+}
+
 """Input for deleting a mesh collection by ID"""
 input DeleteMeshCollectionInput {
   """
@@ -5221,11 +5600,6 @@ input DeleteMeshCollectionInput {
   cascade: Boolean! = false
 
   """The ID of the mesh collection to delete"""
-  id: ID!
-}
-
-"""The metric to delete"""
-input DeleteMetricInput {
   id: ID!
 }
 
@@ -5278,6 +5652,16 @@ type DeletePreflight {
   truncated: Boolean!
 }
 
+"""Delete a project; its entities stay"""
+input DeleteProjectInput {
+  id: ID!
+}
+
+"""Delete a protocol no event cites"""
+input DeleteProtocolInput {
+  id: ID!
+}
+
 """
 Input for un-registering a source from a shared space by naming the source and the space, not the edge. Provide exactly one source -- the same selector registering it took
 """
@@ -5290,6 +5674,12 @@ input DeleteRegistrationInput {
 
   """The shared space the registration goes into"""
   world: ID!
+}
+
+"""The scalar to delete"""
+input DeleteScalarDatasetInput {
+  cascade: Boolean! = false
+  id: ID!
 }
 
 """Input for deleting a scene by ID"""
@@ -5459,7 +5849,7 @@ input DerivedFromInput {
   transform: TransformInput = null
 
   """
-  What the derivation did to the *values* -- orthogonal to the transform's `kind`, which only says where the data sits: IDENTICAL for a crop or reorder (statistics transfer), TRANSFORMED for a deconvolution, a normalization, or a table of measurements read off an image, CATEGORIZED for a threshold or segmentation (values became labels -- a bootstrapped scene then renders as a label map). Omit when unstated; the algorithm itself belongs to task provenance
+  What the derivation did to the *values* -- orthogonal to the transform's `kind`, which only says where the data sits: IDENTICAL for a crop or reorder (statistics transfer), TRANSFORMED for a deconvolution or a normalization, CATEGORIZED for a threshold or segmentation (values became labels -- a bootstrapped scene then renders as a label map), MEASURED for quantities read off the source (a table of per-object intensities, a length, a count, a trace): `measured` and `measuredFrom` list them under what they were measured from. Omit when unstated; the algorithm itself belongs to task provenance
   """
   valueRelation: ValueRelation = null
 }
@@ -5569,12 +5959,16 @@ input DesociateInput {
   selfs: [ID!]!
 }
 
+"""A fluorophore a channel detects, and how that is known"""
+type DetectedFluorophore {
+  kind: EntityKind!
+  source: ChannelEvidence!
+}
+
 """Detector"""
 type DetectorElement implements OpticalElement {
-  amplifierGainDb: Float
-
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -5582,7 +5976,6 @@ type DetectorElement implements OpticalElement {
   Where the model's frame sits in the element's. The model's coordinates are glTF metres
   """
   assetPose: Pose3D
-  gain: Float
   id: ID!
 
   """Element kind"""
@@ -5608,11 +6001,9 @@ type DetectorElement implements OpticalElement {
 The fields a DETECTOR element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input DetectorElementInput {
-  amplifierGainDb: Float = null
   asset: String = null
   assetPose: Pose3DInput = null
-  gain: Float = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = DETECTOR
   label: String!
   manufacturer: String = null
@@ -5650,6 +6041,7 @@ One part of a BY_DIMENSION: its own input axes onto its own output axes, by one 
 """
 input DimensionPartInput {
   affine: [[Float!]!] = null
+  constant: [Int!] = null
   field: FieldInput = null
   inputAxes: [String!]!
   kind: PartKind!
@@ -5811,6 +6203,24 @@ enum Easing {
   LINEAR
 }
 
+"""The light on one edge of the instrument"""
+type EdgeBeam {
+  edge: ID!
+  modeHint: String
+  polarization: String
+  power: Power
+  wavelength: Length
+}
+
+"""The light on one edge of the instrument"""
+input EdgeBeamInput {
+  edge: ID!
+  modeHint: String = null
+  polarization: String = null
+  power: Power = null
+  wavelength: Length = null
+}
+
 """An electric charge (``"5 pC"``, ``"2 nC"``)."""
 scalar ElectricCharge
 
@@ -5822,6 +6232,22 @@ scalar ElectricPotential
 
 """An electrical resistance (``"100 MΩ"``, ``"5 GΩ"``)."""
 scalar ElectricalResistance
+
+"""
+Elements of which at most one is engaged at a time: a turret, a filter wheel, a slider
+"""
+type ElementGroup {
+  elements: [ID!]!
+  name: String!
+}
+
+"""
+Elements of which at most one is engaged at a time: a turret, a filter wheel, a slider.
+"""
+input ElementGroupInput {
+  elements: [ID!]!
+  name: String!
+}
 
 enum ElementKind {
   APERTURE
@@ -5845,9 +6271,312 @@ enum ElementKind {
 }
 
 """
+How one element of the instrument was set; only the slots its kind reads are ever filled
+"""
+type ElementState {
+  angle: Angle
+  band: Spectrum
+  binning: Int
+  correctionCollar: Length
+  diameter: Length
+  element: ID!
+  engaged: Boolean
+  exposure: Duration
+  focalLength: Length
+  gain: Float
+  intensity: Float
+  iris: Length
+  kind: ElementKind
+  offset: Float
+  on: Boolean
+  open: Boolean
+  pose: Pose3D
+  power: Power
+  rFraction: Float
+  repetitionRate: Frequency
+  retardance: Float
+  settings: [Setting!]!
+  tiltX: Angle
+  tiltY: Angle
+  transmission: Float
+  transmittance: Float
+  voltage: ElectricPotential
+  wavelength: Length
+}
+
+"""
+How one element of the instrument was set. Besides `engaged`, `pose` and `settings`, only the slots its kind reads: LASER on/power/wavelength/repetitionRate; LAMP on/intensity; OTHER_SOURCE on/intensity/power/wavelength; SHUTTER open/transmission; DETECTOR exposure/gain/offset/voltage; CCD exposure/gain/offset/binning; OBJECTIVE correctionCollar/iris; LENS focalLength; FILTER band/transmittance; MIRROR tiltX/tiltY; BEAM_SPLITTER rFraction; PINHOLE and APERTURE diameter; POLARIZER angle; WAVEPLATE angle/retardance
+"""
+input ElementStateInput {
+  angle: Angle = null
+  band: SpectrumInput = null
+  binning: Int = null
+  correctionCollar: Length = null
+  diameter: Length = null
+  element: ID!
+  engaged: Boolean = null
+  exposure: Duration = null
+  focalLength: Length = null
+  gain: Float = null
+  intensity: Float = null
+  iris: Length = null
+  offset: Float = null
+  on: Boolean = null
+  open: Boolean = null
+  pose: Pose3DInput = null
+  power: Power = null
+  rFraction: Float = null
+  repetitionRate: Frequency = null
+  retardance: Float = null
+  settings: [SettingInput!]! = []
+  tiltX: Angle = null
+  tiltY: Angle = null
+  transmission: Float = null
+  transmittance: Float = null
+  voltage: ElectricPotential = null
+  wavelength: Length = null
+}
+
+"""
 A stored vector, as `<model id>:<comma-separated floats>` -- e.g. `potion-base-8M:0.0123,-0.0456,...`. The model id is part of the value because vectors from different models are not comparable. Null when the row has no vector (it carries no text, or the model was unavailable when it was saved).
 """
 scalar Embedding
+
+"""A kind, made on first ask"""
+input EnsureEntityKindInput {
+  """What its entities are; an existing kind without one takes it"""
+  category: KindCategory = null
+  description: String = null
+
+  """
+  Its emission peak, e.g. '519 nm': set, the kind is a fluorophore a channel can detect
+  """
+  emissionPeak: Length
+
+  """Its excitation peak, e.g. '495 nm'"""
+  excitationPeak: Length
+
+  """
+  The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty
+  """
+  fluorophore: ID
+
+  """The species an antibody was raised in"""
+  host: ID
+
+  """One word, unique per organization: `Cell`, `PyramidalCell`, `MAP2`"""
+  key: String!
+  label: String = null
+
+  """What it binds: MAP2 for a primary, the host species for a secondary"""
+  targets: ID
+}
+
+"""
+One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it
+"""
+type Entity {
+  createdAt: DateTime!
+  createdThrough: Task
+  creator: User
+  creatorClient: Client
+
+  """
+  Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none
+  """
+  daysSince(at: DateTime = null, protocol: ID!): Float
+  description: String
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """The thing's own frame, if it has one"""
+  frame: CoordinateSystem
+
+  """
+  Its protocol events in time order, current versions only; `inherited` adds those of what it is part of
+  """
+  history(inherited: Boolean! = true): [Participant!]!
+  id: ID!
+  kind: EntityKind!
+
+  """
+  What was measured from the data pointing at it (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count
+  """
+  measured: [MeasuredNode!]!
+
+  """
+  Its measurements in time order, current records only; `inherited` adds those of what it is part of, `parts` those of what it is made of
+  """
+  measurements(inherited: Boolean! = true, parts: Boolean! = false): [MeasurementEvent!]!
+
+  """The data mentioning it: MEASURES (about it) and MARKS (where it is)"""
+  mentions(verb: InstanceVerb = null): [InstanceMention!]!
+  name: String!
+
+  """The one thing this is part of"""
+  partOf: Entity
+
+  """The things directly part of this one"""
+  parts(filters: EntityFilter, ordering: [EntityOrder!]! = [], pagination: OffsetPaginationInput): [Entity!]!
+
+  """
+  The projects it was added to (not those it is in through what it is part of)
+  """
+  projects(filters: ProjectFilter, ordering: [ProjectOrder!]! = [], pagination: OffsetPaginationInput): [Project!]!
+  reference: String
+
+  """
+  Scalars about it: measuring it, or computed one hop from data that measures or marks it
+  """
+  scalars(key: String = null): [ScalarDataset!]!
+}
+
+input EntityFilter {
+  AND: EntityFilter
+  DISTINCT: Boolean
+  NOT: EntityFilter
+  OR: EntityFilter
+
+  """
+  Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ...
+  """
+  category: [KindCategory!]
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Only entities of this kind (its id)"""
+  kind: ID
+
+  """Only entities of this kind (its key)"""
+  kindKey: String
+
+  """Only entities marked by a shape of this annotation collection"""
+  markedIn: ID
+
+  """
+  Only entities measured by data of this array dataset (any of its anchors)
+  """
+  measuredIn: ID
+  name: StrFilterLookup
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """Only the parts of this entity, transitively (not the entity itself)"""
+  partOf: PartOfInput
+
+  """Only the entities of a project"""
+  project: InProjectInput
+  reference: StrFilterLookup
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+
+  """Only entities that underwent a protocol"""
+  underwent: UnderwentInput
+}
+
+"""
+A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents
+"""
+type EntityKind {
+  category: KindCategory!
+  createdAt: DateTime!
+  description: String
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """Its emission peak: set, the kind is a fluorophore"""
+  emissionPeak: Length
+
+  """Its excitation peak"""
+  excitationPeak: Length
+
+  """The fluorophore it carries"""
+  fluorophore: EntityKind
+
+  """The species an antibody was raised in"""
+  host: EntityKind
+  id: ID!
+  key: String!
+  label: String!
+
+  """
+  Its class mentions: channels showing it, shapes and mask labels classified as one
+  """
+  mentions(verb: ClassVerb = null): [ClassMention!]!
+
+  """What it binds: MAP2 for a primary, the host species for a secondary"""
+  targets: EntityKind
+}
+
+input EntityKindFilter {
+  AND: EntityKindFilter
+  DISTINCT: Boolean
+  NOT: EntityKindFilter
+  OR: EntityKindFilter
+
+  """Only kinds of these categories"""
+  category: [KindCategory!]
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+  key: StrFilterLookup
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search key and label (case-insensitive substring)"""
+  search: String
+}
+
+input EntityKindOrder @oneOf {
+  createdAt: Ordering
+  key: Ordering
+  label: Ordering
+}
+
+input EntityOrder @oneOf {
+  createdAt: Ordering
+  id: Ordering
+  name: Ordering
+}
 
 """Euler angles for 3D orientation"""
 type Euler {
@@ -6537,7 +7266,7 @@ type FilterByOption {
 """A filter"""
 type FilterElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -6577,7 +7306,7 @@ input FilterElementInput {
   assetPose: Pose3DInput = null
   description: String = null
   filterKind: FilterKind = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = FILTER
   label: String!
   manufacturer: String = null
@@ -7965,10 +8694,146 @@ type ImageLayer implements Layer {
   visible: Boolean!
 }
 
+"""The entities of a project"""
+input InProjectInput {
+  """Count what its members are made of: a mouse's slices and cells"""
+  inherited: Boolean! = true
+  project: ID!
+}
+
 """
 A container registered into a coordinate system: the data that can be in view of a region asked in it. Deliberately narrower than `residents` -- a pyramid level and a lens are systems *of* a dataset rather than separate things in the space, and including them would return the same data several times
 """
 union InViewSource = AnnotationCollection | ArrayDataset | MeshCollection | TableDataset
+
+"""
+Data pointing at one thing: MEASURES (an anchor or a scalar is about it) or MARKS (a shape or an instance-mask label shows where it is)
+"""
+type InstanceMention {
+  """
+  When the measured data was taken: its measurement, else the anchor's acquisition window, else its dataset's start
+  """
+  acquiredAt: DateTime
+  anchor: CoordinateAnchor
+  annotation: Annotation
+  createdAt: DateTime!
+
+  """
+  Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown
+  """
+  daysSince(protocol: ID!): Float
+  entity: Entity!
+  id: ID!
+  label: Int
+
+  """
+  (MEASURES) The measurement that acquired the data, as last corrected; null when retracted or never recorded
+  """
+  measurement: MeasurementEvent
+
+  """(MEASURES) Where in the entity the data was taken: a REGION kind"""
+  region: EntityKind
+  scalar: ScalarDataset
+
+  """The anchor carrying the mask; `label` is the value"""
+  segmentation: CoordinateAnchor
+  verb: InstanceVerb!
+}
+
+input InstanceMentionFilter {
+  AND: InstanceMentionFilter
+  DISTINCT: Boolean
+  NOT: InstanceMentionFilter
+  OR: InstanceMentionFilter
+
+  """Only mentions from this anchor"""
+  anchor: ID
+
+  """Only mentions from this shape"""
+  annotation: ID
+
+  """Only mentions from shapes of this annotation collection"""
+  annotationCollection: ID
+
+  """Only mentions from this array dataset: its anchors and its mask labels"""
+  dataset: ID
+
+  """Only mentions of this entity"""
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Only mentions of entities of this kind (its key)"""
+  kindKey: String
+
+  """Only data acquired by this measurement (any record of it)"""
+  measurement: ID
+
+  """Only mentions of a project's entities and their parts"""
+  project: ID
+
+  """Only data taken in this region (a REGION kind's id)"""
+  region: ID
+
+  """Only mentions from this scalar"""
+  scalar: ID
+
+  """Only mentions from anchors of this sparse dataset"""
+  sparseDataset: ID
+
+  """Only mentions from anchors of this table dataset"""
+  tableDataset: ID
+
+  """Only mentions of entities that underwent a protocol"""
+  underwent: UnderwentInput
+
+  """Only mentions saying this"""
+  verb: InstanceVerb
+
+  """
+  Only mentions of this entity or anything it is made of: all data of Mouse 7, its slices and cells
+  """
+  within: ID
+}
+
+"""What an instance mention says about its entity"""
+enum InstanceVerb {
+  MARKS
+  MEASURES
+}
+
+"""
+A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. Immutable; an optikit state names it by `ref` and says how it was set
+"""
+type Instrument {
+  """
+  The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent
+  """
+  assets: [KulisseStore!]!
+
+  """When it was first stored"""
+  createdAt: DateTime!
+
+  """Its elements, edges and groups"""
+  graph: LightpathGraph!
+  id: ID!
+
+  """
+  `sha256:` of its canonical JSON: the same optics always get the same ref
+  """
+  ref: String!
+}
+
+"""
+An instrument: every element it has, the edges light can take between their ports, and the groups of which one is engaged at a time. Stored once by its content; an optikit state names it and says how it was set.
+"""
+input InstrumentInput {
+  edges: [LightEdgeInput!]!
+  elements: [OpticalElementInput!]!
+  groups: [ElementGroupInput!]! = []
+}
 
 input IntFilterLookup {
   contains: Int
@@ -8088,6 +8953,18 @@ type KeyMap {
 
   """What the held id is multiplied by"""
   scale: Float!
+}
+
+"""
+What a kind's entities are: SUBJECT (studied whole), SPECIMEN (taken for measuring), STRUCTURE (found within), REGION (a place a measurement names), REAGENT (used in a protocol), OTHER
+"""
+enum KindCategory {
+  OTHER
+  REAGENT
+  REGION
+  SPECIMEN
+  STRUCTURE
+  SUBJECT
 }
 
 """
@@ -8269,6 +9146,12 @@ type KulisseUploadGrant {
   uploadFileName: String!
 }
 
+"""One mask value and the kind it classifies"""
+input LabelClassInput {
+  kindKey: String!
+  label: Int!
+}
+
 """
 One entry of a label layer's colour picker: colour the mask's objects by a column of the table its FIELD edge keys into, instead of by hashing their id. The table is named, never the join: which of its columns holds row identity is already declared there, and the edge that makes the lookup possible is already in the coordinate graph
 """
@@ -8340,6 +9223,12 @@ input LabelInput {
   label: String!
 }
 
+"""One mask value and the entity it marks"""
+input LabelInstanceInput {
+  entity: ID!
+  label: Int!
+}
+
 """
 A layer that renders array (lens) data whose values are discrete object ids -- a segmentation or an instance map. It shares the image layer's source and the same coordinate-graph placement, and none of its render settings: contrast limits, gamma, colormaps and intensity projections are all meaningless over ids.
 """
@@ -8405,6 +9294,12 @@ type LabelLayer implements Layer {
   placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
   scene: Scene!
   visible: Boolean!
+}
+
+"""The mentions a mask's labels made"""
+type LabelMentions {
+  classes: [ClassMention!]!
+  instances: [InstanceMention!]!
 }
 
 """
@@ -8496,7 +9391,7 @@ input LabelRenderInput {
 """Light source"""
 type LampElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -8533,7 +9428,7 @@ input LampElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   channel: ChannelKind = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = LAMP
   label: String!
   lampType: String = null
@@ -8547,7 +9442,7 @@ input LampElementInput {
 """Light source"""
 type LaserElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -8577,7 +9472,6 @@ type LaserElement implements OpticalElement {
   Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
   """
   pose: Pose3D
-  power: Power
   pulseKind: PulseKind
   repetitionRate: Frequency
   serialNumber: String
@@ -8592,7 +9486,7 @@ input LaserElementInput {
   channel: ChannelKind = null
   hasPockelsCell: Boolean = null
   hasQSwitch: Boolean = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = LASER
   label: String!
   laserMedium: String = null
@@ -8601,7 +9495,6 @@ input LaserElementInput {
   nominalWavelength: Length!
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
-  power: Power = null
   pulseKind: PulseKind = null
   repetitionRate: Frequency = null
   serialNumber: String = null
@@ -8955,7 +9848,7 @@ input LensDerivedFromInput {
 """A lens"""
 type LensElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -8992,7 +9885,7 @@ input LensElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   focalLength: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = LENS
   label: String!
   manufacturer: String = null
@@ -9286,7 +10179,6 @@ type LevelPlacement {
 
 """Directed edge connecting two ports"""
 type LightEdge {
-  beam: BeamState
   id: ID!
   lossDb: Float
   medium: String
@@ -9299,8 +10191,7 @@ type LightEdge {
 
 """Input for connecting two optical ports."""
 input LightEdgeInput {
-  beam: BeamStateInput = null
-  id: String!
+  id: String = null
   lossDb: Float = 0
   medium: String = "AIR"
   pathLength: Length = null
@@ -9308,18 +10199,6 @@ input LightEdgeInput {
   sourcePortId: ID!
   targetElementId: ID!
   targetPortId: ID!
-}
-
-"""
-The light path truth: the optical light path graph pinned to a coordinate anchor
-"""
-type LightPath {
-  """
-  The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent
-  """
-  assets: [KulisseStore!]!
-  graph: LightpathGraph!
-  id: ID!
 }
 
 """Optical port on an element"""
@@ -9335,22 +10214,19 @@ type LightPort {
 """Input definition for an optical port on an element."""
 input LightPortInput {
   channel: ChannelKind! = FREE_SPACE
-  id: ID!
+  id: ID = null
   name: String!
   role: PortRole!
   spectrum: SpectrumInput = null
 }
 
-"""Graph of optical elements and edges"""
+"""
+Optical elements and the edges between their ports: a whole instrument, or the part of it a state engaged
+"""
 type LightpathGraph {
   edges: [LightEdge!]!
   elements: [OpticalElement!]!
-}
-
-"""Bulk input for a full lightpath graph, including elements and edges."""
-input LightpathGraphInput {
-  edges: [LightEdgeInput!]!
-  elements: [OpticalElementInput!]!
+  groups: [ElementGroup!]!
 }
 
 """
@@ -9619,8 +10495,24 @@ enum LineageNodeKind {
   FIXTURE
   MESH_COLLECTION
   NETWORK_COLLECTION
+  SCALAR_DATASET
   SPARSE_DATASET
   TABLE_DATASET
+}
+
+"""A lineage node, named"""
+type LineageRef {
+  """Its ID, as its own query takes it"""
+  id: ID!
+
+  """`<kind>:<id>`, the key `lineage` gives it"""
+  key: ID!
+
+  """What it is"""
+  kind: LineageNodeKind!
+
+  """Its name"""
+  name: String!
 }
 
 """The node a lineage walk starts from"""
@@ -9819,6 +10711,145 @@ type MapAxisTransformation implements Transformation {
   version: Int!
 }
 
+"""Data, and whether what was made from it counts too"""
+input MeasuredFromInput {
+  """Its ID"""
+  id: ID!
+
+  """What it is"""
+  kind: LineageNodeKind!
+
+  """
+  Also what was measured from anything made from it: a deconvolution, a crop, a mask
+  """
+  viaDerived: Boolean! = true
+}
+
+"""One piece of acquired data, of what, and where in it"""
+input MeasuredInput {
+  """What it was taken of"""
+  entity: ID!
+
+  """Where in it: a REGION kind's id"""
+  region: ID = null
+
+  """As `region`, by key (made as a REGION on first ask)"""
+  regionKey: String = null
+
+  """The data: an anchor (a dataset, or a channel of it)"""
+  source: MentionSourceInput!
+}
+
+"""
+A value measured from data: the child of a MEASURED derivation edge -- a table of per-object intensities, a length, a count, a trace
+"""
+type MeasuredNode {
+  """Its ID, as its own query takes it"""
+  id: ID!
+
+  """`<kind>:<id>`, the key `lineage` gives it"""
+  key: ID!
+
+  """What it is"""
+  kind: LineageNodeKind!
+
+  """Its name"""
+  name: String!
+
+  """The key of the start it is listed under"""
+  root: ID!
+
+  """
+  What it was measured from: the start itself, or (`viaDerived`) something made from it
+  """
+  source: LineageRef!
+}
+
+"""
+One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Immutable: a correction or a retraction supersedes it
+"""
+type MeasurementEvent {
+  createdAt: DateTime!
+  createdThrough: Task
+  creator: User
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+  end: DateTime
+  id: ID!
+
+  """
+  The data it acquired, of what and where: the MEASURES mentions of every record of this measurement
+  """
+  measured: [InstanceMention!]!
+  name: String
+  note: String
+
+  """Its parameter values, keyed as its protocol declares them"""
+  parameters: JSON!
+  protocol: Protocol
+
+  """The version of its protocol it followed, pinned when it was recorded"""
+  protocolVersion: ProtocolVersion
+  retracts: Boolean!
+  start: DateTime!
+  supersededBy(filters: MeasurementEventFilter, ordering: [MeasurementEventOrder!]! = [], pagination: OffsetPaginationInput): [MeasurementEvent!]!
+  supersedes: MeasurementEvent
+}
+
+input MeasurementEventFilter {
+  AND: MeasurementEventFilter
+  DISTINCT: Boolean
+  NOT: MeasurementEventFilter
+  OR: MeasurementEventFilter
+
+  """Only measurements that started at or after this"""
+  after: DateTime
+
+  """Only measurements that started at or before this"""
+  before: DateTime
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """Only the heads of correction chains, retractions dropped"""
+  current: Boolean
+
+  """Only current measurements of this entity or anything it is made of"""
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """Only current measurements of a project's entities and their parts"""
+  project: ID
+
+  """Only measurements following this protocol, whichever version"""
+  protocol: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+}
+
+input MeasurementEventOrder @oneOf {
+  createdAt: Ordering
+  start: Ordering
+}
+
 """Temporary S3 credentials for reading a media object."""
 type MediaAccessGrant {
   accessKey: String!
@@ -9882,6 +10913,35 @@ type Membership {
   organization: Organization!
   roles: [String!]!
   user: User!
+}
+
+"""A whole mask's labels in one call"""
+input MentionLabelsInput {
+  classes: [LabelClassInput!] = null
+  instances: [LabelInstanceInput!] = null
+
+  """The anchor carrying the mask's Segmentation spoke"""
+  segmentation: ID!
+}
+
+"""
+What a mention points from: exactly one (`label` goes with `segmentation`)
+"""
+input MentionSourceInput {
+  """A coordinate anchor: a dataset, or a position in it"""
+  anchor: ID = null
+
+  """A shape"""
+  annotation: ID = null
+
+  """The mask value (positive)"""
+  label: Int = null
+
+  """A scalar dataset"""
+  scalar: ID = null
+
+  """The anchor carrying a mask's Segmentation spoke"""
+  segmentation: ID = null
 }
 
 """
@@ -10439,167 +11499,12 @@ type MetaSchema {
   schema: Any!
 }
 
-"""
-One value recorded about an annotation or a dataset, by an app or a person: a quantity (`magnitude` in `unit`) or a `code` a process emitted. Immutable: a correction is a new metric that `supersedes` it. What a metric means is not said here: kraph, reading every metric from mikro's change feed, says it
-"""
-type Metric {
-  """Who assigned the task it was made through, if any: who asked for it"""
-  assigner: User
-
-  """(code) The category a process emitted"""
-  code: String
-  createdAt: DateTime!
-
-  """The task it was made through, if any"""
-  createdThrough: Task
-
-  """The user it was recorded as"""
-  creator: User
-
-  """
-  The client (one login of an app) it was made through: its app, release and device
-  """
-  creatorClient: Client
-
-  """
-  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
-  """
-  descriptors: JSON!
-  id: ID!
-
-  """
-  What was measured, namespaced by who measured it: `ais_suite.measure_profile/threshold_distance`, `user:<sub>/spine_count`
-  """
-  key: String!
-
-  """(quantity) The number, in `unit`"""
-  magnitude: Float
-
-  """The identifier of the app that recorded it; null when recorded by hand"""
-  producerApp: String
-
-  """The release of that app"""
-  producerVersion: String
-
-  """The metric this one corrects, if any"""
-  supersedes: Metric
-
-  """The object this value is about"""
-  target: MetricTarget!
-
-  """(quantity) The unit of `magnitude`"""
-  unit: String
-
-  """What a reader of the change feed keys this metric on"""
-  uuid: String!
-}
-
-input MetricFilter {
-  AND: MetricFilter
-  DISTINCT: Boolean
-  NOT: MetricFilter
-  OR: MetricFilter
-
-  """Only what the workflow (its root task id) created"""
-  createdUnder: ID
-
-  """
-  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
-  """
-  createdWithApp: String
-  id: ID
-
-  """Filter by list of IDs"""
-  ids: [ID!]
-
-  """
-  Only what is in this collaboration (its key): put in, or part of what was
-  """
-  inCollaboration: ID
-
-  """Filter to the metrics correcting nothing, or only to corrections"""
-  isCorrection: Boolean
-  key: StrFilterLookup
-
-  """
-  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
-  """
-  requires: [DescriptorConstraintInput!]
-
-  """Filter to the metrics about one object"""
-  target: MetricTargetFilter
-
-  """
-  Filter to the metrics about objects of this structure: @mikro/annotation, @mikro/arraydataset, @mikro/tabledataset or @mikro/sparsedataset
-  """
-  targetIdentifier: String
-}
-
-"""
-One value about one object: a quantity (magnitude and unit) or a code, exactly one
-"""
-input MetricInput {
-  code: String = null
-  key: String!
-  magnitude: Float = null
-  supersedes: ID = null
-  target: MetricTargetInput!
-  unit: String = null
-}
-
-input MetricOrder @oneOf {
-  createdAt: Ordering
-  id: Ordering
-  key: Ordering
-}
-
-"""
-An object metrics are recorded about: its structure and id, as rekuest's signals and STRUCTURE ports spell them, and a uuid of its own
-"""
-type MetricTarget {
-  id: ID!
-
-  """
-  The structure of the object: @mikro/annotation, @mikro/arraydataset, @mikro/tabledataset or @mikro/sparsedataset
-  """
-  identifier: String!
-
-  """The id of the object within its structure"""
-  object: ID!
-
-  """
-  The object's uuid as a metric target: what a reader of the change feed keys it on
-  """
-  uuid: String!
-}
-
-"""
-An object metrics are about: its structure and id, as a signal spells them
-"""
-input MetricTargetFilter {
-  """
-  @mikro/annotation, @mikro/arraydataset, @mikro/tabledataset or @mikro/sparsedataset
-  """
-  identifier: String!
-
-  """The id of the object within its structure"""
-  object: ID!
-}
-
-"""
-The object a metric is about: its structure and id, as rekuest's signals and STRUCTURE ports spell them
-"""
-input MetricTargetInput {
-  identifier: String!
-  object: ID!
-}
-
 """Mirror"""
 type MirrorElement implements OpticalElement {
   angleDeg: Float
 
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -10638,7 +11543,7 @@ input MirrorElementInput {
   assetPose: Pose3DInput = null
   bandMax: Length = null
   bandMin: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = MIRROR
   label: String!
   manufacturer: String = null
@@ -10777,6 +11682,9 @@ input MrStateInput {
 }
 
 type Mutation {
+  """Add a template or annotation volume to an atlas"""
+  addAtlasVolume(input: AddAtlasVolumeInput!): AtlasVolume!
+
   """
   Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it
   """
@@ -10787,6 +11695,9 @@ type Mutation {
   """
   addToCollaboration(input: CollaborationObjectInput!): Collaboration!
 
+  """Add entities to a project; their parts come along"""
+  addToProject(input: ProjectMembersInput!): Project!
+
   """Attach unstructured metadata to a file"""
   attachUnstructuredMeta(input: UnstructuredMetaInput!): UnstructuredMeta!
 
@@ -10794,6 +11705,11 @@ type Mutation {
   Show a coordinate system or a lens as whichever composition fits it: a chart over a space with exactly one metric, unit-carrying axis, a grid over two enumerating axes, a scene over any other space with a time or space axis. Bootstrapped from what already resides in the space; authors no edges
   """
   autoVisualize(input: AutoVisualizeInput!): Visualization!
+
+  """
+  Claim a dataset lies within an atlas structure: a CONSTANT key from its space into the structure space
+  """
+  claimAtlasStructure(input: ClaimAtlasStructureInput!): Transformation!
 
   """
   Delete every registration INTO a shared space in one call, returning the deleted edge ids. The space, the scenes over it (their layers drop to UNREGISTERED) and the space's own claims into wider spaces all survive. Guarded by the space's creator: clearing a space is the space-owner's act
@@ -10844,6 +11760,11 @@ type Mutation {
   createArrayDataset(input: CreateArrayDatasetInput!): ArrayDataset!
 
   """
+  Create an atlas with its structures; with a `reference`, return the one holding it
+  """
+  createAtlas(input: CreateAtlasInput!): Atlas!
+
+  """
   Draw a table's rows in a grid: one cell per row at its position along the grid's axes, coloured by a numeric column -- a long-form table's mean per cell and channel
   """
   createCellsGridLayer(input: CreateCellsGridLayerInput!): CellsGridLayer!
@@ -10857,6 +11778,9 @@ type Mutation {
   Bootstrap a chart over an existing coordinate system, drawing every array, table and annotation collection already laid along its axis. Authors no edges
   """
   createChartFromCoordinateSystem(input: CreateChartFromCoordinateSystemInput!): Chart!
+
+  """Say data shows a kind (LABELS) or one of it (CLASSIFIES)"""
+  createClassMention(input: CreateClassMentionInput!): ClassMention!
 
   """
   Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
@@ -10872,6 +11796,9 @@ type Mutation {
   Summarise the values of one column of a table lens' rows in a chart: a histogram or a box, over every row or once per value of a grouping column such as a condition
   """
   createDistributionChartLayer(input: CreateDistributionChartLayerInput!): DistributionChartLayer!
+
+  """Create an entity; with a `reference`, return the one holding it"""
+  createEntity(input: CreateEntityInput!): Entity!
 
   """
   Register a fixture -- a coverslip, a dish, a holder -- from an uploaded binary glTF, in a unit-carrying coordinate system of its own
@@ -10903,6 +11830,9 @@ type Mutation {
   Draw an array or a sparse matrix in a grid: one cell per position along the grid's axes, coloured by the value there -- genes against cells
   """
   createHeatmapGridLayer(input: CreateHeatmapGridLayerInput!): HeatmapGridLayer!
+
+  """Say data is about a thing (MEASURES) or shows where it is (MARKS)"""
+  createInstanceMention(input: CreateInstanceMentionInput!): InstanceMention!
 
   """
   Create an intensity layer: one channel of a lens through one colormap -- or one solid RGBA tint, for a colour that is a measured fact rather than a choice -- with contrast limits and gamma. The fluorescence workhorse, and its own kind -- its settings are fields, not a render graph, because there is nothing here to composite
@@ -10936,16 +11866,6 @@ type Mutation {
   The lens keeping these windows of a mesh collection's own space: the one that exists, or a new one
   """
   createMeshLens(input: CreateMeshLensInput!): MeshLens!
-
-  """
-  Record one value about an annotation or a dataset: a quantity or a code. Announced to the hub's rekuest (a CREATED @mikro/metric signal) once committed
-  """
-  createMetric(input: MetricInput!): Metric!
-
-  """
-  Record many values in one transaction. No signal is sent for each: a reader finds them in mikro's change feed
-  """
-  createMetrics(input: CreateMetricsInput!): [Metric!]!
 
   """
   Register an immutable network collection from an uploaded konnektion store, in a coordinate system of its own
@@ -10987,10 +11907,24 @@ type Mutation {
   """
   createPointsChartLayer(input: CreatePointsChartLayerInput!): PointsChartLayer!
 
+  """Create a project, with the entities it starts with"""
+  createProject(input: CreateProjectInput!): Project!
+
+  """Create a protocol, or a new version of one"""
+  createProtocol(input: CreateProtocolInput!): Protocol!
+
   """
   Create an RGB layer: three channels of a lens as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. Its own kind rather than a three-channel render graph, because as a graph it is indistinguishable from three fluorescence markers somebody tinted red, green and blue, which is the commoner reading. Never inferred from that shape: a bootstrapped scene reaches this kind only on evidence ingest recorded -- channels labelled red, green and blue, or arrays read out of a PNG -- so state it here for a photograph that arrived with neither
   """
   createRgbLayer(input: CreateRgbLayerInput!): RgbLayer!
+
+  """
+  Record one value (a quantity or a code) in a space of its own with no axes, derived from what it was computed from
+  """
+  createScalarDataset(input: ScalarInput!): ScalarDataset!
+
+  """Record many scalars in one transaction"""
+  createScalarDatasets(input: CreateScalarDatasetsInput!): [ScalarDataset!]!
 
   """
   Create a new scene over a world coordinate system: an adopted existing system, or an ordinary SHARED one created for it (never owned by the scene -- it outlives it)
@@ -11079,6 +12013,9 @@ type Mutation {
   """Delete an existing array dataset"""
   deleteArrayDataset(input: DeleteArrayDatasetInput!): ID!
 
+  """Delete an atlas and its structures"""
+  deleteAtlas(input: DeleteAtlasInput!): ID!
+
   """
   Delete a chart and its layers. The data they drew and the chart's world are untouched
   """
@@ -11086,6 +12023,9 @@ type Mutation {
 
   """Delete a chart layer. Deletes nothing it drew"""
   deleteChartLayer(input: DeleteChartLayerInput!): ID!
+
+  """Delete a class mention"""
+  deleteClassMention(input: DeleteMentionInput!): ID!
 
   """
   Take everything mikro holds in a collaboration (by its key) out of it: whoever was granted it sees nothing of it here any more. lok's collaboration and its grants stay
@@ -11101,6 +12041,14 @@ type Mutation {
   Delete everything made from one object -- derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset, transitively -- and keep the object. Every row is held to its own owner and delete guards before anything goes; one refusal deletes nothing. Answers the `<kind>:<id>` keys deleted; nothing made from it deletes nothing (`preflightDeleteDerived` lists what it takes)
   """
   deleteDerived(input: DeleteDerivedInput!): [ID!]!
+
+  """
+  Delete an entity; refused while it has parts, mentions or participations unless `cascade`
+  """
+  deleteEntity(input: DeleteEntityInput!): ID!
+
+  """Delete a kind nothing is of and nothing mentions"""
+  deleteEntityKind(input: DeleteEntityKindInput!): ID!
 
   """Delete an existing file"""
   deleteFile(input: DeleteFileInput!): ID!
@@ -11119,6 +12067,9 @@ type Mutation {
   """Delete a grid layer. Deletes nothing it drew"""
   deleteGridLayer(input: DeleteGridLayerInput!): ID!
 
+  """Delete an instance mention"""
+  deleteInstanceMention(input: DeleteMentionInput!): ID!
+
   """Delete an existing layer"""
   deleteLayer(input: DeleteLayerInput!): ID!
 
@@ -11130,11 +12081,6 @@ type Mutation {
   """Delete an existing mesh collection"""
   deleteMeshCollection(input: DeleteMeshCollectionInput!): ID!
 
-  """
-  Delete a metric. One a correction supersedes is kept while the correction stands
-  """
-  deleteMetric(input: DeleteMetricInput!): ID!
-
   """Delete an existing network collection"""
   deleteNetworkCollection(input: DeleteNetworkCollectionInput!): ID!
 
@@ -11143,10 +12089,21 @@ type Mutation {
   """
   deleteOrphanedCoordinateSystems: [ID!]!
 
+  """Delete a project; its entities stay"""
+  deleteProject(input: DeleteProjectInput!): ID!
+
+  """Delete a protocol no event cites"""
+  deleteProtocol(input: DeleteProtocolInput!): ID!
+
   """
   Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched
   """
   deleteRegistration(input: DeleteRegistrationInput!): [ID!]!
+
+  """
+  Delete a scalar. One a correction supersedes is kept while the correction stands
+  """
+  deleteScalarDataset(input: DeleteScalarDatasetInput!): ID!
 
   """Delete an existing scene"""
   deleteScene(input: DeleteSceneInput!): ID!
@@ -11163,8 +12120,16 @@ type Mutation {
   """Delete an existing transformation"""
   deleteTransformation(input: DeleteTransformationInput!): ID!
 
+  """The kind of this key, made on first ask"""
+  ensureEntityKind(input: EnsureEntityKindInput!): EntityKind!
+
   """Create a new folder to organize data"""
   ensureFolder(input: CreateFolderInput!): Folder!
+
+  """
+  Store an instrument -- a microscope's optics, alternatives included -- by its content: the existing one when the same optics were stored before. Name it from an optikit state by its `ref`
+  """
+  ensureInstrument(input: InstrumentInput!): Instrument!
 
   """Finalize a big file upload after the client has written the object"""
   finishBigfileUpload(input: FinishBigFileUploadInput!): BigFileStore!
@@ -11206,8 +12171,16 @@ type Mutation {
   """
   linkFile(input: LinkFileInput!): [FileLink!]!
 
+  """
+  Mention a whole mask's labels: instance labels MARK entities, semantic ones CLASSIFY kinds
+  """
+  mentionLabels(input: MentionLabelsInput!): LabelMentions!
+
   """Pin a folder for quick access"""
   pinFolder(input: PinFolderInput!): Folder!
+
+  """Pin a project to your home, or unpin it"""
+  pinProject(input: PinProjectInput!): Project!
 
   """Pin a scene snapshot for quick access"""
   pinSceneSnapshot(input: PinSceneSnapshotInput!): SceneSnapshot!
@@ -11232,6 +12205,16 @@ type Mutation {
 
   """File table datasets in a folder"""
   putTableDatasetsInFolder(input: AssociateInput!): Folder!
+
+  """
+  Record one time data was acquired, and of what and where each piece of it was taken; or correct or retract a record
+  """
+  recordMeasurement(input: RecordMeasurementInput!): MeasurementEvent!
+
+  """
+  Record one time a protocol was done, its participants, and the entities it brought out
+  """
+  recordProtocolEvent(input: RecordProtocolEventInput!): ProtocolEvent!
 
   """
   Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit
@@ -11302,10 +12285,16 @@ type Mutation {
   """
   releaseTableDatasetsFromFolder(input: DesociateInput!): Folder!
 
+  """Remove a volume from its atlas"""
+  removeAtlasVolume(input: RemoveAtlasVolumeInput!): ID!
+
   """
   Take an object out of a collaboration, with what it brought that nothing else there needs
   """
   removeFromCollaboration(input: CollaborationObjectInput!): Collaboration!
+
+  """Take entities out of a project; the entities stay"""
+  removeFromProject(input: ProjectMembersInput!): Project!
 
   """Request temporary S3 read credentials for a big file"""
   requestBigfileAccess(input: RequestBigFileAccessInput!): BigFileAccessGrant!
@@ -11453,6 +12442,9 @@ type Mutation {
   """
   updateArrayDataset(input: UpdateArrayDatasetInput!): ArrayDataset!
 
+  """Rename or redescribe an atlas"""
+  updateAtlas(input: UpdateAtlasInput!): Atlas!
+
   """Rename or re-describe a chart. Its world is fixed"""
   updateChart(input: UpdateChartInput!): Chart!
 
@@ -11470,6 +12462,12 @@ type Mutation {
   Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it
   """
   updateDistributionChartLayer(input: UpdateDistributionChartLayerInput!): DistributionChartLayer!
+
+  """Rename or redescribe an entity, or set its frame"""
+  updateEntity(input: UpdateEntityInput!): Entity!
+
+  """Relabel, redescribe or recategorize a kind"""
+  updateEntityKind(input: UpdateEntityKindInput!): EntityKind!
 
   """
   Rename a file. Only the record changes: the stored bytes keep their key
@@ -11529,6 +12527,14 @@ type Mutation {
   Retune a points layer: plot other columns or another table lens' rows, or restyle it
   """
   updatePointsChartLayer(input: UpdatePointsChartLayerInput!): PointsChartLayer!
+
+  """Rename or redescribe a project"""
+  updateProject(input: UpdateProjectInput!): Project!
+
+  """
+  Edit a protocol; the save is its next version, and recorded events keep theirs
+  """
+  updateProtocol(input: UpdateProtocolInput!): Protocol!
 
   """
   Update an RGB layer's channel indices, contrast limits and compositing settings. A patch: what is not sent keeps its current value
@@ -12075,7 +13081,7 @@ enum ObjectiveCorrectionKind {
 """Microscope objective"""
 type ObjectiveElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -12118,7 +13124,7 @@ input ObjectiveElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   brand: String = null
-  id: ID = null
+  id: ID!
   immersionMedium: ObjectiveImmersion = null
   iris: Boolean = null
   kind: ElementKind! = OBJECTIVE
@@ -12166,7 +13172,7 @@ input OmeMetadataInput {
 """Common interface for all optical elements"""
 interface OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -12175,7 +13181,7 @@ interface OpticalElement {
   """
   assetPose: Pose3D
 
-  """Element UUID"""
+  """The element's id, authored and unique within its instrument"""
   id: ID!
 
   """Element kind"""
@@ -12200,10 +13206,7 @@ interface OpticalElement {
 One optical element, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected, never carried. The member inputs annotated `@unionElementOf(union: "OpticalElementInput")` say which fields each kind reads
 """
 input OpticalElementInput {
-  """(DETECTOR) Amplifier gain (dB)."""
-  amplifierGainDb: Float = null
-
-  """(MIRROR, POLARIZER, WAVEPLATE) The relevant angle, in degrees."""
+  """(MIRROR) The fold angle, in degrees."""
   angleDeg: Float = null
 
   """
@@ -12245,9 +13248,6 @@ input OpticalElementInput {
   """
   designWavelength: Length = null
 
-  """(PINHOLE, APERTURE) Diameter of the hole (e.g. '50 µm')."""
-  diameter: Length = null
-
   """(POLARIZER) Ratio of transmitted to blocked polarization."""
   extinctionRatio: Float = null
 
@@ -12257,28 +13257,22 @@ input OpticalElementInput {
   """(LENS) Focal length (e.g. '200 mm')."""
   focalLength: Length = null
 
-  """
-  (DETECTOR, SHUTTER) Overall gain, unitless -- the drive gain for an AOTF or EOM used as a gate.
-  """
-  gain: Float = null
-
   """(LASER) Has a Pockels cell."""
   hasPockelsCell: Boolean = null
 
   """(LASER) Has a Q-switch."""
   hasQSwitch: Boolean = null
 
-  """Optional UUID of the element (provide for updates)."""
-  id: ID = null
+  """
+  The element's id, authored and unique within the instrument (e.g. 'obj-60x'): part of its content, and what a state names.
+  """
+  id: ID!
 
   """(OBJECTIVE) Immersion medium, e.g. 'Oil', 'Water'."""
   immersionMedium: ObjectiveImmersion = null
 
   """(OBJECTIVE) Has an iris (aperture stop)."""
   iris: Boolean = null
-
-  """(SHUTTER) Whether the shutter was open at this coordinate."""
-  isOpen: Boolean = null
 
   """
   Kind of optical element. It fixes which of the fields below are read; any field outside the chosen kind's member is rejected.
@@ -12322,9 +13316,6 @@ input OpticalElementInput {
 
   """Optional spatial pose of the element."""
   pose: Pose3DInput = null
-
-  """(LASER) Output power (e.g. '20 mW')."""
-  power: Power = null
 
   """(LASER) Pulse type, e.g. 'CW', 'ModeLocked'."""
   pulseKind: PulseKind = null
@@ -12395,26 +13386,51 @@ The hardware truth: the recorded microscope (Optikit) state pinned to a coordina
 type OptikitState {
   id: ID!
 
+  """The instrument the state names, null when it names none"""
+  instrument: Instrument
+
   """
-  The recorded microscope state, reconstructed into its typed form: stage pose and environment as quantities, everything else as per-device named settings
+  The light path at this coordinate: the instrument's part this state engaged. An element drops out when disengaged, or when another of its group is engaged
+  """
+  path: LightpathGraph
+
+  """
+  The recorded microscope state: the instrument's ref, how its elements were set, stage, focus and environment
   """
   state: OptikitStateGraph!
 }
 
 """
-The recorded microscope (Optikit) state: the hardware truth at the moment of acquisition
+The recorded microscope state: the instrument it names and how that was set at the moment of acquisition
 """
 type OptikitStateGraph {
+  beams: [EdgeBeam!]!
+  channel: ChannelSpectrum
+  co2: Float
   devices: [DeviceState!]!
+  elements: [ElementState!]!
+  focus: Length
+  humidity: Float
+  instrument: String
+  scan: ScanState
   stage: StageState
   temperature: Temperature
 }
 
 """
-The recorded microscope (Optikit) state: the hardware truth at the moment of acquisition. The common facts (stage, environment) are first-class and quantity-typed; everything else is per-device named settings
+The recorded microscope state: which instrument (by ref, or inline to be stored by its content), how its elements were set, and the facts every microscope has
 """
 input OptikitStateInput {
+  beams: [EdgeBeamInput!]! = []
+  channel: ChannelSpectrumInput = null
+  co2: Float = null
   devices: [DeviceStateInput!]! = []
+  elements: [ElementStateInput!]! = []
+  focus: Length = null
+  humidity: Float = null
+  instrument: String = null
+  instrumentGraph: InstrumentInput = null
+  scan: ScanStateInput = null
   stage: StageStateInput = null
   temperature: Temperature = null
 }
@@ -12441,7 +13457,7 @@ type Organization {
 """An element no kind names"""
 type OtherElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -12473,7 +13489,7 @@ input OtherElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   description: String = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = OTHER
   label: String!
   manufacturer: String = null
@@ -12486,7 +13502,7 @@ input OtherElementInput {
 """Light source"""
 type OtherSourceElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -12523,7 +13539,7 @@ input OtherSourceElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   channel: ChannelKind = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = OTHER_SOURCE
   label: String!
   lampType: String = null
@@ -12532,6 +13548,21 @@ input OtherSourceElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+}
+
+"""A parameter: its key, type and unit (a number is in this unit)"""
+input ParameterInput {
+  key: String!
+  type: ParameterType!
+  unit: String = null
+}
+
+"""The type of a protocol parameter's value"""
+enum ParameterType {
+  BOOL
+  FLOAT
+  INT
+  STRING
 }
 
 """Temporary S3 credentials for reading a parquet object."""
@@ -12603,6 +13634,11 @@ enum PartKind {
   AFFINE
 
   """
+  Every point of the input onto one position of the output's INDEX axes: a coarse key (a stack within atlas structure 382). Takes `constant`, one id per output axis, and no input axes. Places nothing.
+  """
+  CONSTANT
+
+  """
   A map given by the values of an array rather than by a formula. Takes `field`: the array's coordinate system (a node of this graph), and the unit and declared range of its values. Whether the values are absolute POSITIONS or per-point OFFSETS is read from the array's value axis -- COORDINATE or DISPLACEMENT -- and a scalar array gives one axis: a time, or an id. Values landing on an INDEX axis are ids, so the part is a key -- a label mask, whose own pixels are the map -- and places nothing. Not invertible in closed form, so a path never walks it backwards.
   """
   FIELD
@@ -12626,6 +13662,36 @@ enum PartKind {
   A per-axis offset. Takes `translation`, one entry per input axis of the part.
   """
   TRANSLATION
+}
+
+"""An entity and how deep below it"""
+input PartOfInput {
+  depth: Int! = 16
+  entity: ID!
+}
+
+"""An entity in a role of an event"""
+type Participant {
+  entity: Entity!
+  event: ProtocolEvent!
+  id: ID!
+
+  """Its own parameter values (a reagent's volume)"""
+  parameters: JSON!
+  role: String!
+}
+
+"""
+An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kindKey`, `name`)
+"""
+input ParticipantInput {
+  entity: ID = null
+  kindKey: String = null
+  name: String = null
+  parameters: JSON = null
+  partOf: ID = null
+  reference: String = null
+  role: String!
 }
 
 type PermissionOption {
@@ -12952,6 +14018,14 @@ input PinFolderInput {
   pin: Boolean!
 }
 
+"""Pin a project to your home, or unpin it"""
+input PinProjectInput {
+  id: ID!
+
+  """True to pin, false to unpin"""
+  pin: Boolean!
+}
+
 """Input for pinning or unpinning a lens snapshot for quick access"""
 input PinSceneSnapshotInput {
   """The ID of the snapshot to pin or unpin"""
@@ -12964,7 +14038,7 @@ input PinSceneSnapshotInput {
 """Pinhole"""
 type PinholeElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -12972,7 +14046,6 @@ type PinholeElement implements OpticalElement {
   Where the model's frame sits in the element's. The model's coordinates are glTF metres
   """
   assetPose: Pose3D
-  diameter: Length
   id: ID!
 
   """Element kind"""
@@ -12999,8 +14072,7 @@ The fields a PINHOLE element reads. Published for codegen; the wire type is the 
 input PinholeElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
-  diameter: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = PINHOLE
   label: String!
   manufacturer: String = null
@@ -13359,10 +14431,8 @@ type PointsChartLayer implements ChartLayer {
 
 """A polarization filter, at an angle"""
 type PolarizerElement implements OpticalElement {
-  angleDeg: Float
-
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -13395,11 +14465,10 @@ type PolarizerElement implements OpticalElement {
 The fields a POLARIZER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input PolarizerElementInput {
-  angleDeg: Float = null
   asset: String = null
   assetPose: Pose3DInput = null
   extinctionRatio: Float = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = POLARIZER
   label: String!
   manufacturer: String = null
@@ -13482,6 +14551,93 @@ input PreviewLayerInput @oneOf {
 }
 
 """
+One piece of work, such as a study: the entities added to it, and everything they are made of
+"""
+type Project {
+  createdAt: DateTime!
+  creator: User
+  description: String
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """
+  Its members, as added; `entities(filters: {project})` lists them with their parts
+  """
+  entities(filters: EntityFilter, ordering: [EntityOrder!]! = [], pagination: OffsetPaginationInput): [Entity!]!
+
+  """
+  How many entities it covers: its members, and (`inherited`) their parts
+  """
+  entityCount(inherited: Boolean! = true): Int!
+  id: ID!
+
+  """
+  What was measured from the data pointing at its entities and their parts (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count
+  """
+  measured: [MeasuredNode!]!
+  name: String!
+
+  """Whether you pinned it to your home"""
+  pinned: Boolean!
+
+  """
+  Scalars about its entities and their parts: measuring them, or computed one hop from data that does
+  """
+  scalars(key: String = null): [ScalarDataset!]!
+}
+
+input ProjectFilter {
+  AND: ProjectFilter
+  DISTINCT: Boolean
+  NOT: ProjectFilter
+  OR: ProjectFilter
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """
+  Only projects holding this entity: as a member, or through what it is part of
+  """
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+  name: StrFilterLookup
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """Filter by whether the current user has pinned the item"""
+  pinned: Boolean
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+}
+
+"""Entities to add to a project, or take out of it"""
+input ProjectMembersInput {
+  entities: [ID!]!
+  project: ID!
+}
+
+input ProjectOrder @oneOf {
+  createdAt: Ordering
+  name: Ordering
+}
+
+"""
 The 3D projection / rendering mode applied to a volumetric (z-stacked) render, whether that is an IMAGE layer's projection node or an INTENSITY layer's `projectionMode`.
 """
 enum ProjectionMode {
@@ -13514,6 +14670,210 @@ type ProjectionNode implements LayerRenderNode {
   """An optional human-readable label for the node"""
   label: String
   mode: ProjectionMode!
+}
+
+"""
+A procedure: the roles its events fill, the parameters they carry, its written steps. Edited in place: every save is a version, and each event pins the version it followed
+"""
+type Protocol {
+  action: String
+  createdAt: DateTime!
+  creator: User
+  description: String
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """
+  The written procedure: a rich-text document (Plate nodes); `description` holds its text
+  """
+  document: JSON
+
+  """Its events, every version followed"""
+  events(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
+  id: ID!
+  name: String!
+
+  """The parameters each event carries"""
+  parameters: [ProtocolParameter!]!
+
+  """The parameters each participant carries"""
+  participantParameters: [ProtocolParameter!]!
+
+  """The roles its events fill"""
+  roles: [ProtocolRole!]!
+
+  """Its current version: what an event recorded now follows"""
+  version: ProtocolVersion!
+
+  """Every version, newest first: who changed what, when"""
+  versions: [ProtocolVersion!]!
+}
+
+"""
+One time a protocol was done. Immutable: a correction or a retraction supersedes it
+"""
+type ProtocolEvent {
+  createdAt: DateTime!
+  createdThrough: Task
+  creator: User
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+  end: DateTime
+  id: ID!
+  note: String
+
+  """Its parameter values, keyed as the protocol declares them"""
+  parameters: JSON!
+  participants: [Participant!]!
+  protocol: Protocol!
+
+  """The version of its protocol it followed, pinned when it was recorded"""
+  protocolVersion: ProtocolVersion!
+  retracts: Boolean!
+  start: DateTime!
+  supersededBy(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
+  supersedes: ProtocolEvent
+}
+
+input ProtocolEventFilter {
+  AND: ProtocolEventFilter
+  DISTINCT: Boolean
+  NOT: ProtocolEventFilter
+  OR: ProtocolEventFilter
+
+  """Only events that started at or after this"""
+  after: DateTime
+
+  """Only events that started at or before this"""
+  before: DateTime
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """Only the heads of correction chains, retractions dropped"""
+  current: Boolean
+
+  """Only events this entity took part in"""
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Only events of a project's entities, their parts, and what its members are part of
+  """
+  project: ID
+
+  """Only events of this protocol, whichever version they followed"""
+  protocol: ID
+
+  """Only events that followed this version (a `ProtocolVersion` id)"""
+  protocolVersion: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+}
+
+input ProtocolEventOrder @oneOf {
+  createdAt: Ordering
+  start: Ordering
+}
+
+input ProtocolFilter {
+  AND: ProtocolFilter
+  DISTINCT: Boolean
+  NOT: ProtocolFilter
+  OR: ProtocolFilter
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+  name: StrFilterLookup
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+
+  """
+  Only protocols with a role admitting kinds of this category (REAGENT: those using reagents)
+  """
+  uses: KindCategory
+}
+
+input ProtocolOrder @oneOf {
+  createdAt: Ordering
+  name: Ordering
+}
+
+"""A parameter a protocol's events (or participants) carry"""
+type ProtocolParameter {
+  key: String!
+  type: ParameterType!
+  unit: String
+}
+
+"""A role a protocol's events fill"""
+type ProtocolRole {
+  categories: [KindCategory!]!
+  direction: RoleDirection!
+  key: String!
+  kinds: [String!]!
+  max: Int
+  min: Int!
+}
+
+"""
+A protocol as it read after one save: what an event that pinned it followed
+"""
+type ProtocolVersion {
+  action: String
+
+  """What the editor said changed"""
+  change: String
+  client: Client
+  date: DateTime!
+  description: String
+  document: JSON
+
+  """The history row's id"""
+  id: ID!
+  name: String!
+
+  """1 for the protocol as made, then one up per save"""
+  number: Int!
+  parameters: [ProtocolParameter!]!
+  participantParameters: [ProtocolParameter!]!
+  roles: [ProtocolRole!]!
+  task: Task
+  user: User
 }
 
 """A provenance event for a model."""
@@ -13602,6 +14962,18 @@ type Query {
   """
   arrayDatasetsStats(filters: ArrayDatasetFilter = null): ArrayDatasetStats!
 
+  """Get an atlas by ID"""
+  atlas(id: ID!): Atlas!
+
+  """Get an atlas structure by ID"""
+  atlasStructure(id: ID!): AtlasStructure!
+
+  """List atlas structures"""
+  atlasStructures(filters: AtlasStructureFilter, pagination: OffsetPaginationInput): [AtlasStructure!]!
+
+  """List atlases: shared frames with their volumes and structure trees"""
+  atlases(filters: AtlasFilter, pagination: OffsetPaginationInput): [Atlas!]!
+
   """
   Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. `tables` keeps only the plans landing on those tables: several runs can key one source, and only the reader can say which it reads. The server reads no store and composes nothing
   """
@@ -13609,6 +14981,11 @@ type Query {
 
   """Get available permissions for a specific identifier"""
   availablePermissions(identifier: String!, search: String = null, values: [ID!] = null): [PermissionOption!]!
+
+  """
+  What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and the kinds the reagents carrying it bind. Nothing is stored; a contradicting LABELS is reported
+  """
+  channelLabelling(dataset: ID!): ChannelLabelling!
 
   """Get a single chart by ID"""
   chart(id: ID!): Chart!
@@ -13636,6 +15013,11 @@ type Query {
   Count what `children` pages through with the same filter: the total and one count per kind
   """
   childrenCounts(filters: FolderChildrenFilter = null, parent: ID!): FolderChildCounts!
+
+  """
+  List class mentions: data showing a kind (LABELS) or one of it (CLASSIFIES)
+  """
+  classMentions(filters: ClassMentionFilter, pagination: OffsetPaginationInput): [ClassMention!]!
 
   """Get what mikro holds in a collaboration, by its key (lok's)"""
   collaboration(key: ID!): Collaboration!
@@ -13700,6 +15082,18 @@ type Query {
     id: ID!
     identifier: String!
   ): [DescriptorValue!]!
+
+  """List entities: the things data is about and protocols happen to"""
+  entities(filters: EntityFilter, ordering: [EntityOrder!]! = [], pagination: OffsetPaginationInput): [Entity!]!
+
+  """Get an entity by ID"""
+  entity(id: ID!): Entity!
+
+  """Get a kind by ID"""
+  entityKind(id: ID!): EntityKind!
+
+  """List the kinds of things (Animal, Cell, MAP2)"""
+  entityKinds(filters: EntityKindFilter, ordering: [EntityKindOrder!]! = [], pagination: OffsetPaginationInput): [EntityKind!]!
 
   """Get a single file by ID"""
   file(
@@ -13772,6 +15166,17 @@ type Query {
   gridsStats(filters: GridFilter = null): GridStats!
 
   """
+  List instance mentions: data about a thing (MEASURES) or showing where it is (MARKS)
+  """
+  instanceMentions(filters: InstanceMentionFilter, pagination: OffsetPaginationInput): [InstanceMention!]!
+
+  """Get a single instrument by ID"""
+  instrument(id: ID!): Instrument!
+
+  """List instruments (microscope optics, each stored once by its content)"""
+  instruments(pagination: OffsetPaginationInput): [Instrument!]!
+
+  """
   Every column a mask's objects can be coloured or filtered by: `colorByOptions` rooted on the lens a label layer renders instead of on a mesh collection, and the same answer for the same reason -- a mask's pixel values dereference into a table by exactly the FIELD edge a collection's ids do, so the walk, the measure-vs-categorical rule and the `joinPath` to pass back are one. **The set this returns is exactly the set `createLabelLayer(render: {colorBys: ...})` and `filterBys` accept.** The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for
   """
   labelColorByOptions(filters: ColumnOptionFilter = null, lens: ID!, maxJoinDepth: Int! = 1, pagination: OffsetPaginationInput = null): [ColorByOption!]!
@@ -13810,6 +15215,17 @@ type Query {
   """
   lineageGraph(coordinateSystem: ID!, maxDepth: Int = null): LineageGraph!
 
+  """
+  What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored
+  """
+  measured(down: Int! = 4, starts: [LineageRootInput!]!, viaDerived: Boolean! = true): [MeasuredNode!]!
+
+  """Get a measurement by ID"""
+  measurementEvent(id: ID!): MeasurementEvent!
+
+  """List measurements: each time data was acquired, of what and where"""
+  measurementEvents(filters: MeasurementEventFilter, ordering: [MeasurementEventOrder!]! = [], pagination: OffsetPaginationInput): [MeasurementEvent!]!
+
   """List the memberships of the current organization (excluding bots)"""
   members: [Membership!]!
 
@@ -13825,14 +15241,6 @@ type Query {
   One object of a mesh collection, by its id in the collection's object catalog: what was computed from that one surface (`derivedResidents`)
   """
   meshObject(collection: ID!, object: Int!): MeshObject!
-
-  """Get a single metric by ID"""
-  metric(id: ID!): Metric!
-
-  """
-  List metrics: values recorded about annotations and datasets, by apps and people
-  """
-  metrics(filters: MetricFilter, ordering: [MetricOrder!]! = [], pagination: OffsetPaginationInput): [Metric!]!
 
   """List files created by the current user"""
   myfiles(filters: FileFilter, ordering: [FileOrder!]! = [], pagination: OffsetPaginationInput): [File!]!
@@ -13913,6 +15321,11 @@ type Query {
   preflightDeleteNetworkCollection(id: ID!): DeletePreflight!
 
   """
+  What deleting this scalar would cost, without deleting it: what was made from it, what stops the delete, and what else goes with it
+  """
+  preflightDeleteScalarDataset(id: ID!): DeletePreflight!
+
+  """
   What deleting this sparse dataset would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it
   """
   preflightDeleteSparseDataset(id: ID!): DeletePreflight!
@@ -13932,6 +15345,24 @@ type Query {
   """
   previewScene(input: CreateSceneFromCoordinateSystemInput!): Scene!
 
+  """Get a project by ID"""
+  project(id: ID!): Project!
+
+  """List projects: pieces of work and the entities they cover"""
+  projects(filters: ProjectFilter, ordering: [ProjectOrder!]! = [], pagination: OffsetPaginationInput): [Project!]!
+
+  """Get a protocol by ID"""
+  protocol(id: ID!): Protocol!
+
+  """Get a protocol event by ID"""
+  protocolEvent(id: ID!): ProtocolEvent!
+
+  """List protocol events"""
+  protocolEvents(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
+
+  """List protocols"""
+  protocols(filters: ProtocolFilter, ordering: [ProtocolOrder!]! = [], pagination: OffsetPaginationInput): [Protocol!]!
+
   """
   The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first
   """
@@ -13941,6 +15372,14 @@ type Query {
   What a picked row of a table reaches -- a point of a chart of values: the row itself, then every hop the schema allows from it, as `attributePlans` describes its chain, plus REVERSE references (a cluster's member rows) and SAME_ROWS crossings (the PCA row of a measurement row). No sample: the picked row's INDEX value is the id. Instructions, never values, and no id argument, so fetch it once per table. Refused for a table not keyed by one INDEX column
   """
   rowPlan(maxJoinDepth: Int! = 1, table: ID!): RowPlan!
+
+  """Get a single scalar dataset by ID"""
+  scalarDataset(id: ID!): ScalarDataset!
+
+  """
+  List scalar datasets: single values (a quantity or a code), each derived from what it was computed from
+  """
+  scalarDatasets(filters: ScalarDatasetFilter, pagination: OffsetPaginationInput): [ScalarDataset!]!
 
   """Get a single scene by ID"""
   scene(id: ID!): Scene!
@@ -14016,6 +15455,39 @@ type Query {
 """The Color scalar type represents a color as a list of 4 values RGBA"""
 scalar RGBAColor
 
+"""
+One time data was acquired; `supersedes` corrects a record, with `retracts` withdraws it
+"""
+input RecordMeasurementInput {
+  end: DateTime = null
+  measured: [MeasuredInput!] = null
+
+  """What it was: Head CT, Confocal (default: its protocol's name)"""
+  name: String = null
+  note: String = null
+  parameters: JSON = null
+
+  """The recipe it followed; `parameters` are checked against it"""
+  protocol: ID = null
+  retracts: Boolean! = false
+  start: DateTime!
+  supersedes: ID = null
+}
+
+"""
+One time a protocol was done. `supersedes` corrects an event; with `retracts` it withdraws it
+"""
+input RecordProtocolEventInput {
+  end: DateTime = null
+  note: String = null
+  parameters: JSON = null
+  participants: [ParticipantInput!] = null
+  protocol: ID!
+  retracts: Boolean! = false
+  start: DateTime!
+  supersedes: ID = null
+}
+
 input RefreshUploadInput {
   storeId: String!
 }
@@ -14032,6 +15504,11 @@ input RegistrationPathInput {
   tableDataset: ID = null
   transform: TransformInput = null
   validity: PlacementValidity = null
+}
+
+"""Remove a volume from its atlas; the dataset stays"""
+input RemoveAtlasVolumeInput {
+  id: ID!
 }
 
 """
@@ -14156,7 +15633,7 @@ input RequestZarrUploadInput {
 """
 A piece of data living in a coordinate system. Data belongs to a space; the space belongs to nobody
 """
-union Resident = AnnotationCollection | AnnotationLens | ArrayDataset | ArrayLens | DataArray | Fixture | FixtureLens | MeshCollection | MeshLens | NetworkCollection | NetworkLens | SparseDataset | SparseLens | TableDataset | TableLens
+union Resident = AnnotationCollection | AnnotationLens | ArrayDataset | ArrayLens | DataArray | Fixture | FixtureLens | MeshCollection | MeshLens | NetworkCollection | NetworkLens | ScalarDataset | SparseDataset | SparseLens | TableDataset | TableLens
 
 """Input for reverting a folder to a previous history revision"""
 input RevertInput {
@@ -14287,6 +15764,24 @@ input RigStateInput {
   mode: ClampMode = null
   seriesResistance: ElectricalResistance = null
   temperature: Temperature = null
+}
+
+"""Whether a role takes entities in, or brings them out"""
+enum RoleDirection {
+  IN
+  OUT
+}
+
+"""
+A role events fill: who goes in (IN) or comes out (OUT), of which kinds, how many
+"""
+input RoleInput {
+  categories: [KindCategory!] = null
+  direction: RoleDirection! = IN
+  key: String!
+  kinds: [String!] = null
+  max: Int = null
+  min: Int! = 0
 }
 
 """What narrows `roots`. A field left out does not narrow"""
@@ -14462,7 +15957,7 @@ type RowPlan {
 """The sample"""
 type SampleElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -14494,7 +15989,7 @@ input SampleElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
   description: String = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = SAMPLE
   label: String!
   manufacturer: String = null
@@ -14527,6 +16022,157 @@ interface SampleStep {
   The coordinate system whose contents are the map. Equal to the queried system when the thing's own contents are the map (a label mask, a mesh collection); a different, array-backed system when the map is a separate field. `consumes` is stated in this system's axis order
   """
   system: CoordinateSystem!
+}
+
+"""
+One value about one thing: a quantity (magnitude + unit) or a code, in a space of its own with no axes. `derivedFrom` names what it was computed from. Immutable: a correction supersedes it
+"""
+type ScalarDataset {
+  """Who assigned the task it was recorded through, if any"""
+  assigner: User
+
+  """(code) An opaque category a process emitted"""
+  code: String
+
+  """Its own space, with no axes: what its derivation edges set out from"""
+  coordinateSystem: CoordinateSystem
+  createdAt: DateTime!
+
+  """The task it was recorded through, if any"""
+  createdThrough: Task
+
+  """The user who recorded it"""
+  creator: User
+
+  """The client (one login of an app) it was recorded through"""
+  creatorClient: Client
+
+  """
+  The edges to what it was computed from, in declared order; all UNMAPPABLE. Empty for a value derived from nothing
+  """
+  derivedFrom: [Transformation!]!
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+  id: ID!
+
+  """
+  What was measured, namespaced by who measured it: `ais_suite/ais_length`
+  """
+  key: String!
+
+  """(quantity) The number, in `unit`"""
+  magnitude: Float
+  name: String!
+
+  """The corrections of this scalar; empty for a current one"""
+  supersededBy(filters: ScalarDatasetFilter, pagination: OffsetPaginationInput): [ScalarDataset!]!
+
+  """The scalar this one corrects"""
+  supersedes: ScalarDataset
+
+  """(quantity) The unit of `magnitude`, as pint reads it"""
+  unit: String
+}
+
+input ScalarDatasetFilter {
+  AND: ScalarDatasetFilter
+  DISTINCT: Boolean
+  NOT: ScalarDatasetFilter
+  OR: ScalarDatasetFilter
+
+  """Filter by the sub of the user that assigned the creating task"""
+  assignedBy: ID
+  code: StrFilterLookup
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """
+  Filter by the database ID of the task the item was created through (the `createdThrough { id }` field)
+  """
+  createdThrough: ID
+
+  """
+  Filter by the database ID of the user that assigned the creating task (the `createdThroughBy { id }` field)
+  """
+  createdThroughBy: ID
+
+  """Filter by the rekuest task id the item was created through"""
+  createdThroughTask: String
+
+  """Only what the workflow (its root task id) created"""
+  createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
+  """
+  Only the heads: scalars no correction supersedes (default: every scalar)
+  """
+  current: Boolean
+
+  """
+  The scalars computed from this node, one hop: their edge lands in one of its spaces, or names the shape
+  """
+  derivedFrom: ScalarSourceInput
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """
+  Only what is in this collaboration (its key): put in, or part of what was
+  """
+  inCollaboration: ID
+  key: StrFilterLookup
+
+  """
+  The scalars measured from this data (its MEASURED derivation edges), and by default from what was made from it
+  """
+  measuredFrom: MeasuredFromInput
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+}
+
+"""
+One value: a quantity (magnitude and unit) or a code, exactly one, and what it was computed from
+"""
+input ScalarInput {
+  code: String = null
+  derivedFrom: [DerivedFromInput!] = null
+  key: String!
+  magnitude: Float = null
+  name: String = null
+  supersedes: ID = null
+  unit: String = null
+}
+
+"""A lineage node: what a scalar was derived from"""
+input ScalarSourceInput {
+  """Its ID"""
+  id: ID!
+
+  """
+  Its lineage kind: dataset, tabledataset, sparsedataset, meshcollection, networkcollection, annotationcollection, fixture or annotation
+  """
+  kind: String!
 }
 
 """
@@ -14673,6 +16319,22 @@ type ScaleTransformation implements Transformation {
   How many times this edge has been written, counting the row that created it -- so a new edge reads 1. Only comparison is meaningful: this and the edge's `id` together are the cache key for anything derived from the edge, and a change means refetch. It counts the same provenance rows `provenanceEntries` lists, so the audit trail and the token cannot disagree; a rename moves it too, which errs towards refetching something that did not change rather than trusting something that did
   """
   version: Int!
+}
+
+"""How a point scanner swept"""
+type ScanState {
+  averaging: Int
+  bidirectional: Boolean
+  dwellTime: Duration
+  zoom: Float
+}
+
+"""How a point scanner swept"""
+input ScanStateInput {
+  averaging: Int = null
+  bidirectional: Boolean = null
+  dwellTime: Duration = null
+  zoom: Float = null
 }
 
 """
@@ -15315,12 +16977,26 @@ type SharedObject {
   object: ID!
 }
 
+"""A kind a channel shows, and how that is known"""
+type ShownKind {
+  """A stored LABELS says so too (redundant when DERIVED)"""
+  asserted: Boolean!
+
+  """The events that put it there, oldest first"""
+  events: [ProtocolEvent!]!
+  kind: EntityKind!
+  source: ChannelEvidence!
+
+  """The fluorophore it shows through"""
+  via: EntityKind
+}
+
 """
 A blocker: open or closed. An AOTF or EOM used purely as a gate is one of these
 """
 type ShutterElement implements OpticalElement {
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -15328,9 +17004,7 @@ type ShutterElement implements OpticalElement {
   Where the model's frame sits in the element's. The model's coordinates are glTF metres
   """
   assetPose: Pose3D
-  gain: Float
   id: ID!
-  isOpen: Boolean
 
   """Element kind"""
   kind: ElementKind!
@@ -15357,9 +17031,7 @@ The fields a SHUTTER element reads. Published for codegen; the wire type is the 
 input ShutterElementInput {
   asset: String = null
   assetPose: Pose3DInput = null
-  gain: Float = null
-  id: ID = null
-  isOpen: Boolean = null
+  id: ID!
   kind: ElementKind! = SHUTTER
   label: String!
   manufacturer: String = null
@@ -16299,6 +17971,11 @@ input TableDatasetFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  The tables measured from this data (its MEASURED derivation edges), and by default from what was made from it
+  """
+  measuredFrom: MeasuredFromInput
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -17120,6 +18797,11 @@ type TransformationPart {
   """
   affine: [[Float!]!]!
 
+  """
+  (CONSTANT) The id per output axis every input point keys; empty on any other kind
+  """
+  constant: [Int!]!
+
   """(FIELD) The array whose values are the map; null on any other kind"""
   field: FieldPart
 
@@ -17252,6 +18934,19 @@ type TranslationTransformation implements Transformation {
   How many times this edge has been written, counting the row that created it -- so a new edge reads 1. Only comparison is meaningful: this and the edge's `id` together are the cache key for anything derived from the edge, and a change means refetch. It counts the same provenance rows `provenanceEntries` lists, so the audit trail and the token cannot disagree; a rename moves it too, which errs towards refetching something that did not change rather than trusting something that did
   """
   version: Int!
+}
+
+"""Entities that underwent a protocol (any version of it)"""
+input UnderwentInput {
+  after: DateTime = null
+  before: DateTime = null
+
+  """
+  Count what an entity is part of: a cell was injected because its mouse was
+  """
+  inherited: Boolean! = true
+  protocol: ID!
+  role: String = null
 }
 
 """
@@ -17450,6 +19145,15 @@ input UpdateArrayDatasetInput {
   name: String = null
 }
 
+"""Rename or redescribe an atlas"""
+input UpdateAtlasInput {
+  description: String = null
+  id: ID!
+  name: String = null
+  source: String = null
+  version: String = null
+}
+
 """
 Input for renaming, re-describing or re-laying-out a chart. Its world is not editable: a chart over another space is another chart
 """
@@ -17507,6 +19211,45 @@ input UpdateDistributionChartLayerInput {
   order: Int = null
   valueColumn: String = null
   visible: Boolean = null
+}
+
+"""
+Rename or redescribe an entity, or set its frame. What it is part of is fixed
+"""
+input UpdateEntityInput {
+  description: String = null
+  frame: ID = null
+  id: ID!
+  name: String = null
+}
+
+"""Relabel, redescribe or recategorize a kind. Its key is fixed"""
+input UpdateEntityKindInput {
+  category: KindCategory = null
+  description: String = null
+
+  """
+  Its emission peak, e.g. '519 nm': set, the kind is a fluorophore a channel can detect; null clears
+  """
+  emissionPeak: Length
+
+  """Its excitation peak; null clears"""
+  excitationPeak: Length
+
+  """
+  The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty; null clears
+  """
+  fluorophore: ID
+
+  """The species an antibody was raised in; null clears"""
+  host: ID
+  id: ID!
+  label: String = null
+
+  """
+  What it binds: MAP2 for a primary, the host species for a secondary; null clears
+  """
+  targets: ID
 }
 
 """
@@ -17797,6 +19540,28 @@ input UpdatePointsChartLayerInput {
   zColumn: String = null
 }
 
+"""Rename or redescribe a project"""
+input UpdateProjectInput {
+  description: String = null
+  id: ID!
+  name: String = null
+}
+
+"""
+Edit a protocol: the save is its next version; recorded events keep the version they followed
+"""
+input UpdateProtocolInput {
+  action: String = null
+  change: String = null
+  description: String = null
+  document: JSON = null
+  id: ID!
+  name: String = null
+  parameters: [ParameterInput!] = null
+  participantParameters: [ParameterInput!] = null
+  roles: [RoleInput!] = null
+}
+
 """
 Update an RGB layer's render settings. Every field is a patch: what is not sent keeps its current value
 """
@@ -17983,7 +19748,7 @@ input ValueHistogramInput {
 }
 
 """
-What a derivation did to the values -- the axis the spatial kind says nothing about. A threshold is spatially IDENTITY with categorized values; a crop is value-identical. Stated on the derivation edge (one event, one row, two orthogonal statements); the algorithm and its parameters belong to task provenance, not here.
+What a derivation did to the values -- the axis the spatial kind says nothing about. A threshold is spatially IDENTITY with categorized values; a crop is value-identical; a table of per-object intensities is measured. Stated on the derivation edge (one event, one row, two orthogonal statements); the algorithm and its parameters belong to task provenance, not here.
 """
 enum ValueRelation {
   """
@@ -17995,6 +19760,7 @@ enum ValueRelation {
   The target's numbers are the source's numbers (a crop, an axis reorder): value statistics -- histograms, contrast limits -- transfer across the edge.
   """
   IDENTICAL
+  MEASURED
 
   """
   The same quantity with new numbers (a deconvolution, a normalization, a denoise): still an intensity, but nothing computed on the source's values transfers.
@@ -18163,6 +19929,14 @@ type VisualizationOption {
 }
 
 """
+What an atlas volume is: TEMPLATE (to register against) or ANNOTATION (structure indices)
+"""
+enum VolumeRole {
+  ANNOTATION
+  TEMPLATE
+}
+
+"""
 A lens' voxel size in one physical space it reaches with the edges: one of the first spaces on its way whose axes all carry units, by the best route there. Several can be reached and they can disagree -- an imported pixel size and a later calibration -- so each is listed, and exactly one is `canonical`: the best by the ranking placements use (the weakest `validity` on the route, highest first; then fewest hops; then the oldest edges). So a MANUAL calibration outranks the INFERRED one a converter read from the file, and a VALIDATED one outranks both. Nothing about it is stored: the edges decide
 """
 type VoxelSize {
@@ -18198,10 +19972,8 @@ type VoxelSize {
 
 """A retarder: a fraction of a wave, at an angle"""
 type WaveplateElement implements OpticalElement {
-  angleDeg: Float
-
   """
-  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `Instrument.assets` holds those that are
   """
   asset: String
 
@@ -18235,11 +20007,10 @@ type WaveplateElement implements OpticalElement {
 The fields a WAVEPLATE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input WaveplateElementInput {
-  angleDeg: Float = null
   asset: String = null
   assetPose: Pose3DInput = null
   designWavelength: Length = null
-  id: ID = null
+  id: ID!
   kind: ElementKind! = WAVEPLATE
   label: String!
   manufacturer: String = null
@@ -18375,7 +20146,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RigState | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

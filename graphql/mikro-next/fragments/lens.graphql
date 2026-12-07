@@ -164,13 +164,8 @@ fragment SceneLens on ArrayLens {
     channelLabel {
       label
     }
-    lightGraph {
-      graph {
-        ...LightpathGraph
-      }
-      assets {
-        ...KulisseStore
-      }
+    lightPath: microscope {
+      ...MicroscopePath
     }
   }
 }

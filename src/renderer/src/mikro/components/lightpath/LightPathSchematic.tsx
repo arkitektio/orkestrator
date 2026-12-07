@@ -11,7 +11,14 @@ import {
   type LightPathLayout,
   type PartTone,
 } from "./lightPathLayout";
-import { KIND_LABEL, buildLightPath, elementDetails, inspectLightPath, wavelengthToColor } from "./lightPathModel";
+import {
+  KIND_LABEL,
+  buildLightPath,
+  elementDetails,
+  inspectLightPath,
+  wavelengthToColor,
+  type PathState,
+} from "./lightPathModel";
 import { SchematicInspector } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
 /**
@@ -93,7 +100,7 @@ const ElementSolid = ({ node, lit }: { node: LayoutNode; lit: boolean }) => (
 
 const ElementHover = ({ node }: { node: LayoutNode }) => {
   const { element, kind } = node.entry;
-  const details = elementDetails(element);
+  const details = elementDetails(element, node.entry.state);
   return (
     <TooltipContent
       side="top"
@@ -120,20 +127,23 @@ const ElementHover = ({ node }: { node: LayoutNode }) => {
 
 export const LightPathSchematic = ({
   graph,
+  state,
   onExpand,
   className,
 }: {
   graph: LightpathGraphFragment;
+  /** How the instrument was set: beam colours and element settings. */
+  state?: PathState;
   /** Opens the 3D view; without it the picture is a still. */
   onExpand?: () => void;
   className?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(graph)), [graph]);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(graph, state)), [graph, state]);
   const frame = useMemo(() => frameOf(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
   const inspection = useMemo(
-    () => ({ title: "Light path", sections: inspectLightPath(graph), raw: graph }),
-    [graph],
+    () => ({ title: "Light path", sections: inspectLightPath(graph, state), raw: graph }),
+    [graph, state],
   );
 
   // Far to near, so a part in front covers the one behind it.

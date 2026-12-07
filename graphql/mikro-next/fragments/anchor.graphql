@@ -27,14 +27,9 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
     p1
     p99
   }
-  lightGraph {
-    id
-    graph {
-      ...LightpathGraph
-    }
-    assets {
-      ...KulisseStore
-    }
+  # The same spoke, read as the light path it engaged.
+  lightPath: microscope {
+    ...MicroscopePath
   }
   microscope {
     id
@@ -44,7 +39,10 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
         y
         z
       }
+      focus
       temperature
+      humidity
+      co2
       devices {
         kind
         label

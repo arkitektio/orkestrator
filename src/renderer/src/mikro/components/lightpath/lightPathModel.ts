@@ -1,5 +1,10 @@
 import { formatDisplay, toBase } from "@/core/util/quantities";
-import { ElementKind, type LightpathGraphFragment } from "@/mikro/api/graphql";
+import {
+  ElementKind,
+  type EdgeBeamFragment,
+  type ElementStateFragment,
+  type LightpathGraphFragment,
+} from "@/mikro/api/graphql";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
 /**
@@ -13,6 +18,12 @@ import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schem
 
 export type LightElement = LightpathGraphFragment["elements"][number];
 export type LightEdge = LightpathGraphFragment["edges"][number];
+
+/** How the instrument was set where the path was recorded: its element states and beams. */
+export type PathState = {
+  elements: readonly ElementStateFragment[];
+  beams: readonly EdgeBeamFragment[];
+};
 
 export type Phase = "illumination" | "detection";
 
@@ -32,6 +43,8 @@ export type PathElement = {
   order: number;
   /** Which of several elements at the same `order` this one is. */
   lane: number;
+  /** How it was set, when the state says. */
+  state?: ElementStateFragment;
 };
 
 export type PathBeam = {
@@ -106,7 +119,9 @@ export const wavelengthToColor = (nm: number): string => {
   return `rgb(${channel(r)}, ${channel(g)}, ${channel(b)})`;
 };
 
-export const buildLightPath = (graph: LightpathGraphFragment): LightPath => {
+export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState): LightPath => {
+  const stated = new Map((state?.beams ?? []).map((beam) => [beam.edge, beam.wavelength]));
+  const settings = new Map((state?.elements ?? []).map((entry) => [entry.element, entry]));
   const byId = new Map<string, LightElement>();
   for (const element of graph.elements) byId.set(element.id, element);
 
@@ -172,7 +187,7 @@ export const buildLightPath = (graph: LightpathGraphFragment): LightPath => {
           if (beams.has(edge.id) || !follows(edge)) continue;
           const source = byId.get(id);
           const carried =
-            toNanometers(edge.beam?.wavelength) ??
+            toNanometers(stated.get(edge.id)) ??
             spectrumCenter(portSpectrum(source, edge.sourcePortId)) ??
             nm ??
             // What a dichroic or a splitter passes on is its band.
@@ -241,7 +256,7 @@ export const buildLightPath = (graph: LightpathGraphFragment): LightPath => {
       from: edge.sourceElementId,
       to: edge.targetElementId,
       phase: "illumination",
-      nm: toNanometers(edge.beam?.wavelength),
+      nm: toNanometers(stated.get(edge.id)),
     });
   }
 
@@ -270,7 +285,7 @@ export const buildLightPath = (graph: LightpathGraphFragment): LightPath => {
     const key = `${entry.arm}:${entry.order}`;
     const lane = lanes.get(key) ?? 0;
     lanes.set(key, lane + 1);
-    return { ...entry, lane };
+    return { ...entry, lane, state: settings.get(entry.id) };
   });
 
   const epi = elements.some(
@@ -304,6 +319,47 @@ export const KIND_LABEL: Record<ElementKind, string> = {
 
 export type ElementDetail = { label: string; value: string };
 
+const flag = (value: boolean | null | undefined, yes: string, no: string) =>
+  value == null ? null : value ? yes : no;
+
+/** What the state says about one element, as rows: only the slots it filled. */
+export const stateDetails = (state?: ElementStateFragment): ElementDetail[] => {
+  if (!state) return [];
+  const rows: [string, string | number | null | undefined][] = [
+    ["Engaged", flag(state.engaged, "yes", "no")],
+    ["On", flag(state.on, "on", "off")],
+    ["Power", state.power && formatDisplay(state.power)],
+    ["Wavelength", state.wavelength && formatDisplay(state.wavelength, "length")],
+    ["Repetition", state.repetitionRate && formatDisplay(state.repetitionRate)],
+    ["Intensity", state.intensity],
+    ["Shutter", flag(state.open, "open", "closed")],
+    ["Transmission", state.transmission],
+    ["Exposure", state.exposure && formatDisplay(state.exposure)],
+    ["Gain", state.gain],
+    ["Offset", state.offset],
+    ["Voltage", state.voltage && formatDisplay(state.voltage)],
+    ["Binning", state.binning],
+    ["Collar", state.correctionCollar && formatDisplay(state.correctionCollar, "length")],
+    ["Iris", state.iris && formatDisplay(state.iris, "length")],
+    ["Focal length", state.focalLength && formatDisplay(state.focalLength, "length")],
+    ["Transmittance", state.transmittance],
+    ["Tilt", [state.tiltX, state.tiltY].some((t) => t != null) ? [state.tiltX, state.tiltY].map((t) => (t == null ? "–" : formatDisplay(t))).join(" / ") : null],
+    ["R fraction", state.rFraction],
+    ["Diameter", state.diameter && formatDisplay(state.diameter, "length")],
+    ["Angle", state.angle && formatDisplay(state.angle)],
+    ["Retardance", state.retardance],
+  ];
+  const out: ElementDetail[] = [];
+  for (const [label, value] of rows) {
+    if (value !== null && value !== undefined && value !== "") out.push({ label, value: String(value) });
+  }
+  for (const setting of state.settings) {
+    const value = setting.quantity != null ? formatDisplay(setting.quantity) : (setting.number ?? setting.text ?? flag(setting.flag, "on", "off"));
+    if (value != null) out.push({ label: setting.name, value: String(value) });
+  }
+  return out;
+};
+
 type SurfaceLike = { material?: string | null; reflects?: boolean | null };
 
 /** A prescription in one line: how many surfaces, and what lies between them. */
@@ -318,7 +374,7 @@ const band = (spectrum: SpectrumLike): string | null =>
   spectrum ? `${formatDisplay(spectrum.min, "length")} – ${formatDisplay(spectrum.max, "length")}` : null;
 
 /** What is recorded about one element, as rows: only what the graph states. */
-export const elementDetails = (element: LightElement): ElementDetail[] => {
+export const elementDetails = (element: LightElement, state?: ElementStateFragment): ElementDetail[] => {
   const details: ElementDetail[] = [];
   const add = (label: string, value: string | number | null | undefined) => {
     if (value !== null && value !== undefined && value !== "") details.push({ label, value: String(value) });
@@ -327,7 +383,6 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
   switch (element.__typename) {
     case "LaserElement":
       add("Wavelength", element.nominalWavelength && formatDisplay(element.nominalWavelength, "length"));
-      add("Power", element.power && formatDisplay(element.power));
       add("Pulse", element.pulseKind);
       add("Repetition", element.repetitionRate && formatDisplay(element.repetitionRate));
       break;
@@ -341,7 +396,6 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
       add("Immersion", element.immersionMedium);
       break;
     case "DetectorElement":
-      add("Gain", element.gain);
       add("NEP", element.nepdWPerSqrtHz != null ? `${element.nepdWPerSqrtHz} W/√Hz` : null);
       break;
     case "CCDElement":
@@ -359,19 +413,14 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
     case "LensElement":
       add("Focal length", element.focalLength && formatDisplay(element.focalLength, "length"));
       break;
-    case "PinholeElement":
-    case "ApertureElement":
-      add("Diameter", element.diameter && formatDisplay(element.diameter, "length"));
-      break;
     case "PolarizerElement":
-      add("Angle", element.angleDeg != null ? `${element.angleDeg}°` : null);
+      add("Extinction", element.extinctionRatio);
       break;
     case "WaveplateElement":
-      add("Angle", element.angleDeg != null ? `${element.angleDeg}°` : null);
       add("Retardance", element.retardance);
       break;
     case "ShutterElement":
-      add("State", element.isOpen == null ? null : element.isOpen ? "open" : "closed");
+      add("Type", element.shutterType);
       break;
     case "FilterElement":
       add("Type", element.filterKind);
@@ -395,6 +444,7 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
   }
 
   if ("surfaces" in element) add("Prescription", prescription(element.surfaces));
+  for (const row of stateDetails(state)) add(row.label, row.value);
 
   // A band stated on a port is the element's as far as a reader is concerned
   // (a converter that knows only "this channel is 525 nm" puts it there).
@@ -412,8 +462,10 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
  * between them (`SchematicInspector`). Section parts are element ids, which
  * are the schematic's node ids, so hovering a section lights its element.
  */
-export const inspectLightPath = (graph: LightpathGraphFragment): InspectSection[] => {
+export const inspectLightPath = (graph: LightpathGraphFragment, state?: PathState): InspectSection[] => {
   const byId = new Map(graph.elements.map((element) => [element.id, element]));
+  const settings = new Map((state?.elements ?? []).map((entry) => [entry.element, entry]));
+  const stated = new Map((state?.beams ?? []).map((beam) => [beam.edge, beam.wavelength]));
   const name = (id: string) => {
     const element = byId.get(id);
     return element ? element.label || KIND_LABEL[element.kind] : id;
@@ -431,6 +483,7 @@ export const inspectLightPath = (graph: LightpathGraphFragment): InspectSection[
           .filter(Boolean)
           .join(" · "),
       })),
+      ...stateDetails(settings.get(element.id)),
     ],
   }));
   const beams: InspectSection = {
@@ -441,7 +494,7 @@ export const inspectLightPath = (graph: LightpathGraphFragment): InspectSection[
       label: `${name(edge.sourceElementId)} → ${name(edge.targetElementId)}`,
       value:
         [
-          edge.beam?.wavelength != null ? formatDisplay(edge.beam.wavelength, "length") : null,
+          stated.get(edge.id) != null ? formatDisplay(stated.get(edge.id)!, "length") : null,
           edge.medium,
           edge.pathLength != null ? formatDisplay(edge.pathLength, "length") : null,
         ]

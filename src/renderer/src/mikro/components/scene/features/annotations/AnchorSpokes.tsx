@@ -10,8 +10,7 @@ import {
 } from "@/core/data/scene/metadata/MetadataChrome";
 import type {
   FullCoordinateAnchorFragment,
-  KulisseStoreFragment,
-  LightpathGraphFragment,
+  MicroscopePathFragment,
 } from "@/mikro/api/graphql";
 import { LightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
 import { CtSpoke, MrSpoke, RigSpoke } from "@/core/data/scene/metadata/schematics/HardwareSpokes";
@@ -43,7 +42,8 @@ export type PanelAnchor = {
     p1?: number | null;
     p99?: number | null;
   } | null;
-  lightGraph?: { graph: LightpathGraphFragment; assets?: KulisseStoreFragment[] } | null;
+  /** The microscope spoke, read as the light path it engaged. */
+  lightPath?: MicroscopePathFragment | null;
   microscope?: FullCoordinateAnchorFragment["microscope"];
   rig?: FullCoordinateAnchorFragment["rig"];
   mr?: FullCoordinateAnchorFragment["mr"];
@@ -58,20 +58,28 @@ export const MicroscopeSpoke = ({
 }: {
   microscope: NonNullable<FullCoordinateAnchorFragment["microscope"]>;
 }) => {
-  const { stage, temperature, devices } = microscope.state;
+  const { stage, focus, temperature, humidity, co2, devices } = microscope.state;
   const stagePose = stage
     ? [stage.x, stage.y, stage.z]
         .map((axis) => formatDisplay(axis, "length"))
         .join(" / ")
     : null;
+  const percent = (value: number) => `${Math.round(value * 100)} %`;
+  // A state that only names its instrument is drawn as the light path, not here.
+  if (!stagePose && focus == null && temperature == null && humidity == null && co2 == null && devices.length === 0) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-1">
       <MetadataHeader>Microscope</MetadataHeader>
       {stagePose && <MetadataRow label="stage" value={stagePose} />}
+      {focus != null && <MetadataRow label="focus" value={formatDisplay(focus, "length")} />}
       {temperature != null && (
         <MetadataRow label="temp" value={formatDisplay(temperature)} />
       )}
+      {humidity != null && <MetadataRow label="humidity" value={percent(humidity)} />}
+      {co2 != null && <MetadataRow label="CO₂" value={percent(co2)} />}
       <DeviceRows devices={devices} />
     </div>
   );
@@ -160,7 +168,7 @@ export const ActiveAnchor = ({
   const hasSpokes =
     Boolean(anchor.channelLabel) ||
     Boolean(anchor.valueHistogram) ||
-    Boolean(anchor.lightGraph) ||
+    Boolean(anchor.lightPath?.path) ||
     Boolean(anchor.microscope) ||
     Boolean(anchor.rig) ||
     Boolean(anchor.mr) ||
@@ -184,13 +192,14 @@ export const ActiveAnchor = ({
         <ValueHistogramSpoke histogram={anchor.valueHistogram} />
       )}
 
-      {anchor.lightGraph && (
+      {anchor.lightPath?.path && (
         // Full width: a drawing has no content to size itself by.
         <div className="flex w-full flex-col gap-1">
           <MetadataHeader>Light path</MetadataHeader>
           <LightPathSpoke
-            graph={anchor.lightGraph.graph}
-            assets={anchor.lightGraph.assets}
+            graph={anchor.lightPath.path}
+            state={anchor.lightPath.state}
+            assets={anchor.lightPath.instrument?.assets}
             title={anchor.channelLabel?.label}
           />
         </div>
