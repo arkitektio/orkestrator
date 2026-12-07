@@ -9,23 +9,9 @@
  * `indent` on the block), nested back into `<ul>`/`<ol>` here.
  */
 
-/** The parts of a Plate node the serializer reads; everything else is ignored. */
-export type MailNode = {
-  type?: string;
-  text?: string;
-  children?: readonly MailNode[];
-  url?: string;
-  listStyleType?: string;
-  indent?: number;
-  bold?: boolean;
-  italic?: boolean;
-  underline?: boolean;
-  strikethrough?: boolean;
-  code?: boolean;
-};
+import { type RichNode, safeUrl } from "@/core/richtext/nodes";
 
 const BULLETS = new Set(["disc", "circle", "square", "todo"]);
-const SAFE_URL = /^(https?:|mailto:)/i;
 
 /** Gmail's quote style, so a quote looks like one in every client. */
 const QUOTE_STYLE = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex";
@@ -33,18 +19,12 @@ const QUOTE_STYLE = "margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Only links a reader can follow safely keep their href. */
-export const safeUrl = (url: string | undefined) => (url && SAFE_URL.test(url.trim()) ? url.trim() : undefined);
-
-const plain = (node: MailNode): string =>
-  node.text !== undefined ? node.text : (node.children ?? []).map(plain).join("");
-
-const isList = (node: MailNode) => !!node.listStyleType;
-const listTag = (node: MailNode) => (BULLETS.has(node.listStyleType!) ? "ul" : "ol");
+const isList = (node: RichNode) => !!node.listStyleType;
+const listTag = (node: RichNode) => (BULLETS.has(node.listStyleType!) ? "ul" : "ol");
 
 // --- HTML -----------------------------------------------------------------
 
-const leafHtml = (node: MailNode) => {
+const leafHtml = (node: RichNode) => {
   let html = escapeHtml(node.text ?? "").replace(/\n/g, "<br>");
   if (node.code) html = `<code>${html}</code>`;
   if (node.bold) html = `<strong>${html}</strong>`;
@@ -54,7 +34,7 @@ const leafHtml = (node: MailNode) => {
   return html;
 };
 
-const inlineHtml = (nodes: readonly MailNode[] = []): string =>
+const inlineHtml = (nodes: readonly RichNode[] = []): string =>
   nodes
     .map((node) => {
       if (node.text !== undefined) return leafHtml(node);
@@ -64,7 +44,7 @@ const inlineHtml = (nodes: readonly MailNode[] = []): string =>
     })
     .join("");
 
-const blockHtml = (node: MailNode) => {
+const blockHtml = (node: RichNode) => {
   const inner = inlineHtml(node.children);
   switch (node.type) {
     case "h1":
@@ -79,7 +59,7 @@ const blockHtml = (node: MailNode) => {
 };
 
 /** The document as an HTML fragment. */
-export const toHtml = (value: readonly MailNode[]) => {
+export const toHtml = (value: readonly RichNode[]) => {
   let out = "";
   // Open lists, outermost first; each has an `<li>` still open for nesting.
   const open: { tag: string; indent: number }[] = [];
@@ -109,12 +89,12 @@ export const toHtml = (value: readonly MailNode[]) => {
 };
 
 /** The document as the HTML part of a mail. */
-export const toMailHtml = (value: readonly MailNode[]) =>
+export const toMailHtml = (value: readonly RichNode[]) =>
   `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${toHtml(value)}</body></html>`;
 
 // --- Text -----------------------------------------------------------------
 
-const inlineText = (nodes: readonly MailNode[] = []): string =>
+const inlineText = (nodes: readonly RichNode[] = []): string =>
   nodes
     .map((node) => {
       if (node.text !== undefined) return node.text;
@@ -125,7 +105,7 @@ const inlineText = (nodes: readonly MailNode[] = []): string =>
     .join("");
 
 /** The document as the plain-text part: bullets as "- " / "1. ", quotes as "> ". */
-export const toText = (value: readonly MailNode[]) => {
+export const toText = (value: readonly RichNode[]) => {
   const lines: string[] = [];
   // The next number per indent level of the ordered list being written.
   let counters: number[] = [];
@@ -145,31 +125,4 @@ export const toText = (value: readonly MailNode[]) => {
     lines.push(`${"   ".repeat(indent - 1)}${marker} ${text}`);
   }
   return lines.join("\n");
-};
-
-/** Nothing typed yet (a list bullet or empty quote alone does not count). */
-export const isEmpty = (value: readonly MailNode[]) => value.every((node) => plain(node).trim() === "");
-
-/**
- * Plain text as a document: one paragraph per line, and each run of lines
- * starting with ">" as one quote (one level of ">" taken off). Seeds the
- * editor from a text body and from the quoted original of a reply.
- */
-export const fromText = (text: string): MailNode[] => {
-  const nodes: MailNode[] = [];
-  let quote: string[] | null = null;
-  const flush = () => {
-    if (quote) nodes.push({ type: "blockquote", children: [{ text: quote.join("\n") }] });
-    quote = null;
-  };
-  for (const line of text.split("\n")) {
-    if (line.startsWith(">")) {
-      (quote ??= []).push(line.replace(/^> ?/, ""));
-      continue;
-    }
-    flush();
-    nodes.push({ type: "p", children: [{ text: line }] });
-  }
-  flush();
-  return nodes.length ? nodes : [{ type: "p", children: [{ text: "" }] }];
 };

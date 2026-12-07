@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fromText, isEmpty, MailNode, toHtml, toText } from "./serialize";
+import { fromText, isEmpty, type RichNode } from "@/core/richtext/nodes";
+import { toHtml, toText } from "./serialize";
 
-const p = (...children: MailNode[]): MailNode => ({ type: "p", children });
-const li = (listStyleType: string, indent: number, text: string): MailNode => ({
+const p = (...children: RichNode[]): RichNode => ({ type: "p", children });
+const li = (listStyleType: string, indent: number, text: string): RichNode => ({
   type: "p",
   listStyleType,
   indent,

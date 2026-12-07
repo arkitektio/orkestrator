@@ -29,11 +29,12 @@ import {
   useSendMessageMutation,
   useSenderAccountsQuery,
 } from "../api/graphql";
-import { MailContent, MailEditor, MailToolbar, useMailEditor } from "../components/editor/MailEditor";
+import { RichTextContent, RichTextEditor, RichTextToolbar, useRichTextEditor } from "@/core/richtext/RichText";
 import { fileIcon } from "../components/fileIcon";
 import type { ComposeMode } from "../components/MessageView";
 import { useAttachmentUpload } from "../datalayer/upload";
-import { fromText, MailNode, toMailHtml, toText } from "../editor/serialize";
+import { fromText, type RichNode } from "@/core/richtext/nodes";
+import { toMailHtml, toText } from "../editor/serialize";
 import { codedError, describeKuvertError } from "../errors";
 import {
   formatBytes,
@@ -60,7 +61,7 @@ export type ComposeProps = {
   /** A plain-text start for the body. */
   body?: string;
   /** A formatted start for the body (the inline reply handing over); wins over `body`. */
-  content?: MailNode[];
+  content?: RichNode[];
 };
 
 type Upload = { key: string; file: File; store?: string; error?: string };
@@ -142,7 +143,7 @@ const Compose = ({
   const [showCc, setShowCc] = useState(!!start.cc || !!start.bcc);
   const [subject, setSubject] = useState(start.subject);
   // A reply or forward starts writing above the quote.
-  const editor = useMailEditor(start.body, props.mode ? "start" : undefined);
+  const editor = useRichTextEditor(start.body, props.mode ? "start" : undefined);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = useAttachmentUpload();
@@ -178,8 +179,8 @@ const Compose = ({
             cc: recipients.cc.recipients,
             bcc: recipients.bcc.recipients,
             subject,
-            text: toText(editor.children as MailNode[]),
-            html: toMailHtml(editor.children as MailNode[]),
+            text: toText(editor.children as RichNode[]),
+            html: toMailHtml(editor.children as RichNode[]),
             inReplyTo: original && props.mode !== "forward" ? original.id : null,
             attachments: uploads.flatMap((u) => (u.store ? [u.store] : [])),
           },
@@ -264,12 +265,12 @@ const Compose = ({
           <InputGroupInput value={subject} onChange={(e) => setSubject(e.target.value)} />
         </InputGroup>
       </div>
-      <MailEditor editor={editor}>
+      <RichTextEditor editor={editor}>
         <div className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-md border shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50">
-          <MailToolbar className="border-b px-2 py-1" />
-          <MailContent autoFocus={!!to} className="flex-1 overflow-y-auto p-3" />
+          <RichTextToolbar className="border-b px-2 py-1" />
+          <RichTextContent autoFocus={!!to} className="flex-1 overflow-y-auto p-3" />
         </div>
-      </MailEditor>
+      </RichTextEditor>
       {uploads.length > 0 && (
         <AttachmentGroup>
           {uploads.map((u) => {

@@ -45,7 +45,7 @@ import {
   usePlateEditor,
 } from "platejs/react";
 import React, { useState } from "react";
-import { fromText, isEmpty, type MailNode } from "../../editor/serialize";
+import { fromText, isEmpty, type RichNode, safeUrl } from "./nodes";
 
 /** A flat indent-list block drawn inside its `<ul>`/`<ol>`, as Plate's list kit does. */
 const ListItem = (props: PlateElementProps) => {
@@ -75,6 +75,28 @@ const LinkElement = (props: PlateElementProps) => (
   </PlateElement>
 );
 
+/** A link that opens in the browser, only for a safe href (a read-only view). */
+const OpenLinkElement = (props: PlateElementProps) => {
+  const href = safeUrl((props.element as TElement & { url?: string }).url);
+  return (
+    <PlateElement
+      {...props}
+      as="a"
+      className="text-primary underline underline-offset-2"
+      attributes={{ ...props.attributes, href, target: "_blank", rel: "noreferrer" }}
+    >
+      {props.children}
+    </PlateElement>
+  );
+};
+
+const PROSE = cn(
+  "text-sm leading-relaxed outline-none",
+  "[&_h3]:mt-2 [&_h3]:text-base [&_h3]:font-semibold",
+  "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
+  "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em]",
+);
+
 const BLOCKS = [KEYS.p, KEYS.h3, KEYS.blockquote];
 
 const PLUGINS = [
@@ -90,8 +112,10 @@ const PLUGINS = [
   LinkPlugin.withComponent(LinkElement),
 ];
 
-/** An editor for a mail body, starting from `initial` (a document or plain text). */
-export const useMailEditor = (initial?: MailNode[] | string, autoSelect?: "start" | "end") =>
+const VIEW_PLUGINS = [...PLUGINS.slice(0, -1), LinkPlugin.withComponent(OpenLinkElement)];
+
+/** An editor starting from `initial` (a document or plain text). */
+export const useRichTextEditor = (initial?: RichNode[] | string, autoSelect?: "start" | "end") =>
   usePlateEditor({
     plugins: PLUGINS,
     autoSelect,
@@ -99,7 +123,7 @@ export const useMailEditor = (initial?: MailNode[] | string, autoSelect?: "start
   });
 
 /** Holds the editor for the toolbar and content below it; `onEmptyChange` follows whether anything is typed. */
-export const MailEditor = ({
+export const RichTextEditor = ({
   editor,
   onEmptyChange,
   children,
@@ -108,13 +132,13 @@ export const MailEditor = ({
   onEmptyChange?: (empty: boolean) => void;
   children: React.ReactNode;
 }) => (
-  <Plate editor={editor} onValueChange={({ value }) => onEmptyChange?.(isEmpty(value as MailNode[]))}>
+  <Plate editor={editor} onValueChange={({ value }) => onEmptyChange?.(isEmpty(value as RichNode[]))}>
     {children}
   </Plate>
 );
 
 /** The writing surface: borderless, so the surrounding card draws the frame. */
-export const MailContent = ({
+export const RichTextContent = ({
   placeholder,
   className,
   autoFocus,
@@ -128,16 +152,10 @@ export const MailContent = ({
     <PlateContent
       autoFocus={autoFocus}
       placeholder={placeholder}
-      className={cn(
-        "p-4 text-sm leading-relaxed outline-none",
-        "[&_h3]:mt-2 [&_h3]:text-base [&_h3]:font-semibold",
-        "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
-        "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em]",
-        className,
-      )}
+      className={cn("p-4", PROSE, className)}
       onKeyDown={(e) => {
         // Tab nests a list item, Shift+Tab lifts it; elsewhere Tab leaves the editor.
-        if (e.key !== "Tab" || !editor.api.some({ match: (n) => !!(n as MailNode).listStyleType })) return;
+        if (e.key !== "Tab" || !editor.api.some({ match: (n) => !!(n as RichNode).listStyleType })) return;
         e.preventDefault();
         if (e.shiftKey) outdentList(editor);
         else indentList(editor);
@@ -250,7 +268,7 @@ const LinkTool = () => {
 };
 
 /** Classic formatting: marks, heading, quote, lists, link. */
-export const MailToolbar = ({ className }: { className?: string }) => (
+export const RichTextToolbar = ({ className }: { className?: string }) => (
   <div className={cn("flex flex-wrap items-center gap-0.5", className)}>
     <MarkTool mark={KEYS.bold} icon={Bold} label="Bold (⌘B)" />
     <MarkTool mark={KEYS.italic} icon={Italic} label="Italic (⌘I)" />
@@ -266,3 +284,13 @@ export const MailToolbar = ({ className }: { className?: string }) => (
     <LinkTool />
   </div>
 );
+
+/** A document, read only; links open in the browser. */
+export const RichTextView = ({ value, className }: { value: readonly RichNode[]; className?: string }) => {
+  const editor = usePlateEditor({ plugins: VIEW_PLUGINS, value: value as Value }, [value]);
+  return (
+    <Plate editor={editor} readOnly>
+      <PlateContent readOnly className={cn(PROSE, className)} />
+    </Plate>
+  );
+};

@@ -13,9 +13,10 @@ import {
   useSendMessageMutation,
 } from "../../api/graphql";
 import { asKuvertError, codedError } from "../../errors";
-import { fromText, isEmpty, MailNode, toMailHtml, toText } from "../../editor/serialize";
+import { fromText, isEmpty, type RichNode } from "@/core/richtext/nodes";
+import { toMailHtml, toText } from "../../editor/serialize";
 import { addressLabel, quoteForReply, replyRecipients, replySubject } from "../../format";
-import { MailContent, MailEditor, MailToolbar, useMailEditor } from "../editor/MailEditor";
+import { RichTextContent, RichTextEditor, RichTextToolbar, useRichTextEditor } from "@/core/richtext/RichText";
 
 /**
  * The quick answer under a conversation, as in shadcn's mail example: write
@@ -24,7 +25,7 @@ import { MailContent, MailEditor, MailToolbar, useMailEditor } from "../editor/M
  * editor with the formatting kept.
  */
 export const InlineReply = ({ message }: { message: MessageHeaderFragment }) => {
-  const editor = useMailEditor();
+  const editor = useRichTextEditor();
   const [empty, setEmpty] = useState(true);
   const { openSheet } = useDialog();
   const [send, { loading }] = useSendMessageMutation({ refetchQueries: [ListOutboxDocument] });
@@ -36,7 +37,7 @@ export const InlineReply = ({ message }: { message: MessageHeaderFragment }) => 
 
   const submit = () => {
     setFailure(null);
-    const doc = [...(editor.children as MailNode[]), ...fromText(quoteForReply({ ...message, textBody: body?.textBody ?? "" }))];
+    const doc = [...(editor.children as RichNode[]), ...fromText(quoteForReply({ ...message, textBody: body?.textBody ?? "" }))];
     return send({
       variables: {
         input: {
@@ -78,18 +79,18 @@ export const InlineReply = ({ message }: { message: MessageHeaderFragment }) => 
         }
       }}
     >
-      <MailEditor editor={editor} onEmptyChange={setEmpty}>
-        <MailContent className="max-h-96 min-h-24 overflow-y-auto" placeholder={`Reply ${to.map(addressLabel).join(", ")}…`} />
+      <RichTextEditor editor={editor} onEmptyChange={setEmpty}>
+        <RichTextContent className="max-h-96 min-h-24 overflow-y-auto" placeholder={`Reply ${to.map(addressLabel).join(", ")}…`} />
         <ErrorNote error={failure} title="Couldn't send the reply" variant="line" className="px-3 pb-2" />
         <div className="flex items-center gap-2 px-3 pb-3">
-          <MailToolbar />
+          <RichTextToolbar />
           <Button
             type="button"
             variant="link"
             size="sm"
             className="ml-auto px-0 text-xs text-muted-foreground"
             onClick={() => {
-              const content = editor.children as MailNode[];
+              const content = editor.children as RichNode[];
               openSheet(
                 "kuvertcompose",
                 { replyTo: message.id, mode: "reply", content: isEmpty(content) ? undefined : content },
@@ -105,7 +106,7 @@ export const InlineReply = ({ message }: { message: MessageHeaderFragment }) => 
             <Kbd className="bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
           </Button>
         </div>
-      </MailEditor>
+      </RichTextEditor>
     </form>
   );
 };
