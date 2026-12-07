@@ -224,6 +224,13 @@ export type AffineTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Where a subject stands in a project's groups */
+export enum AllocationStatus {
+  Assigned = 'ASSIGNED',
+  Conflict = 'CONFLICT',
+  Unassigned = 'UNASSIGNED'
+}
+
 /** A named camera tour of a scene: the poses a viewer pans through, in order. A view artifact -- it cascades with the scene, no placement walk crosses it, and refining a registration moves the data but never the camera */
 export type Animation = {
   __typename?: 'Animation';
@@ -1534,6 +1541,8 @@ export type Atlas = {
   name: Scalars['String']['output'];
   reference?: Maybe<Scalars['String']['output']>;
   source?: Maybe<Scalars['String']['output']>;
+  /** The kind of subject it maps (Mouse) */
+  species?: Maybe<EntityKind>;
   /** One row per structure; its INDEX axis is the structure space */
   structureTable: TableDataset;
   /** Its structures; `roots` for the top of the tree */
@@ -1566,6 +1575,8 @@ export type AtlasFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Only atlases of this species (an entity kind) */
+  species?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** One structure of an atlas: an index of its annotation volumes, a node of its tree */
@@ -3329,6 +3340,8 @@ export type CreateAtlasInput = {
   name: Scalars['String']['input'];
   reference?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
+  /** The kind of subject it maps (Mouse); an entity finds its atlas up its part_of chain */
+  species?: InputMaybe<Scalars['ID']['input']>;
   /** A table dataset whose one coordinate is an INDEX column: the structure index */
   structureTable: Scalars['ID']['input'];
   structures: Array<AtlasStructureInput>;
@@ -3403,6 +3416,13 @@ export type CreateDistributionChartLayerInput = {
   order?: InputMaybe<Scalars['Int']['input']>;
   valueColumn: Scalars['String']['input'];
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Save an entity's atlas view as a scene */
+export type CreateEntityAtlasSceneInput = {
+  /** Default: the first atlas of its species */
+  atlas?: InputMaybe<Scalars['ID']['input']>;
+  entity: Scalars['ID']['input'];
 };
 
 /** An entity; with a `reference`, the one already holding it is returned */
@@ -4530,6 +4550,19 @@ export type DescriptorValue = {
   value: Scalars['JSON']['output'];
 };
 
+/** A project's design: unset fields keep what it has; `id` unset makes a new project */
+export type DesignProjectInput = {
+  /** Lok subs of users to keep blind to its groups */
+  blind?: InputMaybe<Array<Scalars['ID']['input']>>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Members to add; each must fit a slot with room */
+  entities?: InputMaybe<Array<Scalars['ID']['input']>>;
+  groups?: InputMaybe<Array<ProjectGroupInput>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  layout?: InputMaybe<Array<ProjectSlotInput>>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** An input for releasing a set of items from another item, e.g. removing images from a dataset */
 export type DesociateInput = {
   /** The ID of the target item */
@@ -4870,12 +4903,15 @@ export type EnsureEntityKindInput = {
 /** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
 export type Entity = {
   __typename?: 'Entity';
+  /** Whether you see it by code: you are blind to a project it is in */
+  blinded: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
   creatorClient?: Maybe<Client>;
   /** Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none */
   daysSince?: Maybe<Scalars['Float']['output']>;
+  /** Withheld while blind */
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
@@ -4891,6 +4927,7 @@ export type Entity = {
   measurements: Array<MeasurementEvent>;
   /** The data mentioning it: MEASURES (about it) and MARKS (where it is) */
   mentions: Array<InstanceMention>;
+  /** Its name; its code (S-07) for a user blind to a project it is in */
   name: Scalars['String']['output'];
   /** The one thing this is part of */
   partOf?: Maybe<Entity>;
@@ -4898,6 +4935,7 @@ export type Entity = {
   parts: Array<Entity>;
   /** The projects it was added to (not those it is in through what it is part of) */
   projects: Array<Project>;
+  /** Withheld while blind */
   reference?: Maybe<Scalars['String']['output']>;
   /** Scalars about it: measuring it, or computed one hop from data that measures or marks it */
   scalars: Array<ScalarDataset>;
@@ -4951,6 +4989,25 @@ export type EntityScalarsArgs = {
   key?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** A dataset of an entity's tree, as an atlas sees it */
+export type EntityAtlasData = {
+  __typename?: 'EntityAtlasData';
+  dataset: ArrayDataset;
+  /** It has an edge into the atlas frame, so it is drawn in place; else only its regions are lit */
+  placed: Scalars['Boolean']['output'];
+  /** The regions it claims in this atlas (lit in the scene, with everything below them) */
+  structures: Array<AtlasStructure>;
+};
+
+/** An entity in its atlas: the scene, and what each of its datasets says there */
+export type EntityAtlasView = {
+  __typename?: 'EntityAtlasView';
+  atlas: Atlas;
+  data: Array<EntityAtlasData>;
+  /** Unsaved: the template, the annotation with claimed regions lit, and placed data */
+  scene: Scene;
+};
+
 export type EntityFilter = {
   AND?: InputMaybe<EntityFilter>;
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
@@ -4967,6 +5024,8 @@ export type EntityFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only the subjects a project's group sorted in */
+  inGroup?: InputMaybe<InGroupInput>;
   /** Only entities of this kind (its id) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities of this kind (its key) */
@@ -5033,6 +5092,8 @@ export type EntityKindFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only kinds that glow (have an emission peak): what a channel can detect */
+  fluorophore?: InputMaybe<Scalars['Boolean']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -5068,6 +5129,33 @@ export type EulerInput = {
   rx?: InputMaybe<Scalars['Float']['input']>;
   ry?: InputMaybe<Scalars['Float']['input']>;
   rz?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** Which events a rule picks: of a protocol, in a role, with a value, alongside a kind or an entity, in a time window */
+export type EventRule = {
+  __typename?: 'EventRule';
+  after?: Maybe<Scalars['DateTime']['output']>;
+  before?: Maybe<Scalars['DateTime']['output']>;
+  protocol: Scalars['ID']['output'];
+  role?: Maybe<Scalars['String']['output']>;
+  where: Array<RuleCondition>;
+  /** Another participant of that event is this entity (a lot) */
+  withEntity?: Maybe<Scalars['ID']['output']>;
+  /** Another participant of that event is of this kind (a reagent's) */
+  withKind?: Maybe<Scalars['String']['output']>;
+};
+
+/** Which events: of a protocol, in a role, with values, alongside a kind or an entity, in a time window */
+export type EventRuleInput = {
+  after?: InputMaybe<Scalars['DateTime']['input']>;
+  before?: InputMaybe<Scalars['DateTime']['input']>;
+  protocol: Scalars['ID']['input'];
+  role?: InputMaybe<Scalars['String']['input']>;
+  where?: InputMaybe<Array<RuleConditionInput>>;
+  /** Another participant is this entity (a lot) */
+  withEntity?: InputMaybe<Scalars['ID']['input']>;
+  /** Another participant is of this kind (a reagent's) */
+  withKind?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** The container this file was written from, as a discriminated union: `kind` selects which sort of container is being named, and only that member's id field is read -- any other is rejected. The member inputs annotated `@unionElementOf(union: "ExportOfInput")` say which field each kind reads. Direction is always this file -> the data it was written from */
@@ -6428,6 +6516,22 @@ export enum GridTimestampField {
   CreatedAt = 'CREATED_AT'
 }
 
+/** One subject of the groups and the groups it fell in */
+export type GroupAllocation = {
+  __typename?: 'GroupAllocation';
+  entity: Entity;
+  groups: Array<Scalars['String']['output']>;
+  status: AllocationStatus;
+};
+
+/** A group as the recorded events would fill it */
+export type GroupPreview = {
+  __typename?: 'GroupPreview';
+  count: Scalars['Int']['output'];
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+};
+
 /** A layer that draws an array or a sparse matrix as a heatmap: its lens leaves free exactly the grid's axes, and each position is a cell coloured by the value there. Example: a sparse matrix of genes against cells, read through its whole lens */
 export type HeatmapGridLayer = GridLayer & {
   __typename?: 'HeatmapGridLayer';
@@ -6699,6 +6803,12 @@ export type ImageLayerPlacementInvarianceArgs = {
 /** The general image layer: array (lens) data rendered through a composable render graph. The kind for a layer that actually **composites** -- several channels blended together, a hand-authored transfer curve, a solid tint, per-channel opacity. When the recipe's shape is fixed instead, one of IntensityLayer, RgbLayer or PhasorLayer says so directly and carries its settings as fields, which is why those are not this type with a flag. Its rendering is described entirely by the render graph; its placement, entirely by the coordinate graph. */
 export type ImageLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+};
+
+/** The subjects one group of a project sorted in */
+export type InGroupInput = {
+  group: Scalars['String']['input'];
+  project: Scalars['ID']['input'];
 };
 
 /** The entities of a project */
@@ -8947,6 +9057,8 @@ export type Mutation = {
   attachUnstructuredMeta: UnstructuredMeta;
   /** Show a coordinate system or a lens as whichever composition fits it: a chart over a space with exactly one metric, unit-carrying axis, a grid over two enumerating axes, a scene over any other space with a time or space axis. Bootstrapped from what already resides in the space; authors no edges */
   autoVisualize: Visualization;
+  /** Keep users blind to a project's groups: they see its members by code, not the events that sorted them. Its owner only */
+  blindProject: Project;
   /** Claim a dataset lies within an atlas structure: a CONSTANT key from its space into the structure space */
   claimAtlasStructure: Transformation;
   /** Delete every registration INTO a shared space in one call, returning the deleted edge ids. The space, the scenes over it (their layers drop to UNREGISTERED) and the space's own claims into wider spaces all survive. Guarded by the space's creator: clearing a space is the space-owner's act */
@@ -8987,6 +9099,8 @@ export type Mutation = {
   createDistributionChartLayer: DistributionChartLayer;
   /** Create an entity; with a `reference`, return the one holding it */
   createEntity: Entity;
+  /** Save an entity's atlas view (`previewEntityAtlas`) as a scene */
+  createEntityAtlasScene: Scene;
   /** Register a fixture -- a coverslip, a dish, a holder -- from an uploaded binary glTF, in a unit-carrying coordinate system of its own */
   createFixture: Fixture;
   /** Create a layer that renders a fixture in a scene */
@@ -9139,6 +9253,8 @@ export type Mutation = {
   deleteTableDataset: Scalars['ID']['output'];
   /** Delete an existing transformation */
   deleteTransformation: Scalars['ID']['output'];
+  /** Make a project or change its design in one go: name, layout (slots that decide what may be in it, and whom a rule brings in), groups (sorted by recorded events), members to add, users to keep blind */
+  designProject: Project;
   /** The kind of this key, made on first ask */
   ensureEntityKind: EntityKind;
   /** Create a new folder to organize data */
@@ -9285,6 +9401,8 @@ export type Mutation = {
   setPositionLabel: Lens;
   /** Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again */
   shareWorkflow: WorkflowShare;
+  /** Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only */
+  unblindProject: Project;
   /** Delete a file link */
   unlinkFile: Scalars['ID']['output'];
   /** Re-author a camera tour: rename it, or replace its stops */
@@ -9390,6 +9508,11 @@ export type MutationAutoVisualizeArgs = {
 };
 
 
+export type MutationBlindProjectArgs = {
+  input: ProjectBlindInput;
+};
+
+
 export type MutationClaimAtlasStructureArgs = {
   input: ClaimAtlasStructureInput;
 };
@@ -9487,6 +9610,11 @@ export type MutationCreateDistributionChartLayerArgs = {
 
 export type MutationCreateEntityArgs = {
   input: CreateEntityInput;
+};
+
+
+export type MutationCreateEntityAtlasSceneArgs = {
+  input: CreateEntityAtlasSceneInput;
 };
 
 
@@ -9865,6 +9993,11 @@ export type MutationDeleteTransformationArgs = {
 };
 
 
+export type MutationDesignProjectArgs = {
+  input: DesignProjectInput;
+};
+
+
 export type MutationEnsureEntityKindArgs = {
   input: EnsureEntityKindInput;
 };
@@ -10212,6 +10345,11 @@ export type MutationSetPositionLabelArgs = {
 
 export type MutationShareWorkflowArgs = {
   input: ShareWorkflowInput;
+};
+
+
+export type MutationUnblindProjectArgs = {
+  input: ProjectBlindInput;
 };
 
 
@@ -11865,6 +12003,12 @@ export type PreviewLayerInput =
 /** One piece of work, such as a study: the entities added to it, and everything they are made of */
 export type Project = {
   __typename?: 'Project';
+  /** Every subject of the groups: ASSIGNED to one, UNASSIGNED, or in CONFLICT between several; empty for a user blind to it */
+  allocation: Array<GroupAllocation>;
+  /** Whether you are blind to it: you see its members by code, and not its groups */
+  blinded: Scalars['Boolean']['output'];
+  /** Who was kept blind to it, and when that was lifted; for its owner, else only your own */
+  blindings: Array<ProjectBlinding>;
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
@@ -11874,10 +12018,16 @@ export type Project = {
   entities: Array<Entity>;
   /** How many entities it covers: its members, and (`inherited`) their parts */
   entityCount: Scalars['Int']['output'];
+  /** Its experimental groups, decided by recorded events; empty for a user blind to it */
+  groups: Array<ProjectGroup>;
   id: Scalars['ID']['output'];
+  /** Its layout: the slots that decide what may be in it, with their members */
+  layout: Array<ProjectSlot>;
   /** What was measured from the data pointing at its entities and their parts (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count */
   measured: Array<MeasuredNode>;
   name: Scalars['String']['output'];
+  /** Whether you own it: only its owner blinds and unblinds */
+  owned: Scalars['Boolean']['output'];
   /** Whether you pinned it to your home */
   pinned: Scalars['Boolean']['output'];
   /** Scalars about its entities and their parts: measuring them, or computed one hop from data that does */
@@ -11902,6 +12052,35 @@ export type ProjectEntityCountArgs = {
 /** One piece of work, such as a study: the entities added to it, and everything they are made of */
 export type ProjectScalarsArgs = {
   key?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Users to keep blind to a project's groups, or (unblinding, none named) everyone */
+export type ProjectBlindInput = {
+  project: Scalars['ID']['input'];
+  subs?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** One user kept blind to a project: since when, until when, by whom */
+export type ProjectBlinding = {
+  __typename?: 'ProjectBlinding';
+  blindedAt: Scalars['DateTime']['output'];
+  blindedBy?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  /** The blinded user's lok sub */
+  sub: Scalars['ID']['output'];
+  unblindedAt?: Maybe<Scalars['DateTime']['output']>;
+  unblindedBy?: Maybe<User>;
+};
+
+/** What a design would do, worked out and thrown away: nothing is saved */
+export type ProjectDesignPreview = {
+  __typename?: 'ProjectDesignPreview';
+  conflicts: Scalars['Int']['output'];
+  /** Why it would be refused, if it would */
+  error?: Maybe<Scalars['String']['output']>;
+  groups: Array<GroupPreview>;
+  slots: Array<SlotPreview>;
+  unassigned: Scalars['Int']['output'];
 };
 
 export type ProjectFilter = {
@@ -11929,6 +12108,26 @@ export type ProjectFilter = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** An experimental group: the subjects a recorded event sorted into it */
+export type ProjectGroup = {
+  __typename?: 'ProjectGroup';
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  members: Array<Entity>;
+  rule: EventRule;
+  /** The slot whose members it sorts; the first if unset */
+  slot?: Maybe<Scalars['String']['output']>;
+};
+
+/** A group: the subjects a recorded event sorts into it */
+export type ProjectGroupInput = {
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  rule: EventRuleInput;
+  /** The slot whose members it sorts; the first if unset */
+  slot?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Entities to add to a project, or take out of it */
 export type ProjectMembersInput = {
   entities: Array<Scalars['ID']['input']>;
@@ -11938,6 +12137,34 @@ export type ProjectMembersInput = {
 export type ProjectOrder =
   { createdAt: Ordering; name?: never; }
   |  { createdAt?: never; name: Ordering; };
+
+/** A slot of a project's layout: which kinds go in, how many, and whom a rule brings in */
+export type ProjectSlot = {
+  __typename?: 'ProjectSlot';
+  categories: Array<KindCategory>;
+  /** Who joins by rule, without being added */
+  include?: Maybe<EventRule>;
+  /** Which of them joined by rule */
+  included: Array<Scalars['ID']['output']>;
+  key: Scalars['String']['output'];
+  kinds: Array<Scalars['String']['output']>;
+  label?: Maybe<Scalars['String']['output']>;
+  max?: Maybe<Scalars['Int']['output']>;
+  /** Its members: added, then joined by rule */
+  members: Array<Entity>;
+  min: Scalars['Int']['output'];
+};
+
+/** A slot: which kinds go in and how many; `include` brings in whom a rule picks */
+export type ProjectSlotInput = {
+  categories?: InputMaybe<Array<KindCategory>>;
+  include?: InputMaybe<EventRuleInput>;
+  key: Scalars['String']['input'];
+  kinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  max?: InputMaybe<Scalars['Int']['input']>;
+  min?: Scalars['Int']['input'];
+};
 
 /** The 3D projection / rendering mode applied to a volumetric (z-stacked) render, whether that is an IMAGE layer's projection node or an INTENSITY layer's `projectionMode`. */
 export enum ProjectionMode {
@@ -12078,6 +12305,8 @@ export type ProtocolFilter = {
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only protocols this entity can take part in: a role (IN) admits its kind, the implicit `reagent` role included */
+  playableBy?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
@@ -12103,6 +12332,8 @@ export type ProtocolRole = {
   __typename?: 'ProtocolRole';
   categories: Array<KindCategory>;
   direction: RoleDirection;
+  /** Every protocol has it without declaring it: `reagent`, the reagents used */
+  implicit: Scalars['Boolean']['output'];
   key: Scalars['String']['output'];
   kinds: Array<Scalars['String']['output']>;
   max?: Maybe<Scalars['Int']['output']>;
@@ -12358,8 +12589,12 @@ export type Query = {
   preflightDeleteSparseDataset: DeletePreflight;
   /** What deleting this table dataset would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
   preflightDeleteTableDataset: DeletePreflight;
+  /** An entity in its atlas, built and not saved: the atlas's template and annotation, the regions its tree's data claims lit, and that data drawn where it is placed in the frame */
+  previewEntityAtlas: EntityAtlasView;
   /** The layer a create mutation would make, built and not saved: every field resolves as it would on the saved layer -- `asAffine`, `pathToWorld`, the kind's render columns -- and nothing is written. Refused for exactly the reasons the create would refuse it. Its `id` is negative and names no row; keep it by sending the same input to the create. What a viewer draws while it stages a layer it has not decided to keep */
   previewLayer: Layer;
+  /** What a project design would do: how full each slot, how big each group, how many subjects unassigned or in conflict, or why it would be refused. Worked out and rolled back; nothing is saved */
+  previewProjectDesign: ProjectDesignPreview;
   /** The scene `createSceneFromCoordinateSystem` would make, built and not saved: the layers its policy would materialize from what lives in or is registered into the coordinate system, each resolving as it would on the saved scene -- its render columns, and its `asAffine` and `pathToWorld` into that coordinate system. Refused for exactly the reasons the create would refuse it. The scene's and the layers' ids are negative and name no rows, so `layers` takes no filters, ordering or pagination here; keep it by sending the same input to `createSceneFromCoordinateSystem`. No scene, layer or edge is written, and `defaultFor` nominates nothing. The lenses the layers draw through are real: a lens is one row per selection, shared by every scene, so a channel's lens is found or made as the create would. What a viewer draws of a space that is in no scene yet -- one side of a registration it has not decided to keep */
   previewScene: Scene;
   /** Get a project by ID */
@@ -12398,6 +12633,8 @@ export type Query = {
   sparseDatasets: Array<SparseDataset>;
   /** Get statistics about sparse datasets: counts and time-bucketed series over the sparse datasets of the current organization */
   sparseDatasetsStats: SparseDatasetStats;
+  /** Atlases of the species of what a dataset measures, or of an entity, found up its part_of chain; the one its subject's other data is registered in comes first */
+  suggestedAtlases: Array<Atlas>;
   /** Get a single table dataset by ID */
   tableDataset: TableDataset;
   /** List table datasets (Parquet-backed tables of scientific records: measurements, localizations, expression levels) */
@@ -12998,8 +13235,19 @@ export type QueryPreflightDeleteTableDatasetArgs = {
 };
 
 
+export type QueryPreviewEntityAtlasArgs = {
+  atlas?: InputMaybe<Scalars['ID']['input']>;
+  entity: Scalars['ID']['input'];
+};
+
+
 export type QueryPreviewLayerArgs = {
   input: PreviewLayerInput;
+};
+
+
+export type QueryPreviewProjectDesignArgs = {
+  input: DesignProjectInput;
 };
 
 
@@ -13111,6 +13359,12 @@ export type QuerySparseDatasetsArgs = {
 
 export type QuerySparseDatasetsStatsArgs = {
   filters?: InputMaybe<SparseDatasetFilter>;
+};
+
+
+export type QuerySuggestedAtlasesArgs = {
+  dataset?: InputMaybe<Scalars['ID']['input']>;
+  entity?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -13545,6 +13799,19 @@ export type RowPlan = {
   key: PlanKeyColumn;
   /** Whose rows these are */
   table: TableDataset;
+};
+
+/** A parameter an event rule needs: this value, on the event or the participant */
+export type RuleCondition = {
+  __typename?: 'RuleCondition';
+  equals: Scalars['JSON']['output'];
+  parameter: Scalars['String']['output'];
+};
+
+/** A value an event rule needs, on the event or on the participant */
+export type RuleConditionInput = {
+  equals: Scalars['JSON']['input'];
+  parameter: Scalars['String']['input'];
 };
 
 /** The sample */
@@ -14397,6 +14664,18 @@ export type SliceInput = {
   start?: InputMaybe<Scalars['Int']['input']>;
   step?: InputMaybe<Scalars['Int']['input']>;
   stop?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A slot as the design would fill it */
+export type SlotPreview = {
+  __typename?: 'SlotPreview';
+  count: Scalars['Int']['output'];
+  /** How many its rule brings in */
+  included: Scalars['Int']['output'];
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  max?: Maybe<Scalars['Int']['output']>;
+  min: Scalars['Int']['output'];
 };
 
 /** One file this container was produced from -- the CZI a converter read to write these arrays, the CSV this table was loaded from. Recorded as a link between bytes and data, deliberately not as a coordinate-graph edge: a file has no space, so there is no map to state and `derivedFrom` is the wrong mechanism */
@@ -15904,12 +16183,14 @@ export type UpdateArrayDatasetInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** Rename or redescribe an atlas */
+/** Rename or redescribe an atlas, or say which species it maps */
 export type UpdateAtlasInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
+  /** The kind of subject it maps; null clears it */
+  species?: InputMaybe<Scalars['ID']['input']>;
   version?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -17191,6 +17472,34 @@ export type DerivedDatasetFragment = (
   & ListArrayDatasetFragment
 );
 
+export type ListAtlasFragment = { __typename?: 'Atlas', id: string, name: string, version?: string | null, reference?: string | null, species?: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ) | null, frame: { __typename?: 'CoordinateSystem', id: string, name: string }, structureTable: { __typename?: 'TableDataset', id: string, name: string } };
+
+export type AtlasVolumeFragment = { __typename?: 'AtlasVolume', id: string, role: VolumeRole, resolution?: number | null, dataset: { __typename?: 'ArrayDataset', id: string, name: string } };
+
+export type DetailAtlasFragment = (
+  { __typename?: 'Atlas', description?: string | null, source?: string | null, createdAt: any, volumes: Array<(
+    { __typename?: 'AtlasVolume' }
+    & AtlasVolumeFragment
+  )> }
+  & ListAtlasFragment
+);
+
+export type ListAtlasStructureFragment = { __typename?: 'AtlasStructure', id: string, index: number, acronym: string, name: string, color?: string | null };
+
+export type DetailAtlasStructureFragment = (
+  { __typename?: 'AtlasStructure', atlas: { __typename?: 'Atlas', id: string, name: string, version?: string | null }, ancestors: Array<(
+    { __typename?: 'AtlasStructure' }
+    & ListAtlasStructureFragment
+  )>, children: Array<(
+    { __typename?: 'AtlasStructure' }
+    & ListAtlasStructureFragment
+  )> }
+  & ListAtlasStructureFragment
+);
+
 export type AttributePlanColumnFragment = { __typename?: 'Column', id: string, name: string, longName?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, references?: { __typename?: 'TableDataset', id: string, name: string, store: (
       { __typename?: 'ParquetStore' }
       & ParquetStoreFragment
@@ -17536,7 +17845,7 @@ type Resident_NetworkLens_Fragment = (
   & LensSubject_NetworkLens_Fragment
 );
 
-type Resident_ScalarDataset_Fragment = { __typename: 'ScalarDataset' };
+type Resident_ScalarDataset_Fragment = { __typename: 'ScalarDataset', id: string, name: string };
 
 type Resident_SparseDataset_Fragment = { __typename: 'SparseDataset', id: string, name: string };
 
@@ -17667,7 +17976,7 @@ type Transformation_AffineTransformation_Fragment = (
 );
 
 type Transformation_ByDimensionTransformation_Fragment = (
-  { __typename?: 'ByDimensionTransformation', parts: Array<{ __typename?: 'TransformationPart', kind: PartKind, inputAxes: Array<string>, outputAxes: Array<string>, scale: Array<number>, translation: Array<number>, affine: Array<Array<number>>, field?: { __typename?: 'FieldPart', values: string, spatial: boolean, dereference: boolean, field: (
+  { __typename?: 'ByDimensionTransformation', parts: Array<{ __typename?: 'TransformationPart', kind: PartKind, inputAxes: Array<string>, outputAxes: Array<string>, scale: Array<number>, translation: Array<number>, affine: Array<Array<number>>, constant: Array<number>, field?: { __typename?: 'FieldPart', values: string, spatial: boolean, dereference: boolean, field: (
         { __typename?: 'CoordinateSystem' }
         & ListCoordinateSystemFragment
       ) } | null }> }
@@ -17776,6 +18085,173 @@ type DerivedResident_TableDataset_Fragment = { __typename: 'TableDataset', id: s
 type DerivedResident_TableLens_Fragment = { __typename: 'TableLens' };
 
 export type DerivedResidentFragment = DerivedResident_AnnotationCollection_Fragment | DerivedResident_AnnotationLens_Fragment | DerivedResident_ArrayDataset_Fragment | DerivedResident_ArrayLens_Fragment | DerivedResident_DataArray_Fragment | DerivedResident_Fixture_Fragment | DerivedResident_FixtureLens_Fragment | DerivedResident_MeshCollection_Fragment | DerivedResident_MeshLens_Fragment | DerivedResident_NetworkCollection_Fragment | DerivedResident_NetworkLens_Fragment | DerivedResident_ScalarDataset_Fragment | DerivedResident_SparseDataset_Fragment | DerivedResident_SparseLens_Fragment | DerivedResident_TableDataset_Fragment | DerivedResident_TableLens_Fragment;
+
+export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory };
+
+export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
+
+export type DetailEntityKindFragment = (
+  { __typename?: 'EntityKind', createdAt: any, excitationPeak?: Length | null, emissionPeak?: Length | null, targets?: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ) | null, host?: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ) | null, fluorophore?: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ) | null }
+  & ListEntityKindFragment
+);
+
+export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
+
+export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
+
+export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: (
+    { __typename?: 'CoordinateAnchor' }
+    & MentionAnchorFragment
+  ) | null, segmentation?: (
+    { __typename?: 'CoordinateAnchor' }
+    & MentionAnchorFragment
+  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null };
+
+export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: (
+    { __typename?: 'CoordinateAnchor' }
+    & MentionAnchorFragment
+  ) | null, segmentation?: (
+    { __typename?: 'CoordinateAnchor' }
+    & MentionAnchorFragment
+  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
+
+export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean };
+
+export type ProtocolParameterFragment = { __typename?: 'ProtocolParameter', key: string, type: ParameterType, unit?: string | null };
+
+export type ListProtocolFragment = { __typename?: 'Protocol', id: string, name: string, description?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, roles: Array<(
+    { __typename?: 'ProtocolRole' }
+    & ProtocolRoleFragment
+  )>, parameters: Array<(
+    { __typename?: 'ProtocolParameter' }
+    & ProtocolParameterFragment
+  )>, version: { __typename?: 'ProtocolVersion', id: string, number: number } };
+
+export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<(
+    { __typename?: 'ProtocolRole' }
+    & ProtocolRoleFragment
+  )>, parameters: Array<(
+    { __typename?: 'ProtocolParameter' }
+    & ProtocolParameterFragment
+  )>, participantParameters: Array<(
+    { __typename?: 'ProtocolParameter' }
+    & ProtocolParameterFragment
+  )> };
+
+export type DetailProtocolFragment = (
+  { __typename?: 'Protocol', document?: any | null, action?: string | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, participantParameters: Array<(
+    { __typename?: 'ProtocolParameter' }
+    & ProtocolParameterFragment
+  )>, version: (
+    { __typename?: 'ProtocolVersion' }
+    & ProtocolVersionSpecFragment
+  ), versions: Array<{ __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null }> }
+  & ListProtocolFragment
+);
+
+export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
+
+export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
+      { __typename?: 'ProtocolParameter' }
+      & ProtocolParameterFragment
+    )>, participantParameters: Array<(
+      { __typename?: 'ProtocolParameter' }
+      & ProtocolParameterFragment
+    )> }, participants: Array<(
+    { __typename?: 'Participant' }
+    & EventParticipantFragment
+  )> };
+
+export type DetailProtocolEventFragment = (
+  { __typename?: 'ProtocolEvent', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'ProtocolEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, retracts: boolean }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: (
+    { __typename?: 'ProtocolVersion' }
+    & ProtocolVersionSpecFragment
+  ) }
+  & ListProtocolEventFragment
+);
+
+export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: (
+    { __typename?: 'ProtocolEvent' }
+    & ListProtocolEventFragment
+  ) };
+
+export type DetailEntityFragment = (
+  { __typename?: 'Entity', description?: string | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )>, measurements: Array<(
+    { __typename?: 'MeasurementEvent' }
+    & ListMeasurementEventFragment
+  )> }
+  & ListEntityFragment
+);
+
+export type ListProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, creator?: { __typename?: 'User', sub: string } | null };
+
+export type DetailProjectFragment = (
+  { __typename?: 'Project', members: number, entities: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )> }
+  & ListProjectFragment
+  & ProjectDesignFragment
+);
+
+export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<(
+    { __typename?: 'InstanceMention' }
+    & ListInstanceMentionFragment
+  )> };
+
+export type DetailMeasurementEventFragment = (
+  { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
+    { __typename?: 'ProtocolVersion' }
+    & ProtocolVersionSpecFragment
+  ) | null }
+  & ListMeasurementEventFragment
+);
+
+export type EventRuleFragment = { __typename?: 'EventRule', protocol: string, role?: string | null, withKind?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }> };
+
+export type ProjectSlotFragment = { __typename?: 'ProjectSlot', key: string, label?: string | null, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, include?: (
+    { __typename?: 'EventRule' }
+    & EventRuleFragment
+  ) | null, members: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )> };
+
+export type ProjectGroupFragment = { __typename?: 'ProjectGroup', key: string, label?: string | null, slot?: string | null, rule: (
+    { __typename?: 'EventRule' }
+    & EventRuleFragment
+  ), members: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )> };
+
+export type ProjectBlindingFragment = { __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null };
+
+export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, owned: boolean, layout: Array<(
+    { __typename?: 'ProjectSlot' }
+    & ProjectSlotFragment
+  )>, groups: Array<(
+    { __typename?: 'ProjectGroup' }
+    & ProjectGroupFragment
+  )>, allocation: Array<{ __typename?: 'GroupAllocation', groups: Array<string>, status: AllocationStatus, entity: (
+      { __typename?: 'Entity' }
+      & ListEntityFragment
+    ) }>, blindings: Array<(
+    { __typename?: 'ProjectBlinding' }
+    & ProjectBlindingFragment
+  )> };
 
 export type FileFragment = { __typename?: 'File', descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, store: (
     { __typename?: 'BigFileStore' }
@@ -18945,6 +19421,13 @@ export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: 
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
 
+export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
+
+export type DetailScalarDatasetFragment = (
+  { __typename?: 'ScalarDataset', supersededBy: Array<{ __typename?: 'ScalarDataset', id: string, magnitude?: number | null, unit?: string | null, code?: string | null }>, coordinateSystem?: { __typename?: 'CoordinateSystem', id: string } | null }
+  & ListScalarDatasetFragment
+);
+
 export type SceneFragment = { __typename?: 'Scene', descriptors: any, id: string, name: string, preferredView: PreferredView, backgroundColor?: Array<number> | null, animations: Array<(
     { __typename?: 'Animation' }
     & AnimationFragment
@@ -19196,6 +19679,30 @@ export type UpdateArrayDatasetNameMutationVariables = Exact<{
 
 
 export type UpdateArrayDatasetNameMutation = { __typename?: 'Mutation', updateArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string } };
+
+export type ClaimAtlasStructureMutationVariables = Exact<{
+  input: ClaimAtlasStructureInput;
+}>;
+
+
+export type ClaimAtlasStructureMutation = { __typename?: 'Mutation', claimAtlasStructure: { __typename?: 'AffineTransformation', id: string } | { __typename?: 'ByDimensionTransformation', id: string } | { __typename?: 'IdentityTransformation', id: string } | { __typename?: 'MapAxisTransformation', id: string } | { __typename?: 'RotationTransformation', id: string } | { __typename?: 'ScaleTransformation', id: string } | { __typename?: 'SequenceTransformation', id: string } | { __typename?: 'TranslationTransformation', id: string } | { __typename?: 'UnmappableTransformation', id: string } };
+
+export type UpdateAtlasMutationVariables = Exact<{
+  input: UpdateAtlasInput;
+}>;
+
+
+export type UpdateAtlasMutation = { __typename?: 'Mutation', updateAtlas: (
+    { __typename?: 'Atlas' }
+    & DetailAtlasFragment
+  ) };
+
+export type CreateEntityAtlasSceneMutationVariables = Exact<{
+  input: CreateEntityAtlasSceneInput;
+}>;
+
+
+export type CreateEntityAtlasSceneMutation = { __typename?: 'Mutation', createEntityAtlasScene: { __typename?: 'Scene', id: string } };
 
 export type CreateChartMutationVariables = Exact<{
   input: CreateChartInput;
@@ -19623,6 +20130,234 @@ export type DeleteDerivedMutationVariables = Exact<{
 
 
 export type DeleteDerivedMutation = { __typename?: 'Mutation', deleteDerived: Array<string> };
+
+export type EnsureEntityKindMutationVariables = Exact<{
+  input: EnsureEntityKindInput;
+}>;
+
+
+export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
+
+export type DeleteEntityKindMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteEntityKindMutation = { __typename?: 'Mutation', deleteEntityKind: string };
+
+export type CreateEntityMutationVariables = Exact<{
+  input: CreateEntityInput;
+}>;
+
+
+export type CreateEntityMutation = { __typename?: 'Mutation', createEntity: (
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  ) };
+
+export type UpdateEntityMutationVariables = Exact<{
+  input: UpdateEntityInput;
+}>;
+
+
+export type UpdateEntityMutation = { __typename?: 'Mutation', updateEntity: (
+    { __typename?: 'Entity', description?: string | null }
+    & ListEntityFragment
+  ) };
+
+export type DeleteEntityMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  cascade?: Scalars['Boolean']['input'];
+}>;
+
+
+export type DeleteEntityMutation = { __typename?: 'Mutation', deleteEntity: string };
+
+export type EnsureMentionAnchorMutationVariables = Exact<{
+  input: CreateCoordinateAnchorInput;
+}>;
+
+
+export type EnsureMentionAnchorMutation = { __typename?: 'Mutation', createCoordinateAnchor: { __typename?: 'CoordinateAnchor', id: string, coordinates: any } };
+
+export type CreateInstanceMentionMutationVariables = Exact<{
+  input: CreateInstanceMentionInput;
+}>;
+
+
+export type CreateInstanceMentionMutation = { __typename?: 'Mutation', createInstanceMention: (
+    { __typename?: 'InstanceMention' }
+    & ListInstanceMentionFragment
+  ) };
+
+export type CreateClassMentionMutationVariables = Exact<{
+  input: CreateClassMentionInput;
+}>;
+
+
+export type CreateClassMentionMutation = { __typename?: 'Mutation', createClassMention: (
+    { __typename?: 'ClassMention' }
+    & ListClassMentionFragment
+  ) };
+
+export type DeleteInstanceMentionMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteInstanceMentionMutation = { __typename?: 'Mutation', deleteInstanceMention: string };
+
+export type DeleteClassMentionMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteClassMentionMutation = { __typename?: 'Mutation', deleteClassMention: string };
+
+export type CreateProtocolMutationVariables = Exact<{
+  input: CreateProtocolInput;
+}>;
+
+
+export type CreateProtocolMutation = { __typename?: 'Mutation', createProtocol: (
+    { __typename?: 'Protocol' }
+    & DetailProtocolFragment
+  ) };
+
+export type DeleteProtocolMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteProtocolMutation = { __typename?: 'Mutation', deleteProtocol: string };
+
+export type RecordProtocolEventMutationVariables = Exact<{
+  input: RecordProtocolEventInput;
+}>;
+
+
+export type RecordProtocolEventMutation = { __typename?: 'Mutation', recordProtocolEvent: (
+    { __typename?: 'ProtocolEvent' }
+    & DetailProtocolEventFragment
+  ) };
+
+export type CreateProjectMutationVariables = Exact<{
+  input: CreateProjectInput;
+}>;
+
+
+export type CreateProjectMutation = { __typename?: 'Mutation', createProject: (
+    { __typename?: 'Project' }
+    & ListProjectFragment
+  ) };
+
+export type UpdateProjectMutationVariables = Exact<{
+  input: UpdateProjectInput;
+}>;
+
+
+export type UpdateProjectMutation = { __typename?: 'Mutation', updateProject: (
+    { __typename?: 'Project' }
+    & ListProjectFragment
+  ) };
+
+export type AddToProjectMutationVariables = Exact<{
+  input: ProjectMembersInput;
+}>;
+
+
+export type AddToProjectMutation = { __typename?: 'Mutation', addToProject: (
+    { __typename?: 'Project' }
+    & DetailProjectFragment
+  ) };
+
+export type RemoveFromProjectMutationVariables = Exact<{
+  input: ProjectMembersInput;
+}>;
+
+
+export type RemoveFromProjectMutation = { __typename?: 'Mutation', removeFromProject: (
+    { __typename?: 'Project' }
+    & DetailProjectFragment
+  ) };
+
+export type DeleteProjectMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteProjectMutation = { __typename?: 'Mutation', deleteProject: string };
+
+export type UpdateEntityKindMutationVariables = Exact<{
+  input: UpdateEntityKindInput;
+}>;
+
+
+export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
+
+export type UpdateProtocolMutationVariables = Exact<{
+  input: UpdateProtocolInput;
+}>;
+
+
+export type UpdateProtocolMutation = { __typename?: 'Mutation', updateProtocol: (
+    { __typename?: 'Protocol' }
+    & DetailProtocolFragment
+  ) };
+
+export type RecordMeasurementMutationVariables = Exact<{
+  input: RecordMeasurementInput;
+}>;
+
+
+export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasurement: (
+    { __typename?: 'MeasurementEvent' }
+    & DetailMeasurementEventFragment
+  ) };
+
+export type PinProjectMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  pin: Scalars['Boolean']['input'];
+}>;
+
+
+export type PinProjectMutation = { __typename?: 'Mutation', pinProject: { __typename?: 'Project', id: string, pinned: boolean } };
+
+export type DesignProjectMutationVariables = Exact<{
+  input: DesignProjectInput;
+}>;
+
+
+export type DesignProjectMutation = { __typename?: 'Mutation', designProject: (
+    { __typename?: 'Project' }
+    & DetailProjectFragment
+  ) };
+
+export type BlindProjectMutationVariables = Exact<{
+  input: ProjectBlindInput;
+}>;
+
+
+export type BlindProjectMutation = { __typename?: 'Mutation', blindProject: (
+    { __typename?: 'Project' }
+    & DetailProjectFragment
+  ) };
+
+export type UnblindProjectMutationVariables = Exact<{
+  input: ProjectBlindInput;
+}>;
+
+
+export type UnblindProjectMutation = { __typename?: 'Mutation', unblindProject: (
+    { __typename?: 'Project' }
+    & DetailProjectFragment
+  ) };
 
 export type From_File_LikeMutationVariables = Exact<{
   file: Scalars['FileLike']['input'];
@@ -20310,6 +21045,14 @@ export type CreateMeshCollectionMutation = { __typename?: 'Mutation', createMesh
     { __typename?: 'MeshCollection', fullLens?: { __typename?: 'MeshLens', id: string } | null }
     & MeshCollectionFragment
   ) };
+
+export type DeleteScalarDatasetMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  cascade?: Scalars['Boolean']['input'];
+}>;
+
+
+export type DeleteScalarDatasetMutation = { __typename?: 'Mutation', deleteScalarDataset: string };
 
 export type DeleteSceneMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -22001,6 +22744,120 @@ export type GetArrayDatasetIntrinsicSystemQuery = { __typename?: 'Query', arrayD
         & AxisFragment
       )> } | null } };
 
+export type GetAtlasesQueryVariables = Exact<{
+  filters?: InputMaybe<AtlasFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetAtlasesQuery = { __typename?: 'Query', atlases: Array<(
+    { __typename?: 'Atlas' }
+    & ListAtlasFragment
+  )> };
+
+export type GetAtlasQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetAtlasQuery = { __typename?: 'Query', atlas: (
+    { __typename?: 'Atlas' }
+    & DetailAtlasFragment
+  ) };
+
+export type AtlasOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type AtlasOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Atlas', value: string, label: string }> };
+
+export type GetAtlasStructuresQueryVariables = Exact<{
+  filters?: InputMaybe<AtlasStructureFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetAtlasStructuresQuery = { __typename?: 'Query', atlasStructures: Array<(
+    { __typename?: 'AtlasStructure' }
+    & ListAtlasStructureFragment
+  )> };
+
+export type GetAtlasStructureQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetAtlasStructureQuery = { __typename?: 'Query', atlasStructure: (
+    { __typename?: 'AtlasStructure' }
+    & DetailAtlasStructureFragment
+  ) };
+
+export type AtlasStructureOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  atlas: Scalars['ID']['input'];
+}>;
+
+
+export type AtlasStructureOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'AtlasStructure', value: string, label: string }> };
+
+export type GetDatasetAtlasClaimsQueryVariables = Exact<{
+  dataset: Scalars['ID']['input'];
+}>;
+
+
+export type GetDatasetAtlasClaimsQuery = { __typename?: 'Query', atlasStructures: Array<(
+    { __typename?: 'AtlasStructure', atlas: { __typename?: 'Atlas', id: string, name: string }, ancestors: Array<{ __typename?: 'AtlasStructure', id: string, acronym: string }> }
+    & ListAtlasStructureFragment
+  )> };
+
+export type GetAtlasStructureClaimsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  below: Scalars['Boolean']['input'];
+  coarser: Scalars['Boolean']['input'];
+}>;
+
+
+export type GetAtlasStructureClaimsQuery = { __typename?: 'Query', atlasStructure: { __typename?: 'AtlasStructure', id: string, claimedDatasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string }> } };
+
+export type AtlasDatasetOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type AtlasDatasetOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'ArrayDataset', value: string, label: string }> };
+
+export type SuggestedAtlasesQueryVariables = Exact<{
+  dataset?: InputMaybe<Scalars['ID']['input']>;
+  entity?: InputMaybe<Scalars['ID']['input']>;
+}>;
+
+
+export type SuggestedAtlasesQuery = { __typename?: 'Query', suggestedAtlases: Array<(
+    { __typename?: 'Atlas' }
+    & ListAtlasFragment
+  )> };
+
+export type PreviewEntityAtlasQueryVariables = Exact<{
+  entity: Scalars['ID']['input'];
+  atlas?: InputMaybe<Scalars['ID']['input']>;
+}>;
+
+
+export type PreviewEntityAtlasQuery = { __typename?: 'Query', previewEntityAtlas: { __typename?: 'EntityAtlasView', atlas: (
+      { __typename?: 'Atlas' }
+      & ListAtlasFragment
+    ), scene: (
+      { __typename?: 'Scene' }
+      & SceneFragment
+    ), data: Array<{ __typename?: 'EntityAtlasData', placed: boolean, dataset: { __typename?: 'ArrayDataset', id: string, name: string }, structures: Array<(
+        { __typename?: 'AtlasStructure' }
+        & ListAtlasStructureFragment
+      )> }> } };
+
 export type AttributePlansQueryVariables = Exact<{
   system: Scalars['ID']['input'];
   maxDepth?: InputMaybe<Scalars['Int']['input']>;
@@ -22696,6 +23553,16 @@ export type PreflightDeleteTableDatasetQuery = { __typename?: 'Query', preflight
     & DeletePreflightFragment
   ) };
 
+export type PreflightDeleteScalarDatasetQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteScalarDatasetQuery = { __typename?: 'Query', preflightDeleteScalarDataset: (
+    { __typename?: 'DeletePreflight' }
+    & DeletePreflightFragment
+  ) };
+
 export type PreflightDeleteSparseDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -22775,6 +23642,309 @@ export type PreflightDeleteDerivedQueryVariables = Exact<{
 export type PreflightDeleteDerivedQuery = { __typename?: 'Query', preflightDeleteDerived: (
     { __typename?: 'DeletePreflight' }
     & DeletePreflightFragment
+  ) };
+
+export type GetEntityKindsQueryVariables = Exact<{
+  filters?: InputMaybe<EntityKindFilter>;
+  ordering?: InputMaybe<Array<EntityKindOrder> | EntityKindOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & ListEntityKindFragment
+  )> };
+
+export type GetEntityKindQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetEntityKindQuery = { __typename?: 'Query', entityKind: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
+
+export type EntityKindOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type EntityKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type GetEntitiesQueryVariables = Exact<{
+  filters?: InputMaybe<EntityFilter>;
+  ordering?: InputMaybe<Array<EntityOrder> | EntityOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetEntitiesQuery = { __typename?: 'Query', entities: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )> };
+
+export type GetEntityQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  inherited?: Scalars['Boolean']['input'];
+}>;
+
+
+export type GetEntityQuery = { __typename?: 'Query', entity: (
+    { __typename?: 'Entity', history: Array<(
+      { __typename?: 'Participant' }
+      & HistoryEntryFragment
+    )>, scalars: Array<(
+      { __typename?: 'ScalarDataset' }
+      & ListScalarDatasetFragment
+    )> }
+    & DetailEntityFragment
+  ) };
+
+export type EntityOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  kind?: InputMaybe<Scalars['ID']['input']>;
+  kindKey?: InputMaybe<Scalars['String']['input']>;
+  category?: InputMaybe<Array<KindCategory> | KindCategory>;
+}>;
+
+
+export type EntityOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string }> };
+
+export type GetInstanceMentionsQueryVariables = Exact<{
+  filters?: InputMaybe<InstanceMentionFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetInstanceMentionsQuery = { __typename?: 'Query', instanceMentions: Array<(
+    { __typename?: 'InstanceMention' }
+    & ListInstanceMentionFragment
+  )> };
+
+export type GetClassMentionsQueryVariables = Exact<{
+  filters?: InputMaybe<ClassMentionFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetClassMentionsQuery = { __typename?: 'Query', classMentions: Array<(
+    { __typename?: 'ClassMention' }
+    & ListClassMentionFragment
+  )> };
+
+export type GetProtocolsQueryVariables = Exact<{
+  filters?: InputMaybe<ProtocolFilter>;
+  ordering?: InputMaybe<Array<ProtocolOrder> | ProtocolOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetProtocolsQuery = { __typename?: 'Query', protocols: Array<(
+    { __typename?: 'Protocol' }
+    & ListProtocolFragment
+  )> };
+
+export type GetProtocolQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetProtocolQuery = { __typename?: 'Query', protocol: (
+    { __typename?: 'Protocol' }
+    & DetailProtocolFragment
+  ) };
+
+export type ProtocolOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type ProtocolOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Protocol', value: string, label: string }> };
+
+export type GetProtocolEventsQueryVariables = Exact<{
+  filters?: InputMaybe<ProtocolEventFilter>;
+  ordering?: InputMaybe<Array<ProtocolEventOrder> | ProtocolEventOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetProtocolEventsQuery = { __typename?: 'Query', protocolEvents: Array<(
+    { __typename?: 'ProtocolEvent' }
+    & ListProtocolEventFragment
+  )> };
+
+export type GetProtocolEventQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetProtocolEventQuery = { __typename?: 'Query', protocolEvent: (
+    { __typename?: 'ProtocolEvent' }
+    & DetailProtocolEventFragment
+  ) };
+
+export type GetProjectsQueryVariables = Exact<{
+  filters?: InputMaybe<ProjectFilter>;
+  ordering?: InputMaybe<Array<ProjectOrder> | ProjectOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetProjectsQuery = { __typename?: 'Query', projects: Array<(
+    { __typename?: 'Project' }
+    & ListProjectFragment
+  )> };
+
+export type GetProjectQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetProjectQuery = { __typename?: 'Query', project: (
+    { __typename?: 'Project', scalars: Array<(
+      { __typename?: 'ScalarDataset' }
+      & ListScalarDatasetFragment
+    )> }
+    & DetailProjectFragment
+  ) };
+
+export type ProjectOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type ProjectOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Project', value: string, label: string }> };
+
+export type RegionKindOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type RegionKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type GetMeasurementEventsQueryVariables = Exact<{
+  filters?: InputMaybe<MeasurementEventFilter>;
+  ordering?: InputMaybe<Array<MeasurementEventOrder> | MeasurementEventOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetMeasurementEventsQuery = { __typename?: 'Query', measurementEvents: Array<(
+    { __typename?: 'MeasurementEvent' }
+    & ListMeasurementEventFragment
+  )> };
+
+export type GetMeasurementEventQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetMeasurementEventQuery = { __typename?: 'Query', measurementEvent: (
+    { __typename?: 'MeasurementEvent' }
+    & DetailMeasurementEventFragment
+  ) };
+
+export type DatasetAcquisitionQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DatasetAcquisitionQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, acquisitionStart?: any | null, acquisitionEnd?: any | null } };
+
+export type GetProjectPinsQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type GetProjectPinsQuery = { __typename?: 'Query', projects: Array<{ __typename?: 'Project', id: string, pinned: boolean }> };
+
+export type GetEntityMeasuredQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetEntityMeasuredQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, measured: Array<(
+      { __typename?: 'MeasuredNode' }
+      & MeasuredNodeFragment
+    )> } };
+
+export type GetProjectMeasuredQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetProjectMeasuredQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, measured: Array<(
+      { __typename?: 'MeasuredNode' }
+      & MeasuredNodeFragment
+    )> } };
+
+export type FluorophoreOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type FluorophoreOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type ChannelLabellingQueryVariables = Exact<{
+  dataset: Scalars['ID']['input'];
+}>;
+
+
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: Length | null, emission?: Length | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
+          { __typename?: 'EntityKind' }
+          & KindRefFragment
+        ) }>, candidates: Array<(
+        { __typename?: 'EntityKind' }
+        & KindRefFragment
+      )>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: (
+          { __typename?: 'EntityKind' }
+          & KindRefFragment
+        ), via?: (
+          { __typename?: 'EntityKind' }
+          & KindRefFragment
+        ) | null, events: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
+
+export type GetPlayableProtocolsQueryVariables = Exact<{
+  entity: Scalars['ID']['input'];
+}>;
+
+
+export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string, description?: string | null, version: { __typename?: 'ProtocolVersion', number: number }, roles: Array<(
+      { __typename?: 'ProtocolRole' }
+      & ProtocolRoleFragment
+    )> }> };
+
+export type SubjectKindOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type SubjectKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type PreviewProjectDesignQueryVariables = Exact<{
+  input: DesignProjectInput;
+}>;
+
+
+export type PreviewProjectDesignQuery = { __typename?: 'Query', previewProjectDesign: { __typename?: 'ProjectDesignPreview', unassigned: number, conflicts: number, error?: string | null, slots: Array<{ __typename?: 'SlotPreview', key: string, label?: string | null, count: number, min: number, max?: number | null, included: number }>, groups: Array<{ __typename?: 'GroupPreview', key: string, label?: string | null, count: number }> } };
+
+export type GetProjectDesignQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetProjectDesignQuery = { __typename?: 'Query', project: (
+    { __typename?: 'Project', id: string, name: string, description?: string | null }
+    & ProjectDesignFragment
   ) };
 
 export type GetFileQueryVariables = Exact<{
@@ -23458,6 +24628,19 @@ export type GetLineageQueryVariables = Exact<{
 
 export type GetLineageQuery = { __typename?: 'Query', lineage: { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> } };
 
+export type MeasuredNodeFragment = { __typename?: 'MeasuredNode', key: string, kind: LineageNodeKind, id: string, name: string, root: string, source: { __typename?: 'LineageRef', key: string, kind: LineageNodeKind, id: string, name: string } };
+
+export type MeasuredFromQueryVariables = Exact<{
+  starts: Array<LineageRootInput> | LineageRootInput;
+  viaDerived?: Scalars['Boolean']['input'];
+}>;
+
+
+export type MeasuredFromQuery = { __typename?: 'Query', measured: Array<(
+    { __typename?: 'MeasuredNode' }
+    & MeasuredNodeFragment
+  )> };
+
 export type GetMeshObjectInfoQueryVariables = Exact<{
   collection: Scalars['ID']['input'];
   object: Scalars['Int']['input'];
@@ -23655,6 +24838,27 @@ export type RowPlanQuery = { __typename?: 'Query', rowPlan: { __typename?: 'RowP
       { __typename?: 'Hop' }
       & RowPlanHopFragment
     )> } };
+
+export type GetScalarDatasetsQueryVariables = Exact<{
+  filters?: InputMaybe<ScalarDatasetFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetScalarDatasetsQuery = { __typename?: 'Query', scalarDatasets: Array<(
+    { __typename?: 'ScalarDataset' }
+    & ListScalarDatasetFragment
+  )> };
+
+export type GetScalarDatasetQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetScalarDatasetQuery = { __typename?: 'Query', scalarDataset: (
+    { __typename?: 'ScalarDataset' }
+    & DetailScalarDatasetFragment
+  ) };
 
 export type GetSceneQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -25121,6 +26325,10 @@ export const ResidentFragmentDoc = gql`
     id
     label
   }
+  ... on ScalarDataset {
+    id
+    name
+  }
 }
     ${LensSubjectFragmentDoc}`;
 export const AxisFragmentDoc = gql`
@@ -25317,6 +26525,7 @@ export const TransformationFragmentDoc = gql`
       scale
       translation
       affine
+      constant
       field {
         values
         spatial
@@ -25386,6 +26595,80 @@ export const ArrayDatasetFragmentDoc = gql`
 }
     ${SpaceAxesFragmentDoc}
 ${DataArrayFragmentDoc}`;
+export const KindRefFragmentDoc = gql`
+    fragment KindRef on EntityKind {
+  id
+  key
+  label
+}
+    `;
+export const ListAtlasFragmentDoc = gql`
+    fragment ListAtlas on Atlas {
+  id
+  name
+  version
+  reference
+  species {
+    ...KindRef
+  }
+  frame {
+    id
+    name
+  }
+  structureTable {
+    id
+    name
+  }
+}
+    ${KindRefFragmentDoc}`;
+export const AtlasVolumeFragmentDoc = gql`
+    fragment AtlasVolume on AtlasVolume {
+  id
+  role
+  resolution
+  dataset {
+    id
+    name
+  }
+}
+    `;
+export const DetailAtlasFragmentDoc = gql`
+    fragment DetailAtlas on Atlas {
+  ...ListAtlas
+  description
+  source
+  createdAt
+  volumes {
+    ...AtlasVolume
+  }
+}
+    ${ListAtlasFragmentDoc}
+${AtlasVolumeFragmentDoc}`;
+export const ListAtlasStructureFragmentDoc = gql`
+    fragment ListAtlasStructure on AtlasStructure {
+  id
+  index
+  acronym
+  name
+  color
+}
+    `;
+export const DetailAtlasStructureFragmentDoc = gql`
+    fragment DetailAtlasStructure on AtlasStructure {
+  ...ListAtlasStructure
+  atlas {
+    id
+    name
+    version
+  }
+  ancestors {
+    ...ListAtlasStructure
+  }
+  children {
+    ...ListAtlasStructure
+  }
+}
+    ${ListAtlasStructureFragmentDoc}`;
 export const FabriksStoreFragmentDoc = gql`
     fragment FabriksStore on FabriksStore {
   id
@@ -26273,6 +27556,535 @@ export const DerivedResidentFragmentDoc = gql`
   }
 }
     `;
+export const ListEntityKindFragmentDoc = gql`
+    fragment ListEntityKind on EntityKind {
+  id
+  key
+  label
+  description
+  category
+}
+    `;
+export const DetailEntityKindFragmentDoc = gql`
+    fragment DetailEntityKind on EntityKind {
+  ...ListEntityKind
+  createdAt
+  targets {
+    ...KindRef
+  }
+  host {
+    ...KindRef
+  }
+  fluorophore {
+    ...KindRef
+  }
+  excitationPeak
+  emissionPeak
+}
+    ${ListEntityKindFragmentDoc}
+${KindRefFragmentDoc}`;
+export const MentionAnchorFragmentDoc = gql`
+    fragment MentionAnchor on CoordinateAnchor {
+  id
+  coordinates
+  dataset {
+    id
+    name
+  }
+  table {
+    id
+    name
+  }
+  sparse {
+    id
+    name
+  }
+}
+    `;
+export const ListClassMentionFragmentDoc = gql`
+    fragment ListClassMention on ClassMention {
+  id
+  verb
+  label
+  createdAt
+  kind {
+    id
+    key
+    label
+  }
+  anchor {
+    ...MentionAnchor
+  }
+  segmentation {
+    ...MentionAnchor
+  }
+  annotation {
+    id
+    name
+    kind
+    collection {
+      id
+      name
+    }
+  }
+}
+    ${MentionAnchorFragmentDoc}`;
+export const ProtocolRoleFragmentDoc = gql`
+    fragment ProtocolRole on ProtocolRole {
+  key
+  direction
+  kinds
+  categories
+  min
+  max
+  implicit
+}
+    `;
+export const ProtocolParameterFragmentDoc = gql`
+    fragment ProtocolParameter on ProtocolParameter {
+  key
+  type
+  unit
+}
+    `;
+export const ListProtocolFragmentDoc = gql`
+    fragment ListProtocol on Protocol {
+  id
+  name
+  description
+  createdAt
+  creator {
+    sub
+  }
+  roles {
+    ...ProtocolRole
+  }
+  parameters {
+    ...ProtocolParameter
+  }
+  version {
+    id
+    number
+  }
+}
+    ${ProtocolRoleFragmentDoc}
+${ProtocolParameterFragmentDoc}`;
+export const ProtocolVersionSpecFragmentDoc = gql`
+    fragment ProtocolVersionSpec on ProtocolVersion {
+  id
+  number
+  date
+  change
+  name
+  document
+  action
+  roles {
+    ...ProtocolRole
+  }
+  parameters {
+    ...ProtocolParameter
+  }
+  participantParameters {
+    ...ProtocolParameter
+  }
+}
+    ${ProtocolRoleFragmentDoc}
+${ProtocolParameterFragmentDoc}`;
+export const DetailProtocolFragmentDoc = gql`
+    fragment DetailProtocol on Protocol {
+  ...ListProtocol
+  creator {
+    sub
+    preferredUsername
+  }
+  document
+  action
+  participantParameters {
+    ...ProtocolParameter
+  }
+  version {
+    ...ProtocolVersionSpec
+  }
+  versions {
+    id
+    number
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+  }
+}
+    ${ListProtocolFragmentDoc}
+${ProtocolParameterFragmentDoc}
+${ProtocolVersionSpecFragmentDoc}`;
+export const EventParticipantFragmentDoc = gql`
+    fragment EventParticipant on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+    kind {
+      id
+      key
+      label
+      category
+    }
+  }
+}
+    `;
+export const ListProtocolEventFragmentDoc = gql`
+    fragment ListProtocolEvent on ProtocolEvent {
+  id
+  start
+  end
+  note
+  retracts
+  parameters
+  protocol {
+    id
+    name
+  }
+  protocolVersion {
+    id
+    number
+    parameters {
+      ...ProtocolParameter
+    }
+    participantParameters {
+      ...ProtocolParameter
+    }
+  }
+  participants {
+    ...EventParticipant
+  }
+}
+    ${ProtocolParameterFragmentDoc}
+${EventParticipantFragmentDoc}`;
+export const DetailProtocolEventFragmentDoc = gql`
+    fragment DetailProtocolEvent on ProtocolEvent {
+  ...ListProtocolEvent
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  supersedes {
+    id
+    start
+  }
+  supersededBy {
+    id
+    start
+    retracts
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+    ${ListProtocolEventFragmentDoc}
+${ProtocolVersionSpecFragmentDoc}`;
+export const HistoryEntryFragmentDoc = gql`
+    fragment HistoryEntry on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+  }
+  event {
+    ...ListProtocolEvent
+  }
+}
+    ${ListProtocolEventFragmentDoc}`;
+export const ListEntityFragmentDoc = gql`
+    fragment ListEntity on Entity {
+  id
+  name
+  reference
+  createdAt
+  creator {
+    sub
+  }
+  kind {
+    id
+    key
+    label
+    category
+  }
+  partOf {
+    id
+    name
+  }
+}
+    `;
+export const ListInstanceMentionFragmentDoc = gql`
+    fragment ListInstanceMention on InstanceMention {
+  id
+  verb
+  label
+  createdAt
+  acquiredAt
+  entity {
+    id
+    name
+    kind {
+      id
+      key
+      label
+    }
+  }
+  anchor {
+    ...MentionAnchor
+  }
+  segmentation {
+    ...MentionAnchor
+  }
+  annotation {
+    id
+    name
+    kind
+    collection {
+      id
+      name
+    }
+  }
+  scalar {
+    id
+    name
+    key
+  }
+  region {
+    id
+    key
+    label
+  }
+  measurement {
+    id
+    name
+    start
+  }
+}
+    ${MentionAnchorFragmentDoc}`;
+export const ListMeasurementEventFragmentDoc = gql`
+    fragment ListMeasurementEvent on MeasurementEvent {
+  id
+  name
+  creator {
+    sub
+  }
+  supersededBy {
+    id
+    retracts
+  }
+  start
+  end
+  note
+  retracts
+  protocol {
+    id
+    name
+  }
+  measured {
+    ...ListInstanceMention
+  }
+}
+    ${ListInstanceMentionFragmentDoc}`;
+export const DetailEntityFragmentDoc = gql`
+    fragment DetailEntity on Entity {
+  ...ListEntity
+  creator {
+    sub
+    preferredUsername
+  }
+  description
+  frame {
+    id
+    name
+  }
+  partOf {
+    id
+    name
+    partOf {
+      id
+      name
+      partOf {
+        id
+        name
+        partOf {
+          id
+          name
+          partOf {
+            id
+            name
+          }
+        }
+      }
+    }
+  }
+  parts(pagination: {limit: 200}) {
+    ...ListEntity
+  }
+  measurements(inherited: true, parts: true) {
+    ...ListMeasurementEvent
+  }
+}
+    ${ListEntityFragmentDoc}
+${ListMeasurementEventFragmentDoc}`;
+export const ListProjectFragmentDoc = gql`
+    fragment ListProject on Project {
+  id
+  name
+  description
+  createdAt
+  entityCount
+  pinned
+  creator {
+    sub
+  }
+}
+    `;
+export const EventRuleFragmentDoc = gql`
+    fragment EventRule on EventRule {
+  protocol
+  role
+  where {
+    parameter
+    equals
+  }
+  withKind
+  withEntity
+  after
+  before
+}
+    `;
+export const ProjectSlotFragmentDoc = gql`
+    fragment ProjectSlot on ProjectSlot {
+  key
+  label
+  kinds
+  categories
+  min
+  max
+  include {
+    ...EventRule
+  }
+  members {
+    ...ListEntity
+  }
+  included
+}
+    ${EventRuleFragmentDoc}
+${ListEntityFragmentDoc}`;
+export const ProjectGroupFragmentDoc = gql`
+    fragment ProjectGroup on ProjectGroup {
+  key
+  label
+  slot
+  rule {
+    ...EventRule
+  }
+  members {
+    ...ListEntity
+  }
+}
+    ${EventRuleFragmentDoc}
+${ListEntityFragmentDoc}`;
+export const ProjectBlindingFragmentDoc = gql`
+    fragment ProjectBlinding on ProjectBlinding {
+  id
+  sub
+  blindedAt
+  unblindedAt
+  blindedBy {
+    sub
+  }
+  unblindedBy {
+    sub
+  }
+}
+    `;
+export const ProjectDesignFragmentDoc = gql`
+    fragment ProjectDesign on Project {
+  blinded
+  owned
+  layout {
+    ...ProjectSlot
+  }
+  groups {
+    ...ProjectGroup
+  }
+  allocation {
+    entity {
+      ...ListEntity
+    }
+    groups
+    status
+  }
+  blindings {
+    ...ProjectBlinding
+  }
+}
+    ${ProjectSlotFragmentDoc}
+${ProjectGroupFragmentDoc}
+${ListEntityFragmentDoc}
+${ProjectBlindingFragmentDoc}`;
+export const DetailProjectFragmentDoc = gql`
+    fragment DetailProject on Project {
+  ...ListProject
+  members: entityCount(inherited: false)
+  entities {
+    ...ListEntity
+  }
+  ...ProjectDesign
+}
+    ${ListProjectFragmentDoc}
+${ListEntityFragmentDoc}
+${ProjectDesignFragmentDoc}`;
+export const DetailMeasurementEventFragmentDoc = gql`
+    fragment DetailMeasurementEvent on MeasurementEvent {
+  ...ListMeasurementEvent
+  parameters
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  supersedes {
+    id
+    start
+  }
+  supersededBy {
+    id
+    start
+    retracts
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+    ${ListMeasurementEventFragmentDoc}
+${ProtocolVersionSpecFragmentDoc}`;
 export const BigFileStoreFragmentDoc = gql`
     fragment BigFileStore on BigFileStore {
   id
@@ -26824,6 +28636,34 @@ export const ListMeshCollectionFragmentDoc = gql`
   specVersion
 }
     `;
+export const ListScalarDatasetFragmentDoc = gql`
+    fragment ListScalarDataset on ScalarDataset {
+  id
+  name
+  key
+  magnitude
+  unit
+  code
+  createdAt
+  supersedes {
+    id
+  }
+}
+    `;
+export const DetailScalarDatasetFragmentDoc = gql`
+    fragment DetailScalarDataset on ScalarDataset {
+  ...ListScalarDataset
+  supersededBy {
+    id
+    magnitude
+    unit
+    code
+  }
+  coordinateSystem {
+    id
+  }
+}
+    ${ListScalarDatasetFragmentDoc}`;
 export const CameraStateFragmentDoc = gql`
     fragment CameraState on CameraState {
   position
@@ -27839,6 +29679,21 @@ export const WindowLensSubjectFragmentDoc = gql`
 }
     ${LensSubjectFragmentDoc}
 ${AxisFragmentDoc}`;
+export const MeasuredNodeFragmentDoc = gql`
+    fragment MeasuredNode on MeasuredNode {
+  key
+  kind
+  id
+  name
+  root
+  source {
+    key
+    kind
+    id
+    name
+  }
+}
+    `;
 export const SparseColouringSourceDocument = gql`
     query SparseColouringSource($id: ID!) {
   sparseDataset(id: $id) {
@@ -28278,6 +30133,105 @@ export function useUpdateArrayDatasetNameMutation(baseOptions?: ApolloReactHooks
 export type UpdateArrayDatasetNameMutationHookResult = ReturnType<typeof useUpdateArrayDatasetNameMutation>;
 export type UpdateArrayDatasetNameMutationResult = Apollo.MutationResult<UpdateArrayDatasetNameMutation>;
 export type UpdateArrayDatasetNameMutationOptions = Apollo.BaseMutationOptions<UpdateArrayDatasetNameMutation, UpdateArrayDatasetNameMutationVariables>;
+export const ClaimAtlasStructureDocument = gql`
+    mutation ClaimAtlasStructure($input: ClaimAtlasStructureInput!) {
+  claimAtlasStructure(input: $input) {
+    id
+  }
+}
+    `;
+export type ClaimAtlasStructureMutationFn = Apollo.MutationFunction<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>;
+
+/**
+ * __useClaimAtlasStructureMutation__
+ *
+ * To run a mutation, you first call `useClaimAtlasStructureMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useClaimAtlasStructureMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [claimAtlasStructureMutation, { data, loading, error }] = useClaimAtlasStructureMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useClaimAtlasStructureMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>(ClaimAtlasStructureDocument, options);
+      }
+export type ClaimAtlasStructureMutationHookResult = ReturnType<typeof useClaimAtlasStructureMutation>;
+export type ClaimAtlasStructureMutationResult = Apollo.MutationResult<ClaimAtlasStructureMutation>;
+export type ClaimAtlasStructureMutationOptions = Apollo.BaseMutationOptions<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>;
+export const UpdateAtlasDocument = gql`
+    mutation UpdateAtlas($input: UpdateAtlasInput!) {
+  updateAtlas(input: $input) {
+    ...DetailAtlas
+  }
+}
+    ${DetailAtlasFragmentDoc}`;
+export type UpdateAtlasMutationFn = Apollo.MutationFunction<UpdateAtlasMutation, UpdateAtlasMutationVariables>;
+
+/**
+ * __useUpdateAtlasMutation__
+ *
+ * To run a mutation, you first call `useUpdateAtlasMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateAtlasMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateAtlasMutation, { data, loading, error }] = useUpdateAtlasMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateAtlasMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateAtlasMutation, UpdateAtlasMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateAtlasMutation, UpdateAtlasMutationVariables>(UpdateAtlasDocument, options);
+      }
+export type UpdateAtlasMutationHookResult = ReturnType<typeof useUpdateAtlasMutation>;
+export type UpdateAtlasMutationResult = Apollo.MutationResult<UpdateAtlasMutation>;
+export type UpdateAtlasMutationOptions = Apollo.BaseMutationOptions<UpdateAtlasMutation, UpdateAtlasMutationVariables>;
+export const CreateEntityAtlasSceneDocument = gql`
+    mutation CreateEntityAtlasScene($input: CreateEntityAtlasSceneInput!) {
+  createEntityAtlasScene(input: $input) {
+    id
+  }
+}
+    `;
+export type CreateEntityAtlasSceneMutationFn = Apollo.MutationFunction<CreateEntityAtlasSceneMutation, CreateEntityAtlasSceneMutationVariables>;
+
+/**
+ * __useCreateEntityAtlasSceneMutation__
+ *
+ * To run a mutation, you first call `useCreateEntityAtlasSceneMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateEntityAtlasSceneMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createEntityAtlasSceneMutation, { data, loading, error }] = useCreateEntityAtlasSceneMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateEntityAtlasSceneMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateEntityAtlasSceneMutation, CreateEntityAtlasSceneMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateEntityAtlasSceneMutation, CreateEntityAtlasSceneMutationVariables>(CreateEntityAtlasSceneDocument, options);
+      }
+export type CreateEntityAtlasSceneMutationHookResult = ReturnType<typeof useCreateEntityAtlasSceneMutation>;
+export type CreateEntityAtlasSceneMutationResult = Apollo.MutationResult<CreateEntityAtlasSceneMutation>;
+export type CreateEntityAtlasSceneMutationOptions = Apollo.BaseMutationOptions<CreateEntityAtlasSceneMutation, CreateEntityAtlasSceneMutationVariables>;
 export const CreateChartDocument = gql`
     mutation CreateChart($input: CreateChartInput!) {
   createChart(input: $input) {
@@ -29779,6 +31733,824 @@ export function useDeleteDerivedMutation(baseOptions?: ApolloReactHooks.Mutation
 export type DeleteDerivedMutationHookResult = ReturnType<typeof useDeleteDerivedMutation>;
 export type DeleteDerivedMutationResult = Apollo.MutationResult<DeleteDerivedMutation>;
 export type DeleteDerivedMutationOptions = Apollo.BaseMutationOptions<DeleteDerivedMutation, DeleteDerivedMutationVariables>;
+export const EnsureEntityKindDocument = gql`
+    mutation EnsureEntityKind($input: EnsureEntityKindInput!) {
+  ensureEntityKind(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type EnsureEntityKindMutationFn = Apollo.MutationFunction<EnsureEntityKindMutation, EnsureEntityKindMutationVariables>;
+
+/**
+ * __useEnsureEntityKindMutation__
+ *
+ * To run a mutation, you first call `useEnsureEntityKindMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useEnsureEntityKindMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [ensureEntityKindMutation, { data, loading, error }] = useEnsureEntityKindMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useEnsureEntityKindMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<EnsureEntityKindMutation, EnsureEntityKindMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<EnsureEntityKindMutation, EnsureEntityKindMutationVariables>(EnsureEntityKindDocument, options);
+      }
+export type EnsureEntityKindMutationHookResult = ReturnType<typeof useEnsureEntityKindMutation>;
+export type EnsureEntityKindMutationResult = Apollo.MutationResult<EnsureEntityKindMutation>;
+export type EnsureEntityKindMutationOptions = Apollo.BaseMutationOptions<EnsureEntityKindMutation, EnsureEntityKindMutationVariables>;
+export const DeleteEntityKindDocument = gql`
+    mutation DeleteEntityKind($id: ID!) {
+  deleteEntityKind(input: {id: $id})
+}
+    `;
+export type DeleteEntityKindMutationFn = Apollo.MutationFunction<DeleteEntityKindMutation, DeleteEntityKindMutationVariables>;
+
+/**
+ * __useDeleteEntityKindMutation__
+ *
+ * To run a mutation, you first call `useDeleteEntityKindMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteEntityKindMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteEntityKindMutation, { data, loading, error }] = useDeleteEntityKindMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteEntityKindMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteEntityKindMutation, DeleteEntityKindMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteEntityKindMutation, DeleteEntityKindMutationVariables>(DeleteEntityKindDocument, options);
+      }
+export type DeleteEntityKindMutationHookResult = ReturnType<typeof useDeleteEntityKindMutation>;
+export type DeleteEntityKindMutationResult = Apollo.MutationResult<DeleteEntityKindMutation>;
+export type DeleteEntityKindMutationOptions = Apollo.BaseMutationOptions<DeleteEntityKindMutation, DeleteEntityKindMutationVariables>;
+export const CreateEntityDocument = gql`
+    mutation CreateEntity($input: CreateEntityInput!) {
+  createEntity(input: $input) {
+    ...ListEntity
+  }
+}
+    ${ListEntityFragmentDoc}`;
+export type CreateEntityMutationFn = Apollo.MutationFunction<CreateEntityMutation, CreateEntityMutationVariables>;
+
+/**
+ * __useCreateEntityMutation__
+ *
+ * To run a mutation, you first call `useCreateEntityMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateEntityMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createEntityMutation, { data, loading, error }] = useCreateEntityMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateEntityMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateEntityMutation, CreateEntityMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateEntityMutation, CreateEntityMutationVariables>(CreateEntityDocument, options);
+      }
+export type CreateEntityMutationHookResult = ReturnType<typeof useCreateEntityMutation>;
+export type CreateEntityMutationResult = Apollo.MutationResult<CreateEntityMutation>;
+export type CreateEntityMutationOptions = Apollo.BaseMutationOptions<CreateEntityMutation, CreateEntityMutationVariables>;
+export const UpdateEntityDocument = gql`
+    mutation UpdateEntity($input: UpdateEntityInput!) {
+  updateEntity(input: $input) {
+    ...ListEntity
+    description
+  }
+}
+    ${ListEntityFragmentDoc}`;
+export type UpdateEntityMutationFn = Apollo.MutationFunction<UpdateEntityMutation, UpdateEntityMutationVariables>;
+
+/**
+ * __useUpdateEntityMutation__
+ *
+ * To run a mutation, you first call `useUpdateEntityMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateEntityMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateEntityMutation, { data, loading, error }] = useUpdateEntityMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateEntityMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateEntityMutation, UpdateEntityMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateEntityMutation, UpdateEntityMutationVariables>(UpdateEntityDocument, options);
+      }
+export type UpdateEntityMutationHookResult = ReturnType<typeof useUpdateEntityMutation>;
+export type UpdateEntityMutationResult = Apollo.MutationResult<UpdateEntityMutation>;
+export type UpdateEntityMutationOptions = Apollo.BaseMutationOptions<UpdateEntityMutation, UpdateEntityMutationVariables>;
+export const DeleteEntityDocument = gql`
+    mutation DeleteEntity($id: ID!, $cascade: Boolean! = false) {
+  deleteEntity(input: {id: $id, cascade: $cascade})
+}
+    `;
+export type DeleteEntityMutationFn = Apollo.MutationFunction<DeleteEntityMutation, DeleteEntityMutationVariables>;
+
+/**
+ * __useDeleteEntityMutation__
+ *
+ * To run a mutation, you first call `useDeleteEntityMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteEntityMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteEntityMutation, { data, loading, error }] = useDeleteEntityMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      cascade: // value for 'cascade'
+ *   },
+ * });
+ */
+export function useDeleteEntityMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteEntityMutation, DeleteEntityMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteEntityMutation, DeleteEntityMutationVariables>(DeleteEntityDocument, options);
+      }
+export type DeleteEntityMutationHookResult = ReturnType<typeof useDeleteEntityMutation>;
+export type DeleteEntityMutationResult = Apollo.MutationResult<DeleteEntityMutation>;
+export type DeleteEntityMutationOptions = Apollo.BaseMutationOptions<DeleteEntityMutation, DeleteEntityMutationVariables>;
+export const EnsureMentionAnchorDocument = gql`
+    mutation EnsureMentionAnchor($input: CreateCoordinateAnchorInput!) {
+  createCoordinateAnchor(input: $input) {
+    id
+    coordinates
+  }
+}
+    `;
+export type EnsureMentionAnchorMutationFn = Apollo.MutationFunction<EnsureMentionAnchorMutation, EnsureMentionAnchorMutationVariables>;
+
+/**
+ * __useEnsureMentionAnchorMutation__
+ *
+ * To run a mutation, you first call `useEnsureMentionAnchorMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useEnsureMentionAnchorMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [ensureMentionAnchorMutation, { data, loading, error }] = useEnsureMentionAnchorMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useEnsureMentionAnchorMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<EnsureMentionAnchorMutation, EnsureMentionAnchorMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<EnsureMentionAnchorMutation, EnsureMentionAnchorMutationVariables>(EnsureMentionAnchorDocument, options);
+      }
+export type EnsureMentionAnchorMutationHookResult = ReturnType<typeof useEnsureMentionAnchorMutation>;
+export type EnsureMentionAnchorMutationResult = Apollo.MutationResult<EnsureMentionAnchorMutation>;
+export type EnsureMentionAnchorMutationOptions = Apollo.BaseMutationOptions<EnsureMentionAnchorMutation, EnsureMentionAnchorMutationVariables>;
+export const CreateInstanceMentionDocument = gql`
+    mutation CreateInstanceMention($input: CreateInstanceMentionInput!) {
+  createInstanceMention(input: $input) {
+    ...ListInstanceMention
+  }
+}
+    ${ListInstanceMentionFragmentDoc}`;
+export type CreateInstanceMentionMutationFn = Apollo.MutationFunction<CreateInstanceMentionMutation, CreateInstanceMentionMutationVariables>;
+
+/**
+ * __useCreateInstanceMentionMutation__
+ *
+ * To run a mutation, you first call `useCreateInstanceMentionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateInstanceMentionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createInstanceMentionMutation, { data, loading, error }] = useCreateInstanceMentionMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateInstanceMentionMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateInstanceMentionMutation, CreateInstanceMentionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateInstanceMentionMutation, CreateInstanceMentionMutationVariables>(CreateInstanceMentionDocument, options);
+      }
+export type CreateInstanceMentionMutationHookResult = ReturnType<typeof useCreateInstanceMentionMutation>;
+export type CreateInstanceMentionMutationResult = Apollo.MutationResult<CreateInstanceMentionMutation>;
+export type CreateInstanceMentionMutationOptions = Apollo.BaseMutationOptions<CreateInstanceMentionMutation, CreateInstanceMentionMutationVariables>;
+export const CreateClassMentionDocument = gql`
+    mutation CreateClassMention($input: CreateClassMentionInput!) {
+  createClassMention(input: $input) {
+    ...ListClassMention
+  }
+}
+    ${ListClassMentionFragmentDoc}`;
+export type CreateClassMentionMutationFn = Apollo.MutationFunction<CreateClassMentionMutation, CreateClassMentionMutationVariables>;
+
+/**
+ * __useCreateClassMentionMutation__
+ *
+ * To run a mutation, you first call `useCreateClassMentionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateClassMentionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createClassMentionMutation, { data, loading, error }] = useCreateClassMentionMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateClassMentionMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateClassMentionMutation, CreateClassMentionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateClassMentionMutation, CreateClassMentionMutationVariables>(CreateClassMentionDocument, options);
+      }
+export type CreateClassMentionMutationHookResult = ReturnType<typeof useCreateClassMentionMutation>;
+export type CreateClassMentionMutationResult = Apollo.MutationResult<CreateClassMentionMutation>;
+export type CreateClassMentionMutationOptions = Apollo.BaseMutationOptions<CreateClassMentionMutation, CreateClassMentionMutationVariables>;
+export const DeleteInstanceMentionDocument = gql`
+    mutation DeleteInstanceMention($id: ID!) {
+  deleteInstanceMention(input: {id: $id})
+}
+    `;
+export type DeleteInstanceMentionMutationFn = Apollo.MutationFunction<DeleteInstanceMentionMutation, DeleteInstanceMentionMutationVariables>;
+
+/**
+ * __useDeleteInstanceMentionMutation__
+ *
+ * To run a mutation, you first call `useDeleteInstanceMentionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteInstanceMentionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteInstanceMentionMutation, { data, loading, error }] = useDeleteInstanceMentionMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteInstanceMentionMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteInstanceMentionMutation, DeleteInstanceMentionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteInstanceMentionMutation, DeleteInstanceMentionMutationVariables>(DeleteInstanceMentionDocument, options);
+      }
+export type DeleteInstanceMentionMutationHookResult = ReturnType<typeof useDeleteInstanceMentionMutation>;
+export type DeleteInstanceMentionMutationResult = Apollo.MutationResult<DeleteInstanceMentionMutation>;
+export type DeleteInstanceMentionMutationOptions = Apollo.BaseMutationOptions<DeleteInstanceMentionMutation, DeleteInstanceMentionMutationVariables>;
+export const DeleteClassMentionDocument = gql`
+    mutation DeleteClassMention($id: ID!) {
+  deleteClassMention(input: {id: $id})
+}
+    `;
+export type DeleteClassMentionMutationFn = Apollo.MutationFunction<DeleteClassMentionMutation, DeleteClassMentionMutationVariables>;
+
+/**
+ * __useDeleteClassMentionMutation__
+ *
+ * To run a mutation, you first call `useDeleteClassMentionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteClassMentionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteClassMentionMutation, { data, loading, error }] = useDeleteClassMentionMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteClassMentionMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteClassMentionMutation, DeleteClassMentionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteClassMentionMutation, DeleteClassMentionMutationVariables>(DeleteClassMentionDocument, options);
+      }
+export type DeleteClassMentionMutationHookResult = ReturnType<typeof useDeleteClassMentionMutation>;
+export type DeleteClassMentionMutationResult = Apollo.MutationResult<DeleteClassMentionMutation>;
+export type DeleteClassMentionMutationOptions = Apollo.BaseMutationOptions<DeleteClassMentionMutation, DeleteClassMentionMutationVariables>;
+export const CreateProtocolDocument = gql`
+    mutation CreateProtocol($input: CreateProtocolInput!) {
+  createProtocol(input: $input) {
+    ...DetailProtocol
+  }
+}
+    ${DetailProtocolFragmentDoc}`;
+export type CreateProtocolMutationFn = Apollo.MutationFunction<CreateProtocolMutation, CreateProtocolMutationVariables>;
+
+/**
+ * __useCreateProtocolMutation__
+ *
+ * To run a mutation, you first call `useCreateProtocolMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateProtocolMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createProtocolMutation, { data, loading, error }] = useCreateProtocolMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateProtocolMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateProtocolMutation, CreateProtocolMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateProtocolMutation, CreateProtocolMutationVariables>(CreateProtocolDocument, options);
+      }
+export type CreateProtocolMutationHookResult = ReturnType<typeof useCreateProtocolMutation>;
+export type CreateProtocolMutationResult = Apollo.MutationResult<CreateProtocolMutation>;
+export type CreateProtocolMutationOptions = Apollo.BaseMutationOptions<CreateProtocolMutation, CreateProtocolMutationVariables>;
+export const DeleteProtocolDocument = gql`
+    mutation DeleteProtocol($id: ID!) {
+  deleteProtocol(input: {id: $id})
+}
+    `;
+export type DeleteProtocolMutationFn = Apollo.MutationFunction<DeleteProtocolMutation, DeleteProtocolMutationVariables>;
+
+/**
+ * __useDeleteProtocolMutation__
+ *
+ * To run a mutation, you first call `useDeleteProtocolMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteProtocolMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteProtocolMutation, { data, loading, error }] = useDeleteProtocolMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteProtocolMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteProtocolMutation, DeleteProtocolMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteProtocolMutation, DeleteProtocolMutationVariables>(DeleteProtocolDocument, options);
+      }
+export type DeleteProtocolMutationHookResult = ReturnType<typeof useDeleteProtocolMutation>;
+export type DeleteProtocolMutationResult = Apollo.MutationResult<DeleteProtocolMutation>;
+export type DeleteProtocolMutationOptions = Apollo.BaseMutationOptions<DeleteProtocolMutation, DeleteProtocolMutationVariables>;
+export const RecordProtocolEventDocument = gql`
+    mutation RecordProtocolEvent($input: RecordProtocolEventInput!) {
+  recordProtocolEvent(input: $input) {
+    ...DetailProtocolEvent
+  }
+}
+    ${DetailProtocolEventFragmentDoc}`;
+export type RecordProtocolEventMutationFn = Apollo.MutationFunction<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>;
+
+/**
+ * __useRecordProtocolEventMutation__
+ *
+ * To run a mutation, you first call `useRecordProtocolEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRecordProtocolEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [recordProtocolEventMutation, { data, loading, error }] = useRecordProtocolEventMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRecordProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>(RecordProtocolEventDocument, options);
+      }
+export type RecordProtocolEventMutationHookResult = ReturnType<typeof useRecordProtocolEventMutation>;
+export type RecordProtocolEventMutationResult = Apollo.MutationResult<RecordProtocolEventMutation>;
+export type RecordProtocolEventMutationOptions = Apollo.BaseMutationOptions<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>;
+export const CreateProjectDocument = gql`
+    mutation CreateProject($input: CreateProjectInput!) {
+  createProject(input: $input) {
+    ...ListProject
+  }
+}
+    ${ListProjectFragmentDoc}`;
+export type CreateProjectMutationFn = Apollo.MutationFunction<CreateProjectMutation, CreateProjectMutationVariables>;
+
+/**
+ * __useCreateProjectMutation__
+ *
+ * To run a mutation, you first call `useCreateProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createProjectMutation, { data, loading, error }] = useCreateProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateProjectMutation, CreateProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateProjectMutation, CreateProjectMutationVariables>(CreateProjectDocument, options);
+      }
+export type CreateProjectMutationHookResult = ReturnType<typeof useCreateProjectMutation>;
+export type CreateProjectMutationResult = Apollo.MutationResult<CreateProjectMutation>;
+export type CreateProjectMutationOptions = Apollo.BaseMutationOptions<CreateProjectMutation, CreateProjectMutationVariables>;
+export const UpdateProjectDocument = gql`
+    mutation UpdateProject($input: UpdateProjectInput!) {
+  updateProject(input: $input) {
+    ...ListProject
+  }
+}
+    ${ListProjectFragmentDoc}`;
+export type UpdateProjectMutationFn = Apollo.MutationFunction<UpdateProjectMutation, UpdateProjectMutationVariables>;
+
+/**
+ * __useUpdateProjectMutation__
+ *
+ * To run a mutation, you first call `useUpdateProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateProjectMutation, { data, loading, error }] = useUpdateProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateProjectMutation, UpdateProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateProjectMutation, UpdateProjectMutationVariables>(UpdateProjectDocument, options);
+      }
+export type UpdateProjectMutationHookResult = ReturnType<typeof useUpdateProjectMutation>;
+export type UpdateProjectMutationResult = Apollo.MutationResult<UpdateProjectMutation>;
+export type UpdateProjectMutationOptions = Apollo.BaseMutationOptions<UpdateProjectMutation, UpdateProjectMutationVariables>;
+export const AddToProjectDocument = gql`
+    mutation AddToProject($input: ProjectMembersInput!) {
+  addToProject(input: $input) {
+    ...DetailProject
+  }
+}
+    ${DetailProjectFragmentDoc}`;
+export type AddToProjectMutationFn = Apollo.MutationFunction<AddToProjectMutation, AddToProjectMutationVariables>;
+
+/**
+ * __useAddToProjectMutation__
+ *
+ * To run a mutation, you first call `useAddToProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAddToProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [addToProjectMutation, { data, loading, error }] = useAddToProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useAddToProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<AddToProjectMutation, AddToProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<AddToProjectMutation, AddToProjectMutationVariables>(AddToProjectDocument, options);
+      }
+export type AddToProjectMutationHookResult = ReturnType<typeof useAddToProjectMutation>;
+export type AddToProjectMutationResult = Apollo.MutationResult<AddToProjectMutation>;
+export type AddToProjectMutationOptions = Apollo.BaseMutationOptions<AddToProjectMutation, AddToProjectMutationVariables>;
+export const RemoveFromProjectDocument = gql`
+    mutation RemoveFromProject($input: ProjectMembersInput!) {
+  removeFromProject(input: $input) {
+    ...DetailProject
+  }
+}
+    ${DetailProjectFragmentDoc}`;
+export type RemoveFromProjectMutationFn = Apollo.MutationFunction<RemoveFromProjectMutation, RemoveFromProjectMutationVariables>;
+
+/**
+ * __useRemoveFromProjectMutation__
+ *
+ * To run a mutation, you first call `useRemoveFromProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRemoveFromProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [removeFromProjectMutation, { data, loading, error }] = useRemoveFromProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRemoveFromProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RemoveFromProjectMutation, RemoveFromProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RemoveFromProjectMutation, RemoveFromProjectMutationVariables>(RemoveFromProjectDocument, options);
+      }
+export type RemoveFromProjectMutationHookResult = ReturnType<typeof useRemoveFromProjectMutation>;
+export type RemoveFromProjectMutationResult = Apollo.MutationResult<RemoveFromProjectMutation>;
+export type RemoveFromProjectMutationOptions = Apollo.BaseMutationOptions<RemoveFromProjectMutation, RemoveFromProjectMutationVariables>;
+export const DeleteProjectDocument = gql`
+    mutation DeleteProject($id: ID!) {
+  deleteProject(input: {id: $id})
+}
+    `;
+export type DeleteProjectMutationFn = Apollo.MutationFunction<DeleteProjectMutation, DeleteProjectMutationVariables>;
+
+/**
+ * __useDeleteProjectMutation__
+ *
+ * To run a mutation, you first call `useDeleteProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteProjectMutation, { data, loading, error }] = useDeleteProjectMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteProjectMutation, DeleteProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteProjectMutation, DeleteProjectMutationVariables>(DeleteProjectDocument, options);
+      }
+export type DeleteProjectMutationHookResult = ReturnType<typeof useDeleteProjectMutation>;
+export type DeleteProjectMutationResult = Apollo.MutationResult<DeleteProjectMutation>;
+export type DeleteProjectMutationOptions = Apollo.BaseMutationOptions<DeleteProjectMutation, DeleteProjectMutationVariables>;
+export const UpdateEntityKindDocument = gql`
+    mutation UpdateEntityKind($input: UpdateEntityKindInput!) {
+  updateEntityKind(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type UpdateEntityKindMutationFn = Apollo.MutationFunction<UpdateEntityKindMutation, UpdateEntityKindMutationVariables>;
+
+/**
+ * __useUpdateEntityKindMutation__
+ *
+ * To run a mutation, you first call `useUpdateEntityKindMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateEntityKindMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateEntityKindMutation, { data, loading, error }] = useUpdateEntityKindMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateEntityKindMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateEntityKindMutation, UpdateEntityKindMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateEntityKindMutation, UpdateEntityKindMutationVariables>(UpdateEntityKindDocument, options);
+      }
+export type UpdateEntityKindMutationHookResult = ReturnType<typeof useUpdateEntityKindMutation>;
+export type UpdateEntityKindMutationResult = Apollo.MutationResult<UpdateEntityKindMutation>;
+export type UpdateEntityKindMutationOptions = Apollo.BaseMutationOptions<UpdateEntityKindMutation, UpdateEntityKindMutationVariables>;
+export const UpdateProtocolDocument = gql`
+    mutation UpdateProtocol($input: UpdateProtocolInput!) {
+  updateProtocol(input: $input) {
+    ...DetailProtocol
+  }
+}
+    ${DetailProtocolFragmentDoc}`;
+export type UpdateProtocolMutationFn = Apollo.MutationFunction<UpdateProtocolMutation, UpdateProtocolMutationVariables>;
+
+/**
+ * __useUpdateProtocolMutation__
+ *
+ * To run a mutation, you first call `useUpdateProtocolMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateProtocolMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateProtocolMutation, { data, loading, error }] = useUpdateProtocolMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateProtocolMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateProtocolMutation, UpdateProtocolMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateProtocolMutation, UpdateProtocolMutationVariables>(UpdateProtocolDocument, options);
+      }
+export type UpdateProtocolMutationHookResult = ReturnType<typeof useUpdateProtocolMutation>;
+export type UpdateProtocolMutationResult = Apollo.MutationResult<UpdateProtocolMutation>;
+export type UpdateProtocolMutationOptions = Apollo.BaseMutationOptions<UpdateProtocolMutation, UpdateProtocolMutationVariables>;
+export const RecordMeasurementDocument = gql`
+    mutation RecordMeasurement($input: RecordMeasurementInput!) {
+  recordMeasurement(input: $input) {
+    ...DetailMeasurementEvent
+  }
+}
+    ${DetailMeasurementEventFragmentDoc}`;
+export type RecordMeasurementMutationFn = Apollo.MutationFunction<RecordMeasurementMutation, RecordMeasurementMutationVariables>;
+
+/**
+ * __useRecordMeasurementMutation__
+ *
+ * To run a mutation, you first call `useRecordMeasurementMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRecordMeasurementMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [recordMeasurementMutation, { data, loading, error }] = useRecordMeasurementMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRecordMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordMeasurementMutation, RecordMeasurementMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RecordMeasurementMutation, RecordMeasurementMutationVariables>(RecordMeasurementDocument, options);
+      }
+export type RecordMeasurementMutationHookResult = ReturnType<typeof useRecordMeasurementMutation>;
+export type RecordMeasurementMutationResult = Apollo.MutationResult<RecordMeasurementMutation>;
+export type RecordMeasurementMutationOptions = Apollo.BaseMutationOptions<RecordMeasurementMutation, RecordMeasurementMutationVariables>;
+export const PinProjectDocument = gql`
+    mutation PinProject($id: ID!, $pin: Boolean!) {
+  pinProject(input: {id: $id, pin: $pin}) {
+    id
+    pinned
+  }
+}
+    `;
+export type PinProjectMutationFn = Apollo.MutationFunction<PinProjectMutation, PinProjectMutationVariables>;
+
+/**
+ * __usePinProjectMutation__
+ *
+ * To run a mutation, you first call `usePinProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePinProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [pinProjectMutation, { data, loading, error }] = usePinProjectMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      pin: // value for 'pin'
+ *   },
+ * });
+ */
+export function usePinProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PinProjectMutation, PinProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<PinProjectMutation, PinProjectMutationVariables>(PinProjectDocument, options);
+      }
+export type PinProjectMutationHookResult = ReturnType<typeof usePinProjectMutation>;
+export type PinProjectMutationResult = Apollo.MutationResult<PinProjectMutation>;
+export type PinProjectMutationOptions = Apollo.BaseMutationOptions<PinProjectMutation, PinProjectMutationVariables>;
+export const DesignProjectDocument = gql`
+    mutation DesignProject($input: DesignProjectInput!) {
+  designProject(input: $input) {
+    ...DetailProject
+  }
+}
+    ${DetailProjectFragmentDoc}`;
+export type DesignProjectMutationFn = Apollo.MutationFunction<DesignProjectMutation, DesignProjectMutationVariables>;
+
+/**
+ * __useDesignProjectMutation__
+ *
+ * To run a mutation, you first call `useDesignProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDesignProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [designProjectMutation, { data, loading, error }] = useDesignProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useDesignProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DesignProjectMutation, DesignProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DesignProjectMutation, DesignProjectMutationVariables>(DesignProjectDocument, options);
+      }
+export type DesignProjectMutationHookResult = ReturnType<typeof useDesignProjectMutation>;
+export type DesignProjectMutationResult = Apollo.MutationResult<DesignProjectMutation>;
+export type DesignProjectMutationOptions = Apollo.BaseMutationOptions<DesignProjectMutation, DesignProjectMutationVariables>;
+export const BlindProjectDocument = gql`
+    mutation BlindProject($input: ProjectBlindInput!) {
+  blindProject(input: $input) {
+    ...DetailProject
+  }
+}
+    ${DetailProjectFragmentDoc}`;
+export type BlindProjectMutationFn = Apollo.MutationFunction<BlindProjectMutation, BlindProjectMutationVariables>;
+
+/**
+ * __useBlindProjectMutation__
+ *
+ * To run a mutation, you first call `useBlindProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useBlindProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [blindProjectMutation, { data, loading, error }] = useBlindProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useBlindProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<BlindProjectMutation, BlindProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<BlindProjectMutation, BlindProjectMutationVariables>(BlindProjectDocument, options);
+      }
+export type BlindProjectMutationHookResult = ReturnType<typeof useBlindProjectMutation>;
+export type BlindProjectMutationResult = Apollo.MutationResult<BlindProjectMutation>;
+export type BlindProjectMutationOptions = Apollo.BaseMutationOptions<BlindProjectMutation, BlindProjectMutationVariables>;
+export const UnblindProjectDocument = gql`
+    mutation UnblindProject($input: ProjectBlindInput!) {
+  unblindProject(input: $input) {
+    ...DetailProject
+  }
+}
+    ${DetailProjectFragmentDoc}`;
+export type UnblindProjectMutationFn = Apollo.MutationFunction<UnblindProjectMutation, UnblindProjectMutationVariables>;
+
+/**
+ * __useUnblindProjectMutation__
+ *
+ * To run a mutation, you first call `useUnblindProjectMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUnblindProjectMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [unblindProjectMutation, { data, loading, error }] = useUnblindProjectMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUnblindProjectMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UnblindProjectMutation, UnblindProjectMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UnblindProjectMutation, UnblindProjectMutationVariables>(UnblindProjectDocument, options);
+      }
+export type UnblindProjectMutationHookResult = ReturnType<typeof useUnblindProjectMutation>;
+export type UnblindProjectMutationResult = Apollo.MutationResult<UnblindProjectMutation>;
+export type UnblindProjectMutationOptions = Apollo.BaseMutationOptions<UnblindProjectMutation, UnblindProjectMutationVariables>;
 export const From_File_LikeDocument = gql`
     mutation from_file_like($file: FileLike!, $name: String!, $folder: ID) {
   fromFileLike(input: {file: $file, fileName: $name, folder: $folder}) {
@@ -32116,6 +34888,38 @@ export function useCreateMeshCollectionMutation(baseOptions?: ApolloReactHooks.M
 export type CreateMeshCollectionMutationHookResult = ReturnType<typeof useCreateMeshCollectionMutation>;
 export type CreateMeshCollectionMutationResult = Apollo.MutationResult<CreateMeshCollectionMutation>;
 export type CreateMeshCollectionMutationOptions = Apollo.BaseMutationOptions<CreateMeshCollectionMutation, CreateMeshCollectionMutationVariables>;
+export const DeleteScalarDatasetDocument = gql`
+    mutation DeleteScalarDataset($id: ID!, $cascade: Boolean! = false) {
+  deleteScalarDataset(input: {id: $id, cascade: $cascade})
+}
+    `;
+export type DeleteScalarDatasetMutationFn = Apollo.MutationFunction<DeleteScalarDatasetMutation, DeleteScalarDatasetMutationVariables>;
+
+/**
+ * __useDeleteScalarDatasetMutation__
+ *
+ * To run a mutation, you first call `useDeleteScalarDatasetMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteScalarDatasetMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteScalarDatasetMutation, { data, loading, error }] = useDeleteScalarDatasetMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      cascade: // value for 'cascade'
+ *   },
+ * });
+ */
+export function useDeleteScalarDatasetMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteScalarDatasetMutation, DeleteScalarDatasetMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteScalarDatasetMutation, DeleteScalarDatasetMutationVariables>(DeleteScalarDatasetDocument, options);
+      }
+export type DeleteScalarDatasetMutationHookResult = ReturnType<typeof useDeleteScalarDatasetMutation>;
+export type DeleteScalarDatasetMutationResult = Apollo.MutationResult<DeleteScalarDatasetMutation>;
+export type DeleteScalarDatasetMutationOptions = Apollo.BaseMutationOptions<DeleteScalarDatasetMutation, DeleteScalarDatasetMutationVariables>;
 export const DeleteSceneDocument = gql`
     mutation DeleteScene($id: ID!) {
   deleteScene(input: {id: $id})
@@ -33716,6 +36520,442 @@ export function useGetArrayDatasetIntrinsicSystemLazyQuery(baseOptions?: ApolloR
 export type GetArrayDatasetIntrinsicSystemQueryHookResult = ReturnType<typeof useGetArrayDatasetIntrinsicSystemQuery>;
 export type GetArrayDatasetIntrinsicSystemLazyQueryHookResult = ReturnType<typeof useGetArrayDatasetIntrinsicSystemLazyQuery>;
 export type GetArrayDatasetIntrinsicSystemQueryResult = Apollo.QueryResult<GetArrayDatasetIntrinsicSystemQuery, GetArrayDatasetIntrinsicSystemQueryVariables>;
+export const GetAtlasesDocument = gql`
+    query GetAtlases($filters: AtlasFilter, $pagination: OffsetPaginationInput) {
+  atlases(filters: $filters, pagination: $pagination) {
+    ...ListAtlas
+  }
+}
+    ${ListAtlasFragmentDoc}`;
+
+/**
+ * __useGetAtlasesQuery__
+ *
+ * To run a query within a React component, call `useGetAtlasesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAtlasesQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetAtlasesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetAtlasesQuery, GetAtlasesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetAtlasesQuery, GetAtlasesQueryVariables>(GetAtlasesDocument, options);
+      }
+export function useGetAtlasesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasesQuery, GetAtlasesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetAtlasesQuery, GetAtlasesQueryVariables>(GetAtlasesDocument, options);
+        }
+export type GetAtlasesQueryHookResult = ReturnType<typeof useGetAtlasesQuery>;
+export type GetAtlasesLazyQueryHookResult = ReturnType<typeof useGetAtlasesLazyQuery>;
+export type GetAtlasesQueryResult = Apollo.QueryResult<GetAtlasesQuery, GetAtlasesQueryVariables>;
+export const GetAtlasDocument = gql`
+    query GetAtlas($id: ID!) {
+  atlas(id: $id) {
+    ...DetailAtlas
+  }
+}
+    ${DetailAtlasFragmentDoc}`;
+
+/**
+ * __useGetAtlasQuery__
+ *
+ * To run a query within a React component, call `useGetAtlasQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAtlasQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetAtlasQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasQuery, GetAtlasQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetAtlasQuery, GetAtlasQueryVariables>(GetAtlasDocument, options);
+      }
+export function useGetAtlasLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasQuery, GetAtlasQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetAtlasQuery, GetAtlasQueryVariables>(GetAtlasDocument, options);
+        }
+export type GetAtlasQueryHookResult = ReturnType<typeof useGetAtlasQuery>;
+export type GetAtlasLazyQueryHookResult = ReturnType<typeof useGetAtlasLazyQuery>;
+export type GetAtlasQueryResult = Apollo.QueryResult<GetAtlasQuery, GetAtlasQueryVariables>;
+export const AtlasOptionsDocument = gql`
+    query AtlasOptions($search: String, $values: [ID!]) {
+  options: atlases(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useAtlasOptionsQuery__
+ *
+ * To run a query within a React component, call `useAtlasOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAtlasOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAtlasOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useAtlasOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<AtlasOptionsQuery, AtlasOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AtlasOptionsQuery, AtlasOptionsQueryVariables>(AtlasOptionsDocument, options);
+      }
+export function useAtlasOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AtlasOptionsQuery, AtlasOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AtlasOptionsQuery, AtlasOptionsQueryVariables>(AtlasOptionsDocument, options);
+        }
+export type AtlasOptionsQueryHookResult = ReturnType<typeof useAtlasOptionsQuery>;
+export type AtlasOptionsLazyQueryHookResult = ReturnType<typeof useAtlasOptionsLazyQuery>;
+export type AtlasOptionsQueryResult = Apollo.QueryResult<AtlasOptionsQuery, AtlasOptionsQueryVariables>;
+export const GetAtlasStructuresDocument = gql`
+    query GetAtlasStructures($filters: AtlasStructureFilter, $pagination: OffsetPaginationInput) {
+  atlasStructures(filters: $filters, pagination: $pagination) {
+    ...ListAtlasStructure
+  }
+}
+    ${ListAtlasStructureFragmentDoc}`;
+
+/**
+ * __useGetAtlasStructuresQuery__
+ *
+ * To run a query within a React component, call `useGetAtlasStructuresQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasStructuresQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAtlasStructuresQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetAtlasStructuresQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>(GetAtlasStructuresDocument, options);
+      }
+export function useGetAtlasStructuresLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>(GetAtlasStructuresDocument, options);
+        }
+export type GetAtlasStructuresQueryHookResult = ReturnType<typeof useGetAtlasStructuresQuery>;
+export type GetAtlasStructuresLazyQueryHookResult = ReturnType<typeof useGetAtlasStructuresLazyQuery>;
+export type GetAtlasStructuresQueryResult = Apollo.QueryResult<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>;
+export const GetAtlasStructureDocument = gql`
+    query GetAtlasStructure($id: ID!) {
+  atlasStructure(id: $id) {
+    ...DetailAtlasStructure
+  }
+}
+    ${DetailAtlasStructureFragmentDoc}`;
+
+/**
+ * __useGetAtlasStructureQuery__
+ *
+ * To run a query within a React component, call `useGetAtlasStructureQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasStructureQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAtlasStructureQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetAtlasStructureQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>(GetAtlasStructureDocument, options);
+      }
+export function useGetAtlasStructureLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>(GetAtlasStructureDocument, options);
+        }
+export type GetAtlasStructureQueryHookResult = ReturnType<typeof useGetAtlasStructureQuery>;
+export type GetAtlasStructureLazyQueryHookResult = ReturnType<typeof useGetAtlasStructureLazyQuery>;
+export type GetAtlasStructureQueryResult = Apollo.QueryResult<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>;
+export const AtlasStructureOptionsDocument = gql`
+    query AtlasStructureOptions($search: String, $values: [ID!], $atlas: ID!) {
+  options: atlasStructures(
+    filters: {search: $search, ids: $values, atlas: $atlas}
+    pagination: {limit: 20}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useAtlasStructureOptionsQuery__
+ *
+ * To run a query within a React component, call `useAtlasStructureOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAtlasStructureOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAtlasStructureOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *      atlas: // value for 'atlas'
+ *   },
+ * });
+ */
+export function useAtlasStructureOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>(AtlasStructureOptionsDocument, options);
+      }
+export function useAtlasStructureOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>(AtlasStructureOptionsDocument, options);
+        }
+export type AtlasStructureOptionsQueryHookResult = ReturnType<typeof useAtlasStructureOptionsQuery>;
+export type AtlasStructureOptionsLazyQueryHookResult = ReturnType<typeof useAtlasStructureOptionsLazyQuery>;
+export type AtlasStructureOptionsQueryResult = Apollo.QueryResult<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>;
+export const GetDatasetAtlasClaimsDocument = gql`
+    query GetDatasetAtlasClaims($dataset: ID!) {
+  atlasStructures(filters: {claimedBy: $dataset}) {
+    ...ListAtlasStructure
+    atlas {
+      id
+      name
+    }
+    ancestors {
+      id
+      acronym
+    }
+  }
+}
+    ${ListAtlasStructureFragmentDoc}`;
+
+/**
+ * __useGetDatasetAtlasClaimsQuery__
+ *
+ * To run a query within a React component, call `useGetDatasetAtlasClaimsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetDatasetAtlasClaimsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetDatasetAtlasClaimsQuery({
+ *   variables: {
+ *      dataset: // value for 'dataset'
+ *   },
+ * });
+ */
+export function useGetDatasetAtlasClaimsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>(GetDatasetAtlasClaimsDocument, options);
+      }
+export function useGetDatasetAtlasClaimsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>(GetDatasetAtlasClaimsDocument, options);
+        }
+export type GetDatasetAtlasClaimsQueryHookResult = ReturnType<typeof useGetDatasetAtlasClaimsQuery>;
+export type GetDatasetAtlasClaimsLazyQueryHookResult = ReturnType<typeof useGetDatasetAtlasClaimsLazyQuery>;
+export type GetDatasetAtlasClaimsQueryResult = Apollo.QueryResult<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>;
+export const GetAtlasStructureClaimsDocument = gql`
+    query GetAtlasStructureClaims($id: ID!, $below: Boolean!, $coarser: Boolean!) {
+  atlasStructure(id: $id) {
+    id
+    claimedDatasets(below: $below, coarser: $coarser) {
+      id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetAtlasStructureClaimsQuery__
+ *
+ * To run a query within a React component, call `useGetAtlasStructureClaimsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasStructureClaimsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetAtlasStructureClaimsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      below: // value for 'below'
+ *      coarser: // value for 'coarser'
+ *   },
+ * });
+ */
+export function useGetAtlasStructureClaimsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>(GetAtlasStructureClaimsDocument, options);
+      }
+export function useGetAtlasStructureClaimsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>(GetAtlasStructureClaimsDocument, options);
+        }
+export type GetAtlasStructureClaimsQueryHookResult = ReturnType<typeof useGetAtlasStructureClaimsQuery>;
+export type GetAtlasStructureClaimsLazyQueryHookResult = ReturnType<typeof useGetAtlasStructureClaimsLazyQuery>;
+export type GetAtlasStructureClaimsQueryResult = Apollo.QueryResult<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>;
+export const AtlasDatasetOptionsDocument = gql`
+    query AtlasDatasetOptions($search: String, $values: [ID!]) {
+  options: arrayDatasets(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 20}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useAtlasDatasetOptionsQuery__
+ *
+ * To run a query within a React component, call `useAtlasDatasetOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAtlasDatasetOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAtlasDatasetOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useAtlasDatasetOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<AtlasDatasetOptionsQuery, AtlasDatasetOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AtlasDatasetOptionsQuery, AtlasDatasetOptionsQueryVariables>(AtlasDatasetOptionsDocument, options);
+      }
+export function useAtlasDatasetOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AtlasDatasetOptionsQuery, AtlasDatasetOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AtlasDatasetOptionsQuery, AtlasDatasetOptionsQueryVariables>(AtlasDatasetOptionsDocument, options);
+        }
+export type AtlasDatasetOptionsQueryHookResult = ReturnType<typeof useAtlasDatasetOptionsQuery>;
+export type AtlasDatasetOptionsLazyQueryHookResult = ReturnType<typeof useAtlasDatasetOptionsLazyQuery>;
+export type AtlasDatasetOptionsQueryResult = Apollo.QueryResult<AtlasDatasetOptionsQuery, AtlasDatasetOptionsQueryVariables>;
+export const SuggestedAtlasesDocument = gql`
+    query SuggestedAtlases($dataset: ID, $entity: ID) {
+  suggestedAtlases(dataset: $dataset, entity: $entity) {
+    ...ListAtlas
+  }
+}
+    ${ListAtlasFragmentDoc}`;
+
+/**
+ * __useSuggestedAtlasesQuery__
+ *
+ * To run a query within a React component, call `useSuggestedAtlasesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSuggestedAtlasesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSuggestedAtlasesQuery({
+ *   variables: {
+ *      dataset: // value for 'dataset'
+ *      entity: // value for 'entity'
+ *   },
+ * });
+ */
+export function useSuggestedAtlasesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SuggestedAtlasesQuery, SuggestedAtlasesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SuggestedAtlasesQuery, SuggestedAtlasesQueryVariables>(SuggestedAtlasesDocument, options);
+      }
+export function useSuggestedAtlasesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SuggestedAtlasesQuery, SuggestedAtlasesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SuggestedAtlasesQuery, SuggestedAtlasesQueryVariables>(SuggestedAtlasesDocument, options);
+        }
+export type SuggestedAtlasesQueryHookResult = ReturnType<typeof useSuggestedAtlasesQuery>;
+export type SuggestedAtlasesLazyQueryHookResult = ReturnType<typeof useSuggestedAtlasesLazyQuery>;
+export type SuggestedAtlasesQueryResult = Apollo.QueryResult<SuggestedAtlasesQuery, SuggestedAtlasesQueryVariables>;
+export const PreviewEntityAtlasDocument = gql`
+    query PreviewEntityAtlas($entity: ID!, $atlas: ID) {
+  previewEntityAtlas(entity: $entity, atlas: $atlas) {
+    atlas {
+      ...ListAtlas
+    }
+    scene {
+      ...Scene
+    }
+    data {
+      dataset {
+        id
+        name
+      }
+      structures {
+        ...ListAtlasStructure
+      }
+      placed
+    }
+  }
+}
+    ${ListAtlasFragmentDoc}
+${SceneFragmentDoc}
+${ListAtlasStructureFragmentDoc}`;
+
+/**
+ * __usePreviewEntityAtlasQuery__
+ *
+ * To run a query within a React component, call `usePreviewEntityAtlasQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreviewEntityAtlasQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreviewEntityAtlasQuery({
+ *   variables: {
+ *      entity: // value for 'entity'
+ *      atlas: // value for 'atlas'
+ *   },
+ * });
+ */
+export function usePreviewEntityAtlasQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>(PreviewEntityAtlasDocument, options);
+      }
+export function usePreviewEntityAtlasLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>(PreviewEntityAtlasDocument, options);
+        }
+export type PreviewEntityAtlasQueryHookResult = ReturnType<typeof usePreviewEntityAtlasQuery>;
+export type PreviewEntityAtlasLazyQueryHookResult = ReturnType<typeof usePreviewEntityAtlasLazyQuery>;
+export type PreviewEntityAtlasQueryResult = Apollo.QueryResult<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>;
 export const AttributePlansDocument = gql`
     query AttributePlans($system: ID!, $maxDepth: Int, $maxJoinDepth: Int! = 2) {
   attributePlans(
@@ -35317,6 +38557,41 @@ export function usePreflightDeleteTableDatasetLazyQuery(baseOptions?: ApolloReac
 export type PreflightDeleteTableDatasetQueryHookResult = ReturnType<typeof usePreflightDeleteTableDatasetQuery>;
 export type PreflightDeleteTableDatasetLazyQueryHookResult = ReturnType<typeof usePreflightDeleteTableDatasetLazyQuery>;
 export type PreflightDeleteTableDatasetQueryResult = Apollo.QueryResult<PreflightDeleteTableDatasetQuery, PreflightDeleteTableDatasetQueryVariables>;
+export const PreflightDeleteScalarDatasetDocument = gql`
+    query PreflightDeleteScalarDataset($id: ID!) {
+  preflightDeleteScalarDataset(id: $id) {
+    ...DeletePreflight
+  }
+}
+    ${DeletePreflightFragmentDoc}`;
+
+/**
+ * __usePreflightDeleteScalarDatasetQuery__
+ *
+ * To run a query within a React component, call `usePreflightDeleteScalarDatasetQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreflightDeleteScalarDatasetQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreflightDeleteScalarDatasetQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePreflightDeleteScalarDatasetQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreflightDeleteScalarDatasetQuery, PreflightDeleteScalarDatasetQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreflightDeleteScalarDatasetQuery, PreflightDeleteScalarDatasetQueryVariables>(PreflightDeleteScalarDatasetDocument, options);
+      }
+export function usePreflightDeleteScalarDatasetLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreflightDeleteScalarDatasetQuery, PreflightDeleteScalarDatasetQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreflightDeleteScalarDatasetQuery, PreflightDeleteScalarDatasetQueryVariables>(PreflightDeleteScalarDatasetDocument, options);
+        }
+export type PreflightDeleteScalarDatasetQueryHookResult = ReturnType<typeof usePreflightDeleteScalarDatasetQuery>;
+export type PreflightDeleteScalarDatasetLazyQueryHookResult = ReturnType<typeof usePreflightDeleteScalarDatasetLazyQuery>;
+export type PreflightDeleteScalarDatasetQueryResult = Apollo.QueryResult<PreflightDeleteScalarDatasetQuery, PreflightDeleteScalarDatasetQueryVariables>;
 export const PreflightDeleteSparseDatasetDocument = gql`
     query PreflightDeleteSparseDataset($id: ID!) {
   preflightDeleteSparseDataset(id: $id) {
@@ -35598,6 +38873,1183 @@ export function usePreflightDeleteDerivedLazyQuery(baseOptions?: ApolloReactHook
 export type PreflightDeleteDerivedQueryHookResult = ReturnType<typeof usePreflightDeleteDerivedQuery>;
 export type PreflightDeleteDerivedLazyQueryHookResult = ReturnType<typeof usePreflightDeleteDerivedLazyQuery>;
 export type PreflightDeleteDerivedQueryResult = Apollo.QueryResult<PreflightDeleteDerivedQuery, PreflightDeleteDerivedQueryVariables>;
+export const GetEntityKindsDocument = gql`
+    query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
+  entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntityKind
+  }
+}
+    ${ListEntityKindFragmentDoc}`;
+
+/**
+ * __useGetEntityKindsQuery__
+ *
+ * To run a query within a React component, call `useGetEntityKindsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntityKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntityKindsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetEntityKindsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetEntityKindsQuery, GetEntityKindsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntityKindsQuery, GetEntityKindsQueryVariables>(GetEntityKindsDocument, options);
+      }
+export function useGetEntityKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntityKindsQuery, GetEntityKindsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntityKindsQuery, GetEntityKindsQueryVariables>(GetEntityKindsDocument, options);
+        }
+export type GetEntityKindsQueryHookResult = ReturnType<typeof useGetEntityKindsQuery>;
+export type GetEntityKindsLazyQueryHookResult = ReturnType<typeof useGetEntityKindsLazyQuery>;
+export type GetEntityKindsQueryResult = Apollo.QueryResult<GetEntityKindsQuery, GetEntityKindsQueryVariables>;
+export const GetEntityKindDocument = gql`
+    query GetEntityKind($id: ID!) {
+  entityKind(id: $id) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+
+/**
+ * __useGetEntityKindQuery__
+ *
+ * To run a query within a React component, call `useGetEntityKindQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntityKindQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntityKindQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetEntityKindQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetEntityKindQuery, GetEntityKindQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntityKindQuery, GetEntityKindQueryVariables>(GetEntityKindDocument, options);
+      }
+export function useGetEntityKindLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntityKindQuery, GetEntityKindQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntityKindQuery, GetEntityKindQueryVariables>(GetEntityKindDocument, options);
+        }
+export type GetEntityKindQueryHookResult = ReturnType<typeof useGetEntityKindQuery>;
+export type GetEntityKindLazyQueryHookResult = ReturnType<typeof useGetEntityKindLazyQuery>;
+export type GetEntityKindQueryResult = Apollo.QueryResult<GetEntityKindQuery, GetEntityKindQueryVariables>;
+export const EntityKindOptionsDocument = gql`
+    query EntityKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+
+/**
+ * __useEntityKindOptionsQuery__
+ *
+ * To run a query within a React component, call `useEntityKindOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEntityKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useEntityKindOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useEntityKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>(EntityKindOptionsDocument, options);
+      }
+export function useEntityKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>(EntityKindOptionsDocument, options);
+        }
+export type EntityKindOptionsQueryHookResult = ReturnType<typeof useEntityKindOptionsQuery>;
+export type EntityKindOptionsLazyQueryHookResult = ReturnType<typeof useEntityKindOptionsLazyQuery>;
+export type EntityKindOptionsQueryResult = Apollo.QueryResult<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>;
+export const GetEntitiesDocument = gql`
+    query GetEntities($filters: EntityFilter, $ordering: [EntityOrder!], $pagination: OffsetPaginationInput) {
+  entities(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntity
+  }
+}
+    ${ListEntityFragmentDoc}`;
+
+/**
+ * __useGetEntitiesQuery__
+ *
+ * To run a query within a React component, call `useGetEntitiesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntitiesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntitiesQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetEntitiesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetEntitiesQuery, GetEntitiesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntitiesQuery, GetEntitiesQueryVariables>(GetEntitiesDocument, options);
+      }
+export function useGetEntitiesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntitiesQuery, GetEntitiesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntitiesQuery, GetEntitiesQueryVariables>(GetEntitiesDocument, options);
+        }
+export type GetEntitiesQueryHookResult = ReturnType<typeof useGetEntitiesQuery>;
+export type GetEntitiesLazyQueryHookResult = ReturnType<typeof useGetEntitiesLazyQuery>;
+export type GetEntitiesQueryResult = Apollo.QueryResult<GetEntitiesQuery, GetEntitiesQueryVariables>;
+export const GetEntityDocument = gql`
+    query GetEntity($id: ID!, $inherited: Boolean! = true) {
+  entity(id: $id) {
+    ...DetailEntity
+    history(inherited: $inherited) {
+      ...HistoryEntry
+    }
+    scalars {
+      ...ListScalarDataset
+    }
+  }
+}
+    ${DetailEntityFragmentDoc}
+${HistoryEntryFragmentDoc}
+${ListScalarDatasetFragmentDoc}`;
+
+/**
+ * __useGetEntityQuery__
+ *
+ * To run a query within a React component, call `useGetEntityQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntityQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntityQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      inherited: // value for 'inherited'
+ *   },
+ * });
+ */
+export function useGetEntityQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetEntityQuery, GetEntityQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntityQuery, GetEntityQueryVariables>(GetEntityDocument, options);
+      }
+export function useGetEntityLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntityQuery, GetEntityQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntityQuery, GetEntityQueryVariables>(GetEntityDocument, options);
+        }
+export type GetEntityQueryHookResult = ReturnType<typeof useGetEntityQuery>;
+export type GetEntityLazyQueryHookResult = ReturnType<typeof useGetEntityLazyQuery>;
+export type GetEntityQueryResult = Apollo.QueryResult<GetEntityQuery, GetEntityQueryVariables>;
+export const EntityOptionsDocument = gql`
+    query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!]) {
+  options: entities(
+    filters: {search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useEntityOptionsQuery__
+ *
+ * To run a query within a React component, call `useEntityOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEntityOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useEntityOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *      kind: // value for 'kind'
+ *      kindKey: // value for 'kindKey'
+ *      category: // value for 'category'
+ *   },
+ * });
+ */
+export function useEntityOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<EntityOptionsQuery, EntityOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<EntityOptionsQuery, EntityOptionsQueryVariables>(EntityOptionsDocument, options);
+      }
+export function useEntityOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<EntityOptionsQuery, EntityOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<EntityOptionsQuery, EntityOptionsQueryVariables>(EntityOptionsDocument, options);
+        }
+export type EntityOptionsQueryHookResult = ReturnType<typeof useEntityOptionsQuery>;
+export type EntityOptionsLazyQueryHookResult = ReturnType<typeof useEntityOptionsLazyQuery>;
+export type EntityOptionsQueryResult = Apollo.QueryResult<EntityOptionsQuery, EntityOptionsQueryVariables>;
+export const GetInstanceMentionsDocument = gql`
+    query GetInstanceMentions($filters: InstanceMentionFilter, $pagination: OffsetPaginationInput) {
+  instanceMentions(filters: $filters, pagination: $pagination) {
+    ...ListInstanceMention
+  }
+}
+    ${ListInstanceMentionFragmentDoc}`;
+
+/**
+ * __useGetInstanceMentionsQuery__
+ *
+ * To run a query within a React component, call `useGetInstanceMentionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetInstanceMentionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetInstanceMentionsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetInstanceMentionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetInstanceMentionsQuery, GetInstanceMentionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetInstanceMentionsQuery, GetInstanceMentionsQueryVariables>(GetInstanceMentionsDocument, options);
+      }
+export function useGetInstanceMentionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetInstanceMentionsQuery, GetInstanceMentionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetInstanceMentionsQuery, GetInstanceMentionsQueryVariables>(GetInstanceMentionsDocument, options);
+        }
+export type GetInstanceMentionsQueryHookResult = ReturnType<typeof useGetInstanceMentionsQuery>;
+export type GetInstanceMentionsLazyQueryHookResult = ReturnType<typeof useGetInstanceMentionsLazyQuery>;
+export type GetInstanceMentionsQueryResult = Apollo.QueryResult<GetInstanceMentionsQuery, GetInstanceMentionsQueryVariables>;
+export const GetClassMentionsDocument = gql`
+    query GetClassMentions($filters: ClassMentionFilter, $pagination: OffsetPaginationInput) {
+  classMentions(filters: $filters, pagination: $pagination) {
+    ...ListClassMention
+  }
+}
+    ${ListClassMentionFragmentDoc}`;
+
+/**
+ * __useGetClassMentionsQuery__
+ *
+ * To run a query within a React component, call `useGetClassMentionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetClassMentionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetClassMentionsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetClassMentionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetClassMentionsQuery, GetClassMentionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetClassMentionsQuery, GetClassMentionsQueryVariables>(GetClassMentionsDocument, options);
+      }
+export function useGetClassMentionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetClassMentionsQuery, GetClassMentionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetClassMentionsQuery, GetClassMentionsQueryVariables>(GetClassMentionsDocument, options);
+        }
+export type GetClassMentionsQueryHookResult = ReturnType<typeof useGetClassMentionsQuery>;
+export type GetClassMentionsLazyQueryHookResult = ReturnType<typeof useGetClassMentionsLazyQuery>;
+export type GetClassMentionsQueryResult = Apollo.QueryResult<GetClassMentionsQuery, GetClassMentionsQueryVariables>;
+export const GetProtocolsDocument = gql`
+    query GetProtocols($filters: ProtocolFilter, $ordering: [ProtocolOrder!], $pagination: OffsetPaginationInput) {
+  protocols(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProtocol
+  }
+}
+    ${ListProtocolFragmentDoc}`;
+
+/**
+ * __useGetProtocolsQuery__
+ *
+ * To run a query within a React component, call `useGetProtocolsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProtocolsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProtocolsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetProtocolsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetProtocolsQuery, GetProtocolsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProtocolsQuery, GetProtocolsQueryVariables>(GetProtocolsDocument, options);
+      }
+export function useGetProtocolsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolsQuery, GetProtocolsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProtocolsQuery, GetProtocolsQueryVariables>(GetProtocolsDocument, options);
+        }
+export type GetProtocolsQueryHookResult = ReturnType<typeof useGetProtocolsQuery>;
+export type GetProtocolsLazyQueryHookResult = ReturnType<typeof useGetProtocolsLazyQuery>;
+export type GetProtocolsQueryResult = Apollo.QueryResult<GetProtocolsQuery, GetProtocolsQueryVariables>;
+export const GetProtocolDocument = gql`
+    query GetProtocol($id: ID!) {
+  protocol(id: $id) {
+    ...DetailProtocol
+  }
+}
+    ${DetailProtocolFragmentDoc}`;
+
+/**
+ * __useGetProtocolQuery__
+ *
+ * To run a query within a React component, call `useGetProtocolQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProtocolQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProtocolQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetProtocolQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProtocolQuery, GetProtocolQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProtocolQuery, GetProtocolQueryVariables>(GetProtocolDocument, options);
+      }
+export function useGetProtocolLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolQuery, GetProtocolQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProtocolQuery, GetProtocolQueryVariables>(GetProtocolDocument, options);
+        }
+export type GetProtocolQueryHookResult = ReturnType<typeof useGetProtocolQuery>;
+export type GetProtocolLazyQueryHookResult = ReturnType<typeof useGetProtocolLazyQuery>;
+export type GetProtocolQueryResult = Apollo.QueryResult<GetProtocolQuery, GetProtocolQueryVariables>;
+export const ProtocolOptionsDocument = gql`
+    query ProtocolOptions($search: String, $values: [ID!]) {
+  options: protocols(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useProtocolOptionsQuery__
+ *
+ * To run a query within a React component, call `useProtocolOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useProtocolOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useProtocolOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useProtocolOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>(ProtocolOptionsDocument, options);
+      }
+export function useProtocolOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>(ProtocolOptionsDocument, options);
+        }
+export type ProtocolOptionsQueryHookResult = ReturnType<typeof useProtocolOptionsQuery>;
+export type ProtocolOptionsLazyQueryHookResult = ReturnType<typeof useProtocolOptionsLazyQuery>;
+export type ProtocolOptionsQueryResult = Apollo.QueryResult<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>;
+export const GetProtocolEventsDocument = gql`
+    query GetProtocolEvents($filters: ProtocolEventFilter, $ordering: [ProtocolEventOrder!], $pagination: OffsetPaginationInput) {
+  protocolEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProtocolEvent
+  }
+}
+    ${ListProtocolEventFragmentDoc}`;
+
+/**
+ * __useGetProtocolEventsQuery__
+ *
+ * To run a query within a React component, call `useGetProtocolEventsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProtocolEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProtocolEventsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetProtocolEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>(GetProtocolEventsDocument, options);
+      }
+export function useGetProtocolEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>(GetProtocolEventsDocument, options);
+        }
+export type GetProtocolEventsQueryHookResult = ReturnType<typeof useGetProtocolEventsQuery>;
+export type GetProtocolEventsLazyQueryHookResult = ReturnType<typeof useGetProtocolEventsLazyQuery>;
+export type GetProtocolEventsQueryResult = Apollo.QueryResult<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>;
+export const GetProtocolEventDocument = gql`
+    query GetProtocolEvent($id: ID!) {
+  protocolEvent(id: $id) {
+    ...DetailProtocolEvent
+  }
+}
+    ${DetailProtocolEventFragmentDoc}`;
+
+/**
+ * __useGetProtocolEventQuery__
+ *
+ * To run a query within a React component, call `useGetProtocolEventQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProtocolEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProtocolEventQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetProtocolEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProtocolEventQuery, GetProtocolEventQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProtocolEventQuery, GetProtocolEventQueryVariables>(GetProtocolEventDocument, options);
+      }
+export function useGetProtocolEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolEventQuery, GetProtocolEventQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProtocolEventQuery, GetProtocolEventQueryVariables>(GetProtocolEventDocument, options);
+        }
+export type GetProtocolEventQueryHookResult = ReturnType<typeof useGetProtocolEventQuery>;
+export type GetProtocolEventLazyQueryHookResult = ReturnType<typeof useGetProtocolEventLazyQuery>;
+export type GetProtocolEventQueryResult = Apollo.QueryResult<GetProtocolEventQuery, GetProtocolEventQueryVariables>;
+export const GetProjectsDocument = gql`
+    query GetProjects($filters: ProjectFilter, $ordering: [ProjectOrder!], $pagination: OffsetPaginationInput) {
+  projects(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProject
+  }
+}
+    ${ListProjectFragmentDoc}`;
+
+/**
+ * __useGetProjectsQuery__
+ *
+ * To run a query within a React component, call `useGetProjectsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProjectsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProjectsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetProjectsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetProjectsQuery, GetProjectsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProjectsQuery, GetProjectsQueryVariables>(GetProjectsDocument, options);
+      }
+export function useGetProjectsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProjectsQuery, GetProjectsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProjectsQuery, GetProjectsQueryVariables>(GetProjectsDocument, options);
+        }
+export type GetProjectsQueryHookResult = ReturnType<typeof useGetProjectsQuery>;
+export type GetProjectsLazyQueryHookResult = ReturnType<typeof useGetProjectsLazyQuery>;
+export type GetProjectsQueryResult = Apollo.QueryResult<GetProjectsQuery, GetProjectsQueryVariables>;
+export const GetProjectDocument = gql`
+    query GetProject($id: ID!) {
+  project(id: $id) {
+    ...DetailProject
+    scalars {
+      ...ListScalarDataset
+    }
+  }
+}
+    ${DetailProjectFragmentDoc}
+${ListScalarDatasetFragmentDoc}`;
+
+/**
+ * __useGetProjectQuery__
+ *
+ * To run a query within a React component, call `useGetProjectQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProjectQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProjectQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetProjectQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProjectQuery, GetProjectQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProjectQuery, GetProjectQueryVariables>(GetProjectDocument, options);
+      }
+export function useGetProjectLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProjectQuery, GetProjectQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProjectQuery, GetProjectQueryVariables>(GetProjectDocument, options);
+        }
+export type GetProjectQueryHookResult = ReturnType<typeof useGetProjectQuery>;
+export type GetProjectLazyQueryHookResult = ReturnType<typeof useGetProjectLazyQuery>;
+export type GetProjectQueryResult = Apollo.QueryResult<GetProjectQuery, GetProjectQueryVariables>;
+export const ProjectOptionsDocument = gql`
+    query ProjectOptions($search: String, $values: [ID!]) {
+  options: projects(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useProjectOptionsQuery__
+ *
+ * To run a query within a React component, call `useProjectOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useProjectOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useProjectOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useProjectOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ProjectOptionsQuery, ProjectOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ProjectOptionsQuery, ProjectOptionsQueryVariables>(ProjectOptionsDocument, options);
+      }
+export function useProjectOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ProjectOptionsQuery, ProjectOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ProjectOptionsQuery, ProjectOptionsQueryVariables>(ProjectOptionsDocument, options);
+        }
+export type ProjectOptionsQueryHookResult = ReturnType<typeof useProjectOptionsQuery>;
+export type ProjectOptionsLazyQueryHookResult = ReturnType<typeof useProjectOptionsLazyQuery>;
+export type ProjectOptionsQueryResult = Apollo.QueryResult<ProjectOptionsQuery, ProjectOptionsQueryVariables>;
+export const RegionKindOptionsDocument = gql`
+    query RegionKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values, category: [REGION]}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+
+/**
+ * __useRegionKindOptionsQuery__
+ *
+ * To run a query within a React component, call `useRegionKindOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRegionKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRegionKindOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useRegionKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>(RegionKindOptionsDocument, options);
+      }
+export function useRegionKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>(RegionKindOptionsDocument, options);
+        }
+export type RegionKindOptionsQueryHookResult = ReturnType<typeof useRegionKindOptionsQuery>;
+export type RegionKindOptionsLazyQueryHookResult = ReturnType<typeof useRegionKindOptionsLazyQuery>;
+export type RegionKindOptionsQueryResult = Apollo.QueryResult<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>;
+export const GetMeasurementEventsDocument = gql`
+    query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
+  measurementEvents(
+    filters: $filters
+    ordering: $ordering
+    pagination: $pagination
+  ) {
+    ...ListMeasurementEvent
+  }
+}
+    ${ListMeasurementEventFragmentDoc}`;
+
+/**
+ * __useGetMeasurementEventsQuery__
+ *
+ * To run a query within a React component, call `useGetMeasurementEventsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMeasurementEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMeasurementEventsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetMeasurementEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>(GetMeasurementEventsDocument, options);
+      }
+export function useGetMeasurementEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>(GetMeasurementEventsDocument, options);
+        }
+export type GetMeasurementEventsQueryHookResult = ReturnType<typeof useGetMeasurementEventsQuery>;
+export type GetMeasurementEventsLazyQueryHookResult = ReturnType<typeof useGetMeasurementEventsLazyQuery>;
+export type GetMeasurementEventsQueryResult = Apollo.QueryResult<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>;
+export const GetMeasurementEventDocument = gql`
+    query GetMeasurementEvent($id: ID!) {
+  measurementEvent(id: $id) {
+    ...DetailMeasurementEvent
+  }
+}
+    ${DetailMeasurementEventFragmentDoc}`;
+
+/**
+ * __useGetMeasurementEventQuery__
+ *
+ * To run a query within a React component, call `useGetMeasurementEventQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMeasurementEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMeasurementEventQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetMeasurementEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>(GetMeasurementEventDocument, options);
+      }
+export function useGetMeasurementEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>(GetMeasurementEventDocument, options);
+        }
+export type GetMeasurementEventQueryHookResult = ReturnType<typeof useGetMeasurementEventQuery>;
+export type GetMeasurementEventLazyQueryHookResult = ReturnType<typeof useGetMeasurementEventLazyQuery>;
+export type GetMeasurementEventQueryResult = Apollo.QueryResult<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>;
+export const DatasetAcquisitionDocument = gql`
+    query DatasetAcquisition($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    name
+    acquisitionStart
+    acquisitionEnd
+  }
+}
+    `;
+
+/**
+ * __useDatasetAcquisitionQuery__
+ *
+ * To run a query within a React component, call `useDatasetAcquisitionQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDatasetAcquisitionQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDatasetAcquisitionQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDatasetAcquisitionQuery(baseOptions: ApolloReactHooks.QueryHookOptions<DatasetAcquisitionQuery, DatasetAcquisitionQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<DatasetAcquisitionQuery, DatasetAcquisitionQueryVariables>(DatasetAcquisitionDocument, options);
+      }
+export function useDatasetAcquisitionLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DatasetAcquisitionQuery, DatasetAcquisitionQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<DatasetAcquisitionQuery, DatasetAcquisitionQueryVariables>(DatasetAcquisitionDocument, options);
+        }
+export type DatasetAcquisitionQueryHookResult = ReturnType<typeof useDatasetAcquisitionQuery>;
+export type DatasetAcquisitionLazyQueryHookResult = ReturnType<typeof useDatasetAcquisitionLazyQuery>;
+export type DatasetAcquisitionQueryResult = Apollo.QueryResult<DatasetAcquisitionQuery, DatasetAcquisitionQueryVariables>;
+export const GetProjectPinsDocument = gql`
+    query GetProjectPins($ids: [ID!]!) {
+  projects(filters: {ids: $ids}) {
+    id
+    pinned
+  }
+}
+    `;
+
+/**
+ * __useGetProjectPinsQuery__
+ *
+ * To run a query within a React component, call `useGetProjectPinsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProjectPinsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProjectPinsQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useGetProjectPinsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProjectPinsQuery, GetProjectPinsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProjectPinsQuery, GetProjectPinsQueryVariables>(GetProjectPinsDocument, options);
+      }
+export function useGetProjectPinsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProjectPinsQuery, GetProjectPinsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProjectPinsQuery, GetProjectPinsQueryVariables>(GetProjectPinsDocument, options);
+        }
+export type GetProjectPinsQueryHookResult = ReturnType<typeof useGetProjectPinsQuery>;
+export type GetProjectPinsLazyQueryHookResult = ReturnType<typeof useGetProjectPinsLazyQuery>;
+export type GetProjectPinsQueryResult = Apollo.QueryResult<GetProjectPinsQuery, GetProjectPinsQueryVariables>;
+export const GetEntityMeasuredDocument = gql`
+    query GetEntityMeasured($id: ID!) {
+  entity(id: $id) {
+    id
+    measured {
+      ...MeasuredNode
+    }
+  }
+}
+    ${MeasuredNodeFragmentDoc}`;
+
+/**
+ * __useGetEntityMeasuredQuery__
+ *
+ * To run a query within a React component, call `useGetEntityMeasuredQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntityMeasuredQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntityMeasuredQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetEntityMeasuredQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetEntityMeasuredQuery, GetEntityMeasuredQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntityMeasuredQuery, GetEntityMeasuredQueryVariables>(GetEntityMeasuredDocument, options);
+      }
+export function useGetEntityMeasuredLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntityMeasuredQuery, GetEntityMeasuredQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntityMeasuredQuery, GetEntityMeasuredQueryVariables>(GetEntityMeasuredDocument, options);
+        }
+export type GetEntityMeasuredQueryHookResult = ReturnType<typeof useGetEntityMeasuredQuery>;
+export type GetEntityMeasuredLazyQueryHookResult = ReturnType<typeof useGetEntityMeasuredLazyQuery>;
+export type GetEntityMeasuredQueryResult = Apollo.QueryResult<GetEntityMeasuredQuery, GetEntityMeasuredQueryVariables>;
+export const GetProjectMeasuredDocument = gql`
+    query GetProjectMeasured($id: ID!) {
+  project(id: $id) {
+    id
+    measured {
+      ...MeasuredNode
+    }
+  }
+}
+    ${MeasuredNodeFragmentDoc}`;
+
+/**
+ * __useGetProjectMeasuredQuery__
+ *
+ * To run a query within a React component, call `useGetProjectMeasuredQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProjectMeasuredQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProjectMeasuredQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetProjectMeasuredQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProjectMeasuredQuery, GetProjectMeasuredQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProjectMeasuredQuery, GetProjectMeasuredQueryVariables>(GetProjectMeasuredDocument, options);
+      }
+export function useGetProjectMeasuredLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProjectMeasuredQuery, GetProjectMeasuredQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProjectMeasuredQuery, GetProjectMeasuredQueryVariables>(GetProjectMeasuredDocument, options);
+        }
+export type GetProjectMeasuredQueryHookResult = ReturnType<typeof useGetProjectMeasuredQuery>;
+export type GetProjectMeasuredLazyQueryHookResult = ReturnType<typeof useGetProjectMeasuredLazyQuery>;
+export type GetProjectMeasuredQueryResult = Apollo.QueryResult<GetProjectMeasuredQuery, GetProjectMeasuredQueryVariables>;
+export const FluorophoreOptionsDocument = gql`
+    query FluorophoreOptions($search: String, $values: [ID!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values, fluorophore: true}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+
+/**
+ * __useFluorophoreOptionsQuery__
+ *
+ * To run a query within a React component, call `useFluorophoreOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useFluorophoreOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useFluorophoreOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useFluorophoreOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>(FluorophoreOptionsDocument, options);
+      }
+export function useFluorophoreOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>(FluorophoreOptionsDocument, options);
+        }
+export type FluorophoreOptionsQueryHookResult = ReturnType<typeof useFluorophoreOptionsQuery>;
+export type FluorophoreOptionsLazyQueryHookResult = ReturnType<typeof useFluorophoreOptionsLazyQuery>;
+export type FluorophoreOptionsQueryResult = Apollo.QueryResult<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>;
+export const ChannelLabellingDocument = gql`
+    query ChannelLabelling($dataset: ID!) {
+  channelLabelling(dataset: $dataset) {
+    acquiredAt
+    entities {
+      id
+      name
+    }
+    channels {
+      index
+      name
+      anchor {
+        id
+      }
+      spectrum {
+        excitation
+        emission
+      }
+      fluorophores {
+        kind {
+          ...KindRef
+        }
+        source
+      }
+      candidates {
+        ...KindRef
+      }
+      shows {
+        kind {
+          ...KindRef
+        }
+        source
+        via {
+          ...KindRef
+        }
+        asserted
+        events {
+          id
+          start
+          protocol {
+            id
+            name
+          }
+        }
+      }
+      conflict
+    }
+  }
+}
+    ${KindRefFragmentDoc}`;
+
+/**
+ * __useChannelLabellingQuery__
+ *
+ * To run a query within a React component, call `useChannelLabellingQuery` and pass it any options that fit your needs.
+ * When your component renders, `useChannelLabellingQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useChannelLabellingQuery({
+ *   variables: {
+ *      dataset: // value for 'dataset'
+ *   },
+ * });
+ */
+export function useChannelLabellingQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ChannelLabellingQuery, ChannelLabellingQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ChannelLabellingQuery, ChannelLabellingQueryVariables>(ChannelLabellingDocument, options);
+      }
+export function useChannelLabellingLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ChannelLabellingQuery, ChannelLabellingQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ChannelLabellingQuery, ChannelLabellingQueryVariables>(ChannelLabellingDocument, options);
+        }
+export type ChannelLabellingQueryHookResult = ReturnType<typeof useChannelLabellingQuery>;
+export type ChannelLabellingLazyQueryHookResult = ReturnType<typeof useChannelLabellingLazyQuery>;
+export type ChannelLabellingQueryResult = Apollo.QueryResult<ChannelLabellingQuery, ChannelLabellingQueryVariables>;
+export const GetPlayableProtocolsDocument = gql`
+    query GetPlayableProtocols($entity: ID!) {
+  entity(id: $entity) {
+    id
+    name
+    kind {
+      id
+      key
+      label
+      category
+    }
+  }
+  protocols(
+    filters: {playableBy: $entity}
+    ordering: [{name: ASC}]
+    pagination: {limit: 200}
+  ) {
+    id
+    name
+    description
+    version {
+      number
+    }
+    roles {
+      ...ProtocolRole
+    }
+  }
+}
+    ${ProtocolRoleFragmentDoc}`;
+
+/**
+ * __useGetPlayableProtocolsQuery__
+ *
+ * To run a query within a React component, call `useGetPlayableProtocolsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPlayableProtocolsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPlayableProtocolsQuery({
+ *   variables: {
+ *      entity: // value for 'entity'
+ *   },
+ * });
+ */
+export function useGetPlayableProtocolsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>(GetPlayableProtocolsDocument, options);
+      }
+export function useGetPlayableProtocolsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>(GetPlayableProtocolsDocument, options);
+        }
+export type GetPlayableProtocolsQueryHookResult = ReturnType<typeof useGetPlayableProtocolsQuery>;
+export type GetPlayableProtocolsLazyQueryHookResult = ReturnType<typeof useGetPlayableProtocolsLazyQuery>;
+export type GetPlayableProtocolsQueryResult = Apollo.QueryResult<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>;
+export const SubjectKindOptionsDocument = gql`
+    query SubjectKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values, category: [SUBJECT]}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+
+/**
+ * __useSubjectKindOptionsQuery__
+ *
+ * To run a query within a React component, call `useSubjectKindOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSubjectKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSubjectKindOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useSubjectKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>(SubjectKindOptionsDocument, options);
+      }
+export function useSubjectKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>(SubjectKindOptionsDocument, options);
+        }
+export type SubjectKindOptionsQueryHookResult = ReturnType<typeof useSubjectKindOptionsQuery>;
+export type SubjectKindOptionsLazyQueryHookResult = ReturnType<typeof useSubjectKindOptionsLazyQuery>;
+export type SubjectKindOptionsQueryResult = Apollo.QueryResult<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>;
+export const PreviewProjectDesignDocument = gql`
+    query PreviewProjectDesign($input: DesignProjectInput!) {
+  previewProjectDesign(input: $input) {
+    slots {
+      key
+      label
+      count
+      min
+      max
+      included
+    }
+    groups {
+      key
+      label
+      count
+    }
+    unassigned
+    conflicts
+    error
+  }
+}
+    `;
+
+/**
+ * __usePreviewProjectDesignQuery__
+ *
+ * To run a query within a React component, call `usePreviewProjectDesignQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreviewProjectDesignQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreviewProjectDesignQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function usePreviewProjectDesignQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreviewProjectDesignQuery, PreviewProjectDesignQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreviewProjectDesignQuery, PreviewProjectDesignQueryVariables>(PreviewProjectDesignDocument, options);
+      }
+export function usePreviewProjectDesignLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreviewProjectDesignQuery, PreviewProjectDesignQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreviewProjectDesignQuery, PreviewProjectDesignQueryVariables>(PreviewProjectDesignDocument, options);
+        }
+export type PreviewProjectDesignQueryHookResult = ReturnType<typeof usePreviewProjectDesignQuery>;
+export type PreviewProjectDesignLazyQueryHookResult = ReturnType<typeof usePreviewProjectDesignLazyQuery>;
+export type PreviewProjectDesignQueryResult = Apollo.QueryResult<PreviewProjectDesignQuery, PreviewProjectDesignQueryVariables>;
+export const GetProjectDesignDocument = gql`
+    query GetProjectDesign($id: ID!) {
+  project(id: $id) {
+    id
+    name
+    description
+    ...ProjectDesign
+  }
+}
+    ${ProjectDesignFragmentDoc}`;
+
+/**
+ * __useGetProjectDesignQuery__
+ *
+ * To run a query within a React component, call `useGetProjectDesignQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetProjectDesignQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetProjectDesignQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetProjectDesignQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProjectDesignQuery, GetProjectDesignQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetProjectDesignQuery, GetProjectDesignQueryVariables>(GetProjectDesignDocument, options);
+      }
+export function useGetProjectDesignLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProjectDesignQuery, GetProjectDesignQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetProjectDesignQuery, GetProjectDesignQueryVariables>(GetProjectDesignDocument, options);
+        }
+export type GetProjectDesignQueryHookResult = ReturnType<typeof useGetProjectDesignQuery>;
+export type GetProjectDesignLazyQueryHookResult = ReturnType<typeof useGetProjectDesignLazyQuery>;
+export type GetProjectDesignQueryResult = Apollo.QueryResult<GetProjectDesignQuery, GetProjectDesignQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -37308,6 +41760,42 @@ export function useGetLineageLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryH
 export type GetLineageQueryHookResult = ReturnType<typeof useGetLineageQuery>;
 export type GetLineageLazyQueryHookResult = ReturnType<typeof useGetLineageLazyQuery>;
 export type GetLineageQueryResult = Apollo.QueryResult<GetLineageQuery, GetLineageQueryVariables>;
+export const MeasuredFromDocument = gql`
+    query MeasuredFrom($starts: [LineageRootInput!]!, $viaDerived: Boolean! = true) {
+  measured(starts: $starts, viaDerived: $viaDerived) {
+    ...MeasuredNode
+  }
+}
+    ${MeasuredNodeFragmentDoc}`;
+
+/**
+ * __useMeasuredFromQuery__
+ *
+ * To run a query within a React component, call `useMeasuredFromQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMeasuredFromQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMeasuredFromQuery({
+ *   variables: {
+ *      starts: // value for 'starts'
+ *      viaDerived: // value for 'viaDerived'
+ *   },
+ * });
+ */
+export function useMeasuredFromQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MeasuredFromQuery, MeasuredFromQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MeasuredFromQuery, MeasuredFromQueryVariables>(MeasuredFromDocument, options);
+      }
+export function useMeasuredFromLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MeasuredFromQuery, MeasuredFromQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MeasuredFromQuery, MeasuredFromQueryVariables>(MeasuredFromDocument, options);
+        }
+export type MeasuredFromQueryHookResult = ReturnType<typeof useMeasuredFromQuery>;
+export type MeasuredFromLazyQueryHookResult = ReturnType<typeof useMeasuredFromLazyQuery>;
+export type MeasuredFromQueryResult = Apollo.QueryResult<MeasuredFromQuery, MeasuredFromQueryVariables>;
 export const GetMeshObjectInfoDocument = gql`
     query GetMeshObjectInfo($collection: ID!, $object: Int!) {
   meshObject(collection: $collection, object: $object) {
@@ -37729,6 +42217,77 @@ export function useRowPlanLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHook
 export type RowPlanQueryHookResult = ReturnType<typeof useRowPlanQuery>;
 export type RowPlanLazyQueryHookResult = ReturnType<typeof useRowPlanLazyQuery>;
 export type RowPlanQueryResult = Apollo.QueryResult<RowPlanQuery, RowPlanQueryVariables>;
+export const GetScalarDatasetsDocument = gql`
+    query GetScalarDatasets($filters: ScalarDatasetFilter, $pagination: OffsetPaginationInput) {
+  scalarDatasets(filters: $filters, pagination: $pagination) {
+    ...ListScalarDataset
+  }
+}
+    ${ListScalarDatasetFragmentDoc}`;
+
+/**
+ * __useGetScalarDatasetsQuery__
+ *
+ * To run a query within a React component, call `useGetScalarDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetScalarDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetScalarDatasetsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetScalarDatasetsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetScalarDatasetsQuery, GetScalarDatasetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetScalarDatasetsQuery, GetScalarDatasetsQueryVariables>(GetScalarDatasetsDocument, options);
+      }
+export function useGetScalarDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetScalarDatasetsQuery, GetScalarDatasetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetScalarDatasetsQuery, GetScalarDatasetsQueryVariables>(GetScalarDatasetsDocument, options);
+        }
+export type GetScalarDatasetsQueryHookResult = ReturnType<typeof useGetScalarDatasetsQuery>;
+export type GetScalarDatasetsLazyQueryHookResult = ReturnType<typeof useGetScalarDatasetsLazyQuery>;
+export type GetScalarDatasetsQueryResult = Apollo.QueryResult<GetScalarDatasetsQuery, GetScalarDatasetsQueryVariables>;
+export const GetScalarDatasetDocument = gql`
+    query GetScalarDataset($id: ID!) {
+  scalarDataset(id: $id) {
+    ...DetailScalarDataset
+  }
+}
+    ${DetailScalarDatasetFragmentDoc}`;
+
+/**
+ * __useGetScalarDatasetQuery__
+ *
+ * To run a query within a React component, call `useGetScalarDatasetQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetScalarDatasetQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetScalarDatasetQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetScalarDatasetQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>(GetScalarDatasetDocument, options);
+      }
+export function useGetScalarDatasetLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>(GetScalarDatasetDocument, options);
+        }
+export type GetScalarDatasetQueryHookResult = ReturnType<typeof useGetScalarDatasetQuery>;
+export type GetScalarDatasetLazyQueryHookResult = ReturnType<typeof useGetScalarDatasetLazyQuery>;
+export type GetScalarDatasetQueryResult = Apollo.QueryResult<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>;
 export const GetSceneDocument = gql`
     query GetScene($id: ID!) {
   scene(id: $id) {

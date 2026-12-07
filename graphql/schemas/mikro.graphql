@@ -184,6 +184,13 @@ type AffineTransformation implements Transformation {
   version: Int!
 }
 
+"""Where a subject stands in a project's groups"""
+enum AllocationStatus {
+  ASSIGNED
+  CONFLICT
+  UNASSIGNED
+}
+
 """A plane angle (``"90 deg"``, ``"1.57 rad"``)."""
 scalar Angle
 
@@ -2011,6 +2018,9 @@ type Atlas {
   reference: String
   source: String
 
+  """The kind of subject it maps (Mouse)"""
+  species: EntityKind
+
   """One row per structure; its INDEX axis is the structure space"""
   structureTable: TableDataset!
 
@@ -2046,6 +2056,9 @@ input AtlasFilter {
 
   """Search by name (case-insensitive substring)"""
   search: String
+
+  """Only atlases of this species (an entity kind)"""
+  species: ID
 }
 
 """
@@ -4370,6 +4383,11 @@ input CreateAtlasInput {
   source: String = null
 
   """
+  The kind of subject it maps (Mouse); an entity finds its atlas up its part_of chain
+  """
+  species: ID = null
+
+  """
   A table dataset whose one coordinate is an INDEX column: the structure index
   """
   structureTable: ID!
@@ -4459,6 +4477,13 @@ input CreateDistributionChartLayerInput {
   order: Int = null
   valueColumn: String!
   visible: Boolean = null
+}
+
+"""Save an entity's atlas view as a scene"""
+input CreateEntityAtlasSceneInput {
+  """Default: the first atlas of its species"""
+  atlas: ID = null
+  entity: ID!
 }
 
 """An entity; with a `reference`, the one already holding it is returned"""
@@ -5949,6 +5974,22 @@ type DescriptorValue {
 }
 
 """
+A project's design: unset fields keep what it has; `id` unset makes a new project
+"""
+input DesignProjectInput {
+  """Lok subs of users to keep blind to its groups"""
+  blind: [ID!] = null
+  description: String = null
+
+  """Members to add; each must fit a slot with room"""
+  entities: [ID!] = null
+  groups: [ProjectGroupInput!] = null
+  id: ID = null
+  layout: [ProjectSlotInput!] = null
+  name: String = null
+}
+
+"""
 An input for releasing a set of items from another item, e.g. removing images from a dataset
 """
 input DesociateInput {
@@ -6376,6 +6417,8 @@ input EnsureEntityKindInput {
 One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it
 """
 type Entity {
+  """Whether you see it by code: you are blind to a project it is in"""
+  blinded: Boolean!
   createdAt: DateTime!
   createdThrough: Task
   creator: User
@@ -6385,6 +6428,8 @@ type Entity {
   Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none
   """
   daysSince(at: DateTime = null, protocol: ID!): Float
+
+  """Withheld while blind"""
   description: String
 
   """
@@ -6414,6 +6459,8 @@ type Entity {
 
   """The data mentioning it: MEASURES (about it) and MARKS (where it is)"""
   mentions(verb: InstanceVerb = null): [InstanceMention!]!
+
+  """Its name; its code (S-07) for a user blind to a project it is in"""
   name: String!
 
   """The one thing this is part of"""
@@ -6426,12 +6473,42 @@ type Entity {
   The projects it was added to (not those it is in through what it is part of)
   """
   projects(filters: ProjectFilter, ordering: [ProjectOrder!]! = [], pagination: OffsetPaginationInput): [Project!]!
+
+  """Withheld while blind"""
   reference: String
 
   """
   Scalars about it: measuring it, or computed one hop from data that measures or marks it
   """
   scalars(key: String = null): [ScalarDataset!]!
+}
+
+"""A dataset of an entity's tree, as an atlas sees it"""
+type EntityAtlasData {
+  dataset: ArrayDataset!
+
+  """
+  It has an edge into the atlas frame, so it is drawn in place; else only its regions are lit
+  """
+  placed: Boolean!
+
+  """
+  The regions it claims in this atlas (lit in the scene, with everything below them)
+  """
+  structures: [AtlasStructure!]!
+}
+
+"""
+An entity in its atlas: the scene, and what each of its datasets says there
+"""
+type EntityAtlasView {
+  atlas: Atlas!
+  data: [EntityAtlasData!]!
+
+  """
+  Unsaved: the template, the annotation with claimed regions lit, and placed data
+  """
+  scene: Scene!
 }
 
 input EntityFilter {
@@ -6459,6 +6536,9 @@ input EntityFilter {
 
   """Filter by list of IDs"""
   ids: [ID!]
+
+  """Only the subjects a project's group sorted in"""
+  inGroup: InGroupInput
 
   """Only entities of this kind (its id)"""
   kind: ID
@@ -6548,6 +6628,11 @@ input EntityKindFilter {
 
   """Filter for items created before this datetime"""
   createdBefore: DateTime
+
+  """
+  Only kinds that glow (have an emission peak): what a channel can detect
+  """
+  fluorophore: Boolean
   id: ID
 
   """Filter by list of IDs"""
@@ -6590,6 +6675,40 @@ input EulerInput {
   rx: Float = null
   ry: Float = null
   rz: Float = null
+}
+
+"""
+Which events a rule picks: of a protocol, in a role, with a value, alongside a kind or an entity, in a time window
+"""
+type EventRule {
+  after: DateTime
+  before: DateTime
+  protocol: ID!
+  role: String
+  where: [RuleCondition!]!
+
+  """Another participant of that event is this entity (a lot)"""
+  withEntity: ID
+
+  """Another participant of that event is of this kind (a reagent's)"""
+  withKind: String
+}
+
+"""
+Which events: of a protocol, in a role, with values, alongside a kind or an entity, in a time window
+"""
+input EventRuleInput {
+  after: DateTime = null
+  before: DateTime = null
+  protocol: ID!
+  role: String = null
+  where: [RuleConditionInput!] = null
+
+  """Another participant is this entity (a lot)"""
+  withEntity: ID = null
+
+  """Another participant is of this kind (a reagent's)"""
+  withKind: String = null
 }
 
 """
@@ -8298,6 +8417,20 @@ enum GridTimestampField {
   CREATED_AT
 }
 
+"""One subject of the groups and the groups it fell in"""
+type GroupAllocation {
+  entity: Entity!
+  groups: [String!]!
+  status: AllocationStatus!
+}
+
+"""A group as the recorded events would fill it"""
+type GroupPreview {
+  count: Int!
+  key: String!
+  label: String
+}
+
 """
 A layer that draws an array or a sparse matrix as a heatmap: its lens leaves free exactly the grid's axes, and each position is a cell coloured by the value there. Example: a sparse matrix of genes against cells, read through its whole lens
 """
@@ -8692,6 +8825,12 @@ type ImageLayer implements Layer {
   renderGraph: LayerRenderGraph
   scene: Scene!
   visible: Boolean!
+}
+
+"""The subjects one group of a project sorted in"""
+input InGroupInput {
+  group: String!
+  project: ID!
 }
 
 """The entities of a project"""
@@ -11707,6 +11846,11 @@ type Mutation {
   autoVisualize(input: AutoVisualizeInput!): Visualization!
 
   """
+  Keep users blind to a project's groups: they see its members by code, not the events that sorted them. Its owner only
+  """
+  blindProject(input: ProjectBlindInput!): Project!
+
+  """
   Claim a dataset lies within an atlas structure: a CONSTANT key from its space into the structure space
   """
   claimAtlasStructure(input: ClaimAtlasStructureInput!): Transformation!
@@ -11799,6 +11943,9 @@ type Mutation {
 
   """Create an entity; with a `reference`, return the one holding it"""
   createEntity(input: CreateEntityInput!): Entity!
+
+  """Save an entity's atlas view (`previewEntityAtlas`) as a scene"""
+  createEntityAtlasScene(input: CreateEntityAtlasSceneInput!): Scene!
 
   """
   Register a fixture -- a coverslip, a dish, a holder -- from an uploaded binary glTF, in a unit-carrying coordinate system of its own
@@ -12120,6 +12267,11 @@ type Mutation {
   """Delete an existing transformation"""
   deleteTransformation(input: DeleteTransformationInput!): ID!
 
+  """
+  Make a project or change its design in one go: name, layout (slots that decide what may be in it, and whom a rule brings in), groups (sorted by recorded events), members to add, users to keep blind
+  """
+  designProject(input: DesignProjectInput!): Project!
+
   """The kind of this key, made on first ask"""
   ensureEntityKind(input: EnsureEntityKindInput!): EntityKind!
 
@@ -12420,6 +12572,11 @@ type Mutation {
   Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again
   """
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
+
+  """
+  Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only
+  """
+  unblindProject(input: ProjectBlindInput!): Project!
 
   """Delete a file link"""
   unlinkFile(input: UnlinkFileInput!): ID!
@@ -14554,6 +14711,20 @@ input PreviewLayerInput @oneOf {
 One piece of work, such as a study: the entities added to it, and everything they are made of
 """
 type Project {
+  """
+  Every subject of the groups: ASSIGNED to one, UNASSIGNED, or in CONFLICT between several; empty for a user blind to it
+  """
+  allocation: [GroupAllocation!]!
+
+  """
+  Whether you are blind to it: you see its members by code, and not its groups
+  """
+  blinded: Boolean!
+
+  """
+  Who was kept blind to it, and when that was lifted; for its owner, else only your own
+  """
+  blindings: [ProjectBlinding!]!
   createdAt: DateTime!
   creator: User
   description: String
@@ -14572,13 +14743,26 @@ type Project {
   How many entities it covers: its members, and (`inherited`) their parts
   """
   entityCount(inherited: Boolean! = true): Int!
+
+  """
+  Its experimental groups, decided by recorded events; empty for a user blind to it
+  """
+  groups: [ProjectGroup!]!
   id: ID!
+
+  """
+  Its layout: the slots that decide what may be in it, with their members
+  """
+  layout: [ProjectSlot!]!
 
   """
   What was measured from the data pointing at its entities and their parts (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count
   """
   measured: [MeasuredNode!]!
   name: String!
+
+  """Whether you own it: only its owner blinds and unblinds"""
+  owned: Boolean!
 
   """Whether you pinned it to your home"""
   pinned: Boolean!
@@ -14587,6 +14771,37 @@ type Project {
   Scalars about its entities and their parts: measuring them, or computed one hop from data that does
   """
   scalars(key: String = null): [ScalarDataset!]!
+}
+
+"""
+Users to keep blind to a project's groups, or (unblinding, none named) everyone
+"""
+input ProjectBlindInput {
+  project: ID!
+  subs: [ID!] = null
+}
+
+"""One user kept blind to a project: since when, until when, by whom"""
+type ProjectBlinding {
+  blindedAt: DateTime!
+  blindedBy: User
+  id: ID!
+
+  """The blinded user's lok sub"""
+  sub: ID!
+  unblindedAt: DateTime
+  unblindedBy: User
+}
+
+"""What a design would do, worked out and thrown away: nothing is saved"""
+type ProjectDesignPreview {
+  conflicts: Int!
+
+  """Why it would be refused, if it would"""
+  error: String
+  groups: [GroupPreview!]!
+  slots: [SlotPreview!]!
+  unassigned: Int!
 }
 
 input ProjectFilter {
@@ -14626,6 +14841,27 @@ input ProjectFilter {
   search: String
 }
 
+"""An experimental group: the subjects a recorded event sorted into it"""
+type ProjectGroup {
+  key: String!
+  label: String
+  members: [Entity!]!
+  rule: EventRule!
+
+  """The slot whose members it sorts; the first if unset"""
+  slot: String
+}
+
+"""A group: the subjects a recorded event sorts into it"""
+input ProjectGroupInput {
+  key: String!
+  label: String = null
+  rule: EventRuleInput!
+
+  """The slot whose members it sorts; the first if unset"""
+  slot: String = null
+}
+
 """Entities to add to a project, or take out of it"""
 input ProjectMembersInput {
   entities: [ID!]!
@@ -14635,6 +14871,40 @@ input ProjectMembersInput {
 input ProjectOrder @oneOf {
   createdAt: Ordering
   name: Ordering
+}
+
+"""
+A slot of a project's layout: which kinds go in, how many, and whom a rule brings in
+"""
+type ProjectSlot {
+  categories: [KindCategory!]!
+
+  """Who joins by rule, without being added"""
+  include: EventRule
+
+  """Which of them joined by rule"""
+  included: [ID!]!
+  key: String!
+  kinds: [String!]!
+  label: String
+  max: Int
+
+  """Its members: added, then joined by rule"""
+  members: [Entity!]!
+  min: Int!
+}
+
+"""
+A slot: which kinds go in and how many; `include` brings in whom a rule picks
+"""
+input ProjectSlotInput {
+  categories: [KindCategory!] = null
+  include: EventRuleInput = null
+  key: String!
+  kinds: [String!] = null
+  label: String = null
+  max: Int = null
+  min: Int! = 0
 }
 
 """
@@ -14815,6 +15085,11 @@ input ProtocolFilter {
   owner: ID
 
   """
+  Only protocols this entity can take part in: a role (IN) admits its kind, the implicit `reagent` role included
+  """
+  playableBy: ID
+
+  """
   Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
   """
   requires: [DescriptorConstraintInput!]
@@ -14844,6 +15119,11 @@ type ProtocolParameter {
 type ProtocolRole {
   categories: [KindCategory!]!
   direction: RoleDirection!
+
+  """
+  Every protocol has it without declaring it: `reagent`, the reagents used
+  """
+  implicit: Boolean!
   key: String!
   kinds: [String!]!
   max: Int
@@ -15336,9 +15616,19 @@ type Query {
   preflightDeleteTableDataset(id: ID!): DeletePreflight!
 
   """
+  An entity in its atlas, built and not saved: the atlas's template and annotation, the regions its tree's data claims lit, and that data drawn where it is placed in the frame
+  """
+  previewEntityAtlas(atlas: ID = null, entity: ID!): EntityAtlasView!
+
+  """
   The layer a create mutation would make, built and not saved: every field resolves as it would on the saved layer -- `asAffine`, `pathToWorld`, the kind's render columns -- and nothing is written. Refused for exactly the reasons the create would refuse it. Its `id` is negative and names no row; keep it by sending the same input to the create. What a viewer draws while it stages a layer it has not decided to keep
   """
   previewLayer(input: PreviewLayerInput!): Layer!
+
+  """
+  What a project design would do: how full each slot, how big each group, how many subjects unassigned or in conflict, or why it would be refused. Worked out and rolled back; nothing is saved
+  """
+  previewProjectDesign(input: DesignProjectInput!): ProjectDesignPreview!
 
   """
   The scene `createSceneFromCoordinateSystem` would make, built and not saved: the layers its policy would materialize from what lives in or is registered into the coordinate system, each resolving as it would on the saved scene -- its render columns, and its `asAffine` and `pathToWorld` into that coordinate system. Refused for exactly the reasons the create would refuse it. The scene's and the layers' ids are negative and name no rows, so `layers` takes no filters, ordering or pagination here; keep it by sending the same input to `createSceneFromCoordinateSystem`. No scene, layer or edge is written, and `defaultFor` nominates nothing. The lenses the layers draw through are real: a lens is one row per selection, shared by every scene, so a channel's lens is found or made as the create would. What a viewer draws of a space that is in no scene yet -- one side of a registration it has not decided to keep
@@ -15415,6 +15705,11 @@ type Query {
   Get statistics about sparse datasets: counts and time-bucketed series over the sparse datasets of the current organization
   """
   sparseDatasetsStats(filters: SparseDatasetFilter = null): SparseDatasetStats!
+
+  """
+  Atlases of the species of what a dataset measures, or of an entity, found up its part_of chain; the one its subject's other data is registered in comes first
+  """
+  suggestedAtlases(dataset: ID = null, entity: ID = null): [Atlas!]!
 
   """Get a single table dataset by ID"""
   tableDataset(id: ID!): TableDataset!
@@ -15952,6 +16247,20 @@ type RowPlan {
 
   """Whose rows these are"""
   table: TableDataset!
+}
+
+"""
+A parameter an event rule needs: this value, on the event or the participant
+"""
+type RuleCondition {
+  equals: JSON!
+  parameter: String!
+}
+
+"""A value an event rule needs, on the event or on the participant"""
+input RuleConditionInput {
+  equals: JSON!
+  parameter: String!
 }
 
 """The sample"""
@@ -17084,6 +17393,18 @@ input SliceInput {
   start: Int = null
   step: Int = null
   stop: Int = null
+}
+
+"""A slot as the design would fill it"""
+type SlotPreview {
+  count: Int!
+
+  """How many its rule brings in"""
+  included: Int!
+  key: String!
+  label: String
+  max: Int
+  min: Int!
 }
 
 """
@@ -19145,12 +19466,15 @@ input UpdateArrayDatasetInput {
   name: String = null
 }
 
-"""Rename or redescribe an atlas"""
+"""Rename or redescribe an atlas, or say which species it maps"""
 input UpdateAtlasInput {
   description: String = null
   id: ID!
   name: String = null
   source: String = null
+
+  """The kind of subject it maps; null clears it"""
+  species: ID
   version: String = null
 }
 

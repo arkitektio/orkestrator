@@ -1,0 +1,100 @@
+query GetAtlases($filters: AtlasFilter, $pagination: OffsetPaginationInput) {
+  atlases(filters: $filters, pagination: $pagination) {
+    ...ListAtlas
+  }
+}
+
+query GetAtlas($id: ID!) {
+  atlas(id: $id) {
+    ...DetailAtlas
+  }
+}
+
+query AtlasOptions($search: String, $values: [ID!]) {
+  options: atlases(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
+    value: id
+    label: name
+  }
+}
+
+query GetAtlasStructures($filters: AtlasStructureFilter, $pagination: OffsetPaginationInput) {
+  atlasStructures(filters: $filters, pagination: $pagination) {
+    ...ListAtlasStructure
+  }
+}
+
+query GetAtlasStructure($id: ID!) {
+  atlasStructure(id: $id) {
+    ...DetailAtlasStructure
+  }
+}
+
+# Scoped to one atlas: structure names repeat across atlases.
+query AtlasStructureOptions($search: String, $values: [ID!], $atlas: ID!) {
+  options: atlasStructures(filters: { search: $search, ids: $values, atlas: $atlas }, pagination: { limit: 20 }) {
+    value: id
+    label: name
+  }
+}
+
+# The structures a dataset is claimed within, with where they sit in their tree.
+query GetDatasetAtlasClaims($dataset: ID!) {
+  atlasStructures(filters: { claimedBy: $dataset }) {
+    ...ListAtlasStructure
+    atlas {
+      id
+      name
+    }
+    ancestors {
+      id
+      acronym
+    }
+  }
+}
+
+query GetAtlasStructureClaims($id: ID!, $below: Boolean!, $coarser: Boolean!) {
+  atlasStructure(id: $id) {
+    id
+    claimedDatasets(below: $below, coarser: $coarser) {
+      id
+      name
+    }
+  }
+}
+
+# The datasets a structure page can register within it.
+query AtlasDatasetOptions($search: String, $values: [ID!]) {
+  options: arrayDatasets(filters: { search: $search, ids: $values }, pagination: { limit: 20 }) {
+    value: id
+    label: name
+  }
+}
+
+# The species' atlases for what a dataset measures (or an entity), the one already used first.
+query SuggestedAtlases($dataset: ID, $entity: ID) {
+  suggestedAtlases(dataset: $dataset, entity: $entity) {
+    ...ListAtlas
+  }
+}
+
+# An entity in its atlas, unsaved: asked with `fetchPolicy: "no-cache"` (preview ids are negative).
+query PreviewEntityAtlas($entity: ID!, $atlas: ID) {
+  previewEntityAtlas(entity: $entity, atlas: $atlas) {
+    atlas {
+      ...ListAtlas
+    }
+    scene {
+      ...Scene
+    }
+    data {
+      dataset {
+        id
+        name
+      }
+      structures {
+        ...ListAtlasStructure
+      }
+      placed
+    }
+  }
+}

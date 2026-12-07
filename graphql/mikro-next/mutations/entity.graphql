@@ -1,0 +1,142 @@
+mutation EnsureEntityKind($input: EnsureEntityKindInput!) {
+  ensureEntityKind(input: $input) {
+    ...DetailEntityKind
+  }
+}
+
+mutation DeleteEntityKind($id: ID!) {
+  deleteEntityKind(input: { id: $id })
+}
+
+mutation CreateEntity($input: CreateEntityInput!) {
+  createEntity(input: $input) {
+    ...ListEntity
+  }
+}
+
+mutation UpdateEntity($input: UpdateEntityInput!) {
+  updateEntity(input: $input) {
+    ...ListEntity
+    description
+  }
+}
+
+mutation DeleteEntity($id: ID!, $cascade: Boolean! = false) {
+  deleteEntity(input: { id: $id, cascade: $cascade })
+}
+
+# The anchor a mention is said from: get-or-create on (container, coordinates). An empty
+# `axisAnchors` is the whole container; `[{axis: "c", value: 1}]` is one channel.
+mutation EnsureMentionAnchor($input: CreateCoordinateAnchorInput!) {
+  createCoordinateAnchor(input: $input) {
+    id
+    coordinates
+  }
+}
+
+mutation CreateInstanceMention($input: CreateInstanceMentionInput!) {
+  createInstanceMention(input: $input) {
+    ...ListInstanceMention
+  }
+}
+
+mutation CreateClassMention($input: CreateClassMentionInput!) {
+  createClassMention(input: $input) {
+    ...ListClassMention
+  }
+}
+
+mutation DeleteInstanceMention($id: ID!) {
+  deleteInstanceMention(input: { id: $id })
+}
+
+mutation DeleteClassMention($id: ID!) {
+  deleteClassMention(input: { id: $id })
+}
+
+mutation CreateProtocol($input: CreateProtocolInput!) {
+  createProtocol(input: $input) {
+    ...DetailProtocol
+  }
+}
+
+mutation DeleteProtocol($id: ID!) {
+  deleteProtocol(input: { id: $id })
+}
+
+mutation RecordProtocolEvent($input: RecordProtocolEventInput!) {
+  recordProtocolEvent(input: $input) {
+    ...DetailProtocolEvent
+  }
+}
+
+mutation CreateProject($input: CreateProjectInput!) {
+  createProject(input: $input) {
+    ...ListProject
+  }
+}
+
+mutation UpdateProject($input: UpdateProjectInput!) {
+  updateProject(input: $input) {
+    ...ListProject
+  }
+}
+
+mutation AddToProject($input: ProjectMembersInput!) {
+  addToProject(input: $input) {
+    ...DetailProject
+  }
+}
+
+mutation RemoveFromProject($input: ProjectMembersInput!) {
+  removeFromProject(input: $input) {
+    ...DetailProject
+  }
+}
+
+mutation DeleteProject($id: ID!) {
+  deleteProject(input: { id: $id })
+}
+
+mutation UpdateEntityKind($input: UpdateEntityKindInput!) {
+  updateEntityKind(input: $input) {
+    ...DetailEntityKind
+  }
+}
+
+mutation UpdateProtocol($input: UpdateProtocolInput!) {
+  updateProtocol(input: $input) {
+    ...DetailProtocol
+  }
+}
+
+mutation RecordMeasurement($input: RecordMeasurementInput!) {
+  recordMeasurement(input: $input) {
+    ...DetailMeasurementEvent
+  }
+}
+
+mutation PinProject($id: ID!, $pin: Boolean!) {
+  pinProject(input: { id: $id, pin: $pin }) {
+    id
+    pinned
+  }
+}
+
+mutation DesignProject($input: DesignProjectInput!) {
+  designProject(input: $input) {
+    ...DetailProject
+  }
+}
+
+mutation BlindProject($input: ProjectBlindInput!) {
+  blindProject(input: $input) {
+    ...DetailProject
+  }
+}
+
+mutation UnblindProject($input: ProjectBlindInput!) {
+  unblindProject(input: $input) {
+    ...DetailProject
+  }
+}

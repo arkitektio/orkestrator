@@ -39,6 +39,12 @@ query PreflightDeleteTableDataset($id: ID!) {
   }
 }
 
+query PreflightDeleteScalarDataset($id: ID!) {
+  preflightDeleteScalarDataset(id: $id) {
+    ...DeletePreflight
+  }
+}
+
 query PreflightDeleteSparseDataset($id: ID!) {
   preflightDeleteSparseDataset(id: $id) {
     ...DeletePreflight

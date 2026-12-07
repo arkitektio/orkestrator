@@ -4,10 +4,6 @@ import { manifest } from "./manifest";
 // Mikro's smart objects (Smart cards, links, pages), built from the models
 // its manifest declares.
 
-export const MikroEntityMetric = smartOf(manifest, "@mikro/entitymetric");
-export const MikroEntityRelationMetric = smartOf(manifest, "@mikro/entityrelationmetric");
-export const MikroSubjection = smartOf(manifest, "@mikro/subjection");
-export const MikroRenderedPlot = smartOf(manifest, "@mikro/renderedplot");
 export const MikroFolder = smartOf(manifest, "@mikro/folder");
 export const MikroArrayDataset = smartOf(manifest, "@mikro/arraydataset");
 export const MikroCoordinateSystem = smartOf(manifest, "@mikro/coordinatesystem");
@@ -36,7 +32,6 @@ const LENS_SMARTS = {
 export const lensSmart = (typename: keyof typeof LENS_SMARTS | undefined) =>
   (typename && LENS_SMARTS[typename]) || MikroArrayLens;
 export const MikroHistory = smartOf(manifest, "@mikro/history");
-export const MikroFluorophore = smartOf(manifest, "@mikro/fluorophore");
 export const MikroFile = smartOf(manifest, "@mikro/file");
 export const MikroScene = smartOf(manifest, "@mikro/scene");
 export const MikroCollaboration = smartOf(manifest, "@mikro/collaboration");
@@ -48,5 +43,12 @@ export const MikroAnnotation = smartOf(manifest, "@mikro/annotation");
 export const MikroMeshCollection = smartOf(manifest, "@mikro/meshcollection");
 export const MikroMeshObject = smartOf(manifest, "@mikro/meshobject");
 export const MikroFixture = smartOf(manifest, "@mikro/fixture");
-export const MikroEntityRelation = smartOf(manifest, "@mikro/entityrelation");
-export const MikroSpecimen = smartOf(manifest, "@mikro/specimen");
+export const MikroEntityKind = smartOf(manifest, "@mikro/entitykind");
+export const MikroAtlas = smartOf(manifest, "@mikro/atlas");
+export const MikroAtlasStructure = smartOf(manifest, "@mikro/atlasstructure");
+export const MikroEntity = smartOf(manifest, "@mikro/entity");
+export const MikroProtocol = smartOf(manifest, "@mikro/protocol");
+export const MikroProtocolEvent = smartOf(manifest, "@mikro/protocolevent");
+export const MikroMeasurementEvent = smartOf(manifest, "@mikro/measurementevent");
+export const MikroScalarDataset = smartOf(manifest, "@mikro/scalardataset");
+export const MikroProject = smartOf(manifest, "@mikro/project");

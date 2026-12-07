@@ -139,6 +139,7 @@ export const IDENTIFIER_BY_KIND: Partial<Record<LineageNodeKind, string>> = {
   [LineageNodeKind.SparseDataset]: "@mikro/sparsedataset",
   [LineageNodeKind.MeshCollection]: "@mikro/meshcollection",
   [LineageNodeKind.Annotation]: "@mikro/annotation",
+  [LineageNodeKind.ScalarDataset]: "@mikro/scalardataset",
 };
 
 /** The lens kind each container kind is cut with: the `__typename` its lens structures carry. */
@@ -170,6 +171,7 @@ export const KIND_SEGMENT: Record<LineageNodeKind, string> = {
   [LineageNodeKind.AnnotationCollection]: "annotationcollection",
   [LineageNodeKind.Fixture]: "fixture",
   [LineageNodeKind.Annotation]: "annotation",
+  [LineageNodeKind.ScalarDataset]: "scalardataset",
 };
 
 export const kindFromSegment = (segment: string | undefined): LineageNodeKind | undefined =>
@@ -190,6 +192,7 @@ export const KIND_LABEL: Record<LineageNodeKind, string> = {
   [LineageNodeKind.AnnotationCollection]: "Annotation collection",
   [LineageNodeKind.Fixture]: "Fixture",
   [LineageNodeKind.Annotation]: "Annotation",
+  [LineageNodeKind.ScalarDataset]: "Scalar",
 };
 
 export type FlowDataNode = {

@@ -27,6 +27,23 @@ import MeshCollectionPage from "./pages/MeshCollectionPage";
 import MeshObjectPage from "./pages/MeshObjectPage";
 import TableDatasetsPage from "./pages/TableDatasetsPage";
 import SparseDatasetPage from "./pages/SparseDatasetPage";
+import EntitiesPage from "./pages/EntitiesPage";
+import EntityAtlasPage from "./pages/EntityAtlasPage";
+import EntityPage from "./pages/EntityPage";
+import EntityKindsPage from "./pages/EntityKindsPage";
+import EntityKindPage from "./pages/EntityKindPage";
+import AtlasesPage from "./pages/AtlasesPage";
+import AtlasPage from "./pages/AtlasPage";
+import AtlasStructurePage from "./pages/AtlasStructurePage";
+import ProtocolsPage from "./pages/ProtocolsPage";
+import ProtocolPage from "./pages/ProtocolPage";
+import ProtocolEventPage from "./pages/ProtocolEventPage";
+import MeasurementEventPage from "./pages/MeasurementEventPage";
+import MeasurementEventsPage from "./pages/MeasurementEventsPage";
+import ScalarDatasetsPage from "./pages/ScalarDatasetsPage";
+import ScalarDatasetPage from "./pages/ScalarDatasetPage";
+import ProjectsPage from "./pages/ProjectsPage";
+import ProjectPage from "./pages/ProjectPage";
 import SparseDatasetsPage from "./pages/SparseDatasetsPage";
 import FixturePage from "./pages/FixturePage";
 import ScenesPage from "./pages/ScenesPage";
@@ -85,6 +102,24 @@ export const MikroNextModule = () => {
         <Route path="sparsedatasets" element={<SparseDatasetsPage />} />
         <Route path="sparsedatasets/:id" element={<SparseDatasetPage />} />
         <Route path="fixtures/:id" element={<FixturePage />} />
+        <Route path="entities" element={<EntitiesPage />} />
+        <Route path="entities/:id" element={<EntityPage />} />
+        <Route path="entities/:id/atlas" element={<EntityAtlasPage />} />
+        <Route path="entitykinds" element={<EntityKindsPage />} />
+        <Route path="entitykinds/:id" element={<EntityKindPage />} />
+        <Route path="atlases" element={<AtlasesPage />} />
+        <Route path="atlases/:id" element={<AtlasPage />} />
+        <Route path="atlasstructures/:id" element={<AtlasStructurePage />} />
+        <Route path="protocols" element={<ProtocolsPage />} />
+        <Route path="protocols/:id" element={<ProtocolPage />} />
+        <Route path="protocolevents/:id" element={<ProtocolEventPage />} />
+        <Route path="measurementevents" element={<MeasurementEventsPage />} />
+        <Route path="measurementevents/:id" element={<MeasurementEventPage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="scalardatasets" element={<ScalarDatasetsPage />} />
+        <Route path="scalardatasets/:id" element={<ScalarDatasetPage />} />
+        <Route path="protocolevents" element={<Navigate to="../protocols" relative="path" replace />} />
         {/* A mesh object lives in its collection; a peer's home and a lineage need their id. */}
         <Route path="meshobjects" element={<Navigate to="../meshcollections" relative="path" replace />} />
         <Route path="peerhome" element={<Navigate to=".." relative="path" replace />} />

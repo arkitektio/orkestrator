@@ -1,0 +1,3 @@
+mutation DeleteScalarDataset($id: ID!, $cascade: Boolean! = false) {
+  deleteScalarDataset(input: { id: $id, cascade: $cascade })
+}

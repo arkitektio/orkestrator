@@ -82,3 +82,24 @@ query GetLineage(
     }
   }
 }
+
+fragment MeasuredNode on MeasuredNode {
+  key
+  kind
+  id
+  name
+  root
+  source {
+    key
+    kind
+    id
+    name
+  }
+}
+
+# What was measured from data (MEASURED edges), and from what was made from it.
+query MeasuredFrom($starts: [LineageRootInput!]!, $viaDerived: Boolean! = true) {
+  measured(starts: $starts, viaDerived: $viaDerived) {
+    ...MeasuredNode
+  }
+}

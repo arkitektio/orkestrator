@@ -131,8 +131,8 @@ export type EdgeLike = {
   reason?: string | null;
 };
 
-/** The part of an edge that keys a table's rows, if it is a key. */
-const keyPartOf = (edge: EdgeLike) => edge.parts?.find((part) => part.field?.dereference) ?? null;
+/** The part of an edge that keys a table's rows, if it is a key: a dereferencing FIELD, or an atlas region's CONSTANT. */
+const keyPartOf = (edge: EdgeLike) => edge.parts?.find((part) => part.field?.dereference || part.kind === "CONSTANT") ?? null;
 
 export type DatasetLike = {
   id: string;

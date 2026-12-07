@@ -1,0 +1,277 @@
+import { useDialog } from '@/core/dialogs/registry'
+import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
+import { Sidebars } from '@/core/layout/Sidebars'
+import { MikroEntity, MikroProtocol, MikroProtocolEvent } from '@/core/linkers'
+import { RichTextView } from '@/core/richtext/RichText'
+import { Button } from '@/core/ui/button'
+import { ChevronRight } from 'lucide-react'
+import { useMemo } from 'react'
+import {
+  type EventParticipantFragment,
+  type ProtocolParameterFragment,
+  useGetProtocolEventQuery
+} from '../api/graphql'
+import { dayLabel } from '../components/entity/entityFacts'
+import { documentOf, VersionNote } from '../components/entity/ProtocolDocument'
+import { CategoryTile, IconTile, OBJECT_ICON } from '../components/knowledge/icons'
+import { InfoRail } from '../components/knowledge/InfoRail'
+import { ObjectHeader, PageBody } from '../components/knowledge/ObjectHeader'
+import {
+  None,
+  Panel,
+  PropertyGrid,
+  statusOf,
+  StatusChip,
+  When,
+  who
+} from '../components/knowledge/parts'
+import { type Column, RegistryTable } from '../components/knowledge/RegistryTable'
+import { KindChip } from '../components/knowledge/tables'
+import { MIKRO_HELP } from '../help'
+
+const valueOf = (values: unknown, key: string) => {
+  const value = (values as Record<string, unknown> | null | undefined)?.[key]
+  return value === undefined || value === null ? undefined : String(value)
+}
+
+const headerOf = (spec: ProtocolParameterFragment) =>
+  spec.unit ? `${spec.key} (${spec.unit})` : spec.key
+
+/** How long it took, when it had an end. */
+const duration = (start: string, end?: string | null) => {
+  if (!end) return null
+  const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000)
+  if (minutes < 120) return `${minutes} min`
+  const hours = minutes / 60
+  return hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} d`
+}
+
+/** Who took part, in which role: one column per participant parameter (a reagent's volume, its lot). */
+const ParticipantTable = ({
+  participants,
+  specs
+}: {
+  participants: readonly EventParticipantFragment[]
+  specs: readonly ProtocolParameterFragment[]
+}) => (
+  <RegistryTable
+    rows={participants}
+    rowKey={(row) => row.id}
+    empty="No participants."
+    columns={[
+      {
+        key: 'role',
+        header: 'Role',
+        className: 'w-28',
+        cell: (row) => <span className="font-medium">{row.role}</span>
+      },
+      {
+        key: 'entity',
+        header: 'Entity',
+        cell: (row) => (
+          <MikroEntity.Smart object={row.entity}>
+            <div className="flex items-center gap-2">
+              <CategoryTile category={row.entity.kind.category} size="sm" />
+              <MikroEntity.DetailLink object={row.entity} className="hover:underline">
+                {row.entity.name}
+              </MikroEntity.DetailLink>
+            </div>
+          </MikroEntity.Smart>
+        )
+      },
+      { key: 'kind', header: 'Kind', cell: (row) => <KindChip kind={row.entity.kind} /> },
+      ...specs.map(
+        (spec): Column<EventParticipantFragment> => ({
+          key: `p:${spec.key}`,
+          header: headerOf(spec),
+          className: 'text-right tabular-nums',
+          cell: (row) => valueOf(row.parameters, spec.key) ?? <None />
+        })
+      )
+    ]}
+  />
+)
+
+export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({ data }) => {
+  const event = data.protocolEvent
+  const { openDialog } = useDialog()
+  const { protocol, protocolVersion: version } = event
+  const status = statusOf(event)
+  const correction = event.supersededBy[0]
+  const steps = useMemo(() => documentOf(version), [version])
+  const title = `${protocol.name}, ${dayLabel(event.start)}`
+
+  return (
+    <MikroProtocolEvent.ModelPage
+      object={{ ...event, name: title }}
+      title={title}
+      help={MIKRO_HELP.protocolEvent}
+      actions={<MikroProtocolEvent.Actions object={event} />}
+      additionalSidebars={
+        <Sidebars.Tab label="Info">
+          <InfoRail
+            title={title}
+            description={event.note}
+            rows={[
+              [
+                'Protocol',
+                <MikroProtocol.DetailLink
+                  key="protocol"
+                  object={protocol}
+                  className="text-foreground hover:underline"
+                >
+                  {protocol.name}
+                </MikroProtocol.DetailLink>
+              ],
+              [
+                'Version followed',
+                `v${version.number}${version.number !== protocol.version.number ? ` (now v${protocol.version.number})` : ''}`
+              ],
+              ['Start', <When key="start" at={event.start} time />],
+              ['End', event.end && <When key="end" at={event.end} time />],
+              ['Took', duration(event.start, event.end)],
+              [
+                'Corrects',
+                event.supersedes && (
+                  <MikroProtocolEvent.DetailLink
+                    key="supersedes"
+                    object={event.supersedes}
+                    className="text-foreground hover:underline"
+                  >
+                    record of {dayLabel(event.supersedes.start)}
+                  </MikroProtocolEvent.DetailLink>
+                )
+              ],
+              [
+                'Recorded',
+                <span key="recorded">
+                  <When at={event.createdAt} />
+                  {event.creator && <> by {who(event.creator)}</>}
+                </span>
+              ]
+            ]}
+          />
+        </Sidebars.Tab>
+      }
+      defaultSidebar="Info"
+      sidebarKey="ProtocolEventDetail"
+      pageActions={
+        status === 'current' ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                openDialog(
+                  'recordevent',
+                  { protocol: protocol.id, supersedes: event.id },
+                  { size: 'large' }
+                )
+              }
+            >
+              Correct
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                openDialog(
+                  'retractevent',
+                  { event: event.id, protocol: protocol.id, start: event.start },
+                  { size: 'small' }
+                )
+              }
+            >
+              Retract
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <PageBody>
+        <ObjectHeader
+          tile={<IconTile icon={OBJECT_ICON.event} size="lg" />}
+          title={protocol.name}
+          trail={
+            <>
+              <MikroProtocol.ListLink className="hover:text-foreground hover:underline">
+                Protocols
+              </MikroProtocol.ListLink>
+              <ChevronRight className="h-3 w-3" />
+              <MikroProtocol.DetailLink
+                object={protocol}
+                className="hover:text-foreground hover:underline"
+              >
+                {protocol.name}
+              </MikroProtocol.DetailLink>
+            </>
+          }
+          chips={
+            <>
+              <StatusChip status={status} />
+              <VersionNote followed={version.number} current={protocol.version.number} />
+            </>
+          }
+          meta={
+            <>
+              Done <When at={event.start} time />
+              {event.end && (
+                <>
+                  {' '}
+                  to <When at={event.end} time />
+                </>
+              )}
+            </>
+          }
+        />
+        {status !== 'current' && (
+          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+            {status === 'retraction' && 'This record withdraws the event it supersedes.'}
+            {correction && (
+              <>
+                {correction.retracts ? 'This event was retracted.' : 'This record was corrected.'}{' '}
+                <MikroProtocolEvent.DetailLink
+                  object={correction}
+                  className="font-medium underline"
+                >
+                  See the newer record
+                </MikroProtocolEvent.DetailLink>
+              </>
+            )}
+          </div>
+        )}
+        <div className="flex flex-col gap-6">
+          {!event.retracts && (
+            <Panel title="Participants" count={event.participants.length} flush>
+              <ParticipantTable
+                participants={event.participants}
+                specs={version.participantParameters}
+              />
+            </Panel>
+          )}
+          {version.parameters.length > 0 && !event.retracts && (
+            <Panel title="Parameters">
+              <PropertyGrid
+                columns={3}
+                rows={version.parameters.map((spec): [string, React.ReactNode] => [
+                  headerOf(spec),
+                  valueOf(event.parameters, spec.key) ?? <None key={spec.key} />
+                ])}
+              />
+            </Panel>
+          )}
+          {steps && (
+            <Panel title={`Steps followed · v${version.number}`} flush>
+              <RichTextView
+                value={steps}
+                className="mx-auto max-w-3xl px-8 py-6 [&_li]:my-1 [&_p]:my-2"
+              />
+            </Panel>
+          )}
+        </div>
+      </PageBody>
+    </MikroProtocolEvent.ModelPage>
+  )
+})
+
+export default ProtocolEventPage

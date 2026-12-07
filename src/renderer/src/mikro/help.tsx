@@ -186,6 +186,140 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  projects: (
+    <PageHelp
+      intro="Projects are pieces of work, such as a study. A project holds the entities added to it, and everything they are made of: adding a mouse adds its slices and cells."
+      steps={[
+        <>Press <b>New Project</b> to make one.</>,
+        <>Select entities and choose <b>Add to Project…</b> in their menu, or drag them onto a project.</>,
+        <>Choose <b>Pin / Unpin on Home</b> in a project’s menu to keep it on the Mikro home; <b>Pinned</b> lists yours.</>,
+      ]}
+    />
+  ),
+  project: (
+    <PageHelp
+      intro="One piece of work: its entities, what was done to them, and the data about them."
+      steps={[
+        <>Press <b>Pin to Home</b> to keep it on the Mikro home. Press <b>Add Entities</b> to add more. Turn on <b>with their parts</b> to list everything they are made of.</>,
+        <>Press × on a row to take an entity out of the project; the entity itself stays.</>,
+        <><b>Events</b> and <b>Measurements</b> list what was done to its entities and their parts.</>,
+      ]}
+    />
+  ),
+  entities: (
+    <PageHelp
+      intro="Entities are the things your data is about: animals, slices, cells, reagent lots. Data measures or marks them; protocol events happen to them."
+      steps={[
+        <>Narrow the cards with the filter row: category, kind, project, the protocol they underwent, who made them, when.</>,
+        <>Press <b>New</b> to make one; give it a kind and, if it is part of something, what it is part of.</>,
+        <>Click an entity to see its timeline, its parts and the data about it.</>,
+      ]}
+    />
+  ),
+  entity: (
+    <PageHelp
+      intro="One thing: what it is part of, what was done to it, and the data about it."
+      steps={[
+        <>The <b>Timeline</b> lists its events and measurements, newest first. Turn off <b>with what it is part of</b> to hide those inherited from the things above it.</>,
+        <>Press <b>New part</b> to make something that is part of it.</>,
+        <>Drag a dataset or a shape onto it to say the data measures or marks it.</>,
+      ]}
+    />
+  ),
+  entityKinds: (
+    <PageHelp
+      intro="Kinds of things: Animal, Slice, Cell, MAP2. Every entity has one; a channel or a shape can show one."
+      steps={[
+        <>Press <b>New</b> to make a kind. A kind that exists already is kept as it is.</>,
+        <>Click a kind to see its entities and the data that shows it.</>,
+      ]}
+    />
+  ),
+  entityKind: (
+    <PageHelp
+      intro="One kind of thing: its entities, and the channels and shapes that show it."
+      steps={[<>Press <b>New</b> beside <b>Entities</b> to make one of this kind.</>]}
+    />
+  ),
+  atlases: (
+    <PageHelp
+      intro="Atlases are shared reference frames, such as the Allen mouse brain, with a template, an annotation volume and a tree of structures."
+      steps={[
+        <>Import one with <code>upload_brainglobe_atlas.py</code>.</>,
+        <>Click an atlas to browse its structures and the data registered within them.</>,
+      ]}
+    />
+  ),
+  atlas: (
+    <PageHelp
+      intro="One atlas: its frame, its volumes and its structure tree."
+      steps={[<>Expand the tree and click a structure to see which datasets are registered within it.</>]}
+    />
+  ),
+  atlasStructure: (
+    <PageHelp
+      intro="One structure of an atlas: where it sits in the tree, what it contains, and the datasets registered within it."
+      steps={[<>Register a dataset here with <b>Register in atlas…</b> on the dataset.</>]}
+    />
+  ),
+  protocols: (
+    <PageHelp
+      intro="Protocols are procedures done to things: an injection, a fixation, a slicing. Each says who takes part (roles) and what is noted each time (parameters)."
+      steps={[
+        <>Press <b>New</b> to write one.</>,
+        <>Click a protocol to record events of it.</>,
+      ]}
+    />
+  ),
+  protocol: (
+    <PageHelp
+      intro="A procedure, and every time it was done."
+      steps={[
+        <>Press <b>Record event</b> to note one time it was done: when, to whom, with which parameters. A role the event makes (a slice cut from a brain) can make the new entity right there.</>,
+        <>Press <b>Edit</b> to change its steps, roles or parameters. Each save is a version; events already recorded keep the one they followed (see <b>Versions</b> in the Info tab).</>,
+        <><b>Events</b> lists every time it was done.</>,
+      ]}
+    />
+  ),
+  protocolEvent: (
+    <PageHelp
+      intro="One time a protocol was done. A record is never edited: a correction or a retraction replaces it and the original stays on record."
+      steps={[
+        <>Press <b>Correct</b> to record what really happened.</>,
+        <>Press <b>Retract</b> to withdraw it; it drops out of every timeline.</>,
+      ]}
+    />
+  ),
+  measurementEvent: (
+    <PageHelp
+      intro="One time data was acquired. Its data says of what and where; the record is never edited."
+      steps={[
+        <>Press <b>Correct</b> to fix when or how; its data reads the correction.</>,
+        <>Press <b>Retract</b> to withdraw it; its data stays, with no measurement.</>,
+      ]}
+    />
+  ),
+  measurementEvents: (
+    <PageHelp
+      intro="Measurements are the times data was acquired: a Head CT, a confocal session."
+      steps={[
+        <>Select datasets and choose <b>Record Measurement…</b> to record one with its data.</>,
+        <>On one dataset, <b>Mention Entity…</b> can file it under a measurement.</>,
+      ]}
+    />
+  ),
+  scalarDatasets: (
+    <PageHelp
+      intro="Scalars are single values computed from data, such as a length or a count: a number with a unit, or a code."
+      steps={[<>Type into the search field to find a scalar by name.</>]}
+    />
+  ),
+  scalarDataset: (
+    <PageHelp
+      intro="One value. What it was computed from is its lineage; what it is about is in the Knowledge tab."
+      steps={[<>Open <b>Knowledge</b> and press <b>Measures entity…</b> to say which thing it is about.</>]}
+    />
+  ),
   sparseDatasets: (
     <PageHelp
       intro="Sparse datasets are large matrices stored by their non-zero cells only, for example cells against genes."

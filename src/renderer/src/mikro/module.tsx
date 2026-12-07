@@ -16,6 +16,12 @@ import { LensDisplay } from "./displays/LensDisplay";
 import { SceneDisplay } from "./displays/SceneDisplay";
 import { SparseDatasetDisplay } from "./displays/SparseDatasetDisplay";
 import { TableDatasetDisplay } from "./displays/TableDatasetDisplay";
+import { EntityDisplay, EntityKindDisplay, ProjectDisplay, ProtocolDisplay, ProtocolEventDisplay, MeasurementEventDisplay, ScalarDatasetDisplay } from "./displays/EntityDisplays";
+import { ChannelsSection } from "./components/entity/ChannelsSection";
+import { EntitiesSection } from "./components/entity/EntitiesSection";
+import { AtlasSection } from "./components/atlas/AtlasSection";
+import { AtlasDisplay, AtlasStructureDisplay } from "./displays/AtlasDisplays";
+import { MENTION_IDENTIFIERS } from "./components/entity/mentionTargets";
 import { MIKRO_FILE_DOWNLOADERS } from "./downloads";
 import { MIKRO_DIALOGS } from "./dialogRegistry";
 import { LENS_IDENTIFIERS } from "./lenses";
@@ -56,6 +62,15 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/chart": ChartDisplay,
       "@mikro/meshobject": MeshObjectDisplay,
       "@mikro/grid": GridDisplay,
+      "@mikro/entity": EntityDisplay,
+      "@mikro/entitykind": EntityKindDisplay,
+      "@mikro/project": ProjectDisplay,
+      "@mikro/protocol": ProtocolDisplay,
+      "@mikro/protocolevent": ProtocolEventDisplay,
+      "@mikro/measurementevent": MeasurementEventDisplay,
+      "@mikro/scalardataset": ScalarDatasetDisplay,
+      "@mikro/atlas": AtlasDisplay,
+      "@mikro/atlasstructure": AtlasStructureDisplay,
     },
     viewers: {
       "@mikro/scene": SceneViewer,
@@ -73,6 +88,36 @@ export const MIKRO_MODULE = defineModule({
     // Their data, in the profile's newest-first feed.
     profileFeed: MIKRO_PROFILE_FEED,
     pageSections: [
+      {
+        // What the data says about things: the entities it measures or marks, the kinds it shows.
+        id: "mikro.entities",
+        title: "Entities",
+        placement: "sidebar",
+        slot: "knowledge",
+        priority: 20,
+        match: { identifiers: MENTION_IDENTIFIERS },
+        Component: EntitiesSection,
+      },
+      {
+        // What each channel shows, computed from the sample's stains (RFC-13 labelling).
+        id: "mikro.channels",
+        title: "Channels",
+        placement: "sidebar",
+        slot: "knowledge",
+        priority: 22,
+        match: { identifiers: ["@mikro/arraydataset"] },
+        Component: ChannelsSection,
+      },
+      {
+        // The atlas regions a dataset is registered within (RFC-14, region tier).
+        id: "mikro.atlas",
+        title: "Atlas",
+        placement: "sidebar",
+        slot: "knowledge",
+        priority: 25,
+        match: { identifiers: ["@mikro/arraydataset"] },
+        Component: AtlasSection,
+      },
       {
         // The newest datasets on the home page.
         id: "mikro.homedatasets",

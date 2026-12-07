@@ -356,7 +356,7 @@ const ExplorerItemIcon = (props: { kind: ExplorerKind; className?: string }) => 
  * off on its rows. The card keeps
  * everything else: drag source, drop target, right-click menu.
  */
-const QUIET_SELECTION = "selected:ring-0! selected:ring-offset-0! selected:shadow-none! selected:after:hidden!";
+const QUIET_SELECTION = "selected:ring-0! selected:ring-offset-0! selected:outline-none! selected:shadow-none! selected:after:hidden!";
 
 const ExplorerItemSmart = (props: {
   item: ExplorerItem;

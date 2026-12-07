@@ -20,6 +20,7 @@ import { DerivedDatasetsSection } from "./DerivedDatasetsSection";
 import { DerivedFromSection } from "./DerivedFromSection";
 import { FileLinksSection } from "./FileLinksSection";
 import { LineageLink } from "../lineage/LineageLink";
+import { MeasuredSection } from "../lineage/MeasuredSection";
 import { ProvenanceSection } from "./ProvenanceSection";
 
 type PageDataset = GetArrayDatasetQuery["arrayDataset"];
@@ -261,6 +262,8 @@ export const DatasetLineage = ({ dataset }: { dataset: PageDataset }) => {
             lenses={data.lenses}
             derived={data.arrayDataset.derivedDatasets}
           />
+
+          <MeasuredSection kind={LineageNodeKind.Dataset} id={dataset.id} />
 
           {/* Which BYTES this dataset came out of, next to which DATA it was
               computed from — two different questions, and both can have an

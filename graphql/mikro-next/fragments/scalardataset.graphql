@@ -1,0 +1,26 @@
+# One value about one thing (mikro RFC-13): a quantity or a code, in a space with no axes.
+fragment ListScalarDataset on ScalarDataset {
+  id
+  name
+  key
+  magnitude
+  unit
+  code
+  createdAt
+  supersedes {
+    id
+  }
+}
+
+fragment DetailScalarDataset on ScalarDataset {
+  ...ListScalarDataset
+  supersededBy {
+    id
+    magnitude
+    unit
+    code
+  }
+  coordinateSystem {
+    id
+  }
+}

@@ -1,0 +1,320 @@
+import type { ModuleServices } from "@/core/connection/arkitekt/host";
+import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
+import type { Action } from "@/core/smart/localactions/LocalActionProvider";
+import { BrainCircuit, Briefcase, ClipboardPlus, Link2, Pencil, Pin, Plus, ScanLine, Tag } from "lucide-react";
+import {
+  AddToProjectDocument,
+  type AddToProjectMutation,
+  type AddToProjectMutationVariables,
+  ClaimAtlasStructureDocument,
+  type ClaimAtlasStructureMutation,
+  type ClaimAtlasStructureMutationVariables,
+  ClassVerb,
+  CreateClassMentionDocument,
+  type CreateClassMentionMutation,
+  type CreateClassMentionMutationVariables,
+  CreateInstanceMentionDocument,
+  type CreateInstanceMentionMutation,
+  type CreateInstanceMentionMutationVariables,
+  DeleteEntityDocument,
+  DeleteEntityKindDocument,
+  DeleteProjectDocument,
+  DeleteProtocolDocument,
+  DeleteScalarDatasetDocument,
+  GetProjectPinsDocument,
+  type GetProjectPinsQuery,
+  type GetProjectPinsQueryVariables,
+  PinProjectDocument,
+  type PinProjectMutation,
+  type PinProjectMutationVariables,
+} from "./api/graphql";
+import { classVerbOf, instanceVerbOf, MENTION_IDENTIFIERS, resolveSource, targetOf } from "./components/entity/mentionTargets";
+import { preflightDeletes } from "./lib/deletion/preflight";
+
+type MikroAction = Action<ModuleServices<"mikro">>;
+
+/** Data acquired of a thing: what a measurement records. */
+const MEASURABLE = ["@mikro/arraydataset", "@mikro/tabledataset", "@mikro/sparsedataset"];
+
+/** Data a kind can be said of by dropping it: a whole container (LABELS) or a shape (CLASSIFIES). */
+const CLASSIFIABLE = MENTION_IDENTIFIERS.filter((identifier) => identifier !== "@mikro/scalardataset");
+
+/** Entities, kinds, protocols and scalars (RFC-13): spread into `MIKRO_ACTIONS`. */
+export const ENTITY_ACTIONS: Record<string, MikroAction> = {
+  "register-in-atlas": {
+    title: "Register in Atlas…",
+    description: "Say which region of an atlas these datasets lie within",
+    icon: BrainCircuit,
+    conditions: [{ type: "identifier", identifier: "@mikro/arraydataset" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const datasets = state.left.filter((item) => item.identifier === "@mikro/arraydataset").map((item) => item.id);
+      dialog.openDialog("registerinatlas", { datasets });
+    },
+  },
+  // Datasets dropped onto a structure lie within it.
+  "drop-register-in-atlas": {
+    title: "Lies Within This Structure",
+    description: "Register the dropped datasets within this atlas structure",
+    icon: BrainCircuit,
+    conditions: [{ type: "identifier", identifier: "@mikro/atlasstructure" }, { type: "pidentifier", identifier: "@mikro/arraydataset" }],
+    execute: async ({ state, services }) => {
+      const structure = state.left.find((item) => item.identifier === "@mikro/atlasstructure");
+      if (!structure) throw new Error("Drop onto an atlas structure");
+      const client = services.mikro.client;
+      for (const item of state.right ?? []) {
+        if (item.identifier !== "@mikro/arraydataset") continue;
+        await client.mutate<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>({
+          mutation: ClaimAtlasStructureDocument,
+          variables: { input: { dataset: item.id, structure: structure.id } },
+        });
+      }
+      await client.refetchQueries({ include: ["GetAtlasStructureClaims", "GetDatasetAtlasClaims"] });
+    },
+  },
+  "record-measurement": {
+    title: "Record Measurement…",
+    description: "Record when these datasets were acquired, and of what and where",
+    icon: ScanLine,
+    conditions: [{ type: "mixture", identifiers: MEASURABLE }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const targets = state.left.map((item) => targetOf(item.identifier, item.id)).filter((target) => target !== undefined);
+      if (targets.length === 0) throw new Error("Record a measurement of what?");
+      dialog.openDialog("recordmeasurement", { targets }, { size: "large" });
+    },
+  },
+  "mention-entity": {
+    title: "Mention Entity…",
+    description: "Say which thing this data measures, or which thing this shape marks",
+    icon: Link2,
+    conditions: [{ type: "mixture", identifiers: MENTION_IDENTIFIERS }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [item] = state.left;
+      const target = item && targetOf(item.identifier, item.id);
+      if (!target) throw new Error("Mention from what?");
+      dialog.openDialog("mentionentity", { target }, { size: "medium" });
+    },
+  },
+  "classify-as": {
+    title: "Shows Kind…",
+    description: "Say which kind of thing this data (or one channel of it) shows, or which kind this shape is",
+    icon: Tag,
+    conditions: [{ type: "mixture", identifiers: CLASSIFIABLE }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [item] = state.left;
+      const target = item && targetOf(item.identifier, item.id);
+      if (!target) throw new Error("Classify what?");
+      dialog.openDialog("classifyas", { target }, { size: "medium" });
+    },
+  },
+  // Dropped onto an entity: each dataset or scalar measures it, each shape marks it.
+  "drop-mention-entity": {
+    title: "Mentions This Entity",
+    description: "The dropped data measures this entity; dropped shapes mark it",
+    icon: Link2,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "pmixture", identifiers: MENTION_IDENTIFIERS }],
+    execute: async ({ state, services }) => {
+      const entity = state.left.find((item) => item.identifier === "@mikro/entity");
+      if (!entity) throw new Error("Drop onto an entity");
+      const client = services.mikro.client;
+      for (const item of state.right ?? []) {
+        const target = targetOf(item.identifier, item.id);
+        if (!target) continue;
+        const source = await resolveSource(client, target);
+        await client.mutate<CreateInstanceMentionMutation, CreateInstanceMentionMutationVariables>({
+          mutation: CreateInstanceMentionDocument,
+          variables: { input: { verb: instanceVerbOf(target), entity: entity.id, source } },
+        });
+      }
+      await client.refetchQueries({ include: ["GetEntity", "GetInstanceMentions"] });
+    },
+  },
+  // Dropped onto a kind: a whole container shows it, a shape is one of it.
+  "drop-classify": {
+    title: "Shows This Kind",
+    description: "The dropped data shows this kind; dropped shapes are classified as one",
+    icon: Tag,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "pmixture", identifiers: CLASSIFIABLE }],
+    execute: async ({ state, services }) => {
+      const kind = state.left.find((item) => item.identifier === "@mikro/entitykind");
+      if (!kind) throw new Error("Drop onto a kind");
+      const client = services.mikro.client;
+      for (const item of state.right ?? []) {
+        const target = targetOf(item.identifier, item.id);
+        const verb = target && classVerbOf(target);
+        if (!target || !verb) continue;
+        const source = await resolveSource(client, target);
+        await client.mutate<CreateClassMentionMutation, CreateClassMentionMutationVariables>({
+          mutation: CreateClassMentionDocument,
+          variables: { input: { verb: verb as ClassVerb, kind: kind.id, source } },
+        });
+      }
+      await client.refetchQueries({ include: ["GetClassMentions"] });
+    },
+  },
+  "record-entity-event": {
+    title: "Record Event",
+    description: "Note a protocol this took part in, and the reagents used",
+    icon: ClipboardPlus,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [entity] = state.left;
+      if (!entity) throw new Error("Which entity?");
+      dialog.openDialog("recordeventfor", { entity: entity.id });
+    },
+  },
+  "record-protocol-event": {
+    title: "Record Event",
+    description: "Note one time this protocol was done",
+    icon: ClipboardPlus,
+    conditions: [{ type: "identifier", identifier: "@mikro/protocol" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [protocol] = state.left;
+      if (!protocol) throw new Error("Which protocol?");
+      dialog.openDialog("recordevent", { protocol: protocol.id }, { size: "large" });
+    },
+  },
+  "new-entity-of-kind": {
+    title: "New Entity",
+    description: "Make a thing of this kind",
+    icon: Plus,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      dialog.openDialog("createmikroentity", { kind: kind.id }, { size: "medium" });
+    },
+  },
+  "new-part": {
+    title: "New Part",
+    description: "Make a thing that is part of this one",
+    icon: Plus,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [entity] = state.left;
+      if (!entity) throw new Error("Part of what?");
+      dialog.openDialog("createmikroentity", { partOf: entity.id }, { size: "medium" });
+    },
+  },
+  "add-to-project": {
+    title: "Add to Project…",
+    description: "Put these entities in a project; their parts come along",
+    icon: Briefcase,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const entities = state.left.filter((item) => item.identifier === "@mikro/entity").map((item) => item.id);
+      dialog.openDialog("addtoproject", { entities }, { size: "medium" });
+    },
+  },
+  "new-project-from-entities": {
+    title: "New Project",
+    description: "Start a project with these entities",
+    icon: Briefcase,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const entities = state.left.filter((item) => item.identifier === "@mikro/entity").map((item) => item.id);
+      dialog.openDialog("createmikroproject", { entities }, { size: "large" });
+    },
+  },
+  "pin-project": {
+    title: "Pin / Unpin on Home",
+    description: "Show the project on the Mikro home, or take it off",
+    icon: Pin,
+    conditions: [{ type: "identifier", identifier: "@mikro/project" }, { type: "nopartner" }],
+    execute: async ({ state, services }) => {
+      const ids = state.left.filter((item) => item.identifier === "@mikro/project").map((item) => item.id);
+      // The menu knows the projects, not whether they are pinned.
+      const { data } = await services.mikro.client.query<GetProjectPinsQuery, GetProjectPinsQueryVariables>({
+        query: GetProjectPinsDocument,
+        variables: { ids },
+        fetchPolicy: "network-only",
+      });
+      for (const project of data.projects) {
+        await services.mikro.client.mutate<PinProjectMutation, PinProjectMutationVariables>({
+          mutation: PinProjectDocument,
+          variables: { id: project.id, pin: !project.pinned },
+        });
+      }
+      await services.mikro.client.refetchQueries({ include: ["GetProjects", "GetProject"] });
+    },
+  },
+  "design-project": {
+    title: "Project Design…",
+    description: "Its layout, its groups, who is kept blind",
+    icon: Pencil,
+    conditions: [{ type: "identifier", identifier: "@mikro/project" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [project] = state.left;
+      if (!project) throw new Error("Which project?");
+      dialog.openDialog("editmikroproject", { project: project.id }, { size: "large" });
+    },
+  },
+  "edit-protocol": {
+    title: "Edit Protocol…",
+    description: "Change its steps, roles or parameters; recorded events keep their version",
+    icon: Pencil,
+    conditions: [{ type: "identifier", identifier: "@mikro/protocol" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [protocol] = state.left;
+      if (!protocol) throw new Error("Which protocol?");
+      dialog.openDialog("createprotocol", { protocol: protocol.id }, { size: "large" });
+    },
+  },
+  // Entities dropped onto a project join it.
+  "drop-add-to-project": {
+    title: "Add to This Project",
+    description: "The dropped entities join the project, with their parts",
+    icon: Briefcase,
+    conditions: [{ type: "identifier", identifier: "@mikro/project" }, { type: "partner", partner: "@mikro/entity" }],
+    execute: async ({ state, services }) => {
+      const project = state.left.find((item) => item.identifier === "@mikro/project");
+      const entities = (state.right ?? []).filter((item) => item.identifier === "@mikro/entity").map((item) => item.id);
+      if (!project || entities.length === 0) throw new Error("Drop entities onto a project");
+      await services.mikro.client.mutate<AddToProjectMutation, AddToProjectMutationVariables>({
+        mutation: AddToProjectDocument,
+        variables: { input: { project: project.id, entities } },
+        refetchQueries: ["GetProject", "GetProjects", "GetEntity"],
+      });
+    },
+  },
+  "delete-project": buildDeleteAction<ModuleServices<"mikro">>({
+    title: "Delete Project",
+    identifier: "@mikro/project",
+    description: "Delete the project. Its entities stay",
+    service: "mikro",
+    typename: "Project",
+    mutation: DeleteProjectDocument,
+  }),
+  "delete-entity": buildDeleteAction<ModuleServices<"mikro">>({
+    title: "Delete Entity",
+    identifier: "@mikro/entity",
+    description: "Delete the entity. Refused while something is part of it, data mentions it or an event names it",
+    service: "mikro",
+    typename: "Entity",
+    mutation: DeleteEntityDocument,
+  }),
+  "delete-entitykind": buildDeleteAction<ModuleServices<"mikro">>({
+    title: "Delete Kind",
+    identifier: "@mikro/entitykind",
+    description: "Delete the kind. Refused while an entity is of it or data shows it",
+    service: "mikro",
+    typename: "EntityKind",
+    mutation: DeleteEntityKindDocument,
+  }),
+  "delete-protocol": buildDeleteAction<ModuleServices<"mikro">>({
+    title: "Delete Protocol",
+    identifier: "@mikro/protocol",
+    description: "Delete the protocol. Refused once an event cites it",
+    service: "mikro",
+    typename: "Protocol",
+    mutation: DeleteProtocolDocument,
+  }),
+  "delete-scalardataset": buildDeleteAction<ModuleServices<"mikro">>({
+    title: "Delete Scalar",
+    identifier: "@mikro/scalardataset",
+    description: "Delete the scalar and the mentions of it",
+    service: "mikro",
+    typename: "ScalarDataset",
+    mutation: DeleteScalarDatasetDocument,
+    preflight: (client, ids) => preflightDeletes(client, "ScalarDataset", ids),
+  }),
+};

@@ -1,0 +1,393 @@
+import { useDialogSubmit } from '@/core/dialogs/useDialogSubmit'
+import { CreateableSearchField } from '@/core/forms/CreateableSearchField'
+import { ChoicesField } from '@/core/forms/ChoicesField'
+import { GraphQLSearchField } from '@/core/forms/GraphQLSearchField'
+import { DateTimeField } from '@arkitektio/bsx/ports/forms/DateTimeField'
+import { StringField } from '@arkitektio/bsx/ports/forms/StringField'
+import { Button } from '@/core/ui/button'
+import {
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/core/ui/dialog'
+import { Form } from '@/core/ui/form'
+import { ErrorNote } from '@/core/ui/error-note'
+import { Plus, X } from 'lucide-react'
+import { useEffect } from 'react'
+import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
+import {
+  type DetailProtocolEventFragment,
+  type ProtocolVersionSpecFragment,
+  type ParticipantInput,
+  type ProtocolRoleFragment,
+  RoleDirection,
+  useEntityOptionsLazyQuery,
+  useGetProtocolEventQuery,
+  useGetProtocolQuery,
+  useRecordProtocolEventMutation
+} from '../../api/graphql'
+import { useEntityPicker } from '../../components/entity/pickers'
+import { ParameterFields, parameterValues, type RawValue, rawValues } from './parameterFields'
+
+type Row = {
+  role: string
+  mode: 'existing' | 'new'
+  entity?: string
+  name?: string
+  kindKey?: string
+  partOf?: string
+  parameters: RawValue[]
+}
+type Values = {
+  start?: Date | string
+  end?: Date | string
+  note: string
+  parameters: RawValue[]
+  participants: Row[]
+}
+
+const blankRow = (role: ProtocolRoleFragment): Row => ({
+  role: role.key,
+  mode: role.direction === RoleDirection.Out ? 'new' : 'existing',
+  kindKey: role.kinds.length === 1 ? role.kinds[0] : undefined,
+  parameters: []
+})
+
+/** Who is already known to take part: an entity the form was opened from, in its role. */
+type Prefill = { entity: string; role: string }
+
+/** One blank row per role it needs (the reagents start empty), the prefilled entity in its role's first. */
+const freshRows = (protocol: ProtocolVersionSpecFragment, prefill?: Prefill): Row[] => {
+  const rows = protocol.roles.flatMap((role) =>
+    Array.from({ length: role.implicit ? 0 : Math.max(role.min, 1) }, () => blankRow(role))
+  )
+  if (!prefill) return rows
+  const slot = rows.find((row) => row.role === prefill.role && !row.entity)
+  if (slot) {
+    slot.entity = prefill.entity
+    slot.mode = 'existing'
+    return rows
+  }
+  const role = protocol.roles.find((r) => r.key === prefill.role)
+  return role ? [...rows, { ...blankRow(role), mode: 'existing', entity: prefill.entity }] : rows
+}
+
+const valuesOf = (
+  protocol: ProtocolVersionSpecFragment,
+  event?: DetailProtocolEventFragment | null,
+  prefill?: Prefill
+): Values => {
+  if (!event) {
+    return {
+      start: new Date(),
+      note: '',
+      parameters: [],
+      participants: freshRows(protocol, prefill)
+    }
+  }
+  return {
+    start: new Date(event.start),
+    end: event.end ? new Date(event.end) : undefined,
+    note: event.note ?? '',
+    parameters: rawValues(protocol.parameters, event.parameters),
+    participants: event.participants.map((participant) => ({
+      role: participant.role,
+      mode: 'existing',
+      entity: participant.entity.id,
+      parameters: rawValues(protocol.participantParameters, participant.parameters)
+    }))
+  }
+}
+
+const ParticipantRow = ({
+  index,
+  role,
+  protocol,
+  onRemove
+}: {
+  index: number
+  role: ProtocolRoleFragment
+  protocol: ProtocolVersionSpecFragment
+  onRemove: () => void
+}) => {
+  const form = useFormContext<Values>()
+  const mode = useWatch({ control: form.control, name: `participants.${index}.mode` })
+  const kindKey = useWatch({ control: form.control, name: `participants.${index}.kindKey` })
+  // Scoped to the one kind, or to the categories of a role that lists no kinds.
+  const entities = useEntityPicker(
+    undefined,
+    role.kinds.length === 1 && !role.categories.length ? role.kinds[0] : kindKey,
+    role.kinds.length ? undefined : role.categories
+  )
+  const [searchEntities] = useEntityOptionsLazyQuery()
+  const isOut = role.direction === RoleDirection.Out
+
+  return (
+    <div className="grid gap-2 rounded-md border border-border/60 p-2">
+      <div className="flex items-end gap-2">
+        {mode === 'existing' ? (
+          <div className="flex-1">
+            <CreateableSearchField
+              name={`participants.${index}.entity`}
+              label={
+                [...role.kinds, ...role.categories.map((c) => `any ${c.toLowerCase()}`)].join(
+                  ' or '
+                ) || 'Entity'
+              }
+              search={entities.search}
+              create={entities.create}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="flex-1">
+              <StringField
+                name={`participants.${index}.name`}
+                label="New entity"
+                placeholder="Slice 3"
+              />
+            </div>
+            {role.kinds.length !== 1 &&
+              (role.kinds.length > 1 ? (
+                <ChoicesField
+                  name={`participants.${index}.kindKey`}
+                  label="Kind"
+                  options={role.kinds.map((key) => ({ label: key, value: key }))}
+                />
+              ) : (
+                <StringField
+                  name={`participants.${index}.kindKey`}
+                  label="Kind key"
+                  placeholder="Slice"
+                />
+              ))}
+            <div className="flex-1">
+              <GraphQLSearchField
+                name={`participants.${index}.partOf`}
+                label="Part of"
+                searchQuery={searchEntities}
+              />
+            </div>
+          </>
+        )}
+        {isOut && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              form.setValue(`participants.${index}.mode`, mode === 'new' ? 'existing' : 'new')
+            }
+          >
+            {mode === 'new' ? 'pick existing' : 'make new'}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      {protocol.participantParameters.length > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          <ParameterFields
+            name={`participants.${index}.parameters`}
+            specs={protocol.participantParameters}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Rows left blank are dropped: an optional role stays empty, and the server counts each role against its min. */
+const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): ParticipantInput[] =>
+  rows
+    .filter((row) => (row.mode === 'existing' ? row.entity : row.name?.trim()))
+    .map((row) => {
+      const parameters = parameterValues(protocol.participantParameters, row.parameters)
+      const own = Object.keys(parameters).length ? { parameters } : {}
+      if (row.mode === 'existing') return { role: row.role, entity: row.entity, ...own }
+      if (!row.kindKey) throw new Error(`Say what kind the new ${row.role} is`)
+      return {
+        role: row.role,
+        name: row.name?.trim(),
+        kindKey: row.kindKey,
+        partOf: row.partOf || undefined,
+        ...own
+      }
+    })
+
+/** `protocol` is the version the form follows: the current one, or for a correction the one the original pinned. */
+const EventForm = ({
+  protocolId,
+  protocol,
+  supersedes,
+  prefill
+}: {
+  protocolId: string
+  protocol: ProtocolVersionSpecFragment
+  supersedes?: DetailProtocolEventFragment | null
+  prefill?: Prefill
+}) => {
+  const form = useForm<Values>({ defaultValues: valuesOf(protocol, supersedes, prefill) })
+  const rows = useFieldArray({ control: form.control, name: 'participants' })
+  const prefillEntity = prefill?.entity
+  const prefillRole = prefill?.role
+  useEffect(
+    () =>
+      form.reset(
+        valuesOf(
+          protocol,
+          supersedes,
+          prefillEntity && prefillRole ? { entity: prefillEntity, role: prefillRole } : undefined
+        )
+      ),
+    [protocol, supersedes, prefillEntity, prefillRole, form]
+  )
+
+  const [record] = useRecordProtocolEventMutation({
+    refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
+  })
+  const { submit, submitting } = useDialogSubmit(
+    async (values: Values) => {
+      if (!values.start) throw new Error('When did it start?')
+      const parameters = parameterValues(protocol.parameters, values.parameters)
+      return record({
+        variables: {
+          input: {
+            protocol: protocolId,
+            start: new Date(values.start).toISOString(),
+            end: values.end ? new Date(values.end).toISOString() : undefined,
+            note: values.note || undefined,
+            parameters: Object.keys(parameters).length ? parameters : undefined,
+            participants: participantsOf(protocol, values.participants),
+            supersedes: supersedes?.id
+          }
+        }
+      })
+    },
+    { errorTitle: "Couldn't record the event" }
+  )
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(submit)}>
+        <DialogHeader>
+          <DialogTitle>
+            {supersedes ? `Correct ${protocol.name}` : `Record ${protocol.name}`}
+          </DialogTitle>
+          <DialogDescription>
+            {supersedes
+              ? 'The correction replaces the event; the original stays on record.'
+              : 'One time this protocol was done: when, to whom, with what.'}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-5">
+          <div className="grid grid-cols-2 gap-3">
+            <DateTimeField name="start" label="Start" />
+            <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
+          </div>
+          {protocol.roles.map((role) => {
+            const indices = rows.fields
+              .map((field, index) => ({ field, index }))
+              .filter(({ field }) => field.role === role.key)
+            const full = role.max != null && indices.length >= role.max
+            return (
+              <fieldset key={role.key} className="grid gap-2">
+                <legend className="text-sm font-medium">
+                  {role.implicit ? 'Reagents used' : role.key}
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    {role.implicit
+                      ? 'any reagent: antibodies, dyes, lots'
+                      : `${role.direction === RoleDirection.Out ? 'made by the event' : 'taking part'} · ${role.min}..${role.max ?? 'n'}`}
+                  </span>
+                </legend>
+                {indices.map(({ field, index }) => (
+                  <ParticipantRow
+                    key={field.id}
+                    index={index}
+                    role={role}
+                    protocol={protocol}
+                    onRemove={() => rows.remove(index)}
+                  />
+                ))}
+                {!full && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => rows.append(blankRow(role))}
+                  >
+                    <Plus className="mr-1 h-3 w-3" /> {role.implicit ? 'Reagent' : role.key}
+                  </Button>
+                )}
+              </fieldset>
+            )
+          })}
+          {protocol.parameters.length > 0 && (
+            <fieldset className="grid grid-cols-2 gap-3">
+              <legend className="text-sm font-medium">Parameters</legend>
+              <ParameterFields name="parameters" specs={protocol.parameters} />
+            </fieldset>
+          )}
+          <StringField name="note" label="Note" />
+        </DialogBody>
+        <DialogFooter>
+          <Button type="submit" disabled={submitting}>
+            {supersedes ? 'Save correction' : 'Record'}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  )
+}
+
+/** Record one event of a protocol, or (`supersedes`) a correction of one; `entity` takes part in `role`. */
+export const RecordEventForm = ({
+  protocol,
+  supersedes,
+  entity,
+  role
+}: {
+  protocol: string
+  supersedes?: string
+  entity?: string
+  role?: string
+}) => {
+  const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })
+  const eventQuery = useGetProtocolEventQuery({
+    variables: { id: supersedes ?? '' },
+    skip: !supersedes
+  })
+  const error = protocolQuery.error ?? eventQuery.error
+  if (error) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Record event</DialogTitle>
+        </DialogHeader>
+        <ErrorNote error={error} title="Couldn't load the protocol" />
+      </>
+    )
+  }
+  if (!protocolQuery.data || (supersedes && !eventQuery.data)) {
+    return (
+      <DialogHeader>
+        <DialogTitle>Record event</DialogTitle>
+        <DialogDescription>Loading the protocol…</DialogDescription>
+      </DialogHeader>
+    )
+  }
+  return (
+    <EventForm
+      protocolId={protocol}
+      protocol={
+        eventQuery.data?.protocolEvent.protocolVersion ?? protocolQuery.data.protocol.version
+      }
+      supersedes={eventQuery.data?.protocolEvent}
+      prefill={entity && role ? { entity, role } : undefined}
+    />
+  )
+}

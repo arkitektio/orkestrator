@@ -1,0 +1,62 @@
+# Atlases (mikro RFC-14): a shared frame, its volumes, and the structure tree its annotation indexes.
+
+fragment ListAtlas on Atlas {
+  id
+  name
+  version
+  reference
+  species {
+    ...KindRef
+  }
+  frame {
+    id
+    name
+  }
+  structureTable {
+    id
+    name
+  }
+}
+
+fragment AtlasVolume on AtlasVolume {
+  id
+  role
+  resolution
+  dataset {
+    id
+    name
+  }
+}
+
+fragment DetailAtlas on Atlas {
+  ...ListAtlas
+  description
+  source
+  createdAt
+  volumes {
+    ...AtlasVolume
+  }
+}
+
+fragment ListAtlasStructure on AtlasStructure {
+  id
+  index
+  acronym
+  name
+  color
+}
+
+fragment DetailAtlasStructure on AtlasStructure {
+  ...ListAtlasStructure
+  atlas {
+    id
+    name
+    version
+  }
+  ancestors {
+    ...ListAtlasStructure
+  }
+  children {
+    ...ListAtlasStructure
+  }
+}

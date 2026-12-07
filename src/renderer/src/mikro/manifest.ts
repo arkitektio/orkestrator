@@ -13,10 +13,19 @@ export const manifest: ModuleManifest = {
   label: "Mikro",
   icon: "database",
   models: [
-    { identifier: "@mikro/entitymetric", name: "Entity Metric", datum: false, path: "entitymetric/:id", description: "A value measured on one entity of the knowledge graph, such as the area of a cell." },
-    { identifier: "@mikro/entityrelationmetric", name: "Entity Relation Metric", datum: false, path: "entityrelationmetric/:id", description: "A value measured on a relation between two entities, such as the distance between two cells." },
-    { identifier: "@mikro/subjection", name: "Subjection", datum: false, path: "subjections/:id", description: "Who an object is about: the subject a dataset or file was recorded from." },
-    { identifier: "@mikro/renderedplot", name: "Rendered Plot", datum: false, path: "renderedplots/:id", description: "A plot rendered to an image and stored with the data it was drawn from." },
+    // Entities and protocols (RFC-13): things, their kinds, what was done to them. Not data:
+    // data points at them (mentions), so they carry no Knowledge tab of their own.
+    { identifier: "@mikro/entitykind", name: "Entity Kind", datum: false, path: "entitykinds/:id", description: "A kind of thing, such as Animal, Slice, Cell or MAP2. Channels label a kind; shapes and mask labels are classified as one." },
+    { identifier: "@mikro/entity", name: "Entity", datum: false, path: "entities/:id", description: "One thing in the world, such as a mouse, a slice or a cell. Data measures or marks it; protocol events happen to it." },
+    { identifier: "@mikro/protocol", name: "Protocol", datum: false, path: "protocols/:id", description: "A procedure: the roles its events fill and the parameters they carry, such as an injection or a fixation." },
+    { identifier: "@mikro/project", name: "Project", datum: false, path: "projects/:id", description: "One piece of work, such as a study: the entities added to it, and everything they are made of." },
+    { identifier: "@mikro/protocolevent", name: "Protocol Event", datum: false, path: "protocolevents/:id", description: "One time a protocol was done: when, to which entities, with which parameters." },
+    { identifier: "@mikro/measurementevent", name: "Measurement", datum: false, path: "measurementevents/:id", description: "One time data was acquired, such as a Head CT or a confocal session: when, following which protocol, of which entities and regions." },
+    // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
+    { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
+    { identifier: "@mikro/atlasstructure", name: "Atlas Structure", datum: false, path: "atlasstructures/:id", description: "One structure of an atlas, such as CA1: a node of its tree and a label of its annotation volume. Datasets are registered within it." },
+    // One value computed from data, in a space with no axes.
+    { identifier: "@mikro/scalardataset", name: "Scalar", datum: true, path: "scalardatasets/:id", description: "One value about one thing, such as a length or a count: a quantity with a unit, or a code, derived from the data it was computed from." },
     { identifier: "@mikro/folder", name: "Folder", datum: true, path: "folders/:id", description: "Folders group your datasets and files together, just like folders in a file system." },
     { identifier: "@mikro/arraydataset", name: "Array Dataset", datum: true, path: "arraydatasets/:id", description: "N-dimensional arrays with named dimensions: images, stacks, volumes and time series, each in its own intrinsic coordinate system, with its pyramid levels." },
     { identifier: "@mikro/coordinatesystem", name: "Coordinate System", datum: false, path: "coordinatesystems/:id", description: "The nodes of the transformation graph: a dataset's pixel grid, the calibrated physical spaces derived from it, a pyramid level's voxel space, and the world space a scene registers its layers into." },
@@ -30,7 +39,6 @@ export const manifest: ModuleManifest = {
     { identifier: "@mikro/annotationlens", name: "Annotation Lens", datum: false, path: "lenses/:id", description: "A selection of the annotations of a collection." },
     { identifier: "@mikro/fixturelens", name: "Fixture Lens", datum: false, path: "lenses/:id", description: "A selection of a fixture's parts." },
     { identifier: "@mikro/history", name: "History", datum: false, path: "history/:id", description: "One change to an object: who made it, when, and through which task." },
-    { identifier: "@mikro/fluorophore", name: "Fluorophore", datum: false, path: "fluorophores/:id", description: "A fluorescent label: what was stained, and at which wavelengths it absorbs and emits." },
     { identifier: "@mikro/file", name: "File (Mikro)", datum: true, path: "files/:id", description: "Raw files as they were uploaded, before they became datasets." },
     { identifier: "@mikro/scene", name: "Scene", datum: true, path: "scenes/:id", description: "Physical spaces your samples are placed in: look at several datasets at once, each at its physical position." },
     // What a guest of the organization is granted: the objects put in it, and their parts.
@@ -46,7 +54,5 @@ export const manifest: ModuleManifest = {
     // Hardware around the sample (a coverslip, a dish), one glTF in a space of its own.
     { identifier: "@mikro/fixture", name: "Fixture", datum: true, path: "fixtures/:id", description: "Hardware around the sample, such as a coverslip or a dish, as a 3D model in a space of its own." },
     { identifier: "@mikro/annotation", name: "Annotation", datum: true, path: "annotations/:id", description: "Human-drawn shapes. An annotation belongs to its collection, not to a scene, so deleting the scene keeps it." },
-    { identifier: "@mikro/entityrelation", name: "Entity Relation", datum: false, path: "entityrelations/:id", description: "A relation between two entities of the knowledge graph, such as one cell touching another." },
-    { identifier: "@mikro/specimen", name: "Specimen", datum: true, path: "specimens/:id", description: "A sample that was imaged: what it is and where it came from." },
   ],
 };

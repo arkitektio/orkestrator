@@ -1,0 +1,289 @@
+query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
+  entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntityKind
+  }
+}
+
+query GetEntityKind($id: ID!) {
+  entityKind(id: $id) {
+    ...DetailEntityKind
+  }
+}
+
+query EntityKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
+    value: id
+    label: label
+  }
+}
+
+query GetEntities($filters: EntityFilter, $ordering: [EntityOrder!], $pagination: OffsetPaginationInput) {
+  entities(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntity
+  }
+}
+
+query GetEntity($id: ID!, $inherited: Boolean! = true) {
+  entity(id: $id) {
+    ...DetailEntity
+    history(inherited: $inherited) {
+      ...HistoryEntry
+    }
+    scalars {
+      ...ListScalarDataset
+    }
+  }
+}
+
+# A participant picker: scoped to a kind (its key) when the role names one.
+query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!]) {
+  options: entities(
+    filters: { search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category }
+    pagination: { limit: 10 }
+  ) {
+    value: id
+    label: name
+  }
+}
+
+query GetInstanceMentions($filters: InstanceMentionFilter, $pagination: OffsetPaginationInput) {
+  instanceMentions(filters: $filters, pagination: $pagination) {
+    ...ListInstanceMention
+  }
+}
+
+query GetClassMentions($filters: ClassMentionFilter, $pagination: OffsetPaginationInput) {
+  classMentions(filters: $filters, pagination: $pagination) {
+    ...ListClassMention
+  }
+}
+
+query GetProtocols($filters: ProtocolFilter, $ordering: [ProtocolOrder!], $pagination: OffsetPaginationInput) {
+  protocols(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProtocol
+  }
+}
+
+query GetProtocol($id: ID!) {
+  protocol(id: $id) {
+    ...DetailProtocol
+  }
+}
+
+query ProtocolOptions($search: String, $values: [ID!]) {
+  options: protocols(
+    filters: { search: $search, ids: $values }
+    pagination: { limit: 10 }
+  ) {
+    value: id
+    label: name
+  }
+}
+
+query GetProtocolEvents($filters: ProtocolEventFilter, $ordering: [ProtocolEventOrder!], $pagination: OffsetPaginationInput) {
+  protocolEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProtocolEvent
+  }
+}
+
+query GetProtocolEvent($id: ID!) {
+  protocolEvent(id: $id) {
+    ...DetailProtocolEvent
+  }
+}
+
+query GetProjects($filters: ProjectFilter, $ordering: [ProjectOrder!], $pagination: OffsetPaginationInput) {
+  projects(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListProject
+  }
+}
+
+query GetProject($id: ID!) {
+  project(id: $id) {
+    ...DetailProject
+    scalars {
+      ...ListScalarDataset
+    }
+  }
+}
+
+query ProjectOptions($search: String, $values: [ID!]) {
+  options: projects(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
+    value: id
+    label: name
+  }
+}
+
+query RegionKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values, category: [REGION] }, pagination: { limit: 10 }) {
+    value: id
+    label: label
+  }
+}
+
+query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
+  measurementEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListMeasurementEvent
+  }
+}
+
+query GetMeasurementEvent($id: ID!) {
+  measurementEvent(id: $id) {
+    ...DetailMeasurementEvent
+  }
+}
+
+# When a dataset was acquired: what a new measurement of it starts at, and which existing ones are near.
+query DatasetAcquisition($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    name
+    acquisitionStart
+    acquisitionEnd
+  }
+}
+
+query GetProjectPins($ids: [ID!]!) {
+  projects(filters: { ids: $ids }) {
+    id
+    pinned
+  }
+}
+
+query GetEntityMeasured($id: ID!) {
+  entity(id: $id) {
+    id
+    measured {
+      ...MeasuredNode
+    }
+  }
+}
+
+query GetProjectMeasured($id: ID!) {
+  project(id: $id) {
+    id
+    measured {
+      ...MeasuredNode
+    }
+  }
+}
+
+query FluorophoreOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values, fluorophore: true }, pagination: { limit: 10 }) {
+    value: id
+    label: label
+  }
+}
+
+# What each channel shows, computed from stains: nothing stored.
+query ChannelLabelling($dataset: ID!) {
+  channelLabelling(dataset: $dataset) {
+    acquiredAt
+    entities {
+      id
+      name
+    }
+    channels {
+      index
+      name
+      anchor {
+        id
+      }
+      spectrum {
+        excitation
+        emission
+      }
+      fluorophores {
+        kind {
+          ...KindRef
+        }
+        source
+      }
+      candidates {
+        ...KindRef
+      }
+      shows {
+        kind {
+          ...KindRef
+        }
+        source
+        via {
+          ...KindRef
+        }
+        asserted
+        events {
+          id
+          start
+          protocol {
+            id
+            name
+          }
+        }
+      }
+      conflict
+    }
+  }
+}
+
+# The protocols an entity can take part in, with their roles: what "Record event" on it offers.
+query GetPlayableProtocols($entity: ID!) {
+  entity(id: $entity) {
+    id
+    name
+    kind {
+      id
+      key
+      label
+      category
+    }
+  }
+  protocols(filters: { playableBy: $entity }, ordering: [{ name: ASC }], pagination: { limit: 200 }) {
+    id
+    name
+    description
+    version {
+      number
+    }
+    roles {
+      ...ProtocolRole
+    }
+  }
+}
+
+query SubjectKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values, category: [SUBJECT] }, pagination: { limit: 10 }) {
+    value: id
+    label: label
+  }
+}
+
+# What a design would do, worked out by the server and rolled back.
+query PreviewProjectDesign($input: DesignProjectInput!) {
+  previewProjectDesign(input: $input) {
+    slots {
+      key
+      label
+      count
+      min
+      max
+      included
+    }
+    groups {
+      key
+      label
+      count
+    }
+    unassigned
+    conflicts
+    error
+  }
+}
+
+query GetProjectDesign($id: ID!) {
+  project(id: $id) {
+    id
+    name
+    description
+    ...ProjectDesign
+  }
+}

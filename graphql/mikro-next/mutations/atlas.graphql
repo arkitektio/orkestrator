@@ -1,0 +1,18 @@
+# Region tier: re-claiming replaces the dataset's claim in that atlas.
+mutation ClaimAtlasStructure($input: ClaimAtlasStructureInput!) {
+  claimAtlasStructure(input: $input) {
+    id
+  }
+}
+
+mutation UpdateAtlas($input: UpdateAtlasInput!) {
+  updateAtlas(input: $input) {
+    ...DetailAtlas
+  }
+}
+
+mutation CreateEntityAtlasScene($input: CreateEntityAtlasSceneInput!) {
+  createEntityAtlasScene(input: $input) {
+    id
+  }
+}

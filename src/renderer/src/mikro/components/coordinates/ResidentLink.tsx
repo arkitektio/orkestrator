@@ -16,6 +16,7 @@ import {
   Tags,
   type LucideIcon,
   Share2,
+  Sigma,
 } from "lucide-react";
 import { ResidentFragment } from "../../api/graphql";
 import { describeLens } from "../../lenses";
@@ -51,6 +52,7 @@ export const RESIDENT_ICON: Record<Kind, LucideIcon> = {
   NetworkCollection: Share2,
   Fixture: Box,
   FixtureLens: Aperture,
+  ScalarDataset: Sigma,
 };
 
 /** What to call the kind itself, in place of the raw `__typename`. */
@@ -70,6 +72,7 @@ export const RESIDENT_KIND_LABEL: Record<Kind, string> = {
   NetworkCollection: "network collection",
   Fixture: "Fixture",
   FixtureLens: "Fixture lens",
+  ScalarDataset: "scalar",
 };
 
 /**

@@ -4,6 +4,7 @@ import {
   MikroArrayDataset,
   MikroFile,
   MikroMeshCollection,
+  MikroScalarDataset,
   MikroSparseDataset,
   MikroTableDataset,
 } from "@/core/linkers";
@@ -32,6 +33,7 @@ import {
   FileText,
   Grid3x3,
   LucideIcon,
+  Sigma,
   Columns2,
   Network,
   PanelLeftOpen,
@@ -77,6 +79,7 @@ export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.AnnotationCollection]: PenTool,
   [LineageNodeKind.Fixture]: Box,
   [LineageNodeKind.Annotation]: Spline,
+  [LineageNodeKind.ScalarDataset]: Sigma,
 };
 
 /**
@@ -90,6 +93,7 @@ export const SMART_BY_KIND: Partial<Record<LineageNodeKind, typeof MikroArrayDat
   [LineageNodeKind.SparseDataset]: MikroSparseDataset,
   [LineageNodeKind.MeshCollection]: MikroMeshCollection,
   [LineageNodeKind.Annotation]: MikroAnnotation,
+  [LineageNodeKind.ScalarDataset]: MikroScalarDataset,
 };
 
 export type DataNodeType = Node<

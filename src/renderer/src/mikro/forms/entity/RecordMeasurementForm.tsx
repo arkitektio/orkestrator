@@ -1,0 +1,197 @@
+import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
+import { CreateableSearchField } from "@/core/forms/CreateableSearchField";
+import { GraphQLSearchField } from "@/core/forms/GraphQLSearchField";
+import { useGraphQLDialog } from "@/core/dialogs/useGraphQLDialog";
+import { Button } from "@/core/ui/button";
+import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/core/ui/dialog";
+import { Form } from "@/core/ui/form";
+import { useMikro } from "@/mikro/api/funcs";
+import { DateTimeField } from "@arkitektio/bsx/ports/forms/DateTimeField";
+import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
+import { useEffect } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  type DetailMeasurementEventFragment,
+  type MeasuredInput,
+  useDatasetAcquisitionQuery,
+  useGetMeasurementEventQuery,
+  useGetProtocolQuery,
+  useProtocolOptionsLazyQuery,
+  useRecordMeasurementMutation,
+} from "../../api/graphql";
+import { type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
+import { useEntityPicker, useKindPicker, useRegionPicker } from "../../components/entity/pickers";
+import { ParameterFields, parameterValues, type RawValue, rawValues } from "./parameterFields";
+
+type Row = { entity?: string; region?: string };
+type Values = {
+  name: string;
+  protocol?: string;
+  parameters: RawValue[];
+  start?: Date | string;
+  end?: Date | string;
+  note: string;
+  kind?: string;
+  entity?: string;
+  region?: string;
+  rows: Row[];
+};
+
+const valuesOf = (old?: DetailMeasurementEventFragment | null, targets: readonly MentionTarget[] = []): Values => ({
+  name: old?.name ?? "",
+  protocol: old?.protocol?.id,
+  parameters: old?.protocolVersion ? rawValues(old.protocolVersion.parameters, old.parameters) : [],
+  start: old ? new Date(old.start) : new Date(),
+  end: old?.end ? new Date(old.end) : undefined,
+  note: old?.note ?? "",
+  rows: targets.map(() => ({})),
+});
+
+const NONE: MentionTarget[] = [];
+
+const targetLabel = (target: MentionTarget) => `${target.kind} ${target.id}`;
+
+/**
+ * One acquisition and its data: each dataset of what, and where. With `supersedes`, a
+ * correction of when and how; its data keeps pointing at the original and reads this.
+ */
+export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?: MentionTarget[]; supersedes?: string }) => {
+  const client = useMikro();
+  const { data: old } = useGetMeasurementEventQuery({ variables: { id: supersedes ?? "" }, skip: !supersedes });
+  const first = targets.find((target) => target.kind === "dataset");
+  const { data: acquisition } = useDatasetAcquisitionQuery({ variables: { id: first?.id ?? "" }, skip: !first || !!supersedes });
+  const form = useForm<Values>({ defaultValues: valuesOf(undefined, targets) });
+  useEffect(() => {
+    if (old?.measurementEvent) form.reset(valuesOf(old.measurementEvent, targets));
+  }, [old, form, targets]);
+  useEffect(() => {
+    const at = acquisition?.arrayDataset;
+    if (at?.acquisitionStart) {
+      form.setValue("start", new Date(at.acquisitionStart));
+      if (at.acquisitionEnd) form.setValue("end", new Date(at.acquisitionEnd));
+    }
+  }, [acquisition, form]);
+
+  const [protocolId, kind] = useWatch({ control: form.control, name: ["protocol", "kind"] });
+  const { data: chosen } = useGetProtocolQuery({ variables: { id: protocolId ?? "" }, skip: !protocolId });
+  // A correction keeps the version the original followed; another protocol, its current one.
+  const pinned = old?.measurementEvent.protocol?.id === protocolId ? old?.measurementEvent.protocolVersion : undefined;
+  const specs = (pinned ?? chosen?.protocol.version)?.parameters ?? [];
+  const [searchProtocols] = useProtocolOptionsLazyQuery();
+  const kinds = useKindPicker();
+  const entities = useEntityPicker(kind);
+  const regions = useRegionPicker();
+  const [record] = useRecordMeasurementMutation({
+    refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
+  });
+
+  const { submit, submitting } = useDialogSubmit(
+    async (values: Values) => {
+      if (!values.start) throw new Error("When did it start?");
+      const measured: MeasuredInput[] = [];
+      for (const [index, target] of targets.entries()) {
+        const row = values.rows[index] ?? {};
+        const entity = row.entity || values.entity;
+        if (!entity) throw new Error(`Of what is ${targetLabel(target)}? Pick an entity for all, or for it`);
+        const source = await resolveSource(client, target);
+        measured.push({ source, entity, region: row.region || values.region });
+      }
+      return record({
+        variables: {
+          input: {
+            name: values.name || undefined,
+            protocol: values.protocol || undefined,
+            parameters: protocolId ? parameterValues(specs, values.parameters) : undefined,
+            start: new Date(values.start).toISOString(),
+            end: values.end ? new Date(values.end).toISOString() : undefined,
+            note: values.note || undefined,
+            measured,
+            supersedes,
+          },
+        },
+      });
+    },
+    { errorTitle: "Couldn't record the measurement" },
+  );
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(submit)}>
+        <DialogHeader>
+          <DialogTitle>{supersedes ? "Correct measurement" : "Record measurement"}</DialogTitle>
+          <DialogDescription>
+            {supersedes
+              ? "The original stays on record; its data reads this correction."
+              : "One time data was acquired: a Head CT, a confocal session. Say of what each dataset was taken, and where."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <StringField name="name" label="Name" placeholder="Confocal, Head CT" />
+            <GraphQLSearchField name="protocol" label="Protocol" description="The recipe it followed. Optional." searchQuery={searchProtocols} />
+          </div>
+          {specs.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <ParameterFields name="parameters" specs={specs} />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <DateTimeField name="start" label="Start" />
+            <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
+          </div>
+          <StringField name="note" label="Note" />
+          {targets.length > 0 && (
+            <fieldset className="grid gap-3">
+              <legend className="text-sm font-medium">
+                {targets.length === 1 ? "Of what" : `Of what, all ${targets.length} datasets`}
+              </legend>
+              <div className="grid grid-cols-3 gap-3">
+                <CreateableSearchField name="kind" label="Kind" search={kinds.search} create={kinds.create} />
+                <CreateableSearchField name="entity" label="Entity" search={entities.search} create={entities.create} />
+                <CreateableSearchField name="region" label="Region" search={regions.search} create={regions.create} />
+              </div>
+              {targets.length > 1 && (
+                <details>
+                  <summary className="cursor-pointer text-sm text-muted-foreground">Different for some datasets</summary>
+                  <div className="mt-2 grid gap-2">
+                    {targets.map((target, index) => (
+                      <div key={`${target.kind}:${target.id}`} className="grid grid-cols-[8rem_1fr_1fr] items-end gap-2">
+                        <span className="pb-2 text-xs text-muted-foreground">{targetLabel(target)}</span>
+                        <CreateableSearchField name={`rows.${index}.entity`} label="Entity" search={entities.search} create={entities.create} />
+                        <CreateableSearchField name={`rows.${index}.region`} label="Region" search={regions.search} create={regions.create} />
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </fieldset>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="submit" disabled={submitting}>
+            {supersedes ? "Correct" : "Record"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  );
+};
+
+/** Withdraw a measurement: a retraction supersedes it; its data no longer reads one. */
+export const RetractMeasurementForm = ({ measurement, start }: { measurement: string; start: string }) => {
+  const [record] = useRecordMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity"] });
+  const submit = useGraphQLDialog(record, { errorTitle: "Couldn't retract the measurement" });
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Retract measurement</DialogTitle>
+        <DialogDescription>It drops out of every timeline. Its data stays, with no measurement. The record stays, marked as retracted.</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button variant="destructive" onClick={() => submit({ variables: { input: { start, supersedes: measurement, retracts: true } } })}>
+          Retract
+        </Button>
+      </DialogFooter>
+    </>
+  );
+};

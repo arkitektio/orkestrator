@@ -1,0 +1,11 @@
+query GetScalarDatasets($filters: ScalarDatasetFilter, $pagination: OffsetPaginationInput) {
+  scalarDatasets(filters: $filters, pagination: $pagination) {
+    ...ListScalarDataset
+  }
+}
+
+query GetScalarDataset($id: ID!) {
+  scalarDataset(id: $id) {
+    ...DetailScalarDataset
+  }
+}

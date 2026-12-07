@@ -18,6 +18,20 @@ import { UpdateFolderForm } from "./forms/UpdateFolderForm";
 import { UploadFixtureForm } from "./forms/UploadFixtureForm";
 import { AgentUploadFileForm } from "./forms/AgentUploadFileForm";
 import { DuplicateUploadForm } from "./forms/DuplicateUploadForm";
+import { AddToProjectForm } from "./forms/entity/AddToProjectForm";
+import { ClassifyForm } from "./forms/entity/ClassifyForm";
+import { ProjectWizardForm } from "./forms/entity/ProjectWizardForm";
+import { CreateEntityForm } from "./forms/entity/CreateEntityForm";
+import { CreateEntityKindForm } from "./forms/entity/CreateEntityKindForm";
+import { CreateProtocolForm } from "./forms/entity/CreateProtocolForm";
+import { MentionEntityForm } from "./forms/entity/MentionEntityForm";
+import { RecordEventForm } from "./forms/entity/RecordEventForm";
+import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityForm";
+import { RecordMeasurementForm, RetractMeasurementForm } from "./forms/entity/RecordMeasurementForm";
+import { EditEntityKindForm } from "./forms/entity/CreateEntityKindForm";
+import { RetractEventForm } from "./forms/entity/RetractEventForm";
+import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
+import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
 
 /**
  * mikro's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -53,4 +67,22 @@ export const MIKRO_DIALOGS = {
   duplicateupload: DuplicateUploadForm,
   // a lineage-safe delete that would take what was made from it along (lib/deletion)
   cascadedelete: prefersSize("small", CascadeDeleteDialog),
+  // entities and protocols (forms/entity)
+  createentitykind: CreateEntityKindForm,
+  createmikroentity: CreateEntityForm,
+  createprotocol: prefersSize("large", CreateProtocolForm),
+  recordevent: prefersSize("large", RecordEventForm),
+  recordeventfor: RecordEventForEntityForm,
+  retractevent: prefersSize("small", RetractEventForm),
+  recordmeasurement: RecordMeasurementForm,
+  retractmeasurement: RetractMeasurementForm,
+  editentitykind: EditEntityKindForm,
+  mentionentity: MentionEntityForm,
+  classifyas: ClassifyForm,
+  createmikroproject: ProjectWizardForm,
+  editmikroproject: ProjectWizardForm,
+  addtoproject: AddToProjectForm,
+  // atlases (RFC-14): the region tier, a CONSTANT key into the structure space
+  registerinatlas: RegisterInAtlasForm,
+  editatlas: EditAtlasForm,
 };

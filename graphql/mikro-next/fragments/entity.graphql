@@ -1,0 +1,502 @@
+# Entities and protocols (mikro RFC-13): things, what data says about them, and what was done to them.
+
+fragment ListEntityKind on EntityKind {
+  id
+  key
+  label
+  description
+  category
+}
+
+fragment KindRef on EntityKind {
+  id
+  key
+  label
+}
+
+fragment DetailEntityKind on EntityKind {
+  ...ListEntityKind
+  createdAt
+  targets {
+    ...KindRef
+  }
+  host {
+    ...KindRef
+  }
+  fluorophore {
+    ...KindRef
+  }
+  excitationPeak
+  emissionPeak
+}
+
+fragment ListEntity on Entity {
+  id
+  name
+  reference
+  createdAt
+  creator {
+    sub
+  }
+  kind {
+    id
+    key
+    label
+    category
+  }
+  partOf {
+    id
+    name
+  }
+}
+
+# Where a mention points from: an anchor (a dataset's or a channel's), a shape, a mask label, a scalar.
+fragment MentionAnchor on CoordinateAnchor {
+  id
+  coordinates
+  dataset {
+    id
+    name
+  }
+  table {
+    id
+    name
+  }
+  sparse {
+    id
+    name
+  }
+}
+
+fragment ListInstanceMention on InstanceMention {
+  id
+  verb
+  label
+  createdAt
+  acquiredAt
+  entity {
+    id
+    name
+    kind {
+      id
+      key
+      label
+    }
+  }
+  anchor {
+    ...MentionAnchor
+  }
+  segmentation {
+    ...MentionAnchor
+  }
+  annotation {
+    id
+    name
+    kind
+    collection {
+      id
+      name
+    }
+  }
+  scalar {
+    id
+    name
+    key
+  }
+  region {
+    id
+    key
+    label
+  }
+  measurement {
+    id
+    name
+    start
+  }
+}
+
+fragment ListClassMention on ClassMention {
+  id
+  verb
+  label
+  createdAt
+  kind {
+    id
+    key
+    label
+  }
+  anchor {
+    ...MentionAnchor
+  }
+  segmentation {
+    ...MentionAnchor
+  }
+  annotation {
+    id
+    name
+    kind
+    collection {
+      id
+      name
+    }
+  }
+}
+
+fragment ProtocolRole on ProtocolRole {
+  key
+  direction
+  kinds
+  categories
+  min
+  max
+  implicit
+}
+
+fragment ProtocolParameter on ProtocolParameter {
+  key
+  type
+  unit
+}
+
+fragment ListProtocol on Protocol {
+  id
+  name
+  description
+  createdAt
+  creator {
+    sub
+  }
+  roles {
+    ...ProtocolRole
+  }
+  parameters {
+    ...ProtocolParameter
+  }
+  version {
+    id
+    number
+  }
+}
+
+# A protocol as one save left it: what an event that pinned it followed.
+fragment ProtocolVersionSpec on ProtocolVersion {
+  id
+  number
+  date
+  change
+  name
+  document
+  action
+  roles {
+    ...ProtocolRole
+  }
+  parameters {
+    ...ProtocolParameter
+  }
+  participantParameters {
+    ...ProtocolParameter
+  }
+}
+
+fragment DetailProtocol on Protocol {
+  ...ListProtocol
+  creator {
+    sub
+    preferredUsername
+  }
+  document
+  action
+  participantParameters {
+    ...ProtocolParameter
+  }
+  version {
+    ...ProtocolVersionSpec
+  }
+  versions {
+    id
+    number
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+  }
+}
+
+fragment EventParticipant on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+    kind {
+      id
+      key
+      label
+      category
+    }
+  }
+}
+
+fragment ListProtocolEvent on ProtocolEvent {
+  id
+  start
+  end
+  note
+  retracts
+  parameters
+  protocol {
+    id
+    name
+  }
+  protocolVersion {
+    id
+    number
+    parameters {
+      ...ProtocolParameter
+    }
+    participantParameters {
+      ...ProtocolParameter
+    }
+  }
+  participants {
+    ...EventParticipant
+  }
+}
+
+fragment DetailProtocolEvent on ProtocolEvent {
+  ...ListProtocolEvent
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  supersedes {
+    id
+    start
+  }
+  supersededBy {
+    id
+    start
+    retracts
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+
+# One line of a timeline: the event, and the role this entity (or what it is part of) played in it.
+fragment HistoryEntry on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+  }
+  event {
+    ...ListProtocolEvent
+  }
+}
+
+fragment DetailEntity on Entity {
+  ...ListEntity
+  creator {
+    sub
+    preferredUsername
+  }
+  description
+  frame {
+    id
+    name
+  }
+  # Up to five levels of what it is part of: the breadcrumb.
+  partOf {
+    id
+    name
+    partOf {
+      id
+      name
+      partOf {
+        id
+        name
+        partOf {
+          id
+          name
+          partOf {
+            id
+            name
+          }
+        }
+      }
+    }
+  }
+  parts(pagination: { limit: 200 }) {
+    ...ListEntity
+  }
+  measurements(inherited: true, parts: true) {
+    ...ListMeasurementEvent
+  }
+}
+
+# A piece of work: the entities added to it; their parts come along.
+fragment ListProject on Project {
+  id
+  name
+  description
+  createdAt
+  entityCount
+  pinned
+  creator {
+    sub
+  }
+}
+
+fragment DetailProject on Project {
+  ...ListProject
+  members: entityCount(inherited: false)
+  entities {
+    ...ListEntity
+  }
+  ...ProjectDesign
+}
+
+# One time data was acquired; `measured` says of what and where.
+fragment ListMeasurementEvent on MeasurementEvent {
+  id
+  name
+  creator {
+    sub
+  }
+  supersededBy {
+    id
+    retracts
+  }
+  start
+  end
+  note
+  retracts
+  protocol {
+    id
+    name
+  }
+  measured {
+    ...ListInstanceMention
+  }
+}
+
+fragment DetailMeasurementEvent on MeasurementEvent {
+  ...ListMeasurementEvent
+  parameters
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  supersedes {
+    id
+    start
+  }
+  supersededBy {
+    id
+    start
+    retracts
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+
+fragment EventRule on EventRule {
+  protocol
+  role
+  where {
+    parameter
+    equals
+  }
+  withKind
+  withEntity
+  after
+  before
+}
+
+fragment ProjectSlot on ProjectSlot {
+  key
+  label
+  kinds
+  categories
+  min
+  max
+  include {
+    ...EventRule
+  }
+  members {
+    ...ListEntity
+  }
+  included
+}
+
+fragment ProjectGroup on ProjectGroup {
+  key
+  label
+  slot
+  rule {
+    ...EventRule
+  }
+  members {
+    ...ListEntity
+  }
+}
+
+fragment ProjectBlinding on ProjectBlinding {
+  id
+  sub
+  blindedAt
+  unblindedAt
+  blindedBy {
+    sub
+  }
+  unblindedBy {
+    sub
+  }
+}
+
+# A project's design: its slots, groups and who is blind to them.
+fragment ProjectDesign on Project {
+  blinded
+  owned
+  layout {
+    ...ProjectSlot
+  }
+  groups {
+    ...ProjectGroup
+  }
+  allocation {
+    entity {
+      ...ListEntity
+    }
+    groups
+    status
+  }
+  blindings {
+    ...ProjectBlinding
+  }
+}

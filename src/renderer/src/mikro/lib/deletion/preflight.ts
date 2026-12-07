@@ -9,6 +9,7 @@ import {
   PreflightDeleteFixtureDocument,
   PreflightDeleteMeshCollectionDocument,
   PreflightDeleteNetworkCollectionDocument,
+  PreflightDeleteScalarDatasetDocument,
   PreflightDeleteSparseDatasetDocument,
   PreflightDeleteTableDatasetDocument,
   type LineageNodeKind,
@@ -33,7 +34,8 @@ export type PreflightKind =
   | "AnnotationCollection"
   | "Fixture"
   | "File"
-  | "Annotation";
+  | "Annotation"
+  | "ScalarDataset";
 
 type AnyPreflightQuery = TypedDocumentNode<Record<string, DeletePreflightFragment>, { id: string }>;
 
@@ -47,6 +49,7 @@ const QUERIES: Record<PreflightKind, { document: AnyPreflightQuery; field: strin
   Fixture: { document: PreflightDeleteFixtureDocument as AnyPreflightQuery, field: "preflightDeleteFixture" },
   File: { document: PreflightDeleteFileDocument as AnyPreflightQuery, field: "preflightDeleteFile" },
   Annotation: { document: PreflightDeleteAnnotationDocument as AnyPreflightQuery, field: "preflightDeleteAnnotation" },
+  ScalarDataset: { document: PreflightDeleteScalarDatasetDocument as AnyPreflightQuery, field: "preflightDeleteScalarDataset" },
 };
 
 /** One object's preflight, always fresh: what was made from it changes under us. */
@@ -215,6 +218,7 @@ const TYPENAME_BY_KEY_KIND: Record<string, string> = {
   fixture: "Fixture",
   file: "File",
   annotation: "Annotation",
+  scalardataset: "ScalarDataset",
 };
 
 /** A `<kind>:<id>` key as the server answers it, as the cache id of that row. */

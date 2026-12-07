@@ -121,6 +121,8 @@ export const describeTransformation = (
             case "AFFINE":
             case "ROTATION":
               return `${part.kind.toLowerCase()} on ${on}`;
+            case "CONSTANT":
+              return `region ${part.constant.join(" · ")} on ${on}`;
             case "FIELD":
               return `${part.field?.dereference ? "key" : "field"} ${part.field?.field.name ? `— ${part.field.field.name} ` : ""}on ${on}`;
             default:

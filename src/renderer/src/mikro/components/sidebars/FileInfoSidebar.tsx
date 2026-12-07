@@ -4,6 +4,7 @@ import { GetFileQuery, LineageNodeKind } from "../../api/graphql";
 import { formatBytes } from "../../specs";
 import { DuplicateFileRow } from "../file/DuplicateFileRow";
 import { LineageLink } from "../lineage/LineageLink";
+import { MeasuredSection } from "../lineage/MeasuredSection";
 import { ProvenanceSection } from "./ProvenanceSection";
 
 type PageFile = GetFileQuery["file"];
@@ -107,6 +108,8 @@ export const FileInfoSidebar = ({ file }: { file: PageFile }) => {
       )}
 
       <LineageLink kind={LineageNodeKind.File} id={file.id} />
+
+      <MeasuredSection kind={LineageNodeKind.File} id={file.id} />
 
       <ProvenanceSection entries={file.provenanceEntries} />
     </div>

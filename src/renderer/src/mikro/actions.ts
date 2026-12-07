@@ -109,6 +109,7 @@ import {
 } from "lucide-react";
 import { Action } from "@/core/smart/localactions/LocalActionProvider";
 import { getRefetchableQueriesForEntities } from "@/core/smart/localactions/helpers/refetch";
+import { ENTITY_ACTIONS } from "./entityActions";
 import { lineageRootOf } from "./forms/collaboration/derivedSelection";
 
 type MikroAction = Action<ModuleServices<"mikro">>;
@@ -183,6 +184,7 @@ const LINEAGE_ROOTS = [
   ['tableDataset', '@mikro/tabledataset', LineageNodeKind.TableDataset, 'table dataset'],
   ['sparseDataset', '@mikro/sparsedataset', LineageNodeKind.SparseDataset, 'sparse dataset'],
   ['meshCollection', '@mikro/meshcollection', LineageNodeKind.MeshCollection, 'mesh collection'],
+  ['scalarDataset', '@mikro/scalardataset', LineageNodeKind.ScalarDataset, 'scalar'],
 ] as const;
 
 // What `Delete Derived` stands on: every lineage kind with a smart object.
@@ -238,6 +240,7 @@ const COLLABORATING_ROLES = { anyOf: ['admin', 'editor'] } as const
 const EDITING_ROLES = { anyOf: ['admin', 'editor'] } as const
 
 export const MIKRO_ACTIONS: Record<string, MikroAction> = {
+  ...ENTITY_ACTIONS,
   'add-to-collaboration': {
     title: 'Add to Collaboration',
     description: 'Put this in a collaboration, to share it with guests',

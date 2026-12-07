@@ -71,6 +71,11 @@ fragment Resident on Resident {
     id
     label
   }
+  # One value in a space with no axes (RFC-13): its key names it.
+  ... on ScalarDataset {
+    id
+    name
+  }
 }
 
 # A space as something to draw or compute in: its axes and its epoch, without
@@ -199,6 +204,7 @@ fragment Transformation on Transformation {
       scale
       translation
       affine
+      constant
       field {
         values
         spatial

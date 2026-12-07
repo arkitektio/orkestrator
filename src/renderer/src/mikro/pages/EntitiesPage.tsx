@@ -1,0 +1,81 @@
+import { useDialog } from "@/core/dialogs/registry";
+import { MikroEntity } from "@/core/linkers";
+import { PageAction } from "@/core/ui/page-action";
+import { PlusIcon, Tag } from "lucide-react";
+import { useMemo } from "react";
+import type { EntityFilter, EntityOrder } from "../api/graphql";
+import { useKnowledgeFilters, useUrlPick } from "../components/knowledge/filters";
+import { CategoryPicker, categoryOf, KindPicker, ProjectPicker, ProtocolPicker } from "../components/knowledge/pickers";
+import { EntityList } from "../components/lists/KnowledgeLists";
+import { MIKRO_HELP } from "../help";
+
+const Page = () => {
+  const { openDialog } = useDialog();
+  const category = useUrlPick("category");
+  const kind = useUrlPick("kind");
+  const project = useUrlPick("project");
+  const protocol = useUrlPick("protocol");
+  const picks = [category, kind, project, protocol];
+  const { base, ordering, bar } = useKnowledgeFilters({
+    placeholder: "Search entities…",
+    sorts: { createdAt: "Date created", name: "Name" },
+    defaultSort: "createdAt",
+    extra: { active: picks.some((pick) => pick.active), clear: () => picks.forEach((pick) => pick.clear()) },
+  });
+  const picked = categoryOf(category.value);
+  const filters: EntityFilter = useMemo(
+    () => ({
+      ...base,
+      ...(picked ? { category: [picked] } : {}),
+      ...(kind.value ? { kind: kind.value } : {}),
+      ...(project.value ? { project: { project: project.value, inherited: true } } : {}),
+      ...(protocol.value ? { underwent: { protocol: protocol.value } } : {}),
+    }),
+    [base, picked, kind.value, project.value, protocol.value],
+  );
+
+  return (
+    <MikroEntity.ListPage
+      title="Entities"
+      help={MIKRO_HELP.entities}
+      pageActions={
+        <>
+          <PageAction alwaysShow size="sm" icon={<Tag className="h-4 w-4" />} onClick={() => openDialog("createentitykind", {}, { size: "medium" })}>
+            New Kind
+          </PageAction>
+          <PageAction
+            alwaysShow
+            size="sm"
+            icon={<PlusIcon className="h-4 w-4" />}
+            onClick={() => openDialog("createmikroentity", kind.value ? { kind: kind.value } : {}, { size: "medium" })}
+          >
+            New Entity
+          </PageAction>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 p-3">
+        {bar(
+          <>
+            <CategoryPicker
+              pick={{
+                value: category.value,
+                // A kind belongs to one category: a new category drops it.
+                set: (next) => {
+                  category.set(next);
+                  kind.clear();
+                },
+              }}
+            />
+            <KindPicker pick={kind} category={picked} />
+            <ProjectPicker pick={project} />
+            <ProtocolPicker pick={protocol} defaultLabel="Underwent anything" />
+          </>,
+        )}
+        <EntityList filters={filters} ordering={ordering as EntityOrder[]} />
+      </div>
+    </MikroEntity.ListPage>
+  );
+};
+
+export default Page;
