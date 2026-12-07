@@ -1,3 +1,15 @@
+# [8.46.0](https://github.com/arkitektio/orkestrator/compare/v8.45.0...v8.46.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **mikro:** the cinematic hint no longer claims there is no smoothing ([ca188bb](https://github.com/arkitektio/orkestrator/commit/ca188bb63028f37cedea077a584a26fdc61538fa))
+
+
+### Features
+
+* **mikro:** smooth slices, bilinear interpolation on 2D planes ([8c45857](https://github.com/arkitektio/orkestrator/commit/8c45857e73d23a63f928c5240fc6aa8f2424f055))
+
 # [8.45.0](https://github.com/arkitektio/orkestrator/compare/v8.44.0...v8.45.0) (2026-12-06)
 
 
