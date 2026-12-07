@@ -198,6 +198,8 @@ export const CardFrame = ({
   children?: React.ReactNode;
 }) => (
   <div
+    // Read by index.css: a selected smart model draws its selection on this edge.
+    data-slot="card-frame"
     className={cn(
       "group/frame relative isolate flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border p-2 transition-colors",
       status ? STATUS_FRAME[status.tone] : tint ? "hover:brightness-[1.03]" : CARD_TONES[tone].frame,

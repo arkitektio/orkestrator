@@ -13,6 +13,11 @@ export const SelectionBox = () => {
       if (!target) {
         return;
       }
+      // A modifier press may start an additive drag-to-select: the selection
+      // it adds to must survive the press.
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
 
       let el: HTMLElement | null = target;
       let keepSelection = false;

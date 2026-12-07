@@ -533,6 +533,53 @@
   user-select: none;
 }
 
+/* Smart model selection (`useSmartModel` marks the box `data-selectable`, and
+   `data-selected` / `data-bselected` while it is picked). A model that wraps a
+   card shows it on the card's own edge (the shadcn `Card`'s ring, the
+   `CardFrame`'s border), so it follows the card's corners. A frame round the
+   wrapper sat a few px off a rounded card and read as a box round something
+   else. Only the outermost card of the model: not the cards inside it, nor
+   those of a smart model nested in it. Without a card (rows, chips) it is a 1px
+   outline round the box, not a ring: a ring is a box-shadow spread over width
+   and offset, and a transparent offset hides none of it. Unlayered, so the
+   card's tone and hover utilities never outrank it; the `!important` beats a
+   tinted CardFrame's inline border colour. */
+[data-selectable][data-selected="true"]
+  :is([data-slot="card"], [data-slot="card-frame"]):not(
+    [data-selectable][data-selected="true"]
+      :is([data-selectable], [data-slot="card"], [data-slot="card-frame"])
+      *
+  ) {
+  --tw-ring-color: color-mix(in oklab, var(--primary) 85%, transparent) !important;
+  border-color: color-mix(in oklab, var(--primary) 85%, transparent) !important;
+}
+[data-selectable][data-bselected="true"]
+  :is([data-slot="card"], [data-slot="card-frame"]):not(
+    [data-selectable][data-bselected="true"]
+      :is([data-selectable], [data-slot="card"], [data-slot="card-frame"])
+      *
+  ) {
+  --tw-ring-color: var(--destructive) !important;
+  border-color: var(--destructive) !important;
+}
+[data-selectable][data-selected="true"]:not(:has([data-slot="card"], [data-slot="card-frame"])) {
+  outline: 1px solid color-mix(in oklab, var(--primary) 80%, transparent);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+[data-selectable][data-bselected="true"]:not(:has([data-slot="card"], [data-slot="card-frame"])) {
+  outline: 1px solid var(--destructive);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* While a drag-to-select box is drawn (core/dnd/selection/useMarquee.ts), the
+   drag must not also select the text it passes over. */
+html[data-marquee-active],
+html[data-marquee-active] * {
+  user-select: none;
+}
+
 /* ══════════════════════════════════════════════════════════
    Theme: Abyss Overwrite — shadcn/ui Card Aesthetic
    ══════════════════════════════════════════════════════════ */

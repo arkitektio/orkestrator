@@ -191,6 +191,121 @@ describe("handleSelectionChange", () => {
   });
 });
 
+describe("marquee lifecycle", () => {
+  /** A real element (so `region.contains` works) with a fixed rect. */
+  const element = (
+    parent: HTMLElement,
+    rect: { left: number; top: number; width: number; height: number },
+  ) => {
+    const el = document.createElement("div");
+    el.getBoundingClientRect = () =>
+      ({
+        ...rect,
+        right: rect.left + rect.width,
+        bottom: rect.top + rect.height,
+        x: rect.left,
+        y: rect.top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    parent.appendChild(el);
+    return el;
+  };
+
+  const sC: Structure = { identifier: "@x/s", id: "c" };
+  let region: HTMLElement;
+  let elsewhere: HTMLElement;
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    region = document.createElement("div");
+    elsewhere = document.createElement("div");
+    document.body.append(region, elsewhere);
+  });
+
+  it("replaces the selection on a plain drag", () => {
+    store.getState().registerSelectables([
+      { structure: sB, item: element(region, { left: 10, top: 10, width: 10, height: 10 }) },
+    ]);
+    store.getState().setSelection([sA]);
+    store.getState().beginMarquee({ region });
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    expect(store.getState().selection).toEqual([sB]);
+  });
+
+  it("adds to the selection from before the press on an additive drag", () => {
+    store.getState().registerSelectables([
+      { structure: sA, item: element(region, { left: 10, top: 10, width: 10, height: 10 }) },
+      { structure: sB, item: element(region, { left: 30, top: 10, width: 10, height: 10 }) },
+    ]);
+    store.getState().beginMarquee({
+      additive: true,
+      before: { selection: [sC, sA], bselection: [] },
+      region,
+    });
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    // Baseline first, hits after, no duplicates.
+    expect(store.getState().selection).toEqual([sC, sA, sB]);
+  });
+
+  it("does not hit a card outside the region at the same coordinates", () => {
+    store.getState().registerSelectables([
+      { structure: sA, item: element(region, { left: 10, top: 10, width: 10, height: 10 }) },
+      { structure: sB, item: element(elsewhere, { left: 10, top: 10, width: 10, height: 10 }) },
+    ]);
+    store.getState().beginMarquee({ region });
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    expect(store.getState().selection).toEqual([sA]);
+  });
+
+  it("keeps a card scrolled above the viewport inside an unclipped box", () => {
+    store.getState().registerSelectables([
+      { structure: sA, item: element(region, { left: 10, top: -400, width: 10, height: 10 }) },
+    ]);
+    store.getState().beginMarquee({ region });
+    store.getState().handleSelectionChange({ left: 0, top: -500, width: 50, height: 600 });
+    expect(store.getState().selection).toEqual([sA]);
+  });
+
+  it("removes hits from the b-selection", () => {
+    store.getState().registerSelectables([
+      { structure: sA, item: element(region, { left: 10, top: 10, width: 10, height: 10 }) },
+    ]);
+    store.getState().setBSelection([sA, sB]);
+    store.getState().beginMarquee({ region });
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    expect(store.getState().bselection).toEqual([sB]);
+  });
+
+  it("cancel restores the snapshot taken at the press", () => {
+    store.getState().registerSelectables([
+      { structure: sB, item: element(region, { left: 10, top: 10, width: 10, height: 10 }) },
+    ]);
+    // SelectionBox cleared the selection between the press and the drag.
+    store.getState().setSelection([]);
+    store.getState().beginMarquee({
+      before: { selection: [sA], bselection: [sC] },
+      region,
+    });
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    store.getState().cancelMarquee();
+    expect(store.getState().selection).toEqual([sA]);
+    expect(store.getState().bselection).toEqual([sC]);
+  });
+
+  it("forgets the region and baseline once the marquee ends", () => {
+    store.getState().registerSelectables([
+      { structure: sB, item: element(elsewhere, { left: 10, top: 10, width: 10, height: 10 }) },
+    ]);
+    store.getState().beginMarquee({
+      additive: true,
+      before: { selection: [sA], bselection: [] },
+      region,
+    });
+    store.getState().endMarquee();
+    store.getState().handleSelectionChange({ left: 0, top: 0, width: 50, height: 50 });
+    expect(store.getState().selection).toEqual([sB]);
+  });
+});
+
 describe("selectFocus", () => {
   it("returns undefined when there is no focus index", () => {
     expect(selectFocus(store.getState())).toBeUndefined();

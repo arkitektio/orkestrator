@@ -1,22 +1,16 @@
-import { useSelectionContainer } from "@air/react-drag-to-select";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import { SelectionContext } from "./SelectionContext";
 import { SelectionBox } from "./components/SelectionBox";
 import { createSelectionStore } from "./store";
+import { useMarquee } from "./useMarquee";
 export type ArkitektProps = { children: React.ReactNode };
 
 export const SelectionProvider: React.FC<ArkitektProps> = ({ children }) => {
   // Created once per provider (lazy initializer), never re-created.
   const [store] = useState(createSelectionStore);
   const setFocusIndex = useStore(store, (state) => state.setFocusIndex);
-  const handleSelectionChange = useStore(
-    store,
-    (state) => state.handleSelectionChange,
-  );
-  const beginMarquee = useStore(store, (state) => state.beginMarquee);
-  const endMarquee = useStore(store, (state) => state.endMarquee);
 
   // The keyboard handlers read `selectables` from the store on demand instead
   // of subscribing to it: subscribing rerendered the provider (and rebound
@@ -55,41 +49,20 @@ export const SelectionProvider: React.FC<ArkitektProps> = ({ children }) => {
     };
   }, [store, setFocusIndex]);
 
-  const { DragSelection } = useSelectionContainer({
-    onSelectionStart: beginMarquee,
-    onSelectionEnd: endMarquee,
-    onSelectionChange: handleSelectionChange,
-    shouldStartSelecting: (target) => {
-      /**
-       * In this example, we're preventing users from selecting in elements
-       * that have a data-disableselect attribute on them or one of their parents
-       */
-
-      if (target instanceof HTMLElement) {
-        const el = target;
-        return el.dataset.enableselect == "true";
-      }
-
-      /**
-       * If the target doesn't exist, return false
-       * This would most likely not happen. It's really a TS safety check
-       */
-      return false;
-    },
-    selectionProps: {
-      style: {
-        border: "2px orange dashed",
-        borderRadius: 4,
-        backgroundColor: "orange",
-        opacity: 0,
-      },
-    },
-  });
+  // Drag-to-select on any page's empty background (see `useMarquee`). The
+  // box is this one element, moved by style while a drag is on.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useMarquee(store, overlayRef);
 
   return (
     <SelectionContext.Provider value={store}>
-      <DragSelection />
       {children}
+      <div
+        ref={overlayRef}
+        aria-hidden
+        className="pointer-events-none fixed z-50 rounded-sm border border-primary bg-primary/10"
+        style={{ display: "none" }}
+      />
       <SelectionBox />
     </SelectionContext.Provider>
   );

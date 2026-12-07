@@ -1,4 +1,3 @@
-import { Box, boxesIntersect } from "@air/react-drag-to-select";
 import { createStore, StoreApi } from "zustand/vanilla";
 
 import { sameStructure } from "@/core/smart/structure";
@@ -10,6 +9,35 @@ export interface Selectable {
 }
 
 const isSameStructure = sameStructure;
+
+/** A marquee box in viewport (client) coordinates. */
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+type Rect = Pick<DOMRect, "left" | "top" | "width" | "height">;
+
+export const boxesIntersect = (a: Rect, b: Rect): boolean =>
+  a.left <= b.left + b.width &&
+  a.left + a.width >= b.left &&
+  a.top <= b.top + b.height &&
+  a.top + a.height >= b.top;
+
+export interface MarqueeStart {
+  /** Shift / Ctrl / ⌘ held: the drag adds to `before.selection`. */
+  additive?: boolean;
+  /**
+   * The selection as it was when the pointer went down. Taken there because
+   * `SelectionBox` clears a plain drag's selection on the mousedown that
+   * follows; `cancelMarquee` restores it.
+   */
+  before?: Pick<SelectionState, "selection" | "bselection">;
+  /** Only selectables inside this element can be hit. */
+  region?: HTMLElement | null;
+}
 
 export interface SelectionState {
   selection: Structure[];
@@ -42,13 +70,21 @@ export interface SelectionState {
   toggleBSelection: (structure: Structure) => void;
   clear: () => void;
   /**
-   * Marquee (drag-to-select) lifecycle. While a marquee is active the
-   * bounding rects of all selectables are cached so that
-   * `handleSelectionChange`, which runs on every mouse move, does not force a
-   * layout per selectable per frame. The cache is invalidated on scroll.
+   * Marquee (drag-to-select) lifecycle, driven by `useMarquee`. While a
+   * marquee is active the bounding rects of all selectables are cached so
+   * that `handleSelectionChange`, which runs every frame of the drag, does not
+   * force a layout per selectable per frame. The cache is invalidated on
+   * scroll.
    */
-  beginMarquee: () => void;
+  beginMarquee: (start?: MarqueeStart) => void;
   endMarquee: () => void;
+  /** Ends the marquee and puts back the selection from before it. */
+  cancelMarquee: () => void;
+  /**
+   * Selects what `box` (viewport coordinates, unclipped: it may reach above
+   * the viewport after an auto-scroll) touches, inside the marquee's region,
+   * added to the baseline of an additive drag.
+   */
   handleSelectionChange: (box: Box) => void;
 }
 
@@ -75,6 +111,11 @@ export const createSelectionStore = (): SelectionStore => {
 
   // Marquee rect cache (see `beginMarquee`).
   let rectCache: Map<HTMLElement, DOMRect> | null = null;
+  // The active marquee (see `beginMarquee`).
+  let marqueeBaseline: Structure[] = [];
+  let marqueeBefore: Pick<SelectionState, "selection" | "bselection"> | null =
+    null;
+  let marqueeRegion: HTMLElement | null = null;
   const invalidateRects = () => {
     if (rectCache) {
       rectCache.clear();
@@ -212,8 +253,15 @@ export const createSelectionStore = (): SelectionStore => {
           isMultiSelecting: false,
         }),
 
-      beginMarquee: () => {
+      beginMarquee: (start = {}) => {
         flush();
+        const before = start.before ?? {
+          selection: get().selection,
+          bselection: get().bselection,
+        };
+        marqueeBefore = before;
+        marqueeBaseline = start.additive ? before.selection : [];
+        marqueeRegion = start.region ?? null;
         rectCache = new Map();
         if (typeof document !== "undefined") {
           document.addEventListener("scroll", invalidateRects, {
@@ -225,9 +273,24 @@ export const createSelectionStore = (): SelectionStore => {
 
       endMarquee: () => {
         rectCache = null;
+        marqueeBaseline = [];
+        marqueeBefore = null;
+        marqueeRegion = null;
         if (typeof document !== "undefined") {
           document.removeEventListener("scroll", invalidateRects, {
             capture: true,
+          });
+        }
+      },
+
+      cancelMarquee: () => {
+        const before = marqueeBefore;
+        get().endMarquee();
+        if (before) {
+          set({
+            selection: before.selection,
+            bselection: before.bselection,
+            isMultiSelecting: before.selection.length > 0,
           });
         }
       },
@@ -238,12 +301,6 @@ export const createSelectionStore = (): SelectionStore => {
         if (box.width <= 5 && box.height <= 5) {
           return;
         }
-
-        const scrollAwareBox = {
-          ...box,
-          top: box.top + window.scrollY,
-          left: box.left + window.scrollX,
-        };
 
         const cache = rectCache;
         const rectOf = (item: HTMLElement) => {
@@ -258,9 +315,18 @@ export const createSelectionStore = (): SelectionStore => {
           return rect;
         };
 
-        const selection: Structure[] = [];
+        const region = marqueeRegion;
+        const selection: Structure[] = [...marqueeBaseline];
         for (const item of selectables) {
-          if (boxesIntersect(scrollAwareBox, rectOf(item.item))) {
+          if (region && !region.contains(item.item)) {
+            continue;
+          }
+          if (
+            boxesIntersect(box, rectOf(item.item)) &&
+            !selection.some((candidate) =>
+              isSameStructure(candidate, item.structure),
+            )
+          ) {
             selection.push(item.structure);
           }
         }

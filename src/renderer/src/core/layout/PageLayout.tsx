@@ -257,7 +257,14 @@ export const PageLayout = ({
               <div className="absolute inset-0 flex flex-col px-3 pb-3">{children}</div>
             </div>
           ) : (
-            <div ref={setScroller} className="flex-grow @container flex flex-col overflow-y-auto p-3">
+            <div
+              ref={setScroller}
+              className="flex-grow @container flex flex-col overflow-y-auto p-3"
+              // Drag-to-select starts on the page's empty background
+              // (`core/dnd/selection/marqueeStart.ts`). Overlay pages paint
+              // their own canvas and are no region.
+              data-enableselect="true"
+            >
               {children}
             </div>
           )}

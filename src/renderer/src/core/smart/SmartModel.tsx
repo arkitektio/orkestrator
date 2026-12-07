@@ -34,8 +34,8 @@ export const SmartModel = ({ ...props }: SmartModelProps) => {
       cn(
         props.className,
         "group @container relative z-10 cursor-pointer",
-        "selected:ring selected:ring-1 selected:ring-offset-2 selected:ring-offset-transparent selected:ring-primary/80 selected:rounded",
-        "b-selected:ring b-selected:ring-2 b-selected:rounded b-selected:ring-destructive",
+        // The selection's edge is drawn by index.css ("Smart model
+        // selection"): on the card inside, else as an outline round this box.
         "dragging:animate-pulse dragging:ring-2 dragging:ring-border dragging:rounded dragging:rounded-md",
         "over:ring over:ring-offset-4 over:border-border over:ring-primary/80 over:rounded over:ring-offset-transparent",
         "selected:after:absolute selected:after:top-0 selected:after:right-0 selected:after:z-[9998] selected:after:flex selected:after:h-6 selected:after:w-6 selected:after:translate-x-1/2 selected:after:-translate-y-1/2 selected:after:items-center selected:after:justify-center selected:after:rounded-full selected:after:bg-primary selected:after:text-xs selected:after:font-semibold selected:after:text-primary-foreground selected:after:content-[attr(data-selected-index)]",
