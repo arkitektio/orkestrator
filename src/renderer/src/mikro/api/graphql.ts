@@ -1017,6 +1017,10 @@ export enum AnnotationTimestampField {
 /** A stop: a hole of some diameter. A pinhole with no confocal claim attached */
 export type ApertureElement = OpticalElement & {
   __typename?: 'ApertureElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   diameter?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -1027,13 +1031,15 @@ export type ApertureElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields an APERTURE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type ApertureElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   diameter?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -1644,6 +1650,10 @@ export type AxisVoxelSize = {
 /** Beam splitter */
 export type BeamSplitterElement = OpticalElement & {
   __typename?: 'BeamSplitterElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   band?: Maybe<Spectrum>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -1654,7 +1664,7 @@ export type BeamSplitterElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   rFraction: Scalars['Float']['output'];
   serialNumber?: Maybe<Scalars['String']['output']>;
@@ -1664,6 +1674,8 @@ export type BeamSplitterElement = OpticalElement & {
 
 /** The fields a BEAM_SPLITTER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type BeamSplitterElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   bandMax?: InputMaybe<Scalars['Length']['input']>;
   bandMin?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -1865,6 +1877,10 @@ export type ByDimensionTransformationProvenanceEntriesArgs = {
 /** Detector */
 export type CcdElement = OpticalElement & {
   __typename?: 'CCDElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   id: Scalars['ID']['output'];
   /** Element kind */
   kind: ElementKind;
@@ -1875,7 +1891,7 @@ export type CcdElement = OpticalElement & {
   pixelSize?: Maybe<Scalars['Length']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   resolution?: Maybe<Array<Scalars['Int']['output']>>;
   serialNumber?: Maybe<Scalars['String']['output']>;
@@ -1883,6 +1899,8 @@ export type CcdElement = OpticalElement & {
 
 /** The fields a CCD element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type CcdElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
   label: Scalars['String']['input'];
@@ -3697,6 +3715,10 @@ export type CtStateInput = {
 /** An element no other kind fits, named by what it is */
 export type CustomElement = OpticalElement & {
   __typename?: 'CustomElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -3708,7 +3730,7 @@ export type CustomElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   settings: Array<Setting>;
@@ -3717,6 +3739,8 @@ export type CustomElement = OpticalElement & {
 
 /** The fields a CUSTOM element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type CustomElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   customKind: Scalars['String']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -4189,6 +4213,10 @@ export type DesociateInput = {
 export type DetectorElement = OpticalElement & {
   __typename?: 'DetectorElement';
   amplifierGainDb?: Maybe<Scalars['Float']['output']>;
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   gain?: Maybe<Scalars['Float']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -4200,7 +4228,7 @@ export type DetectorElement = OpticalElement & {
   nepdWPerSqrtHz?: Maybe<Scalars['Float']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
@@ -4208,6 +4236,8 @@ export type DetectorElement = OpticalElement & {
 /** The fields a DETECTOR element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type DetectorElementInput = {
   amplifierGainDb?: InputMaybe<Scalars['Float']['input']>;
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   gain?: InputMaybe<Scalars['Float']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -4871,6 +4901,10 @@ export type FilterByOption = {
 /** A filter */
 export type FilterElement = OpticalElement & {
   __typename?: 'FilterElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   description?: Maybe<Scalars['String']['output']>;
   filterKind?: Maybe<FilterKind>;
   id: Scalars['ID']['output'];
@@ -4882,7 +4916,7 @@ export type FilterElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   surfaces: Array<OpticalSurface>;
@@ -4891,6 +4925,8 @@ export type FilterElement = OpticalElement & {
 
 /** The fields a FILTER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type FilterElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   filterKind?: InputMaybe<FilterKind>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -6463,6 +6499,10 @@ export type LabelRenderInput = {
 /** Light source */
 export type LampElement = OpticalElement & {
   __typename?: 'LampElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   channel?: Maybe<ChannelKind>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -6474,13 +6514,15 @@ export type LampElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields a LAMP element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type LampElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   channel?: InputMaybe<ChannelKind>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -6496,6 +6538,10 @@ export type LampElementInput = {
 /** Light source */
 export type LaserElement = OpticalElement & {
   __typename?: 'LaserElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   channel?: Maybe<ChannelKind>;
   hasPockelsCell?: Maybe<Scalars['Boolean']['output']>;
   hasQSwitch?: Maybe<Scalars['Boolean']['output']>;
@@ -6510,7 +6556,7 @@ export type LaserElement = OpticalElement & {
   nominalWavelength?: Maybe<Scalars['Length']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   power?: Maybe<Scalars['Power']['output']>;
   pulseKind?: Maybe<PulseKind>;
@@ -6520,6 +6566,8 @@ export type LaserElement = OpticalElement & {
 
 /** The fields a LASER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type LaserElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   channel?: InputMaybe<ChannelKind>;
   hasPockelsCell?: InputMaybe<Scalars['Boolean']['input']>;
   hasQSwitch?: InputMaybe<Scalars['Boolean']['input']>;
@@ -6779,6 +6827,10 @@ export type LensDerivedFromInput = {
 /** A lens */
 export type LensElement = OpticalElement & {
   __typename?: 'LensElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   focalLength?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -6789,7 +6841,7 @@ export type LensElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   surfaces: Array<OpticalSurface>;
@@ -6797,6 +6849,8 @@ export type LensElement = OpticalElement & {
 
 /** The fields a LENS element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type LensElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   focalLength?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -7048,6 +7102,8 @@ export type LightEdgeInput = {
 /** The light path truth: the optical light path graph pinned to a coordinate anchor */
 export type LightPath = {
   __typename?: 'LightPath';
+  /** The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent */
+  assets: Array<KulisseStore>;
   graph: LightpathGraph;
   id: Scalars['ID']['output'];
 };
@@ -7936,6 +7992,10 @@ export type MetricTargetInput = {
 export type MirrorElement = OpticalElement & {
   __typename?: 'MirrorElement';
   angleDeg?: Maybe<Scalars['Float']['output']>;
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   band?: Maybe<Spectrum>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -7946,7 +8006,7 @@ export type MirrorElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   surfaces: Array<OpticalSurface>;
@@ -7955,6 +8015,8 @@ export type MirrorElement = OpticalElement & {
 /** The fields a MIRROR element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type MirrorElementInput = {
   angleDeg?: InputMaybe<Scalars['Float']['input']>;
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   bandMax?: InputMaybe<Scalars['Length']['input']>;
   bandMin?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -9691,6 +9753,10 @@ export enum ObjectiveCorrectionKind {
 /** Microscope objective */
 export type ObjectiveElement = OpticalElement & {
   __typename?: 'ObjectiveElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   brand?: Maybe<Scalars['String']['output']>;
   correctionKind?: Maybe<ObjectiveCorrectionKind>;
   id: Scalars['ID']['output'];
@@ -9706,7 +9772,7 @@ export type ObjectiveElement = OpticalElement & {
   numericalAperture?: Maybe<Scalars['Float']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   surfaces: Array<OpticalSurface>;
@@ -9715,6 +9781,8 @@ export type ObjectiveElement = OpticalElement & {
 
 /** The fields an OBJECTIVE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type ObjectiveElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   brand?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   immersionMedium?: InputMaybe<ObjectiveImmersion>;
@@ -9763,6 +9831,10 @@ export type OmeMetadataInput = {
 
 /** Common interface for all optical elements */
 export type OpticalElement = {
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   /** Element UUID */
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -9773,7 +9845,7 @@ export type OpticalElement = {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
@@ -9784,6 +9856,10 @@ export type OpticalElementInput = {
   amplifierGainDb?: InputMaybe<Scalars['Float']['input']>;
   /** (MIRROR, POLARIZER, WAVEPLATE) The relevant angle, in degrees. */
   angleDeg?: InputMaybe<Scalars['Float']['input']>;
+  /** What the element looks like: a kulisse model by content, `sha256:` and the hex digest of its GLB. Accepted before the model is uploaded. */
+  asset?: InputMaybe<Scalars['String']['input']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres. */
+  assetPose?: InputMaybe<Pose3DInput>;
   /** (MIRROR, BEAM_SPLITTER) Maximum wavelength of the coating band (e.g. '700 nm'). */
   bandMax?: InputMaybe<Scalars['Length']['input']>;
   /** (MIRROR, BEAM_SPLITTER) Minimum wavelength of the coating band (e.g. '400 nm'). */
@@ -9940,6 +10016,10 @@ export type Organization = {
 /** An element no kind names */
 export type OtherElement = OpticalElement & {
   __typename?: 'OtherElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   kind: ElementKind;
@@ -9948,13 +10028,15 @@ export type OtherElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields an OTHER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type OtherElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -9969,6 +10051,10 @@ export type OtherElementInput = {
 /** Light source */
 export type OtherSourceElement = OpticalElement & {
   __typename?: 'OtherSourceElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   channel?: Maybe<ChannelKind>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -9980,13 +10066,15 @@ export type OtherSourceElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields an OTHER_SOURCE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type OtherSourceElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   channel?: InputMaybe<ChannelKind>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -10342,6 +10430,10 @@ export type PinSceneSnapshotInput = {
 /** Pinhole */
 export type PinholeElement = OpticalElement & {
   __typename?: 'PinholeElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   diameter?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -10352,13 +10444,15 @@ export type PinholeElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields a PINHOLE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type PinholeElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   diameter?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -10624,6 +10718,10 @@ export type PointsChartLayerPlacementValidityArgs = {
 export type PolarizerElement = OpticalElement & {
   __typename?: 'PolarizerElement';
   angleDeg?: Maybe<Scalars['Float']['output']>;
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   extinctionRatio?: Maybe<Scalars['Float']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -10634,7 +10732,7 @@ export type PolarizerElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
@@ -10642,6 +10740,8 @@ export type PolarizerElement = OpticalElement & {
 /** The fields a POLARIZER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type PolarizerElementInput = {
   angleDeg?: InputMaybe<Scalars['Float']['input']>;
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   extinctionRatio?: InputMaybe<Scalars['Float']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -10658,14 +10758,14 @@ export enum PortRole {
   Output = 'OUTPUT'
 }
 
-/** Optional 3D pose; position and/or orientation can be omitted */
+/** A frame placed in its parent's: position in mm, then XYZ Euler angles in degrees. An element's frame has its origin at its first surface's vertex (its centre without one) and light leaving along +z */
 export type Pose3D = {
   __typename?: 'Pose3D';
   orientation?: Maybe<Euler>;
   position?: Maybe<Vec3>;
 };
 
-/** A 3D pose consisting of position and orientation. */
+/** A frame placed in its parent's: position in mm, then XYZ Euler angles in degrees. An element's frame has its origin at its first surface's vertex (its centre without one) and light leaving along +z. */
 export type Pose3DInput = {
   orientation?: InputMaybe<EulerInput>;
   position?: InputMaybe<Vec3Input>;
@@ -11921,6 +12021,10 @@ export type RowPlan = {
 /** The sample */
 export type SampleElement = OpticalElement & {
   __typename?: 'SampleElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   kind: ElementKind;
@@ -11929,13 +12033,15 @@ export type SampleElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields a SAMPLE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type SampleElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -12564,6 +12670,10 @@ export type SharedObject = {
 /** A blocker: open or closed. An AOTF or EOM used purely as a gate is one of these */
 export type ShutterElement = OpticalElement & {
   __typename?: 'ShutterElement';
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   gain?: Maybe<Scalars['Float']['output']>;
   id: Scalars['ID']['output'];
   isOpen?: Maybe<Scalars['Boolean']['output']>;
@@ -12575,7 +12685,7 @@ export type ShutterElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
   shutterType?: Maybe<Scalars['String']['output']>;
@@ -12583,6 +12693,8 @@ export type ShutterElement = OpticalElement & {
 
 /** The fields a SHUTTER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type ShutterElementInput = {
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   gain?: InputMaybe<Scalars['Float']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   isOpen?: InputMaybe<Scalars['Boolean']['input']>;
@@ -14693,6 +14805,10 @@ export type VoxelSize = {
 export type WaveplateElement = OpticalElement & {
   __typename?: 'WaveplateElement';
   angleDeg?: Maybe<Scalars['Float']['output']>;
+  /** What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are */
+  asset?: Maybe<Scalars['String']['output']>;
+  /** Where the model's frame sits in the element's. The model's coordinates are glTF metres */
+  assetPose?: Maybe<Pose3D>;
   designWavelength?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
@@ -14703,7 +14819,7 @@ export type WaveplateElement = OpticalElement & {
   model?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
-  /** 3D pose of the element */
+  /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
   pose?: Maybe<Pose3D>;
   retardance?: Maybe<Scalars['Float']['output']>;
   serialNumber?: Maybe<Scalars['String']['output']>;
@@ -14712,6 +14828,8 @@ export type WaveplateElement = OpticalElement & {
 /** The fields a WAVEPLATE element reads. Published for codegen; the wire type is the flat OpticalElementInput */
 export type WaveplateElementInput = {
   angleDeg?: InputMaybe<Scalars['Float']['input']>;
+  asset?: InputMaybe<Scalars['String']['input']>;
+  assetPose?: InputMaybe<Pose3DInput>;
   designWavelength?: InputMaybe<Scalars['Length']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   kind?: ElementKind;
@@ -15233,7 +15351,10 @@ export type AddLayerSpaceFragment = { __typename?: 'CoordinateSystem', id: strin
 export type FullCoordinateAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, lightGraph?: { __typename?: 'LightPath', id: string, graph: (
       { __typename?: 'LightpathGraph' }
       & LightpathGraphFragment
-    ) } | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', temperature?: Temperature | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null, devices: Array<{ __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> }> } } | null, rig?: { __typename?: 'RigState', id: string, state: { __typename?: 'RigStateGraph', mode?: ClampMode | null, holdingPotential?: ElectricPotential | null, holdingCurrent?: ElectricCurrent | null, seriesResistance?: ElectricalResistance | null, membraneCapacitance?: Capacitance | null, temperature?: Temperature | null, devices: Array<(
+    ), assets: Array<(
+      { __typename?: 'KulisseStore' }
+      & KulisseStoreFragment
+    )> } | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', temperature?: Temperature | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null, devices: Array<{ __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> }> } } | null, rig?: { __typename?: 'RigState', id: string, state: { __typename?: 'RigStateGraph', mode?: ClampMode | null, holdingPotential?: ElectricPotential | null, holdingCurrent?: ElectricCurrent | null, seriesResistance?: ElectricalResistance | null, membraneCapacitance?: Capacitance | null, temperature?: Temperature | null, devices: Array<(
         { __typename?: 'DeviceState' }
         & AnchorDeviceStateFragment
       )> } } | null, mr?: { __typename?: 'MrState', id: string, state: { __typename?: 'MrStateGraph', fieldStrength?: MagneticFluxDensity | null, imagingFrequency?: Frequency | null, sequence: Array<MrScanningSequence>, sequenceName?: string | null, acquisition?: MrAcquisitionKind | null, repetitionTime?: Duration | null, echoTime?: Duration | null, inversionTime?: Duration | null, flipAngle?: Angle | null, totalReadoutTime?: Duration | null, inPlaneAcceleration?: number | null, multibandFactor?: number | null, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, diffusion?: { __typename?: 'MrDiffusion', bValue: GenericQuantity, direction?: Array<number> | null } | null, devices: Array<(
@@ -16437,7 +16558,10 @@ export type SceneLensFragment = { __typename: 'ArrayLens', descriptors: any, id:
       ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null, lightGraph?: { __typename?: 'LightPath', graph: (
         { __typename?: 'LightpathGraph' }
         & LightpathGraphFragment
-      ) } | null }> };
+      ), assets: Array<(
+        { __typename?: 'KulisseStore' }
+        & KulisseStoreFragment
+      )> } | null }> };
 
 export type LensWindowFragment = { __typename?: 'Window', axis: string, min?: number | null, max?: number | null };
 
@@ -16751,95 +16875,95 @@ type LayerLens_TableLens_Fragment = (
 
 export type LayerLensFragment = LayerLens_AnnotationLens_Fragment | LayerLens_ArrayLens_Fragment | LayerLens_FixtureLens_Fragment | LayerLens_MeshLens_Fragment | LayerLens_NetworkLens_Fragment | LayerLens_SparseLens_Fragment | LayerLens_TableLens_Fragment;
 
-type OpticalElement_ApertureElement_Fragment = { __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ApertureElement_Fragment = { __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_BeamSplitterElement_Fragment = { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_BeamSplitterElement_Fragment = { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_CcdElement_Fragment = { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_CcdElement_Fragment = { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_CustomElement_Fragment = { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_CustomElement_Fragment = { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_DetectorElement_Fragment = { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_DetectorElement_Fragment = { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_FilterElement_Fragment = { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_FilterElement_Fragment = { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LampElement_Fragment = { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LampElement_Fragment = { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LaserElement_Fragment = { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LaserElement_Fragment = { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LensElement_Fragment = { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LensElement_Fragment = { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_MirrorElement_Fragment = { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_MirrorElement_Fragment = { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_ObjectiveElement_Fragment = { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ObjectiveElement_Fragment = { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_OtherElement_Fragment = { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_OtherElement_Fragment = { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_OtherSourceElement_Fragment = { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_OtherSourceElement_Fragment = { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_PinholeElement_Fragment = { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_PinholeElement_Fragment = { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_PolarizerElement_Fragment = { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_PolarizerElement_Fragment = { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_SampleElement_Fragment = { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_SampleElement_Fragment = { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_ShutterElement_Fragment = { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ShutterElement_Fragment = { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_WaveplateElement_Fragment = { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_WaveplateElement_Fragment = { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
-    ) | null }> };
+    ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
 export type OpticalElementFragment = OpticalElement_ApertureElement_Fragment | OpticalElement_BeamSplitterElement_Fragment | OpticalElement_CcdElement_Fragment | OpticalElement_CustomElement_Fragment | OpticalElement_DetectorElement_Fragment | OpticalElement_FilterElement_Fragment | OpticalElement_LampElement_Fragment | OpticalElement_LaserElement_Fragment | OpticalElement_LensElement_Fragment | OpticalElement_MirrorElement_Fragment | OpticalElement_ObjectiveElement_Fragment | OpticalElement_OtherElement_Fragment | OpticalElement_OtherSourceElement_Fragment | OpticalElement_PinholeElement_Fragment | OpticalElement_PolarizerElement_Fragment | OpticalElement_SampleElement_Fragment | OpticalElement_ShutterElement_Fragment | OpticalElement_WaveplateElement_Fragment;
 
@@ -22527,6 +22651,19 @@ export const OpticalElementFragmentDoc = gql`
       ...Spectrum
     }
   }
+  asset
+  assetPose {
+    position {
+      x
+      y
+      z
+    }
+    orientation {
+      rx
+      ry
+      rz
+    }
+  }
 }
     ${SpectrumFragmentDoc}`;
 export const SampleElementFragmentDoc = gql`
@@ -22762,6 +22899,16 @@ ${ShutterElementFragmentDoc}
 ${WaveplateElementFragmentDoc}
 ${CustomElementFragmentDoc}
 ${LightEdgeFragmentDoc}`;
+export const KulisseStoreFragmentDoc = gql`
+    fragment KulisseStore on KulisseStore {
+  id
+  key
+  bucket
+  originalFileName
+  sizeBytes
+  ref
+}
+    `;
 export const AnchorDeviceStateFragmentDoc = gql`
     fragment AnchorDeviceState on DeviceState {
   kind
@@ -22796,6 +22943,9 @@ export const FullCoordinateAnchorFragmentDoc = gql`
     id
     graph {
       ...LightpathGraph
+    }
+    assets {
+      ...KulisseStore
     }
   }
   microscope {
@@ -22915,6 +23065,7 @@ export const FullCoordinateAnchorFragmentDoc = gql`
   }
 }
     ${LightpathGraphFragmentDoc}
+${KulisseStoreFragmentDoc}
 ${AnchorDeviceStateFragmentDoc}`;
 export const SceneAnnotationFragmentDoc = gql`
     fragment SceneAnnotation on Annotation {
@@ -24384,16 +24535,6 @@ export const ListFixtureFragmentDoc = gql`
   createdAt
 }
     `;
-export const KulisseStoreFragmentDoc = gql`
-    fragment KulisseStore on KulisseStore {
-  id
-  key
-  bucket
-  originalFileName
-  sizeBytes
-  ref
-}
-    `;
 export const FixtureFragmentDoc = gql`
     fragment Fixture on Fixture {
   id
@@ -24957,6 +25098,9 @@ export const SceneLensFragmentDoc = gql`
       graph {
         ...LightpathGraph
       }
+      assets {
+        ...KulisseStore
+      }
     }
   }
 }
@@ -24965,7 +25109,8 @@ ${PhasorContextFragmentDoc}
 ${TransformationFragmentDoc}
 ${DimSliceFragmentDoc}
 ${ZarrStoreFragmentDoc}
-${LightpathGraphFragmentDoc}`;
+${LightpathGraphFragmentDoc}
+${KulisseStoreFragmentDoc}`;
 export const TransferFunctionFragmentDoc = gql`
     fragment TransferFunction on TransferFunction {
   climMin

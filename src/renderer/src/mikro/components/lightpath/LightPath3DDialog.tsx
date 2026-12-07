@@ -1,9 +1,14 @@
 import { DialogDescription, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { cn } from "@/core/util/utils";
-import type { LightpathGraphFragment } from "@/mikro/api/graphql";
+import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
+import { useMikro } from "@/mikro/api/funcs";
+import type { KulisseStoreFragment, LightpathGraphFragment } from "@/mikro/api/graphql";
+import { getMikroKulisseUrl } from "@/mikro/datalayer/mikroAccess";
+import { acquireGltf, releaseGltf } from "@/mikro/lib/fixtures/gltfCache";
 import { Edges, Html, Line, OrbitControls } from "@react-three/drei";
-import { Canvas, type ThreeElements } from "@react-three/fiber";
-import { useMemo, useState } from "react";
+import { Canvas, useThree, type ThreeElements } from "@react-three/fiber";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type * as THREE from "three";
 import {
   ELEMENT_PARTS,
   boxSize,
@@ -100,6 +105,61 @@ const PartMesh = ({ node, part, lit }: { node: LayoutNode; part: ElementPart; li
   );
 };
 
+type Pose = LayoutNode["entry"]["element"]["pose"];
+const DEG = Math.PI / 180;
+const rotation = (pose: Pose): Vec3 => {
+  const o = pose?.orientation;
+  return [(o?.rx ?? 0) * DEG, (o?.ry ?? 0) * DEG, (o?.rz ?? 0) * DEG];
+};
+const offset = (pose: Pose): Vec3 => [pose?.position?.x ?? 0, pose?.position?.y ?? 0, pose?.position?.z ?? 0];
+
+/**
+ * An element drawn by its uploaded model: its pose in mm, the model in glTF
+ * metres. The procedural parts stand in until the file loads, or if it fails.
+ */
+const AssetModel = ({
+  node,
+  store,
+  mmScale,
+  fallback,
+}: {
+  node: LayoutNode;
+  store: KulisseStoreFragment;
+  mmScale: number;
+  fallback: ReactNode;
+}) => {
+  const client = useMikro();
+  const datalayer = useDatalayerEndpoint();
+  const invalidate = useThree((state) => state.invalidate);
+  const [scene, setScene] = useState<THREE.Object3D | null>(null);
+  useEffect(() => {
+    if (!datalayer) return;
+    let cancelled = false;
+    acquireGltf(store.id, () => getMikroKulisseUrl(store, client, datalayer))
+      .then((gltf) => {
+        if (cancelled) return;
+        setScene(gltf.scene.clone(true));
+        invalidate();
+      })
+      .catch((error) => console.error(`[lightpath] cannot load model ${store.ref}:`, error));
+    return () => {
+      cancelled = true;
+      setScene(null);
+      releaseGltf(store.id);
+    };
+  }, [store, client, datalayer, invalidate]);
+
+  if (!scene) return <>{fallback}</>;
+  const { pose, assetPose } = node.entry.element;
+  return (
+    <group position={node.position} rotation={rotation(pose)} scale={mmScale}>
+      <group position={offset(assetPose)} rotation={rotation(assetPose)} scale={1000}>
+        <primitive object={scene} />
+      </group>
+    </group>
+  );
+};
+
 const center = (layout: LightPathLayout): Vec3 => {
   const points = [...layout.nodes.map((node) => node.position), ...layout.ghost.map((part) => part.center)];
   const axis = (index: 0 | 1 | 2) =>
@@ -109,10 +169,12 @@ const center = (layout: LightPathLayout): Vec3 => {
 
 const Stand = ({
   layout,
+  assets,
   hovered,
   onHover,
 }: {
   layout: LightPathLayout;
+  assets: Map<string, KulisseStoreFragment>;
   hovered: string | null;
   onHover: (id: string | null) => void;
 }) => (
@@ -147,9 +209,18 @@ const Stand = ({
         }}
         onPointerOut={() => onHover(null)}
       >
-        {ELEMENT_PARTS[node.entry.kind].map((part, index) => (
-          <PartMesh key={index} node={node} part={part} lit={hovered === node.id} />
-        ))}
+        {(() => {
+          const parts = ELEMENT_PARTS[node.entry.kind].map((part, index) => (
+            <PartMesh key={index} node={node} part={part} lit={hovered === node.id} />
+          ));
+          const store = node.entry.element.asset ? assets.get(node.entry.element.asset) : undefined;
+          // Only poses give the model a scale; on the generic stand it would float.
+          return store && layout.mmScale ? (
+            <AssetModel node={node} store={store} mmScale={layout.mmScale} fallback={parts} />
+          ) : (
+            parts
+          );
+        })()}
         <Html
           position={[node.position[0], node.position[1] - 0.48, node.position[2]]}
           center
@@ -184,13 +255,20 @@ const ARM_LABEL: Record<Arm, string> = {
 
 export const LightPath3DDialog = ({
   graph,
+  assets,
   title,
 }: {
   graph: LightpathGraphFragment;
+  /** The uploaded models the elements name, by `ref`. */
+  assets?: KulisseStoreFragment[];
   /** What the light path belongs to, e.g. the channel's name. */
   title?: string;
 }) => {
   const layout = useMemo(() => layoutLightPath(buildLightPath(graph)), [graph]);
+  const byRef = useMemo(
+    () => new Map((assets ?? []).flatMap((store) => (store.ref ? [[store.ref, store] as const] : []))),
+    [assets],
+  );
   const target = useMemo(() => center(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
   const entries = useMemo(() => layout.nodes.map((node) => node.entry).sort(inPathOrder), [layout]);
@@ -201,7 +279,7 @@ export const LightPath3DDialog = ({
         <DialogTitle>Light path{title ? ` · ${title}` : ""}</DialogTitle>
         <DialogDescription>
           {layout.posed
-            ? "Elements stand where their recorded poses put them."
+            ? "Elements stand where their recorded poses put them, drawn by their models where uploaded."
             : "Recorded elements on a generic stand. The faint parts are context, not on record."}
         </DialogDescription>
       </DialogHeader>
@@ -217,7 +295,7 @@ export const LightPath3DDialog = ({
             <ambientLight intensity={0.9} />
             <directionalLight position={[5, 8, 6]} intensity={2} />
             <directionalLight position={[-6, 3, -4]} intensity={0.7} />
-            <Stand layout={layout} hovered={hovered} onHover={setHovered} />
+            <Stand layout={layout} assets={byRef} hovered={hovered} onHover={setHovered} />
             <OrbitControls makeDefault target={target} enablePan={false} minDistance={3} maxDistance={24} />
           </Canvas>
         </div>

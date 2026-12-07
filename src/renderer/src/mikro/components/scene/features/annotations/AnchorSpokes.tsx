@@ -10,6 +10,7 @@ import {
 } from "@/core/data/scene/metadata/MetadataChrome";
 import type {
   FullCoordinateAnchorFragment,
+  KulisseStoreFragment,
   LightpathGraphFragment,
 } from "@/mikro/api/graphql";
 import { LightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
@@ -42,7 +43,7 @@ export type PanelAnchor = {
     p1?: number | null;
     p99?: number | null;
   } | null;
-  lightGraph?: { graph: LightpathGraphFragment } | null;
+  lightGraph?: { graph: LightpathGraphFragment; assets?: KulisseStoreFragment[] } | null;
   microscope?: FullCoordinateAnchorFragment["microscope"];
   rig?: FullCoordinateAnchorFragment["rig"];
   mr?: FullCoordinateAnchorFragment["mr"];
@@ -189,6 +190,7 @@ export const ActiveAnchor = ({
           <MetadataHeader>Light path</MetadataHeader>
           <LightPathSpoke
             graph={anchor.lightGraph.graph}
+            assets={anchor.lightGraph.assets}
             title={anchor.channelLabel?.label}
           />
         </div>

@@ -32,6 +32,9 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
     graph {
       ...LightpathGraph
     }
+    assets {
+      ...KulisseStore
+    }
   }
   microscope {
     id

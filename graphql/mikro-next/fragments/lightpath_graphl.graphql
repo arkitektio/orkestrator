@@ -25,6 +25,19 @@ fragment OpticalElement on OpticalElement {
       ...Spectrum
     }
   }
+  asset
+  assetPose {
+    position {
+      x
+      y
+      z
+    }
+    orientation {
+      rx
+      ry
+      rz
+    }
+  }
 }
 
 fragment Spectrum on Spectrum {

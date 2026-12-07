@@ -51,6 +51,8 @@ export type LightPathLayout = {
   ghost: GhostPart[];
   /** Laid out from recorded poses rather than on the generic stand. */
   posed: boolean;
+  /** Stand units per millimetre of pose, when posed. */
+  mmScale: number | null;
 };
 
 /** Distance between neighbours along an arm, and along the optical axis. */
@@ -74,7 +76,8 @@ const laneOffset = (entry: PathElement, entries: PathElement[]): number => {
   return (entry.lane - (count - 1) / 2) * LANE_STEP;
 };
 
-const posedPositions = (path: LightPath): Map<string, Vec3> | null => {
+/** Poses are millimetres; the stand is fitted to the view, uniformly. */
+const posedPositions = (path: LightPath): { at: Map<string, Vec3>; mmScale: number } | null => {
   const raw = new Map<string, Vec3>();
   for (const { id, element } of path.elements) {
     const position = element.pose?.position;
@@ -88,13 +91,14 @@ const posedPositions = (path: LightPath): Map<string, Vec3> | null => {
   const span = Math.max(...axes.map((axis) => max[axis] - min[axis]));
   // Every element in one spot is a pose nobody filled in, not a layout.
   if (span === 0) return null;
-  const scale = (ARM_STEP * Math.max(2, raw.size - 1)) / span;
-  return new Map(
+  const mmScale = (ARM_STEP * Math.max(2, raw.size - 1)) / span;
+  const at = new Map(
     [...raw].map(([id, point]) => [
       id,
-      axes.map((axis) => (point[axis] - (min[axis] + max[axis]) / 2) * scale) as Vec3,
+      axes.map((axis) => (point[axis] - (min[axis] + max[axis]) / 2) * mmScale) as Vec3,
     ]),
   );
+  return { at, mmScale };
 };
 
 const onAxis = (point: Vec3) => point[0] === 0 && point[2] === 0;
@@ -118,7 +122,7 @@ export const layoutLightPath = (path: LightPath): LightPathLayout => {
       nodes: path.elements.map((entry) => ({
         id: entry.id,
         entry,
-        position: posed.get(entry.id)!,
+        position: posed.at.get(entry.id)!,
         axis: "x",
         direction: 1,
         nm: leaving.get(entry.id) ?? null,
@@ -128,10 +132,11 @@ export const layoutLightPath = (path: LightPath): LightPathLayout => {
         beam,
         phase: beam.phase,
         nm: beam.nm,
-        points: [posed.get(beam.from)!, posed.get(beam.to)!],
+        points: [posed.at.get(beam.from)!, posed.at.get(beam.to)!],
       })),
       ghost: [],
       posed: true,
+      mmScale: posed.mmScale,
     };
   }
 
@@ -215,7 +220,7 @@ export const layoutLightPath = (path: LightPath): LightPathLayout => {
     ghost.push({ id: "pillar", center: [0, (STAGE_Y + top) / 2, -0.9], size: [0.3, top - STAGE_Y, 0.3] });
   }
 
-  return { nodes, beams, ghost, posed: false };
+  return { nodes, beams, ghost, posed: false, mmScale: null };
 };
 
 /* ─────────────────────── what an element is made of ─────────────────────── */

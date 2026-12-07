@@ -121,6 +121,8 @@ describe("layoutLightPath", () => {
     const layout = layoutLightPath(buildLightPath(posed));
     expect(layout.posed).toBe(true);
     expect(layout.ghost).toEqual([]);
+    // 10 mm apart, drawn two arm steps apart: what an asset's mm are scaled by.
+    expect(layout.mmScale).toBeCloseTo(0.25);
     expect(layout.nodes[0].position[0]).toBeLessThan(layout.nodes[1].position[0]);
   });
 });

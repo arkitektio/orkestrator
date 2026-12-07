@@ -168,6 +168,9 @@ fragment SceneLens on ArrayLens {
       graph {
         ...LightpathGraph
       }
+      assets {
+        ...KulisseStore
+      }
     }
   }
 }

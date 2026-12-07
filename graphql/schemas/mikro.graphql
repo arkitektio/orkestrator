@@ -1249,6 +1249,15 @@ scalar Any
 A stop: a hole of some diameter. A pinhole with no confocal claim attached
 """
 type ApertureElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   diameter: Length
   id: ID!
 
@@ -1263,7 +1272,9 @@ type ApertureElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -1272,6 +1283,8 @@ type ApertureElement implements OpticalElement {
 The fields an APERTURE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input ApertureElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   diameter: Length = null
   id: ID = null
   kind: ElementKind! = APERTURE
@@ -2173,6 +2186,15 @@ type AxisVoxelSize {
 
 """Beam splitter"""
 type BeamSplitterElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   band: Spectrum
   id: ID!
 
@@ -2187,7 +2209,9 @@ type BeamSplitterElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   rFraction: Float!
   serialNumber: String
@@ -2199,6 +2223,8 @@ type BeamSplitterElement implements OpticalElement {
 The fields a BEAM_SPLITTER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input BeamSplitterElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   bandMax: Length = null
   bandMin: Length = null
   id: ID = null
@@ -2474,6 +2500,15 @@ scalar ByteCount
 
 """Detector"""
 type CCDElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   id: ID!
 
   """Element kind"""
@@ -2488,7 +2523,9 @@ type CCDElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   resolution: [Int!]
   serialNumber: String
@@ -2498,6 +2535,8 @@ type CCDElement implements OpticalElement {
 The fields a CCD element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input CCDElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   id: ID = null
   kind: ElementKind! = CCD
   label: String!
@@ -4819,6 +4858,15 @@ input CtStateInput {
 
 """An element no other kind fits, named by what it is"""
 type CustomElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   customKind: String!
   description: String
   id: ID!
@@ -4834,7 +4882,9 @@ type CustomElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   settings: [Setting!]!
@@ -4845,6 +4895,8 @@ type CustomElement implements OpticalElement {
 The fields a CUSTOM element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input CustomElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   customKind: String!
   description: String = null
   id: ID = null
@@ -5520,6 +5572,16 @@ input DesociateInput {
 """Detector"""
 type DetectorElement implements OpticalElement {
   amplifierGainDb: Float
+
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   gain: Float
   id: ID!
 
@@ -5535,7 +5597,9 @@ type DetectorElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -5545,6 +5609,8 @@ The fields a DETECTOR element reads. Published for codegen; the wire type is the
 """
 input DetectorElementInput {
   amplifierGainDb: Float = null
+  asset: String = null
+  assetPose: Pose3DInput = null
   gain: Float = null
   id: ID = null
   kind: ElementKind! = DETECTOR
@@ -6470,6 +6536,15 @@ type FilterByOption {
 
 """A filter"""
 type FilterElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   description: String
   filterKind: FilterKind
   id: ID!
@@ -6485,7 +6560,9 @@ type FilterElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   surfaces: [OpticalSurface!]!
@@ -6496,6 +6573,8 @@ type FilterElement implements OpticalElement {
 The fields a FILTER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input FilterElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   description: String = null
   filterKind: FilterKind = null
   id: ID = null
@@ -8416,6 +8495,15 @@ input LabelRenderInput {
 
 """Light source"""
 type LampElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   channel: ChannelKind
   id: ID!
 
@@ -8431,7 +8519,9 @@ type LampElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -8440,6 +8530,8 @@ type LampElement implements OpticalElement {
 The fields a LAMP element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input LampElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   channel: ChannelKind = null
   id: ID = null
   kind: ElementKind! = LAMP
@@ -8454,6 +8546,15 @@ input LampElementInput {
 
 """Light source"""
 type LaserElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   channel: ChannelKind
   hasPockelsCell: Boolean
   hasQSwitch: Boolean
@@ -8472,7 +8573,9 @@ type LaserElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   power: Power
   pulseKind: PulseKind
@@ -8484,6 +8587,8 @@ type LaserElement implements OpticalElement {
 The fields a LASER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input LaserElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   channel: ChannelKind = null
   hasPockelsCell: Boolean = null
   hasQSwitch: Boolean = null
@@ -8849,6 +8954,15 @@ input LensDerivedFromInput {
 
 """A lens"""
 type LensElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   focalLength: Length
   id: ID!
 
@@ -8863,7 +8977,9 @@ type LensElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   surfaces: [OpticalSurface!]!
@@ -8873,6 +8989,8 @@ type LensElement implements OpticalElement {
 The fields a LENS element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input LensElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   focalLength: Length = null
   id: ID = null
   kind: ElementKind! = LENS
@@ -9196,6 +9314,10 @@ input LightEdgeInput {
 The light path truth: the optical light path graph pinned to a coordinate anchor
 """
 type LightPath {
+  """
+  The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent
+  """
+  assets: [KulisseStore!]!
   graph: LightpathGraph!
   id: ID!
 }
@@ -10475,6 +10597,16 @@ input MetricTargetInput {
 """Mirror"""
 type MirrorElement implements OpticalElement {
   angleDeg: Float
+
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   band: Spectrum
   id: ID!
 
@@ -10489,7 +10621,9 @@ type MirrorElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   surfaces: [OpticalSurface!]!
@@ -10500,6 +10634,8 @@ The fields a MIRROR element reads. Published for codegen; the wire type is the f
 """
 input MirrorElementInput {
   angleDeg: Float = null
+  asset: String = null
+  assetPose: Pose3DInput = null
   bandMax: Length = null
   bandMin: Length = null
   id: ID = null
@@ -11938,6 +12074,15 @@ enum ObjectiveCorrectionKind {
 
 """Microscope objective"""
 type ObjectiveElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   brand: String
   correctionKind: ObjectiveCorrectionKind
   id: ID!
@@ -11957,7 +12102,9 @@ type ObjectiveElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   surfaces: [OpticalSurface!]!
@@ -11968,6 +12115,8 @@ type ObjectiveElement implements OpticalElement {
 The fields an OBJECTIVE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input ObjectiveElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   brand: String = null
   id: ID = null
   immersionMedium: ObjectiveImmersion = null
@@ -12016,6 +12165,16 @@ input OmeMetadataInput {
 
 """Common interface for all optical elements"""
 interface OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
+
   """Element UUID"""
   id: ID!
 
@@ -12030,7 +12189,9 @@ interface OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -12044,6 +12205,16 @@ input OpticalElementInput {
 
   """(MIRROR, POLARIZER, WAVEPLATE) The relevant angle, in degrees."""
   angleDeg: Float = null
+
+  """
+  What the element looks like: a kulisse model by content, `sha256:` and the hex digest of its GLB. Accepted before the model is uploaded.
+  """
+  asset: String = null
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres.
+  """
+  assetPose: Pose3DInput = null
 
   """
   (MIRROR, BEAM_SPLITTER) Maximum wavelength of the coating band (e.g. '700 nm').
@@ -12269,6 +12440,15 @@ type Organization {
 
 """An element no kind names"""
 type OtherElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   description: String
   id: ID!
   kind: ElementKind!
@@ -12279,7 +12459,9 @@ type OtherElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -12288,6 +12470,8 @@ type OtherElement implements OpticalElement {
 The fields an OTHER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input OtherElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   description: String = null
   id: ID = null
   kind: ElementKind! = OTHER
@@ -12301,6 +12485,15 @@ input OtherElementInput {
 
 """Light source"""
 type OtherSourceElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   channel: ChannelKind
   id: ID!
 
@@ -12316,7 +12509,9 @@ type OtherSourceElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -12325,6 +12520,8 @@ type OtherSourceElement implements OpticalElement {
 The fields an OTHER_SOURCE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input OtherSourceElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   channel: ChannelKind = null
   id: ID = null
   kind: ElementKind! = OTHER_SOURCE
@@ -12766,6 +12963,15 @@ input PinSceneSnapshotInput {
 
 """Pinhole"""
 type PinholeElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   diameter: Length
   id: ID!
 
@@ -12780,7 +12986,9 @@ type PinholeElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -12789,6 +12997,8 @@ type PinholeElement implements OpticalElement {
 The fields a PINHOLE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input PinholeElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   diameter: Length = null
   id: ID = null
   kind: ElementKind! = PINHOLE
@@ -13150,6 +13360,16 @@ type PointsChartLayer implements ChartLayer {
 """A polarization filter, at an angle"""
 type PolarizerElement implements OpticalElement {
   angleDeg: Float
+
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   extinctionRatio: Float
   id: ID!
 
@@ -13164,7 +13384,9 @@ type PolarizerElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -13174,6 +13396,8 @@ The fields a POLARIZER element reads. Published for codegen; the wire type is th
 """
 input PolarizerElementInput {
   angleDeg: Float = null
+  asset: String = null
+  assetPose: Pose3DInput = null
   extinctionRatio: Float = null
   id: ID = null
   kind: ElementKind! = POLARIZER
@@ -13190,13 +13414,17 @@ enum PortRole {
   OUTPUT
 }
 
-"""Optional 3D pose; position and/or orientation can be omitted"""
+"""
+A frame placed in its parent's: position in mm, then XYZ Euler angles in degrees. An element's frame has its origin at its first surface's vertex (its centre without one) and light leaving along +z
+"""
 type Pose3D {
   orientation: Euler
   position: Vec3
 }
 
-"""A 3D pose consisting of position and orientation."""
+"""
+A frame placed in its parent's: position in mm, then XYZ Euler angles in degrees. An element's frame has its origin at its first surface's vertex (its centre without one) and light leaving along +z.
+"""
 input Pose3DInput {
   orientation: EulerInput = null
   position: Vec3Input = null
@@ -14233,6 +14461,15 @@ type RowPlan {
 
 """The sample"""
 type SampleElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   description: String
   id: ID!
   kind: ElementKind!
@@ -14243,7 +14480,9 @@ type SampleElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
 }
@@ -14252,6 +14491,8 @@ type SampleElement implements OpticalElement {
 The fields a SAMPLE element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input SampleElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   description: String = null
   id: ID = null
   kind: ElementKind! = SAMPLE
@@ -15078,6 +15319,15 @@ type SharedObject {
 A blocker: open or closed. An AOTF or EOM used purely as a gate is one of these
 """
 type ShutterElement implements OpticalElement {
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   gain: Float
   id: ID!
   isOpen: Boolean
@@ -15093,7 +15343,9 @@ type ShutterElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   serialNumber: String
   shutterType: String
@@ -15103,6 +15355,8 @@ type ShutterElement implements OpticalElement {
 The fields a SHUTTER element reads. Published for codegen; the wire type is the flat OpticalElementInput
 """
 input ShutterElementInput {
+  asset: String = null
+  assetPose: Pose3DInput = null
   gain: Float = null
   id: ID = null
   isOpen: Boolean = null
@@ -17945,6 +18199,16 @@ type VoxelSize {
 """A retarder: a fraction of a wave, at an angle"""
 type WaveplateElement implements OpticalElement {
   angleDeg: Float
+
+  """
+  What the element looks like: a kulisse model by content (`sha256:<hex>`), matched against `KulisseStore.ref`. It may name a model not uploaded yet; `LightPath.assets` holds those that are
+  """
+  asset: String
+
+  """
+  Where the model's frame sits in the element's. The model's coordinates are glTF metres
+  """
+  assetPose: Pose3D
   designWavelength: Length
   id: ID!
 
@@ -17959,7 +18223,9 @@ type WaveplateElement implements OpticalElement {
   """List of ports on the element"""
   ports: [LightPort!]!
 
-  """3D pose of the element"""
+  """
+  Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength`
+  """
   pose: Pose3D
   retardance: Float
   serialNumber: String
@@ -17970,6 +18236,8 @@ The fields a WAVEPLATE element reads. Published for codegen; the wire type is th
 """
 input WaveplateElementInput {
   angleDeg: Float = null
+  asset: String = null
+  assetPose: Pose3DInput = null
   designWavelength: Length = null
   id: ID = null
   kind: ElementKind! = WAVEPLATE
