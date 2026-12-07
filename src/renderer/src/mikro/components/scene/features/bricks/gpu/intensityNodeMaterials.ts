@@ -12,6 +12,7 @@ const { Fn, If, float, uniform, uv, vec2, vec3, vec4 } = TSL;
 import {
   commonMaterialSettings,
   emitChannelTap,
+  emitPlaneTaps,
   emitResolveBrickResidency,
   emitRgbTaps,
   emitScalarNormalize,
@@ -77,6 +78,8 @@ export type IntensityPlaneNodes = TraversalNodesPublic & {
   uClipMax: ClipUniformNodes["uClipMax"];
   uSlabBaseZ: UniformNodeLike<number>;
   uBaseShape: UniformNodeLike<THREE.Vector3>;
+  /** Slice interpolation: 1 = bilinear (`emitPlaneTaps`), 0 = nearest. */
+  uInterpolate: UniformNodeLike<number>;
 };
 
 export type IntensityPlaneBundle = {
@@ -160,6 +163,7 @@ export function createIntensityPlaneMaterial(
   const uSlabBaseZ = uniform(0, "float");
   const clip = makeClipUniforms();
   const uBaseShape = uniform(new THREE.Vector3(1, 1, 1), "vec3");
+  const uInterpolate = uniform(0, "float");
 
   const material = new NodeMaterial();
   commonMaterialSettings(material);
@@ -185,7 +189,9 @@ export function createIntensityPlaneMaterial(
     });
 
     If(resolved.status.greaterThanEqual(0.5), () => {
-      const raw = emitChannelTap(t, resolved, n.uSlab, "ch");
+      const raw = emitPlaneTaps(t, resolved, baseVoxel, uInterpolate, "ch", 1, (at, sfx) => [
+        emitChannelTap(t, at, n.uSlab, `ch${sfx}`),
+      ])[0];
       const norm = emitNormalize(n, raw);
       // Additive onto a zero accumulator IS assignment at one slot; per-slot
       // opacity is 1 by construction, so the weight is the normalized value.
@@ -199,7 +205,15 @@ export function createIntensityPlaneMaterial(
 
   return {
     material,
-    nodes: { ...t, ...n, ...clip, uDesiredLevel, uSlabBaseZ, uBaseShape } as IntensityPlaneNodes,
+    nodes: {
+      ...t,
+      ...n,
+      ...clip,
+      uDesiredLevel,
+      uSlabBaseZ,
+      uBaseShape,
+      uInterpolate,
+    } as IntensityPlaneNodes,
   };
 }
 
@@ -227,6 +241,8 @@ export type RgbPlaneNodes = TraversalNodesPublic & {
   uClipMax: ClipUniformNodes["uClipMax"];
   uSlabBaseZ: UniformNodeLike<number>;
   uBaseShape: UniformNodeLike<THREE.Vector3>;
+  /** Slice interpolation: 1 = bilinear (`emitPlaneTaps`), 0 = nearest. */
+  uInterpolate: UniformNodeLike<number>;
 };
 
 export type RgbPlaneBundle = {
@@ -303,6 +319,7 @@ export function createRgbPlaneMaterial(
   const uSlabBaseZ = uniform(0, "float");
   const clip = makeClipUniforms();
   const uBaseShape = uniform(new THREE.Vector3(1, 1, 1), "vec3");
+  const uInterpolate = uniform(0, "float");
 
   const material = new NodeMaterial();
   commonMaterialSettings(material);
@@ -329,7 +346,12 @@ export function createRgbPlaneMaterial(
 
     If(resolved.status.greaterThanEqual(0.5), () => {
       // ONE tap on an rgba8 atlas, three otherwise (emitRgbTaps).
-      accum.assign(emitRgbNormalize(n, emitRgbTaps(t, resolved, [n.uSlabR, n.uSlabG, n.uSlabB], "ch")));
+      // Interpolated, each corner is still ONE tap on an rgba8 atlas.
+      const [r, g, b] = emitPlaneTaps(t, resolved, baseVoxel, uInterpolate, "ch", 3, (at, sfx) => {
+        const taps = emitRgbTaps(t, at, [n.uSlabR, n.uSlabG, n.uSlabB], `ch${sfx}`);
+        return [taps.r, taps.g, taps.b];
+      });
+      accum.assign(emitRgbNormalize(n, { r, g, b }));
     });
 
     return vec4(accum, 1.0);
@@ -337,6 +359,14 @@ export function createRgbPlaneMaterial(
 
   return {
     material,
-    nodes: { ...t, ...n, ...clip, uDesiredLevel, uSlabBaseZ, uBaseShape } as RgbPlaneNodes,
+    nodes: {
+      ...t,
+      ...n,
+      ...clip,
+      uDesiredLevel,
+      uSlabBaseZ,
+      uBaseShape,
+      uInterpolate,
+    } as RgbPlaneNodes,
   };
 }

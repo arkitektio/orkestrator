@@ -222,6 +222,15 @@ export interface ModeState {
    */
   cinematic: boolean;
   /**
+   * Smooth 2D slices: bilinear between voxel centres instead of nearest
+   * (`emitPlaneTaps` in `features/bricks/gpu/brickNodeMaterials.ts`). For
+   * coarse scans (MRI, CT) viewed magnified. A runtime uniform on the plane
+   * materials: no pool rebuild, no refetch. Display only, like `cinematic`
+   * (C1): probes read raw voxels. 3D volumes are trilinear regardless.
+   * Session-only, mirrored into the quad view's slice panels.
+   */
+  interpolateSlices: boolean;
+  /**
    * Normalized value at which the ISOSURFACE projection extracts its surface.
    *
    * Lives here and not on `probeSlice` despite the identical-looking slider:
@@ -268,6 +277,7 @@ export interface ModeState {
   /** The tool key came up (or focus was lost): back to navigating. */
   releaseDesignTool: () => void;
   setCinematic: (on: boolean) => void;
+  setInterpolateSlices: (on: boolean) => void;
   setIsoThreshold: (value: number) => void;
   setLightRig: (patch: Partial<LightRig>) => void;
   resetLightRig: () => void;
@@ -325,6 +335,7 @@ export const createModeStore = ({
         if (state.depthView !== view) state.depthView = view;
       }),
     cinematic: false,
+    interpolateSlices: false,
     isoThreshold: 0.5,
     lightRig: { ...CINEMATIC_DEFAULTS },
     post: { ...VOLUME_POST_DEFAULTS },
@@ -380,6 +391,10 @@ export const createModeStore = ({
     setCinematic: (on) =>
       set((state) => {
         state.cinematic = on;
+      }),
+    setInterpolateSlices: (on) =>
+      set((state) => {
+        state.interpolateSlices = on;
       }),
     setIsoThreshold: (value) =>
       set((state) => {

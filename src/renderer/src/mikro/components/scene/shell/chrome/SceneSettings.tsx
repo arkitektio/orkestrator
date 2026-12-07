@@ -156,8 +156,21 @@ const CinematicSection = () => {
     ),
   );
 
+  const interpolateSlices = useModeStore((s) => s.interpolateSlices);
+  const setInterpolateSlices = useModeStore((s) => s.setInterpolateSlices);
+
   return (
     <div className="mt-1 border-t pt-1">
+      <SettingRow
+        label="Smooth slices"
+        checked={interpolateSlices}
+        onChange={setInterpolateSlices}
+      />
+      <p className="text-[10px] leading-4 text-muted-foreground">
+        {interpolateSlices
+          ? "2D slices blend between voxels. Probes still read the raw values."
+          : "2D slices show each voxel as a block."}
+      </p>
       <SettingRow label="Cinematic" checked={cinematic} onChange={setCinematic} />
       <p className="text-[10px] leading-4 text-muted-foreground">
         {cinematic

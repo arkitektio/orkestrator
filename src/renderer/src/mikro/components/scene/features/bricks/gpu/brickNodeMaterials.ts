@@ -861,6 +861,178 @@ export function emitChannelTap(
 }
 
 /**
+ * Raw values for one sample of a 2D slice: what `tap` reads at `resolved`,
+ * or — while `interpolate` is on at runtime — the bilinear blend of the four
+ * texel centres around the sample (`emitPlaneBilinear`). `tap` returns one
+ * float per value it reads (one channel, or an rgb triple) and must name its
+ * vars after the suffix it is handed: it is emitted up to six times here.
+ *
+ * `interpolate` null emits the single tap only, byte for byte the unfiltered
+ * plane. Off at runtime, the branch is uniform and costs one compare.
+ */
+export function emitPlaneTaps(
+  t: any,
+  resolved: ResolvedResidency,
+  baseVoxel: any,
+  interpolate: any,
+  name: string,
+  count: number,
+  tap: (at: ResolvedResidency, suffix: string) => any[],
+): any[] {
+  if (!interpolate) return tap(resolved, "");
+  const out = Array.from({ length: count }, (_, i) => float(0.0).toVar(`${name}Px${i}`));
+  If(interpolate.greaterThan(0.5), () => {
+    const blended = emitPlaneBilinear(t, resolved, baseVoxel, name, count, tap);
+    out.forEach((v, i) => v.assign(blended[i]));
+  }).Else(() => {
+    const single = tap(resolved, "Nn");
+    out.forEach((v, i) => v.assign(single[i]));
+  });
+  return out;
+}
+
+/**
+ * Bilinear slice interpolation over a NEAREST atlas with no brick border.
+ * CPU mirror + tests: `features/bricks/shaderspec/planeBilinear.ts`.
+ *
+ * The 2D atlas keeps its nearest filter and border 0 on purpose: hardware
+ * linear filtering there would bleed the neighbouring slot into every brick
+ * edge, would need a pool rebuild (a refetch) to switch, and cannot filter an
+ * r32f atlas without `float32-filterable`. So the four texel centres are
+ * tapped explicitly on the grid of the level the sample RESOLVED to (a
+ * coarser fallback interpolates on its own grid, not the desired level's):
+ *
+ *  - FAST: all four corners in the resolved brick (all but the 1-texel band
+ *    straddling each brick seam) → four taps into the one slot. An EMPTY
+ *    brick is uniform, so its footprint is just its value.
+ *  - SEAM: each corner resolves its OWN brick (page-table walk from the same
+ *    level) and taps it; corners with nothing resident drop out and the rest
+ *    renormalize. No seam line where bricks meet, no border needed.
+ *
+ * Display only, like tricubic: probes read raw voxels.
+ */
+function emitPlaneBilinear(
+  t: any,
+  resolved: ResolvedResidency,
+  baseVoxel: any,
+  name: string,
+  count: number,
+  tap: (at: ResolvedResidency, suffix: string) => any[],
+): any[] {
+  const nm = (base: string) => `${name}Bl${base}`;
+  const out = Array.from({ length: count }, (_, i) => float(0.0).toVar(nm(`Out${i}`)));
+
+  // The grid the sample resolved on: the RESIDENT level, or an EMPTY stop's.
+  const lvl = select(
+    resolved.status.greaterThan(1.5),
+    resolved.hopLevel,
+    resolved.residentLevel,
+  ).toVar(nm("Lvl"));
+  const scale = vec2(vec3(t.uLevelScale.element(lvl)).xy).toVar(nm("Scale"));
+  const shape = vec2(vec3(t.uLevelShape.element(lvl)).xy).toVar(nm("Shape"));
+  const payload = vec2(vec3(t.uBrickPayload).xy).toVar(nm("Payload"));
+  const v = vec2(vec3(baseVoxel).xy).div(scale).toVar(nm("V"));
+
+  // Texel centres at half-integers: lower corner + blend fraction.
+  const p = v.sub(0.5);
+  const i0 = floor(p).toVar(nm("I0"));
+  const f = p.sub(i0).toVar(nm("F"));
+  const last = shape.sub(1.0);
+  const c0 = clamp(i0, vec2(0.0), last).toVar(nm("C0"));
+  const c1 = clamp(i0.add(1.0), vec2(0.0), last).toVar(nm("C1"));
+  // The resolve's own brick (same clamp as emitResolveBrickResidency).
+  const brick = floor(clamp(v, vec2(0.0), shape.sub(0.5001)).div(payload)).toVar(nm("Brick"));
+  const lo = brick.mul(payload).toVar(nm("Lo"));
+  const hi = lo.add(payload).sub(1.0);
+  const fast = c0.x
+    .greaterThanEqual(lo.x)
+    .and(c0.y.greaterThanEqual(lo.y))
+    .and(c1.x.lessThanEqual(hi.x))
+    .and(c1.y.lessThanEqual(hi.y));
+
+  const w = [
+    oneMinus(f.x).mul(oneMinus(f.y)),
+    f.x.mul(oneMinus(f.y)),
+    oneMinus(f.x).mul(f.y),
+    f.x.mul(f.y),
+  ];
+
+  If(fast.and(resolved.status.greaterThan(1.5)), () => {
+    // A uniform brick: every corner holds its value.
+    const single = tap(resolved, "Empty");
+    out.forEach((o, i) => o.assign(single[i]));
+  })
+    .ElseIf(fast, () => {
+      // One slot: corner texel = slot origin + border + (corner − brick origin),
+      // centred; z stays the resolved slab's (channel offset added per tap).
+      const origin = vec2(vec3(resolved.slotOriginTexel).xy)
+        .add(float(t.uBrickBorder))
+        .sub(lo)
+        .add(0.5)
+        .toVar(nm("Origin"));
+      const z = vec3(resolved.texelBase).z;
+      const corners = [
+        vec2(c0.x, c0.y),
+        vec2(c1.x, c0.y),
+        vec2(c0.x, c1.y),
+        vec2(c1.x, c1.y),
+      ];
+      corners.forEach((corner, k) => {
+        const xy = origin.add(corner);
+        const at: ResolvedResidency = {
+          ...resolved,
+          texelBase: vec3(xy.x, xy.y, z).toVar(nm(`T${k}`)),
+        };
+        const vals = tap(at, `C${k}`);
+        out.forEach((o, i) => o.addAssign(vals[i].mul(w[k])));
+      });
+    })
+    .Else(() => {
+      // Seam: resolve each corner's own brick. One resolver emission, run per
+      // corner — the loop keeps the shader small; the band is ~2/payload of
+      // the pixels per axis, so its cost is beside the point.
+      const acc = Array.from({ length: count }, (_, i) => float(0.0).toVar(nm(`Acc${i}`)));
+      const wsum = float(0.0).toVar(nm("WSum"));
+      Loop(
+        { start: int(0), end: int(4), type: "int", condition: "<", name: nm("K") },
+        (loopArgs: any) => {
+          const k = int(loopArgs[nm("K")]).toVar(nm("Kv"));
+          // Corner order 00, 10, 01, 11 (planeBilinear.ts `bilinearWeights`).
+          const ux = k.equal(int(1)).or(k.equal(int(3)));
+          const uy = k.greaterThanEqual(int(2));
+          const cx = select(ux, c1.x, c0.x);
+          const cy = select(uy, c1.y, c0.y);
+          const wk = select(ux, f.x, oneMinus(f.x))
+            .mul(select(uy, f.y, oneMinus(f.y)))
+            .toVar(nm("Wk"));
+          const cornerBase = vec3(
+            cx.add(0.5).mul(scale.x),
+            cy.add(0.5).mul(scale.y),
+            vec3(baseVoxel).z,
+          ).toVar(nm("CornerBase"));
+          const r = emitResolveBrickResidency(t, cornerBase, lvl, {
+            slabZ: true,
+            name: nm("Res"),
+          });
+          If(r.status.greaterThanEqual(0.5), () => {
+            const vals = tap(r, "Seam");
+            acc.forEach((a, i) => a.addAssign(vals[i].mul(wk)));
+            wsum.addAssign(wk);
+          });
+        },
+      );
+      If(wsum.greaterThan(0.0), () => {
+        out.forEach((o, i) => o.assign(acc[i].div(wsum)));
+      }).Else(() => {
+        const single = tap(resolved, "Lone");
+        out.forEach((o, i) => o.assign(single[i]));
+      });
+    });
+
+  return out;
+}
+
+/**
  * The three taps of an rgb recipe. On a one-channel-per-texel atlas this is
  * three `emitChannelTap`s; on an RGBA8 atlas (`atlasChannelsPerTexel === 4`)
  * it is ONE `textureSampleLevel` whose `.rgb` lanes are selected per slab —
@@ -1035,19 +1207,22 @@ function emitSourceSample(
   emitPhasor = true,
   /** Zoom-smoothing gate node (null = filter not emitted) — see emitChannelTap. */
   smooth: any = null,
+  /** 2D slices only: the slice-interpolation gate and the pixel's base voxel
+   * (`emitPlaneTaps`). Filters the INTENSITY tap; phasor g/s stay single-tap,
+   * as under tricubic. */
+  plane: { interpolate: any; baseVoxel: any } | null = null,
 ): SourceSample {
   const paramsA = vec4(c.chParamsA.element(slot)).toVar(nm("srcA")); // (slab, climMin, climMax, gamma)
   const paramsB = vec4(c.chParamsB.element(slot)).toVar(nm("srcB")); // (opacity, visible, invert, row)
 
   // The intensity tap: a channel's slab, or a phasor's mean-photon-count slab.
   // Either way the ordinary clim/gamma/invert transfer applies to it.
-  const rawIntensity = emitChannelTap(
-    t,
-    resolved,
-    int(paramsA.x).toVar(nm("srcSlab")),
-    nm("srcI"),
-    smooth,
-  );
+  const slab = int(paramsA.x).toVar(nm("srcSlab"));
+  const rawIntensity = plane
+    ? emitPlaneTaps(t, resolved, plane.baseVoxel, plane.interpolate, nm("srcI"), 1, (at, s) => [
+        emitChannelTap(t, at, slab, nm(`srcI${s}`)),
+      ])[0]
+    : emitChannelTap(t, resolved, slab, nm("srcI"), smooth);
   const norm = float(fns.channelNormalize(slot, rawIntensity)).toVar(nm("srcNorm"));
 
   const color = vec3(0.0).toVar(nm("srcColor"));
@@ -1565,6 +1740,8 @@ export type PlaneMaterialNodes = TraversalNodesPublic &
     uDesiredLevel: UniformNodeLike<number>;
     uSlabBaseZ: UniformNodeLike<number>;
     uBaseShape: UniformNodeLike<THREE.Vector3>;
+    /** Slice interpolation: 1 = bilinear (`emitPlaneTaps`), 0 = nearest. */
+    uInterpolate: UniformNodeLike<number>;
   };
 
 export type PlaneMaterialBundle = { material: NodeMaterial; nodes: PlaneMaterialNodes };
@@ -1590,6 +1767,8 @@ export function createPlaneNodeMaterial(
   const uSlabBaseZ = uniform(0, "float");
   const clip = makeClipUniforms();
   const uBaseShape = uniform(new THREE.Vector3(1, 1, 1), "vec3");
+  /** Slice interpolation (`emitPlaneTaps`): 1 = bilinear, 0 = nearest. */
+  const uInterpolate = uniform(0, "float");
 
   const material = new NodeMaterial();
   commonMaterialSettings(material);
@@ -1635,7 +1814,17 @@ export function createPlaneNodeMaterial(
             Continue();
           });
 
-          const sample = emitSourceSample(t, c, resolved, ch, fns);
+          const sample = emitSourceSample(
+            t,
+            c,
+            resolved,
+            ch,
+            fns,
+            undefined,
+            true,
+            null,
+            { interpolate: uInterpolate, baseVoxel },
+          );
           const color = sample.color;
           const weight = sample.weight;
 
@@ -1657,7 +1846,15 @@ export function createPlaneNodeMaterial(
 
   return {
     material,
-    nodes: { ...t, ...c, ...clip, uDesiredLevel, uSlabBaseZ, uBaseShape } as PlaneMaterialNodes,
+    nodes: {
+      ...t,
+      ...c,
+      ...clip,
+      uDesiredLevel,
+      uSlabBaseZ,
+      uBaseShape,
+      uInterpolate,
+    } as PlaneMaterialNodes,
   };
 }
 

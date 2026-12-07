@@ -759,6 +759,29 @@ to coarser levels (bounded by `MAX_BRICK_LEVELS = 10`).
   compositor with its texture tap replaced by `sampleBrick(vec3(uv, slabZ),
   uDesiredLevel, ch)`.
 
+  **Slice interpolation** ("Smooth slices" in View settings,
+  `modeStore.interpolateSlices`, default OFF, session-only, mirrored into the
+  quad view's slice panels): bilinear between voxel centres on all three plane
+  compositors, for coarse scans (MRI, CT) viewed magnified. It does NOT switch
+  the 2D atlas to LinearFilter: with border 0 that bleeds the neighbouring
+  slot into every brick edge, the filter is a pool-creation property (a
+  switch would rebuild and refetch), and r32f cannot be hardware-filtered
+  without `float32-filterable`. Instead `emitPlaneTaps` / `emitPlaneBilinear`
+  (CPU mirror + tests: `features/bricks/shaderspec/planeBilinear.ts`) tap the
+  four texel centres themselves, on the grid of the level the sample RESOLVED
+  to, corners clamped to that level's extent (edge voxel replicated):
+  - FAST — all four corners in the resolved brick: four nearest taps into
+    one slot (an EMPTY brick is just its value).
+  - SEAM — the 1-texel band straddling a brick boundary: each corner runs
+    its own residency resolve (one resolver emission in a 4-iteration loop)
+    and taps its own brick; unresident corners drop out and the rest
+    renormalize. So there is no seam line and no border is needed.
+  A runtime uniform (`uInterpolate`) gates it: no rebuild, and while it is
+  off the plane pays one uniform compare. The INTENSITY tap only: phasor g/s
+  stay single-tap, label planes are untouched (ids must never blend), and
+  probes read raw voxels. It does not interpolate ACROSS slices on the depth
+  axis: a 2D brick holds one z, so that would need two slabs resident.
+
 ### 2.10a Depth view — hold Q / Shift+Q (`gpu/depthCodeNodes.ts`, `shaderspec/depthCode.ts`)
 
 Holding Q in 3D recolours intensity volumes by **depth** (hue = view-space

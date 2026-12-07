@@ -84,6 +84,22 @@ describe("plane compositor WGSL", () => {
     expect(fragmentWgsl(material)).toContain("pxBaseVoxel");
   });
 
+  // "Smooth slices" is a runtime uniform: every plane carries both the fast
+  // one-slot footprint and the seam path's per-corner resolve, and starts off.
+  it("carries slice interpolation on every plane, off by default", () => {
+    const bundles = [
+      createPlaneNodeMaterial(makeTestPool(2), RANGE, buildChannelUniformData(layer(2), 1, 0, 255)),
+      createIntensityPlaneMaterial(makeTestPool(1), RANGE, buildIntensityUniformData(layer(1), 0, 0, 255)),
+      createRgbPlaneMaterial(makeTestPool(3), RANGE, buildRgbUniformData(layer(3), 2, 0, 255)),
+    ];
+    for (const { material, nodes } of bundles) {
+      expect(nodes.uInterpolate.value).toBe(0);
+      const wgsl = fragmentWgsl(material);
+      expect(wgsl).toMatch(/BlT3\b/);
+      expect(wgsl).toMatch(/BlResStatus\b/);
+    }
+  });
+
   // A placement that mirrors the view's DEPTH axis (a NIfTI scan, x mirrored,
   // in the YZ view) turns the quad away from the camera: a one-sided plane is
   // culled and the panel draws nothing.

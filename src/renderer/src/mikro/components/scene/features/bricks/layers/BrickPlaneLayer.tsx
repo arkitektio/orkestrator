@@ -32,6 +32,7 @@ import {
 import { useCropClipUniforms } from "./useCropClipUniforms";
 import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import { useBrickStore } from "../store/brickSlice";
+import { useModeStore } from "../../../platform/stores/modeStore";
 
 /**
  * Brick-pool replacement for `PlaneLayer` + per-chunk `ChunkPlane` meshes:
@@ -351,6 +352,15 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
     desiredLevel: planTargetLevel,
     slabBaseZ,
   });
+
+  // Slice interpolation: a runtime uniform on all three compositors, so the
+  // switch costs a redraw, never a material or pool rebuild.
+  const interpolateSlices = useModeStore((s) => s.interpolateSlices);
+  useEffect(() => {
+    if (!bundle) return;
+    bundle.nodes.uInterpolate.value = interpolateSlices ? 1 : 0;
+    invalidate();
+  }, [bundle, interpolateSlices, invalidate]);
 
   // Debug: dump the GENERATED fragment shader (WGSL on WebGPU) once per
   // material — ground truth for how TSL compiled the channel loop /

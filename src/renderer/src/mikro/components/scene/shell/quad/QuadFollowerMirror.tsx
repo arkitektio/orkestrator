@@ -85,6 +85,9 @@ export const QuadFollowerMirror = () => {
         target.setProbeFollowsCursor(source.probeFollowsCursor);
       }
       if (target.cinematic !== source.cinematic) target.setCinematic(source.cinematic);
+      if (target.interpolateSlices !== source.interpolateSlices) {
+        target.setInterpolateSlices(source.interpolateSlices);
+      }
     };
     sync();
     return primary.modeStore.subscribe(sync);
