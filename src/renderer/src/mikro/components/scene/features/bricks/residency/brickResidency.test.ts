@@ -238,3 +238,20 @@ describe("shouldDeferPrefetch (margin prefetch waits for rest + empty on-screen 
     expect(shouldDeferPrefetch({ fetchBand: 2, inFlightOnScreen: 0, interacting: false })).toBe(false);
   });
 });
+
+describe("isFlying (an aborted fetch delivers nothing)", () => {
+  it("counts a live fetch, not a missing or an aborted one", async () => {
+    const { isFlying } = await import("./brickResidency");
+    const live = new AbortController();
+    const dying = new AbortController();
+    dying.abort();
+    const inFlight = new Map([
+      ["0:0:0:0", live],
+      ["0:1:0:0", dying],
+    ]);
+    expect(isFlying(inFlight, "0:0:0:0")).toBe(true);
+    // Still in the map while its repack unwinds — a replan must queue it again.
+    expect(isFlying(inFlight, "0:1:0:0")).toBe(false);
+    expect(isFlying(inFlight, "1:0:0:0")).toBe(false);
+  });
+});

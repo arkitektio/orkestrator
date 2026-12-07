@@ -51,6 +51,11 @@ export const settingsValidator = zod.object({
    */
   railGlass: zod.boolean(),
   /**
+   * Only reach services over TLS: a service's plain-HTTP addresses are never
+   * tried, another of its addresses is (`alias/transportPolicy.ts`).
+   */
+  requireTls: zod.boolean(),
+  /**
    * How see-through the glass rail is, 0 (the flat sidebar colour) to 1 (the
    * bare OS blur). What is left is the sidebar colour laid over the blur.
    */
@@ -242,6 +247,7 @@ export const defaultSettings: Settings = {
   sceneScrollGesture: "auto",
   keepAnnotatingWhileDrawing: true,
   railGlass: false,
+  requireTls: false,
   railGlassTransparency: 0.7,
   railBackdrop: "none",
   railBackdropVersion: 0,

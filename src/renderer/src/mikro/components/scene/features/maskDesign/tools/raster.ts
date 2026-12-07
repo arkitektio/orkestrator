@@ -159,3 +159,68 @@ export const floodVoxels = (
   }
   return { filled, truncated: false };
 };
+
+export type Box3 = { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number };
+
+/**
+ * `floodVoxels` through the slices: the 6-connected region of the seed's
+ * value within `bounds` (inclusive; z counts slices of the stack). The same
+ * contract — one visit per voxel, `limit`, and `openEdges` for the sides of
+ * `bounds` that are a window's and not the grid's, where reaching one means
+ * the region goes on and the fill is truncated.
+ */
+export const floodVolume = (
+  seed: readonly [number, number, number],
+  read: (x: number, y: number, z: number) => number,
+  bounds: Box3,
+  limit: number,
+  visit: (x: number, y: number, z: number) => void,
+  openEdges: Partial<Record<keyof Box3, boolean>> = {},
+): FloodResult => {
+  const [sx, sy, sz] = seed;
+  if (sx < bounds.minX || sx > bounds.maxX || sy < bounds.minY || sy > bounds.maxY || sz < bounds.minZ || sz > bounds.maxZ) {
+    return { filled: 0, truncated: false };
+  }
+  const target = read(sx, sy, sz);
+  const width = bounds.maxX - bounds.minX + 1;
+  const height = bounds.maxY - bounds.minY + 1;
+  const depth = bounds.maxZ - bounds.minZ + 1;
+  const seen = new Uint8Array(width * height * depth);
+  const at = (x: number, y: number, z: number) =>
+    ((z - bounds.minZ) * height + (y - bounds.minY)) * width + (x - bounds.minX);
+  const stack: number[] = [sx, sy, sz];
+  seen[at(sx, sy, sz)] = 1;
+  let filled = 0;
+  const offer = (x: number, y: number, z: number) => {
+    if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY || z < bounds.minZ || z > bounds.maxZ) return;
+    const cell = at(x, y, z);
+    if (seen[cell]) return;
+    seen[cell] = 1;
+    if (read(x, y, z) === target) stack.push(x, y, z);
+  };
+  while (stack.length > 0) {
+    const z = stack.pop()!;
+    const y = stack.pop()!;
+    const x = stack.pop()!;
+    if (filled >= limit) return { filled, truncated: true };
+    if (
+      (openEdges.minX && x === bounds.minX) ||
+      (openEdges.maxX && x === bounds.maxX) ||
+      (openEdges.minY && y === bounds.minY) ||
+      (openEdges.maxY && y === bounds.maxY) ||
+      (openEdges.minZ && z === bounds.minZ) ||
+      (openEdges.maxZ && z === bounds.maxZ)
+    ) {
+      return { filled, truncated: true };
+    }
+    visit(x, y, z);
+    filled++;
+    offer(x - 1, y, z);
+    offer(x + 1, y, z);
+    offer(x, y - 1, z);
+    offer(x, y + 1, z);
+    offer(x, y, z - 1);
+    offer(x, y, z + 1);
+  }
+  return { filled, truncated: false };
+};

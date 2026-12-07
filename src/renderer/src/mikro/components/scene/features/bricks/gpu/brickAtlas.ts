@@ -156,7 +156,13 @@ export function createBrickAtlas(opts: {
       ? THREE.UnsignedByteType
       : kind === "r16f"
         ? THREE.HalfFloatType
-        : THREE.FloatType;
+        : kind === "r16"
+          ? THREE.UnsignedShortType
+          : THREE.FloatType;
+  // `r16unorm`, not `r16uint`: three picks the normalized format for an
+  // unsigned-short red texture only when asked to (and only on a device with
+  // `texture-formats-tier1`, which is what admitted this kind — atlasFormat.ts).
+  if (kind === "r16") texture.normalized = true;
   texture.minFilter = filter === "linear" ? THREE.LinearFilter : THREE.NearestFilter;
   texture.magFilter = filter === "linear" ? THREE.LinearFilter : THREE.NearestFilter;
   texture.wrapS = THREE.ClampToEdgeWrapping;
@@ -193,7 +199,7 @@ export function createBrickAtlas(opts: {
     slotGrid,
     capacity,
     size,
-    dataScale: kind === "r8" || kind === "rgba8" ? 255 : kind === "r16f" ? 65535 : 1,
+    dataScale: kind === "r8" || kind === "rgba8" ? 255 : kind === "r16" || kind === "r16f" ? 65535 : 1,
     byteLength: elementCount * bytesPerVoxel,
   };
 }

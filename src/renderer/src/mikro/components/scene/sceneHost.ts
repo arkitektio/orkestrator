@@ -57,6 +57,12 @@ export type { DisplayMode, InteractionMode };
 export { SceneGuard as SceneHostGuard } from "./platform/stores/sceneScope";
 /** The scene's contexts carried to UI a host draws elsewhere (a stage's DOM beside its canvas). */
 export { useSceneScopeBridge } from "./shell/SceneProvider";
+/**
+ * The id prefix of a layer no server row has (`platform/float/stagedLayerStore.ts`).
+ * A host that hands the scene layers nobody saved (a previewed scene) names
+ * them with it: every layer card then holds its writes instead of sending them.
+ */
+export { STAGED_PREFIX as UNSAVED_LAYER_PREFIX } from "./platform/float/stagedLayerStore";
 export type SceneHostLayer = HostLayer<SceneLayer["pathToWorld"]>;
 export type HostBox = { min: [number, number, number]; max: [number, number, number] };
 export type ScenePick = { layerId: string; world: [number, number, number] };

@@ -10636,6 +10636,8 @@ export type Query = {
   preflightDeleteTableDataset: DeletePreflight;
   /** The layer a create mutation would make, built and not saved: every field resolves as it would on the saved layer -- `asAffine`, `pathToWorld`, the kind's render columns -- and nothing is written. Refused for exactly the reasons the create would refuse it. Its `id` is negative and names no row; keep it by sending the same input to the create. What a viewer draws while it stages a layer it has not decided to keep */
   previewLayer: Layer;
+  /** The scene `createSceneFromCoordinateSystem` would make, built and not saved: the layers its policy would materialize from what lives in or is registered into the coordinate system, each resolving as it would on the saved scene -- its render columns, and its `asAffine` and `pathToWorld` into that coordinate system. Refused for exactly the reasons the create would refuse it. The scene's and the layers' ids are negative and name no rows, so `layers` takes no filters, ordering or pagination here; keep it by sending the same input to `createSceneFromCoordinateSystem`. No scene, layer or edge is written, and `defaultFor` nominates nothing. The lenses the layers draw through are real: a lens is one row per selection, shared by every scene, so a channel's lens is found or made as the create would. What a viewer draws of a space that is in no scene yet -- one side of a registration it has not decided to keep */
+  previewScene: Scene;
   /** The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first */
   roots: Array<RootNode>;
   /** What a picked row of a table reaches -- a point of a chart of values: the row itself, then every hop the schema allows from it, as `attributePlans` describes its chain, plus REVERSE references (a cluster's member rows) and SAME_ROWS crossings (the PCA row of a measurement row). No sample: the picked row's INDEX value is the id. Instructions, never values, and no id argument, so fetch it once per table. Refused for a table not keyed by one INDEX column */
@@ -11173,6 +11175,11 @@ export type QueryPreflightDeleteTableDatasetArgs = {
 
 export type QueryPreviewLayerArgs = {
   input: PreviewLayerInput;
+};
+
+
+export type QueryPreviewSceneArgs = {
+  input: CreateSceneFromCoordinateSystemInput;
 };
 
 
@@ -21354,6 +21361,16 @@ export type GetListSceneQueryVariables = Exact<{
 export type GetListSceneQuery = { __typename?: 'Query', scene: (
     { __typename?: 'Scene' }
     & ListSceneFragment
+  ) };
+
+export type PreviewSceneQueryVariables = Exact<{
+  input: CreateSceneFromCoordinateSystemInput;
+}>;
+
+
+export type PreviewSceneQuery = { __typename?: 'Query', previewScene: (
+    { __typename?: 'Scene' }
+    & SceneFragment
   ) };
 
 export type GetSparseDatasetQueryVariables = Exact<{
@@ -35278,6 +35295,41 @@ export function useGetListSceneLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type GetListSceneQueryHookResult = ReturnType<typeof useGetListSceneQuery>;
 export type GetListSceneLazyQueryHookResult = ReturnType<typeof useGetListSceneLazyQuery>;
 export type GetListSceneQueryResult = Apollo.QueryResult<GetListSceneQuery, GetListSceneQueryVariables>;
+export const PreviewSceneDocument = gql`
+    query PreviewScene($input: CreateSceneFromCoordinateSystemInput!) {
+  previewScene(input: $input) {
+    ...Scene
+  }
+}
+    ${SceneFragmentDoc}`;
+
+/**
+ * __usePreviewSceneQuery__
+ *
+ * To run a query within a React component, call `usePreviewSceneQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreviewSceneQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreviewSceneQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function usePreviewSceneQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreviewSceneQuery, PreviewSceneQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreviewSceneQuery, PreviewSceneQueryVariables>(PreviewSceneDocument, options);
+      }
+export function usePreviewSceneLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreviewSceneQuery, PreviewSceneQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreviewSceneQuery, PreviewSceneQueryVariables>(PreviewSceneDocument, options);
+        }
+export type PreviewSceneQueryHookResult = ReturnType<typeof usePreviewSceneQuery>;
+export type PreviewSceneLazyQueryHookResult = ReturnType<typeof usePreviewSceneLazyQuery>;
+export type PreviewSceneQueryResult = Apollo.QueryResult<PreviewSceneQuery, PreviewSceneQueryVariables>;
 export const GetSparseDatasetDocument = gql`
     query GetSparseDataset($id: ID!) {
   sparseDataset(id: $id) {

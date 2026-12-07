@@ -40,7 +40,8 @@ export type WandWindowPlan = {
 
 type WandLayer = Pick<LayerState, "xAxis" | "yAxis" | "zAxis" | "intensityAxis" | "channels" | "lens">;
 
-const planeKeyOf = (plane: MaskPlane) => plane.fixed.join(",");
+/** The axes too: an XY plane at z = 0 and an XZ plane at y = 0 fix the same numbers. */
+const planeKeyOf = (plane: MaskPlane) => `${plane.xAxis}.${plane.yAxis}|${plane.fixed.join(",")}`;
 
 /**
  * The window around `seed` (level-0 lattice x / y on `plane`) for a view
@@ -105,7 +106,7 @@ export const planWandWindow = (args: {
 
   const store = chosen.store!;
   return {
-    key: `${store.id}|${JSON.stringify(ranges)}`,
+    key: `${store.id}|${xDim}.${yDim}|${JSON.stringify(ranges)}`,
     planeKey: planeKeyOf(plane),
     level: chosen.level,
     store: { id: store.id, key: store.key },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { Slider } from '@/core/ui/slider'
+import { Slider as SliderPrimitive } from 'radix-ui'
 import { cn } from '@/core/util/utils'
 import { useSceneDockOrientation, type SceneDockOrientation } from '../SceneDock'
 import { useModeStore } from '../../platform/stores/modeStore'
@@ -22,9 +22,12 @@ import {
  * a dock, or to place it outside one.
  */
 export const ZSliderPanel = ({
-  orientation: orientationProp
+  orientation: orientationProp,
+  accent
 }: {
   orientation?: SceneDockOrientation
+  /** A colour for the axis letter and the filled part: the quad passes the depth axis' own. */
+  accent?: string
 } = {}) => {
   const dockOrientation = useSceneDockOrientation('vertical')
   const orientation = orientationProp ?? dockOrientation
@@ -102,44 +105,61 @@ export const ZSliderPanel = ({
   const step = range > 0 ? range / Math.max(...layerSlices.map((s) => s.maxVoxel), 1) : 1
 
   const vertical = orientation === 'vertical'
+  // Layers on one grid read the same slice: say it once.
+  const slices = [...new Set(layerSlices.map((ls) => `${ls.voxelZ}/${ls.maxVoxel}`))]
 
   return (
+    // The viewport's glass, as the tool bars wear it: a slim pill on the edge
+    // rather than a filled control — it sits over the image all the time.
     <div
       className={cn(
-        'pointer-events-auto flex items-center bg-background/80 backdrop-blur-sm rounded-md shadow-md',
-        vertical ? 'flex-col gap-1 px-1.5 py-2' : 'flex-row gap-2 px-2 py-1.5'
+        'pointer-events-auto flex items-center rounded-full border border-foreground/10 bg-background/50 shadow-lg shadow-black/20 backdrop-blur-xl backdrop-brightness-75 backdrop-saturate-150',
+        vertical ? 'flex-col gap-1.5 px-1 py-2' : 'flex-row gap-2 px-2.5 py-1'
       )}
     >
-      <span className="text-[10px] font-medium text-muted-foreground select-none">{(depthAxis ?? 'z').toUpperCase()}</span>
-      <div className={vertical ? 'h-48' : 'w-48'}>
-        <Slider
-          orientation={orientation}
-          min={min}
-          max={max}
-          step={step}
-          value={[currentZ]}
-          onValueChange={([v]) => setCurrentZ(v)}
-        />
-      </div>
-      <span className="text-[10px] tabular-nums text-muted-foreground select-none">
-        {physicalZ.toFixed(1)}
+      <span
+        className="select-none text-[10px] font-semibold tracking-wide text-foreground/80"
+        style={accent ? { color: accent } : undefined}
+      >
+        {(depthAxis ?? 'z').toUpperCase()}
       </span>
-      {layerSlices.length > 0 && (
-        // The per-layer readouts divide off along the tray's long axis, so the
-        // rule stays perpendicular to the slider either way round.
-        <div
-          className={cn(
-            'flex items-center gap-0.5 border-border',
-            vertical ? 'flex-col mt-0.5 border-t pt-1' : 'flex-row ml-0.5 border-l pl-1.5'
-          )}
+      <SliderPrimitive.Root
+        orientation={orientation}
+        min={min}
+        max={max}
+        step={step}
+        value={[currentZ]}
+        onValueChange={([v]) => setCurrentZ(v)}
+        aria-label={`${(depthAxis ?? 'z').toUpperCase()} slice`}
+        className={cn(
+          'group relative flex touch-none select-none items-center',
+          // Wider than the hairline it draws: the whole pill's width takes the pointer.
+          vertical ? 'h-36 w-4 flex-col' : 'h-4 w-36'
+        )}
+      >
+        <SliderPrimitive.Track
+          className={cn('relative grow rounded-full bg-foreground/15', vertical ? 'w-0.5' : 'h-0.5')}
         >
-          {layerSlices.map((ls) => (
-            <span key={ls.id} className="text-[9px] tabular-nums text-muted-foreground">
-              {ls.voxelZ}/{ls.maxVoxel}
-            </span>
-          ))}
-        </div>
-      )}
+          <SliderPrimitive.Range
+            className={cn('absolute rounded-full bg-foreground/50', vertical ? 'w-full' : 'h-full')}
+            style={accent ? { backgroundColor: accent, opacity: 0.7 } : undefined}
+          />
+        </SliderPrimitive.Track>
+        <SliderPrimitive.Thumb
+          className={cn(
+            'block rounded-full bg-foreground shadow-sm shadow-black/40 outline-hidden ring-foreground/20 transition-[box-shadow,transform] hover:ring-4 focus-visible:ring-4 group-active:scale-110',
+            vertical ? 'h-1.5 w-3' : 'h-3 w-1.5'
+          )}
+        />
+      </SliderPrimitive.Root>
+      <div className={cn('flex select-none items-center tabular-nums', vertical ? 'flex-col' : 'flex-row gap-1.5')}>
+        {slices.map((slice) => (
+          <span key={slice} className="text-[10px] font-medium leading-tight text-foreground/80">
+            {slice}
+          </span>
+        ))}
+        <span className="text-[9px] leading-tight text-foreground/45">{physicalZ.toFixed(1)}</span>
+      </div>
     </div>
   )
 }

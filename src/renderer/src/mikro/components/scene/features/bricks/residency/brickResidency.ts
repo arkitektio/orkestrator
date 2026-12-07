@@ -1,3 +1,4 @@
+import { deviceFiltersFormat, type FilterProbeDevice } from "@/core/data/scene/gpu/formatFilterable";
 import type { StoreApi } from "zustand/vanilla";
 import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import { coldOpenTimeline } from "../../../platform/perf/coldOpenTimeline";
@@ -9,7 +10,12 @@ import {
   shouldDispatchFetch,
 } from "../../../platform/quality/uploadBudget";
 import { qualityGovernor } from "../../../platform/quality/qualityGovernor";
-import type { SceneRenderer } from "../../../platform/gpu/sceneRenderer";
+import {
+  deviceHasFeature,
+  getWebGPUDevice,
+  R16_UNORM_FEATURE,
+  type SceneRenderer,
+} from "../../../platform/gpu/sceneRenderer";
 import { effectiveChunkShapeOf } from "@/core/data/zarr/runner/index";
 import { INTERACTIVE_FETCH_PRIORITY } from "@/core/data/zarr/pool/types";
 import { selectTrimCandidates } from "../octree/brickPoolState";
@@ -47,7 +53,7 @@ import { PAGE_FLAG_UNMAPPED } from "../octree/pageTableLayout";
 import type { LayerState } from "../../../platform/model/layerModel";
 import type { SceneState } from "../../../platform/stores/sceneStore";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
-import { atlasSlotBytes } from "../octree/atlasFormat";
+import { atlasSlotBytes, r16UnormAtlasesEnabled, refuseR16UnormAtlases } from "../octree/atlasFormat";
 import { disposeBrickAtlas } from "../gpu/brickAtlas";
 import {
   createGpuRepacker,
@@ -164,6 +170,21 @@ type RendererBoundResource = { dispose(): void };
  * streaming, range moves can land several times per frame and each bump
  * re-renders the layer components + levels editor. */
 const AUTO_RANGE_BUMP_MS = 150;
+
+/**
+ * Is a fetch of this brick under way that will still DELIVER it?
+ *
+ * An aborted fetch keeps its `inFlight` entry until it unwinds, and one caught
+ * inside a posted repack unwinds only when the worker answers. A replan that
+ * takes the brick back in that window used to read the dying entry as "being
+ * fetched" and skip it; the fetch then returned without a brick, and nothing
+ * asked again until the plan next changed — one brick left on its coarse
+ * parent. An aborted entry delivers nothing, so it does not count.
+ */
+export function isFlying(inFlight: ReadonlyMap<string, AbortController>, key: string): boolean {
+  const controller = inFlight.get(key);
+  return controller !== undefined && !controller.signal.aborted;
+}
 
 /**
  * What the governor's `streaming` flag should do this drain — hysteretic on
@@ -412,6 +433,42 @@ export class BrickResidencyManager {
     if (this.disposed) return;
     this.renderer = renderer;
     this.invalidateFn = invalidate;
+    // Pools were made before this device existed, on the adapter probe's word
+    // that `r16unorm` is a format here. If this device says otherwise, three
+    // would allocate `r16uint` for those atlases and every sample would be
+    // wrong: drop them, and let the reconcile below rebuild them as `r16f`.
+    // (Bricks already repacked for them go too; their chunks are in the
+    // decoded cache.)
+    if (
+      [...this.pools.values()].some((pool) => pool.atlas.kind === "r16") &&
+      !deviceHasFeature(renderer, R16_UNORM_FEATURE)
+    ) {
+      console.warn("[bricks] device has no r16unorm; rebuilding uint16 pools as r16float");
+      refuseR16UnormAtlases();
+      for (const pool of this.pools.values()) this.disposePool(pool);
+      this.pools.clear();
+      this.layerToPoolKey.clear();
+    } else if (!deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
+      // No such pool yet: make sure none is made for this device later.
+      refuseR16UnormAtlases();
+    } else if (r16UnormAtlasesEnabled()) {
+      // The device has the format; whether it can FILTER it was asked of the
+      // probe's adapter, and a renderer may sit on another GPU. Ask this
+      // device too, and fall back the same way if it says no.
+      const device = getWebGPUDevice(renderer) as unknown as FilterProbeDevice | null;
+      if (device) {
+        void deviceFiltersFormat(device, "r16unorm").then((filterable) => {
+          if (filterable || this.disposed || this.renderer !== renderer) return;
+          console.warn("[bricks] device cannot filter r16unorm; rebuilding uint16 pools as r16float");
+          refuseR16UnormAtlases();
+          for (const pool of this.pools.values()) this.disposePool(pool);
+          this.pools.clear();
+          this.layerToPoolKey.clear();
+          this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
+          this.invalidate();
+        });
+      }
+    }
     for (const pool of this.pools.values()) {
       (
         renderer as unknown as { initTexture?: (texture: unknown) => void }
@@ -745,7 +802,7 @@ export class BrickResidencyManager {
     const values = await readExactVoxel(pool, baseVoxel, (storeId, chunkCoords) =>
       // Interactive tier: a probe's exact-voxel read must not queue behind
       // streaming decodes (whose priorities scale with fetchGeneration).
-      this.chunks.fetchChunkShared(arr, storeId, chunkCoords, INTERACTIVE_FETCH_PRIORITY),
+      this.chunks.fetchChunkShared(arr, storeId, chunkCoords, INTERACTIVE_FETCH_PRIORITY, "high"),
     );
 
     if (this.disposed) return null;
@@ -1053,7 +1110,7 @@ export class BrickResidencyManager {
         if (
           pool.pool.has(node.key) ||
           pool.emptyValues.has(node.key) ||
-          pool.inFlight.has(node.key) ||
+          isFlying(pool.inFlight, node.key) ||
           pool.queuedKeys.has(node.key)
         ) {
           continue;
@@ -1193,7 +1250,7 @@ export class BrickResidencyManager {
         !pool.protectedKeys.has(node.key) ||
         pool.pool.has(node.key) ||
         pool.emptyValues.has(node.key) ||
-        pool.inFlight.has(node.key) ||
+        isFlying(pool.inFlight, node.key) ||
         pool.queuedKeys.has(node.key)
       ) {
         pool.pendingFetch.pop();
@@ -1534,6 +1591,8 @@ export class BrickResidencyManager {
         level.storeId,
         chunkSpecs.map((spec) => spec.chunkCoords),
         fetchPriority,
+        // On screen (the backdrop and the visible bands) or ahead of need.
+        onScreen ? "high" : "low",
       );
       const fetches: Promise<GpuQueuedChunk>[] = chunkSpecs.map(
         ({ spatial, channelChunk, phasorChunk, chunkCoords }, index) =>
@@ -1730,7 +1789,9 @@ export class BrickResidencyManager {
       // Dead-queue cancellation: this brick no longer needs its chunks (see
       // ChunkService.releaseRef — never aborts a started shared decode).
       for (const chunkKey of acquiredChunkKeys) this.chunks.releaseRef(chunkKey, ownerToken);
-      pool.inFlight.delete(node.key);
+      // Only our own entry: a brick the plan took back while this (aborted)
+      // fetch was still in its repack has a newer fetch under the same key.
+      if (pool.inFlight.get(node.key) === controller) pool.inFlight.delete(node.key);
       if (
         retryNode &&
         !this.disposed &&

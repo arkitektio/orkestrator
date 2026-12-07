@@ -1,6 +1,6 @@
 import { parquetMetadataAsync, parquetRead } from "hyparquet";
 import type { AsyncBuffer, FileMetaData, RowGroup } from "hyparquet";
-import { decompress as zstdDecompress } from "fzstd";
+import { zstdDecompress } from "@/core/data/zarr/codecs/zstd";
 // A range reader is the TRANSPORT's contract, not a Parquet concept, so it has
 // one definition next door. Re-exported because every caller of this module
 // needs it.

@@ -21,3 +21,14 @@ query GetListScene($id: ID!) {
     ...ListScene
   }
 }
+
+# The scene `createSceneFromCoordinateSystem` would make, resolved and never
+# written: one side of a registration nobody has decided to keep
+# (`components/registration/staging`). Its ids are negative and name no rows,
+# and two previews count from the same -1, so this is always asked with
+# `fetchPolicy: "no-cache"`: normalized, they would overwrite each other.
+query PreviewScene($input: CreateSceneFromCoordinateSystemInput!) {
+  previewScene(input: $input) {
+    ...Scene
+  }
+}

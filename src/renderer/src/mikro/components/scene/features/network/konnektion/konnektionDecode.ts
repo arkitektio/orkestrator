@@ -1,4 +1,4 @@
-import { decompress as zstdDecompress } from "fzstd";
+import { zstdDecompress } from "@/core/data/zarr/codecs/zstd";
 import { decodeMorton3 } from "@/mikro/components/scene/platform/parquet/mortonCell";
 import type { KonnektionEncoding, KonnektionGrid } from "./konnektionManifest";
 
@@ -141,10 +141,9 @@ function raw(
   what: string,
 ): Uint8Array {
   if (compression === "NONE") return blob;
-  // fzstd takes an OUTPUT BUFFER, not a length — and the buffer is how the
-  // length is supplied at all, the format's ZSTD framing carrying no size of
-  // its own. That is why `expandedBytes` is required rather than a hint.
-  const out = zstdDecompress(blob, new Uint8Array(expandedBytes));
+  // The length is supplied, not read: the format's ZSTD framing carries no
+  // size of its own. That is why `expandedBytes` is required rather than a hint.
+  const out = zstdDecompress(blob, expandedBytes);
   if (out.byteLength !== expandedBytes) {
     throw new KonnektionDecodeError(
       `${what} decompressed to ${out.byteLength} bytes and its row implies ${expandedBytes}. ` +

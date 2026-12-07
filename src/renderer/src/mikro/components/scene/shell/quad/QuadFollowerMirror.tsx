@@ -1,21 +1,26 @@
 import { useEffect } from "react";
 import { createRafCoalescer } from "@/core/data/scene/perf/rafCoalesce";
-import { useModeStoreApi, type InteractionMode } from "../../platform/stores/modeStore";
+import { useModeStoreApi, type DesignTarget, type InteractionMode } from "../../platform/stores/modeStore";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { mirrorLayers } from "./layerMirror";
 import { useQuadLink } from "./quadLink";
 
-/** The modes a slice panel offers: it navigates and probes, nothing else. */
-const followerModeOf = (mode: InteractionMode): InteractionMode =>
-  mode === "PROBE" ? "PROBE" : "NAVIGATE";
+/**
+ * The modes a slice panel offers: it navigates, probes, and draws a mask —
+ * the one DESIGN target made of plane gestures. A mesh design is shaped in the
+ * 3D panel, and a slice panel navigates meanwhile.
+ */
+export const followerModeOf = (mode: InteractionMode, target: DesignTarget): InteractionMode =>
+  mode === "PROBE" ? "PROBE" : mode === "DESIGN" && target === "mask" ? "DESIGN" : "NAVIGATE";
 
 /**
  * Keeps a slice panel's scope looking like the 3D scope: layer looks
- * (`layerMirror.ts`), the non-spatial dims (time, …), the probe targets and
- * the interaction mode. One way only — the slice panels carry no layer UI and
- * no keyboard handlers; everything is edited on the 3D scope, whose stores the
- * page's sidebar binds to.
+ * (`layerMirror.ts`), the non-spatial dims (time, …), the probe targets, the
+ * interaction mode and the held keys (Space's hand, the mask tool). One way
+ * only — the slice panels carry no layer UI and no keyboard handlers;
+ * everything is edited on the 3D scope, whose stores the page's sidebar binds
+ * to, and its `KeyboardModeController` is the one that hears a tool's key.
  *
  * Mounted inside the slice panel's scope (it writes there), reading the 3D
  * scope through the quad link. Layer copies go out at most once per frame: a
@@ -79,8 +84,14 @@ export const QuadFollowerMirror = () => {
     const sync = () => {
       const source = primary.modeStore.getState();
       const target = modeApi.getState();
-      const mode = followerModeOf(source.interactionMode);
+      // The target first: setting it disarms, and the tool below arms again.
+      if (target.designTarget !== source.designTarget) target.setDesignTarget(source.designTarget);
+      const mode = followerModeOf(source.interactionMode, source.designTarget);
       if (target.interactionMode !== mode) target.setInteractionMode(mode);
+      if (target.selectedMaskTool !== source.selectedMaskTool || target.maskTool !== source.maskTool) {
+        target.selectMaskTool(source.selectedMaskTool, source.maskTool !== null);
+      }
+      if (target.handHeld !== source.handHeld) target.setHandHeld(source.handHeld);
       if (target.probeFollowsCursor !== source.probeFollowsCursor) {
         target.setProbeFollowsCursor(source.probeFollowsCursor);
       }

@@ -5,7 +5,7 @@ import { reportErrorAs } from "@/core/notify";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import { MikroCoordinateSystem } from "@/core/linkers";
-import { Eye, Ruler, Waypoints } from "lucide-react";
+import { Eye, Move3d, Ruler, Waypoints } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -23,6 +23,7 @@ import CoordinateGraphView, {
   DEFAULT_MAX_DEPTH,
 } from "../components/coordinates/CoordinateGraphView";
 import EdgeTable, { assumedCount } from "../components/coordinates/EdgeTable";
+import { coordinateRegistrationLink } from "../components/registration/entry";
 import { isReferenceFrame, residentLabel } from "../components/coordinates/residents";
 import { AnyTransformation } from "../components/coordinates/types";
 import { CoordinateSystemInfoSidebar } from "../components/sidebars/CoordinateSystemInfoSidebar";
@@ -112,6 +113,22 @@ export const CoordinateSystemPage = asDetailQueryRoute(
       </Button>
     );
 
+    // Aligning by eye is its own page (`CoordinateRegistrationPage`): this
+    // space is held still there and the page asks which other one to bring in.
+    // Offered on every space, where "Register…" is the form for one that
+    // already knows its numbers.
+    const alignButton = (
+      <Button
+        variant="outline"
+        size="sm"
+        title="Place another coordinate system in this one by eye. Nothing is saved until you create it."
+        onClick={() => navigate(coordinateRegistrationLink(system.id))}
+      >
+        <Move3d className="mr-2 h-4 w-4" />
+        Align…
+      </Button>
+    );
+
     // Calibration is a property of the DATASET, not of the space it lives in —
     // the form takes a dataset id — so this only appears when a dataset is one
     // of the residents.
@@ -144,6 +161,7 @@ export const CoordinateSystemPage = asDetailQueryRoute(
         pageActions={
           <>
             {visualizeButton}
+            {alignButton}
             {isFrame ? registerButton : calibrateButton}
           </>
         }
@@ -178,7 +196,10 @@ export const CoordinateSystemPage = asDetailQueryRoute(
                         : "Nothing maps into this space."
                     }
                   />
-                  {isFrame && registerButton}
+                  <div className="flex flex-row flex-wrap gap-2">
+                    {alignButton}
+                    {isFrame && registerButton}
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">

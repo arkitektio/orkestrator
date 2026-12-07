@@ -449,6 +449,35 @@ ${REDUCE_EPILOGUE_WGSL}
 }
 `;
 
+/** The one line the r16f kernels encode a texel with (see `r16UnormKernel`). */
+const R16_HALF_ENCODE_WGSL =
+  "let half = pack2x16float(vec2<f32>(value * R16_INV_SCALE, 0.0)) & 0xffffu;";
+
+/**
+ * `r16unorm` variant (the `r16` atlas kind, `atlasFormat.ts`): the raw-uint16
+ * kernel above with the half encode REMOVED — the lane holds the raw 16 bits,
+ * which is what an `r16unorm` texel is. Derived from that kernel's source
+ * rather than written out a third time, so the addressing, the OR and the
+ * min/max reduce cannot drift; the build throws if the line it replaces ever
+ * moves. There is no f32-source twin: every uint16 array reaches the scene as
+ * raw `Uint16Array` chunks (`chunkFidelityForDtype`), and a brick with any
+ * other chunk representation falls back to the CPU repack.
+ * `r16unorm` is a legal `copyBufferToTexture` destination like every format;
+ * the arena stays (rather than a `textureStore`) for the reason it exists in
+ * the r8 kernel — one word can straddle two dispatches.
+ */
+function r16UnormKernel(source: string): string {
+  if (source.split(R16_HALF_ENCODE_WGSL).length !== 2) {
+    throw new Error("repackKernel: the r16 half-encode line moved; update r16UnormKernel");
+  }
+  return source.replace(
+    R16_HALF_ENCODE_WGSL,
+    "let half = u32(value); // r16unorm: the texel is the raw uint16",
+  );
+}
+
+export const REPACK_KERNEL_R16_UNORM_WGSL = r16UnormKernel(REPACK_KERNEL_R16_U16_WGSL);
+
 /**
  * rgba8 variant (3/4-channel uint8 pools — `atlasFormat.ts` `rgba8`): the r8
  * ARENA kernel with the channel slabs INTERLEAVED — texel `(px, py, z)` of
@@ -821,12 +850,12 @@ export function r8JobLayout(
  * kernels' `row_words` must both come from here.
  */
 export function arenaJobLayoutForKind(
-  kind: "r8" | "r16f" | "rgba8",
+  kind: "r8" | "r16" | "r16f" | "rgba8",
   stored: Vec3,
   channelCount: number,
 ): { rowBytes: number; imageRows: number; images: number; jobBytes: number } {
   if (kind === "rgba8") return arenaJobLayout(stored, Math.ceil(channelCount / 4), 4);
-  return arenaJobLayout(stored, channelCount, kind === "r16f" ? 2 : 1);
+  return arenaJobLayout(stored, channelCount, kind === "r16" || kind === "r16f" ? 2 : 1);
 }
 
 export function arenaJobLayout(

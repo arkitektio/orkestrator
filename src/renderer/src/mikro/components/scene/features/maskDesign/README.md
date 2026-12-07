@@ -43,6 +43,66 @@ merge (J) and delete (Del) across the whole mask
 - The staging card in the layer panel lists the objects, sets the draft's
   opacity, discards, and opens the commit dialog (`commitmaskdesign`).
 
+## Through the stack
+
+All four act on the ACTIVE object and the slice the pointer was last over
+(`store.focus`, kept current as that view steps through its stack; in the
+quad it is the panel under the pointer, so "the stack" is that panel's).
+
+- **C — copy from the nearest slice** (`tools/slices.ts` `nearestSliceShape`):
+  the object's shape on the nearest other slice that has it is written here.
+  Step a slice, press C, nudge the edge.
+- **T — fill between** (`planInterpolation`): for every two slices the object
+  is drawn on with a gap between them (at most 64 slices), the slices in the
+  gap are filled by shape-based interpolation — the two outlines' signed
+  distances blended (`shapesBetween`), exact at both ends. Shapes that do not
+  overlap at all fade instead of sliding: draw one in between. One undo step.
+- **3 — through the slices**: paint and erase with a ball instead of a disc
+  (`strokeSegment` with `depth`), round in the WORLD, so on a stack whose
+  slices are far apart a small brush still paints one slice; fill takes the
+  6-connected region through the slices (`fillVolumeAt`), in a smaller window
+  than the flat fill (±160 voxels, ±32 slices) and refused when it is open.
+  The hover preview shows this slice's part only.
+- **O — outlines** (also in the staging card): objects are drawn by their
+  edge with a trace of their inside (`colorizePlane` `outline`), so the image
+  under the mask shows. A write on a tile's edge redraws the tile next door,
+  whose edge voxels read it.
+
+Slices are found in what the session HOLDS (its chunks, and the base's loaded
+ones): editing a large mask, an object's slices that were never on screen are
+not seen. Lasso and the wand stay on their plane.
+
+## In the quad
+
+- With the quad up, a session is drawn in the three slice panels: XY, XZ and
+  YZ are each a 2D scope of their own, and each mounts `MaskDesignSession` on
+  the ONE session — the page scope's mask store, provided again below every
+  slice panel's provider (`shell/quad/QuadSceneFrame.tsx`). The plane comes
+  from the scope a session is mounted in (its layer's axes and affine, its
+  slice), so the tools need no notion of "which view".
+- The toolbar, the keys, the staging card and the commit stay the page's. The
+  3D scope's `KeyboardModeController` hears a tool's key and the quad's mirror
+  carries the target, the tool and its held state into the panels
+  (`QuadFollowerMirror`). Starting or resuming a session does not leave the
+  quad: `modeStore.flatPanels` says the flat views are already there.
+- A stroke in one panel shows in the others where their planes cross it: draft
+  tiles are versioned by BLOCK of the chunk on every axis, not by a plane's own
+  tile numbers (`MaskEditor.versionOf`).
+- Editing, each panel loads the base where it looks; a queued chunk is dropped
+  only when no panel wants it (`BaseMask.want`), and the "zoom in" line stands
+  while any panel is past its budget.
+- With no tool held, a click in a panel moves the quad's cursor as in Navigate,
+  so the other two planes are brought to the object being drawn.
+- The 3D panel draws the draft on the three planes through the cursor
+  (`MaskDraftThroughPoint`, placed by `planeQuadMatrix`): what the session
+  holds, over the volume (no depth test), nothing loaded for it.
+- The toolbar is in the quad's bottom bar, across all four panels; the
+  session's reader is mounted apart from it (`MaskDesignHost`), so moving the
+  bar never drops a read in flight.
+- Not there yet: fill, lasso and the wand work in the plane they are used in
+  (no 3D fill); the brush is a circle in voxels, so on anisotropic data it is
+  an ellipse in XZ and YZ (the ring shows it as it is).
+
 ## Editing a mask
 
 - A label row's ruler button opens an edit session on that mask's own grid
@@ -141,7 +201,8 @@ inverse affine gives mask voxels directly.
   (its visited map is that window, not the plane): a region past either is
   "open", and the fill is taken back with a reason.
 - The draft is drawn in 128² tiles (`DRAFT_TILE`), versioned per tile, so a
-  stroke re-uploads only what it touched, whatever the zarr chunk size.
+  stroke re-uploads only what it touched, whatever the zarr chunk size — and
+  only on the slices it touched, in whichever plane they are drawn.
 - The slice painted on is the brick planner's (`planeOnSlice`): the lattice z
   of `(0, 0, currentZ)`, floored; past the stack nothing paints, as nothing
   is drawn.

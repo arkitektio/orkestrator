@@ -168,15 +168,15 @@ describe("tools on the editor", () => {
     expect(pickAt(editor, plane, [0.5, 0.5])).toBe(0);
 
     // The draft redraws only the 128² tiles a step touched; an undo, every tile of its chunks.
-    const before = editor.versionOf("1.0.0", 0, 0);
+    const before = editor.versionOf("1.0.0", plane, 0, 0);
     editor.begin("Paint");
     strokeSegment(editor, plane, [1.5, 1.5], [1.5, 1.5], "paint", { radius: 0.5, activeId: 5, protectOthers: false });
     editor.end();
-    expect(editor.versionOf("1.0.0", 0, 0)).toBeGreaterThan(before);
-    const untouched = editor.versionOf("1.1.1", 0, 0);
+    expect(editor.versionOf("1.0.0", plane, 0, 0)).toBeGreaterThan(before);
+    const untouched = editor.versionOf("1.1.1", plane, 0, 0);
     editor.undo();
-    expect(editor.versionOf("1.0.0", 0, 0)).toBeGreaterThan(before);
-    expect(editor.versionOf("1.1.1", 0, 0)).toBe(untouched);
+    expect(editor.versionOf("1.0.0", plane, 0, 0)).toBeGreaterThan(before);
+    expect(editor.versionOf("1.1.1", plane, 0, 0)).toBe(untouched);
 
     const copy = editor.snapshot();
     copy.get("1.0.0")!.fill(0);

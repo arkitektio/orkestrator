@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VIEW_PLANES } from "@/core/data/scene/coords/viewAxes";
 import type { DisplayRemap } from "../../platform/model/displayRemap";
-import { createQuadLinkStore, cursorAtDepth, cursorToPanel, panelToCursor } from "./quadLink";
+import { createQuadLinkStore, cursorAtDepth, cursorToPanel, panelToCursor, sliceStepForKey } from "./quadLink";
 
 const cursor = [10, 20, 30] as const;
 
@@ -72,5 +72,29 @@ describe("createQuadLinkStore", () => {
     // After a hand zoom a refit no longer moves the shared zoom.
     link.getState().offerFitZoom("YZ", 1);
     expect(link.getState().zoom).toBe(7);
+  });
+});
+
+describe("the slice keys of the panel under the pointer", () => {
+  it("steps one slice on Page Down / Up and . / ,", () => {
+    expect(sliceStepForKey("PageDown", false)).toBe(1);
+    expect(sliceStepForKey("Period", false)).toBe(1);
+    expect(sliceStepForKey("PageUp", false)).toBe(-1);
+    expect(sliceStepForKey("Comma", false)).toBe(-1);
+  });
+
+  it("steps ten with Shift, and leaves every other key alone", () => {
+    expect(sliceStepForKey("PageDown", true)).toBe(10);
+    expect(sliceStepForKey("Comma", true)).toBe(-10);
+    expect(sliceStepForKey("ArrowRight", true)).toBeNull();
+    expect(sliceStepForKey("KeyB", false)).toBeNull();
+  });
+
+  it("remembers the hovered panel and whether the crosshair is drawn", () => {
+    const link = createQuadLinkStore();
+    expect(link.getState().crosshair).toBe(true);
+    link.getState().setHovered("XZ");
+    link.getState().setCrosshair(false);
+    expect(link.getState()).toMatchObject({ hovered: "XZ", crosshair: false });
   });
 });

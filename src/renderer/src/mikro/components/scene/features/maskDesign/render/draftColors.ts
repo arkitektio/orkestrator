@@ -14,6 +14,9 @@ import {
 
 const SPEC = INSTANCE_COLORMAP_SPECS[DEFAULT_INSTANCE_COLORMAP];
 
+/** How much of its opacity the inside of an object keeps while the draft is drawn as outlines. */
+export const OUTLINE_INTERIOR = 0.12;
+
 const fract = (value: number) => value - Math.floor(value);
 
 /** HSV → RGB in [0, 1], the shader's sector form. */
@@ -41,6 +44,12 @@ export const labelCss = (id: number, seed = 0): string => {
  * One plane of a chunk, as RGBA8 texels: `width × height`, row `j` is voxel
  * row `y = j`. Background is transparent. Colours are memoised per id: a
  * chunk holds few distinct ids.
+ *
+ * With `outline`, an object is drawn by its EDGE: a voxel with a neighbour of
+ * another id (4-connected) keeps its colour, the rest of the object only a
+ * trace of it (`OUTLINE_INTERIOR`), so the image under the mask shows. `read`
+ * is then asked one cell past every side, and may answer `outline.unknown`
+ * there for what cannot be told (not loaded): that is no edge.
  */
 export const colorizePlane = (
   read: (i: number, j: number) => number,
@@ -48,6 +57,7 @@ export const colorizePlane = (
   height: number,
   opacity: number,
   out: Uint8Array = new Uint8Array(width * height * 4),
+  outline: { unknown: number } | null = null,
 ): Uint8Array => {
   const cache = new Map<number, number>();
   const alpha = Math.round(Math.max(0, Math.min(1, opacity)) * 255);
@@ -65,6 +75,11 @@ export const colorizePlane = (
         const [r, g, b] = labelRgb(id);
         packed = ((Math.round(r * 255) << 24) | (Math.round(g * 255) << 16) | (Math.round(b * 255) << 8) | alpha) >>> 0;
         cache.set(id, packed);
+      }
+      if (outline) {
+        const other = (value: number) => value !== id && value !== outline.unknown;
+        const edge = other(read(i - 1, j)) || other(read(i + 1, j)) || other(read(i, j - 1)) || other(read(i, j + 1));
+        if (!edge) packed = ((packed & 0xffffff00) | Math.round(alpha * OUTLINE_INTERIOR)) >>> 0;
       }
       view.setUint32(at, packed);
     }

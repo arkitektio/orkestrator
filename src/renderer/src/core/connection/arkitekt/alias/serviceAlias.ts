@@ -45,11 +45,20 @@ export const isInsecureTransport = (alias: Alias): boolean => {
  * instance those that are not an insecure transport — plus any plain one this
  * profile routes through its mesh (`routed`), which lok may not call a mesh
  * address (a pinned host, a MagicDNS name).
+ *
+ * `requireTls` is the user's own, stricter rule (`transportPolicy.ts`): then
+ * only TLS aliases are usable, whatever network they are on.
  */
-export const usableAliases = (instance: Instance, routed: (alias: Alias) => boolean): Alias[] =>
-  isStrictInstance(instance)
+export const usableAliases = (
+  instance: Instance,
+  routed: (alias: Alias) => boolean,
+  requireTls = false,
+): Alias[] => {
+  if (requireTls) return instance.aliases.filter((alias) => alias.ssl);
+  return isStrictInstance(instance)
     ? instance.aliases.filter((alias) => !isInsecureTransport(alias) || routed(alias))
     : instance.aliases;
+};
 
 /** The part of the ranking the server decides: aliases without a priority after those with one. */
 const serverRank = (alias: Alias): [number, number] => [alias.priority == null ? 1 : 0, alias.priority ?? 0];

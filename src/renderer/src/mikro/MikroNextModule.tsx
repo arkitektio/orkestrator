@@ -33,6 +33,7 @@ import ScenesPage from "./pages/ScenesPage";
 import CollaborationsPage from "./pages/CollaborationsPage";
 import CollaborationPage from "./pages/CollaborationPage";
 import ScenePage from "./pages/ScenePage";
+import CoordinateRegistrationPage from "./pages/CoordinateRegistrationPage";
 import SceneRegistrationPage from "./pages/SceneRegistrationPage";
 import { LensPage } from "./pages/LensPage";
 import LensesPage from "./pages/LensesPage";
@@ -53,6 +54,8 @@ export const MikroNextModule = () => {
           path="coordinatesystems/:id"
           element={<CoordinateSystemPage />}
         />
+        {/* Its own page, opted into from a coordinate system. */}
+        <Route path="coordinatesystems/:id/register" element={<CoordinateRegistrationPage />} />
         <Route path="coordinatesystems" element={<CoordinateSystemsPage />} />
         <Route path="lenses" element={<LensesPage />} />
         <Route path="lenses/:id" element={<LensPage />} />

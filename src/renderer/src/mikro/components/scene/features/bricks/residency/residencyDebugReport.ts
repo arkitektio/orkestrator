@@ -61,8 +61,9 @@ export function buildResidencyDebugReport(input: ResidencyDebugInput): Record<st
     stats: { ...stats, chunkCacheBytes: input.chunkCacheBytes },
     /** How the store is being reached. `protocol: "http/1.1"` means at most
      * six requests per origin are on the wire however many were started —
-     * the first thing to read when loading looks sequential. Process-wide,
-     * ranged (sharded) reads only. */
+     * the first thing to read when loading looks sequential. Process-wide;
+     * `origins` has it per store origin (sampled on the first requests to
+     * each, and logged once to the console — `noteTransport`). */
     transport: { ...zarrTransportStats },
     /** Time-to-first-voxel decomposition for THIS scene open. The only
      * instrumentation that can see the cold open — perfMonitor only arms

@@ -94,6 +94,8 @@ export type { S3FetchConfigRefresher };
 
 export class ConfiguredS3Store implements ZarrStore {
   url: string | URL;
+  /** See `ZarrStore.cacheIdentity`. */
+  readonly cacheIdentity?: string;
   private cache: ByteBudgetByteCache;
   private lockManager: AsyncLockManager;
   private metadataPromise: Promise<void>;
@@ -110,9 +112,12 @@ export class ConfiguredS3Store implements ZarrStore {
        * for callers that have no way to mint new credentials.
        */
       refreshConfig?: S3FetchConfigRefresher;
+      /** See `ZarrStore.cacheIdentity`. */
+      cacheIdentity?: string;
     } = {},
   ) {
     this.url = workerFetchConfig.baseUrl;
+    this.cacheIdentity = options.cacheIdentity;
     this.cache = global_cache;
     this.lockManager = new AsyncLockManager();
     this.rotation = new CredentialRotation(

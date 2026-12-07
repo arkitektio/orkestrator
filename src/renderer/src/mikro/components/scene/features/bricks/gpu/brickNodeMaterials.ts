@@ -1430,13 +1430,17 @@ function emitShade(
    */
   diffuseWeight: any = null,
 ): any {
-  const out = vec3(baseColor).toVar("shadedColor");
-  const s = clamp(length(gradLevel).mul(u.uSurfaceGain), 0.0, 1.0).toVar("surfaceness");
+  // Unnamed variables throughout: this is emitted once per member and mode
+  // into ONE fragment function, and a fixed name declared twice makes three
+  // rename it and warn ("Declaration name 'shadedColor' … already in use")
+  // on every material build.
+  const out = vec3(baseColor).toVar();
+  const s = clamp(length(gradLevel).mul(u.uSurfaceGain), 0.0, 1.0).toVar();
   // Where the field is flat — homogeneous interior, noise floor — there is no
   // surface, and lighting a noise gradient turns dim tissue into glitter.
   If(s.greaterThan(0.0), () => {
-    const gPhys = gradLevel.div(max(voxelExtent, vec3(1e-9))).toVar("gradPhys");
-    const n = TSL.normalize(gPhys).toVar("shadeNormal");
+    const gPhys = gradLevel.div(max(voxelExtent, vec3(1e-9))).toVar();
+    const n = TSL.normalize(gPhys).toVar();
     // Face N at the viewer: the gradient points UP the intensity ramp — into
     // the object from outside, out of it from inside — so a surface would
     // otherwise go black purely because the ray entered from the dense side.
@@ -1454,20 +1458,20 @@ function emitShade(
     // cue where you are looking); a pure fixed key can leave the specimen
     // black. The specimen is static, so the fill reads as "lit in a room"
     // while you orbit, at no per-frame CPU cost.
-    const ndlKey = max(dot(n, view), 0.0).toVar("ndlKey");
-    const ndlFill = max(dot(n, fill), 0.0).toVar("ndlFill");
+    const ndlKey = max(dot(n, view), 0.0).toVar();
+    const ndlFill = max(dot(n, fill), 0.0).toVar();
     const diffuseFull = mix(
       u.uAmbient,
       float(1.0),
       clamp(ndlKey.add(w.mul(ndlFill)).div(total), 0.0, 1.0),
-    ).toVar("diffuseFull");
+    ).toVar();
     // `mix(1, diffuse, weight)` and NOT `diffuse * weight`: at weight 0 the
     // colour must pass through UNTOUCHED (a max projection keeps reading as
     // intensity), not go black. Specular is deliberately not weighted — it
     // adds light, so it can never darken a MIP below its true value.
     const diffuse = (
       diffuseWeight ? mix(float(1.0), diffuseFull, clamp(diffuseWeight, 0.0, 1.0)) : diffuseFull
-    ).toVar("diffuse");
+    ).toVar();
 
     // Blinn's half vector. For the key it reduces to H = V.
     const specKey = pow(max(dot(n, view), 0.0), u.uShininess);
@@ -1478,7 +1482,7 @@ function emitShade(
         u.uSpecular.mul(w).mul(specFill.mul(select(ndlFill.greaterThan(0.0), float(1.0), float(0.0)))),
       )
       .div(total)
-      .toVar("specular");
+      .toVar();
 
     const shaded = baseColor.mul(diffuse).add(vec3(specular));
     out.assign(mix(baseColor, shaded, s));

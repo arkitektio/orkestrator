@@ -325,6 +325,30 @@ describe("the race", () => {
     expect(probed).toEqual([LAN.host]);
   });
 
+  it("with TLS required, never probes a plain alias and answers on the TLS one", async () => {
+    const PLAIN: Alias = { ...alias("plain", "10.0.0.5"), ssl: false };
+    const probed = answering(PLAIN.host, PUBLIC.host);
+    const result = await probeService({
+      instance: instance(PLAIN, PUBLIC),
+      // Even the alias that answered last time, if it is plain.
+      cached: PLAIN,
+      controller: new AbortController(),
+      routed,
+      requireTls: true,
+    });
+    expect(result.id).toBe("pub");
+    expect(probed).toEqual([PUBLIC.host]);
+  });
+
+  it("with TLS required, a service with only plain addresses says so", async () => {
+    const PLAIN: Alias = { ...alias("plain", "localhost"), ssl: false };
+    const probed = answering(PLAIN.host);
+    await expect(
+      probeService({ instance: instance(PLAIN), controller: new AbortController(), routed, requireTls: true }),
+    ).rejects.toThrow("Require TLS");
+    expect(probed).toEqual([]);
+  });
+
   it("says no at once when the instance has no usable alias", async () => {
     await expect(probeService({ instance: instance(), controller: new AbortController(), routed })).rejects.toThrow("No working alias");
   });

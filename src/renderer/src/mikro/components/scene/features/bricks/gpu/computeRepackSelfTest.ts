@@ -1,7 +1,12 @@
 import { repackBrick, type RepackChunk } from "../octree/brickRepack";
 import type { BrickSpec } from "../octree/brickSpec";
 import type { LevelGeometry } from "../../../platform/coords/levelGeometry";
-import { getWebGPUDevice, type SceneRenderer } from "../../../platform/gpu/sceneRenderer";
+import {
+  deviceHasFeature,
+  getWebGPUDevice,
+  R16_UNORM_FEATURE,
+  type SceneRenderer,
+} from "../../../platform/gpu/sceneRenderer";
 import { createBrickAtlas, disposeBrickAtlas, type BrickAtlas } from "./brickAtlas";
 import { createGpuRepacker, type GpuRepacker } from "./computeRepack";
 import type { RepackDispatchInput } from "./repackKernel";
@@ -222,6 +227,14 @@ function makeR16U16Fixture(): Fixture {
   };
 }
 
+/** The raw-uint16 brick into an `r16unorm` atlas (`r16`): no encode at all,
+ * so the readback must equal the CPU repack value for value. Run only on a
+ * device with `texture-formats-tier1` — without it three would allocate
+ * `r16uint` for this texture. */
+function makeR16UnormFixture(): Fixture {
+  return { ...makeR16U16Fixture(), kind: "r16" };
+}
+
 export async function runGpuRepackSelfTest(
   renderer: SceneRenderer,
 ): Promise<GpuRepackSelfTestResult> {
@@ -242,10 +255,16 @@ export async function runGpuRepackSelfTest(
     if (!r16.pass) return { ...r16, detail: `r16f: ${r16.detail}` };
     const r16u16 = await runFixture(renderer, repacker, makeR16U16Fixture());
     if (!r16u16.pass) return { ...r16u16, detail: `r16f/u16: ${r16u16.detail}` };
+    let unormDetail = "not on this device";
+    if (deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
+      const r16unorm = await runFixture(renderer, repacker, makeR16UnormFixture());
+      if (!r16unorm.pass) return { ...r16unorm, detail: `r16unorm: ${r16unorm.detail}` };
+      unormDetail = r16unorm.detail;
+    }
     return {
       supported: true,
       pass: true,
-      detail: `f32: ${f32.detail}; r8: ${r8.detail}; r16f: ${r16.detail}; r16f/u16: ${r16u16.detail}`,
+      detail: `f32: ${f32.detail}; r8: ${r8.detail}; r16f: ${r16.detail}; r16f/u16: ${r16u16.detail}; r16unorm: ${unormDetail}`,
     };
   } finally {
     repacker.dispose();
@@ -370,7 +389,8 @@ async function readAtlasSlot(
   const gpuTexture = backend.get(atlas.texture)?.texture;
   if (!gpuTexture) throw new Error("atlas GPUTexture missing after initTexture");
 
-  const bytesPerTexel = atlas.kind === "r8" ? 1 : atlas.kind === "r16f" ? 2 : 4;
+  const is16 = atlas.kind === "r16" || atlas.kind === "r16f";
+  const bytesPerTexel = atlas.kind === "r8" ? 1 : is16 ? 2 : 4;
   const bytesPerRow =
     Math.ceil((size[0] * bytesPerTexel) / BYTES_PER_ROW_ALIGN) * BYTES_PER_ROW_ALIGN;
   const buffer = device.createBuffer({
@@ -392,7 +412,7 @@ async function readAtlasSlot(
     const out =
       atlas.kind === "r8"
         ? new Uint8Array(count)
-        : atlas.kind === "r16f"
+        : is16
           ? new Uint16Array(count)
           : new Float32Array(count);
     for (let z = 0; z < size[2]; z++) {
@@ -401,7 +421,7 @@ async function readAtlasSlot(
         const row =
           atlas.kind === "r8"
             ? new Uint8Array(mapped, offset, size[0])
-            : atlas.kind === "r16f"
+            : is16
               ? new Uint16Array(mapped, offset, size[0])
               : new Float32Array(mapped, offset, size[0]);
         out.set(row as never, (z * size[1] + y) * size[0]);

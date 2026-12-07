@@ -2,6 +2,7 @@
  * Main-thread helpers for communicating with the read-only codec worker.
  */
 
+import { noteTransport } from './timing.js'
 import { zarrTimingEnabled } from './timing.js'
 import type { DataType, TypedArray } from 'zarrita'
 import { get_ctr } from './internals/util.js'
@@ -250,8 +251,9 @@ export async function workerFetchRange(
     signal,
   )) as {
     parts: ArrayBuffer[] | null
-    timings?: { fetchMs?: number; fromHttpCache?: boolean | null; protocol?: string | null }
+    timings?: { fetchMs?: number; fromHttpCache?: boolean | null; protocol?: string | null; sampled?: boolean }
   }
+  noteTransport(store.baseUrl, response.timings?.protocol ?? null, response.timings?.sampled === true)
   return {
     parts: response.parts ?? undefined,
     timings: {
@@ -384,8 +386,10 @@ export async function workerFetchDecode<D extends DataType>(
       totalMs?: number
       fromHttpCache?: boolean | null
       protocol?: string | null
+      sampled?: boolean
     }
   }
+  noteTransport(store.baseUrl, response.timings?.protocol ?? null, response.timings?.sampled === true)
 
   const timings: WorkerDecodeTimings = {
     metaInitMs,

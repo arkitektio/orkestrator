@@ -68,6 +68,7 @@ import {
   shardCoordOf,
   type ShardingLayout,
 } from "./sharding"
+import { nativeCodecModule } from "../codecs/wasmCodecs"
 import { DEFAULT_SHARD_INDEX_CACHE } from "./shardIndexCache"
 
 /**
@@ -82,9 +83,21 @@ import { DEFAULT_SHARD_INDEX_CACHE } from "./shardIndexCache"
  * asset, leaving its relative `./internals/*` imports unresolved.
  */
 export function createDefaultWorker(): Worker {
-  return new Worker(new URL("./codec-worker.js", import.meta.url), {
+  const worker = new Worker(new URL("./codec-worker.js", import.meta.url), {
     type: "module",
   })
+  // The decompressors, compiled ONCE in this window and handed to every
+  // worker (a `WebAssembly.Module` is posted, not recompiled). Best effort:
+  // a worker that never gets it compiles its own on its first chunk.
+  void nativeCodecModule().then((module) => {
+    if (!module) return
+    try {
+      worker.postMessage({ type: "codec_module", module })
+    } catch {
+      // Terminated meanwhile, or a module this worker cannot receive.
+    }
+  })
+  return worker
 }
 
 /** Shared TextDecoder instance. */
@@ -304,7 +317,14 @@ const DEFAULT_CHUNK_CACHE: ChunkCache = {
 const storeIdMap = new WeakMap<object, number>()
 let storeIdCounter = 0
 
+/**
+ * The cache namespace of a store: its declared `cacheIdentity` when it has
+ * one (store objects over the same content then share decoded chunks, shard
+ * indexes and coalesced range batches), else an id of the store OBJECT.
+ */
 export function getStoreId(store: Readable): string {
+  const identity = (store as { cacheIdentity?: unknown }).cacheIdentity
+  if (typeof identity === "string" && identity.length > 0) return `content_${identity}`
   if (!storeIdMap.has(store)) {
     storeIdMap.set(store, storeIdCounter++)
   }
@@ -666,7 +686,8 @@ interface ShardRunContext {
  * Cancellation: the GET dies only when every member aborted
  * (`whenAllAborted`); each decode dies with its own member. Priority: the GET
  * rides the max of its members (WorkerPool runs higher numbers first), each
- * decode its own.
+ * decode its own, lifted over the fetches still queued at that priority
+ * (`downloadedDecodePriority`).
  */
 function executeShardRun(ctx: ShardRunContext, run: CoalescedRange<ShardBatchItem>): void {
   const members = run.items.map((entry) => entry.item)
@@ -706,7 +727,6 @@ function executeShardRun(ctx: ShardRunContext, run: CoalescedRange<ShardBatchIte
   }
   fetched.promise.then(
     (result) => {
-      if (result.timings.protocol) zarrTransportStats.protocol = result.timings.protocol
       if (zarrTimingEnabled()) logChunkTiming("[zarr run timing]", {
         shardPath: ctx.shardPath,
         parts: run.items.length,
@@ -736,9 +756,12 @@ function executeShardRun(ctx: ShardRunContext, run: CoalescedRange<ShardBatchIte
               ctx.useShared,
               signal,
             ),
-          livePriorityOf(member),
+          downloadedDecodePriority(livePriorityOf(member)),
         )
-        member.priorityRef?.attach(decode)
+        member.priorityRef?.follow(
+          (priority) => decode.updatePriority(downloadedDecodePriority(priority)),
+          decode.promise,
+        )
         decode.promise.then(member.onChunk, member.onError)
       })
     },
@@ -747,6 +770,26 @@ function executeShardRun(ctx: ShardRunContext, run: CoalescedRange<ShardBatchIte
     },
   )
 }
+
+/**
+ * The pool priority of decoding bytes that are ALREADY HERE: just above the
+ * request that brought them, so just above every fetch of its own urgency
+ * still waiting for a slot.
+ *
+ * A coalesced read comes back to the window as N compressed parts, each then
+ * queued as its own decode. At the member's own priority those decodes went
+ * to the BACK of their priority class (the queue is FIFO within one) — behind
+ * every fetch of the same plan not yet started. On a cold open that is the
+ * whole plan: the first shard's bytes sat downloaded while the pool's slots
+ * went to starting the other requests, and nothing reached the screen until
+ * the queue of fetches had drained. Finishing what is downloaded first costs
+ * a fetch a few milliseconds of slot and frees the compressed bytes.
+ *
+ * Half a step: priorities are integers (the plan generation, −1 for
+ * prefetch), so this never lifts a decode over a MORE urgent request — a
+ * prefetched part still waits for the on-screen fetches.
+ */
+export const downloadedDecodePriority = (priority: number): number => priority + 0.5
 
 /** A batch item's priority NOW: its live ref when it has one. */
 function livePriorityOf(item: { priority: number; priorityRef?: TaskPriority }): number {

@@ -1849,6 +1849,42 @@ mask everything downstream, so check touched files individually).
 
 ---
 
+**P36 — A layer's view range needs its object, and the object mounts late.**
+Reported as "2D and the quad often stay on the wrong pyramid level": a panel
+(any one of them, a different one each time) sat on the coarsest level with
+nothing in flight until the camera was touched. Not a budget and not a fetch
+stall — the PLAN held the root bricks only, because the layer had no
+`layerViewRanges` entry, and `planLayerNodes` without a view range plans
+exactly that. `computeSceneVisibility` gives a range only to a trackable whose
+`ref.current` exists, and a brick layer's group is not rendered until its plan
+has nodes, its pool exists and its material is compiled. The layers
+registered their trackable once, at mount, with the ref still empty; when the
+group appeared the trackable SET had not changed, and that set, the camera
+matrix and the layer list are all the visibility tracker listens to. So every
+open depended on a camera emission landing AFTER the shader compile (the
+fit, a resize), and a view whose camera was already at rest — a quad panel
+given its zoom by the link, a 2D view on a warm cache — never refined. The
+same hole on the way back: a pool rebuild (`rebuildPoolsForBudget`, a new
+device) unmounts the group, and a visibility pass in that window drops the
+range.
+Fix: `useLayerTrackable` (`platform/visibility/useLayerTrackable.ts`)
+registers again whenever the object behind the ref changes, which publishes
+a new set. Used by the plane, volume and label-volume layers; a new layer
+kind that tracks a late-mounting object must use it too. Symptom to
+recognise: the Center LOD badge at the coarsest level with the plan's target
+ALSO the coarsest at a zoom that wants finer, and the debug report's view
+range missing for the layer.
+Found beside it, narrower: an aborted brick fetch keeps its `inFlight` entry
+until it unwinds, and one aborted inside a POSTED repack unwinds only when
+the worker answers. A replan that took the brick back in that window skipped
+it as "being fetched" (reconcile, and `peekLiveFetch` dropped it from the
+queue), the fetch returned empty, and the brick stayed on its coarse parent
+until the plan next changed. `isFlying` no longer counts an aborted entry,
+and a fetch's `finally` removes only its own.
+*Check:* open a volume in the quad view several times, and a 2D view of one
+already cached: every panel reaches the level its zoom wants without being
+touched.
+
 ## 5. WebGPU backend (migration complete, 2026-07)
 
 The scene renders through three's **`WebGPURenderer`** on native WebGPU (macOS
@@ -2722,10 +2758,8 @@ one camera. What it costs:
   (0.55 for the 3D panel, 0.15 per slice), which the planner and the atlas
   allocator both read;
 - the decoded-chunk budget split four ways (`sceneDecodeBudget` counts each
-  panel as a scene), and NO sharing of decoded chunks between panels: each
-  scope opens its own zarr stores and the shared cache's keys name the store
-  object, so the XY panel and the 3D panel each fetch and decode what they
-  draw;
+  panel as a scene). Decoded chunks ARE shared between panels since R14 (the
+  cache key names the array, not the store object);
 - layer looks MIRRORED into the slice scopes (`layerMirror.ts`), because a
   layer card edits only its own scope.
 
@@ -2736,6 +2770,137 @@ compositor that renders per viewport. It retires the extra pools, the shares
 and the mirror. Measure the quad first: XZ / YZ on data stored in thin
 z-chunks read many chunks per slab, and that cost is the same in either
 design.
+
+**R14 — 16-bit texels, shared quad chunks, one copy less per chunk
+(2026-12-04).** Nothing here was seen on a GPU; each item says what to look at.
+
+- **`r16unorm` atlases** (`octree/atlasFormat.ts` kind `r16`). On a device
+  with `texture-formats-tier1` a uint16 intensity pool stores the RAW uint16:
+  the CPU repack writes straight into the transferable (no float scratch, no
+  scalar half encode), the GPU repack is the raw-uint16 arena kernel with the
+  encode line removed (`REPACK_KERNEL_R16_UNORM_WGSL`, derived from the u16
+  kernel's source), and a sample returns `raw / 65535` exactly where `r16f`
+  kept an 11-bit significand. Same 2 B/texel, same `dataScale`, same shader —
+  no plan or budget moves. Pools exist before the device does, so the kind is
+  a module flag set from the adapter probe before a scope is built
+  (`sceneScopeBuild.ts`, `adapterHasFeature`); `attachRenderer` checks the
+  device it is given and, if the hint was wrong, refuses the kind for the
+  session and rebuilds the pools as `r16f`. Labels and phasor slabs stay
+  `r32f`. *Check:* pool report `atlas.kind` "r16" on a uint16 image; picture
+  identical to before in MIP / VOLUME / ISO and under tricubic; DebugPanel GPU
+  self-test reports `r16unorm` passing.
+  **Having the format is not being able to filter it** (found live,
+  2026-12-04): with `texture-formats-tier1` Dawn still reported `R16Unorm` as
+  UnfilterableFloat, every `bindGroup_object` over such an atlas was refused
+  and uint16 layers drew nothing. The kind is now admitted only when a bind
+  group with `sampleType: "float"` over a 3D `r16unorm` texture validates
+  (`core/data/scene/gpu/formatFilterable.ts`): asked on a throwaway device in
+  the adapter probe, and again on the renderer's own device at attach (which
+  falls back to `r16f` and rebuilds the pools). *Check:* a uint16 volume
+  draws, no `CreateBindGroup` error; on such a device no `r16unorm` texture
+  is created at all.
+- **The quad view's panels share decoded chunks.** A scene image store names
+  its content (`ZarrStore.cacheIdentity`, set in `platform/sources/zarrSources.ts`),
+  and `getStoreId` uses that name instead of the store object's id, so four
+  scopes over one array hit the same entries of the shared decode cache (and
+  the same shard indexes). `SharedChunkCache` remembers every scope that read
+  or wrote an entry: releasing one scope passes the entry on instead of
+  dropping it under a panel that still draws it. NOT shared: fetches in
+  flight (each scope's `ChunkService` still dedupes only its own), so two
+  panels asking for the same chunk in the same moment both decode it. The
+  budget split per panel (R13) is unchanged. *Check:* opening the quad on a
+  loaded volume, `bytesDecoded` of the slice panels stays near zero for
+  levels the 3D panel already holds.
+- **A decoded chunk is copied once, not twice** (`runner/internals/decodeTarget.ts`,
+  `patches/numcodecs@0.3.2.patch`). The codec worker allocates the chunk's
+  SharedArrayBuffer up front and blosc / zstd / lz4 copy from the wasm heap
+  straight into it; before, the codec copied into a fresh array and the worker
+  copied that into the shared one. Applies when the chunk keeps its dtype
+  (uint8, float32, uint16 as raw16, anything at 'exact'); an edge chunk's
+  corner is cut straight into a shared buffer. MEASURED in node on a 16 MB
+  uint16 chunk (compression ratio ~1.7): 22.5 → 21.8 ms blosc-lz4, 23.3 →
+  22.7 ms blosc-zstd, 42.0 → 41.4 ms zstd — about 3%, one 16 MB copy being
+  ~0.9 ms. The saving is real but small: decompression is the cost.
+- **The decompressors are our own SIMD build** (`core/data/zarr/codecs/`:
+  `orkcodecs.wasm`, loader `wasmCodecs.ts`; sources `tools/zarr-codecs/codecs.c`
+  + c-blosc at a pinned commit; `pnpm build:zarr-codecs`, needs Emscripten;
+  the wasm is committed). One module holds blosc (lz4, lz4hc, zstd, blosclz),
+  zstd and lz4, decode only, with blosc's SSE2 shuffle / bitshuffle compiled
+  to wasm SIMD — numcodecs ships them scalar, as two base64-inlined modules.
+  The pipeline tries it first (`nativeFirstCodec` in `codec-pipeline.ts`) and
+  falls back to numcodecs for anything it hands back (`null`): blosc-zlib,
+  a zstd frame without a size and no target buffer, corrupt input, a module
+  that failed to load. numcodecs is imported only when that happens, and
+  still does all encoding. Each worker compiles the module at spawn
+  (`warmCommonCodecs`) and drops an instance whose memory grew past 192 MiB
+  (a wasm memory never shrinks). MEASURED in node (V8, Apple Silicon) on
+  16 MB uint16 chunks written by numcodecs-python, decoding into a shared
+  buffer:
+
+  | chunk | numcodecs | own build | |
+  |---|---|---|---|
+  | blosc lz4 + shuffle | 25.8 ms | 6.1 ms | 4.2× |
+  | blosc zstd + shuffle | 26.4 ms | 8.5 ms | 3.1× |
+  | blosc zstd + bitshuffle | 23.7 ms | 11.7 ms | 2.0× |
+  | zstd | 42.2 ms | 29.4 ms | 1.4× |
+  | lz4 | 19.3 ms | 4.6 ms | 4.2× |
+
+  Correctness is pinned against chunks written by the reference
+  implementations (`codecs/__fixtures__/generate.py`) — numcodecs.js cannot
+  write them, it always compresses with typesize 1 and never shuffles.
+  *Check:* `workerDecodeMs` in the `__ZARR_TIMING__` log on a blosc pyramid,
+  before and after; no "[zarr] native codecs unavailable" warning in a codec
+  worker (that would mean the packaged app does not serve the `.wasm`).
+- **Widened dtypes are decoded and widened in one go**
+  (`decodeWidened`: `wasmCodecs.ts`, `codec-pipeline.ts`; `widenTargetFor` in
+  `decodeTarget.ts`). At the default fidelity int8/int16/int32/uint32/float64
+  (and uint16 where it is not kept raw) leave the worker as float32. That was
+  decompress, copy out of the heap, then a converting `set` into the shared
+  buffer — which V8 does one element at a time for a SharedArrayBuffer
+  (measured 3.6 ms per 8 M int16, 0.7 ms into a plain buffer). The module now
+  widens on its own heap (`ork_widen_f32`, vectorized) and the shared buffer
+  gets a plain copy: 2–7 ms less per 16 MB int16 chunk in node. Only for one
+  native compressor over little-endian plain bytes and a full chunk; anything
+  else takes the old path. Values are bit-identical to `Float32Array.set`
+  (tested per dtype). *Check:* `workerDecodeMs` + `promoteMs` on an int16
+  volume (promoteMs should read ~0).
+- **The module is compiled once per window** and posted to each codec worker
+  (`createDefaultWorker` → `codec_module` → `adoptNativeCodecModule`); a worker
+  whose first chunk beats the message compiles its own, as before. *Check:* one
+  request for `orkcodecs-*.wasm` in the network panel on a cold open, not one
+  per worker.
+- **`fzstd` is the fallback, not the decoder**, for fabriks blobs, konnektion
+  rows and Parquet pages (`core/data/zarr/codecs/zstd.ts`): the wasm zstd when
+  it is loaded on the thread (34 ms against 198 ms for a 16 MB frame, node),
+  `fzstd` until then and for what the build hands back.
+- **Requests carry a fetch priority** (`NetworkPriority` in `chunkService.ts`,
+  `SerializedRequestInit.priority`): `high` for the backdrop, on-screen bricks
+  and probes, `low` for the margin band, halo refines and the adjacent
+  prefetch. It orders what is already handed to the browser and is the stream
+  priority an HTTP/2 server is told; over HTTP/1.1 it only orders the queue
+  behind the six sockets. A chunk in flight keeps the hint it was sent with.
+  High and low requests never share a coalesced shard read (the batch key
+  carries the request options) — they are dispatched at different times
+  anyway. *Check:* the Priority column of the network panel during a 2D pan.
+- **Downloaded parts decode before queued fetches**
+  (`downloadedDecodePriority`, `get-worker.ts`). A coalesced shard read
+  returns to the window as N compressed parts, each queued as its own decode
+  at its member's priority — which, FIFO within a priority, put it behind
+  every fetch of the same plan not yet started. On a cold open the first
+  shard's bytes sat downloaded while the slots went to starting requests.
+  The decode now rides half a step above its member (integers: generation,
+  −1 prefetch), so never above a more urgent request. *Check:* time from
+  first `fetch_range` answer to first brick on a cold sharded open; the
+  cold-open timeline's first-voxel stamp should move earlier.
+- **The store's protocol is said once** (`noteTransport`, `runner/timing.ts`).
+  Each worker reads the Resource Timing entry of its first requests to an
+  origin (three at most, until one names a protocol); the window logs
+  `[zarr] <origin> answers over h2` once per origin, WARNS for `http/1.1`
+  (six requests on the wire, whatever the pool starts), and keeps it in the
+  debug report (`transport.origins`). A cross-origin response can hide the
+  protocol unless the gateway sends `Timing-Allow-Origin`; after six empty
+  samples that is logged once instead. It used to be recorded for ranged
+  (sharded) reads only, and nowhere but the debug report.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices

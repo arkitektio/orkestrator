@@ -5,7 +5,9 @@ import type { MaskGrid } from "../grid/maskGrid";
 import type { WindowReader } from "@/mikro/lib/zarr/windowReader";
 import { describeError, isAbort } from "@/core/notify";
 import { BaseMask, BaseValueError, type BaseSource } from "../session/baseMask";
-import { MaskEditor } from "../session/maskEditor";
+import { MaskEditor, planeAtDepth, type MaskPlane } from "../session/maskEditor";
+import type { DepthReach } from "../tools/apply";
+import { bitmapRect, nearestSliceShape, planInterpolation, writeBitmap } from "../tools/slices";
 import { WandImageSource } from "../session/wandImage";
 import { DEFAULT_WAND_OPTIONS, DEFAULT_WAND_SMOOTH, type WandOptions } from "../tools/wand";
 import { MAX_DISPLAY_ID, PROVISIONAL_ID_BASE } from "./ids";
@@ -38,6 +40,15 @@ export type MaskSession = {
 
 export type MaskInstance = { id: number; voxels: number };
 
+/**
+ * The slice the session's one-key actions act on: the plane the pointer was
+ * last over (in the quad, of the panel it was over), kept current as that
+ * view steps through its stack. `depth` is null for a flat image.
+ */
+export type MaskFocus = { plane: MaskPlane; depth: DepthReach | null };
+
+const LOADING_HERE = "The mask is still loading there — try again in a moment.";
+
 export type MaskDesignState = {
   session: MaskSession | null;
   editor: MaskEditor | null;
@@ -60,6 +71,12 @@ export type MaskDesignState = {
   /** Paint only over background (and the active id); erase only the active id. */
   protectOthers: boolean;
   draftOpacity: number;
+  /** Draw objects by their edge, so the image under the mask shows. */
+  draftOutline: boolean;
+  /** Paint, erase and fill reach through the slices (a ball, a 3D region), not just the plane. */
+  volumetric: boolean;
+  /** Where "copy" and "fill between" act (see `MaskFocus`). */
+  focus: MaskFocus | null;
   canUndo: boolean;
   canRedo: boolean;
   /** One line for the toolbar: why the last gesture did nothing. */
@@ -93,6 +110,13 @@ export type MaskDesignState = {
   setBrushRadius: (radius: number) => void;
   setProtectOthers: (protect: boolean) => void;
   setDraftOpacity: (opacity: number) => void;
+  setDraftOutline: (outline: boolean) => void;
+  setVolumetric: (volumetric: boolean) => void;
+  setFocus: (focus: MaskFocus | null) => void;
+  /** Copy the active object's shape here from the nearest slice that has it. One undo step. */
+  copyFromNearestSlice: () => void;
+  /** Fill in the active object on the slices between the ones it is drawn on. One undo step. */
+  fillBetweenSlices: () => void;
   setMessage: (message: string | null) => void;
   setCommitting: (committing: boolean) => void;
   /** Close the session after a commit. */
@@ -107,7 +131,7 @@ export const MAX_BRUSH_RADIUS = 200;
 
 const idle = (): Pick<
   MaskDesignState,
-  "session" | "editor" | "baseMask" | "instances" | "changedChunks" | "remapped" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing"
+  "session" | "editor" | "baseMask" | "instances" | "changedChunks" | "remapped" | "activeId" | "nextId" | "canUndo" | "canRedo" | "message" | "committing" | "focus"
 > => ({
   session: null,
   editor: null,
@@ -121,6 +145,7 @@ const idle = (): Pick<
   canRedo: false,
   message: null,
   committing: false,
+  focus: null,
 });
 
 /**
@@ -176,6 +201,8 @@ export const createMaskDesignStore = () =>
       brushRadius: 6,
       protectOthers: true,
       draftOpacity: 0.6,
+      draftOutline: false,
+      volumetric: false,
 
       start: (session) => {
         get().baseMask?.dispose();
@@ -274,6 +301,80 @@ export const createMaskDesignStore = () =>
         set({ brushRadius: Math.max(MIN_BRUSH_RADIUS, Math.min(MAX_BRUSH_RADIUS, radius)) }),
       setProtectOthers: (protectOthers) => set({ protectOthers }),
       setDraftOpacity: (draftOpacity) => set({ draftOpacity }),
+      setDraftOutline: (draftOutline) => set({ draftOutline }),
+      setVolumetric: (volumetric) => set({ volumetric }),
+      setFocus: (focus) => set({ focus }),
+      copyFromNearestSlice: () => {
+        const { editor, baseMask, committing, focus, activeId, protectOthers } = get();
+        if (!editor || committing || editor.editing) return;
+        if (!focus) {
+          set({ message: "Move the pointer over the slice to copy onto first." });
+          return;
+        }
+        if (!focus.depth) {
+          set({ message: "This image is one slice: there is none to copy from." });
+          return;
+        }
+        const source = nearestSliceShape(editor, focus.plane, focus.depth.axis, activeId);
+        if (!source) {
+          set({ message: "The active object is on no other slice yet — draw it on one first." });
+          return;
+        }
+        const missing = editor.missing(focus.plane, bitmapRect(source.shape));
+        if (missing.length > 0) {
+          baseMask?.request(missing);
+          set({ message: LOADING_HERE });
+          return;
+        }
+        editor.begin("Copy slice");
+        writeBitmap(editor, focus.plane, source.shape, activeId, protectOthers);
+        const changed = editor.end();
+        set({ message: changed ? null : "This slice already holds that shape." });
+        settle();
+      },
+      fillBetweenSlices: () => {
+        const { editor, baseMask, committing, focus, activeId, protectOthers } = get();
+        if (!editor || committing || editor.editing) return;
+        if (!focus) {
+          set({ message: "Move the pointer over a slice of the stack to fill first." });
+          return;
+        }
+        const depth = focus.depth;
+        if (!depth) {
+          set({ message: "This image is one slice: there is nothing between." });
+          return;
+        }
+        const plan = planInterpolation(editor, focus.plane, depth.axis, activeId);
+        if (plan.slices.length === 0) {
+          set({
+            message:
+              plan.drawn < 2
+                ? "Draw the active object on two slices with a gap between them, then fill between."
+                : plan.skipped > 0
+                  ? "The slices it is drawn on are too far apart to join — draw one in between."
+                  : "There is no gap between the slices the active object is drawn on.",
+          });
+          return;
+        }
+        const missing = plan.slices.flatMap(({ z, shape }) =>
+          editor.missing(planeAtDepth(focus.plane, depth.axis, z), bitmapRect(shape)),
+        );
+        if (missing.length > 0) {
+          baseMask?.request([...new Set(missing)]);
+          set({ message: LOADING_HERE });
+          return;
+        }
+        editor.begin("Fill between");
+        for (const { z, shape } of plan.slices) {
+          writeBitmap(editor, planeAtDepth(focus.plane, depth.axis, z), shape, activeId, protectOthers);
+        }
+        editor.end();
+        set({
+          message:
+            plan.skipped > 0 ? "Some of its slices are too far apart to join and were left: draw one in between." : null,
+        });
+        settle();
+      },
       setMessage: (message) => set({ message }),
       setCommitting: (committing) => set({ committing }),
       committed: () => {

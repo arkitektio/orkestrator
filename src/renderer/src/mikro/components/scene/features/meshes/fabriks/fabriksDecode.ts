@@ -1,4 +1,4 @@
-import { decompress as zstdDecompress } from "fzstd";
+import { zstdDecompress } from "@/core/data/zarr/codecs/zstd";
 import type { FabriksEncoding } from "./fabriksManifest";
 import type { VoxelBox } from "./fabriksGrid";
 
@@ -129,6 +129,8 @@ const decompressBlob = (
   what: string,
 ): Uint8Array => {
   if (compression !== "ZSTD") return blob;
+  // No size passed: a fabriks frame states its own, and the check below is
+  // what compares it with the row.
   const out = zstdDecompress(blob);
   if (out.byteLength !== expectedBytes) {
     throw new Error(

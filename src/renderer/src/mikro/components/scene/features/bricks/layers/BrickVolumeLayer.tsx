@@ -42,6 +42,7 @@ import {
 import { useBrushSkeletonStoreApi } from "../../annotations/enhancers/brushSkeletonStore";
 import { useSceneStore, useSceneStoreApi } from "../../../platform/stores/sceneStore";
 import { useViewerStore } from "../../../platform/stores/viewerStore";
+import { useLayerTrackable } from "../../../platform/visibility/useLayerTrackable";
 import {
   createVolumeNodeMaterial,
   updateChannelNodes,
@@ -141,8 +142,6 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   const brushApi = useBrushSkeletonStoreApi();
   const { createPointAnnotation } = useCreateSceneAnnotation();
 
-  const register = useViewerStore((s) => s.register);
-  const unregister = useViewerStore((s) => s.unregister);
   const isDebug = useViewerStore((s) => s.debug);
   // SCALAR plan subscriptions only (P9c/P17): the plan OBJECT gets a new
   // identity on every replan (≤5/s during a pan — its node list changes), but
@@ -278,11 +277,8 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     [viewerStoreApi, sceneStoreApi, layerId],
   );
 
-  useEffect(() => {
-    const refProxy = { kind: "layer" as const, id: layerId, ref: groupRef };
-    register(refProxy);
-    return () => unregister(refProxy);
-  }, [layerId, register, unregister]);
+  // Again whenever the group mounts or unmounts, not once: see the hook.
+  useLayerTrackable(layerId, groupRef);
 
   // VALUE-stable (the NetworkCollectionLayer idiom): a per-tick layer
   // replacement recomputes, but an unchanged placement returns the SAME

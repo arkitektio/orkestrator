@@ -4,8 +4,10 @@
 
 import type { Chunk, DataType } from 'zarrita'
 
+import { adoptNativeCodecModule } from '../codecs/wasmCodecs.js'
 import { create_codec_pipeline, warmCommonCodecs } from './internals/codec-pipeline.js'
-import { createBuffer, get_ctr, get_strides } from './internals/util.js'
+import { decodeTargetFor, edgeChunkOf, keepsOwnDtype, widenTargetFor } from './internals/decodeTarget.js'
+import { createBuffer, get_ctr } from './internals/util.js'
 import {
   deserializeRequestInit,
   fetchS3Path,
@@ -38,36 +40,6 @@ try {
   performance.addEventListener('resourcetimingbufferfull', () => performance.clearResourceTimings())
 } catch {
   // Not every worker runtime exposes the Resource Timing buffer API.
-}
-
-function fixEdgeChunkShapeStride<D extends DataType>(
-  chunk: Chunk<D>,
-  actualChunkShape?: number[],
-): Chunk<D> {
-  if (actualChunkShape) {
-    const expectedElements = actualChunkShape.reduce((a, b) => a * b, 1)
-    const actualElements = (chunk.data as unknown as ArrayLike<unknown>).length
-    if (actualElements === expectedElements) {
-      return {
-        data: chunk.data,
-        shape: actualChunkShape,
-        stride: get_strides(actualChunkShape, 'C'),
-      }
-    }
-    if (actualElements > expectedElements) {
-      const src = chunk.data as unknown as { readonly [i: number]: unknown; readonly length: number }
-      const Ctr = (chunk.data as unknown as { constructor: new (n: number) => typeof chunk.data }).constructor
-      const dst = new Ctr(expectedElements)
-      const srcStrides = get_strides(chunk.shape, 'C')
-      copySubRegion(src, srcStrides, dst as unknown as { [i: number]: unknown; length: number }, actualChunkShape)
-      return {
-        data: dst,
-        shape: actualChunkShape,
-        stride: get_strides(actualChunkShape, 'C'),
-      }
-    }
-  }
-  return chunk
 }
 
 function convertChunkToTexturePrecision(
@@ -282,36 +254,6 @@ const DTYPE_BY_PROMOTED_ARRAY = new Map<Function, 'uint8' | 'uint16' | 'float32'
   [Float32Array, 'float32'],
 ])
 
-function copySubRegion(
-  src: { readonly [i: number]: unknown; readonly length: number },
-  srcStrides: number[],
-  dst: { [i: number]: unknown; length: number },
-  subShape: number[],
-  srcOffset = 0,
-  dstOffset = 0,
-  dim = 0,
-): void {
-  if (dim === subShape.length - 1) {
-    for (let i = 0; i < subShape[dim]; i++) {
-      dst[dstOffset + i] = src[srcOffset + i]
-    }
-    return
-  }
-
-  const dstStride = subShape.slice(dim + 1).reduce((a, b) => a * b, 1)
-  for (let i = 0; i < subShape[dim]; i++) {
-    copySubRegion(
-      src,
-      srcStrides,
-      dst,
-      subShape,
-      srcOffset + i * srcStrides[dim],
-      dstOffset + i * dstStride,
-      dim + 1,
-    )
-  }
-}
-
 const pipelineByMetaId = new Map<number, ReturnType<typeof create_codec_pipeline>>()
 const metaByMetaId = new Map<number, CodecChunkMeta>()
 
@@ -340,9 +282,32 @@ function parseAbsoluteRange(header: string | null | undefined): { start: number;
 interface TransportInfo {
   fromHttpCache: boolean | null
   protocol: string | null
+  /** The entry was looked up (so a null protocol means "hidden", not "not asked"). */
+  sampled?: boolean
 }
 
 const UNKNOWN_TRANSPORT: TransportInfo = Object.freeze({ fromHttpCache: null, protocol: null })
+
+/**
+ * The protocol is sampled for the first requests to each origin even with
+ * timing off, so the window can say what the store speaks (`noteTransport`):
+ * until one names a protocol, a handful of times at most. Per worker.
+ */
+const ORIGIN_SAMPLE_ATTEMPTS = 3
+const originSamplesLeft = new Map<string, number>()
+
+function shouldSampleTransport(baseUrl: string): boolean {
+  const left = originSamplesLeft.get(baseUrl) ?? ORIGIN_SAMPLE_ATTEMPTS
+  if (left <= 0) return false
+  originSamplesLeft.set(baseUrl, left - 1)
+  return true
+}
+
+function sampleTransport(baseUrl: string, responseUrl: string): TransportInfo {
+  const info = transportInfoFor(responseUrl)
+  if (info.protocol) originSamplesLeft.set(baseUrl, 0)
+  return { ...info, sampled: true }
+}
 
 /**
  * Only called when the request asked for timing: `getEntriesByName` walks the
@@ -373,9 +338,10 @@ async function fetchChunkBytes(
 ): Promise<{ bytes: Uint8Array | undefined; transport: TransportInfo }> {
   const init: RequestInit = { ...(deserializeRequestInit(requestInit) ?? {}), signal }
   const response = await fetchS3Path(store, path, init)
+  const sample = timing || shouldSampleTransport(store.baseUrl)
 
   if (response.status === 404) {
-    return { bytes: undefined, transport: timing ? transportInfoFor(response.url) : UNKNOWN_TRANSPORT }
+    return { bytes: undefined, transport: sample ? sampleTransport(store.baseUrl, response.url) : UNKNOWN_TRANSPORT }
   }
 
   if (response.status !== 200 && response.status !== 206) {
@@ -383,7 +349,7 @@ async function fetchChunkBytes(
   }
 
   const body = new Uint8Array(await response.arrayBuffer())
-  const transport = timing ? transportInfoFor(response.url) : UNKNOWN_TRANSPORT
+  const transport = sample ? sampleTransport(store.baseUrl, response.url) : UNKNOWN_TRANSPORT
 
   // Sharded inner chunk: the main thread asked for `bytes=a-b` inside a shard.
   // A gateway that ignores Range answers 200 with the WHOLE shard — slice
@@ -448,6 +414,11 @@ type WorkerMessage =
       parts: FetchRangePart[]
     }
   | {
+      /** The compiled decompressors, from the window (`createDefaultWorker`). */
+      type: 'codec_module'
+      module: WebAssembly.Module
+    }
+  | {
       /** Coalesced read, decode half: one part's compressed bytes in, one
        * decoded and promoted chunk out. */
       type: 'decode'
@@ -494,19 +465,46 @@ async function decodeOne(
   useSharedArrayBuffer: boolean,
 ): Promise<DecodedPartMessage> {
   const pipeline = getPipeline(metaId)
-  const decodeStartedAt = now()
-  let chunk = (await pipeline.decode(rawBytes)) as Chunk<DataType>
-  const decodeMs = now() - decodeStartedAt
-
-  const reshapeStartedAt = now()
-  chunk = fixEdgeChunkShapeStride(chunk, actualChunkShape)
-  const reshapeMs = now() - reshapeStartedAt
-
-  const promoteStartedAt = now()
   const meta = metaByMetaId.get(metaId)
   if (!meta) {
     throw new Error(`No metadata registered for metaId ${metaId}`)
   }
+  const decodeStartedAt = now()
+  // Where the chunk is going to live anyway (a SharedArrayBuffer in its own
+  // dtype), when that is known up front: the decompressor then writes there
+  // and nothing below copies. See `decodeTarget.ts` for when it is not.
+  const target = decodeTargetFor({
+    dataType: meta.data_type,
+    chunkShape: meta.chunk_shape,
+    textureFidelity,
+    useSharedArrayBuffer,
+    isEdgeChunk: actualChunkShape !== undefined,
+  })
+  // Or, for a dtype that leaves here as float32 anyway, decode and widen in
+  // one go (`widenTargetFor`); `null` back means "not this chunk", and the
+  // ordinary decode below runs with nothing lost but the allocation.
+  const widenTarget = target
+    ? undefined
+    : widenTargetFor({
+        dataType: meta.data_type,
+        chunkShape: meta.chunk_shape,
+        textureFidelity,
+        useSharedArrayBuffer,
+        isEdgeChunk: actualChunkShape !== undefined,
+      })
+  const widened = widenTarget ? await pipeline.decodeWidened(rawBytes, widenTarget) : null
+  let chunk = (widened ?? (await pipeline.decode(rawBytes, target))) as Chunk<DataType>
+  const decodeMs = now() - decodeStartedAt
+
+  const reshapeStartedAt = now()
+  chunk = edgeChunkOf(
+    chunk,
+    actualChunkShape,
+    useSharedArrayBuffer && keepsOwnDtype(meta.data_type, textureFidelity),
+  )
+  const reshapeMs = now() - reshapeStartedAt
+
+  const promoteStartedAt = now()
   const promoted = promoteChunkForTexture(chunk, meta.data_type, textureFidelity, useSharedArrayBuffer)
   const promoteMs = now() - promoteStartedAt
 
@@ -548,11 +546,20 @@ function beginRequest(id: number): AbortSignal {
   return controller.signal
 }
 
-// Spend the idle time between spawn and first task on the codec imports.
-warmCommonCodecs()
+// The decompressors are NOT loaded at spawn any more: the window compiles the
+// wasm module once and posts it (`codec_module`, right behind the spawn), and
+// this worker instantiates that. A chunk that arrives first makes the worker
+// compile its own, as it always did.
 
 ctx.onmessage = async (event: MessageEvent<WorkerMessage>) => {
   const msg = event.data
+
+  if (msg.type === 'codec_module') {
+    adoptNativeCodecModule(msg.module)
+    // Instantiate now, in the idle time before the first task.
+    warmCommonCodecs()
+    return
+  }
 
   if (msg.type === 'cancel') {
     // The request's own `finally` removes the entry; keeping it until then

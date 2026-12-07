@@ -14,6 +14,14 @@ export type MaskPlane = {
   fixed: readonly number[];
 };
 
+/** The plane parallel to `plane` at index `depth` of `depthAxis`: another slice of the same stack. */
+export const planeAtDepth = (plane: MaskPlane, depthAxis: number, depth: number): MaskPlane => {
+  if (plane.fixed[depthAxis] === depth) return plane;
+  const fixed = [...plane.fixed];
+  fixed[depthAxis] = depth;
+  return { xAxis: plane.xAxis, yAxis: plane.yAxis, fixed };
+};
+
 export type PlaneAccess = {
   width: number;
   height: number;
@@ -58,7 +66,22 @@ export type PlaneRect = { minX: number; minY: number; maxX: number; maxY: number
  */
 export const DRAFT_TILE = 128;
 
-const tileKey = (key: string, tx: number, ty: number) => `${key}#${tx}.${ty}`;
+/**
+ * A draft tile's name: the chunk and, per grid axis, which `DRAFT_TILE`-sized
+ * block of the chunk it lies in. Named by BLOCK, not by the plane's own tile
+ * numbers, so the planes through one voxel agree: a stroke on an XY slice
+ * moves the version an XZ panel asks for where the two cross (the quad draws
+ * three planes of one session), and leaves the slices it did not touch alone.
+ */
+const tileKey = (key: string, blocks: readonly number[]) => `${key}#${blocks.join(".")}`;
+
+/** The block of every axis `plane` fixes, within its chunk; its x / y entries are filled per tile. */
+const planeBlocks = (plane: MaskPlane, chunks: readonly number[]): number[] =>
+  plane.fixed.map((value, axis) =>
+    axis === plane.xAxis || axis === plane.yAxis
+      ? 0
+      : Math.floor((value - Math.floor(value / chunks[axis]) * chunks[axis]) / DRAFT_TILE),
+  );
 
 const UNLOADED = "unloaded" as const;
 
@@ -70,7 +93,7 @@ const UNLOADED = "unloaded" as const;
  * Plain mutable state on purpose — a stroke writes thousands of voxels a
  * frame, and none of that goes through React. The store owns one editor per
  * session and republishes a revision after each step; the draft overlay asks
- * `versionOf(key)` which chunks changed since it last drew them.
+ * `versionOf(key, plane, tx, ty)` which tiles changed since it last drew them.
  */
 export class MaskEditor {
   readonly delta: ChunkDelta;
@@ -270,11 +293,15 @@ export class MaskEditor {
 
   /**
    * Bumped whenever voxels of a draft tile change (`DRAFT_TILE`, numbered
-   * within chunk `key` along the plane's x / y); an undo or redo bumps every
-   * tile of the chunks it restores. 0 for one never touched.
+   * within chunk `key` along `plane`'s x / y), from whichever plane they were
+   * written; an undo or redo bumps every tile of the chunks it restores. 0 for
+   * one never touched.
    */
-  versionOf(key: string, tx: number, ty: number): number {
-    return Math.max(this.remapVersion, this.versions.get(key) ?? 0, this.tileVersions.get(tileKey(key, tx, ty)) ?? 0);
+  versionOf(key: string, plane: MaskPlane, tx: number, ty: number): number {
+    const blocks = planeBlocks(plane, this.grid.chunks);
+    blocks[plane.xAxis] = tx;
+    blocks[plane.yAxis] = ty;
+    return Math.max(this.remapVersion, this.versions.get(key) ?? 0, this.tileVersions.get(tileKey(key, blocks)) ?? 0);
   }
 
   /** The touched chunks, copied: what a commit bakes while the session goes on. */
@@ -319,8 +346,23 @@ export class MaskEditor {
     let lastSlot = -1;
     let lastTx = -1;
     let lastTy = -1;
+    const blocks = planeBlocks(plane, chunks);
     const offsetOf = (x: number, y: number, cx: number, cy: number) =>
       fixedOffset + (x - cx * chunkX) * strides[xAxis] + (y - cy * chunkY) * strides[yAxis];
+    /**
+     * The tile holding `(x, y)` is drawn again too. For a voxel on a tile's
+     * edge: the draft's outline mode draws a voxel by its neighbours, so the
+     * tile next door shows this write as well.
+     */
+    const neighbourBlocks = [...blocks];
+    const bumpTileAt = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= width || y >= height) return;
+      const cx = Math.floor(x / chunkX);
+      const cy = Math.floor(y / chunkY);
+      neighbourBlocks[xAxis] = Math.floor((x - cx * chunkX) / DRAFT_TILE);
+      neighbourBlocks[yAxis] = Math.floor((y - cy * chunkY) / DRAFT_TILE);
+      this.tileVersions.set(tileKey(keyFor(cx, cy), neighbourBlocks), this.version);
+    };
 
     return {
       width,
@@ -379,9 +421,17 @@ export class MaskEditor {
           lastSlot = slot;
           lastTx = tx;
           lastTy = ty;
-          lastTile = tileKey(key, tx, ty);
+          blocks[xAxis] = tx;
+          blocks[yAxis] = ty;
+          lastTile = tileKey(key, blocks);
         }
         this.tileVersions.set(lastTile, ++this.version);
+        const inX = (x - cx * chunkX) % DRAFT_TILE;
+        const inY = (y - cy * chunkY) % DRAFT_TILE;
+        if (inX === 0) bumpTileAt(x - 1, y);
+        if (inX === DRAFT_TILE - 1 || x === (cx + 1) * chunkX - 1) bumpTileAt(x + 1, y);
+        if (inY === 0) bumpTileAt(x, y - 1);
+        if (inY === DRAFT_TILE - 1 || y === (cy + 1) * chunkY - 1) bumpTileAt(x, y + 1);
       },
     };
   }

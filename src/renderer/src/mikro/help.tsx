@@ -373,6 +373,22 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  coordinateRegistration: (
+    <PageHelp
+      intro="Line up two coordinate systems that nothing connects yet. One is held still, the other is moved onto it, and the registration is only created when you say so."
+      steps={[
+        <>Everything that lives in the moving coordinate system is drawn over the one held still. If the two start far apart, the moving one is brought onto the other once, as a starting point.</>,
+        <>Under <b>Allow</b>, choose how freely it may move, then drag it in the viewer until it fits.</>,
+        <>For a precise fit, click matching points on both sides under <b>Landmarks</b>.</>,
+        <>Under <b>Creates</b>, choose whether the moving one is placed in the other, or both are placed in a new shared coordinate system.</>,
+        <>Press <b>Create</b>. Leaving the page instead leaves nothing behind.</>,
+      ]}
+      tips={[
+        <>Use the swap button to hold the other one still.</>,
+        <>Undo with <b>⌘Z</b>, redo with <b>⇧⌘Z</b>. Switch to the <b>Layers</b> tab to adjust contrast on either side.</>,
+      ]}
+    />
+  ),
   sceneRegistration: (
     <PageHelp
       intro="Line up the layers of a scene by hand. You move one layer until it sits correctly on a reference layer, then save the result as a registration."

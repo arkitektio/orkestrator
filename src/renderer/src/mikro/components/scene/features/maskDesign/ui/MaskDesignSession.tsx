@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 
@@ -8,13 +8,15 @@ import { useViewerStore } from "../../../platform/stores/viewerStore";
 import { chunkStrides, parseChunkKey } from "../grid/chunks";
 import { colorizePlane } from "../render/draftColors";
 import { DRAFT_RENDER_ORDER } from "../render/renderOrder";
-import { DRAFT_TILE, chunksOnPlane, type MaskEditor, type MaskPlane } from "../session/maskEditor";
+import { DRAFT_TILE, UNLOADED_ID, chunksOnPlane, type MaskEditor, type MaskPlane } from "../session/maskEditor";
 import { ZOOM_IN_MESSAGE, viewRect } from "../session/viewRect";
 import {
-  latticeZOf,
+  depthReachOf,
   planeFrame,
   planeFrameKey,
   planeOnSlice,
+  planeQuadMatrix,
+  planesThroughWorld,
   samePlane,
   type PlaneFrame,
 } from "../session/planeMapping";
@@ -26,6 +28,12 @@ import { MaskCapture } from "./MaskCapture";
  * chunk on the current plane, coloured as the label layer will colour it) and
  * the capture plane the held tools draw through. 2D only — mounted by
  * `shell/TwoDScene.tsx`, and only while a mask session is open.
+ *
+ * It may be mounted more than once on ONE session: each of the quad's slice
+ * panels is a 2D scope of its own, given the page scope's mask store
+ * (`shell/quad`). The plane comes from the scope it is mounted in — its
+ * layer's axes and affine, its slice — so each panel paints its own plane of
+ * the same voxels, and a stroke in one shows where the others cross it.
  */
 export const MaskDesignSession = () => {
   const session = useMaskDesignStore((s) => s.session);
@@ -34,12 +42,10 @@ export const MaskDesignSession = () => {
   return <MaskPlaneSession session={session} />;
 };
 
-const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
+/** The frame the session's source layer gives this scope, stable while what it is built from is. */
+const useSessionFrame = (session: MaskSession): PlaneFrame | null => {
   const sceneApi = useSceneStoreApi();
   const dimSelections = useViewerStore((s) => s.dimSelections);
-  const currentZ = useViewerStore((s) => s.currentZ);
-  const interactionMode = useModeStore((s) => s.interactionMode);
-  const committing = useMaskDesignStore((s) => s.committing);
   // A SCALAR key, not the layer: the layer object is replaced on every
   // contrast tick, and a new frame redraws the whole draft.
   const frameKey = useSceneStore((s) => {
@@ -52,7 +58,25 @@ const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
     // The key STANDS FOR the layer and the selections it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frameKey, session.grid, session.sourceLayerId, sceneApi]);
+  return frame;
+};
+
+const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
+  const currentZ = useViewerStore((s) => s.currentZ);
+  const interactionMode = useModeStore((s) => s.interactionMode);
+  const committing = useMaskDesignStore((s) => s.committing);
+  const frame = useSessionFrame(session);
   const plane = useMemo(() => (frame ? planeOnSlice(frame, currentZ) : null), [frame, currentZ]);
+  const maskApi = useMaskDesignStoreApi();
+  // The slice the one-key actions act on follows this view as it steps — when
+  // it is this view's (the pointer was last here), or nobody's yet.
+  useEffect(() => {
+    if (!frame || !plane) return;
+    const focus = maskApi.getState().focus;
+    if (focus && (focus.plane.xAxis !== plane.xAxis || focus.plane.yAxis !== plane.yAxis)) return;
+    if (focus && samePlane(focus.plane, plane)) return;
+    maskApi.getState().setFocus({ plane, depth: depthReachOf(frame) });
+  }, [frame, plane, maskApi]);
   if (!frame) return null;
   return (
     <>
@@ -63,6 +87,36 @@ const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
   );
 };
 
+/**
+ * The draft in a 3D view: where the three planes of the grid through `point`
+ * (this scope's three-space) cut it. For a view that draws slices somewhere
+ * else — the quad's 3D panel, whose point is the quad's cursor — so what is
+ * painted in the slice panels shows where it sits in the volume. It draws
+ * what the session holds and loads nothing; drawn over the volume, not into
+ * it (the draft never tests depth).
+ */
+export const MaskDraftThroughPoint = ({ point }: { point: readonly [number, number, number] | null }) => {
+  const session = useMaskDesignStore((s) => s.session);
+  if (!session || !point) return null;
+  return <DraftThroughPoint session={session} point={point} />;
+};
+
+const DraftThroughPoint = ({ session, point }: { session: MaskSession; point: readonly [number, number, number] }) => {
+  const frame = useSessionFrame(session);
+  const found = frame ? planesThroughWorld(frame, point) : [];
+  // The planes move only when the point enters another voxel: keep their identity until then.
+  const key = found.map((plane) => `${plane.xAxis}.${plane.yAxis}|${plane.fixed.join(",")}`).join(";");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const planes = useMemo(() => found, [key]);
+  if (!frame) return null;
+  return (
+    <>
+      {planes.map((plane) => (
+        <DraftMaskOverlay key={`${plane.xAxis}.${plane.yAxis}`} frame={frame} plane={plane} />
+      ))}
+    </>
+  );
+};
 
 // ── the base, as far as the view reaches ─────────────────────────────────
 
@@ -74,14 +128,25 @@ const VIEW_BUDGET_BYTES = 256 * 1024 * 1024;
 /**
  * Editing, the base mask loads where the view is: the chunks of the plane on
  * screen, nearest the centre first, with a margin so a pan finds them ready.
- * Queued chunks the view has left are dropped. Zoomed out past
- * `VIEW_BUDGET_BYTES` nothing new is asked for, and the toolbar says why.
+ * Queued chunks no view wants any more are dropped (`BaseMask.want`: the
+ * quad's panels each run one of these). Zoomed out past `VIEW_BUDGET_BYTES`
+ * nothing new is asked for, and the toolbar says why while any view is.
  */
 const BaseViewportLoader = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPlane }) => {
   const baseMask = useMaskDesignStore((s) => s.baseMask);
   const editor = useMaskDesignStore((s) => s.editor);
   const maskApi = useMaskDesignStoreApi();
   const last = useRef({ at: 0, key: "" });
+  const view = useId();
+
+  useEffect(() => {
+    if (!baseMask) return;
+    return () => {
+      baseMask.release(view);
+      const state = maskApi.getState();
+      if (!baseMask.anyOverBudget && state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
+    };
+  }, [baseMask, view, maskApi]);
 
   useFrame(({ camera }) => {
     if (!baseMask || !editor) return;
@@ -98,10 +163,10 @@ const BaseViewportLoader = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPl
     const chunkBytes = editor.delta.chunkLength * 4;
     const state = maskApi.getState();
     if (keys.length * chunkBytes > VIEW_BUDGET_BYTES) {
+      baseMask.overBudget(view);
       if (state.message !== ZOOM_IN_MESSAGE) state.setMessage(ZOOM_IN_MESSAGE);
       return;
     }
-    if (state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
     const cx = (rect.minX + rect.maxX) / 2;
     const cy = (rect.minY + rect.maxY) / 2;
     const { chunks } = editor.grid;
@@ -112,9 +177,8 @@ const BaseViewportLoader = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPl
         (coord[plane.yAxis] + 0.5) * chunks[plane.yAxis] - cy,
       );
     };
-    const wanted = new Set(keys);
-    baseMask.forgetQueued((chunk) => wanted.has(chunk));
-    baseMask.request([...keys].sort((a, b) => distance(a) - distance(b)));
+    baseMask.want(view, [...keys].sort((a, b) => distance(a) - distance(b)));
+    if (!baseMask.anyOverBudget && state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
   });
   return null;
 };
@@ -127,6 +191,7 @@ type Tile = {
   version: number;
   plane: MaskPlane;
   frame: PlaneFrame;
+  outline: boolean;
 };
 
 const UNIT_PLANE = new THREE.PlaneGeometry(1, 1);
@@ -140,6 +205,7 @@ const DraftMaskOverlay = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPlan
   const editor = useMaskDesignStore((s) => s.editor);
   const revision = useMaskDesignStore((s) => s.revision);
   const opacity = useMaskDesignStore((s) => s.draftOpacity);
+  const outline = useMaskDesignStore((s) => s.draftOutline);
   const invalidate = useThree((s) => s.invalidate);
   const groupRef = useRef<THREE.Group>(null);
   const tiles = useRef(new Map<string, Tile>());
@@ -165,17 +231,17 @@ const DraftMaskOverlay = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPlan
       tiles.current.delete(key);
     }
     for (const [key, { chunk, tx, ty }] of wanted) {
-      const version = editor.versionOf(chunk, tx, ty);
+      const version = editor.versionOf(chunk, plane, tx, ty);
       const tile = tiles.current.get(key);
-      if (tile && tile.version === version && tile.frame === frame && samePlane(tile.plane, plane)) continue;
-      const next = drawTile(editor, frame, plane, chunk, tx, ty, tile);
+      if (tile && tile.version === version && tile.frame === frame && tile.outline === outline && samePlane(tile.plane, plane)) continue;
+      const next = drawTile(editor, frame, plane, chunk, tx, ty, tile, outline);
       if (!next) continue;
       next.mesh.material.opacity = opacity;
       if (!tile) group.add(next.mesh);
       tiles.current.set(key, { ...next, version });
     }
     invalidate();
-  }, [editor, revision, plane, frame, opacity, invalidate]);
+  }, [editor, revision, plane, frame, opacity, outline, invalidate]);
 
   useEffect(() => {
     for (const tile of tiles.current.values()) tile.mesh.material.opacity = opacity;
@@ -193,8 +259,6 @@ const DraftMaskOverlay = ({ frame, plane }: { frame: PlaneFrame; plane: MaskPlan
   return <group ref={groupRef} />;
 };
 
-const scratchMatrix = new THREE.Matrix4();
-
 /** (Re)draw one `DRAFT_TILE` of a chunk's slice of the plane into its quad. */
 const drawTile = (
   editor: MaskEditor,
@@ -204,6 +268,7 @@ const drawTile = (
   tx: number,
   ty: number,
   tile: Tile | undefined,
+  outline: boolean,
 ): Omit<Tile, "version"> | null => {
   const buffer = editor.chunk(key);
   if (!buffer) return null;
@@ -221,6 +286,8 @@ const drawTile = (
   const width = Math.min(DRAFT_TILE, chunks[xAxis] - inX, shape[xAxis] - originX);
   const height = Math.min(DRAFT_TILE, chunks[yAxis] - inY, shape[yAxis] - originY);
   if (width <= 0 || height <= 0) return null;
+  // Before anything is allocated: a plane this frame cannot place draws nothing.
+  if (!planeQuadMatrix(frame, plane, originX, originY, width, height)) return null;
   let base = 0;
   plane.fixed.forEach((value, axis) => {
     if (axis === xAxis || axis === yAxis) return;
@@ -229,14 +296,21 @@ const drawTile = (
   const sx = strides[xAxis];
   const sy = strides[yAxis];
   // Through the session's id map: a merged object draws as its target, a deleted one not at all.
-  const read = (i: number, j: number) => editor.mapId(buffer[base + (inX + i) * sx + (inY + j) * sy]);
+  const inChunk = (i: number, j: number) => editor.mapId(buffer[base + (inX + i) * sx + (inY + j) * sy]);
+  // Outlines ask one voxel past the tile: through the plane, which crosses chunks.
+  const access = outline ? editor.plane(plane) : null;
+  const read = access
+    ? (i: number, j: number) =>
+        i >= 0 && j >= 0 && i < width && j < height ? inChunk(i, j) : access.read(originX + i, originY + j)
+    : inChunk;
+  const edges = outline ? { unknown: UNLOADED_ID } : null;
 
   let texture = tile?.texture;
   if (texture && texture.image.width === width && texture.image.height === height) {
-    colorizePlane(read, width, height, 1, texture.image.data as Uint8Array);
+    colorizePlane(read, width, height, 1, texture.image.data as Uint8Array, edges);
   } else {
     texture?.dispose();
-    texture = new THREE.DataTexture(colorizePlane(read, width, height, 1), width, height, THREE.RGBAFormat);
+    texture = new THREE.DataTexture(colorizePlane(read, width, height, 1, undefined, edges), width, height, THREE.RGBAFormat);
     texture.magFilter = THREE.NearestFilter;
     texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
@@ -262,10 +336,9 @@ const drawTile = (
     mesh.material.map = texture;
     mesh.material.needsUpdate = true;
   }
-  mesh.matrix
-    .copy(frame.latticeToWorld)
-    .multiply(scratchMatrix.makeTranslation(originX + width / 2, originY + height / 2, latticeZOf(frame, plane)))
-    .multiply(scratchMatrix.makeScale(width, height, 1));
+  const placement = planeQuadMatrix(frame, plane, originX, originY, width, height);
+  if (!placement) return null;
+  mesh.matrix.copy(frame.latticeToWorld).multiply(placement);
   mesh.matrixWorldNeedsUpdate = true;
-  return { mesh, texture, plane, frame };
+  return { mesh, texture, plane, frame, outline };
 };

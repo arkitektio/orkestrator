@@ -21,6 +21,27 @@ const COUNTED_CHUNK_KEYS_CAP = 8192;
 export type ZarrArrayHandle = Parameters<typeof getChunkWorker>[0];
 
 /**
+ * The browser's own queue, beside ours. `priority` (the number) orders tasks
+ * in the worker pool; this is the Fetch priority hint the request itself
+ * carries — which of the requests ALREADY handed to the network goes out
+ * first, and the stream priority an HTTP/2 server is told. On-screen bricks
+ * ask `high`, anything fetched ahead of need (the margin band, halo refines,
+ * the adjacent-slab prefetch) `low`, so a prefetch burst never sits in front
+ * of a brick the user is looking at.
+ *
+ * A chunk already in flight keeps the hint it was sent with: a later, more
+ * urgent subscriber raises its pool priority, not its request's.
+ */
+export type NetworkPriority = "high" | "low" | "auto";
+
+const NETWORK_OPTS: Record<NetworkPriority, { priority: NetworkPriority } | undefined> = {
+  high: { priority: "high" },
+  low: { priority: "low" },
+  auto: undefined,
+};
+const networkOpts = (network: NetworkPriority) => NETWORK_OPTS[network] as never;
+
+/**
  * The residency manager's decoded-chunk layer — the closed field set that IS
  * the P8/P10 mechanism (OCTREE_RENDERER.md §2.8): its view of the window's
  * one shared, byte-budgeted chunk cache (`sceneDecodeBudget`), in-flight sharing (one decode per chunk however many bricks want
@@ -215,6 +236,7 @@ export class ChunkService {
     storeId: string,
     coordsList: number[][],
     priority: number,
+    network: NetworkPriority = "auto",
   ): Promise<Chunk<DataType>>[] {
     const out: Promise<Chunk<DataType>>[] = new Array(coordsList.length);
     const fresh: { index: number; key: string; abort: AbortController }[] = [];
@@ -244,6 +266,7 @@ export class ChunkService {
       {
         pool: workerPool,
         priority,
+        opts: networkOpts(network),
         signal: this.fetchAbort.signal,
         signals: fresh.map((entry) => entry.abort.signal),
         priorityRefs: fresh.map((entry) => this.chunkPriorities.get(entry.abort)),
@@ -284,6 +307,7 @@ export class ChunkService {
     storeId: string,
     chunkCoords: number[],
     priority: number,
+    network: NetworkPriority = "auto",
   ): Promise<Chunk<DataType>> {
     const key = `${storeId}:${chunkCoords.join(",")}`;
     const existing = this.inFlightChunks.get(key);
@@ -316,6 +340,7 @@ export class ChunkService {
     const promise = getChunkWorker(arr, chunkCoords, {
       pool: workerPool,
       priority,
+      opts: networkOpts(network),
       priorityRef: livePriority,
       signal: AbortSignal.any([this.fetchAbort.signal, chunkAbort.signal]),
       useSharedArrayBuffer: true,

@@ -81,7 +81,7 @@ import { linkBuilder } from "@/core/smart/builder";
 import { LineageNodeKind } from "@/mikro/api/graphql";
 import { lineageLink } from "@/mikro/components/lineage/lineageGraph";
 import { lensRegistry } from "@/mikro/lib/lenses/lensRegistry";
-import { sceneRegistrationLink } from "@/mikro/components/registration/entry";
+import { coordinateRegistrationLink, sceneRegistrationLink } from "@/mikro/components/registration/entry";
 import { visualizationLink } from "@/mikro/lib/visualize";
 import { LENS_IDENTIFIERS, isLensIdentifier } from "@/mikro/lenses";
 import {
@@ -1044,6 +1044,54 @@ export const MIKRO_ACTIONS: Record<string, MikroAction> = {
       }
 
       navigate(sceneRegistrationLink(selected.id));
+    },
+  },
+  // Aligning two coordinate systems nothing connects yet is a page too
+  // (mikro/pages/CoordinateRegistrationPage): both are previewed in one
+  // picture and nothing is written until Create. Two ways in: from one system
+  // (the page asks which other), or by dropping one system on another — the
+  // drop target (`state.left`) is held still, the dragged one moves.
+  'align-coordinatesystem-interactively': {
+    title: 'Align Another Coordinate System…',
+    description:
+      'Show another coordinate system over this one, move it into place by hand or with landmark pairs, and create the registration between them',
+    icon: Waypoints,
+    conditions: [
+      { type: 'identifier', identifier: '@mikro/coordinatesystem' },
+      { type: 'nopartner' },
+    ],
+    collections: ['coordinatesystem'],
+    execute: async ({ state, navigate }) => {
+      const selected = state.left.find(
+        (item) => item.identifier === '@mikro/coordinatesystem',
+      );
+      if (!selected?.id) {
+        throw new Error('No coordinate system selected for Align action');
+      }
+      navigate(coordinateRegistrationLink(selected.id));
+    },
+  },
+  'align-coordinatesystem-onto-coordinatesystem': {
+    title: 'Align Onto This',
+    description:
+      'Show the dragged coordinate system over this one and move it into place; nothing is created until you say so',
+    icon: Waypoints,
+    conditions: [
+      { type: 'identifier', identifier: '@mikro/coordinatesystem' },
+      { type: 'partner', partner: '@mikro/coordinatesystem' },
+    ],
+    collections: ['coordinatesystem'],
+    execute: async ({ state, navigate }) => {
+      const fixed = state.left.find(
+        (item) => item.identifier === '@mikro/coordinatesystem',
+      );
+      const moving = state.right?.find(
+        (item) => item.identifier === '@mikro/coordinatesystem',
+      );
+      if (!fixed?.id || !moving?.id || fixed.id === moving.id) {
+        throw new Error('Aligning needs two different coordinate systems');
+      }
+      navigate(coordinateRegistrationLink(fixed.id, moving.id));
     },
   },
   'update-mikro-folder': {

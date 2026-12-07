@@ -99,7 +99,9 @@ export function createSyncRepackDispatcher(): RepackDispatcher {
       const output: BrickArray =
         job.kind === "r8"
           ? new Uint8Array(job.elementCount)
-          : new Float32Array(job.elementCount);
+          : job.kind === "r16"
+            ? new Uint16Array(job.elementCount)
+            : new Float32Array(job.elementCount);
       const result = repackBrick({ ...job.input, output });
       return Promise.resolve({ ...result, data: output });
     },
@@ -248,7 +250,7 @@ export function createWorkerRepackDispatcher(
       const data: BrickArray =
         entry.kind === "r8" || entry.kind === "rgba8"
           ? new Uint8Array(response.buffer)
-          : entry.kind === "r16f"
+          : entry.kind === "r16" || entry.kind === "r16f"
             ? new Uint16Array(response.buffer)
             : new Float32Array(response.buffer);
       entry.resolve({

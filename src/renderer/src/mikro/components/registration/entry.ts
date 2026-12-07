@@ -15,3 +15,13 @@ export const REGISTRATION_ROUTE_SUFFIX = "register";
 /** `/mikro/scenes/:id/register`. */
 export const sceneRegistrationLink = (sceneId: string): string =>
   `/mikro/scenes/${encodeURIComponent(sceneId)}/${REGISTRATION_ROUTE_SUFFIX}`;
+
+/**
+ * `/mikro/coordinatesystems/:id/register[?with=:other]`: align another
+ * coordinate system (`other`, the one that moves) to this one (`id`, held
+ * still). Without `with`, the page asks which.
+ */
+export const coordinateRegistrationLink = (fixedId: string, movingId?: string | null): string =>
+  `/mikro/coordinatesystems/${encodeURIComponent(fixedId)}/${REGISTRATION_ROUTE_SUFFIX}${
+    movingId ? `?with=${encodeURIComponent(movingId)}` : ""
+  }`;

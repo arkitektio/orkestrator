@@ -18,7 +18,7 @@ import { interleaveSlabsRgba8, rgba8OutputBytes } from "./rgbaPack";
 
 export type RepackWorkerRequest = {
   id: number;
-  kind: "r8" | "r16f" | "r32f" | "rgba8";
+  kind: "r8" | "r16" | "r16f" | "r32f" | "rgba8";
   elementCount: number;
   input: Omit<RepackBrickInput, "output">;
   /** A previously returned output buffer, transferred back for reuse (the
@@ -56,7 +56,7 @@ ctx.onmessage = (event: MessageEvent<RepackWorkerRequest>) => {
     const bytesNeeded =
       kind === "rgba8"
         ? rgba8OutputBytes(elementCount, input.spec.channelCount)
-        : elementCount * (kind === "r8" ? 1 : kind === "r16f" ? 2 : 4);
+        : elementCount * (kind === "r8" ? 1 : kind === "r16" || kind === "r16f" ? 2 : 4);
     let backing: ArrayBuffer;
     if (recycled && recycled.byteLength === bytesNeeded) {
       backing = recycled;
@@ -95,7 +95,14 @@ ctx.onmessage = (event: MessageEvent<RepackWorkerRequest>) => {
         output as Uint8Array,
       );
     } else {
-      output = kind === "r8" ? new Uint8Array(backing) : new Float32Array(backing);
+      // r16 (r16unorm): the texel is the raw uint16, so the repack writes
+      // straight into the transferable — no scratch, no encode.
+      output =
+        kind === "r8"
+          ? new Uint8Array(backing)
+          : kind === "r16"
+            ? new Uint16Array(backing)
+            : new Float32Array(backing);
       result = repackBrick({ ...input, output });
     }
     const response: RepackWorkerResponse = {

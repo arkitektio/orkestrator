@@ -11,11 +11,22 @@ import { useViewerStoreApi } from "../../../platform/stores/viewerStore";
 import { labelRgb } from "../render/draftColors";
 import { PreviewSurface } from "../render/previewSurface";
 import { OUTLINE_RENDER_ORDER, PREVIEW_RENDER_ORDER } from "../render/renderOrder";
-import { UNLOADED_ID, type MaskPlane, type PlaneRect } from "../session/maskEditor";
-import { latticeZOf, planeAtWorld, samePlane, type PlaneFrame } from "../session/planeMapping";
+import { UNLOADED_ID, planeAtDepth, type MaskPlane, type PlaneRect } from "../session/maskEditor";
+import { depthReachOf, latticeZOf, planeAtWorld, samePlane, type PlaneFrame } from "../session/planeMapping";
 import { planWandWindow, reachesOpenEdge, wandCellOf, type WandImage } from "../session/wandImage";
 import { useMaskDesignStoreApi, type MaskDesignState, type MaskSession } from "../store/maskDesignStore";
-import { FILL_REACH, fillAt, lassoFill, pickAt, strokeSegment } from "../tools/apply";
+import {
+  FILL_REACH,
+  VOLUME_FILL_DEPTH,
+  VOLUME_FILL_REACH,
+  brushDepthReach,
+  fillAt,
+  fillVolumeAt,
+  lassoFill,
+  pickAt,
+  strokeSegment,
+  type BrushOptions,
+} from "../tools/apply";
 import { PREVIEW_ALPHA, PREVIEW_FLOOD_LIMIT, brushPreview, floodPreview, wandPreview } from "../tools/preview";
 import type { Point2 } from "../tools/raster";
 import { growWandRegion, wandWrite, type WandField, type WandRegion } from "../tools/wand";
@@ -141,8 +152,24 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
   const locate = (event: ThreeEvent<PointerEvent>): At | null => {
     const currentZ = viewerApi.getState().currentZ;
     const world = intersectDrawPlane(event.ray, currentZ, hit.current);
-    return world ? planeAtWorld(frameRef.current, world, currentZ) : null;
+    const at = world ? planeAtWorld(frameRef.current, world, currentZ) : null;
+    // The pointer is on this view's slice: the one-key actions act here now.
+    if (at) {
+      const focus = maskApi.getState().focus;
+      if (!focus || !samePlane(focus.plane, at.plane)) {
+        maskApi.getState().setFocus({ plane: at.plane, depth: depthReachOf(frameRef.current) });
+      }
+    }
+    return at;
   };
+
+  /** The brush as the session has it set; through the slices when it is, and the image has any. */
+  const brushOf = (state: MaskDesignState): BrushOptions => ({
+    radius: state.brushRadius,
+    activeId: state.activeId,
+    protectOthers: state.protectOthers,
+    depth: state.volumetric ? depthReachOf(frameRef.current) : null,
+  });
 
   // ── the wand ────────────────────────────────────────────────────────────
 
@@ -198,6 +225,18 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
     if (missing.length === 0) return true;
     baseMask.request(missing);
     return false;
+  };
+  /** `ready`, on this slice and `reach` slices either side of it. */
+  const readyThrough = (plane: MaskPlane, rect: PlaneRect, depthAxis: number, reach: number): boolean => {
+    const { editor } = maskApi.getState();
+    if (!editor) return true;
+    const here = plane.fixed[depthAxis];
+    let all = true;
+    for (let z = Math.max(0, here - reach); z <= Math.min(editor.shape[depthAxis] - 1, here + reach); z++) {
+      // Every slice is asked for, not just the first one missing.
+      if (!ready(planeAtDepth(plane, depthAxis, z), rect)) all = false;
+    }
+    return all;
   };
   const around = ([x, y]: Point2, reach: number): PlaneRect => ({
     minX: x - reach,
@@ -285,11 +324,7 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
     }
     if (tool === "paint" || tool === "erase") {
       ready(at.plane, around(at.point, state.brushRadius + 1));
-      const footprint = brushPreview(editor, at.plane, at.point, tool, {
-        radius: state.brushRadius,
-        activeId: state.activeId,
-        protectOthers: state.protectOthers,
-      });
+      const footprint = brushPreview(editor, at.plane, at.point, tool, brushOf(state));
       if (footprint) preview.show(frameRef.current, at.plane, footprint);
       else preview.hide();
       const radius = Math.max(0.5, state.brushRadius);
@@ -340,6 +375,7 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
     const offMask = maskApi.subscribe((state, previous) => {
       if (
         state.brushRadius !== previous.brushRadius ||
+        state.volumetric !== previous.volumetric ||
         state.protectOthers !== previous.protectOthers ||
         state.activeId !== previous.activeId ||
         state.wandOptions !== previous.wandOptions ||
@@ -435,36 +471,48 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
     switch (tool) {
       case "paint":
       case "erase":
-        if (!ready(at.plane, around(at.point, state.brushRadius + 1))) {
+      {
+        const brush = brushOf(state);
+        const through = brushDepthReach(brush.radius, brush.depth);
+        const rect = around(at.point, state.brushRadius + 1);
+        if (!(brush.depth && through > 0 ? readyThrough(at.plane, rect, brush.depth.axis, through) : ready(at.plane, rect))) {
           state.setMessage(LOADING_MESSAGE);
           return;
         }
         editor.begin(tool === "paint" ? "Paint" : "Erase");
-        strokeSegment(editor, at.plane, at.point, at.point, tool, {
-          radius: state.brushRadius,
-          activeId: state.activeId,
-          protectOthers: state.protectOthers,
-        });
+        strokeSegment(editor, at.plane, at.point, at.point, tool, brush);
         gesture.current = { kind: "stroke", tool, plane: at.plane, last: at.point };
         state.touched();
         hover.current = at;
         refresh();
         return;
+      }
       case "lasso":
         preview.hide();
         gesture.current = { kind: "lasso", plane: at.plane, points: [at.point] };
         return;
       case "fill": {
-        if (!ready(at.plane, around(at.point, FILL_REACH))) {
+        const depth = state.volumetric ? depthReachOf(frameRef.current) : null;
+        if (
+          !(depth
+            ? readyThrough(at.plane, around(at.point, VOLUME_FILL_REACH), depth.axis, VOLUME_FILL_DEPTH)
+            : ready(at.plane, around(at.point, FILL_REACH)))
+        ) {
           state.setMessage(LOADING_MESSAGE);
           return;
         }
         editor.begin("Fill");
         try {
-          const result = fillAt(editor, at.plane, at.point, state.activeId);
+          const result = depth
+            ? fillVolumeAt(editor, at.plane, depth.axis, at.point, state.activeId)
+            : fillAt(editor, at.plane, at.point, state.activeId);
           if (result.truncated) {
             editor.cancel();
-            state.setMessage("That region is open, so a fill would run on across the image — close it with paint first.");
+            state.setMessage(
+              depth
+                ? "That region is open or too large to fill through the slices — close it with paint, or fill slice by slice."
+                : "That region is open, so a fill would run on across the image — close it with paint first.",
+            );
           } else {
             editor.end();
           }
@@ -531,11 +579,7 @@ export const MaskCapture = ({ frame, session }: { frame: PlaneFrame; session: Ma
       const editor = state.editor;
       if (!editor) return;
       if (open.kind === "stroke") {
-        strokeSegment(editor, open.plane, open.last, at.point, open.tool, {
-          radius: state.brushRadius,
-          activeId: state.activeId,
-          protectOthers: state.protectOthers,
-        });
+        strokeSegment(editor, open.plane, open.last, at.point, open.tool, brushOf(state));
         open.last = at.point;
         state.touched();
       } else {
