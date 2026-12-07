@@ -175,7 +175,7 @@ const CinematicSection = () => {
       <p className="text-[10px] leading-4 text-muted-foreground">
         {cinematic
           ? "Lights every projection, with filmic grading. On MIP, brightness no longer reads as intensity."
-          : "Faithful: unlit, no grading, no smoothing. Values map straight to screen."}
+          : "Faithful: unlit, no grading. Values map straight to screen."}
       </p>
 
       {hasIsosurface && (
