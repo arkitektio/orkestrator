@@ -1,7 +1,16 @@
+import { Angle } from '@/mikro/api/scalars';
+import { Capacitance } from '@/mikro/api/scalars';
+import { Duration } from '@/mikro/api/scalars';
+import { ElectricCharge } from '@/mikro/api/scalars';
+import { ElectricCurrent } from '@/mikro/api/scalars';
+import { ElectricPotential } from '@/mikro/api/scalars';
+import { ElectricalResistance } from '@/mikro/api/scalars';
 import { Frequency } from '@/mikro/api/scalars';
 import { GenericQuantity } from '@/mikro/api/scalars';
 import { Length } from '@/mikro/api/scalars';
+import { MagneticFluxDensity } from '@/mikro/api/scalars';
 import { Power } from '@/mikro/api/scalars';
+import { Temperature } from '@/mikro/api/scalars';
 import { gql } from '@/core/connection/graphql/lazyGql';
 import * as Apollo from '@apollo/client';
 import * as ApolloReactHooks from '@/mikro/api/funcs';
@@ -20,14 +29,28 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean; }
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
+  /** A plane angle (``"90 deg"``, ``"1.57 rad"``). */
+  Angle: { input: Angle; output: Angle; }
   /** The `Any` scalar any type */
   Any: { input: any; output: any; }
   /** The `ArrayLike` scalar type represents a reference to a store previously created by the user on a datalayer */
   ArrayLike: { input: any; output: any; }
   /** A number of bytes. 64-bit, unlike Int: serialized as a JSON number, and accepted as a number or a numeric string. */
   ByteCount: { input: number; output: number; }
+  /** A capacitance (``"5 pF"``, ``"100 nF"``). */
+  Capacitance: { input: Capacitance; output: Capacitance; }
   /** Date with time (isoformat) */
   DateTime: { input: any; output: any; }
+  /** A quantity of time (``"5 ms"``, ``"2 s"``, ``"1 hour"``). */
+  Duration: { input: Duration; output: Duration; }
+  /** An electric charge (``"5 pC"``, ``"2 nC"``). */
+  ElectricCharge: { input: ElectricCharge; output: ElectricCharge; }
+  /** An electric current (``"5 pA"``, ``"2 nA"``). */
+  ElectricCurrent: { input: ElectricCurrent; output: ElectricCurrent; }
+  /** An electric potential / voltage (``"-70 mV"``, ``"5 V"``). */
+  ElectricPotential: { input: ElectricPotential; output: ElectricPotential; }
+  /** An electrical resistance (``"100 MΩ"``, ``"5 GΩ"``). */
+  ElectricalResistance: { input: ElectricalResistance; output: ElectricalResistance; }
   /** A stored vector, as `<model id>:<comma-separated floats>` -- e.g. `potion-base-8M:0.0123,-0.0456,...`. The model id is part of the value because vectors from different models are not comparable. Null when the row has no vector (it carries no text, or the model was unavailable when it was saved). */
   Embedding: { input: any; output: any; }
   /** A reference to an uploaded **fabriks store**: one prefix holding `fabriks.json`, both catalogs and every octree level. Request it with `requestFabriksUpload`, write the tree, land the manifest last, then `finishFabriksUpload` -- which reads the manifest and refuses a prefix without one. A collection registered this way declares no grid and no encoding: the server reads them from the artifact, so they cannot be stated wrong */
@@ -56,6 +79,8 @@ export type Scalars = {
   KulisseLike: { input: any; output: any; }
   /** A spatial length (``"2.5 µm"``, ``"1 mm"``, ``"3 m"``). */
   Length: { input: Length; output: Length; }
+  /** A magnetic flux density (``"3 T"``, ``"50 mT"``). */
+  MagneticFluxDensity: { input: MagneticFluxDensity; output: MagneticFluxDensity; }
   /** The `ParquetLike` scalar type represents a reference to a parquet object previously created by the user on a datalayer */
   ParquetLike: { input: any; output: any; }
   /** A power (``"5 mW"``, ``"2 W"``). */
@@ -67,7 +92,7 @@ export type Scalars = {
   /** A reference to an uploaded **sporadik store**: one prefix holding one child per axis made contiguous, under `layouts/axis{k}`, each an anndata-spelled sparse group of `data`, `indices` and `indptr`. Named for the wire format the way `FabriksLike` is. Request it with `requestSparseUpload`, write the layouts, land the `sporadik` block last, then `finishSparseUpload` -- which reads that block and refuses a prefix without one, because zarr fills a missing chunk rather than failing and a torn upload is otherwise indistinguishable from a finished one. A dataset registered this way declares no encoding, no shape and no chunking: the server reads them from the artifact, so they cannot be stated wrong */
   SporadikLike: { input: any; output: any; }
   /** A temperature (``"310 K"``, ``"37 degC"``). */
-  Temperature: { input: any; output: any; }
+  Temperature: { input: Temperature; output: Temperature; }
   /** The `Vector` scalar type represents a matrix values as specified by */
   ThreeDVector: { input: any; output: any; }
   /**
@@ -79,6 +104,20 @@ export type Scalars = {
    */
   Unit: { input: any; output: any; }
   _Any: { input: any; output: any; }
+};
+
+/** The file truth: what the source format said, pinned to a coordinate anchor and kept as it said it */
+export type AcquisitionMetadata = {
+  __typename?: 'AcquisitionMetadata';
+  id: Scalars['ID']['output'];
+  /** The acquisition metadata, as a JSON object */
+  metadata: Scalars['Any']['output'];
+};
+
+/** Input type for acquisition metadata: what the source format said (a DICOM header, a BIDS sidecar, an ABF header), kept as a JSON object */
+export type AcquisitionMetadataInput = {
+  /** The acquisition metadata as a JSON string */
+  metadataString: Scalars['String']['input'];
 };
 
 /** The time truth: when the data at a coordinate anchor's coordinates was acquired, from the first of it to the last */
@@ -2268,6 +2307,13 @@ export type ChildrenPaginationInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** Which quantity the amplifier controlled: the potential (voltage clamp), the current (current clamp), or nothing at all (I=0) */
+export enum ClampMode {
+  CurrentClamp = 'CURRENT_CLAMP',
+  VoltageClamp = 'VOLTAGE_CLAMP',
+  ZeroCurrent = 'ZERO_CURRENT'
+}
+
 /** Input for clearing a shared coordinate system: delete every registration INTO it in one call, keeping the space, its scenes, and its own claims into wider spaces */
 export type ClearCoordinateSystemInput = {
   /** The ID of the shared coordinate system to clear */
@@ -2623,9 +2669,11 @@ export type Coordinate = {
   value: Scalars['Int']['output'];
 };
 
-/** The axis-agnostic hub that pins metadata spokes (microscope state, OME metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchor = {
   __typename?: 'CoordinateAnchor';
+  /** What the source format said at this coordinate (a DICOM header, a BIDS sidecar, an ABF header), as it said it */
+  acquisitionMetadata?: Maybe<AcquisitionMetadata>;
   /** When the data at these coordinates was acquired */
   acquisitionWindow?: Maybe<AcquisitionWindow>;
   /** The channel label ingest recorded at this coordinate */
@@ -2634,6 +2682,8 @@ export type CoordinateAnchor = {
   columnSummaries: Array<ColumnSummary>;
   /** The coordinates this anchor is pinned to, e.g. {'c': 0, 't': 5}. For an array dataset these are level-0 pixel indices, i.e. coordinates of its INTRINSIC system; for a table dataset they are values of its coordinate columns, keyed by column name; for a sparse dataset they are positions along its enumerated axes. An anchor that omits an axis is global along it */
   coordinates: Scalars['Any']['output'];
+  /** The CT scanner state recorded at this coordinate */
+  ct?: Maybe<CtState>;
   /** The array dataset this anchor pins into, or null otherwise */
   dataset?: Maybe<ArrayDataset>;
   /** How the values at this coordinate are drawn unless a layer says otherwise (`setDefaultDisplay`) */
@@ -2642,12 +2692,16 @@ export type CoordinateAnchor = {
   lightGraph?: Maybe<LightPath>;
   /** The microscope state recorded at this coordinate */
   microscope?: Maybe<OptikitState>;
+  /** The MRI scanner state recorded at this coordinate */
+  mr?: Maybe<MrState>;
   /** The OME image metadata recorded at this coordinate */
   omeMetadata?: Maybe<OmeMetadata>;
   phasorCalibrations: Array<PhasorCalibration>;
   phasorHistograms: Array<PhasorHistogram>;
   /** What a person calls the data at this coordinate (`setPositionLabel`): read before `channelLabel` when a lens is named */
   positionLabel?: Maybe<PositionLabel>;
+  /** The electrophysiology rig state recorded at this coordinate */
+  rig?: Maybe<RigState>;
   /** Whether the values at this coordinate are a segmentation, and which kind */
   segmentation?: Maybe<Segmentation>;
   /** The sparse dataset this anchor pins into, or null otherwise */
@@ -2658,13 +2712,13 @@ export type CoordinateAnchor = {
 };
 
 
-/** The axis-agnostic hub that pins metadata spokes (microscope state, OME metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorCalibrationsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
-/** The axis-agnostic hub that pins metadata spokes (microscope state, OME metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorHistogramsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
@@ -2690,16 +2744,20 @@ export type CoordinateAnchorFilter = {
 
 /** Input type for a coordinate anchor, which specifies a list of dimension anchors to anchor to */
 export type CoordinateAnchorInput = {
+  acquisitionMetadata?: InputMaybe<AcquisitionMetadataInput>;
   acquisitionWindow?: InputMaybe<AcquisitionWindowInput>;
   axisAnchors: Array<AxisAnchorInput>;
   columnSummaries?: InputMaybe<Array<ColumnSummaryInput>>;
+  ct?: InputMaybe<CtStateInput>;
   defaultDisplay?: InputMaybe<DefaultDisplayInput>;
   label?: InputMaybe<LabelInput>;
   lightGraph?: InputMaybe<LightpathGraphInput>;
   microscope?: InputMaybe<OptikitStateInput>;
+  mr?: InputMaybe<MrStateInput>;
   omeMetadata?: InputMaybe<OmeMetadataInput>;
   phasorCalibration?: InputMaybe<PhasorCalibrationInput>;
   phasorHistogram?: InputMaybe<PhasorHistogramInput>;
+  rig?: InputMaybe<RigStateInput>;
   segmentation?: InputMaybe<SegmentationInput>;
   valueHistogram?: InputMaybe<ValueHistogramInput>;
 };
@@ -3576,6 +3634,64 @@ export type CreatingApp = {
   identifier: Scalars['String']['output'];
 };
 
+/** How the gantry and table moved during the scan, as DICOM `AcquisitionType` (0018,9302) names it */
+export enum CtAcquisitionKind {
+  ConstantAngle = 'CONSTANT_ANGLE',
+  Free = 'FREE',
+  Sequenced = 'SEQUENCED',
+  Spiral = 'SPIRAL',
+  Stationary = 'STATIONARY'
+}
+
+/** The hardware truth: the recorded CT scanner state pinned to a coordinate anchor */
+export type CtState = {
+  __typename?: 'CtState';
+  id: Scalars['ID']['output'];
+  /** The recorded scanner state: tube, exposure and reconstruction as quantities, everything else as per-device named settings */
+  state: CtStateGraph;
+};
+
+/** The recorded CT scanner state: the hardware truth at the moment of acquisition */
+export type CtStateGraph = {
+  __typename?: 'CtStateGraph';
+  acquisition?: Maybe<CtAcquisitionKind>;
+  contrastAgent?: Maybe<Scalars['String']['output']>;
+  convolutionKernel?: Maybe<Scalars['String']['output']>;
+  devices: Array<DeviceState>;
+  doseIndex?: Maybe<Scalars['GenericQuantity']['output']>;
+  exposure?: Maybe<Scalars['ElectricCharge']['output']>;
+  exposureTime?: Maybe<Scalars['Duration']['output']>;
+  focalSpot?: Maybe<Scalars['Length']['output']>;
+  gantryTilt?: Maybe<Scalars['Angle']['output']>;
+  pitch?: Maybe<Scalars['Float']['output']>;
+  projections?: Maybe<Scalars['Int']['output']>;
+  sliceThickness?: Maybe<Scalars['Length']['output']>;
+  sourceToDetector?: Maybe<Scalars['Length']['output']>;
+  sourceToIsocenter?: Maybe<Scalars['Length']['output']>;
+  tubeCurrent?: Maybe<Scalars['ElectricCurrent']['output']>;
+  tubeVoltage?: Maybe<Scalars['ElectricPotential']['output']>;
+};
+
+/** The recorded CT scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the DICOM CT Image module; everything else (detector, filter, collimation) is per-device named settings. Voxel spacing is a transformation edge: it does not belong here */
+export type CtStateInput = {
+  acquisition?: InputMaybe<CtAcquisitionKind>;
+  contrastAgent?: InputMaybe<Scalars['String']['input']>;
+  convolutionKernel?: InputMaybe<Scalars['String']['input']>;
+  devices?: Array<DeviceStateInput>;
+  doseIndex?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  exposure?: InputMaybe<Scalars['ElectricCharge']['input']>;
+  exposureTime?: InputMaybe<Scalars['Duration']['input']>;
+  focalSpot?: InputMaybe<Scalars['Length']['input']>;
+  gantryTilt?: InputMaybe<Scalars['Angle']['input']>;
+  pitch?: InputMaybe<Scalars['Float']['input']>;
+  projections?: InputMaybe<Scalars['Int']['input']>;
+  sliceThickness?: InputMaybe<Scalars['Length']['input']>;
+  sourceToDetector?: InputMaybe<Scalars['Length']['input']>;
+  sourceToIsocenter?: InputMaybe<Scalars['Length']['input']>;
+  tubeCurrent?: InputMaybe<Scalars['ElectricCurrent']['input']>;
+  tubeVoltage?: InputMaybe<Scalars['ElectricPotential']['input']>;
+};
+
 /** One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space */
 export type DataArray = {
   __typename?: 'DataArray';
@@ -4068,7 +4184,7 @@ export type DetectorElementInput = {
 /** One hardware device's recorded state */
 export type DeviceState = {
   __typename?: 'DeviceState';
-  /** A free-form device kind, e.g. 'laser', 'filter-wheel' */
+  /** A free-form device kind, e.g. 'laser', 'amplifier', 'coil' */
   kind?: Maybe<Scalars['String']['output']>;
   /** The device's identity in the setup, e.g. 'filter-wheel-1' */
   label: Scalars['String']['output'];
@@ -4077,7 +4193,7 @@ export type DeviceState = {
 
 /** One hardware device's recorded state: its identity in the setup plus its settings at this coordinate */
 export type DeviceStateInput = {
-  /** A free-form device kind, e.g. 'laser', 'filter-wheel' */
+  /** A free-form device kind, e.g. 'laser', 'amplifier', 'coil' */
   kind?: InputMaybe<Scalars['String']['input']>;
   /** The device's identity in the setup, e.g. 'filter-wheel-1' */
   label: Scalars['String']['input'];
@@ -7818,6 +7934,100 @@ export type ModelChange = {
   oldValueJson?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Whether the data was encoded slice by slice (TWO_D) or as a volume (THREE_D) */
+export enum MrAcquisitionKind {
+  ThreeD = 'THREE_D',
+  TwoD = 'TWO_D'
+}
+
+/** The diffusion weighting of one volume */
+export type MrDiffusion = {
+  __typename?: 'MrDiffusion';
+  bValue: Scalars['GenericQuantity']['output'];
+  /** Unit gradient direction (x, y, z) in scanner space */
+  direction?: Maybe<Array<Scalars['Float']['output']>>;
+};
+
+/** The diffusion weighting of one volume */
+export type MrDiffusionInput = {
+  bValue: Scalars['GenericQuantity']['input'];
+  /** Unit gradient direction (x, y, z) in scanner space */
+  direction?: InputMaybe<Array<Scalars['Float']['input']>>;
+};
+
+/** A dataset axis an encoding ran along, and the sense it was traversed in */
+export type MrEncodingAxis = {
+  __typename?: 'MrEncodingAxis';
+  /** A dataset axis name, e.g. 'y' */
+  axis: Scalars['String']['output'];
+  reversed: Scalars['Boolean']['output'];
+};
+
+/** A dataset axis an encoding ran along, and the sense it was traversed in */
+export type MrEncodingAxisInput = {
+  /** A dataset axis name, e.g. 'y' */
+  axis: Scalars['String']['input'];
+  reversed?: Scalars['Boolean']['input'];
+};
+
+/** The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it */
+export enum MrScanningSequence {
+  EchoPlanar = 'ECHO_PLANAR',
+  GradientRecalled = 'GRADIENT_RECALLED',
+  InversionRecovery = 'INVERSION_RECOVERY',
+  Research = 'RESEARCH',
+  SpinEcho = 'SPIN_ECHO'
+}
+
+/** The hardware truth: the recorded MRI scanner state pinned to a coordinate anchor */
+export type MrState = {
+  __typename?: 'MrState';
+  id: Scalars['ID']['output'];
+  /** The recorded scanner state: field, sequence timing and encoding as quantities, everything else as per-device named settings */
+  state: MrStateGraph;
+};
+
+/** The recorded MRI scanner state: the hardware truth at the moment of acquisition */
+export type MrStateGraph = {
+  __typename?: 'MrStateGraph';
+  acquisition?: Maybe<MrAcquisitionKind>;
+  devices: Array<DeviceState>;
+  diffusion?: Maybe<MrDiffusion>;
+  echoTime?: Maybe<Scalars['Duration']['output']>;
+  fieldStrength?: Maybe<Scalars['MagneticFluxDensity']['output']>;
+  flipAngle?: Maybe<Scalars['Angle']['output']>;
+  imagingFrequency?: Maybe<Scalars['Frequency']['output']>;
+  inPlaneAcceleration?: Maybe<Scalars['Float']['output']>;
+  inversionTime?: Maybe<Scalars['Duration']['output']>;
+  multibandFactor?: Maybe<Scalars['Int']['output']>;
+  phaseEncoding?: Maybe<MrEncodingAxis>;
+  repetitionTime?: Maybe<Scalars['Duration']['output']>;
+  sequence: Array<MrScanningSequence>;
+  sequenceName?: Maybe<Scalars['String']['output']>;
+  sliceEncoding?: Maybe<MrEncodingAxis>;
+  totalReadoutTime?: Maybe<Scalars['Duration']['output']>;
+};
+
+/** The recorded MRI scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the BIDS sidecar; everything else (scanner, coils, gradients) is per-device named settings. Geometry is a transformation edge and slice timing an acquisition window: neither belongs here */
+export type MrStateInput = {
+  acquisition?: InputMaybe<MrAcquisitionKind>;
+  devices?: Array<DeviceStateInput>;
+  diffusion?: InputMaybe<MrDiffusionInput>;
+  echoTime?: InputMaybe<Scalars['Duration']['input']>;
+  fieldStrength?: InputMaybe<Scalars['MagneticFluxDensity']['input']>;
+  flipAngle?: InputMaybe<Scalars['Angle']['input']>;
+  imagingFrequency?: InputMaybe<Scalars['Frequency']['input']>;
+  inPlaneAcceleration?: InputMaybe<Scalars['Float']['input']>;
+  inversionTime?: InputMaybe<Scalars['Duration']['input']>;
+  multibandFactor?: InputMaybe<Scalars['Int']['input']>;
+  phaseEncoding?: InputMaybe<MrEncodingAxisInput>;
+  repetitionTime?: InputMaybe<Scalars['Duration']['input']>;
+  sequence?: Array<MrScanningSequence>;
+  sequenceName?: InputMaybe<Scalars['String']['input']>;
+  sliceEncoding?: InputMaybe<MrEncodingAxisInput>;
+  totalReadoutTime?: InputMaybe<Scalars['Duration']['input']>;
+};
+
 export type Mutation = {
   __typename?: 'Mutation';
   /** Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it */
@@ -7854,7 +8064,7 @@ export type Mutation = {
   createChart: Chart;
   /** Bootstrap a chart over an existing coordinate system, drawing every array, table and annotation collection already laid along its axis. Authors no edges */
   createChartFromCoordinateSystem: Chart;
-  /** Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope state, OME metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
+  /** Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
   createCoordinateAnchor: CoordinateAnchor;
   /** Create a SHARED coordinate system (an ownerless space) and, in one call, author the edges registering any number of sources (datasets, table datasets, mesh collections, coordinate systems) into it */
   createCoordinateSystem: CoordinateSystem;
@@ -11496,6 +11706,37 @@ export type RgbLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
 };
 
+/** The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor */
+export type RigState = {
+  __typename?: 'RigState';
+  id: Scalars['ID']['output'];
+  /** The recorded rig state: clamp mode, holding level and the amplifier's measurements as quantities, everything else as per-device named settings */
+  state: RigStateGraph;
+};
+
+/** The recorded electrophysiology rig state: the hardware truth at the moment of acquisition */
+export type RigStateGraph = {
+  __typename?: 'RigStateGraph';
+  devices: Array<DeviceState>;
+  holdingCurrent?: Maybe<Scalars['ElectricCurrent']['output']>;
+  holdingPotential?: Maybe<Scalars['ElectricPotential']['output']>;
+  membraneCapacitance?: Maybe<Scalars['Capacitance']['output']>;
+  mode?: Maybe<ClampMode>;
+  seriesResistance?: Maybe<Scalars['ElectricalResistance']['output']>;
+  temperature?: Maybe<Scalars['Temperature']['output']>;
+};
+
+/** The recorded electrophysiology rig state: the hardware truth at the moment of acquisition. The common facts (clamp mode, holding level, access and membrane measurements, temperature) are first-class and quantity-typed; everything else is per-device named settings */
+export type RigStateInput = {
+  devices?: Array<DeviceStateInput>;
+  holdingCurrent?: InputMaybe<Scalars['ElectricCurrent']['input']>;
+  holdingPotential?: InputMaybe<Scalars['ElectricPotential']['input']>;
+  membraneCapacitance?: InputMaybe<Scalars['Capacitance']['input']>;
+  mode?: InputMaybe<ClampMode>;
+  seriesResistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
+  temperature?: InputMaybe<Scalars['Temperature']['input']>;
+};
+
 /** What narrows `roots`. A field left out does not narrow */
 export type RootFilter = {
   /** Only what was acquired, at least in part, at or after this moment -- the same overlap as `ArrayDatasetFilter.acquiredAfter`. A file is judged by the series converted out of it; kinds with no acquisition time drop out */
@@ -14498,7 +14739,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RigState | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -14910,7 +15151,18 @@ export type AddLayerSpaceFragment = { __typename?: 'CoordinateSystem', id: strin
 export type FullCoordinateAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, lightGraph?: { __typename?: 'LightPath', id: string, graph: (
       { __typename?: 'LightpathGraph' }
       & LightpathGraphFragment
-    ) } | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', temperature?: any | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null, devices: Array<{ __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> }> } } | null, omeMetadata?: { __typename?: 'OmeMetadata', id: string, metadata: any } | null, phasorCalibrations: Array<{ __typename?: 'PhasorCalibration', id: string, axis: string, harmonic: number, phaseOffset?: number | null, modulationFactor?: number | null, reference?: string | null }>, phasorHistograms: Array<{ __typename?: 'PhasorHistogram', id: string, axis: string, harmonic: number, bins: number, calibrated: boolean, total?: number | null, gMin: number, gMax: number, sMin: number, sMax: number }> };
+    ) } | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', temperature?: Temperature | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null, devices: Array<{ __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> }> } } | null, rig?: { __typename?: 'RigState', id: string, state: { __typename?: 'RigStateGraph', mode?: ClampMode | null, holdingPotential?: ElectricPotential | null, holdingCurrent?: ElectricCurrent | null, seriesResistance?: ElectricalResistance | null, membraneCapacitance?: Capacitance | null, temperature?: Temperature | null, devices: Array<(
+        { __typename?: 'DeviceState' }
+        & AnchorDeviceStateFragment
+      )> } } | null, mr?: { __typename?: 'MrState', id: string, state: { __typename?: 'MrStateGraph', fieldStrength?: MagneticFluxDensity | null, imagingFrequency?: Frequency | null, sequence: Array<MrScanningSequence>, sequenceName?: string | null, acquisition?: MrAcquisitionKind | null, repetitionTime?: Duration | null, echoTime?: Duration | null, inversionTime?: Duration | null, flipAngle?: Angle | null, totalReadoutTime?: Duration | null, inPlaneAcceleration?: number | null, multibandFactor?: number | null, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, diffusion?: { __typename?: 'MrDiffusion', bValue: GenericQuantity, direction?: Array<number> | null } | null, devices: Array<(
+        { __typename?: 'DeviceState' }
+        & AnchorDeviceStateFragment
+      )> } } | null, ct?: { __typename?: 'CtState', id: string, state: { __typename?: 'CtStateGraph', tubeVoltage?: ElectricPotential | null, tubeCurrent?: ElectricCurrent | null, exposureTime?: Duration | null, exposure?: ElectricCharge | null, acquisition?: CtAcquisitionKind | null, pitch?: number | null, gantryTilt?: Angle | null, sliceThickness?: Length | null, convolutionKernel?: string | null, focalSpot?: Length | null, sourceToDetector?: Length | null, sourceToIsocenter?: Length | null, projections?: number | null, doseIndex?: GenericQuantity | null, contrastAgent?: string | null, devices: Array<(
+        { __typename?: 'DeviceState' }
+        & AnchorDeviceStateFragment
+      )> } } | null, omeMetadata?: { __typename?: 'OmeMetadata', id: string, metadata: any } | null, phasorCalibrations: Array<{ __typename?: 'PhasorCalibration', id: string, axis: string, harmonic: number, phaseOffset?: number | null, modulationFactor?: number | null, reference?: string | null }>, phasorHistograms: Array<{ __typename?: 'PhasorHistogram', id: string, axis: string, harmonic: number, bins: number, calibrated: boolean, total?: number | null, gMin: number, gMax: number, sMin: number, sMax: number }> };
+
+export type AnchorDeviceStateFragment = { __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> };
 
 export type CameraStateFragment = { __typename?: 'CameraState', position: any, crossSectionOrientation?: Array<number> | null, crossSectionScale?: number | null, projectionOrientation?: Array<number> | null, projectionScale?: number | null };
 
@@ -22341,6 +22593,19 @@ ${PolarizerElementFragmentDoc}
 ${ShutterElementFragmentDoc}
 ${WaveplateElementFragmentDoc}
 ${LightEdgeFragmentDoc}`;
+export const AnchorDeviceStateFragmentDoc = gql`
+    fragment AnchorDeviceState on DeviceState {
+  kind
+  label
+  settings {
+    name
+    text
+    number
+    flag
+    quantity
+  }
+}
+    `;
 export const FullCoordinateAnchorFragmentDoc = gql`
     fragment FullCoordinateAnchor on CoordinateAnchor {
   id
@@ -22386,6 +22651,75 @@ export const FullCoordinateAnchorFragmentDoc = gql`
       }
     }
   }
+  rig {
+    id
+    state {
+      mode
+      holdingPotential
+      holdingCurrent
+      seriesResistance
+      membraneCapacitance
+      temperature
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
+  mr {
+    id
+    state {
+      fieldStrength
+      imagingFrequency
+      sequence
+      sequenceName
+      acquisition
+      repetitionTime
+      echoTime
+      inversionTime
+      flipAngle
+      phaseEncoding {
+        axis
+        reversed
+      }
+      sliceEncoding {
+        axis
+        reversed
+      }
+      totalReadoutTime
+      inPlaneAcceleration
+      multibandFactor
+      diffusion {
+        bValue
+        direction
+      }
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
+  ct {
+    id
+    state {
+      tubeVoltage
+      tubeCurrent
+      exposureTime
+      exposure
+      acquisition
+      pitch
+      gantryTilt
+      sliceThickness
+      convolutionKernel
+      focalSpot
+      sourceToDetector
+      sourceToIsocenter
+      projections
+      doseIndex
+      contrastAgent
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
   omeMetadata {
     id
     metadata
@@ -22411,7 +22745,8 @@ export const FullCoordinateAnchorFragmentDoc = gql`
     sMax
   }
 }
-    ${LightpathGraphFragmentDoc}`;
+    ${LightpathGraphFragmentDoc}
+${AnchorDeviceStateFragmentDoc}`;
 export const SceneAnnotationFragmentDoc = gql`
     fragment SceneAnnotation on Annotation {
   id

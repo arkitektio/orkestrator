@@ -55,6 +55,77 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
       }
     }
   }
+  # The rig, MR and CT scanner states: same shape as the microscope's, a few
+  # domain quantities and the rest as per-device named settings.
+  rig {
+    id
+    state {
+      mode
+      holdingPotential
+      holdingCurrent
+      seriesResistance
+      membraneCapacitance
+      temperature
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
+  mr {
+    id
+    state {
+      fieldStrength
+      imagingFrequency
+      sequence
+      sequenceName
+      acquisition
+      repetitionTime
+      echoTime
+      inversionTime
+      flipAngle
+      phaseEncoding {
+        axis
+        reversed
+      }
+      sliceEncoding {
+        axis
+        reversed
+      }
+      totalReadoutTime
+      inPlaneAcceleration
+      multibandFactor
+      diffusion {
+        bValue
+        direction
+      }
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
+  ct {
+    id
+    state {
+      tubeVoltage
+      tubeCurrent
+      exposureTime
+      exposure
+      acquisition
+      pitch
+      gantryTilt
+      sliceThickness
+      convolutionKernel
+      focalSpot
+      sourceToDetector
+      sourceToIsocenter
+      projections
+      doseIndex
+      contrastAgent
+      devices {
+        ...AnchorDeviceState
+      }
+    }
+  }
   # The OME image metadata recorded at this coordinate, as its JSON. Only the
   # structured form: `metadataString` is the same payload as XML and would
   # double the bytes for a panel that shows a handful of top-level entries.
@@ -83,5 +154,19 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
     gMax
     sMin
     sMax
+  }
+}
+
+# One device of a recorded hardware state (microscope, rig, MR, CT): its
+# identity and its named settings, exactly one value slot filled per setting.
+fragment AnchorDeviceState on DeviceState {
+  kind
+  label
+  settings {
+    name
+    text
+    number
+    flag
+    quantity
   }
 }

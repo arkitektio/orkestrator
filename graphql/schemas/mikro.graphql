@@ -5,6 +5,24 @@ directive @identified(by: String!) on OBJECT
 directive @unionElementOf(discriminator: String!, key: String!, union: String!) repeatable on INPUT_OBJECT
 
 """
+The file truth: what the source format said, pinned to a coordinate anchor and kept as it said it
+"""
+type AcquisitionMetadata {
+  id: ID!
+
+  """The acquisition metadata, as a JSON object"""
+  metadata: Any!
+}
+
+"""
+Input type for acquisition metadata: what the source format said (a DICOM header, a BIDS sidecar, an ABF header), kept as a JSON object
+"""
+input AcquisitionMetadataInput {
+  """The acquisition metadata as a JSON string"""
+  metadataString: String!
+}
+
+"""
 The time truth: when the data at a coordinate anchor's coordinates was acquired, from the first of it to the last
 """
 type AcquisitionWindow {
@@ -153,6 +171,9 @@ type AffineTransformation implements Transformation {
   """
   version: Int!
 }
+
+"""A plane angle (``"90 deg"``, ``"1.57 rad"``)."""
+scalar Angle
 
 """
 A named camera tour of a scene: the poses a viewer pans through, in order. A view artifact -- it cascades with the scene, no placement walk crosses it, and refining a registration moves the data but never the camera
@@ -2547,6 +2568,9 @@ input CameraStateInput {
   projectionScale: Float = null
 }
 
+"""A capacitance (``"5 pF"``, ``"100 nF"``)."""
+scalar Capacitance
+
 """
 Rows of one kind that go with a delete without being lineage: layers, lenses, axes
 """
@@ -2964,6 +2988,15 @@ enum ChildrenOrderField {
 input ChildrenPaginationInput {
   limit: Int = 200
   offset: Int = 0
+}
+
+"""
+Which quantity the amplifier controlled: the potential (voltage clamp), the current (current clamp), or nothing at all (I=0)
+"""
+enum ClampMode {
+  CURRENT_CLAMP
+  VOLTAGE_CLAMP
+  ZERO_CURRENT
 }
 
 """
@@ -3506,9 +3539,14 @@ type Coordinate {
 }
 
 """
-The axis-agnostic hub that pins metadata spokes (microscope state, OME metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set
+The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set
 """
 type CoordinateAnchor {
+  """
+  What the source format said at this coordinate (a DICOM header, a BIDS sidecar, an ABF header), as it said it
+  """
+  acquisitionMetadata: AcquisitionMetadata
+
   """When the data at these coordinates was acquired"""
   acquisitionWindow: AcquisitionWindow
 
@@ -3525,6 +3563,9 @@ type CoordinateAnchor {
   """
   coordinates: Any!
 
+  """The CT scanner state recorded at this coordinate"""
+  ct: CtState
+
   """The array dataset this anchor pins into, or null otherwise"""
   dataset: ArrayDataset
 
@@ -3538,6 +3579,9 @@ type CoordinateAnchor {
   """The microscope state recorded at this coordinate"""
   microscope: OptikitState
 
+  """The MRI scanner state recorded at this coordinate"""
+  mr: MrState
+
   """The OME image metadata recorded at this coordinate"""
   omeMetadata: OmeMetadata
   phasorCalibrations(pagination: OffsetPaginationInput): [PhasorCalibration!]!
@@ -3547,6 +3591,9 @@ type CoordinateAnchor {
   What a person calls the data at this coordinate (`setPositionLabel`): read before `channelLabel` when a lens is named
   """
   positionLabel: PositionLabel
+
+  """The electrophysiology rig state recorded at this coordinate"""
+  rig: RigState
 
   """
   Whether the values at this coordinate are a segmentation, and which kind
@@ -3592,16 +3639,20 @@ input CoordinateAnchorFilter {
 Input type for a coordinate anchor, which specifies a list of dimension anchors to anchor to
 """
 input CoordinateAnchorInput {
+  acquisitionMetadata: AcquisitionMetadataInput = null
   acquisitionWindow: AcquisitionWindowInput = null
   axisAnchors: [AxisAnchorInput!]!
   columnSummaries: [ColumnSummaryInput!] = null
+  ct: CtStateInput = null
   defaultDisplay: DefaultDisplayInput = null
   label: LabelInput = null
   lightGraph: LightpathGraphInput = null
   microscope: OptikitStateInput = null
+  mr: MrStateInput = null
   omeMetadata: OmeMetadataInput = null
   phasorCalibration: PhasorCalibrationInput = null
   phasorHistogram: PhasorHistogramInput = null
+  rig: RigStateInput = null
   segmentation: SegmentationInput = null
   valueHistogram: ValueHistogramInput = null
 }
@@ -4698,6 +4749,73 @@ type CreatingApp {
 }
 
 """
+How the gantry and table moved during the scan, as DICOM `AcquisitionType` (0018,9302) names it
+"""
+enum CtAcquisitionKind {
+  CONSTANT_ANGLE
+  FREE
+  SEQUENCED
+  SPIRAL
+  STATIONARY
+}
+
+"""
+The hardware truth: the recorded CT scanner state pinned to a coordinate anchor
+"""
+type CtState {
+  id: ID!
+
+  """
+  The recorded scanner state: tube, exposure and reconstruction as quantities, everything else as per-device named settings
+  """
+  state: CtStateGraph!
+}
+
+"""
+The recorded CT scanner state: the hardware truth at the moment of acquisition
+"""
+type CtStateGraph {
+  acquisition: CtAcquisitionKind
+  contrastAgent: String
+  convolutionKernel: String
+  devices: [DeviceState!]!
+  doseIndex: GenericQuantity
+  exposure: ElectricCharge
+  exposureTime: Duration
+  focalSpot: Length
+  gantryTilt: Angle
+  pitch: Float
+  projections: Int
+  sliceThickness: Length
+  sourceToDetector: Length
+  sourceToIsocenter: Length
+  tubeCurrent: ElectricCurrent
+  tubeVoltage: ElectricPotential
+}
+
+"""
+The recorded CT scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the DICOM CT Image module; everything else (detector, filter, collimation) is per-device named settings. Voxel spacing is a transformation edge: it does not belong here
+"""
+input CtStateInput {
+  acquisition: CtAcquisitionKind = null
+  contrastAgent: String = null
+  convolutionKernel: String = null
+  devices: [DeviceStateInput!]! = []
+  doseIndex: GenericQuantity = null
+  exposure: ElectricCharge = null
+  exposureTime: Duration = null
+  focalSpot: Length = null
+  gantryTilt: Angle = null
+  pitch: Float = null
+  projections: Int = null
+  sliceThickness: Length = null
+  sourceToDetector: Length = null
+  sourceToIsocenter: Length = null
+  tubeCurrent: ElectricCurrent = null
+  tubeVoltage: ElectricPotential = null
+}
+
+"""
 One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space
 """
 type DataArray {
@@ -5397,7 +5515,7 @@ input DetectorElementInput {
 
 """One hardware device's recorded state"""
 type DeviceState {
-  """A free-form device kind, e.g. 'laser', 'filter-wheel'"""
+  """A free-form device kind, e.g. 'laser', 'amplifier', 'coil'"""
   kind: String
 
   """The device's identity in the setup, e.g. 'filter-wheel-1'"""
@@ -5409,7 +5527,7 @@ type DeviceState {
 One hardware device's recorded state: its identity in the setup plus its settings at this coordinate
 """
 input DeviceStateInput {
-  """A free-form device kind, e.g. 'laser', 'filter-wheel'"""
+  """A free-form device kind, e.g. 'laser', 'amplifier', 'coil'"""
   kind: String = null
 
   """The device's identity in the setup, e.g. 'filter-wheel-1'"""
@@ -5555,6 +5673,9 @@ type DuplicateFileGroup {
   size: ByteCount!
 }
 
+"""A quantity of time (``"5 ms"``, ``"2 s"``, ``"1 hour"``)."""
+scalar Duration
+
 """
 How a viewer eases the camera along the travel into an animation waypoint.
 """
@@ -5579,6 +5700,18 @@ enum Easing {
   """
   LINEAR
 }
+
+"""An electric charge (``"5 pC"``, ``"2 nC"``)."""
+scalar ElectricCharge
+
+"""An electric current (``"5 pA"``, ``"2 nA"``)."""
+scalar ElectricCurrent
+
+"""An electric potential / voltage (``"-70 mV"``, ``"5 V"``)."""
+scalar ElectricPotential
+
+"""An electrical resistance (``"100 MΩ"``, ``"5 GΩ"``)."""
+scalar ElectricalResistance
 
 enum ElementKind {
   APERTURE
@@ -9432,6 +9565,9 @@ input LookupStopInput {
   value: Float!
 }
 
+"""A magnetic flux density (``"3 T"``, ``"50 mT"``)."""
+scalar MagneticFluxDensity
+
 """
 The fields a MAP_AXIS member of TransformInput reads. Published for codegen; the wire type is the flat TransformInput
 """
@@ -10341,6 +10477,115 @@ type ModelChange {
   oldValueJson: JSON
 }
 
+"""
+Whether the data was encoded slice by slice (TWO_D) or as a volume (THREE_D)
+"""
+enum MrAcquisitionKind {
+  THREE_D
+  TWO_D
+}
+
+"""The diffusion weighting of one volume"""
+type MrDiffusion {
+  bValue: GenericQuantity!
+
+  """Unit gradient direction (x, y, z) in scanner space"""
+  direction: [Float!]
+}
+
+"""The diffusion weighting of one volume"""
+input MrDiffusionInput {
+  bValue: GenericQuantity!
+
+  """Unit gradient direction (x, y, z) in scanner space"""
+  direction: [Float!] = null
+}
+
+"""
+A dataset axis an encoding ran along, and the sense it was traversed in
+"""
+type MrEncodingAxis {
+  """A dataset axis name, e.g. 'y'"""
+  axis: String!
+  reversed: Boolean!
+}
+
+"""
+A dataset axis an encoding ran along, and the sense it was traversed in
+"""
+input MrEncodingAxisInput {
+  """A dataset axis name, e.g. 'y'"""
+  axis: String!
+  reversed: Boolean! = false
+}
+
+"""
+The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it
+"""
+enum MrScanningSequence {
+  ECHO_PLANAR
+  GRADIENT_RECALLED
+  INVERSION_RECOVERY
+  RESEARCH
+  SPIN_ECHO
+}
+
+"""
+The hardware truth: the recorded MRI scanner state pinned to a coordinate anchor
+"""
+type MrState {
+  id: ID!
+
+  """
+  The recorded scanner state: field, sequence timing and encoding as quantities, everything else as per-device named settings
+  """
+  state: MrStateGraph!
+}
+
+"""
+The recorded MRI scanner state: the hardware truth at the moment of acquisition
+"""
+type MrStateGraph {
+  acquisition: MrAcquisitionKind
+  devices: [DeviceState!]!
+  diffusion: MrDiffusion
+  echoTime: Duration
+  fieldStrength: MagneticFluxDensity
+  flipAngle: Angle
+  imagingFrequency: Frequency
+  inPlaneAcceleration: Float
+  inversionTime: Duration
+  multibandFactor: Int
+  phaseEncoding: MrEncodingAxis
+  repetitionTime: Duration
+  sequence: [MrScanningSequence!]!
+  sequenceName: String
+  sliceEncoding: MrEncodingAxis
+  totalReadoutTime: Duration
+}
+
+"""
+The recorded MRI scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the BIDS sidecar; everything else (scanner, coils, gradients) is per-device named settings. Geometry is a transformation edge and slice timing an acquisition window: neither belongs here
+"""
+input MrStateInput {
+  acquisition: MrAcquisitionKind = null
+  devices: [DeviceStateInput!]! = []
+  diffusion: MrDiffusionInput = null
+  echoTime: Duration = null
+  fieldStrength: MagneticFluxDensity = null
+  flipAngle: Angle = null
+  imagingFrequency: Frequency = null
+  inPlaneAcceleration: Float = null
+  inversionTime: Duration = null
+  multibandFactor: Int = null
+  phaseEncoding: MrEncodingAxisInput = null
+  repetitionTime: Duration = null
+  sequence: [MrScanningSequence!]! = []
+  sequenceName: String = null
+  sliceEncoding: MrEncodingAxisInput = null
+  totalReadoutTime: Duration = null
+}
+
 type Mutation {
   """
   Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it
@@ -10424,7 +10669,7 @@ type Mutation {
   createChartFromCoordinateSystem(input: CreateChartFromCoordinateSystemInput!): Chart!
 
   """
-  Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope state, OME metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
+  Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
   """
   createCoordinateAnchor(input: CreateCoordinateAnchorInput!): CoordinateAnchor!
 
@@ -13682,6 +13927,44 @@ type RgbLayer implements Layer {
   Per-component gains [red, green, blue], multiplied into the components before the shared contrast limits. Null: no correction, the same as [1, 1, 1]
   """
   whiteBalance: [Float!]
+}
+
+"""
+The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor
+"""
+type RigState {
+  id: ID!
+
+  """
+  The recorded rig state: clamp mode, holding level and the amplifier's measurements as quantities, everything else as per-device named settings
+  """
+  state: RigStateGraph!
+}
+
+"""
+The recorded electrophysiology rig state: the hardware truth at the moment of acquisition
+"""
+type RigStateGraph {
+  devices: [DeviceState!]!
+  holdingCurrent: ElectricCurrent
+  holdingPotential: ElectricPotential
+  membraneCapacitance: Capacitance
+  mode: ClampMode
+  seriesResistance: ElectricalResistance
+  temperature: Temperature
+}
+
+"""
+The recorded electrophysiology rig state: the hardware truth at the moment of acquisition. The common facts (clamp mode, holding level, access and membrane measurements, temperature) are first-class and quantity-typed; everything else is per-device named settings
+"""
+input RigStateInput {
+  devices: [DeviceStateInput!]! = []
+  holdingCurrent: ElectricCurrent = null
+  holdingPotential: ElectricPotential = null
+  membraneCapacitance: Capacitance = null
+  mode: ClampMode = null
+  seriesResistance: ElectricalResistance = null
+  temperature: Temperature = null
 }
 
 """What narrows `roots`. A field left out does not narrow"""
@@ -17729,7 +18012,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | LightPath | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | Metric | MetricTarget | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | RgbLayer | RigState | RotationTransformation | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

@@ -29,6 +29,15 @@ generates:
         Length: "@/mikro/api/scalars#Length"
         Frequency: "@/mikro/api/scalars#Frequency"
         Power: "@/mikro/api/scalars#Power"
+        # Acquisition-state quantities (rig, MR and CT spokes), same wire form.
+        Temperature: "@/mikro/api/scalars#Temperature"
+        ElectricPotential: "@/mikro/api/scalars#ElectricPotential"
+        ElectricCurrent: "@/mikro/api/scalars#ElectricCurrent"
+        ElectricCharge: "@/mikro/api/scalars#ElectricCharge"
+        ElectricalResistance: "@/mikro/api/scalars#ElectricalResistance"
+        Capacitance: "@/mikro/api/scalars#Capacitance"
+        MagneticFluxDensity: "@/mikro/api/scalars#MagneticFluxDensity"
+        Angle: "@/mikro/api/scalars#Angle"
         # Dimension-free: the value carries whatever unit it has (a MICROTIME
         # bin width is a time, a SPECTRUM one a length). Parse with the
         # dimension resolved from the phasor's axisType.

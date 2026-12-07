@@ -13,6 +13,7 @@ import type {
   LightpathGraphFragment,
 } from "@/mikro/api/graphql";
 import { LightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
+import { CtSpoke, MrSpoke, RigSpoke } from "@/core/data/scene/metadata/schematics/HardwareSpokes";
 
 /**
  * How one coordinate anchor's metadata spokes are drawn — the presentational
@@ -43,6 +44,9 @@ export type PanelAnchor = {
   } | null;
   lightGraph?: { graph: LightpathGraphFragment } | null;
   microscope?: FullCoordinateAnchorFragment["microscope"];
+  rig?: FullCoordinateAnchorFragment["rig"];
+  mr?: FullCoordinateAnchorFragment["mr"];
+  ct?: FullCoordinateAnchorFragment["ct"];
   phasorCalibrations?: FullCoordinateAnchorFragment["phasorCalibrations"];
   phasorHistograms?: FullCoordinateAnchorFragment["phasorHistograms"];
   omeMetadata?: { metadata: unknown } | null;
@@ -157,6 +161,9 @@ export const ActiveAnchor = ({
     Boolean(anchor.valueHistogram) ||
     Boolean(anchor.lightGraph) ||
     Boolean(anchor.microscope) ||
+    Boolean(anchor.rig) ||
+    Boolean(anchor.mr) ||
+    Boolean(anchor.ct) ||
     (anchor.phasorCalibrations?.length ?? 0) > 0 ||
     (anchor.phasorHistograms?.length ?? 0) > 0 ||
     omeEntries(anchor.omeMetadata?.metadata).length > 0;
@@ -188,6 +195,12 @@ export const ActiveAnchor = ({
       )}
 
       {anchor.microscope && <MicroscopeSpoke microscope={anchor.microscope} />}
+
+      {anchor.rig && <RigSpoke state={anchor.rig.state} />}
+
+      {anchor.mr && <MrSpoke state={anchor.mr.state} />}
+
+      {anchor.ct && <CtSpoke state={anchor.ct.state} />}
 
       {anchor.omeMetadata && <OmeSpoke omeMetadata={anchor.omeMetadata} />}
 

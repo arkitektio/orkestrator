@@ -128,6 +128,7 @@
       "Scene"
     ],
     "_Entity": [
+      "AcquisitionMetadata",
       "AcquisitionWindow",
       "AffineTransformation",
       "Animation",
@@ -151,6 +152,7 @@
       "ColumnSummary",
       "CoordinateAnchor",
       "CoordinateSystem",
+      "CtState",
       "DataArray",
       "DefaultDisplay",
       "DerivationConflict",
@@ -179,6 +181,7 @@
       "MeshLens",
       "Metric",
       "MetricTarget",
+      "MrState",
       "NetworkCollection",
       "NetworkLayer",
       "NetworkLens",
@@ -193,6 +196,7 @@
       "PointsChartLayer",
       "PositionLabel",
       "RgbLayer",
+      "RigState",
       "RotationTransformation",
       "ScaleTransformation",
       "Scene",

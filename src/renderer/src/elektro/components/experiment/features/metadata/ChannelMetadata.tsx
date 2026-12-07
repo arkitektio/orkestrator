@@ -16,6 +16,7 @@ import {
   type ValueHistogramLike,
 } from "@/core/data/scene/metadata/MetadataChrome";
 import { cn } from "@/core/util/utils";
+import { RigSchematic } from "@/core/data/scene/metadata/schematics/RigSchematic";
 import {
   anchorInView,
   anchorsForChannel,
@@ -190,6 +191,9 @@ const RigSection = ({ rig }: { rig: NonNullable<ExpFullAnchorFragment["rig"]> })
   ];
   return (
     <PopoutSection title="Rig">
+      {/* The recording drawn (shared with mikro's anchor spoke); the facts
+          stay below it, with what the drawing has no place for. */}
+      <RigSchematic state={state} className="max-w-72" />
       {state.mode && <PopoutFact label="mode">{CLAMP_MODE_LABELS[state.mode] ?? state.mode}</PopoutFact>}
       {facts.map(([label, value]) =>
         value == null ? null : (
