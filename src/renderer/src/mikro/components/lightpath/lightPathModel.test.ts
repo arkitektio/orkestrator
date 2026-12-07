@@ -153,6 +153,25 @@ describe("wavelengths", () => {
       { label: "det-out", value: "525 nm – 525 nm" },
     ]);
   });
+
+  it("names a custom element by its kind, settings and prescription", () => {
+    const [slm] = graph(
+      [
+        element("slm", ElementKind.Custom, {
+          customKind: "SLM",
+          description: null,
+          settings: [{ name: "pattern", quantity: null, number: null, text: "checker", flag: null }],
+          surfaces: [{ material: "N-BK7", reflects: null }, { material: null, reflects: true }],
+        }),
+      ],
+      [],
+    ).elements;
+    expect(elementDetails(slm)).toEqual([
+      { label: "Kind", value: "SLM" },
+      { label: "pattern", value: "checker" },
+      { label: "Prescription", value: "2 surfaces · N-BK7, mirror" },
+    ]);
+  });
 });
 
 describe("inspectLightPath", () => {

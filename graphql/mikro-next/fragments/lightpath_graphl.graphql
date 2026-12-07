@@ -32,6 +32,16 @@ fragment Spectrum on Spectrum {
   max
 }
 
+fragment OpticalSurface on OpticalSurface {
+  radius
+  thickness
+  material
+  conic
+  semiDiameter
+  isStop
+  reflects
+}
+
 fragment DetectorElement on DetectorElement {
   ...OpticalElement
   nepdWPerSqrtHz
@@ -58,16 +68,40 @@ fragment ObjectiveElement on ObjectiveElement {
   numericalAperture
   workingDistance
   immersionMedium
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment FilterElement on FilterElement {
   ...OpticalElement
-  label
+  description
+  filterKind
+  transmittance
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment OtherElement on OtherElement {
   ...OpticalElement
-  label
+  description
+}
+
+fragment CustomElement on CustomElement {
+  ...OpticalElement
+  customKind
+  description
+  settings {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment OtherSourceElement on OtherSourceElement {
@@ -81,6 +115,9 @@ fragment MirrorElement on MirrorElement {
   band {
     ...Spectrum
   }
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment BeamSplitterElement on BeamSplitterElement {
@@ -90,11 +127,17 @@ fragment BeamSplitterElement on BeamSplitterElement {
   band {
     ...Spectrum
   }
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment LensElement on LensElement {
   ...OpticalElement
   focalLength
+  surfaces {
+    ...OpticalSurface
+  }
 }
 
 fragment PinholeElement on PinholeElement {
@@ -104,7 +147,7 @@ fragment PinholeElement on PinholeElement {
 
 fragment SampleElement on SampleElement {
   ...OpticalElement
-  label
+  description
 }
 
 fragment LampElement on LampElement {
@@ -167,6 +210,7 @@ fragment LightpathGraph on LightpathGraph {
     ...PolarizerElement
     ...ShutterElement
     ...WaveplateElement
+    ...CustomElement
   }
   edges {
     ...LightEdge

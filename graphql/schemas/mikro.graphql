@@ -2191,6 +2191,7 @@ type BeamSplitterElement implements OpticalElement {
   pose: Pose3D
   rFraction: Float!
   serialNumber: String
+  surfaces: [OpticalSurface!]!
   tFraction: Float!
 }
 
@@ -2209,6 +2210,7 @@ input BeamSplitterElementInput {
   pose: Pose3DInput = null
   rFraction: Float = null
   serialNumber: String = null
+  surfaces: [OpticalSurfaceInput!] = []
   tFraction: Float = null
 }
 
@@ -4815,6 +4817,48 @@ input CtStateInput {
   tubeVoltage: ElectricPotential = null
 }
 
+"""An element no other kind fits, named by what it is"""
+type CustomElement implements OpticalElement {
+  customKind: String!
+  description: String
+  id: ID!
+
+  """Element kind"""
+  kind: ElementKind!
+
+  """Element label"""
+  label: String!
+  manufacturer: String
+  model: String
+
+  """List of ports on the element"""
+  ports: [LightPort!]!
+
+  """3D pose of the element"""
+  pose: Pose3D
+  serialNumber: String
+  settings: [Setting!]!
+  surfaces: [OpticalSurface!]!
+}
+
+"""
+The fields a CUSTOM element reads. Published for codegen; the wire type is the flat OpticalElementInput
+"""
+input CustomElementInput {
+  customKind: String!
+  description: String = null
+  id: ID = null
+  kind: ElementKind! = CUSTOM
+  label: String!
+  manufacturer: String = null
+  model: String = null
+  ports: [LightPortInput!] = []
+  pose: Pose3DInput = null
+  serialNumber: String = null
+  settings: [SettingInput!] = []
+  surfaces: [OpticalSurfaceInput!] = []
+}
+
 """
 One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space
 """
@@ -5717,6 +5761,7 @@ enum ElementKind {
   APERTURE
   BEAM_SPLITTER
   CCD
+  CUSTOM
   DETECTOR
   FILTER
   LAMP
@@ -6425,6 +6470,8 @@ type FilterByOption {
 
 """A filter"""
 type FilterElement implements OpticalElement {
+  description: String
+  filterKind: FilterKind
   id: ID!
 
   """Element kind"""
@@ -6441,6 +6488,8 @@ type FilterElement implements OpticalElement {
   """3D pose of the element"""
   pose: Pose3D
   serialNumber: String
+  surfaces: [OpticalSurface!]!
+  transmittance: Float
 }
 
 """
@@ -6457,6 +6506,7 @@ input FilterElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+  surfaces: [OpticalSurfaceInput!] = []
   transmittance: Float = null
 }
 
@@ -8797,9 +8847,9 @@ input LensDerivedFromInput {
   valueRelation: ValueRelation = null
 }
 
-"""Thin lens"""
+"""A lens"""
 type LensElement implements OpticalElement {
-  focalLength: Length!
+  focalLength: Length
   id: ID!
 
   """Element kind"""
@@ -8816,6 +8866,7 @@ type LensElement implements OpticalElement {
   """3D pose of the element"""
   pose: Pose3D
   serialNumber: String
+  surfaces: [OpticalSurface!]!
 }
 
 """
@@ -8831,6 +8882,7 @@ input LensElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+  surfaces: [OpticalSurfaceInput!] = []
 }
 
 """
@@ -10440,6 +10492,7 @@ type MirrorElement implements OpticalElement {
   """3D pose of the element"""
   pose: Pose3D
   serialNumber: String
+  surfaces: [OpticalSurface!]!
 }
 
 """
@@ -10457,6 +10510,7 @@ input MirrorElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+  surfaces: [OpticalSurfaceInput!] = []
 }
 
 """A change made to a model."""
@@ -11906,6 +11960,7 @@ type ObjectiveElement implements OpticalElement {
   """3D pose of the element"""
   pose: Pose3D
   serialNumber: String
+  surfaces: [OpticalSurface!]!
   workingDistance: Length
 }
 
@@ -11926,6 +11981,7 @@ input ObjectiveElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+  surfaces: [OpticalSurfaceInput!] = []
   workingDistance: Length = null
 }
 
@@ -12005,7 +12061,12 @@ input OpticalElementInput {
   """(LASER, LAMP, OTHER_SOURCE) Propagation channel of the output."""
   channel: ChannelKind = null
 
-  """(SAMPLE, OTHER, FILTER) A free-form description of the element."""
+  """(CUSTOM) What the element is, e.g. 'SLM', 'grating', 'DMD'."""
+  customKind: String = null
+
+  """
+  (SAMPLE, OTHER, FILTER, CUSTOM) A free-form description of the element.
+  """
   description: String = null
 
   """
@@ -12112,8 +12173,16 @@ input OpticalElementInput {
   """Serial number of the optical element."""
   serialNumber: String = null
 
+  """(CUSTOM) Its named settings, one value slot each."""
+  settings: [SettingInput!] = null
+
   """(SHUTTER) How it switches, e.g. 'mechanical', 'AOTF', 'EOM'."""
   shutterType: String = null
+
+  """
+  (LENS, OBJECTIVE, MIRROR, FILTER, BEAM_SPLITTER, CUSTOM) The prescription, surface by surface, if known.
+  """
+  surfaces: [OpticalSurfaceInput!] = null
 
   """(BEAM_SPLITTER) Transmittance fraction (0-1)."""
   tFraction: Float = null
@@ -12123,6 +12192,30 @@ input OpticalElementInput {
 
   """(OBJECTIVE) Working distance (e.g. '2 mm')."""
   workingDistance: Length = null
+}
+
+"""One surface of an element's prescription, in the order light meets it"""
+type OpticalSurface {
+  conic: Float
+  isStop: Boolean
+  material: String
+  radius: Length
+  reflects: Boolean
+  semiDiameter: Length
+  thickness: Length
+}
+
+"""
+One surface of an element's prescription, in the order light meets it. Thickness and material are what follows it; the last surface has neither (the edge after the element carries that).
+"""
+input OpticalSurfaceInput {
+  conic: Float = null
+  isStop: Boolean = null
+  material: String = null
+  radius: Length = null
+  reflects: Boolean = null
+  semiDiameter: Length = null
+  thickness: Length = null
 }
 
 """
@@ -12174,8 +12267,9 @@ type Organization {
   identifier: String!
 }
 
-"""The sample"""
+"""An element no kind names"""
 type OtherElement implements OpticalElement {
+  description: String
   id: ID!
   kind: ElementKind!
   label: String!
@@ -14139,6 +14233,7 @@ type RowPlan {
 
 """The sample"""
 type SampleElement implements OpticalElement {
+  description: String
   id: ID!
   kind: ElementKind!
   label: String!

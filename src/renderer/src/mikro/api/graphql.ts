@@ -1658,6 +1658,7 @@ export type BeamSplitterElement = OpticalElement & {
   pose?: Maybe<Pose3D>;
   rFraction: Scalars['Float']['output'];
   serialNumber?: Maybe<Scalars['String']['output']>;
+  surfaces: Array<OpticalSurface>;
   tFraction: Scalars['Float']['output'];
 };
 
@@ -1674,6 +1675,7 @@ export type BeamSplitterElementInput = {
   pose?: InputMaybe<Pose3DInput>;
   rFraction?: InputMaybe<Scalars['Float']['input']>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
@@ -3692,6 +3694,43 @@ export type CtStateInput = {
   tubeVoltage?: InputMaybe<Scalars['ElectricPotential']['input']>;
 };
 
+/** An element no other kind fits, named by what it is */
+export type CustomElement = OpticalElement & {
+  __typename?: 'CustomElement';
+  customKind: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** Element kind */
+  kind: ElementKind;
+  /** Element label */
+  label: Scalars['String']['output'];
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  model?: Maybe<Scalars['String']['output']>;
+  /** List of ports on the element */
+  ports: Array<LightPort>;
+  /** 3D pose of the element */
+  pose?: Maybe<Pose3D>;
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  settings: Array<Setting>;
+  surfaces: Array<OpticalSurface>;
+};
+
+/** The fields a CUSTOM element reads. Published for codegen; the wire type is the flat OpticalElementInput */
+export type CustomElementInput = {
+  customKind: Scalars['String']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  kind?: ElementKind;
+  label: Scalars['String']['input'];
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  model?: InputMaybe<Scalars['String']['input']>;
+  ports?: InputMaybe<Array<LightPortInput>>;
+  pose?: InputMaybe<Pose3DInput>;
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  settings?: InputMaybe<Array<SettingInput>>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
+};
+
 /** One level of a dataset's resolution pyramid: a zarr-backed array, with its own voxel-index coordinate system and a stored edge into the dataset's intrinsic space */
 export type DataArray = {
   __typename?: 'DataArray';
@@ -4332,6 +4371,7 @@ export enum ElementKind {
   Aperture = 'APERTURE',
   BeamSplitter = 'BEAM_SPLITTER',
   Ccd = 'CCD',
+  Custom = 'CUSTOM',
   Detector = 'DETECTOR',
   Filter = 'FILTER',
   Lamp = 'LAMP',
@@ -4831,6 +4871,8 @@ export type FilterByOption = {
 /** A filter */
 export type FilterElement = OpticalElement & {
   __typename?: 'FilterElement';
+  description?: Maybe<Scalars['String']['output']>;
+  filterKind?: Maybe<FilterKind>;
   id: Scalars['ID']['output'];
   /** Element kind */
   kind: ElementKind;
@@ -4843,6 +4885,8 @@ export type FilterElement = OpticalElement & {
   /** 3D pose of the element */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
+  surfaces: Array<OpticalSurface>;
+  transmittance?: Maybe<Scalars['Float']['output']>;
 };
 
 /** The fields a FILTER element reads. Published for codegen; the wire type is the flat OpticalElementInput */
@@ -4857,6 +4901,7 @@ export type FilterElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
   transmittance?: InputMaybe<Scalars['Float']['input']>;
 };
 
@@ -6731,10 +6776,10 @@ export type LensDerivedFromInput = {
   valueRelation?: InputMaybe<ValueRelation>;
 };
 
-/** Thin lens */
+/** A lens */
 export type LensElement = OpticalElement & {
   __typename?: 'LensElement';
-  focalLength: Scalars['Length']['output'];
+  focalLength?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** Element kind */
   kind: ElementKind;
@@ -6747,6 +6792,7 @@ export type LensElement = OpticalElement & {
   /** 3D pose of the element */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
+  surfaces: Array<OpticalSurface>;
 };
 
 /** The fields a LENS element reads. Published for codegen; the wire type is the flat OpticalElementInput */
@@ -6760,6 +6806,7 @@ export type LensElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
 /** One change to the lenses being followed. Exactly one field is set per event */
@@ -7902,6 +7949,7 @@ export type MirrorElement = OpticalElement & {
   /** 3D pose of the element */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
+  surfaces: Array<OpticalSurface>;
 };
 
 /** The fields a MIRROR element reads. Published for codegen; the wire type is the flat OpticalElementInput */
@@ -7917,6 +7965,7 @@ export type MirrorElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
 /** A change made to a model. */
@@ -9660,6 +9709,7 @@ export type ObjectiveElement = OpticalElement & {
   /** 3D pose of the element */
   pose?: Maybe<Pose3D>;
   serialNumber?: Maybe<Scalars['String']['output']>;
+  surfaces: Array<OpticalSurface>;
   workingDistance?: Maybe<Scalars['Length']['output']>;
 };
 
@@ -9678,6 +9728,7 @@ export type ObjectiveElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
   workingDistance?: InputMaybe<Scalars['Length']['input']>;
 };
 
@@ -9741,7 +9792,9 @@ export type OpticalElementInput = {
   brand?: InputMaybe<Scalars['String']['input']>;
   /** (LASER, LAMP, OTHER_SOURCE) Propagation channel of the output. */
   channel?: InputMaybe<ChannelKind>;
-  /** (SAMPLE, OTHER, FILTER) A free-form description of the element. */
+  /** (CUSTOM) What the element is, e.g. 'SLM', 'grating', 'DMD'. */
+  customKind?: InputMaybe<Scalars['String']['input']>;
+  /** (SAMPLE, OTHER, FILTER, CUSTOM) A free-form description of the element. */
   description?: InputMaybe<Scalars['String']['input']>;
   /** (WAVEPLATE) The wavelength the retardance is specified at (e.g. '532 nm'). */
   designWavelength?: InputMaybe<Scalars['Length']['input']>;
@@ -9807,14 +9860,41 @@ export type OpticalElementInput = {
   retardance?: InputMaybe<Scalars['Float']['input']>;
   /** Serial number of the optical element. */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) Its named settings, one value slot each. */
+  settings?: InputMaybe<Array<SettingInput>>;
   /** (SHUTTER) How it switches, e.g. 'mechanical', 'AOTF', 'EOM'. */
   shutterType?: InputMaybe<Scalars['String']['input']>;
+  /** (LENS, OBJECTIVE, MIRROR, FILTER, BEAM_SPLITTER, CUSTOM) The prescription, surface by surface, if known. */
+  surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
   /** (BEAM_SPLITTER) Transmittance fraction (0-1). */
   tFraction?: InputMaybe<Scalars['Float']['input']>;
   /** (FILTER) Peak transmittance (0-1). */
   transmittance?: InputMaybe<Scalars['Float']['input']>;
   /** (OBJECTIVE) Working distance (e.g. '2 mm'). */
   workingDistance?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** One surface of an element's prescription, in the order light meets it */
+export type OpticalSurface = {
+  __typename?: 'OpticalSurface';
+  conic?: Maybe<Scalars['Float']['output']>;
+  isStop?: Maybe<Scalars['Boolean']['output']>;
+  material?: Maybe<Scalars['String']['output']>;
+  radius?: Maybe<Scalars['Length']['output']>;
+  reflects?: Maybe<Scalars['Boolean']['output']>;
+  semiDiameter?: Maybe<Scalars['Length']['output']>;
+  thickness?: Maybe<Scalars['Length']['output']>;
+};
+
+/** One surface of an element's prescription, in the order light meets it. Thickness and material are what follows it; the last surface has neither (the edge after the element carries that). */
+export type OpticalSurfaceInput = {
+  conic?: InputMaybe<Scalars['Float']['input']>;
+  isStop?: InputMaybe<Scalars['Boolean']['input']>;
+  material?: InputMaybe<Scalars['String']['input']>;
+  radius?: InputMaybe<Scalars['Length']['input']>;
+  reflects?: InputMaybe<Scalars['Boolean']['input']>;
+  semiDiameter?: InputMaybe<Scalars['Length']['input']>;
+  thickness?: InputMaybe<Scalars['Length']['input']>;
 };
 
 /** The hardware truth: the recorded microscope (Optikit) state pinned to a coordinate anchor */
@@ -9857,9 +9937,10 @@ export type Organization = {
   identifier: Scalars['String']['output'];
 };
 
-/** The sample */
+/** An element no kind names */
 export type OtherElement = OpticalElement & {
   __typename?: 'OtherElement';
+  description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   kind: ElementKind;
   label: Scalars['String']['output'];
@@ -11840,6 +11921,7 @@ export type RowPlan = {
 /** The sample */
 export type SampleElement = OpticalElement & {
   __typename?: 'SampleElement';
+  description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   kind: ElementKind;
   label: Scalars['String']['output'];
@@ -16684,6 +16766,11 @@ type OpticalElement_CcdElement_Fragment = { __typename?: 'CCDElement', id: strin
       & SpectrumFragment
     ) | null }> };
 
+type OpticalElement_CustomElement_Fragment = { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+      { __typename?: 'Spectrum' }
+      & SpectrumFragment
+    ) | null }> };
+
 type OpticalElement_DetectorElement_Fragment = { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
@@ -16754,9 +16841,11 @@ type OpticalElement_WaveplateElement_Fragment = { __typename?: 'WaveplateElement
       & SpectrumFragment
     ) | null }> };
 
-export type OpticalElementFragment = OpticalElement_ApertureElement_Fragment | OpticalElement_BeamSplitterElement_Fragment | OpticalElement_CcdElement_Fragment | OpticalElement_DetectorElement_Fragment | OpticalElement_FilterElement_Fragment | OpticalElement_LampElement_Fragment | OpticalElement_LaserElement_Fragment | OpticalElement_LensElement_Fragment | OpticalElement_MirrorElement_Fragment | OpticalElement_ObjectiveElement_Fragment | OpticalElement_OtherElement_Fragment | OpticalElement_OtherSourceElement_Fragment | OpticalElement_PinholeElement_Fragment | OpticalElement_PolarizerElement_Fragment | OpticalElement_SampleElement_Fragment | OpticalElement_ShutterElement_Fragment | OpticalElement_WaveplateElement_Fragment;
+export type OpticalElementFragment = OpticalElement_ApertureElement_Fragment | OpticalElement_BeamSplitterElement_Fragment | OpticalElement_CcdElement_Fragment | OpticalElement_CustomElement_Fragment | OpticalElement_DetectorElement_Fragment | OpticalElement_FilterElement_Fragment | OpticalElement_LampElement_Fragment | OpticalElement_LaserElement_Fragment | OpticalElement_LensElement_Fragment | OpticalElement_MirrorElement_Fragment | OpticalElement_ObjectiveElement_Fragment | OpticalElement_OtherElement_Fragment | OpticalElement_OtherSourceElement_Fragment | OpticalElement_PinholeElement_Fragment | OpticalElement_PolarizerElement_Fragment | OpticalElement_SampleElement_Fragment | OpticalElement_ShutterElement_Fragment | OpticalElement_WaveplateElement_Fragment;
 
 export type SpectrumFragment = { __typename?: 'Spectrum', min: Length, max: Length };
+
+export type OpticalSurfaceFragment = { __typename?: 'OpticalSurface', radius?: Length | null, thickness?: Length | null, material?: string | null, conic?: number | null, semiDiameter?: Length | null, isStop?: boolean | null, reflects?: boolean | null };
 
 export type DetectorElementFragment = (
   { __typename?: 'DetectorElement', nepdWPerSqrtHz?: number | null, gain?: number | null }
@@ -16774,18 +16863,32 @@ export type CcdElementFragment = (
 );
 
 export type ObjectiveElementFragment = (
-  { __typename?: 'ObjectiveElement', magnification?: number | null, numericalAperture?: number | null, workingDistance?: Length | null, immersionMedium?: ObjectiveImmersion | null }
+  { __typename?: 'ObjectiveElement', magnification?: number | null, numericalAperture?: number | null, workingDistance?: Length | null, immersionMedium?: ObjectiveImmersion | null, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
   & OpticalElement_ObjectiveElement_Fragment
 );
 
 export type FilterElementFragment = (
-  { __typename?: 'FilterElement', label: string }
+  { __typename?: 'FilterElement', description?: string | null, filterKind?: FilterKind | null, transmittance?: number | null, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
   & OpticalElement_FilterElement_Fragment
 );
 
 export type OtherElementFragment = (
-  { __typename?: 'OtherElement', label: string }
+  { __typename?: 'OtherElement', description?: string | null }
   & OpticalElement_OtherElement_Fragment
+);
+
+export type CustomElementFragment = (
+  { __typename?: 'CustomElement', customKind: string, description?: string | null, settings: Array<{ __typename?: 'Setting', name: string, quantity?: GenericQuantity | null, number?: number | null, text?: string | null, flag?: boolean | null }>, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
+  & OpticalElement_CustomElement_Fragment
 );
 
 export type OtherSourceElementFragment = (
@@ -16797,7 +16900,10 @@ export type MirrorElementFragment = (
   { __typename?: 'MirrorElement', angleDeg?: number | null, band?: (
     { __typename?: 'Spectrum' }
     & SpectrumFragment
-  ) | null }
+  ) | null, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
   & OpticalElement_MirrorElement_Fragment
 );
 
@@ -16805,12 +16911,18 @@ export type BeamSplitterElementFragment = (
   { __typename?: 'BeamSplitterElement', rFraction: number, tFraction: number, band?: (
     { __typename?: 'Spectrum' }
     & SpectrumFragment
-  ) | null }
+  ) | null, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
   & OpticalElement_BeamSplitterElement_Fragment
 );
 
 export type LensElementFragment = (
-  { __typename?: 'LensElement', focalLength: Length }
+  { __typename?: 'LensElement', focalLength?: Length | null, surfaces: Array<(
+    { __typename?: 'OpticalSurface' }
+    & OpticalSurfaceFragment
+  )> }
   & OpticalElement_LensElement_Fragment
 );
 
@@ -16820,7 +16932,7 @@ export type PinholeElementFragment = (
 );
 
 export type SampleElementFragment = (
-  { __typename?: 'SampleElement', label: string }
+  { __typename?: 'SampleElement', description?: string | null }
   & OpticalElement_SampleElement_Fragment
 );
 
@@ -16863,6 +16975,10 @@ export type LightpathGraphFragment = { __typename?: 'LightpathGraph', elements: 
     { __typename: 'CCDElement' }
     & OpticalElement_CcdElement_Fragment
     & CcdElementFragment
+  ) | (
+    { __typename: 'CustomElement' }
+    & OpticalElement_CustomElement_Fragment
+    & CustomElementFragment
   ) | (
     { __typename: 'DetectorElement' }
     & OpticalElement_DetectorElement_Fragment
@@ -22416,7 +22532,7 @@ export const OpticalElementFragmentDoc = gql`
 export const SampleElementFragmentDoc = gql`
     fragment SampleElement on SampleElement {
   ...OpticalElement
-  label
+  description
 }
     ${OpticalElementFragmentDoc}`;
 export const OtherSourceElementFragmentDoc = gql`
@@ -22432,6 +22548,17 @@ export const DetectorElementFragmentDoc = gql`
   gain
 }
     ${OpticalElementFragmentDoc}`;
+export const OpticalSurfaceFragmentDoc = gql`
+    fragment OpticalSurface on OpticalSurface {
+  radius
+  thickness
+  material
+  conic
+  semiDiameter
+  isStop
+  reflects
+}
+    `;
 export const MirrorElementFragmentDoc = gql`
     fragment MirrorElement on MirrorElement {
   ...OpticalElement
@@ -22439,9 +22566,13 @@ export const MirrorElementFragmentDoc = gql`
   band {
     ...Spectrum
   }
+  surfaces {
+    ...OpticalSurface
+  }
 }
     ${OpticalElementFragmentDoc}
-${SpectrumFragmentDoc}`;
+${SpectrumFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const BeamSplitterElementFragmentDoc = gql`
     fragment BeamSplitterElement on BeamSplitterElement {
   ...OpticalElement
@@ -22450,15 +22581,23 @@ export const BeamSplitterElementFragmentDoc = gql`
   band {
     ...Spectrum
   }
+  surfaces {
+    ...OpticalSurface
+  }
 }
     ${OpticalElementFragmentDoc}
-${SpectrumFragmentDoc}`;
+${SpectrumFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const LensElementFragmentDoc = gql`
     fragment LensElement on LensElement {
   ...OpticalElement
   focalLength
+  surfaces {
+    ...OpticalSurface
+  }
 }
-    ${OpticalElementFragmentDoc}`;
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const ObjectiveElementFragmentDoc = gql`
     fragment ObjectiveElement on ObjectiveElement {
   ...OpticalElement
@@ -22466,8 +22605,12 @@ export const ObjectiveElementFragmentDoc = gql`
   numericalAperture
   workingDistance
   immersionMedium
+  surfaces {
+    ...OpticalSurface
+  }
 }
-    ${OpticalElementFragmentDoc}`;
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const LaserElementFragmentDoc = gql`
     fragment LaserElement on LaserElement {
   ...OpticalElement
@@ -22480,13 +22623,19 @@ export const LaserElementFragmentDoc = gql`
 export const FilterElementFragmentDoc = gql`
     fragment FilterElement on FilterElement {
   ...OpticalElement
-  label
+  description
+  filterKind
+  transmittance
+  surfaces {
+    ...OpticalSurface
+  }
 }
-    ${OpticalElementFragmentDoc}`;
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const OtherElementFragmentDoc = gql`
     fragment OtherElement on OtherElement {
   ...OpticalElement
-  label
+  description
 }
     ${OpticalElementFragmentDoc}`;
 export const PinholeElementFragmentDoc = gql`
@@ -22533,6 +22682,24 @@ export const WaveplateElementFragmentDoc = gql`
   retardance
 }
     ${OpticalElementFragmentDoc}`;
+export const CustomElementFragmentDoc = gql`
+    fragment CustomElement on CustomElement {
+  ...OpticalElement
+  customKind
+  description
+  settings {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
 export const LightEdgeFragmentDoc = gql`
     fragment LightEdge on LightEdge {
   id
@@ -22569,6 +22736,7 @@ export const LightpathGraphFragmentDoc = gql`
     ...PolarizerElement
     ...ShutterElement
     ...WaveplateElement
+    ...CustomElement
   }
   edges {
     ...LightEdge
@@ -22592,6 +22760,7 @@ ${ApertureElementFragmentDoc}
 ${PolarizerElementFragmentDoc}
 ${ShutterElementFragmentDoc}
 ${WaveplateElementFragmentDoc}
+${CustomElementFragmentDoc}
 ${LightEdgeFragmentDoc}`;
 export const AnchorDeviceStateFragmentDoc = gql`
     fragment AnchorDeviceState on DeviceState {

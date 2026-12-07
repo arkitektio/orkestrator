@@ -282,6 +282,7 @@ export const ELEMENT_PARTS: Record<ElementKind, ElementPart[]> = {
     { shape: "cylinder", radius: 0.13, length: 0.05, offset: 0.05, tone: "tint" },
   ],
   [ElementKind.Other]: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
+  [ElementKind.Custom]: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
 };
 
 /** A part's centre in the stand's space. */

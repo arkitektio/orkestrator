@@ -285,6 +285,7 @@ export const KIND_LABEL: Record<ElementKind, string> = {
   [ElementKind.Aperture]: "Aperture",
   [ElementKind.BeamSplitter]: "Beam splitter",
   [ElementKind.Ccd]: "Camera",
+  [ElementKind.Custom]: "Custom",
   [ElementKind.Detector]: "Detector",
   [ElementKind.Filter]: "Filter",
   [ElementKind.Lamp]: "Lamp",
@@ -302,6 +303,16 @@ export const KIND_LABEL: Record<ElementKind, string> = {
 };
 
 export type ElementDetail = { label: string; value: string };
+
+type SurfaceLike = { material?: string | null; reflects?: boolean | null };
+
+/** A prescription in one line: how many surfaces, and what lies between them. */
+const prescription = (surfaces: readonly SurfaceLike[]): string | null => {
+  if (!surfaces.length) return null;
+  const media = surfaces.map((s) => (s.reflects ? "mirror" : s.material)).filter(Boolean);
+  const count = `${surfaces.length} surface${surfaces.length === 1 ? "" : "s"}`;
+  return media.length ? `${count} · ${media.join(", ")}` : count;
+};
 
 const band = (spectrum: SpectrumLike): string | null =>
   spectrum ? `${formatDisplay(spectrum.min, "length")} – ${formatDisplay(spectrum.max, "length")}` : null;
@@ -362,9 +373,28 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
     case "ShutterElement":
       add("State", element.isOpen == null ? null : element.isOpen ? "open" : "closed");
       break;
+    case "FilterElement":
+      add("Type", element.filterKind);
+      add("Transmittance", element.transmittance);
+      add("Description", element.description);
+      break;
+    case "SampleElement":
+    case "OtherElement":
+      add("Description", element.description);
+      break;
+    case "CustomElement":
+      add("Kind", element.customKind);
+      add("Description", element.description);
+      for (const setting of element.settings) {
+        const flag = setting.flag == null ? null : setting.flag ? "on" : "off";
+        add(setting.name, setting.quantity != null ? formatDisplay(setting.quantity) : (setting.number ?? setting.text ?? flag));
+      }
+      break;
     default:
       break;
   }
+
+  if ("surfaces" in element) add("Prescription", prescription(element.surfaces));
 
   // A band stated on a port is the element's as far as a reader is concerned
   // (a converter that knows only "this channel is 525 nm" puts it there).

@@ -73,6 +73,7 @@
       "ApertureElement",
       "BeamSplitterElement",
       "CCDElement",
+      "CustomElement",
       "DetectorElement",
       "FilterElement",
       "LampElement",
