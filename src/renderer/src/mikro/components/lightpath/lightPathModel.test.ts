@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ElementKind } from "@/mikro/api/graphql";
 import { brightfield, confocal, edge, element, graph, widefield } from "./lightPath.fixtures";
 import { layoutLightPath } from "./lightPathLayout";
-import { buildLightPath, elementDetails, toNanometers, wavelengthToColor } from "./lightPathModel";
+import { buildLightPath, elementDetails, inspectLightPath, toNanometers, wavelengthToColor } from "./lightPathModel";
 
 const arms = (path: ReturnType<typeof buildLightPath>) =>
   Object.fromEntries(path.elements.map((entry) => [entry.id, entry.arm]));
@@ -152,5 +152,18 @@ describe("wavelengths", () => {
       { label: "NA", value: "1.27" },
       { label: "det-out", value: "525 nm – 525 nm" },
     ]);
+  });
+});
+
+describe("inspectLightPath", () => {
+  it("has a section per element, keyed by the schematic's node id, then the beams", () => {
+    const sections = inspectLightPath(confocal);
+    const elementSections = sections.filter((section) => section.id !== "beams");
+    expect(elementSections.map((section) => section.part)).toEqual(confocal.elements.map((element) => element.id));
+    const beams = sections.find((section) => section.id === "beams")!;
+    expect(beams.rows).toHaveLength(confocal.edges.length);
+    expect(beams.rows.every((row) => row.label.includes("→"))).toBe(true);
+    // Every field the fragment carries is listed, not only the curated ones.
+    expect(elementSections.every((section) => section.rows.some((row) => row.label === "manufacturer"))).toBe(true);
   });
 });

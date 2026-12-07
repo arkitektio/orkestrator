@@ -1,4 +1,5 @@
 import { ENERGY, type IsoScene, type SchematicDetail, type SchematicShape, type SchematicLabel, type SchematicHotspot } from "./IsoSchematic";
+import type { InspectSection } from "./SchematicInspector";
 import { add, boxFaces, normalize, project, ring, scale, sphereOutline, tubeFaces, type Vec3 } from "./iso";
 import { celsius, shown } from "./quantity";
 
@@ -189,4 +190,31 @@ export const buildRigScene = (state: RigStateLike): IsoScene => {
     .join(", ");
 
   return { shapes, labels, hotspots, aria };
+};
+
+/** Every field of the record, by the part it belongs to (`SchematicInspector`). */
+export const inspectRig = (state: RigStateLike): InspectSection[] => {
+  const mode = state.mode ? CLAMP_MODE[state.mode] : undefined;
+  const temp = celsius(state.temperature);
+  return [
+    {
+      id: "amplifier",
+      part: "headstage",
+      title: "Amplifier",
+      kind: "headstage",
+      rows: [
+        { label: "clamp mode", value: mode?.name ?? state.mode ?? null },
+        { label: "holding potential", value: shown(state.holdingPotential) },
+        { label: "holding current", value: shown(state.holdingCurrent) },
+      ],
+    },
+    { id: "pipette", part: "pipette", title: "Pipette", kind: "access", rows: [{ label: "series resistance", value: shown(state.seriesResistance) }] },
+    { id: "cell", part: "cell", title: "Cell", kind: "whole-cell", rows: [{ label: "membrane capacitance", value: shown(state.membraneCapacitance) }] },
+    {
+      id: "bath",
+      part: "bath",
+      title: "Bath",
+      rows: [{ label: "temperature", value: temp && state.temperature && temp !== shown(state.temperature) ? `${temp} (${shown(state.temperature)})` : temp }],
+    },
+  ];
 };

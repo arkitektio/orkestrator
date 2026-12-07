@@ -1,7 +1,9 @@
 import { cn } from "@/core/util/utils";
 import { useMemo } from "react";
 import { ENERGY, IsoSchematic } from "./IsoSchematic";
-import { buildMrScene, type MrStateLike } from "./mrScene";
+import type { DeviceLike } from "../MetadataChrome";
+import { buildMrScene, inspectMr, type MrStateLike } from "./mrScene";
+import { deviceSections } from "./SchematicInspector";
 import { buildSequenceLayout, type SeqTone, type SequenceLayout } from "./mrSequence";
 
 const toPoints = (points: [number, number][]) =>
@@ -96,13 +98,23 @@ export const MrSequenceDiagram = ({ layout, className }: { layout: SequenceLayou
   </svg>
 );
 
-/** A recorded MR scanner state: the magnet (`mrScene.ts`) over its sequence timing. */
-export const MrSchematic = ({ state, className }: { state: MrStateLike; className?: string }) => {
+/** A recorded MR scanner state: the magnet (`mrScene.ts`) over its sequence timing, with an inspect button. */
+export const MrSchematic = ({
+  state,
+  className,
+}: {
+  state: MrStateLike & { devices?: readonly DeviceLike[] | null };
+  className?: string;
+}) => {
   const scene = useMemo(() => buildMrScene(state), [state]);
   const sequence = useMemo(() => buildSequenceLayout(state), [state]);
+  const inspection = useMemo(
+    () => ({ title: "MR scanner", sections: [...inspectMr(state), ...deviceSections(state.devices)], raw: state }),
+    [state],
+  );
   return (
     <div className={cn("flex w-full flex-col gap-1.5", className)}>
-      <IsoSchematic scene={scene} minAspect={1.5} />
+      <IsoSchematic scene={scene} minAspect={1.5} inspection={inspection} />
       {sequence && <MrSequenceDiagram layout={sequence} />}
     </div>
   );

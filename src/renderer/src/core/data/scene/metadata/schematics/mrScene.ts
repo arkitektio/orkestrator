@@ -1,6 +1,7 @@
 import { ENERGY, type IsoScene, type SchematicDetail, type SchematicHotspot, type SchematicLabel, type SchematicShape } from "./IsoSchematic";
 import { boxFaces, project, ring, tubeFaces } from "./iso";
-import { plain, shown } from "./quantity";
+import { angleText, plain, shown } from "./quantity";
+import type { InspectSection } from "./SchematicInspector";
 
 /**
  * An MR scanner as the acquisition it describes: the magnet with its bore,
@@ -162,3 +163,59 @@ export const buildMrScene = (state: MrStateLike): IsoScene => {
 
   return { shapes, labels, hotspots, aria, clips: { bore: opening } };
 };
+
+/** Every field of the record, by the part it belongs to (`SchematicInspector`). */
+export const inspectMr = (state: MrStateLike): InspectSection[] => [
+  {
+    id: "magnet",
+    part: "magnet",
+    title: "Magnet",
+    rows: [
+      { label: "field B₀", value: shown(state.fieldStrength) },
+      { label: "imaging frequency", value: shown(state.imagingFrequency) },
+    ],
+  },
+  {
+    id: "sequence",
+    title: "Sequence",
+    kind: state.sequenceName ?? undefined,
+    rows: [
+      { label: "name", value: state.sequenceName ?? null },
+      {
+        label: "families",
+        value: (state.sequence ?? []).map((family) => MR_SEQUENCE[family]?.name ?? family).join(", ") || null,
+      },
+      { label: "repetition time TR", value: shown(state.repetitionTime) },
+      { label: "echo time TE", value: shown(state.echoTime) },
+      { label: "inversion time TI", value: shown(state.inversionTime) },
+      { label: "flip angle", value: angleText(state.flipAngle) },
+    ],
+  },
+  {
+    id: "encoding",
+    part: "volume",
+    title: "Encoding",
+    rows: [
+      {
+        label: "acquisition",
+        value: state.acquisition === "TWO_D" ? "2D (slice by slice)" : state.acquisition === "THREE_D" ? "3D (volume)" : (state.acquisition ?? null),
+      },
+      { label: "phase encoding", value: encodingText(state.phaseEncoding) },
+      { label: "slice encoding", value: encodingText(state.sliceEncoding) },
+      { label: "total readout", value: shown(state.totalReadoutTime) },
+      { label: "in-plane acceleration", value: plain(state.inPlaneAcceleration) },
+      { label: "multiband factor", value: state.multibandFactor != null ? String(state.multibandFactor) : null },
+    ],
+  },
+  {
+    id: "diffusion",
+    title: "Diffusion",
+    rows: [
+      { label: "b-value", value: shown(state.diffusion?.bValue) },
+      {
+        label: "direction",
+        value: state.diffusion?.direction?.length ? state.diffusion.direction.map((component) => component.toFixed(3)).join(", ") : null,
+      },
+    ],
+  },
+];

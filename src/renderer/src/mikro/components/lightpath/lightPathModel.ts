@@ -1,5 +1,6 @@
 import { formatDisplay, toBase } from "@/core/util/quantities";
 import { ElementKind, type LightpathGraphFragment } from "@/mikro/api/graphql";
+import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
 /**
  * A light path graph, read as a microscope: which elements light the sample,
@@ -374,4 +375,49 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
   add("Manufacturer", element.manufacturer);
   add("Model", element.model);
   return details;
+};
+
+/**
+ * Every element of the graph with every field it carries, then the beams
+ * between them (`SchematicInspector`). Section parts are element ids, which
+ * are the schematic's node ids, so hovering a section lights its element.
+ */
+export const inspectLightPath = (graph: LightpathGraphFragment): InspectSection[] => {
+  const byId = new Map(graph.elements.map((element) => [element.id, element]));
+  const name = (id: string) => {
+    const element = byId.get(id);
+    return element ? element.label || KIND_LABEL[element.kind] : id;
+  };
+  const elements: InspectSection[] = graph.elements.map((element) => ({
+    id: element.id,
+    part: element.id,
+    title: element.label || KIND_LABEL[element.kind],
+    kind: KIND_LABEL[element.kind],
+    rows: [
+      ...fieldRows(element, ["id", "label", "kind", "ports"]),
+      ...element.ports.map((port) => ({
+        label: `port ${port.name}`,
+        value: [port.role.toLowerCase(), port.channel != null ? `ch ${port.channel}` : null, band(port.spectrum)]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    ],
+  }));
+  const beams: InspectSection = {
+    id: "beams",
+    title: "Beams",
+    kind: `${graph.edges.length}`,
+    rows: graph.edges.map((edge) => ({
+      label: `${name(edge.sourceElementId)} → ${name(edge.targetElementId)}`,
+      value:
+        [
+          edge.beam?.wavelength != null ? formatDisplay(edge.beam.wavelength, "length") : null,
+          edge.medium,
+          edge.pathLength != null ? formatDisplay(edge.pathLength, "length") : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+    })),
+  };
+  return graph.edges.length ? [...elements, beams] : elements;
 };

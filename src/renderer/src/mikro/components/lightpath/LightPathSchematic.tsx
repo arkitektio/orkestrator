@@ -11,7 +11,8 @@ import {
   type LightPathLayout,
   type PartTone,
 } from "./lightPathLayout";
-import { KIND_LABEL, buildLightPath, elementDetails, wavelengthToColor } from "./lightPathModel";
+import { KIND_LABEL, buildLightPath, elementDetails, inspectLightPath, wavelengthToColor } from "./lightPathModel";
+import { SchematicInspector } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
 /**
  * A light path drawn as the microscope it describes: the stand in faint
@@ -130,6 +131,10 @@ export const LightPathSchematic = ({
   const layout = useMemo(() => layoutLightPath(buildLightPath(graph)), [graph]);
   const frame = useMemo(() => frameOf(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
+  const inspection = useMemo(
+    () => ({ title: "Light path", sections: inspectLightPath(graph), raw: graph }),
+    [graph],
+  );
 
   // Far to near, so a part in front covers the one behind it.
   const nodes = useMemo(
@@ -242,11 +247,13 @@ export const LightPathSchematic = ({
         );
       })}
 
+      <div className="absolute right-0 top-0 flex items-center gap-0.5">
+        <SchematicInspector inspection={inspection} onHoverPart={setHovered} />
       {onExpand && (
         <button
           type="button"
           aria-label="Open the light path in 3D"
-          className="absolute right-0 top-0 rounded p-0.5 opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100 group-hover/lightpath:opacity-80"
+          className="rounded p-0.5 opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100 group-hover/lightpath:opacity-80"
           onClick={(event) => {
             event.stopPropagation();
             onExpand();
@@ -255,6 +262,7 @@ export const LightPathSchematic = ({
           <Maximize2 className="size-3" />
         </button>
       )}
+      </div>
     </div>
   );
 };

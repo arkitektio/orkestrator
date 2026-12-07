@@ -2,6 +2,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { SHADE, facePath, toPath, type Face, type Point } from "./iso";
+import { SchematicInspector, type SchematicInspection } from "./SchematicInspector";
 
 /**
  * The drawing every hardware spoke shares: solids in the ink colour, context
@@ -247,6 +248,7 @@ export const IsoSchematic = ({
   minAspect,
   maxAspect,
   children,
+  inspection,
 }: {
   scene: IsoScene;
   className?: string;
@@ -254,6 +256,8 @@ export const IsoSchematic = ({
   maxAspect?: number;
   /** Drawn over the picture (an expand button). */
   children?: ReactNode;
+  /** Everything the picture was drawn from: an inspect button in the corner. */
+  inspection?: SchematicInspection;
 }) => {
   const frame = useMemo(() => frameOf(scene, minAspect, maxAspect), [scene, minAspect, maxAspect]);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -331,6 +335,12 @@ export const IsoSchematic = ({
           <SchematicHoverCard hover={hotspot.hover} />
         </Tooltip>
       ))}
+
+      {inspection && (
+        <div className="absolute right-0 top-0">
+          <SchematicInspector inspection={inspection} onHoverPart={setHovered} />
+        </div>
+      )}
 
       {children}
     </div>

@@ -1,6 +1,7 @@
 import { ENERGY, type IsoScene, type SchematicDetail, type SchematicHotspot, type SchematicLabel, type SchematicShape } from "./IsoSchematic";
 import { add, boxFaces, project, scale, tubeFaces, type Point, type Vec3 } from "./iso";
 import { angleText, degrees, plain, shown } from "./quantity";
+import type { InspectSection } from "./SchematicInspector";
 
 /**
  * A CT scanner as the acquisition it describes: the gantry and the table in
@@ -255,3 +256,55 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
 };
 
 export type { Point };
+
+/** Every field of the record, by the part it belongs to (`SchematicInspector`). */
+export const inspectCt = (state: CtStateLike): InspectSection[] => [
+  {
+    id: "tube",
+    part: "tube",
+    title: "X-ray tube",
+    rows: [
+      { label: "tube voltage", value: shown(state.tubeVoltage) },
+      { label: "tube current", value: shown(state.tubeCurrent) },
+      { label: "exposure time", value: shown(state.exposureTime) },
+      { label: "exposure", value: shown(state.exposure) },
+      { label: "focal spot", value: shown(state.focalSpot) },
+    ],
+  },
+  {
+    id: "detector",
+    part: "detector",
+    title: "Detector",
+    rows: [
+      { label: "source → detector", value: shown(state.sourceToDetector) },
+      { label: "source → isocenter", value: shown(state.sourceToIsocenter) },
+      { label: "projections", value: state.projections != null ? String(state.projections) : null },
+    ],
+  },
+  {
+    id: "gantry",
+    part: "trajectory",
+    title: "Gantry",
+    rows: [
+      { label: "acquisition", value: state.acquisition ? (CT_ACQUISITION[state.acquisition] ?? state.acquisition) : null },
+      { label: "pitch", value: plain(state.pitch) },
+      { label: "tilt", value: angleText(state.gantryTilt) },
+    ],
+  },
+  {
+    id: "reconstruction",
+    title: "Reconstruction",
+    rows: [
+      { label: "slice thickness", value: shown(state.sliceThickness) },
+      { label: "kernel", value: state.convolutionKernel ?? null },
+    ],
+  },
+  {
+    id: "patient",
+    title: "Dose & contrast",
+    rows: [
+      { label: "CTDIvol", value: shown(state.doseIndex) },
+      { label: "contrast agent", value: state.contrastAgent ?? null },
+    ],
+  },
+];
