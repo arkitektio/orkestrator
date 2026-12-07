@@ -99,7 +99,14 @@ export const EventTable = ({
       {
         key: 'parameters',
         header: 'Parameters',
-        cell: (row) => formatParameters(row.parameters, row.protocolVersion.parameters) || <None />
+        cell: (row) =>
+          row.withheld ? (
+            <span className="text-xs italic text-muted-foreground">
+              withheld, you are blind to what was used
+            </span>
+          ) : (
+            formatParameters(row.parameters, row.protocolVersion.parameters) || <None />
+          )
       },
       {
         key: 'version',

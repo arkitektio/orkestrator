@@ -242,6 +242,7 @@ fragment EventParticipant on Participant {
 
 fragment ListProtocolEvent on ProtocolEvent {
   id
+  withheld
   start
   end
   note
@@ -483,6 +484,15 @@ fragment ProjectBlinding on ProjectBlinding {
 fragment ProjectDesign on Project {
   blinded
   owned
+  codeNames
+  blindTo {
+    protocol {
+      id
+      name
+    }
+    hide
+    roles
+  }
   layout {
     ...ProjectSlot
   }

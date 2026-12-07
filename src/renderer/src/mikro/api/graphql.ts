@@ -1928,6 +1928,28 @@ export enum BlendingChoices {
   Normal = 'NORMAL'
 }
 
+/** How much of a protocol's events a blinded user sees */
+export enum BlindHide {
+  All = 'ALL',
+  Used = 'USED'
+}
+
+/** A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events */
+export type BlindTo = {
+  __typename?: 'BlindTo';
+  hide: BlindHide;
+  protocol: Protocol;
+  roles: Array<Scalars['String']['output']>;
+};
+
+/** A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events */
+export type BlindToInput = {
+  hide?: BlindHide;
+  protocol: Scalars['ID']['input'];
+  /** Roles withheld besides the reagents (USED) */
+  roles?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 /** The render recipe an image layer carries: which default graph createSceneFromCoordinateSystem builds, via `ScenePolicyInput.kind`. */
 export enum BootstrapLayerKind {
   /** One additively-blended INTENSITY layer per channel, each with its own colormap, order and visibility (a single grey layer when there is one channel). The fluorescence default, and the fallback when nothing else is inferred. */
@@ -4554,6 +4576,10 @@ export type DescriptorValue = {
 export type DesignProjectInput = {
   /** Lok subs of users to keep blind to its groups */
   blind?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** What blinded users are kept from */
+  blindTo?: InputMaybe<Array<BlindToInput>>;
+  /** Whether blinded users see members by code */
+  codeNames?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   /** Members to add; each must fit a slot with room */
   entities?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -11329,7 +11355,7 @@ export type Participant = {
   entity: Entity;
   event: ProtocolEvent;
   id: Scalars['ID']['output'];
-  /** Its own parameter values (a reagent's volume) */
+  /** Its own parameter values (a reagent's volume); empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
   role: Scalars['String']['output'];
 };
@@ -12005,10 +12031,14 @@ export type Project = {
   __typename?: 'Project';
   /** Every subject of the groups: ASSIGNED to one, UNASSIGNED, or in CONFLICT between several; empty for a user blind to it */
   allocation: Array<GroupAllocation>;
+  /** What its blinded users are kept from */
+  blindTo: Array<BlindTo>;
   /** Whether you are blind to it: you see its members by code, and not its groups */
   blinded: Scalars['Boolean']['output'];
   /** Who was kept blind to it, and when that was lifted; for its owner, else only your own */
   blindings: Array<ProjectBlinding>;
+  /** Whether its blinded users see its members by code */
+  codeNames: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
@@ -12234,8 +12264,9 @@ export type ProtocolEvent = {
   end?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['ID']['output'];
   note?: Maybe<Scalars['String']['output']>;
-  /** Its parameter values, keyed as the protocol declares them */
+  /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
+  /** Who took part, in which role; reagents withheld from a user blind to what was used */
   participants: Array<Participant>;
   protocol: Protocol;
   /** The version of its protocol it followed, pinned when it was recorded */
@@ -12244,6 +12275,8 @@ export type ProtocolEvent = {
   start: Scalars['DateTime']['output'];
   supersededBy: Array<ProtocolEvent>;
   supersedes?: Maybe<ProtocolEvent>;
+  /** Whether you see it without what was used: you are blind to its protocol in a project */
+  withheld: Scalars['Boolean']['output'];
 };
 
 
@@ -18160,7 +18193,7 @@ export type DetailProtocolFragment = (
 
 export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
 
-export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
+export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
       { __typename?: 'ProtocolParameter' }
       & ProtocolParameterFragment
     )>, participantParameters: Array<(
@@ -18239,7 +18272,7 @@ export type ProjectGroupFragment = { __typename?: 'ProjectGroup', key: string, l
 
 export type ProjectBlindingFragment = { __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null };
 
-export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, owned: boolean, layout: Array<(
+export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, owned: boolean, codeNames: boolean, blindTo: Array<{ __typename?: 'BlindTo', hide: BlindHide, roles: Array<string>, protocol: { __typename?: 'Protocol', id: string, name: string } }>, layout: Array<(
     { __typename?: 'ProjectSlot' }
     & ProjectSlotFragment
   )>, groups: Array<(
@@ -27739,6 +27772,7 @@ export const EventParticipantFragmentDoc = gql`
 export const ListProtocolEventFragmentDoc = gql`
     fragment ListProtocolEvent on ProtocolEvent {
   id
+  withheld
   start
   end
   note
@@ -28020,6 +28054,15 @@ export const ProjectDesignFragmentDoc = gql`
     fragment ProjectDesign on Project {
   blinded
   owned
+  codeNames
+  blindTo {
+    protocol {
+      id
+      name
+    }
+    hide
+    roles
+  }
   layout {
     ...ProjectSlot
   }

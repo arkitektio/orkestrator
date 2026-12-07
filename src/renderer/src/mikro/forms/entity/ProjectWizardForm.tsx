@@ -20,6 +20,7 @@ import { Check, EyeOff, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
+  BlindHide,
   type DesignProjectInput,
   type EventRuleFragment,
   type EventRuleInput,
@@ -57,14 +58,24 @@ type SlotRow = {
   include: RuleRow
 }
 type GroupRow = { key: string; label: string; slot: string; rule: RuleRow }
+type BlindRow = { protocol: string; hide: BlindHide; roles: string }
 type Values = {
   name: string
   description: string
   slots: SlotRow[]
   groups: GroupRow[]
   blind: string[]
+  blindTo: BlindRow[]
+  codeNames: boolean
+  /** Whether the blinded protocols were filled in from the groups once (or came saved). */
+  blindSeeded: boolean
   entities: string[]
 }
+
+const HIDES = [
+  { label: 'what was used (values, reagents)', value: BlindHide.Used },
+  { label: 'the whole event', value: BlindHide.All }
+]
 
 const STEPS = ['Basics', 'Layout', 'Groups', 'Blinding', 'Members'] as const
 
@@ -123,6 +134,13 @@ const valuesOf = (
     rule: ruleRow(group.rule)
   })),
   blind: [],
+  blindTo: (project?.blindTo ?? []).map((b) => ({
+    protocol: b.protocol.id,
+    hide: b.hide,
+    roles: b.roles.join(', ')
+  })),
+  codeNames: project?.codeNames ?? true,
+  blindSeeded: !!project,
   entities: []
 })
 
@@ -169,6 +187,17 @@ const inputOf = (values: Values, project: string | undefined): DesignProjectInpu
       slot: group.slot || undefined,
       rule: ruleOf(group.rule)
     })),
+  blindTo: (values.blindTo ?? [])
+    .filter((b) => b.protocol)
+    .map((b) => ({
+      protocol: b.protocol,
+      hide: b.hide,
+      roles: b.roles
+        .split(',')
+        .map((role) => role.trim())
+        .filter(Boolean)
+    })),
+  codeNames: values.codeNames,
   entities: values.entities.length ? values.entities : undefined
 })
 
@@ -379,12 +408,68 @@ const BlindingStep = ({ already }: { already: readonly string[] }) => {
   )
   const toggle = (sub: string) =>
     form.setValue('blind', blind.includes(sub) ? blind.filter((s) => s !== sub) : [...blind, sub])
+  const hidden = useFieldArray({ control: form.control, name: 'blindTo' })
+  const [searchProtocols] = useProtocolOptionsLazyQuery()
+  // A new design starts blind to the protocols its groups are decided by.
+  useEffect(() => {
+    if (form.getValues('blindSeeded')) return
+    form.setValue('blindSeeded', true)
+    const protocols = [
+      ...new Set(
+        form
+          .getValues('groups')
+          .map((g) => g.rule.protocol)
+          .filter(Boolean)
+      )
+    ]
+    if (form.getValues('blindTo').length === 0) {
+      protocols.forEach((protocol) => hidden.append({ protocol, hide: BlindHide.Used, roles: '' }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
-        A blind member sees the entities of this project by code (S-07), not its groups, and not the
-        events that sorted them, until you lift it. You, the owner, always see everything.
+        A blind member does not see its groups, nor what the protocols below used, until you lift
+        it. You, the owner, always see everything.
       </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" {...form.register('codeNames')} />
+        Show members by code (S-07), not by name
+      </label>
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium">Kept from blind members</legend>
+        {hidden.fields.map((field, index) => (
+          <div key={field.id} className="grid grid-cols-[1fr_14rem_10rem_auto] items-end gap-2">
+            <GraphQLSearchField
+              name={`blindTo.${index}.protocol`}
+              label="Protocol"
+              searchQuery={searchProtocols}
+            />
+            <ChoicesField name={`blindTo.${index}.hide`} label="Hide" options={HIDES} />
+            <StringField name={`blindTo.${index}.roles`} label="Also roles" placeholder="virus" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => hidden.remove(index)}
+              aria-label="Remove"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => hidden.append({ protocol: '', hide: BlindHide.Used, roles: '' })}
+        >
+          <Plus className="mr-1 h-3 w-3" /> Protocol
+        </Button>
+      </fieldset>
+      <span className="text-sm font-medium">Blind members</span>
       <div className="grid gap-1">
         {members.map((sub) => {
           const on = blind.includes(sub) || already.includes(sub)

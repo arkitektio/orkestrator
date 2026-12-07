@@ -2517,6 +2517,32 @@ enum BlendingChoices {
   NORMAL
 }
 
+"""How much of a protocol's events a blinded user sees"""
+enum BlindHide {
+  ALL
+  USED
+}
+
+"""
+A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events
+"""
+type BlindTo {
+  hide: BlindHide!
+  protocol: Protocol!
+  roles: [String!]!
+}
+
+"""
+A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events
+"""
+input BlindToInput {
+  hide: BlindHide! = USED
+  protocol: ID!
+
+  """Roles withheld besides the reagents (USED)"""
+  roles: [String!] = null
+}
+
 """
 The render recipe an image layer carries: which default graph createSceneFromCoordinateSystem builds, via `ScenePolicyInput.kind`.
 """
@@ -5979,6 +6005,12 @@ A project's design: unset fields keep what it has; `id` unset makes a new projec
 input DesignProjectInput {
   """Lok subs of users to keep blind to its groups"""
   blind: [ID!] = null
+
+  """What blinded users are kept from"""
+  blindTo: [BlindToInput!] = null
+
+  """Whether blinded users see members by code"""
+  codeNames: Boolean = null
   description: String = null
 
   """Members to add; each must fit a slot with room"""
@@ -13833,7 +13865,9 @@ type Participant {
   event: ProtocolEvent!
   id: ID!
 
-  """Its own parameter values (a reagent's volume)"""
+  """
+  Its own parameter values (a reagent's volume); empty for a user blind to what was used
+  """
   parameters: JSON!
   role: String!
 }
@@ -14716,6 +14750,9 @@ type Project {
   """
   allocation: [GroupAllocation!]!
 
+  """What its blinded users are kept from"""
+  blindTo: [BlindTo!]!
+
   """
   Whether you are blind to it: you see its members by code, and not its groups
   """
@@ -14725,6 +14762,9 @@ type Project {
   Who was kept blind to it, and when that was lifted; for its owner, else only your own
   """
   blindings: [ProjectBlinding!]!
+
+  """Whether its blinded users see its members by code"""
+  codeNames: Boolean!
   createdAt: DateTime!
   creator: User
   description: String
@@ -14998,8 +15038,14 @@ type ProtocolEvent {
   id: ID!
   note: String
 
-  """Its parameter values, keyed as the protocol declares them"""
+  """
+  Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used
+  """
   parameters: JSON!
+
+  """
+  Who took part, in which role; reagents withheld from a user blind to what was used
+  """
   participants: [Participant!]!
   protocol: Protocol!
 
@@ -15009,6 +15055,11 @@ type ProtocolEvent {
   start: DateTime!
   supersededBy(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
   supersedes: ProtocolEvent
+
+  """
+  Whether you see it without what was used: you are blind to its protocol in a project
+  """
+  withheld: Boolean!
 }
 
 input ProtocolEventFilter {

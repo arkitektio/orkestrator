@@ -19,6 +19,7 @@ import {
   usePinProjectMutation,
   useUnblindProjectMutation,
   AllocationStatus,
+  BlindHide,
   type DetailProjectFragment,
   useRemoveFromProjectMutation
 } from '../api/graphql'
@@ -108,6 +109,12 @@ const Blinding = ({ project }: { project: DetailProjectFragment }) => {
     )
   return (
     <Panel title="Blinding" count={project.blindings.filter((b) => !b.unblindedAt).length}>
+      <p className="mb-2 text-xs text-muted-foreground">
+        {project.codeNames ? 'Members by code. ' : 'Members by name. '}
+        {project.blindTo.length
+          ? `Kept from them: ${project.blindTo.map((b) => `${b.protocol.name} (${b.hide === BlindHide.All ? 'whole events' : 'what was used'})`).join(', ')}.`
+          : 'No protocol is kept from them.'}
+      </p>
       <div className="grid gap-1">
         {project.blindings.map((b) => (
           <div key={b.id} className="flex items-center gap-2 text-sm">
@@ -181,7 +188,13 @@ const Groups = ({ project }: { project: DetailProjectFragment }) => {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
         <EyeOff className="h-4 w-4 text-amber-600" />
-        You are blind to this project: its members show by code, its groups and the events that
+        <span>
+          You are blind to this project: {project.codeNames ? 'its members show by code, ' : ''}its
+          groups are hidden
+          {project.blindTo.length > 0 &&
+            `, and so is ${project.blindTo.map((b) => `${b.hide === BlindHide.All ? 'every event of' : 'what was used in'} ${b.protocol.name}`).join(', ')}`}
+          .
+        </span>
         sorted them are hidden.
       </div>
     )
