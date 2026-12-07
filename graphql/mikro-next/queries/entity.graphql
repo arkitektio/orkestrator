@@ -210,6 +210,9 @@ query ChannelLabelling($dataset: ID!) {
         via {
           ...KindRef
         }
+        path {
+          ...KindRef
+        }
         asserted
         events {
           id

@@ -80,9 +80,15 @@ const KindLink = ({ kind }: { kind: { id: string; label: string } }) => (
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
 const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
   const rows: [string, React.ReactNode][] = [];
-  if (kind.targets) rows.push(["Binds", <KindLink key="targets" kind={kind.targets} />]);
-  if (kind.host) rows.push(["Raised in", <KindLink key="host" kind={kind.host} />]);
-  if (kind.fluorophore) rows.push(["Carries", <KindLink key="fluorophore" kind={kind.fluorophore} />]);
+  const links = (kinds: { id: string; label: string }[]) => (
+    <span className="flex flex-wrap gap-x-2">
+      {kinds.map((k) => (
+        <KindLink key={k.id} kind={k} />
+      ))}
+    </span>
+  );
+  if (kind.binds.length) rows.push(["Binds", links(kind.binds)]);
+  if (kind.bears.length) rows.push(["Bears", links(kind.bears)]);
   if (kind.excitationPeak || kind.emissionPeak)
     rows.push(["Peaks", `${kind.excitationPeak ?? "?"} → ${kind.emissionPeak ?? "?"} (excitation → emission)`]);
   return rows;

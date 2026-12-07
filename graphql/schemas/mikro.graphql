@@ -6417,6 +6417,16 @@ scalar Embedding
 
 """A kind, made on first ask"""
 input EnsureEntityKindInput {
+  """
+  What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; added to what it has
+  """
+  bears: [ID!]
+
+  """
+  What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; added to what it has
+  """
+  binds: [ID!]
+
   """What its entities are; an existing kind without one takes it"""
   category: KindCategory = null
   description: String = null
@@ -6429,20 +6439,9 @@ input EnsureEntityKindInput {
   """Its excitation peak, e.g. '495 nm'"""
   excitationPeak: Length
 
-  """
-  The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty
-  """
-  fluorophore: ID
-
-  """The species an antibody was raised in"""
-  host: ID
-
   """One word, unique per organization: `Cell`, `PyramidalCell`, `MAP2`"""
   key: String!
   label: String = null
-
-  """What it binds: MAP2 for a primary, the host species for a secondary"""
-  targets: ID
 }
 
 """
@@ -6613,6 +6612,11 @@ input EntityFilter {
 A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents
 """
 type EntityKind {
+  """What it bears covalently: a conjugate's dye, an antibody's IgG"""
+  bears: [EntityKind!]!
+
+  """What it binds by affinity: an antigen, a species' IgG, DNA"""
+  binds: [EntityKind!]!
   category: KindCategory!
   createdAt: DateTime!
   description: String
@@ -6627,12 +6631,6 @@ type EntityKind {
 
   """Its excitation peak"""
   excitationPeak: Length
-
-  """The fluorophore it carries"""
-  fluorophore: EntityKind
-
-  """The species an antibody was raised in"""
-  host: EntityKind
   id: ID!
   key: String!
   label: String!
@@ -6641,9 +6639,6 @@ type EntityKind {
   Its class mentions: channels showing it, shapes and mask labels classified as one
   """
   mentions(verb: ClassVerb = null): [ClassMention!]!
-
-  """What it binds: MAP2 for a primary, the host species for a secondary"""
-  targets: EntityKind
 }
 
 input EntityKindFilter {
@@ -17345,6 +17340,11 @@ type ShownKind {
   """The events that put it there, oldest first"""
   events: [ProtocolEvent!]!
   kind: EntityKind!
+
+  """
+  From the fluorophore to the kind: the fluorophore, then each reagent in the chain
+  """
+  path: [EntityKind!]!
   source: ChannelEvidence!
 
   """The fluorophore it shows through"""
@@ -19600,6 +19600,15 @@ input UpdateEntityInput {
 
 """Relabel, redescribe or recategorize a kind. Its key is fixed"""
 input UpdateEntityKindInput {
+  """
+  What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; replaces the list, null clears
+  """
+  bears: [ID!]
+
+  """
+  What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; replaces the list, null clears
+  """
+  binds: [ID!]
   category: KindCategory = null
   description: String = null
 
@@ -19610,21 +19619,8 @@ input UpdateEntityKindInput {
 
   """Its excitation peak; null clears"""
   excitationPeak: Length
-
-  """
-  The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty; null clears
-  """
-  fluorophore: ID
-
-  """The species an antibody was raised in; null clears"""
-  host: ID
   id: ID!
   label: String = null
-
-  """
-  What it binds: MAP2 for a primary, the host species for a secondary; null clears
-  """
-  targets: ID
 }
 
 """

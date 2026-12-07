@@ -1,4 +1,5 @@
 import { useGraphQLDialog } from '@/core/dialogs/useGraphQLDialog'
+import { reportError } from '@/core/notify/reportError'
 import { ChoicesField } from '@/core/forms/ChoicesField'
 import { AutoDerivedStringField, StringField } from '@arkitektio/bsx/ports/forms/StringField'
 import { Button } from '@/core/ui/button'
@@ -26,12 +27,15 @@ import { nm } from '../../components/entity/fluorophores'
 import { kindKeyOf } from '../../components/entity/mentionTargets'
 import { useKindPicker } from '../../components/entity/pickers'
 import {
+  BEARS_HINT,
   BINDS_HINT,
   DyePresetSelect,
   FluorophoreField,
   HOST_HINT,
+  KindListField,
   KindRefField,
-  PeakFields
+  PeakFields,
+  useIgGOf
 } from '../../components/entity/ReagentFields'
 
 type ReagentType = 'antibody' | 'dye' | 'other'
@@ -47,12 +51,43 @@ type CreateValues = {
   key: string
   category: KindCategory
   description: string
+  /** What it is against: a protein (primary, dye) or, for a secondary, a species. */
   targets: string | null
   host: string | null
   fluorophore: string | null
+  secondary: boolean
   excitationPeak: string
   emissionPeak: string
 }
+
+/** Primary (against a protein) or secondary (against another species' antibodies). */
+const AntibodyRole = ({
+  value,
+  onChange
+}: {
+  value: boolean
+  onChange: (secondary: boolean) => void
+}) => (
+  <div className="grid grid-cols-2 gap-2">
+    {[
+      { secondary: false, label: 'Primary', hint: 'against a protein' },
+      { secondary: true, label: 'Secondary', hint: "against another species' IgG" }
+    ].map((r) => (
+      <button
+        key={r.label}
+        type="button"
+        onClick={() => onChange(r.secondary)}
+        className={cn(
+          'rounded-md border p-2 text-left text-sm transition-colors hover:bg-muted/60',
+          value === r.secondary && 'border-primary bg-primary/10 hover:bg-primary/15'
+        )}
+      >
+        <div className="font-medium">{r.label}</div>
+        <div className="text-xs text-muted-foreground">{r.hint}</div>
+      </button>
+    ))}
+  </div>
+)
 
 const TypeChooser = ({
   value,
@@ -103,14 +138,16 @@ const useAntibodyLabel = (form: ReturnType<typeof useForm<CreateValues>>, active
 }
 
 const blank = (value: string | null | undefined) => (value ? value : undefined)
+const listOf = (...ids: (string | null | undefined)[]) => ids.filter((id): id is string => !!id)
 
-/** A new kind; as a reagent, also what it binds, was raised in and glows with, so channels can say what they show. */
+/** A new kind; as a reagent, also what it binds and bears (its IgG, its dye), so channels can say what they show. */
 export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) => {
   const [ensure] = useEnsureEntityKindMutation({
     refetchQueries: ['GetEntityKinds', 'ChannelLabelling']
   })
   const submit = useGraphQLDialog(ensure, { errorTitle: "Couldn't make the kind" })
   const ensureKind = useKindPicker().create
+  const iggOf = useIgGOf()
   const form = useForm<CreateValues>({
     defaultValues: {
       label: '',
@@ -120,23 +157,40 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
       targets: null,
       host: null,
       fluorophore: null,
+      secondary: false,
       excitationPeak: '',
       emissionPeak: ''
     }
   })
+  const secondary = useWatch({ control: form.control, name: 'secondary' })
   const [type, setType] = useState<ReagentType>('antibody')
   const reagent = useWatch({ control: form.control, name: 'category' }) === KindCategory.Reagent
   useAntibodyLabel(form, reagent && type === 'antibody')
 
-  const onSubmit = (v: CreateValues) => {
+  const antibodyFacts = async (v: CreateValues) => {
+    // An antibody bears its species' IgG; a secondary binds the IgG of the species it is against.
+    try {
+      return {
+        bears: listOf(v.host && (await iggOf(v.host)), v.fluorophore),
+        binds: listOf(v.targets && (v.secondary ? await iggOf(v.targets) : v.targets))
+      }
+    } catch (error) {
+      reportError(error, "Couldn't make the species' IgG")
+      return null
+    }
+  }
+
+  const onSubmit = async (v: CreateValues) => {
+    const antibody = reagent && type === 'antibody' ? await antibodyFacts(v) : {}
+    if (!antibody) return
     const facts =
       !reagent || type === 'other'
         ? {}
         : type === 'antibody'
-          ? { host: blank(v.host), targets: blank(v.targets), fluorophore: blank(v.fluorophore) }
+          ? antibody
           : {
-              targets: blank(v.targets),
-              fluorophore: blank(v.fluorophore),
+              binds: listOf(v.targets),
+              bears: listOf(v.fluorophore),
               excitationPeak: blank(v.excitationPeak),
               emissionPeak: blank(v.emissionPeak)
             }
@@ -169,9 +223,21 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
           {reagent && <TypeChooser value={type} onChange={setType} />}
           {reagent && type === 'antibody' && (
             <div className="grid gap-3 rounded-md border p-3">
+              <AntibodyRole
+                value={secondary}
+                onChange={(s) => form.setValue('secondary', s)}
+              />
               <KindRefField name="host" label="Raised in" description={HOST_HINT} />
-              <KindRefField name="targets" label="Binds" description={BINDS_HINT} />
-              <FluorophoreField description="Conjugated fluorophore, if any: a secondary usually carries one, a plain primary none." />
+              <KindRefField
+                name="targets"
+                label="Against"
+                description={
+                  secondary
+                    ? 'The species whose antibodies it binds (Chicken): it binds Chicken IgG.'
+                    : 'The protein it binds (MAP2).'
+                }
+              />
+              <FluorophoreField description="Conjugated fluorophore, if any: a secondary usually bears one, a plain primary none." />
             </div>
           )}
           {reagent && type === 'dye' && (
@@ -191,7 +257,7 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
                 description="DNA for DAPI, F-actin for phalloidin."
               />
               <PeakFields description="Its own peaks, if it glows itself (DAPI)." />
-              <FluorophoreField description="Or the fluorophore it carries (phalloidin-AF647)." />
+              <FluorophoreField description="Or the fluorophore it bears (phalloidin-AF647)." />
             </div>
           )}
           <StringField
@@ -224,9 +290,8 @@ type EditValues = {
   label: string
   description: string
   category: KindCategory
-  targets: string | null
-  host: string | null
-  fluorophore: string | null
+  binds: string[]
+  bears: string[]
   excitationPeak: string
   emissionPeak: string
 }
@@ -235,9 +300,8 @@ const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
   label: kind.label,
   description: kind.description ?? '',
   category: kind.category,
-  targets: kind.targets?.id ?? null,
-  host: kind.host?.id ?? null,
-  fluorophore: kind.fluorophore?.id ?? null,
+  binds: kind.binds.map((k) => k.id),
+  bears: kind.bears.map((k) => k.id),
   excitationPeak: kind.excitationPeak ?? '',
   emissionPeak: kind.emissionPeak ?? ''
 })
@@ -246,8 +310,9 @@ const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
 const changes = (before: EditValues, after: EditValues): Partial<UpdateEntityKindInput> => {
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(after) as (keyof EditValues)[]) {
-    if (after[key] === before[key]) continue
-    out[key] = after[key] === '' && key !== 'description' ? null : after[key]
+    const [a, b] = [after[key], before[key]]
+    if (Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : a === b) continue
+    out[key] = a === '' && key !== 'description' ? null : a
   }
   return out
 }
@@ -279,12 +344,11 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
           <StringField name="description" label="Description" />
           <div className="grid gap-3 rounded-md border p-3">
             <p className="text-xs text-muted-foreground">
-              As a reagent or dye: what it binds, the species it was raised in, what makes it glow.
-              Channels derive what they show from these.
+              As a reagent or dye: what it binds and what it bears. A channel follows these from its
+              fluorophore to what it shows.
             </p>
-            <KindRefField name="targets" label="Binds" description={BINDS_HINT} />
-            <KindRefField name="host" label="Raised in" description={HOST_HINT} />
-            <FluorophoreField />
+            <KindListField name="binds" label="Binds" description={BINDS_HINT} />
+            <KindListField name="bears" label="Bears" description={BEARS_HINT} />
             <PeakFields description="Makes it a fluorophore a channel can detect." />
           </div>
         </DialogBody>

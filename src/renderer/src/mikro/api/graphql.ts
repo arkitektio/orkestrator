@@ -4908,6 +4908,10 @@ export type ElementStateInput = {
 
 /** A kind, made on first ask */
 export type EnsureEntityKindInput = {
+  /** What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; added to what it has */
+  bears?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; added to what it has */
+  binds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** What its entities are; an existing kind without one takes it */
   category?: InputMaybe<KindCategory>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -4915,15 +4919,9 @@ export type EnsureEntityKindInput = {
   emissionPeak?: InputMaybe<Scalars['Length']['input']>;
   /** Its excitation peak, e.g. '495 nm' */
   excitationPeak?: InputMaybe<Scalars['Length']['input']>;
-  /** The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty */
-  fluorophore?: InputMaybe<Scalars['ID']['input']>;
-  /** The species an antibody was raised in */
-  host?: InputMaybe<Scalars['ID']['input']>;
   /** One word, unique per organization: `Cell`, `PyramidalCell`, `MAP2` */
   key: Scalars['String']['input'];
   label?: InputMaybe<Scalars['String']['input']>;
-  /** What it binds: MAP2 for a primary, the host species for a secondary */
-  targets?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
@@ -5079,6 +5077,10 @@ export type EntityFilter = {
 /** A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents */
 export type EntityKind = {
   __typename?: 'EntityKind';
+  /** What it bears covalently: a conjugate's dye, an antibody's IgG */
+  bears: Array<EntityKind>;
+  /** What it binds by affinity: an antigen, a species' IgG, DNA */
+  binds: Array<EntityKind>;
   category: KindCategory;
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
@@ -5088,17 +5090,11 @@ export type EntityKind = {
   emissionPeak?: Maybe<Scalars['Length']['output']>;
   /** Its excitation peak */
   excitationPeak?: Maybe<Scalars['Length']['output']>;
-  /** The fluorophore it carries */
-  fluorophore?: Maybe<EntityKind>;
-  /** The species an antibody was raised in */
-  host?: Maybe<EntityKind>;
   id: Scalars['ID']['output'];
   key: Scalars['String']['output'];
   label: Scalars['String']['output'];
   /** Its class mentions: channels showing it, shapes and mask labels classified as one */
   mentions: Array<ClassMention>;
-  /** What it binds: MAP2 for a primary, the host species for a secondary */
-  targets?: Maybe<EntityKind>;
 };
 
 
@@ -14623,6 +14619,8 @@ export type ShownKind = {
   /** The events that put it there, oldest first */
   events: Array<ProtocolEvent>;
   kind: EntityKind;
+  /** From the fluorophore to the kind: the fluorophore, then each reagent in the chain */
+  path: Array<EntityKind>;
   source: ChannelEvidence;
   /** The fluorophore it shows through */
   via?: Maybe<EntityKind>;
@@ -16288,20 +16286,18 @@ export type UpdateEntityInput = {
 
 /** Relabel, redescribe or recategorize a kind. Its key is fixed */
 export type UpdateEntityKindInput = {
+  /** What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; replaces the list, null clears */
+  bears?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; replaces the list, null clears */
+  binds?: InputMaybe<Array<Scalars['ID']['input']>>;
   category?: InputMaybe<KindCategory>;
   description?: InputMaybe<Scalars['String']['input']>;
   /** Its emission peak, e.g. '519 nm': set, the kind is a fluorophore a channel can detect; null clears */
   emissionPeak?: InputMaybe<Scalars['Length']['input']>;
   /** Its excitation peak; null clears */
   excitationPeak?: InputMaybe<Scalars['Length']['input']>;
-  /** The fluorophore it carries (a kind with an emission peak); a dye with peaks of its own leaves this empty; null clears */
-  fluorophore?: InputMaybe<Scalars['ID']['input']>;
-  /** The species an antibody was raised in; null clears */
-  host?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
   label?: InputMaybe<Scalars['String']['input']>;
-  /** What it binds: MAP2 for a primary, the host species for a secondary; null clears */
-  targets?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload */
@@ -18124,16 +18120,13 @@ export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, ke
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
 export type DetailEntityKindFragment = (
-  { __typename?: 'EntityKind', createdAt: any, excitationPeak?: Length | null, emissionPeak?: Length | null, targets?: (
+  { __typename?: 'EntityKind', createdAt: any, excitationPeak?: Length | null, emissionPeak?: Length | null, binds: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  ) | null, host?: (
+  )>, bears: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  ) | null, fluorophore?: (
-    { __typename?: 'EntityKind' }
-    & KindRefFragment
-  ) | null }
+  )> }
   & ListEntityKindFragment
 );
 
@@ -23943,7 +23936,10 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
         ), via?: (
           { __typename?: 'EntityKind' }
           & KindRefFragment
-        ) | null, events: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
+        ) | null, path: Array<(
+          { __typename?: 'EntityKind' }
+          & KindRefFragment
+        )>, events: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -27602,13 +27598,10 @@ export const DetailEntityKindFragmentDoc = gql`
     fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
   createdAt
-  targets {
+  binds {
     ...KindRef
   }
-  host {
-    ...KindRef
-  }
-  fluorophore {
+  bears {
     ...KindRef
   }
   excitationPeak
@@ -39863,6 +39856,9 @@ export const ChannelLabellingDocument = gql`
         }
         source
         via {
+          ...KindRef
+        }
+        path {
           ...KindRef
         }
         asserted

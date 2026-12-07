@@ -17,13 +17,10 @@ fragment KindRef on EntityKind {
 fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
   createdAt
-  targets {
+  binds {
     ...KindRef
   }
-  host {
-    ...KindRef
-  }
-  fluorophore {
+  bears {
     ...KindRef
   }
   excitationPeak

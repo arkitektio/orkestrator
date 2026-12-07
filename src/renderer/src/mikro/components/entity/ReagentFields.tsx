@@ -1,3 +1,4 @@
+import { CreatableListSearchField } from '@/core/forms/CreatableListSearchField'
 import { CreateableSearchField } from '@/core/forms/CreateableSearchField'
 import { Button } from '@/core/ui/button'
 import { Input } from '@/core/ui/input'
@@ -8,6 +9,7 @@ import { useFormContext } from 'react-hook-form'
 import {
   KindCategory,
   useEnsureEntityKindMutation,
+  useEntityKindOptionsLazyQuery,
   useFluorophoreOptionsLazyQuery
 } from '../../api/graphql'
 import { FLUOROPHORES, type FluorophorePreset, nm, presetOf } from './fluorophores'
@@ -31,23 +33,23 @@ export const useEnsureFluorophore = () => {
       excitation: number | null
     }) => {
       if (!key) throw new Error(`Name the fluorophore with letters: ${JSON.stringify(label)}`)
-      let targets: string | undefined
+      let bound: string | undefined
       if (binds) {
         const { data } = await ensure({
           variables: { input: { key: kindKeyOf(binds), label: binds } }
         })
-        targets = data?.ensureEntityKind.id
+        bound = data?.ensureEntityKind.id
       }
       const { data } = await ensure({
         variables: {
           input: {
             key,
             label,
-            // A dye that binds by itself (DAPI) is used in stains; a bare fluorophore (AF488) is carried.
+            // A dye that binds by itself (DAPI) is used in stains; a bare fluorophore (AF488) is borne.
             category: binds ? KindCategory.Reagent : KindCategory.Other,
             excitationPeak: excitation == null ? undefined : nm(excitation),
             emissionPeak: nm(emission),
-            targets
+            binds: bound ? [bound] : undefined
           }
         }
       })
@@ -202,6 +204,43 @@ export const KindRefField = ({
   )
 }
 
+/** Several kinds, searched or typed new: what a kind binds, or bears. */
+export const KindListField = ({
+  name,
+  label,
+  description
+}: {
+  name: string
+  label: string
+  description: string
+}) => {
+  const kinds = useKindPicker()
+  return (
+    <CreatableListSearchField
+      name={name}
+      label={label}
+      description={description}
+      search={kinds.search}
+      create={kinds.create}
+    />
+  )
+}
+
+/** The IgG kind of a species ("Chicken" → "Chicken IgG"): what an antibody raised in it bears, and a secondary against it binds. */
+export const useIgGOf = () => {
+  const [lookup] = useEntityKindOptionsLazyQuery()
+  const create = useKindPicker().create
+  return useCallback(
+    async (species: string) => {
+      const { data } = await lookup({ variables: { values: [species] } })
+      const label = data?.options.find((o) => o.value === species)?.label
+      if (!label) throw new Error(`No kind ${species}`)
+      return String(await create(`${label} IgG`))
+    },
+    [lookup, create]
+  )
+}
+
 export const PeakFields = ({ description }: { description?: string }) => (
   <div className="grid grid-cols-2 gap-3">
     <StringField name="excitationPeak" label="Excitation peak" placeholder="358 nm" />
@@ -234,5 +273,7 @@ export const DyePresetSelect = ({ onPick }: { onPick: (preset: FluorophorePreset
 )
 
 export const BINDS_HINT =
-  'The protein for a primary (MAP2), the species for a secondary (Chicken), DNA for DAPI.'
-export const HOST_HINT = 'The species it was raised in, which a secondary against it binds.'
+  'By affinity: MAP2 for a primary, Chicken IgG for an anti-chicken secondary, DNA for DAPI, biotin for streptavidin.'
+export const BEARS_HINT =
+  "Covalently, as part of itself: a conjugate's dye (AF488), an antibody's species IgG, a biotin tag."
+export const HOST_HINT = 'The species it was raised in: it bears that IgG, which a secondary against it binds.'

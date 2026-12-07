@@ -96,9 +96,12 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
         {reading.shows.map((shown, i) => (
           <span
             key={shown.kind.id}
-            title={shown.events
-              .map((e) => `${e.protocol.name} · ${new Date(e.start).toLocaleDateString()}`)
-              .join('\n')}
+            title={[
+              [...shown.path.map((k) => k.label), shown.kind.label].join(' → '),
+              ...shown.events.map(
+                (e) => `${e.protocol.name} · ${new Date(e.start).toLocaleDateString()}`
+              )
+            ].join('\n')}
           >
             {i > 0 && ', '}
             <Kind kind={shown.kind} />
@@ -109,7 +112,7 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
     ) : (
       reading.fluorophores.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          No stain on record puts this fluorophore on a target.
+          No stain on record leads from this fluorophore to a target.
         </p>
       )
     )}
@@ -156,7 +159,7 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
       ) : (
         labelling.entities.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            No stain of the sample carries a fluorophore yet.
+            No stain of the sample bears a fluorophore yet.
           </p>
         )
       )}
