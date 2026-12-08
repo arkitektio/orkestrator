@@ -217,6 +217,24 @@ export enum AllocationStatus {
   Unassigned = 'UNASSIGNED'
 }
 
+/** A kind of fact pinned to a coordinate anchor: what `CoordinateAnchorFilter.spokes` asks for */
+export enum AnchorSpoke {
+  AcquisitionMetadata = 'ACQUISITION_METADATA',
+  AcquisitionWindow = 'ACQUISITION_WINDOW',
+  ChannelLabel = 'CHANNEL_LABEL',
+  Ct = 'CT',
+  DefaultDisplay = 'DEFAULT_DISPLAY',
+  Microscope = 'MICROSCOPE',
+  Mr = 'MR',
+  OmeMetadata = 'OME_METADATA',
+  PhasorCalibration = 'PHASOR_CALIBRATION',
+  PhasorHistogram = 'PHASOR_HISTOGRAM',
+  PositionLabel = 'POSITION_LABEL',
+  Rig = 'RIG',
+  Segmentation = 'SEGMENTATION',
+  ValueHistogram = 'VALUE_HISTOGRAM'
+}
+
 /** A named camera tour of a scene: the poses a viewer pans through, in order. A view artifact -- it cascades with the scene, no placement walk crosses it, and refining a registration moves the data but never the camera */
 export type Animation = {
   __typename?: 'Animation';
@@ -1257,6 +1275,8 @@ export type ArrayDatasetFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only the datasets acquired on this instrument: a microscope state at one of their anchors names it */
+  instrument?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
   labelledBy?: InputMaybe<AnnotationKind>;
   /** Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level */
@@ -3057,6 +3077,8 @@ export type CoordinateAnchorFilter = {
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   sparse?: InputMaybe<IdFilterLookup>;
+  /** Only anchors carrying at least one of these spokes, e.g. those that say how the data was acquired */
+  spokes?: InputMaybe<Array<AnchorSpoke>>;
   table?: InputMaybe<IdFilterLookup>;
 };
 
@@ -6992,18 +7014,41 @@ export enum InstanceVerb {
   Measures = 'MEASURES'
 }
 
-/** A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. Immutable; an optikit state names it by `ref` and says how it was set */
+/** A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set */
 export type Instrument = {
   __typename?: 'Instrument';
   /** The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent */
   assets: Array<KulisseStore>;
   /** When it was first stored */
   createdAt: Scalars['DateTime']['output'];
+  /** How many datasets `datasets` lists */
+  datasetCount: Scalars['Int']['output'];
+  /** The array datasets acquired on it: a microscope state at one of their anchors names it. Newest first */
+  datasets: Array<ArrayDataset>;
   /** Its elements, edges and groups */
   graph: LightpathGraph;
   id: Scalars['ID']['output'];
+  /** What the facility calls it (`updateInstrument`). Not part of its content */
+  name?: Maybe<Scalars['String']['output']>;
   /** `sha256:` of its canonical JSON: the same optics always get the same ref */
   ref: Scalars['String']['output'];
+};
+
+
+/** A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set */
+export type InstrumentDatasetsArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+export type InstrumentFilter = {
+  AND?: InputMaybe<InstrumentFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<InstrumentFilter>;
+  OR?: InputMaybe<InstrumentFilter>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Search by name or ref (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** An instrument: every element it has, the edges light can take between their ports, and the groups of which one is engaged at a time. Stored once by its content; an optikit state names it and says how it was set. */
@@ -7012,6 +7057,11 @@ export type InstrumentInput = {
   elements: Array<OpticalElementInput>;
   groups?: Array<ElementGroupInput>;
 };
+
+export type InstrumentOrder =
+  { createdAt: Ordering; id?: never; name?: never; }
+  |  { createdAt?: never; id: Ordering; name?: never; }
+  |  { createdAt?: never; id?: never; name: Ordering; };
 
 export type IntFilterLookup = {
   contains?: InputMaybe<Scalars['Int']['input']>;
@@ -9599,6 +9649,8 @@ export type Mutation = {
   updateGrid: Grid;
   /** Restyle a grid layer. View state only */
   updateGridLayer: GridLayer;
+  /** Name an instrument, e.g. 'LSM 980, room 2.14'. The name is a label: its ref and optics stay */
+  updateInstrument: Instrument;
   /** Update an intensity layer's channel, colormap or tint, contrast limits, gamma, projection and compositing settings. A patch: what is not sent keeps its current value */
   updateIntensityLayer: IntensityLayer;
   /** Update a label layer's render settings -- the selection, contour, hashing seed or `colorBy`. A patch: what is not sent keeps its current value */
@@ -10597,6 +10649,11 @@ export type MutationUpdateGridArgs = {
 
 export type MutationUpdateGridLayerArgs = {
   input: UpdateGridLayerInput;
+};
+
+
+export type MutationUpdateInstrumentArgs = {
+  input: UpdateInstrumentInput;
 };
 
 
@@ -13201,6 +13258,8 @@ export type QueryInstrumentArgs = {
 
 
 export type QueryInstrumentsArgs = {
+  filters?: InputMaybe<InstrumentFilter>;
+  ordering?: Array<InstrumentOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -16501,6 +16560,12 @@ export type UpdateGridLayerInput = {
   opacity?: InputMaybe<Scalars['Float']['input']>;
   order?: InputMaybe<Scalars['Int']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Input for naming an instrument. The name is a label: the instrument's ref and optics stay */
+export type UpdateInstrumentInput = {
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Update an intensity layer's render settings. Every field is a patch: what is not sent keeps its current value */

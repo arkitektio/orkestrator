@@ -191,6 +191,26 @@ enum AllocationStatus {
   UNASSIGNED
 }
 
+"""
+A kind of fact pinned to a coordinate anchor: what `CoordinateAnchorFilter.spokes` asks for
+"""
+enum AnchorSpoke {
+  ACQUISITION_METADATA
+  ACQUISITION_WINDOW
+  CHANNEL_LABEL
+  CT
+  DEFAULT_DISPLAY
+  MICROSCOPE
+  MR
+  OME_METADATA
+  PHASOR_CALIBRATION
+  PHASOR_HISTOGRAM
+  POSITION_LABEL
+  RIG
+  SEGMENTATION
+  VALUE_HISTOGRAM
+}
+
 """A plane angle (``"90 deg"``, ``"1.57 rad"``)."""
 scalar Angle
 
@@ -1612,6 +1632,11 @@ input ArrayDatasetFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only the datasets acquired on this instrument: a microscope state at one of their anchors names it
+  """
+  instrument: ID
 
   """
   Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
@@ -4038,6 +4063,11 @@ input CoordinateAnchorFilter {
   """
   requires: [DescriptorConstraintInput!]
   sparse: IDFilterLookup
+
+  """
+  Only anchors carrying at least one of these spokes, e.g. those that say how the data was acquired
+  """
+  spokes: [AnchorSpoke!]
   table: IDFilterLookup
 }
 
@@ -9092,7 +9122,7 @@ enum InstanceVerb {
 }
 
 """
-A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. Immutable; an optikit state names it by `ref` and says how it was set
+A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set
 """
 type Instrument {
   """
@@ -9103,14 +9133,40 @@ type Instrument {
   """When it was first stored"""
   createdAt: DateTime!
 
+  """How many datasets `datasets` lists"""
+  datasetCount: Int!
+
+  """
+  The array datasets acquired on it: a microscope state at one of their anchors names it. Newest first
+  """
+  datasets(pagination: OffsetPaginationInput = null): [ArrayDataset!]!
+
   """Its elements, edges and groups"""
   graph: LightpathGraph!
   id: ID!
 
   """
+  What the facility calls it (`updateInstrument`). Not part of its content
+  """
+  name: String
+
+  """
   `sha256:` of its canonical JSON: the same optics always get the same ref
   """
   ref: String!
+}
+
+input InstrumentFilter {
+  AND: InstrumentFilter
+  DISTINCT: Boolean
+  NOT: InstrumentFilter
+  OR: InstrumentFilter
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Search by name or ref (case-insensitive substring)"""
+  search: String
 }
 
 """
@@ -9120,6 +9176,12 @@ input InstrumentInput {
   edges: [LightEdgeInput!]!
   elements: [OpticalElementInput!]!
   groups: [ElementGroupInput!]! = []
+}
+
+input InstrumentOrder @oneOf {
+  createdAt: Ordering
+  id: Ordering
+  name: Ordering
 }
 
 input IntFilterLookup {
@@ -12879,6 +12941,11 @@ type Mutation {
   updateGridLayer(input: UpdateGridLayerInput!): GridLayer!
 
   """
+  Name an instrument, e.g. 'LSM 980, room 2.14'. The name is a label: its ref and optics stay
+  """
+  updateInstrument(input: UpdateInstrumentInput!): Instrument!
+
+  """
   Update an intensity layer's channel, colormap or tint, contrast limits, gamma, projection and compositing settings. A patch: what is not sent keeps its current value
   """
   updateIntensityLayer(input: UpdateIntensityLayerInput!): IntensityLayer!
@@ -15717,7 +15784,7 @@ type Query {
   instrument(id: ID!): Instrument!
 
   """List instruments (microscope optics, each stored once by its content)"""
-  instruments(pagination: OffsetPaginationInput): [Instrument!]!
+  instruments(filters: InstrumentFilter, ordering: [InstrumentOrder!]! = [], pagination: OffsetPaginationInput): [Instrument!]!
 
   """
   Every column a mask's objects can be coloured or filtered by: `colorByOptions` rooted on the lens a label layer renders instead of on a mesh collection, and the same answer for the same reason -- a mask's pixel values dereference into a table by exactly the FIELD edge a collection's ids do, so the walk, the measure-vs-categorical rule and the `joinPath` to pass back are one. **The set this returns is exactly the set `createLabelLayer(render: {colorBys: ...})` and `filterBys` accept.** The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for
@@ -19910,6 +19977,14 @@ input UpdateGridLayerInput {
   opacity: Float = null
   order: Int = null
   visible: Boolean = null
+}
+
+"""
+Input for naming an instrument. The name is a label: the instrument's ref and optics stay
+"""
+input UpdateInstrumentInput {
+  id: ID!
+  name: String = null
 }
 
 """
