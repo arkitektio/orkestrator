@@ -12,6 +12,7 @@ import { useGetEntityQuery, useGetInstanceMentionsQuery, useGetProjectsQuery, us
 import { entityAtlasLink } from "../components/atlas/links";
 import { EntityCard } from "../components/cards/KnowledgeCards";
 import { CATEGORY_LABEL } from "../components/entity/categories";
+import { EntityAttributes } from "../components/entity/EntityAttributes";
 import { ancestorsOf } from "../components/entity/entityFacts";
 import { EntityTimeline } from "../components/entity/EntityTimeline";
 import { ScalarTable } from "../components/entity/ScalarTable";
@@ -159,6 +160,8 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
         >
           {entity.description && <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{entity.description}</p>}
         </ObjectHeader>
+
+        <EntityAttributes entity={entity} history={entity.attributeHistory} />
 
         <Panel
           title="Timeline"

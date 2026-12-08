@@ -8,7 +8,7 @@ import { ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
 import {
   type EventParticipantFragment,
-  type ProtocolParameterFragment,
+  type ParameterFragment,
   useGetProtocolEventQuery
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
@@ -34,7 +34,7 @@ const valueOf = (values: unknown, key: string) => {
   return value === undefined || value === null ? undefined : String(value)
 }
 
-const headerOf = (spec: ProtocolParameterFragment) =>
+const headerOf = (spec: ParameterFragment) =>
   spec.unit ? `${spec.key} (${spec.unit})` : spec.key
 
 /** How long it took, when it had an end. */
@@ -46,13 +46,13 @@ const duration = (start: string, end?: string | null) => {
   return hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} d`
 }
 
-/** Who took part, in which role: one column per participant parameter (a reagent's volume, its lot). */
+/** Who took part, in which role: one column per role parameter (a reagent's volume, its lot). */
 const ParticipantTable = ({
   participants,
   specs
 }: {
   participants: readonly EventParticipantFragment[]
-  specs: readonly ProtocolParameterFragment[]
+  specs: readonly ParameterFragment[]
 }) => (
   <RegistryTable
     rows={participants}
@@ -245,7 +245,11 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
             <Panel title="Participants" count={event.participants.length} flush>
               <ParticipantTable
                 participants={event.participants}
-                specs={version.participantParameters}
+                specs={[
+                  ...new Map(
+                    version.roles.flatMap((r) => r.parameters).map((p) => [p.key, p])
+                  ).values()
+                ]}
               />
             </Panel>
           )}

@@ -29,6 +29,7 @@ import { RecordEventForm } from "./forms/entity/RecordEventForm";
 import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityForm";
 import { RecordMeasurementForm, RetractMeasurementForm } from "./forms/entity/RecordMeasurementForm";
 import { EditEntityKindForm } from "./forms/entity/CreateEntityKindForm";
+import { EditEntityAttributesForm } from "./forms/entity/EditEntityAttributesForm";
 import { RetractEventForm } from "./forms/entity/RetractEventForm";
 import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
 import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
@@ -77,6 +78,7 @@ export const MIKRO_DIALOGS = {
   recordmeasurement: RecordMeasurementForm,
   retractmeasurement: RetractMeasurementForm,
   editentitykind: EditEntityKindForm,
+  editentityattributes: EditEntityAttributesForm,
   mentionentity: MentionEntityForm,
   classifyas: ClassifyForm,
   createmikroproject: ProjectWizardForm,

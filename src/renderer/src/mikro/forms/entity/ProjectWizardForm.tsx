@@ -25,7 +25,9 @@ import {
   type EventRuleFragment,
   type EventRuleInput,
   KindCategory,
+  ParameterType,
   type ProjectDesignFragment,
+  useDeclaredAttributesQuery,
   useDesignProjectMutation,
   useEntityKindOptionsLazyQuery,
   useEntityOptionsLazyQuery,
@@ -42,6 +44,8 @@ type RuleRow = {
   role: string
   parameter: string
   equals: string
+  attribute: string
+  holds: string
   withKind: string
   withEntity: string
   after?: Date | string
@@ -59,6 +63,8 @@ type SlotRow = {
 }
 type GroupRow = { key: string; label: string; slot: string; rule: RuleRow }
 type BlindRow = { protocol: string; hide: BlindHide; roles: string }
+/** One attribute kept from blind members, as `Kind.attribute`. */
+type BlindAttributeRow = { attribute: string }
 type Values = {
   name: string
   description: string
@@ -66,9 +72,12 @@ type Values = {
   groups: GroupRow[]
   blind: string[]
   blindTo: BlindRow[]
+  blindAttributes: BlindAttributeRow[]
   codeNames: boolean
   /** Whether the blinded protocols were filled in from the groups once (or came saved). */
   blindSeeded: boolean
+  /** As `blindSeeded`, for the attributes (filled once the kinds have loaded). */
+  attributesSeeded: boolean
   entities: string[]
 }
 
@@ -94,6 +103,8 @@ const blankRule = (): RuleRow => ({
   role: '',
   parameter: '',
   equals: '',
+  attribute: '',
+  holds: '',
   withKind: '',
   withEntity: ''
 })
@@ -101,10 +112,12 @@ const blankRule = (): RuleRow => ({
 const ruleRow = (rule?: EventRuleFragment | null): RuleRow =>
   rule
     ? {
-        protocol: rule.protocol,
+        protocol: rule.protocol ?? '',
         role: rule.role ?? '',
         parameter: rule.where[0]?.parameter ?? '',
         equals: rule.where[0] ? String(rule.where[0].equals) : '',
+        attribute: rule.has[0]?.attribute ?? '',
+        holds: rule.has[0] ? String(rule.has[0].equals) : '',
         withKind: rule.withKind ?? '',
         withEntity: rule.withEntity ?? '',
         after: rule.after ? new Date(rule.after) : undefined,
@@ -139,16 +152,24 @@ const valuesOf = (
     hide: b.hide,
     roles: b.roles.join(', ')
   })),
+  blindAttributes: (project?.blindAttributes ?? []).flatMap((b) =>
+    b.attributes.map((key) => ({ attribute: `${b.kind.key}.${key}` }))
+  ),
   codeNames: project?.codeNames ?? true,
   blindSeeded: !!project,
+  attributesSeeded: !!project,
   entities: []
 })
 
-// The server types `equals` as the protocol declares the parameter.
+/** A rule names a protocol, an attribute, or both. */
+const ruled = (row: RuleRow) => !!(row.protocol || row.attribute)
+
+// The server types `equals` as the protocol (or kind) declares it.
 const ruleOf = (row: RuleRow): EventRuleInput => ({
-  protocol: row.protocol,
+  protocol: row.protocol || undefined,
   role: row.role || undefined,
   where: row.parameter ? [{ parameter: row.parameter, equals: row.equals }] : undefined,
+  has: row.attribute ? [{ attribute: row.attribute, equals: row.holds }] : undefined,
   withKind: row.withKind || undefined,
   withEntity: row.withEntity || undefined,
   after: row.after ? new Date(row.after).toISOString() : undefined,
@@ -177,10 +198,10 @@ const inputOf = (values: Values, project: string | undefined): DesignProjectInpu
     categories: slot.category === 'ANY' ? [] : [slot.category],
     min: Number(slot.min || 0),
     max: slot.max === '' ? undefined : Number(slot.max),
-    include: slot.auto && slot.include.protocol ? ruleOf(slot.include) : undefined
+    include: slot.auto && ruled(slot.include) ? ruleOf(slot.include) : undefined
   })),
   groups: values.groups
-    .filter((group) => group.rule.protocol)
+    .filter((group) => ruled(group.rule))
     .map((group, index) => ({
       key: slug(group.key || group.label, `group${index + 1}`),
       label: group.label || undefined,
@@ -197,25 +218,69 @@ const inputOf = (values: Values, project: string | undefined): DesignProjectInpu
         .map((role) => role.trim())
         .filter(Boolean)
     })),
+  blindAttributes: Object.entries(
+    (values.blindAttributes ?? []).reduce<Record<string, string[]>>((byKind, row) => {
+      const [kind, key] = row.attribute.split('.')
+      if (kind && key) byKind[kind] = [...(byKind[kind] ?? []), key]
+      return byKind
+    }, {})
+  ).map(([kind, attributes]) => ({ kind, attributes })),
   codeNames: values.codeNames,
   entities: values.entities.length ? values.entities : undefined
 })
 
-/** Which events: a protocol, a role in it, a value, a partner (a reagent lot or kind), a window. */
+/** Every attribute a kind declares, once per key: what a rule can ask its entities to hold. */
+const useAttributeOptions = () => {
+  const { data } = useDeclaredAttributesQuery({ fetchPolicy: 'cache-first' })
+  return useMemo(() => {
+    const kinds = data?.entityKinds ?? []
+    const byKey = new Map(kinds.flatMap((k) => k.attributes.map((a) => [a.key, a] as const)))
+    const perKind = kinds.flatMap((k) =>
+      k.attributes.map((a) => ({ label: `${k.key} · ${a.key}`, value: `${k.key}.${a.key}` }))
+    )
+    return { byKey, perKind }
+  }, [data])
+}
+
+/** Whom: who took part in a protocol (a role, a value, a partner, a window), and who holds an attribute. */
 const RuleFields = ({ name }: { name: string }) => {
   const form = useFormContext()
   const protocol = useWatch({ control: form.control, name: `${name}.protocol` }) as string
+  const role = useWatch({ control: form.control, name: `${name}.role` }) as string
+  const attribute = useWatch({ control: form.control, name: `${name}.attribute` }) as string
   const { data } = useGetProtocolQuery({ variables: { id: protocol }, skip: !protocol })
   const [searchProtocols] = useProtocolOptionsLazyQuery()
   const [searchKinds] = useEntityKindOptionsLazyQuery()
   const [searchEntities] = useEntityOptionsLazyQuery()
+  const attributes = useAttributeOptions()
   const spec = data?.protocol
-  const parameters = [...(spec?.parameters ?? []), ...(spec?.participantParameters ?? [])]
+  const parameters = [
+    ...(spec?.parameters ?? []),
+    ...(spec?.roles ?? []).filter((r) => !role || r.key === role).flatMap((r) => r.parameters)
+  ]
+  const held = attributes.byKey.get(attribute)
   return (
     <div className="grid grid-cols-2 gap-2 rounded-md border border-border/60 p-2">
+      <ChoicesField
+        name={`${name}.attribute`}
+        label="Holds"
+        options={[
+          { label: 'no attribute needed', value: '' },
+          ...[...attributes.byKey.keys()].map((key) => ({ label: key, value: key }))
+        ]}
+      />
+      {held?.type === ParameterType.Choice ? (
+        <ChoicesField
+          name={`${name}.holds`}
+          label="Equals"
+          options={(held.choices ?? []).map((c) => ({ label: c, value: c }))}
+        />
+      ) : (
+        <StringField name={`${name}.holds`} label="Equals" placeholder="KO" />
+      )}
       <GraphQLSearchField
         name={`${name}.protocol`}
-        label="Took part in"
+        label="Took part in (optional with an attribute)"
         searchQuery={searchProtocols}
       />
       <ChoicesField
@@ -409,6 +474,8 @@ const BlindingStep = ({ already }: { already: readonly string[] }) => {
   const toggle = (sub: string) =>
     form.setValue('blind', blind.includes(sub) ? blind.filter((s) => s !== sub) : [...blind, sub])
   const hidden = useFieldArray({ control: form.control, name: 'blindTo' })
+  const hiddenAttributes = useFieldArray({ control: form.control, name: 'blindAttributes' })
+  const attributes = useAttributeOptions()
   const [searchProtocols] = useProtocolOptionsLazyQuery()
   // A new design starts blind to the protocols its groups are decided by.
   useEffect(() => {
@@ -427,6 +494,18 @@ const BlindingStep = ({ already }: { already: readonly string[] }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // ...and to the attributes they sort by, on every kind declaring one.
+  useEffect(() => {
+    if (form.getValues('attributesSeeded') || !attributes.perKind.length) return
+    form.setValue('attributesSeeded', true)
+    const keys = new Set(form.getValues('groups').map((g) => g.rule.attribute).filter(Boolean))
+    if (form.getValues('blindAttributes').length === 0) {
+      attributes.perKind
+        .filter((option) => keys.has(option.value.split('.')[1]))
+        .forEach((option) => hiddenAttributes.append({ attribute: option.value }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attributes.perKind])
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
@@ -467,6 +546,33 @@ const BlindingStep = ({ already }: { already: readonly string[] }) => {
           onClick={() => hidden.append({ protocol: '', hide: BlindHide.Used, roles: '' })}
         >
           <Plus className="mr-1 h-3 w-3" /> Protocol
+        </Button>
+        {hiddenAttributes.fields.map((field, index) => (
+          <div key={field.id} className="grid grid-cols-[1fr_auto] items-end gap-2">
+            <ChoicesField
+              name={`blindAttributes.${index}.attribute`}
+              label="Attribute"
+              options={attributes.perKind}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => hiddenAttributes.remove(index)}
+              aria-label="Remove"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => hiddenAttributes.append({ attribute: '' })}
+        >
+          <Plus className="mr-1 h-3 w-3" /> Attribute
         </Button>
       </fieldset>
       <span className="text-sm font-medium">Blind members</span>

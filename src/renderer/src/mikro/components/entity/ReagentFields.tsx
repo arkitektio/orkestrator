@@ -12,6 +12,7 @@ import {
   useEntityKindOptionsLazyQuery,
   useFluorophoreOptionsLazyQuery
 } from '../../api/graphql'
+import { behavioursOf } from './behaviours'
 import { FLUOROPHORES, type FluorophorePreset, nm, presetOf } from './fluorophores'
 import { kindKeyOf } from './mentionTargets'
 import { useKindPicker } from './pickers'
@@ -47,9 +48,11 @@ export const useEnsureFluorophore = () => {
             label,
             // A dye that binds by itself (DAPI) is used in stains; a bare fluorophore (AF488) is borne.
             category: binds ? KindCategory.Reagent : KindCategory.Other,
-            excitationPeak: excitation == null ? undefined : nm(excitation),
-            emissionPeak: nm(emission),
-            binds: bound ? [bound] : undefined
+            behaviours: behavioursOf({
+              binds: bound ? [bound] : [],
+              excitation: excitation == null ? undefined : nm(excitation),
+              emission: nm(emission)
+            })
           }
         }
       })

@@ -1,15 +1,16 @@
+import { ChoicesField } from "@/core/forms/ChoicesField";
 import { SwitchField } from "@/core/forms/SwitchField";
 import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { IntField } from "@arkitektio/bsx/ports/forms/IntField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { ParameterType, type ProtocolParameterFragment } from "../../api/graphql";
+import { ParameterType, type ParameterFragment } from "../../api/graphql";
 
 export type RawValue = string | boolean | undefined;
 
-const labelOf = (spec: ProtocolParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
+const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
 
 /** One input per declared parameter, at `<name>.<index>`. */
-export const ParameterFields = ({ name, specs }: { name: string; specs: readonly ProtocolParameterFragment[] }) => (
+export const ParameterFields = ({ name, specs }: { name: string; specs: readonly ParameterFragment[] }) => (
   <>
     {specs.map((spec, index) => {
       const field = `${name}.${index}`;
@@ -20,6 +21,17 @@ export const ParameterFields = ({ name, specs }: { name: string; specs: readonly
           return <IntField key={spec.key} name={field} label={labelOf(spec)} />;
         case ParameterType.Bool:
           return <SwitchField key={spec.key} name={field} label={labelOf(spec)} />;
+        case ParameterType.Choice:
+          return (
+            <ChoicesField
+              key={spec.key}
+              name={field}
+              label={labelOf(spec)}
+              options={(spec.choices ?? []).map((c) => ({ label: c, value: c }))}
+            />
+          );
+        case ParameterType.Date:
+          return <StringField key={spec.key} name={field} label={labelOf(spec)} placeholder="YYYY-MM-DD" />;
         default:
           return <StringField key={spec.key} name={field} label={labelOf(spec)} />;
       }
@@ -28,7 +40,7 @@ export const ParameterFields = ({ name, specs }: { name: string; specs: readonly
 );
 
 /** The typed values the server checks: numbers as numbers, booleans as booleans; blanks left out. */
-export const parameterValues = (specs: readonly ProtocolParameterFragment[], raw: readonly RawValue[] = []): Record<string, unknown> => {
+export const parameterValues = (specs: readonly ParameterFragment[], raw: readonly RawValue[] = []): Record<string, unknown> => {
   const values: Record<string, unknown> = {};
   specs.forEach((spec, index) => {
     const value = raw[index];
@@ -37,7 +49,7 @@ export const parameterValues = (specs: readonly ProtocolParameterFragment[], raw
       return;
     }
     if (value === undefined || value === "") return;
-    if (spec.type === ParameterType.String) {
+    if (spec.type === ParameterType.String || spec.type === ParameterType.Choice || spec.type === ParameterType.Date) {
       values[spec.key] = String(value);
       return;
     }
@@ -51,7 +63,7 @@ export const parameterValues = (specs: readonly ProtocolParameterFragment[], raw
 };
 
 /** Stored values back into the form's order. */
-export const rawValues = (specs: readonly ProtocolParameterFragment[], values: unknown): RawValue[] => {
+export const rawValues = (specs: readonly ParameterFragment[], values: unknown): RawValue[] => {
   const record = (values ?? {}) as Record<string, unknown>;
   return specs.map((spec) => {
     const value = record[spec.key];

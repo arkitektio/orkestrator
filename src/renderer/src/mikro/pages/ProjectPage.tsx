@@ -114,6 +114,8 @@ const Blinding = ({ project }: { project: DetailProjectFragment }) => {
         {project.blindTo.length
           ? `Kept from them: ${project.blindTo.map((b) => `${b.protocol.name} (${b.hide === BlindHide.All ? 'whole events' : 'what was used'})`).join(', ')}.`
           : 'No protocol is kept from them.'}
+        {project.blindAttributes.length > 0 &&
+          ` Nor their ${project.blindAttributes.map((b) => `${b.kind.key} ${b.attributes.join(', ')}`).join('; ')}.`}
       </p>
       <div className="grid gap-1">
         {project.blindings.map((b) => (
@@ -193,6 +195,8 @@ const Groups = ({ project }: { project: DetailProjectFragment }) => {
           groups are hidden
           {project.blindTo.length > 0 &&
             `, and so is ${project.blindTo.map((b) => `${b.hide === BlindHide.All ? 'every event of' : 'what was used in'} ${b.protocol.name}`).join(', ')}`}
+          {project.blindAttributes.length > 0 &&
+            `, and the ${project.blindAttributes.map((b) => `${b.attributes.join(', ')} of each ${b.kind.key}`).join('; ')}`}
           .
         </span>
         sorted them are hidden.

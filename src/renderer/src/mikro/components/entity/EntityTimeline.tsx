@@ -31,7 +31,7 @@ const EventItem = ({ entityId, entry }: { entityId: string; entry: HistoryEntryF
   const inherited = entry.entity.id !== entityId;
   const parameters = [
     formatParameters(event.parameters, event.protocolVersion.parameters),
-    formatParameters(entry.parameters, event.protocolVersion.participantParameters),
+    formatParameters(entry.parameters, event.protocolVersion.roles.find((r) => r.key === entry.role)?.parameters ?? []),
   ].filter(Boolean);
   return (
     <Row

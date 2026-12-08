@@ -290,3 +290,41 @@ query GetProjectDesign($id: ID!) {
     ...ProjectDesign
   }
 }
+
+# Search a public database for entries to name a kind by; nothing is stored.
+query LookupKinds($database: KindSource!, $search: String!, $limit: Int = 8) {
+  lookupKinds(database: $database, search: $search, limit: $limit) {
+    source
+    accession
+    label
+    description
+    url
+    smiles
+    formula
+    molecularWeight
+    excitationPeak
+    emissionPeak
+    organism
+    host
+    target
+    conjugate
+  }
+}
+
+# The kind already naming this database entry, if any.
+query KindByIdentifier($identifier: KindIdentifierInput!) {
+  entityKinds(filters: { identifier: $identifier }, pagination: { limit: 1 }) {
+    ...KindRef
+  }
+}
+
+# Every attribute some kind declares: what rules and blinding can name.
+query DeclaredAttributes {
+  entityKinds(pagination: { limit: 500 }) {
+    id
+    key
+    attributes {
+      ...Parameter
+    }
+  }
+}

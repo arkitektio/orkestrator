@@ -10,7 +10,7 @@ import {
   type KindCategory,
   type ListInstanceMentionFragment,
   type ListProtocolEventFragment,
-  type ProtocolParameterFragment,
+  type ParameterFragment,
   type ProtocolRoleFragment,
   RoleDirection
 } from '../../api/graphql'
@@ -242,15 +242,15 @@ export const RoleTable = ({ roles }: { roles: readonly ProtocolRoleFragment[] })
 
 export const ParameterTable = ({
   parameters,
-  participantParameters
+  roles = []
 }: {
-  parameters: readonly ProtocolParameterFragment[]
-  participantParameters: readonly ProtocolParameterFragment[]
+  parameters: readonly ParameterFragment[]
+  roles?: readonly ProtocolRoleFragment[]
 }) => (
   <RegistryTable
     rows={[
       ...parameters.map((p) => ({ ...p, scope: 'event' })),
-      ...participantParameters.map((p) => ({ ...p, scope: 'each participant' }))
+      ...roles.flatMap((r) => r.parameters.map((p) => ({ ...p, scope: `each ${r.key}` })))
     ]}
     rowKey={(row) => `${row.scope}:${row.key}`}
     empty="Nothing is recorded per event."
@@ -260,7 +260,12 @@ export const ParameterTable = ({
         header: 'Parameter',
         cell: (row) => <span className="font-mono text-xs">{row.key}</span>
       },
-      { key: 'type', header: 'Type', cell: (row) => row.type.toLowerCase() },
+      {
+        key: 'type',
+        header: 'Type',
+        cell: (row) =>
+          row.choices?.length ? row.choices.join(' · ') : row.type.toLowerCase()
+      },
       { key: 'unit', header: 'Unit', cell: (row) => row.unit ?? <None /> },
       {
         key: 'scope',

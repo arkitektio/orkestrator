@@ -11,7 +11,6 @@ import { useFieldArray, useForm } from "react-hook-form";
 import {
   type DetailProtocolFragment,
   KindCategory,
-  ParameterType,
   RoleDirection,
   useCreateProtocolMutation,
   useGetProtocolQuery,
@@ -19,10 +18,18 @@ import {
 } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../../components/entity/categories";
 import { documentOf, documentToSend, ProcedureEditor } from "../../components/entity/ProtocolDocument";
+import { type DeclarationRow, declarationRows, declarationsOf, ParameterDeclarations } from "./ParameterDeclarations";
 
-type RoleRow = { key: string; direction: RoleDirection; kinds: string; category: KindCategory | "ANY"; min: string; max: string };
-type ParameterRow = { key: string; type: ParameterType; unit: string };
-type Values = { name: string; change: string; roles: RoleRow[]; parameters: ParameterRow[]; participantParameters: ParameterRow[] };
+type RoleRow = {
+  key: string;
+  direction: RoleDirection;
+  kinds: string;
+  category: KindCategory | "ANY";
+  min: string;
+  max: string;
+  parameters: DeclarationRow[];
+};
+type Values = { name: string; change: string; roles: RoleRow[]; parameters: DeclarationRow[] };
 
 const DIRECTIONS = [
   { label: "in (it exists already)", value: RoleDirection.In },
@@ -35,47 +42,24 @@ const CATEGORIES = [
     .filter((category) => category !== KindCategory.Region)
     .map((category) => ({ label: `or any ${CATEGORY_LABEL[category].toLowerCase()}`, value: category })),
 ];
-const TYPES = Object.values(ParameterType).map((value) => ({ label: value.toLowerCase(), value }));
-
 const valuesOf = (protocol?: DetailProtocolFragment | null): Values => ({
   name: protocol?.name ?? "",
   change: "",
-  roles: (protocol?.roles.filter((role) => !role.implicit) ?? [{ key: "subject", direction: RoleDirection.In, kinds: [], categories: [], min: 1, max: null }]).map((role) => ({
+  roles: (
+    protocol?.roles.filter((role) => !role.implicit) ?? [
+      { key: "subject", direction: RoleDirection.In, kinds: [], categories: [], min: 1, max: null, parameters: [] },
+    ]
+  ).map((role) => ({
     key: role.key,
     direction: role.direction,
     kinds: role.kinds.join(", "),
     category: role.categories[0] ?? "ANY",
     min: String(role.min),
     max: role.max == null ? "" : String(role.max),
+    parameters: declarationRows(role.parameters),
   })),
-  parameters: (protocol?.parameters ?? []).map((p) => ({ key: p.key, type: p.type, unit: p.unit ?? "" })),
-  participantParameters: (protocol?.participantParameters ?? []).map((p) => ({ key: p.key, type: p.type, unit: p.unit ?? "" })),
+  parameters: declarationRows(protocol?.parameters),
 });
-
-const parametersOf = (rows: ParameterRow[]) =>
-  rows.filter((row) => row.key.trim()).map((row) => ({ key: row.key.trim(), type: row.type, unit: row.unit.trim() || undefined }));
-
-const ParameterRows = ({ name, title }: { name: "parameters" | "participantParameters"; title: string }) => {
-  const { fields, append, remove } = useFieldArray<Values, typeof name>({ name });
-  return (
-    <fieldset className="grid gap-2">
-      <legend className="text-sm font-medium">{title}</legend>
-      {fields.map((field, index) => (
-        <div key={field.id} className="grid grid-cols-[1fr_8rem_6rem_auto] items-end gap-2">
-          <StringField name={`${name}.${index}.key`} label="Key" placeholder="volume" />
-          <ChoicesField name={`${name}.${index}.type`} label="Type" options={TYPES} />
-          <StringField name={`${name}.${index}.unit`} label="Unit" placeholder="µl" />
-          <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} aria-label="Remove">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
-      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => append({ key: "", type: ParameterType.Float, unit: "" })}>
-        <Plus className="mr-1 h-3 w-3" /> Parameter
-      </Button>
-    </fieldset>
-  );
-};
 
 const rolesOf = (rows: RoleRow[]) =>
   rows
@@ -87,6 +71,7 @@ const rolesOf = (rows: RoleRow[]) =>
       categories: row.category === "ANY" ? [] : [row.category],
       min: Number(row.min || 0),
       max: row.max === "" ? undefined : Number(row.max),
+      parameters: declarationsOf(row.parameters),
     }));
 
 /**
@@ -110,8 +95,7 @@ export const CreateProtocolForm = ({ protocol }: { protocol?: string }) => {
         name: values.name,
         document: documentToSend(editorRef.current) ?? undefined,
         roles: rolesOf(values.roles),
-        parameters: parametersOf(values.parameters),
-        participantParameters: parametersOf(values.participantParameters),
+        parameters: declarationsOf(values.parameters),
       };
       return protocol
         ? update({ variables: { input: { id: protocol, ...fields, document: fields.document ?? [], change: values.change || undefined } } })
@@ -141,16 +125,19 @@ export const CreateProtocolForm = ({ protocol }: { protocol?: string }) => {
           <fieldset className="grid gap-2">
             <legend className="text-sm font-medium">Roles</legend>
             {roles.fields.map((field, index) => (
-              <div key={field.id} className="grid grid-cols-[1fr_9rem_1fr_10rem_4rem_4rem_auto] items-end gap-2">
-                <StringField name={`roles.${index}.key`} label="Role" placeholder="subject" />
-                <ChoicesField name={`roles.${index}.direction`} label="Direction" options={DIRECTIONS} />
-                <StringField name={`roles.${index}.kinds`} label="Kinds" placeholder="Animal, Slice" />
-                <ChoicesField name={`roles.${index}.category`} label="Admits" options={CATEGORIES} />
-                <StringField name={`roles.${index}.min`} label="Min" />
-                <StringField name={`roles.${index}.max`} label="Max" placeholder="any" />
-                <Button type="button" variant="ghost" size="icon" onClick={() => roles.remove(index)} aria-label="Remove">
-                  <X className="h-4 w-4" />
-                </Button>
+              <div key={field.id} className="grid gap-2 rounded-md border p-2">
+                <div className="grid grid-cols-[1fr_9rem_1fr_10rem_4rem_4rem_auto] items-end gap-2">
+                  <StringField name={`roles.${index}.key`} label="Role" placeholder="subject" />
+                  <ChoicesField name={`roles.${index}.direction`} label="Direction" options={DIRECTIONS} />
+                  <StringField name={`roles.${index}.kinds`} label="Kinds" placeholder="Animal, Slice" />
+                  <ChoicesField name={`roles.${index}.category`} label="Admits" options={CATEGORIES} />
+                  <StringField name={`roles.${index}.min`} label="Min" />
+                  <StringField name={`roles.${index}.max`} label="Max" placeholder="any" />
+                  <Button type="button" variant="ghost" size="icon" onClick={() => roles.remove(index)} aria-label="Remove">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                <ParameterDeclarations name={`roles.${index}.parameters`} title="Noted for each participant in this role" />
               </div>
             ))}
             <div className="flex gap-2">
@@ -158,7 +145,7 @@ export const CreateProtocolForm = ({ protocol }: { protocol?: string }) => {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => roles.append({ key: "", direction: RoleDirection.In, kinds: "", category: "ANY", min: "0", max: "" })}
+                onClick={() => roles.append({ key: "", direction: RoleDirection.In, kinds: "", category: "ANY", min: "0", max: "", parameters: [] })}
               >
                 <Plus className="mr-1 h-3 w-3" /> Role
               </Button>
@@ -166,14 +153,15 @@ export const CreateProtocolForm = ({ protocol }: { protocol?: string }) => {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => roles.append({ key: "reagent", direction: RoleDirection.In, kinds: "", category: KindCategory.Reagent, min: "0", max: "" })}
+                onClick={() =>
+                  roles.append({ key: "reagent", direction: RoleDirection.In, kinds: "", category: KindCategory.Reagent, min: "0", max: "", parameters: [] })
+                }
               >
                 <Plus className="mr-1 h-3 w-3" /> Reagent
               </Button>
             </div>
           </fieldset>
-          <ParameterRows name="parameters" title="Parameters of each event" />
-          <ParameterRows name="participantParameters" title="Parameters of each participant (a reagent's volume, lot)" />
+          <ParameterDeclarations name="parameters" title="Parameters of each event" />
           {protocol && <StringField name="change" label="What changed" description="Kept with the version. Optional, at most 100 characters." />}
         </DialogBody>
         <DialogFooter>

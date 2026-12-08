@@ -17,13 +17,20 @@ import { useForm, useWatch } from 'react-hook-form'
 import {
   type DetailEntityKindFragment,
   KindCategory,
+  type KindIdentifierInput,
+  KindSource,
   type UpdateEntityKindInput,
   useEnsureEntityKindMutation,
   useEntityKindOptionsQuery,
+  useKindByIdentifierLazyQuery,
   useUpdateEntityKindMutation
 } from '../../api/graphql'
+import { readAntibody } from '../../components/entity/antibodyNames'
+import { behavioursOf, fluorescencesOf } from '../../components/entity/behaviours'
+import { type KindCandidate, KindLookup } from '../../components/entity/KindLookup'
+import { IdentifierBadges, StructureView } from '../../components/entity/KindStructure'
 import { CATEGORY_OPTIONS } from '../../components/entity/categories'
-import { nm } from '../../components/entity/fluorophores'
+import { nm, presetOf } from '../../components/entity/fluorophores'
 import { kindKeyOf } from '../../components/entity/mentionTargets'
 import { useKindPicker } from '../../components/entity/pickers'
 import {
@@ -35,8 +42,17 @@ import {
   KindListField,
   KindRefField,
   PeakFields,
+  useEnsureFluorophore,
   useIgGOf
 } from '../../components/entity/ReagentFields'
+import {
+  type DeclarationRow,
+  declarationRows,
+  declarationsOf,
+  ParameterDeclarations
+} from './ParameterDeclarations'
+
+const ATTRIBUTES_TITLE = 'What each of its entities records (genotype, sex, date of birth)'
 
 type ReagentType = 'antibody' | 'dye' | 'other'
 
@@ -58,7 +74,23 @@ type CreateValues = {
   secondary: boolean
   excitationPeak: string
   emissionPeak: string
+  smiles: string
+  identifiers: KindIdentifierInput[]
+  attributes: DeclarationRow[]
 }
+
+/** The databases worth searching for each kind of thing. */
+const LOOKUP_SOURCES: Record<ReagentType | 'kind', KindSource[]> = {
+  kind: [KindSource.Uniprot, KindSource.Pubchem, KindSource.Fpbase],
+  antibody: [KindSource.AntibodyRegistry],
+  dye: [KindSource.Pubchem, KindSource.Fpbase],
+  other: [KindSource.Pubchem]
+}
+
+const withEntry = (list: KindIdentifierInput[], c: KindCandidate) =>
+  list.some((i) => i.source === c.source && i.accession === c.accession)
+    ? list
+    : [...list, { source: c.source, accession: c.accession }]
 
 /** Primary (against a protein) or secondary (against another species' antibodies). */
 const AntibodyRole = ({
@@ -148,6 +180,9 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
   const submit = useGraphQLDialog(ensure, { errorTitle: "Couldn't make the kind" })
   const ensureKind = useKindPicker().create
   const iggOf = useIgGOf()
+  const ensureFluorophore = useEnsureFluorophore()
+  const [findExisting] = useKindByIdentifierLazyQuery()
+  const [existing, setExisting] = useState<{ id: string; label: string }>()
   const form = useForm<CreateValues>({
     defaultValues: {
       label: '',
@@ -159,10 +194,17 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
       fluorophore: null,
       secondary: false,
       excitationPeak: '',
-      emissionPeak: ''
+      emissionPeak: '',
+      smiles: '',
+      identifiers: [],
+      attributes: []
     }
   })
   const secondary = useWatch({ control: form.control, name: 'secondary' })
+  const [smiles, identifiers, emissionPeak] = useWatch({
+    control: form.control,
+    name: ['smiles', 'identifiers', 'emissionPeak']
+  })
   const [type, setType] = useState<ReagentType>('antibody')
   const reagent = useWatch({ control: form.control, name: 'category' }) === KindCategory.Reagent
   useAntibodyLabel(form, reagent && type === 'antibody')
@@ -180,20 +222,54 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
     }
   }
 
+  /** An entry picked from a database fills what it knows; what the user typed stays. */
+  const pick = async (c: KindCandidate) => {
+    const v = form.getValues()
+    form.setValue('identifiers', withEntry(v.identifiers, c), { shouldDirty: true })
+    if (!form.formState.dirtyFields.label || !v.label)
+      form.setValue('label', c.label, { shouldDirty: true })
+    if (!v.description && c.description) form.setValue('description', c.description)
+    if (c.smiles) form.setValue('smiles', c.smiles)
+    if (c.emissionPeak) {
+      form.setValue('excitationPeak', c.excitationPeak ?? '')
+      form.setValue('emissionPeak', c.emissionPeak)
+    }
+    try {
+      if (reagent && type === 'antibody') {
+        // From its name: the registry's target for a secondary is "IgG(H+L)" and the like.
+        const read = readAntibody(c)
+        if (read.host && !v.host) form.setValue('host', String(await ensureKind(read.host)))
+        if (read.secondary) form.setValue('secondary', true)
+        // A primary's target only while the user hasn't said it is a secondary.
+        if (read.against && !v.targets && (read.secondary || !v.secondary))
+          form.setValue('targets', String(await ensureKind(read.against)))
+        const conjugate = c.conjugate ? presetOf(c.conjugate) : undefined
+        if (conjugate && !v.fluorophore) form.setValue('fluorophore', await ensureFluorophore(conjugate))
+      }
+      const { data } = await findExisting({
+        variables: { identifier: { source: c.source, accession: c.accession } }
+      })
+      setExisting(data?.entityKinds[0])
+    } catch (error) {
+      reportError(error, `Couldn't fill in from ${c.label}`)
+    }
+  }
+
   const onSubmit = async (v: CreateValues) => {
     const antibody = reagent && type === 'antibody' ? await antibodyFacts(v) : {}
     if (!antibody) return
-    const facts =
+    const bonds =
       !reagent || type === 'other'
         ? {}
         : type === 'antibody'
           ? antibody
-          : {
-              binds: listOf(v.targets),
-              bears: listOf(v.fluorophore),
-              excitationPeak: blank(v.excitationPeak),
-              emissionPeak: blank(v.emissionPeak)
-            }
+          : { binds: listOf(v.targets), bears: listOf(v.fluorophore) }
+    // Peaks in every mode: a fluorescent protein picked from FPbase as a plain kind glows too.
+    const behaviours = behavioursOf({
+      ...bonds,
+      excitation: blank(v.excitationPeak),
+      emission: blank(v.emissionPeak)
+    })
     return submit({
       variables: {
         input: {
@@ -201,7 +277,10 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
           label: v.label,
           category: v.category,
           description: blank(v.description),
-          ...facts
+          smiles: blank(v.smiles?.trim()),
+          identifiers: v.identifiers.length ? v.identifiers : undefined,
+          attributes: v.attributes.length ? declarationsOf(v.attributes) : undefined,
+          behaviours: behaviours.length ? behaviours : undefined
         }
       }
     })
@@ -221,6 +300,23 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
         <DialogBody className="grid gap-4">
           <ChoicesField name="category" label="Category" options={CATEGORY_OPTIONS} />
           {reagent && <TypeChooser value={type} onChange={setType} />}
+          <KindLookup sources={LOOKUP_SOURCES[reagent ? type : 'kind']} onPick={pick} />
+          {identifiers.length > 0 && (
+            <IdentifierBadges
+              identifiers={identifiers}
+              onRemove={(i) =>
+                form.setValue(
+                  'identifiers',
+                  identifiers.filter((x) => x.source !== i.source || x.accession !== i.accession)
+                )
+              }
+            />
+          )}
+          {existing && (
+            <p className="text-xs text-amber-600 dark:text-amber-400">
+              {existing.label} already names this entry: creating makes a second kind for it.
+            </p>
+          )}
           {reagent && type === 'antibody' && (
             <div className="grid gap-3 rounded-md border p-3">
               <AntibodyRole
@@ -277,6 +373,23 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
             label="Description"
             description={reagent ? 'Vendor, catalogue number, dilution.' : undefined}
           />
+          {!(reagent && type === 'antibody') && (
+            <StringField
+              name="smiles"
+              label="Structure (SMILES)"
+              description="For a small molecule; picked from PubChem it fills itself."
+            />
+          )}
+          {smiles?.trim() && <StructureView smiles={smiles.trim()} />}
+          {!(reagent && type === 'dye') && emissionPeak && (
+            <PeakFields description="From the database: makes it a fluorophore a channel can detect." />
+          )}
+          <ParameterDeclarations
+            name="attributes"
+            title={ATTRIBUTES_TITLE}
+            add="Attribute"
+            placeholder="genotype"
+          />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Create</Button>
@@ -294,6 +407,9 @@ type EditValues = {
   bears: string[]
   excitationPeak: string
   emissionPeak: string
+  smiles: string
+  identifiers: KindIdentifierInput[]
+  attributes: DeclarationRow[]
 }
 
 const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
@@ -302,17 +418,43 @@ const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
   category: kind.category,
   binds: kind.binds.map((k) => k.id),
   bears: kind.bears.map((k) => k.id),
-  excitationPeak: kind.excitationPeak ?? '',
-  emissionPeak: kind.emissionPeak ?? ''
+  excitationPeak: fluorescencesOf(kind)[0]?.excitation ?? '',
+  emissionPeak: fluorescencesOf(kind)[0]?.emission ?? '',
+  smiles: kind.smiles ?? '',
+  identifiers: kind.identifiers.map(({ source, accession }) => ({ source, accession })),
+  attributes: declarationRows(kind.attributes)
 })
 
+const BEHAVIOUR_FIELDS = ['binds', 'bears', 'excitationPeak', 'emissionPeak'] as const
+
 /** Only what changed: an untouched field is left as the server has it; an emptied one is cleared. */
-const changes = (before: EditValues, after: EditValues): Partial<UpdateEntityKindInput> => {
+const changes = (
+  kind: DetailEntityKindFragment,
+  before: EditValues,
+  after: EditValues
+): Partial<UpdateEntityKindInput> => {
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(after) as (keyof EditValues)[]) {
     const [a, b] = [after[key], before[key]]
-    if (Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : a === b) continue
-    out[key] = a === '' && key !== 'description' ? null : a
+    if (JSON.stringify(a) === JSON.stringify(b)) continue
+    if (key === 'attributes') out[key] = declarationsOf(after.attributes)
+    else if ((BEHAVIOUR_FIELDS as readonly string[]).includes(key)) continue
+    else out[key] = a === '' && key !== 'description' ? null : a
+  }
+  if (BEHAVIOUR_FIELDS.some((key) => JSON.stringify(after[key]) !== JSON.stringify(before[key]))) {
+    // The form edits one fluorescence; any further ones (a tandem dye's) are kept as they are.
+    const others = fluorescencesOf(kind)
+      .slice(1)
+      .map((b) => ({ fluoresces: { excitation: b.excitation ?? undefined, emission: b.emission ?? '' } }))
+    out.behaviours = [
+      ...behavioursOf({
+        binds: after.binds,
+        bears: after.bears,
+        excitation: after.excitationPeak,
+        emission: after.emissionPeak
+      }),
+      ...others
+    ]
   }
   return out
 }
@@ -325,11 +467,21 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
   const submit = useGraphQLDialog(update, { errorTitle: "Couldn't change the kind" })
   const before = valuesOf(kind)
   const form = useForm<EditValues>({ defaultValues: before })
+  const [smiles, identifiers] = useWatch({ control: form.control, name: ['smiles', 'identifiers'] })
+  const link = (c: KindCandidate) => {
+    const v = form.getValues()
+    form.setValue('identifiers', withEntry(v.identifiers, c), { shouldDirty: true })
+    if (c.smiles && !v.smiles) form.setValue('smiles', c.smiles)
+    if (c.emissionPeak && !v.emissionPeak) {
+      form.setValue('excitationPeak', c.excitationPeak ?? '')
+      form.setValue('emissionPeak', c.emissionPeak)
+    }
+  }
   return (
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit((values) =>
-          submit({ variables: { input: { id: kind.id, ...changes(before, values) } } })
+          submit({ variables: { input: { id: kind.id, ...changes(kind, before, values) } } })
         )}
       >
         <DialogHeader>
@@ -351,6 +503,40 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
             <KindListField name="bears" label="Bears" description={BEARS_HINT} />
             <PeakFields description="Makes it a fluorophore a channel can detect." />
           </div>
+          <div className="grid gap-3 rounded-md border p-3">
+            <p className="text-xs text-muted-foreground">
+              Its entries in public databases, and its structure if it is a small molecule.
+            </p>
+            {identifiers.length > 0 && (
+              <IdentifierBadges
+                identifiers={identifiers}
+                onRemove={(i) =>
+                  form.setValue(
+                    'identifiers',
+                    identifiers.filter((x) => x.source !== i.source || x.accession !== i.accession),
+                    { shouldDirty: true }
+                  )
+                }
+              />
+            )}
+            <KindLookup
+              sources={[
+                KindSource.Pubchem,
+                KindSource.Uniprot,
+                KindSource.Fpbase,
+                KindSource.AntibodyRegistry
+              ]}
+              onPick={link}
+            />
+            <StringField name="smiles" label="Structure (SMILES)" />
+            {smiles?.trim() && <StructureView smiles={smiles.trim()} />}
+          </div>
+          <ParameterDeclarations
+            name="attributes"
+            title={ATTRIBUTES_TITLE}
+            add="Attribute"
+            placeholder="genotype"
+          />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save</Button>

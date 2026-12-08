@@ -55,6 +55,10 @@ const blankRow = (role: ProtocolRoleFragment): Row => ({
   parameters: []
 })
 
+/** What each participant in this role carries. */
+const specsOf = (protocol: ProtocolVersionSpecFragment, role: string) =>
+  protocol.roles.find((r) => r.key === role)?.parameters ?? []
+
 /** Who is already known to take part: an entity the form was opened from, in its role. */
 type Prefill = { entity: string; role: string }
 
@@ -96,7 +100,7 @@ const valuesOf = (
       role: participant.role,
       mode: 'existing',
       entity: participant.entity.id,
-      parameters: rawValues(protocol.participantParameters, participant.parameters)
+      parameters: rawValues(specsOf(protocol, participant.role), participant.parameters)
     }))
   }
 }
@@ -104,12 +108,10 @@ const valuesOf = (
 const ParticipantRow = ({
   index,
   role,
-  protocol,
   onRemove
 }: {
   index: number
   role: ProtocolRoleFragment
-  protocol: ProtocolVersionSpecFragment
   onRemove: () => void
 }) => {
   const form = useFormContext<Values>()
@@ -188,12 +190,9 @@ const ParticipantRow = ({
           <X className="h-4 w-4" />
         </Button>
       </div>
-      {protocol.participantParameters.length > 0 && (
+      {role.parameters.length > 0 && (
         <div className="grid grid-cols-3 gap-2">
-          <ParameterFields
-            name={`participants.${index}.parameters`}
-            specs={protocol.participantParameters}
-          />
+          <ParameterFields name={`participants.${index}.parameters`} specs={role.parameters} />
         </div>
       )}
     </div>
@@ -205,7 +204,7 @@ const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): Par
   rows
     .filter((row) => (row.mode === 'existing' ? row.entity : row.name?.trim()))
     .map((row) => {
-      const parameters = parameterValues(protocol.participantParameters, row.parameters)
+      const parameters = parameterValues(specsOf(protocol, row.role), row.parameters)
       const own = Object.keys(parameters).length ? { parameters } : {}
       if (row.mode === 'existing') return { role: row.role, entity: row.entity, ...own }
       if (!row.kindKey) throw new Error(`Say what kind the new ${row.role} is`)
@@ -308,7 +307,6 @@ const EventForm = ({
                     key={field.id}
                     index={index}
                     role={role}
-                    protocol={protocol}
                     onRemove={() => rows.remove(index)}
                   />
                 ))}

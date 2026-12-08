@@ -23,8 +23,25 @@ fragment DetailEntityKind on EntityKind {
   bears {
     ...KindRef
   }
-  excitationPeak
-  emissionPeak
+  smiles
+  identifiers {
+    source
+    accession
+    url
+  }
+  fluoresces
+  behaviours {
+    id
+    type
+    target {
+      ...KindRef
+    }
+    excitation
+    emission
+  }
+  attributes {
+    ...Parameter
+  }
 }
 
 fragment ListEntity on Entity {
@@ -139,6 +156,13 @@ fragment ListClassMention on ClassMention {
   }
 }
 
+fragment Parameter on Parameter {
+  key
+  type
+  unit
+  choices
+}
+
 fragment ProtocolRole on ProtocolRole {
   key
   direction
@@ -147,12 +171,9 @@ fragment ProtocolRole on ProtocolRole {
   min
   max
   implicit
-}
-
-fragment ProtocolParameter on ProtocolParameter {
-  key
-  type
-  unit
+  parameters {
+    ...Parameter
+  }
 }
 
 fragment ListProtocol on Protocol {
@@ -167,7 +188,7 @@ fragment ListProtocol on Protocol {
     ...ProtocolRole
   }
   parameters {
-    ...ProtocolParameter
+    ...Parameter
   }
   version {
     id
@@ -188,10 +209,7 @@ fragment ProtocolVersionSpec on ProtocolVersion {
     ...ProtocolRole
   }
   parameters {
-    ...ProtocolParameter
-  }
-  participantParameters {
-    ...ProtocolParameter
+    ...Parameter
   }
 }
 
@@ -203,9 +221,6 @@ fragment DetailProtocol on Protocol {
   }
   document
   action
-  participantParameters {
-    ...ProtocolParameter
-  }
   version {
     ...ProtocolVersionSpec
   }
@@ -253,10 +268,10 @@ fragment ListProtocolEvent on ProtocolEvent {
     id
     number
     parameters {
-      ...ProtocolParameter
+      ...Parameter
     }
-    participantParameters {
-      ...ProtocolParameter
+    roles {
+      ...ProtocolRole
     }
   }
   participants {
@@ -317,6 +332,21 @@ fragment DetailEntity on Entity {
   frame {
     id
     name
+  }
+  attributes
+  withheldAttributes
+  kind {
+    id
+    attributes {
+      ...Parameter
+    }
+  }
+  attributeHistory {
+    date
+    user {
+      sub
+    }
+    attributes
   }
   # Up to five levels of what it is part of: the breadcrumb.
   partOf {
@@ -430,6 +460,10 @@ fragment EventRule on EventRule {
     parameter
     equals
   }
+  has {
+    attribute
+    equals
+  }
   withKind
   withEntity
   after
@@ -489,6 +523,12 @@ fragment ProjectDesign on Project {
     }
     hide
     roles
+  }
+  blindAttributes {
+    kind {
+      ...KindRef
+    }
+    attributes
   }
   layout {
     ...ProjectSlot

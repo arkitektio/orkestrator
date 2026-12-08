@@ -142,7 +142,7 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
               <RoleTable roles={protocol.roles} />
             </Panel>
             <Panel title="Parameters" flush>
-              <ParameterTable parameters={protocol.parameters} participantParameters={protocol.participantParameters} />
+              <ParameterTable parameters={protocol.parameters} roles={protocol.roles} />
             </Panel>
           </div>
         </div>

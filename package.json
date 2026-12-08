@@ -61,6 +61,7 @@
     "@platejs/link": "~52.3.17",
     "@platejs/list": "~52.3.10",
     "@radix-ui/react-dialog": "^1.1.15",
+    "@rdkit/rdkit": "^2026.9.3",
     "@types/d3-force": "^3.0.10",
     "chokidar": "^4.0.3",
     "d3-force": "^3.0.1",

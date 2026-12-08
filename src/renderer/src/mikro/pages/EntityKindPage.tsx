@@ -7,6 +7,7 @@ import { Button } from "@/core/ui/button";
 import { Pencil, Plus } from "lucide-react";
 import { type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntitiesQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
+import { IdentifierBadges, StructureView } from "../components/entity/KindStructure";
 import { MentionSource } from "../components/entity/MentionSource";
 import { CategoryTile } from "../components/knowledge/icons";
 import { EntityCard } from "../components/cards/KnowledgeCards";
@@ -16,6 +17,7 @@ import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
+import { fluorescencesOf } from "../components/entity/behaviours";
 
 /** Channels that show the kind and shapes classified as one. */
 const ShownIn = ({ kind }: { kind: string }) => {
@@ -89,8 +91,9 @@ const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][
   );
   if (kind.binds.length) rows.push(["Binds", links(kind.binds)]);
   if (kind.bears.length) rows.push(["Bears", links(kind.bears)]);
-  if (kind.excitationPeak || kind.emissionPeak)
-    rows.push(["Peaks", `${kind.excitationPeak ?? "?"} → ${kind.emissionPeak ?? "?"} (excitation → emission)`]);
+  for (const glow of fluorescencesOf(kind))
+    rows.push(["Fluoresces", `${glow.excitation ?? "?"} → ${glow.emission} (excitation → emission)`]);
+  if (kind.identifiers.length) rows.push(["Entries", <IdentifierBadges key="entries" identifiers={kind.identifiers} />]);
   return rows;
 };
 
@@ -121,6 +124,22 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               ["Key", <span key="key" className="font-mono">{kind.key}</span>],
               ["Category", `${CATEGORY_LABEL[kind.category]}: ${CATEGORY_HINT[kind.category]}`],
               ...reagentRows(kind),
+              [
+                "Attributes",
+                kind.attributes.length > 0 && (
+                  <ul key="attributes" className="flex flex-col gap-0.5">
+                    {kind.attributes.map((a) => (
+                      <li key={a.key}>
+                        <span className="font-mono">{a.key}</span>{" "}
+                        <span className="text-muted-foreground">
+                          {a.choices?.length ? a.choices.join(" · ") : a.type.toLowerCase()}
+                          {a.unit && ` (${a.unit})`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              ],
               ["Made", <When key="made" at={kind.createdAt} />],
             ]}
           />
@@ -143,6 +162,11 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         >
           {kind.description && <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{kind.description}</p>}
         </ObjectHeader>
+        {kind.smiles && (
+          <Panel title="Structure">
+            <StructureView smiles={kind.smiles} />
+          </Panel>
+        )}
         {region ? <Measured region={kind.id} /> : <Entities kind={kind.id} label={kind.label} />}
         <ShownIn kind={kind.id} />
       </PageBody>

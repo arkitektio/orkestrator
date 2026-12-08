@@ -3,7 +3,8 @@ import { reportError } from '@/core/notify'
 import type { Object } from '@/core/types'
 import { Button } from '@/core/ui/button'
 import { useMikro } from '@/mikro/api/funcs'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Sparkle } from 'lucide-react'
+import { Fragment } from 'react'
 import {
   ChannelEvidence,
   type ChannelLabellingQuery,
@@ -32,6 +33,36 @@ const Kind = ({ kind }: { kind: KindRefFragment }) => (
 const Evidence = ({ source }: { source: ChannelEvidence }) => (
   <span className="text-xs text-muted-foreground"> ({EVIDENCE[source]})</span>
 )
+
+type Shown = Reading['shows'][number]
+
+/** The bonds a shown kind was reached by: ★ fluorophore · the reagent bearing it › what that binds › … › the kind. */
+const BondChain = ({ shown }: { shown: Shown }) => {
+  const [glow, ...reagents] = shown.path
+  if (!glow) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-xs">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5">
+        <Sparkle className="size-3 text-primary" />
+        <Kind kind={glow} />
+      </span>
+      {reagents.map((reagent, i) => (
+        <Fragment key={reagent.id}>
+          <span className="text-muted-foreground" title={i === 0 ? 'borne by' : 'binds, borne by'}>
+            {i === 0 ? '·' : <ChevronRight className="size-3" />}
+          </span>
+          <span className="rounded-full border px-1.5 py-0.5">
+            <Kind kind={reagent} />
+          </span>
+        </Fragment>
+      ))}
+      <ChevronRight className="size-3 text-muted-foreground" />
+      <span className="rounded-full bg-muted px-1.5 py-0.5">
+        <Kind kind={shown.kind} />
+      </span>
+    </div>
+  )
+}
 
 /** Settle an undecided channel: one DETECTS mention, on that channel's anchor. */
 const Settle = ({ dataset, reading }: { dataset: string; reading: Reading }) => {
@@ -108,6 +139,11 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
             <Evidence source={shown.source} />
           </span>
         ))}
+        {reading.shows
+          .filter((shown) => shown.source === ChannelEvidence.Derived)
+          .map((shown) => (
+            <BondChain key={shown.kind.id} shown={shown} />
+          ))}
       </div>
     ) : (
       reading.fluorophores.length > 0 && (

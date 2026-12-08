@@ -1,0 +1,70 @@
+import { useDialog } from "@/core/dialogs/registry";
+import { Button } from "@/core/ui/button";
+import { EyeOff } from "lucide-react";
+import type { ParameterFragment } from "../../api/graphql";
+import type { AttributedEntity } from "../../forms/entity/EditEntityAttributesForm";
+import { None, Panel, PropertyGrid, When } from "../knowledge/parts";
+
+type Change = { date: string; user?: { sub: string } | null; attributes: unknown };
+
+const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
+const text = (value: unknown) => (typeof value === "boolean" ? (value ? "yes" : "no") : String(value));
+
+/** Its kind's attributes and its values; undeclared leftovers (a dropped attribute) shown too. */
+export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity; history: readonly Change[] }) => {
+  const { openDialog } = useDialog();
+  const values = (entity.attributes ?? {}) as Record<string, unknown>;
+  const declared = entity.kind.attributes;
+  const leftovers = Object.keys(values).filter((key) => !declared.some((spec) => spec.key === key));
+  if (declared.length === 0 && leftovers.length === 0) return null;
+  const rows: [string, React.ReactNode][] = [
+    ...declared.map((spec): [string, React.ReactNode] => [
+      labelOf(spec),
+      entity.withheldAttributes.includes(spec.key) ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <EyeOff className="h-3 w-3" /> blinded
+        </span>
+      ) : spec.key in values ? (
+        text(values[spec.key])
+      ) : (
+        <None />
+      ),
+    ]),
+    ...leftovers.map((key): [string, React.ReactNode] => [`${key} (no longer declared)`, text(values[key])]),
+  ];
+  return (
+    <Panel
+      title="Attributes"
+      actions={
+        declared.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => openDialog("editentityattributes", { entity }, { size: "medium" })}
+          >
+            Edit
+          </Button>
+        )
+      }
+    >
+      <PropertyGrid columns={3} rows={rows} />
+      {history.length > 1 && (
+        <details className="mt-3 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Changed {history.length - 1} times</summary>
+          <ul className="mt-2 grid gap-1">
+            {[...history].reverse().map((change) => (
+              <li key={change.date}>
+                <When at={change.date} />
+                {": "}
+                {Object.entries((change.attributes ?? {}) as Record<string, unknown>)
+                  .map(([key, value]) => `${key} = ${text(value)}`)
+                  .join(", ") || "none"}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Panel>
+  );
+};

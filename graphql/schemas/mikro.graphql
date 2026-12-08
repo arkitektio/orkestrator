@@ -2143,6 +2143,25 @@ type AtlasVolume {
   role: VolumeRole!
 }
 
+"""An entity's attributes as one save left them"""
+type AttributeChange {
+  attributes: JSON!
+  date: DateTime!
+  user: User
+}
+
+"""An attribute a rule's entities hold: this value"""
+type AttributeCondition {
+  attribute: String!
+  equals: JSON!
+}
+
+"""An attribute the picked entities hold: this value"""
+input AttributeConditionInput {
+  attribute: String!
+  equals: JSON!
+}
+
 """
 One executable answer to 'what is under this point?': map the point along `path` if the plan is not rooted where you probed, sample the field array, then run the hops -- the landing first, then every declared reference reachable from it, each bound from the one before. Plans are discovered across the fact component -- probe a source image and the plans of the instance mask derived from it are found through the derivation edge -- but never through a registration: which claims compose is a scene's say-so, and this query has no scene. A plan takes no coordinate -- it is the same plan for every point, so fetch it once, cache it, and execute per hover locally with zero round-trips. attributePlans returns instructions, never attributes: anything that wants values runs the plan
 """
@@ -2404,6 +2423,29 @@ input BeamSplitterElementInput {
   tFraction: Float = null
 }
 
+"""One thing a kind does: exactly one of fluoresces, binds, bears"""
+input BehaviourInput @oneOf {
+  """
+  A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in
+  """
+  bears: ID
+
+  """
+  A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI
+  """
+  binds: ID
+  fluoresces: FluorescesInput
+}
+
+"""
+What a kind does, as channel labelling reads it: FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG)
+"""
+enum BehaviourType {
+  BEARS
+  BINDS
+  FLUORESCES
+}
+
 """A structure and how deep below it"""
 input BelowInput {
   depth: Int! = 32
@@ -2515,6 +2557,24 @@ enum BlendingChoices {
   ADDITIVE
   MULTIPLICATIVE
   NORMAL
+}
+
+"""
+Attributes of a kind blinded users are kept from, on the project's members and their parts
+"""
+type BlindAttributes {
+  attributes: [String!]!
+  kind: EntityKind!
+}
+
+"""
+Attributes of a kind blinded users are kept from, on the members and their parts
+"""
+input BlindAttributesInput {
+  attributes: [String!]!
+
+  """The kind's key"""
+  kind: String!
 }
 
 """How much of a protocol's events a blinded user sees"""
@@ -4514,6 +4574,8 @@ input CreateEntityAtlasSceneInput {
 
 """An entity; with a `reference`, the one already holding it is returned"""
 input CreateEntityInput {
+  """Its values of what its kind declares: `{genotype: 'KO'}`"""
+  attributes: JSON = null
   description: String = null
 
   """Its own coordinate system, if it has one"""
@@ -4941,7 +5003,6 @@ input CreateProtocolInput {
   document: JSON = null
   name: String!
   parameters: [ParameterInput!] = null
-  participantParameters: [ParameterInput!] = null
   roles: [RoleInput!] = null
 }
 
@@ -6006,6 +6067,9 @@ input DesignProjectInput {
   """Lok subs of users to keep blind to its groups"""
   blind: [ID!] = null
 
+  """Attributes blinded users are kept from"""
+  blindAttributes: [BlindAttributesInput!] = null
+
   """What blinded users are kept from"""
   blindTo: [BlindToInput!] = null
 
@@ -6417,37 +6481,41 @@ scalar Embedding
 
 """A kind, made on first ask"""
 input EnsureEntityKindInput {
-  """
-  What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; added to what it has
-  """
-  bears: [ID!]
+  """What its entities record (genotype, sex); set if it declares none yet"""
+  attributes: [ParameterInput!] = null
 
-  """
-  What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; added to what it has
-  """
-  binds: [ID!]
+  """What it does (fluoresces, binds, bears); added to what it does"""
+  behaviours: [BehaviourInput!]
 
   """What its entities are; an existing kind without one takes it"""
   category: KindCategory = null
   description: String = null
 
   """
-  Its emission peak, e.g. '519 nm': set, the kind is a fluorophore a channel can detect
+  Its entries in public databases (PubChem, UniProt, FPbase, Antibody Registry); added to what it has
   """
-  emissionPeak: Length
-
-  """Its excitation peak, e.g. '495 nm'"""
-  excitationPeak: Length
+  identifiers: [KindIdentifierInput!]
 
   """One word, unique per organization: `Cell`, `PyramidalCell`, `MAP2`"""
   key: String!
   label: String = null
+
+  """
+  Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'
+  """
+  smiles: String
 }
 
 """
 One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it
 """
 type Entity {
+  """Each change of its attributes, oldest first: who set what, when"""
+  attributeHistory: [AttributeChange!]!
+
+  """Its values of what its kind declares; those you are blind to left out"""
+  attributes: JSON!
+
   """Whether you see it by code: you are blind to a project it is in"""
   blinded: Boolean!
   createdAt: DateTime!
@@ -6512,6 +6580,9 @@ type Entity {
   Scalars about it: measuring it, or computed one hop from data that measures or marks it
   """
   scalars(key: String = null): [ScalarDataset!]!
+
+  """The attributes you are blind to: kept from you by a project it is in"""
+  withheldAttributes: [String!]!
 }
 
 """A dataset of an entity's tree, as an atlas sees it"""
@@ -6563,6 +6634,9 @@ input EntityFilter {
   Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
+
+  """Only entities holding each of these attribute values"""
+  has: [HasAttributeInput!]
   id: ID
 
   """Filter by list of IDs"""
@@ -6612,10 +6686,22 @@ input EntityFilter {
 A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents
 """
 type EntityKind {
-  """What it bears covalently: a conjugate's dye, an antibody's IgG"""
+  """What its entities record: genotype, sex"""
+  attributes: [Parameter!]!
+
+  """
+  What it bears covalently (its BEARS behaviours): a conjugate's dye, an antibody's IgG
+  """
   bears: [EntityKind!]!
 
-  """What it binds by affinity: an antigen, a species' IgG, DNA"""
+  """
+  What it does: fluoresces, binds a kind, bears a kind. Channel labelling walks these
+  """
+  behaviours: [KindBehaviour!]!
+
+  """
+  What it binds by affinity (its BINDS behaviours): an antigen, a species' IgG, DNA
+  """
   binds: [EntityKind!]!
   category: KindCategory!
   createdAt: DateTime!
@@ -6626,12 +6712,14 @@ type EntityKind {
   """
   descriptors: JSON!
 
-  """Its emission peak: set, the kind is a fluorophore"""
-  emissionPeak: Length
-
-  """Its excitation peak"""
-  excitationPeak: Length
+  """Whether it fluoresces: a channel can detect it"""
+  fluoresces: Boolean!
   id: ID!
+
+  """
+  Its entries in public databases: PubChem, UniProt, FPbase, Antibody Registry
+  """
+  identifiers: [KindIdentifier!]!
   key: String!
   label: String!
 
@@ -6639,6 +6727,11 @@ type EntityKind {
   Its class mentions: channels showing it, shapes and mask labels classified as one
   """
   mentions(verb: ClassVerb = null): [ClassMention!]!
+
+  """
+  Its structure as SMILES, for a small molecule; formula and weight follow from it
+  """
+  smiles: String
 }
 
 input EntityKindFilter {
@@ -6657,10 +6750,15 @@ input EntityKindFilter {
   createdBefore: DateTime
 
   """
-  Only kinds that glow (have an emission peak): what a channel can detect
+  Only kinds that fluoresce (or, false, that do not): what a channel can detect
   """
   fluorophore: Boolean
   id: ID
+
+  """
+  Only kinds naming this database entry (PubChem CID, UniProt accession, ...)
+  """
+  identifier: KindIdentifierInput
 
   """Filter by list of IDs"""
   ids: [ID!]
@@ -6705,12 +6803,17 @@ input EulerInput {
 }
 
 """
-Which events a rule picks: of a protocol, in a role, with a value, alongside a kind or an entity, in a time window
+Whom a rule picks: who took part in a protocol's events (in a role, with a value, alongside a kind or an entity, in a time window), and who holds `has`
 """
 type EventRule {
   after: DateTime
   before: DateTime
-  protocol: ID!
+
+  """Attributes its entities hold: genotype = KO"""
+  has: [AttributeCondition!]!
+
+  """Null: the rule picks by `has` alone"""
+  protocol: ID
   role: String
   where: [RuleCondition!]!
 
@@ -6722,12 +6825,15 @@ type EventRule {
 }
 
 """
-Which events: of a protocol, in a role, with values, alongside a kind or an entity, in a time window
+Whom: who took part in a protocol's events (in a role, with values, alongside a kind or an entity, in a time window), and who holds `has`; a protocol, `has`, or both
 """
 input EventRuleInput {
   after: DateTime = null
   before: DateTime = null
-  protocol: ID!
+
+  """Attributes they hold: genotype = KO"""
+  has: [AttributeConditionInput!] = null
+  protocol: ID = null
   role: String = null
   where: [RuleConditionInput!] = null
 
@@ -7825,6 +7931,15 @@ type FixtureLens implements Lens {
   windows: [Window!]!
 }
 
+"""Its peaks: a channel whose wavelengths agree detects it"""
+input FluorescesInput {
+  """Its emission peak, e.g. '519 nm'"""
+  emission: Length!
+
+  """Its excitation peak, e.g. '495 nm'"""
+  excitation: Length = null
+}
+
 """
 A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data.
 """
@@ -8456,6 +8571,12 @@ type GroupPreview {
   count: Int!
   key: String!
   label: String
+}
+
+"""Entities holding this attribute value"""
+input HasAttributeInput {
+  attribute: String!
+  equals: JSON!
 }
 
 """
@@ -9122,6 +9243,60 @@ type KeyMap {
 }
 
 """
+One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind
+"""
+type KindBehaviour {
+  """FLUORESCES: its emission peak"""
+  emission: Length
+
+  """FLUORESCES: its excitation peak"""
+  excitation: Length
+  id: ID!
+
+  """BINDS, BEARS: the kind it binds or bears"""
+  target: EntityKind
+  type: BehaviourType!
+}
+
+"""
+An entry found in a public database: what a kind could be named by, and the facts it brings
+"""
+type KindCandidate {
+  accession: String!
+
+  """Antibody Registry: what it is conjugated to"""
+  conjugate: String
+  description: String
+
+  """FPbase: its emission peak"""
+  emissionPeak: Length
+
+  """FPbase: its excitation peak"""
+  excitationPeak: Length
+
+  """PubChem: its molecular formula"""
+  formula: String
+
+  """Antibody Registry: the species it was raised in"""
+  host: String
+  label: String!
+
+  """PubChem: its molecular weight (g/mol)"""
+  molecularWeight: Float
+
+  """UniProt: the organism"""
+  organism: String
+
+  """PubChem: its structure"""
+  smiles: String
+  source: KindSource!
+
+  """Antibody Registry: its target"""
+  target: String
+  url: String!
+}
+
+"""
 What a kind's entities are: SUBJECT (studied whole), SPECIMEN (taken for measuring), STRUCTURE (found within), REGION (a place a measurement names), REAGENT (used in a protocol), OTHER
 """
 enum KindCategory {
@@ -9131,6 +9306,37 @@ enum KindCategory {
   SPECIMEN
   STRUCTURE
   SUBJECT
+}
+
+"""A kind's entry in a public database"""
+type KindIdentifier {
+  """
+  The entry: a PubChem CID, a UniProt accession, an FPbase slug, an RRID number
+  """
+  accession: String!
+  source: KindSource!
+
+  """The entry's page"""
+  url: String!
+}
+
+"""A kind's entry in a public database"""
+input KindIdentifierInput {
+  """
+  The entry: a PubChem CID, a UniProt accession, an FPbase slug, an RRID number
+  """
+  accession: String!
+  source: KindSource!
+}
+
+"""
+A public database a kind can name its entry in: PUBCHEM (compounds), UNIPROT (proteins), FPBASE (fluorescent proteins, dyes), ANTIBODY_REGISTRY (antibodies, RRIDs)
+"""
+enum KindSource {
+  ANTIBODY_REGISTRY
+  FPBASE
+  PUBCHEM
+  UNIPROT
 }
 
 """
@@ -13734,16 +13940,32 @@ input OtherSourceElementInput {
   serialNumber: String = null
 }
 
-"""A parameter: its key, type and unit (a number is in this unit)"""
+"""A declared value: a protocol's or role's parameter, a kind's attribute"""
+type Parameter {
+  """A CHOICE's choices"""
+  choices: [String!]
+  key: String!
+  type: ParameterType!
+  unit: String
+}
+
+"""
+A parameter or attribute: its key, type, unit (a number is in this unit) and, for a CHOICE, its choices
+"""
 input ParameterInput {
+  choices: [String!] = null
   key: String!
   type: ParameterType!
   unit: String = null
 }
 
-"""The type of a protocol parameter's value"""
+"""
+The type of a parameter's or attribute's value: CHOICE is one of its `choices`, DATE an ISO date
+"""
 enum ParameterType {
   BOOL
+  CHOICE
+  DATE
   FLOAT
   INT
   STRING
@@ -14745,6 +14967,9 @@ type Project {
   """
   allocation: [GroupAllocation!]!
 
+  """The attributes its blinded users are kept from"""
+  blindAttributes: [BlindAttributes!]!
+
   """What its blinded users are kept from"""
   blindTo: [BlindTo!]!
 
@@ -15002,10 +15227,7 @@ type Protocol {
   name: String!
 
   """The parameters each event carries"""
-  parameters: [ProtocolParameter!]!
-
-  """The parameters each participant carries"""
-  participantParameters: [ProtocolParameter!]!
+  parameters: [Parameter!]!
 
   """The roles its events fill"""
   roles: [ProtocolRole!]!
@@ -15154,13 +15376,6 @@ input ProtocolOrder @oneOf {
   name: Ordering
 }
 
-"""A parameter a protocol's events (or participants) carry"""
-type ProtocolParameter {
-  key: String!
-  type: ParameterType!
-  unit: String
-}
-
 """A role a protocol's events fill"""
 type ProtocolRole {
   categories: [KindCategory!]!
@@ -15174,6 +15389,9 @@ type ProtocolRole {
   kinds: [String!]!
   max: Int
   min: Int!
+
+  """What each of its participants carries (a volume)"""
+  parameters: [Parameter!]!
 }
 
 """
@@ -15195,8 +15413,7 @@ type ProtocolVersion {
 
   """1 for the protocol as made, then one up per save"""
   number: Int!
-  parameters: [ProtocolParameter!]!
-  participantParameters: [ProtocolParameter!]!
+  parameters: [Parameter!]!
   roles: [ProtocolRole!]!
   task: Task
   user: User
@@ -15309,7 +15526,7 @@ type Query {
   availablePermissions(identifier: String!, search: String = null, values: [ID!] = null): [PermissionOption!]!
 
   """
-  What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and the kinds the reagents carrying it bind. Nothing is stored; a contradicting LABELS is reported
+  What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported
   """
   channelLabelling(dataset: ID!): ChannelLabelling!
 
@@ -15540,6 +15757,11 @@ type Query {
   Walk the *derivation* edges out from one container and return its provenance component: everything this data was computed from, everything computed from it, transitively in both directions, and the edges between them. Distinct from `coordinateGraph`, which walks every edge touching a space -- a registration there drags in every other dataset registered into the same world, which is a neighbourhood rather than a lineage. Nodes are containers, not spaces: a dataset's grid, its levels and its lenses are one node in a provenance story. Kind-blind, so an UNMAPPABLE edge is included and is the point -- that is how a measurement table hangs off the mask it was measured from; filter on `kind` for the chain that actually places things. Root it at any container's coordinate system
   """
   lineageGraph(coordinateSystem: ID!, maxDepth: Int = null): LineageGraph!
+
+  """
+  Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored
+  """
+  lookupKinds(database: KindSource!, limit: Int! = 8, search: String!): [KindCandidate!]!
 
   """
   What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored
@@ -16123,6 +16345,7 @@ input RoleInput {
   kinds: [String!] = null
   max: Int = null
   min: Int! = 0
+  parameters: [ParameterInput!] = null
 }
 
 """What narrows `roots`. A field left out does not narrow"""
@@ -19589,9 +19812,11 @@ input UpdateDistributionChartLayerInput {
 }
 
 """
-Rename or redescribe an entity, or set its frame. What it is part of is fixed
+Rename or redescribe an entity, set its frame or attributes. What it is part of is fixed
 """
 input UpdateEntityInput {
+  """Values to set, merged into what it has; a null removes one"""
+  attributes: JSON = null
   description: String = null
   frame: ID = null
   id: ID!
@@ -19601,26 +19826,28 @@ input UpdateEntityInput {
 """Relabel, redescribe or recategorize a kind. Its key is fixed"""
 input UpdateEntityKindInput {
   """
-  What it bears covalently: the dye of a conjugate, the IgG of the species an antibody was raised in; replaces the list, null clears
+  What its entities record; replaces the list. A held value keeps its key's type, unit and choice
   """
-  bears: [ID!]
+  attributes: [ParameterInput!] = null
 
   """
-  What it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI; replaces the list, null clears
+  What it does (fluoresces, binds, bears); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing
   """
-  binds: [ID!]
+  behaviours: [BehaviourInput!]
   category: KindCategory = null
   description: String = null
-
-  """
-  Its emission peak, e.g. '519 nm': set, the kind is a fluorophore a channel can detect; null clears
-  """
-  emissionPeak: Length
-
-  """Its excitation peak; null clears"""
-  excitationPeak: Length
   id: ID!
+
+  """
+  Its entries in public databases (PubChem, UniProt, FPbase, Antibody Registry); replaces the list, null clears
+  """
+  identifiers: [KindIdentifierInput!]
   label: String = null
+
+  """
+  Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears
+  """
+  smiles: String
 }
 
 """
@@ -19929,7 +20156,6 @@ input UpdateProtocolInput {
   id: ID!
   name: String = null
   parameters: [ParameterInput!] = null
-  participantParameters: [ParameterInput!] = null
   roles: [RoleInput!] = null
 }
 
