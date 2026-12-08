@@ -1,3 +1,11 @@
+# [8.48.0](https://github.com/arkitektio/orkestrator/compare/v8.47.0...v8.48.0) (2026-12-08)
+
+
+### Features
+
+* **mikro:** kind attributes, per-role parameters and kind behaviours ([d4a460d](https://github.com/arkitektio/orkestrator/commit/d4a460d19321887424f5050f13e0d4d8b056b68c))
+* **mikro:** reagents say what they bind and bear ([8ca9969](https://github.com/arkitektio/orkestrator/commit/8ca996946e802f97e40e58482ee8a57804fead6f))
+
 # [8.47.0](https://github.com/arkitektio/orkestrator/compare/v8.46.0...v8.47.0) (2026-12-07)
 
 
