@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, expiryOf, soonBefore } from "./expiry";
+import { daysUntil, expiryOf, soonBefore } from "./expiryDates";
 
 const today = new Date(2026, 11, 9);
 
