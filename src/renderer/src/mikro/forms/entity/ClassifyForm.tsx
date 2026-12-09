@@ -48,7 +48,7 @@ export const ClassifyForm = ({ target }: { target: MentionTarget }) => {
         </DialogHeader>
         <DialogBody className="grid gap-4">
           <CreateableSearchField name="kind" label="Kind" description="Type to make a new kind." search={kinds.search} create={kinds.create} />
-          {kind && verb && <FeatureField features={picked?.entityKind.features} target={target} isLink={verb === ClassVerb.Classifies} />}
+          {kind && verb && <FeatureField kind={picked?.entityKind} target={target} />}
           {target.kind === "dataset" && (
             <IntField name="channel" label="Channel" description="Its index on the c axis. Leave empty for the whole dataset." placeholder="whole dataset" />
           )}

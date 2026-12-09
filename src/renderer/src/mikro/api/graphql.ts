@@ -149,6 +149,12 @@ export type AddAtlasVolumeInput = {
   role: VolumeRole;
 };
 
+/** Add one feature to a kind, as whoever links to it may: say what may link to it, usually the place at hand */
+export type AddKindFeatureInput = {
+  feature: KindFeatureInput;
+  kind: Scalars['ID']['input'];
+};
+
 /** Objects to put in a collaboration at once: all of them, or none */
 export type AddManyToCollaborationInput = {
   /** The collaboration's key (lok's) */
@@ -9524,6 +9530,8 @@ export type Mutation = {
   /** Draw a table as a series in a chart: one numeric column as the value, against the coordinate column the graph lays along the chart's axis */
   createSeriesChartLayer: SeriesChartLayer;
   /** Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose own contents are the ids (which authors a FIELD edge, and is what makes the matrix reachable from a layer over that source), or the table whose rows they are (which authors a foreign key and no edge). Carried on the axis, identified-exactly-once is a property of the input rather than a rule this enforces. Nothing about the matrix itself is declared: the spec, the shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them */
+  /** Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it */
+  addKindFeature: EntityKind;
   createSparseDataset: SparseDataset;
   /** The lens keeping these windows of a sparse dataset's axes: the one that exists, or a new one. A subset of positions, never a re-indexing */
   createSparseLens: SparseLens;
@@ -9972,6 +9980,11 @@ export type MutationCreateCoordinateSystemArgs = {
 export type MutationCreateDistributionChartLayerArgs = {
   input: CreateDistributionChartLayerInput;
 };
+export type MutationAddKindFeatureArgs = {
+  input: AddKindFeatureInput;
+};
+
+
 
 
 export type MutationCreateEntityArgs = {
@@ -21124,6 +21137,16 @@ export type CreateFixtureLayerMutation = { __typename?: 'Mutation', createFixtur
 export type UpdateFixtureLayerMutationVariables = Exact<{
   input: UpdateFixtureLayerInput;
 }>;
+
+export type AddKindFeatureMutationVariables = Exact<{
+  input: AddKindFeatureInput;
+}>;
+
+
+export type AddKindFeatureMutation = { __typename?: 'Mutation', addKindFeature: (
+    { __typename?: 'EntityKind' }
+    & KindFeaturesFragment
+  ) };
 
 
 export type UpdateFixtureLayerMutation = { __typename?: 'Mutation', updateFixtureLayer: { __typename?: 'FixtureLayer', id: string, materialColor?: Array<number> | null, wireframe: boolean, opacity: number, visible: boolean } };
@@ -33675,6 +33698,39 @@ export type RecordMeasurementMutationOptions = Apollo.BaseMutationOptions<Record
 export const PinProjectDocument = gql`
     mutation PinProject($id: ID!, $pin: Boolean!) {
   pinProject(input: {id: $id, pin: $pin}) {
+export const AddKindFeatureDocument = gql`
+    mutation AddKindFeature($input: AddKindFeatureInput!) {
+  addKindFeature(input: $input) {
+    ...KindFeatures
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
+export type AddKindFeatureMutationFn = Apollo.MutationFunction<AddKindFeatureMutation, AddKindFeatureMutationVariables>;
+
+/**
+ * __useAddKindFeatureMutation__
+ *
+ * To run a mutation, you first call `useAddKindFeatureMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAddKindFeatureMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [addKindFeatureMutation, { data, loading, error }] = useAddKindFeatureMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useAddKindFeatureMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<AddKindFeatureMutation, AddKindFeatureMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<AddKindFeatureMutation, AddKindFeatureMutationVariables>(AddKindFeatureDocument, options);
+      }
+export type AddKindFeatureMutationHookResult = ReturnType<typeof useAddKindFeatureMutation>;
+export type AddKindFeatureMutationResult = Apollo.MutationResult<AddKindFeatureMutation>;
+export type AddKindFeatureMutationOptions = Apollo.BaseMutationOptions<AddKindFeatureMutation, AddKindFeatureMutationVariables>;
     id
     pinned
   }

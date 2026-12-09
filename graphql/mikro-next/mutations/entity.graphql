@@ -108,6 +108,13 @@ mutation DeleteProject($id: ID!) {
   deleteProject(input: { id: $id })
 }
 
+# One new feature, as anyone linking may add: the kind comes back with its features.
+mutation AddKindFeature($input: AddKindFeatureInput!) {
+  addKindFeature(input: $input) {
+    ...KindFeatures
+  }
+}
+
 mutation SetKindFeatures($input: SetKindFeaturesInput!) {
   setKindFeatures(input: $input) {
     ...DetailEntityKind

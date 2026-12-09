@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DescriptorOperator, FeatureCardinality, type KindFeatureFragment } from "../../api/graphql";
-import { featureLabel, featureTag, fits, linkablesOf, offeredFeatures, placeOf, presetsOf } from "./features";
+import { featureKeyOf, featureLabel, featureTag, fits, linkableOf, linkablesOf, offeredFeatures, placeOf, presetsOf } from "./features";
 
 const feature = (key: string, linkables: KindFeatureFragment["linkables"] = []): KindFeatureFragment => ({
   __typename: "KindFeature",
@@ -32,11 +32,25 @@ describe("features", () => {
     expect(fits(feature("general"), placeOf({ kind: "scalar", id: "1" }))).toBe(true);
   });
 
-  it("offers every feature for data about one, only the fitting ones for a place that is one", () => {
+  it("offers only the features a place may link to", () => {
     const all = [feature("general"), feature("soma"), pointOnly];
-    const trace = placeOf({ kind: "dataset", id: "1" });
-    expect(offeredFeatures(all, trace, false).map((f) => f.key)).toEqual(["general", "soma", "ais.start"]);
-    expect(offeredFeatures(all, trace, true).map((f) => f.key)).toEqual(["general", "soma"]);
+    expect(offeredFeatures(all, placeOf({ kind: "dataset", id: "1" })).map((f) => f.key)).toEqual(["general", "soma"]);
+    expect(offeredFeatures(all, placeOf({ kind: "annotation", id: "1" }, "POINT")).map((f) => f.key)).toEqual(["general", "soma", "ais.start"]);
+  });
+
+  it("makes a feature key of what is typed", () => {
+    expect(featureKeyOf("AIS start")).toEqual({ key: "ais_start", label: "AIS start" });
+    expect(featureKeyOf("ais.start")).toEqual({ key: "ais.start", label: null });
+    expect(featureKeyOf("  ")).toBeNull();
+    expect(featureKeyOf("ais..start")).toBeNull();
+  });
+
+  it("lets a feature made from a point take points", () => {
+    expect(linkableOf(placeOf({ kind: "annotation", id: "1" }, "POINT"))).toEqual({
+      identifier: "@mikro/annotation",
+      requires: [{ key: "@mikro/annotation_kind", operator: "IN", value: ["POINT"] }],
+    });
+    expect(linkableOf(placeOf({ kind: "dataset", id: "1" })).requires).toEqual([]);
   });
 
   it("names a feature by its label, else its path", () => {

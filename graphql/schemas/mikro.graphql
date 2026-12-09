@@ -57,6 +57,14 @@ input AddAtlasVolumeInput {
   role: VolumeRole!
 }
 
+"""
+Add one feature to a kind, as whoever links to it may: say what may link to it, usually the place at hand
+"""
+input AddKindFeatureInput {
+  feature: KindFeatureInput!
+  kind: ID!
+}
+
 """Objects to put in a collaboration at once: all of them, or none"""
 input AddManyToCollaborationInput {
   """The collaboration's key (lok's)"""
@@ -12470,6 +12478,11 @@ type Mutation {
   The lens keeping these windows of a fixture's own space -- a clip box: the one that exists, or a new one
   """
   createFixtureLens(input: CreateFixtureLensInput!): FixtureLens!
+  """
+  Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it
+  """
+  addKindFeature(input: AddKindFeatureInput!): EntityKind!
+
 
   """Create a new folder to organize data"""
   createFolder(input: CreateFolderInput!): Folder!

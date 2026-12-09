@@ -1,47 +1,66 @@
-import { ChoicesField } from "@/core/forms/ChoicesField";
-import { useEffect, useMemo } from "react";
+import { CreateableSearchField, type SearchOptions } from "@/core/forms/CreateableSearchField";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { useAnnotationShapeKindQuery, useEntityKindFeaturesQuery, type KindFeatureFragment } from "../../api/graphql";
-import { featureLabel, GENERAL_FEATURE, offeredFeatures, placeOf } from "./features";
+import {
+  type KindFeatureFragment,
+  useAddKindFeatureMutation,
+  useAnnotationShapeKindQuery,
+  useEntityKindFeaturesQuery,
+} from "../../api/graphql";
+import { featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, placeOf } from "./features";
 import type { MentionTarget } from "./mentionTargets";
+
+type Kind = { id: string; features: readonly KindFeatureFragment[] };
 
 /**
  * Which feature of the entity or kind a link names: `general` (the whole thing), `soma`, `ais.start`.
- * For a place that would *be* the feature (`isLink`), only the features it fits are offered.
+ * Only the features this place may link to are offered; typing a new name adds one to the kind,
+ * taking this kind of place.
  */
-export const FeatureField = ({
-  features,
-  target,
-  isLink,
-  name = "feature",
-}: {
-  features: readonly KindFeatureFragment[] | undefined;
-  target: MentionTarget;
-  isLink: boolean;
-  name?: string;
-}) => {
+export const FeatureField = ({ kind, target, name = "feature" }: { kind: Kind | undefined; target: MentionTarget; name?: string }) => {
   const { control } = useFormContext();
   const chosen = useWatch({ control, name }) as string | undefined;
   const { data } = useAnnotationShapeKindQuery({ variables: { id: target.id }, skip: target.kind !== "annotation" });
   const place = placeOf(target, data?.annotation.kind);
-  const offered = useMemo(() => offeredFeatures(features ?? [], place, isLink), [features, place.identifier, place.annotationKind, isLink]);
-  const options = useMemo(
-    () => offered.map((feature) => ({ value: feature.key, label: featureLabel(feature), description: feature.description ?? undefined })),
+  const offered = useMemo(() => offeredFeatures(kind?.features ?? [], place), [kind?.features, place.identifier, place.annotationKind]);
+  // A feature just made is offered before the kind's query has caught up.
+  const latest = useRef(offered);
+  latest.current = offered;
+  const [addFeature] = useAddKindFeatureMutation();
+
+  const search = useCallback(
+    async ({ search, values }: SearchOptions) => {
+      const needle = search?.trim().toLowerCase();
+      return latest.current
+        .filter((feature) => (values ? values.map(String).includes(feature.key) : !needle || `${feature.key} ${featureLabel(feature)}`.toLowerCase().includes(needle)))
+        .map((feature) => ({ value: feature.key, label: featureLabel(feature) }));
+    },
     [offered],
   );
-  if (!features) return null;
-  const selected = offered.find((feature) => feature.key === chosen);
-  const declaresNone = features.length <= 1;
+  const create = useCallback(
+    async (typed: string) => {
+      if (!kind) throw new Error("Pick what it is of first");
+      const made = featureKeyOf(typed);
+      if (!made) throw new Error(`Name the feature with letters: ${JSON.stringify(typed)}`);
+      const { data } = await addFeature({
+        variables: { input: { kind: kind.id, feature: { key: made.key, label: made.label, linkables: [linkableOf(place)] } } },
+      });
+      latest.current = offeredFeatures(data?.addKindFeature.features ?? [], place);
+      return made.key;
+    },
+    [addFeature, kind, place.identifier, place.annotationKind],
+  );
 
+  if (!kind) return null;
+  const selected = offered.find((feature) => feature.key === chosen);
   return (
-    <ChoicesField
+    <CreateableSearchField
       name={name}
       label="Feature"
-      options={options}
-      description={
-        selected?.description ??
-        (declaresNone ? "This kind declares no features yet, so the link is to the whole thing. A curator adds features on the kind's page." : "Which part of it: the whole thing, or one its kind declares.")
-      }
+      search={search}
+      create={create}
+      commandPlaceholder="Search or name a new feature"
+      description={selected?.description ?? "Which part of it: the whole thing, or one of its features. Type a new name to add one."}
     />
   );
 };
@@ -55,5 +74,5 @@ export const EntityFeatureField = ({ entity, target, name = "feature" }: { entit
   const { setValue } = useFormContext();
   useEffect(() => setValue(name, GENERAL_FEATURE), [entity, name, setValue]);
   if (!entity) return null;
-  return <FeatureField features={data?.entity.kind.features} target={target} isLink={false} name={name} />;
+  return <FeatureField kind={data?.entity.kind} target={target} name={name} />;
 };

@@ -3,8 +3,8 @@ import type { MentionTarget } from "./mentionTargets";
 
 /**
  * Features (mikro `EntityKind.features`): the named parts of a kind a link points at.
- * `general`, the whole thing, is always there. A place said to *be* a feature (a shape,
- * a mask label) must fit one of its linkables; data *about* one needs only its name.
+ * `general`, the whole thing, is always there. Whatever links to a feature, a place said to
+ * *be* it (a shape, a mask label) or data *about* it, must fit one of its linkables.
  * mikro checks every link; this only keeps the picker from offering what it would refuse.
  */
 
@@ -55,9 +55,30 @@ export const fits = (feature: KindFeatureFragment, place: Place): boolean =>
   feature.linkables.length === 0 ||
   feature.linkables.some((linkable) => linkable.identifier === place.identifier && linkable.requires.every((r) => holds(r, place)));
 
-/** The features to offer: all of them for data about a feature, those the place fits for one it would be. */
-export const offeredFeatures = (features: readonly KindFeatureFragment[], place: Place, isLink: boolean): KindFeatureFragment[] =>
-  isLink ? features.filter((feature) => fits(feature, place)) : [...features];
+/** The features to offer: those this place may link to, whether it would be one or be about one. */
+export const offeredFeatures = (features: readonly KindFeatureFragment[], place: Place): KindFeatureFragment[] =>
+  features.filter((feature) => fits(feature, place));
+
+/**
+ * A feature typed by name, as the picker makes it: `AIS start` → key `ais_start` (labelled as typed),
+ * `ais.start` → that path. Null when nothing of it can be a key.
+ */
+export const featureKeyOf = (typed: string): { key: string; label: string | null } | null => {
+  const text = typed.trim();
+  const key = text
+    .toLowerCase()
+    .split(".")
+    .map((part) => part.replace(/[^a-z0-9]+/g, "_").replace(/^[_0-9]+|_+$/g, ""))
+    .join(".");
+  if (!key || key.split(".").some((part) => !part)) return null;
+  return { key, label: key === text ? null : text };
+};
+
+/** What a new feature takes when made from here: this kind of place (a point, if made from a point). */
+export const linkableOf = (place: Place) => ({
+  identifier: place.identifier,
+  requires: place.annotationKind ? [{ key: ANNOTATION_KIND, operator: DescriptorOperator.In, value: [place.annotationKind] }] : [],
+});
 
 /** `ais.start` → "AIS start" unless it has a label; `general` → "General (the whole thing)". */
 export const featureLabel = (feature: Pick<KindFeatureFragment, "key" | "label" | "general">): string => {

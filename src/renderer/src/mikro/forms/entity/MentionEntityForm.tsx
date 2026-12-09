@@ -106,7 +106,7 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
             search={entities.search}
             create={entities.create}
           />
-          {entity && <FeatureField features={picked?.entity.kind.features} target={target} isLink={verb === InstanceVerb.Marks} />}
+          {entity && <FeatureField kind={picked?.entity.kind} target={target} />}
           {measurable && (
             <>
               <ChoicesField
