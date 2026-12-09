@@ -51,11 +51,17 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
 
   const columns = kind.attributes.filter((spec) => spec.type === COLUMN_TYPE[type]);
   const picked = columns.some((spec) => spec.key === column) ? column : "";
+  // Without a pick the server takes the default name: marks it if the kind has it, restores it if archived, refuses another type.
+  const fallback = DEFAULT_COLUMN[type];
+  const active = kind.attributes.find((spec) => spec.key === fallback);
+  const archived = kind.archivedAttributes.find((spec) => spec.key === fallback);
+  const clash = !picked && ((active && active.type !== COLUMN_TYPE[type]) || (!active && archived && archived.type !== COLUMN_TYPE[type]));
 
   const { submit, submitting } = useDialogSubmit(
     async ({ target, excitationPeak, emissionPeak, expiresOn }: Values) => {
       let added: BehaviourInput;
       if (scope === "each") {
+        if (clash) throw new Error(`${kind.label} has a column ${keyLabel(fallback)} of another type: pick one under Advanced.`);
         added = { each: { type, attribute: picked || undefined } };
       } else if (type === BehaviourType.Expires) {
         if (!expiresOn.trim()) throw new Error(`Say the day every ${kind.label} expires, or make it different for each.`);
@@ -103,10 +109,17 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           {scope === "each" && (
             <div className="grid gap-2 text-sm">
               <p className="text-muted-foreground">{EACH[type](kind.label)}</p>
-              <p>
-                It goes in {picked ? "the column " : "a new column, "}
-                <span className="font-medium">{keyLabel(picked || DEFAULT_COLUMN[type])}</span>.
-              </p>
+              {clash ? (
+                <p className="text-destructive">
+                  {kind.label} already has a column <span className="font-medium">{keyLabel(fallback)}</span> of another type: pick one under Advanced.
+                </p>
+              ) : (
+                <p>
+                  It goes in {picked || active ? "the column " : archived ? "the archived column " : "a new column, "}
+                  <span className="font-medium">{keyLabel(picked || fallback)}</span>
+                  {!picked && !active && archived ? ", restored with its values." : "."}
+                </p>
+              )}
               <details className="group" open={picked !== ""}>
                 <summary className="cursor-pointer text-xs text-muted-foreground">Advanced: use a column {kind.label} has</summary>
                 {columns.length === 0 ? (
@@ -115,15 +128,15 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
                   </p>
                 ) : (
                   <div role="radiogroup" aria-label="Column" className="mt-2 flex flex-wrap gap-1.5">
-                    {[{ key: "", label: `New: ${keyLabel(DEFAULT_COLUMN[type])}` }, ...columns.map((spec) => ({ key: spec.key, label: keyLabel(spec.key) }))].map(
+                    {[...(active ? [] : [{ key: "", label: `New: ${keyLabel(fallback)}` }]), ...columns.map((spec) => ({ key: spec.key, label: keyLabel(spec.key) }))].map(
                       (option) => (
                         <Button
                           key={option.key}
                           type="button"
                           role="radio"
-                          aria-checked={picked === option.key}
+                          aria-checked={(picked || (active ? fallback : "")) === option.key}
                           size="sm"
-                          variant={picked === option.key ? "default" : "outline"}
+                          variant={(picked || (active ? fallback : "")) === option.key ? "default" : "outline"}
                           className="h-7 text-xs"
                           onClick={() => setColumn(option.key)}
                         >
