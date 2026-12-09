@@ -13,6 +13,7 @@ import { entityAtlasLink } from "../components/atlas/links";
 import { EntityCard } from "../components/cards/KnowledgeCards";
 import { CATEGORY_LABEL } from "../components/entity/categories";
 import { EntityAttributes } from "../components/entity/EntityAttributes";
+import { RelationsPanel } from "../components/entity/RelationsPanel";
 import { ancestorsOf } from "../components/entity/entityFacts";
 import { EntityTimeline } from "../components/entity/EntityTimeline";
 import { RecordEventButton } from "../components/entity/RecordEventButton";
@@ -160,6 +161,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
         </ObjectHeader>
 
         <EntityAttributes entity={entity} history={entity.attributeHistory} />
+        <RelationsPanel entity={entity.id} />
 
         <Panel
           title="Timeline"

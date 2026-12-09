@@ -1,0 +1,39 @@
+# A curated way one entity relates to another: "Synapses onto", read back "Receives synapses from".
+fragment RelationTypeRef on RelationType {
+  id
+  label
+  inverseLabel
+  symmetric
+  description
+  targets {
+    ...KindRef
+  }
+}
+
+# One relation as either end shows it: the page compares source/target with itself.
+fragment ListRelation on Relation {
+  id
+  type {
+    ...RelationTypeRef
+  }
+  source {
+    id
+    name
+    kind {
+      ...KindRef
+    }
+  }
+  target {
+    id
+    name
+    kind {
+      ...KindRef
+    }
+  }
+  sourceFeature
+  targetFeature
+  event {
+    id
+  }
+  createdAt
+}

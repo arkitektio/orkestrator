@@ -77,6 +77,7 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Binds]: "Binds",
   [BehaviourType.Bears]: "Carries",
   [BehaviourType.Expires]: "Expires",
+  [BehaviourType.Relates]: "Relates",
 };
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
@@ -94,6 +95,17 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
   for (const fluorescence of fluorescencesOf(kind))
     rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
   for (const b of kind.behaviours) {
+    if (b.type === BehaviourType.Relates) {
+      rows.push([
+        b.relation?.label ?? "Relates",
+        b.perEntity || !b.target ? (
+          <span key={`rel:${b.id}`}>Each one its own</span>
+        ) : (
+          <KindLink key={`rel:${b.id}`} kind={b.target} />
+        ),
+      ]);
+      continue;
+    }
     if (b.type === BehaviourType.Expires && !b.perEntity) rows.push(["Expires", <Expiry key="expires" on={b.expiresOn} />]);
     if (b.perEntity)
       rows.push([

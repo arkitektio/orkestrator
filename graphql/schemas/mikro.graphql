@@ -1342,6 +1342,15 @@ input ApertureElementInput {
 }
 
 """
+Relations a kind's entities keep of a type the kind no longer relates by
+"""
+type ArchivedRelation {
+  """How many its entities keep"""
+  count: Int!
+  type: RelationType!
+}
+
+"""
 A multi-dimensional array dataset. Its dimensions and their types live on the axes of its INTRINSIC (pixel grid) coordinate system; physical units live on the physical spaces it has edges into; its pyramid levels are DataArrays, each mapping into its grid
 """
 type ArrayDataset {
@@ -2471,13 +2480,16 @@ input BehaviourInput @oneOf {
   binds: ID
 
   """
-  Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day
+  Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own
   """
   each: EachOwnInput
 
   """The day every one of its entities expires"""
   expires: Date
   fluoresces: FluorescesInput
+
+  """Every one relates to a kind, by a curated relation type"""
+  relates: RelatesInput
 }
 
 """
@@ -2488,6 +2500,7 @@ enum BehaviourType {
   BINDS
   EXPIRES
   FLUORESCES
+  RELATES
 }
 
 """A structure and how deep below it"""
@@ -5073,6 +5086,39 @@ input CreateProtocolInput {
 }
 
 """
+Relate one entity to another: its kind must relate by the type, each its own; at a feature of either, if named
+"""
+input CreateRelationInput {
+  """The protocol event that shows it; omitted, it is asserted"""
+  event: ID = null
+  source: ID!
+
+  """The source's feature it starts at (its AIS); omitted, the whole thing"""
+  sourceFeature: String = null
+  target: ID!
+
+  """The target's feature it ends at; omitted, the whole thing"""
+  targetFeature: String = null
+  type: ID!
+}
+
+"""
+A curated way one entity relates to another (curators): `Synapses onto`, read back as `Receives synapses from`
+"""
+input CreateRelationTypeInput {
+  description: String = null
+
+  """
+  How the target reads it; omitted, it reads the same both ways (`Littermate of`)
+  """
+  inverseLabel: String = null
+  label: String!
+
+  """The kinds it may point to; none, any"""
+  targets: [ID!]! = []
+}
+
+"""
 Create a layer that composites three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture
 """
 input CreateRgbLayerInput {
@@ -5700,7 +5746,7 @@ input DeleteDerivedInput {
 }
 
 """
-Delete by id; `cascade` also takes its parts, mentions and participations
+Delete by id; `cascade` also takes its parts, mentions, participations and relations
 """
 input DeleteEntityInput {
   cascade: Boolean! = false
@@ -5762,6 +5808,14 @@ Delete an archived column of a kind and every value of it; an admin's, deliberat
 input DeleteKindAttributeInput {
   key: String!
   kind: ID!
+}
+
+"""
+Delete the relations a kind's entities keep of a type it no longer relates by; an admin's, deliberately
+"""
+input DeleteKindRelationsInput {
+  kind: ID!
+  type: ID!
 }
 
 """Input for deleting a layer by ID"""
@@ -5863,6 +5917,16 @@ input DeleteRegistrationInput {
 
   """The shared space the registration goes into"""
   world: ID!
+}
+
+"""Delete a relation"""
+input DeleteRelationInput {
+  id: ID!
+}
+
+"""Delete a relation type no kind and no relation uses (curators)"""
+input DeleteRelationTypeInput {
+  id: ID!
 }
 
 """The scalar to delete"""
@@ -6393,13 +6457,18 @@ type DuplicateFileGroup {
 scalar Duration
 
 """
-Something each of a kind's entities does differently: the column holding each one's own value
+Something each of a kind's entities does differently: the column holding each one's own value; RELATES: each one's relations of a type
 """
 input EachOwnInput {
   """
-  The column it marks: PEAKS for FLUORESCES, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `binds`, `bears` or `expires_on`, declared if the kind has none
+  The column it marks: PEAKS for FLUORESCES, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `binds`, `bears` or `expires_on`, declared if the kind has none. Not for RELATES
   """
   attribute: String = null
+
+  """
+  RELATES: the relation type each of its entities relates by, to entities of their own
+  """
+  relation: ID = null
   type: BehaviourType!
 }
 
@@ -6594,6 +6663,9 @@ input EnsureEntityKindInput {
   Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'
   """
   smiles: String
+
+  """Words it is filed under (`antibody`); added to what it has"""
+  tags: [String!] = null
 }
 
 """
@@ -6675,6 +6747,11 @@ type Entity {
 
   """Withheld while blind"""
   reference: String
+
+  """
+  Its relations, either end: those from it read by their label, those to it by their inverse. Archived ones are left out
+  """
+  relations: [Relation!]!
 
   """
   Scalars about it: measuring it, or computed one hop from data that measures or marks it
@@ -6774,6 +6851,9 @@ input EntityFilter {
   """Only entities of this kind (its key)"""
   kindKey: String
 
+  """Only entities of one of these kinds (their ids); empty, any"""
+  kinds: [ID!]
+
   """Only entities marked by a shape of this annotation collection"""
   markedIn: ID
 
@@ -6813,6 +6893,11 @@ type EntityKind {
   Columns taken away: hidden, their values kept on its entities; declared again, restored. An admin deletes one for good
   """
   archivedAttributes: [Parameter!]!
+
+  """
+  Relations its entities keep of types it no longer relates by: hidden, kept; related by again, shown. An admin deletes them for good
+  """
+  archivedRelations: [ArchivedRelation!]!
 
   """What its entities record: genotype, sex"""
   attributes: [Parameter!]!
@@ -6868,6 +6953,11 @@ type EntityKind {
   Its structure as SMILES, for a small molecule; formula and weight follow from it
   """
   smiles: String
+
+  """
+  The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one
+  """
+  tags: [String!]!
 }
 
 input EntityKindFilter {
@@ -6910,6 +7000,9 @@ input EntityKindFilter {
 
   """Search key and label (case-insensitive substring)"""
   search: String
+
+  """Only kinds carrying one of these tags"""
+  tags: [String!]
 }
 
 input EntityKindOrder @oneOf {
@@ -9481,9 +9574,14 @@ type KindBehaviour {
   id: ID!
 
   """
-  Whether it is different for each of the kind's entities (then `attribute` names the column)
+  Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own
   """
   perEntity: Boolean!
+
+  """
+  RELATES: the relation type; with a `target` every one relates to that kind
+  """
+  relation: RelationType
 
   """BINDS, BEARS: the kind it binds or bears"""
   target: EntityKind
@@ -9613,6 +9711,13 @@ enum KindSource {
   FPBASE
   PUBCHEM
   UNIPROT
+}
+
+"""A word kinds are filed under, and how many carry it"""
+type KindTag {
+  """How many kinds carry it"""
+  kinds: Int!
+  tag: String!
 }
 
 """
@@ -12344,6 +12449,11 @@ type Mutation {
   addAtlasVolume(input: AddAtlasVolumeInput!): AtlasVolume!
 
   """
+  Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it
+  """
+  addKindFeature(input: AddKindFeatureInput!): EntityKind!
+
+  """
   Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it
   """
   addManyToCollaboration(input: AddManyToCollaborationInput!): Collaboration!
@@ -12478,11 +12588,6 @@ type Mutation {
   The lens keeping these windows of a fixture's own space -- a clip box: the one that exists, or a new one
   """
   createFixtureLens(input: CreateFixtureLensInput!): FixtureLens!
-  """
-  Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it
-  """
-  addKindFeature(input: AddKindFeatureInput!): EntityKind!
-
 
   """Create a new folder to organize data"""
   createFolder(input: CreateFolderInput!): Folder!
@@ -12583,6 +12688,16 @@ type Mutation {
 
   """Create a protocol, or a new version of one"""
   createProtocol(input: CreateProtocolInput!): Protocol!
+
+  """
+  Relate one entity to another by a type its kind relates by, each its own
+  """
+  createRelation(input: CreateRelationInput!): Relation!
+
+  """
+  Declare a relation type (curators): a way entities relate, its inverse and the kinds it may point to
+  """
+  createRelationType(input: CreateRelationTypeInput!): RelationType!
 
   """
   Create an RGB layer: three channels of a lens as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. Its own kind rather than a three-channel render graph, because as a graph it is indistinguishable from three fluorescence markers somebody tinted red, green and blue, which is the commoner reading. Never inferred from that shape: a bootstrapped scene reaches this kind only on evidence ingest recorded -- channels labelled red, green and blue, or arrays read out of a PNG -- so state it here for a photograph that arrived with neither
@@ -12714,7 +12829,7 @@ type Mutation {
   deleteDerived(input: DeleteDerivedInput!): [ID!]!
 
   """
-  Delete an entity; refused while it has parts, mentions or participations unless `cascade`
+  Delete an entity; refused while it has parts, mentions, participations or relations unless `cascade`
   """
   deleteEntity(input: DeleteEntityInput!): ID!
 
@@ -12746,6 +12861,11 @@ type Mutation {
   """
   deleteKindAttribute(input: DeleteKindAttributeInput!): EntityKind!
 
+  """
+  Delete the relations a kind's entities keep of a type it no longer relates by (admins): what archiving keeps
+  """
+  deleteKindRelations(input: DeleteKindRelationsInput!): EntityKind!
+
   """Delete an existing layer"""
   deleteLayer(input: DeleteLayerInput!): ID!
 
@@ -12775,6 +12895,12 @@ type Mutation {
   Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched
   """
   deleteRegistration(input: DeleteRegistrationInput!): [ID!]!
+
+  """Delete a relation"""
+  deleteRelation(input: DeleteRelationInput!): ID!
+
+  """Delete a relation type no kind and no relation uses (curators)"""
+  deleteRelationType(input: DeleteRelationTypeInput!): ID!
 
   """
   Delete a scalar. One a correction supersedes is kept while the correction stands
@@ -13241,6 +13367,9 @@ type Mutation {
   Edit a protocol; the save is its next version, and recorded events keep theirs
   """
   updateProtocol(input: UpdateProtocolInput!): Protocol!
+
+  """Relabel a relation type or change the kinds it may point to (curators)"""
+  updateRelationType(input: UpdateRelationTypeInput!): RelationType!
 
   """
   Update an RGB layer's channel indices, contrast limits and compositing settings. A patch: what is not sent keeps its current value
@@ -15749,6 +15878,11 @@ type ProtocolRole {
 
   """What each of its participants carries (a volume)"""
   parameters: [Parameter!]!
+
+  """
+  Kind tags it admits besides `kinds`: `antibody` takes an entity of any kind tagged so
+  """
+  tags: [String!]!
 }
 
 """
@@ -16080,6 +16214,11 @@ type Query {
   instruments(filters: InstrumentFilter, ordering: [InstrumentOrder!]! = [], pagination: OffsetPaginationInput): [Instrument!]!
 
   """
+  The words kinds are filed under (`antibody`), most used first: what a protocol role can admit besides kinds
+  """
+  kindTags(categories: [KindCategory!] = null, search: String = null): [KindTag!]!
+
+  """
   Every column a mask's objects can be coloured or filtered by: `colorByOptions` rooted on the lens a label layer renders instead of on a mesh collection, and the same answer for the same reason -- a mask's pixel values dereference into a table by exactly the FIELD edge a collection's ids do, so the walk, the measure-vs-categorical rule and the `joinPath` to pass back are one. **The set this returns is exactly the set `createLabelLayer(render: {colorBys: ...})` and `filterBys` accept.** The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for
   """
   labelColorByOptions(filters: ColumnOptionFilter = null, lens: ID!, maxJoinDepth: Int! = 1, pagination: OffsetPaginationInput = null): [ColorByOption!]!
@@ -16292,6 +16431,19 @@ type Query {
     project: ID!
     version: Int = null
   ): ReadoutTable!
+
+  """Get a relation type by ID"""
+  relationType(id: ID!): RelationType!
+
+  """
+  List relation types: the curated ways entities relate (Synapses onto, Littermate of)
+  """
+  relationTypes(filters: RelationTypeFilter, pagination: OffsetPaginationInput): [RelationType!]!
+
+  """
+  List relations between entities; archived ones (their source's kind no longer relates that way) are left out
+  """
+  relations(filters: RelationFilter, pagination: OffsetPaginationInput): [Relation!]!
 
   """
   The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first
@@ -16605,6 +16757,118 @@ input RegistrationPathInput {
   validity: PlacementValidity = null
 }
 
+"""Every one of a kind relates to a kind, by a relation type"""
+input RelatesInput {
+  """The relation type"""
+  relation: ID!
+
+  """
+  The kind every one relates to: a Purkinje cell projects to the deep cerebellar nuclei
+  """
+  target: ID!
+}
+
+"""
+One entity related to another by a relation type, at a feature of each if named. Hidden (kept) while its source's kind no longer relates that way
+"""
+type Relation {
+  createdAt: DateTime!
+  creator: User
+
+  """The protocol event that shows it; null, it is asserted"""
+  event: ProtocolEvent
+  id: ID!
+  source: Entity!
+
+  """The source's feature it starts at; null, the whole thing"""
+  sourceFeature: String
+  target: Entity!
+
+  """The target's feature it ends at; null, the whole thing"""
+  targetFeature: String
+  type: RelationType!
+}
+
+input RelationFilter {
+  AND: RelationFilter
+  DISTINCT: Boolean
+  NOT: RelationFilter
+  OR: RelationFilter
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """Only relations this entity is at either end of"""
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """Only relations from this entity"""
+  source: ID
+
+  """Only relations to this entity"""
+  target: ID
+
+  """Only relations of this type"""
+  type: ID
+}
+
+"""
+A curated way one entity relates to another: `Synapses onto` (read back `Receives synapses from`), `Littermate of` (the same both ways). Kinds take it up as a RELATES behaviour
+"""
+type RelationType {
+  createdAt: DateTime!
+  creator: User
+  description: String
+  id: ID!
+
+  """How the target reads it; null, it reads the same both ways"""
+  inverseLabel: String
+  label: String!
+
+  """Whether it reads the same both ways"""
+  symmetric: Boolean!
+
+  """The kinds it may point to; none, any"""
+  targets(filters: EntityKindFilter, ordering: [EntityKindOrder!]! = [], pagination: OffsetPaginationInput): [EntityKind!]!
+}
+
+input RelationTypeFilter {
+  AND: RelationTypeFilter
+  DISTINCT: Boolean
+  NOT: RelationTypeFilter
+  OR: RelationTypeFilter
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Only types that may point to this kind: those naming it, and those pointing to any
+  """
+  pointsTo: ID
+
+  """Search label and inverse label (case-insensitive substring)"""
+  search: String
+}
+
 """Remove a volume from its atlas; the dataset stays"""
 input RemoveAtlasVolumeInput {
   id: ID!
@@ -16885,6 +17149,7 @@ input RoleInput {
   max: Int = null
   min: Int! = 0
   parameters: [ParameterInput!] = null
+  tags: [String!] = null
 }
 
 """What narrows `roots`. A field left out does not narrow"""
@@ -20413,6 +20678,9 @@ input UpdateEntityKindInput {
   Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears
   """
   smiles: String
+
+  """Words it is filed under (`antibody`, `virus`); replaces the list"""
+  tags: [String!] = null
 }
 
 """
@@ -20730,6 +20998,17 @@ input UpdateProtocolInput {
   name: String = null
   parameters: [ParameterInput!] = null
   roles: [RoleInput!] = null
+}
+
+"""Relabel a relation type or change what it may point to (curators)"""
+input UpdateRelationTypeInput {
+  description: String = null
+  id: ID!
+
+  """Null: it reads the same both ways"""
+  inverseLabel: String
+  label: String = null
+  targets: [ID!] = null
 }
 
 """
@@ -21316,7 +21595,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

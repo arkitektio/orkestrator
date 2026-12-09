@@ -67,6 +67,9 @@ fragment DetailEntityKind on EntityKind {
     target {
       ...KindRef
     }
+    relation {
+      ...RelationTypeRef
+    }
     excitation
     emission
   }
@@ -75,6 +78,12 @@ fragment DetailEntityKind on EntityKind {
   }
   archivedAttributes {
     ...Parameter
+  }
+  archivedRelations {
+    type {
+      ...RelationTypeRef
+    }
+    count
   }
   features {
     ...KindFeature

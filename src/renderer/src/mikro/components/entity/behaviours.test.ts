@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BehaviourType } from '../../api/graphql'
-import { behaviourInputsOf, keptInputsOf, markedColumn, withBehaviour } from './behaviours'
+import { behaviourInputsOf, eachRelations, keptInputsOf, markedColumn, withBehaviour } from './behaviours'
 
 const target = (id: string, label = id) => ({ id, label, key: id, category: 'OTHER' }) as never
 const fact = { perEntity: false, attribute: null, expiresOn: null }
@@ -66,5 +66,33 @@ describe('behaviours different for each entity', () => {
   it('names the column each one holds its own in', () => {
     expect(markedColumn(lots, BehaviourType.Expires)).toBe('best_before')
     expect(markedColumn(lots, BehaviourType.Fluoresces)).toBeUndefined()
+  })
+})
+
+describe('relations', () => {
+  const synapses = { id: 'syn', label: 'Synapses onto' }
+  const cells = {
+    label: 'Cell',
+    behaviours: [
+      { type: BehaviourType.Relates, target: null, excitation: null, emission: null, perEntity: true, attribute: null, expiresOn: null, relation: synapses },
+      { type: BehaviourType.Relates, target: target('dcn', 'DCN'), excitation: null, emission: null, perEntity: false, attribute: null, expiresOn: null, relation: { id: 'proj', label: 'Projects to' } }
+    ]
+  }
+
+  it('are said again: each its own by type, the same for every one with its kind', () => {
+    expect(behaviourInputsOf(cells)).toEqual([
+      { each: { type: BehaviourType.Relates, relation: 'syn' } },
+      { relates: { relation: 'proj', target: 'dcn' } }
+    ])
+  })
+
+  it('are added once per relation type and target', () => {
+    expect(() => withBehaviour(cells, { each: { type: BehaviourType.Relates, relation: 'syn' } })).toThrow('already synapses onto entities of each its own')
+    expect(() => withBehaviour(cells, { relates: { relation: 'proj', target: 'dcn' } })).toThrow('already projects to DCN')
+    expect(withBehaviour(cells, { relates: { relation: 'proj', target: 'vn' } })).toHaveLength(3)
+  })
+
+  it('name the types each entity relates by of its own', () => {
+    expect(eachRelations(cells)).toEqual([synapses])
   })
 })

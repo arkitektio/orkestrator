@@ -4,10 +4,11 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { DialogBody, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { Form } from "@/core/ui/form";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { CalendarClock, Copy, Link2, Shuffle, Sparkles } from "lucide-react";
+import { CalendarClock, Copy, Link2, Network, Shuffle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindSource, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindSource, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
 import { COLUMN_TYPE, withBehaviour } from "../../components/entity/behaviours";
 import { keyLabel } from "../../components/entity/parameterKeys";
 import { IconChoices, REAGENT_ICON } from "../../components/entity/reagentIcons";
@@ -20,10 +21,13 @@ const TYPES = [
   { value: BehaviourType.Bears, label: "Carries", hint: "Covalently", icon: REAGENT_ICON.secondary },
   { value: BehaviourType.Fluoresces, label: "Fluoresces", hint: "Its peaks", icon: Sparkles },
   { value: BehaviourType.Expires, label: "Expires", hint: "On a day", icon: CalendarClock },
+  { value: BehaviourType.Relates, label: "Relates", hint: "To others, by a curated relation", icon: Network },
 ];
 
+type ColumnType = Exclude<BehaviourType, BehaviourType.Relates>;
+
 /** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
-const DEFAULT_COLUMN: Record<BehaviourType, string> = {
+const DEFAULT_COLUMN: Record<ColumnType, string> = {
   [BehaviourType.Fluoresces]: "peaks",
   [BehaviourType.Binds]: "binds",
   [BehaviourType.Bears]: "bears",
@@ -31,7 +35,7 @@ const DEFAULT_COLUMN: Record<BehaviourType, string> = {
 };
 
 /** What each one holds of its own, in a sentence. */
-const EACH: Record<BehaviourType, (one: string) => string> = {
+const EACH: Record<ColumnType, (one: string) => string> = {
   [BehaviourType.Fluoresces]: (one) => `Each ${one} has its own peaks: a fluorescent protein's variant, a dye's batch.`,
   [BehaviourType.Binds]: (one) => `Each ${one} names the kinds it binds of its own.`,
   [BehaviourType.Bears]: (one) =>
@@ -39,28 +43,69 @@ const EACH: Record<BehaviourType, (one: string) => string> = {
   [BehaviourType.Expires]: (one) => `Each ${one} (a lot, a prep) has its own expiry date; the ones expiring soon are listed across every kind.`,
 };
 
-type Values = { target: string | null; excitationPeak: string; emissionPeak: string; expiresOn: string };
+type Values = {
+  target: string | null;
+  excitationPeak: string;
+  emissionPeak: string;
+  expiresOn: string;
+  relationType: NewRelationTypeValues;
+};
 
 const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const [scope, setScope] = useState<Scope>("kind");
   const [type, setType] = useState<BehaviourType>(BehaviourType.Binds);
   // "" is a new column, named for the behaviour.
   const [column, setColumn] = useState("");
-  const form = useForm<Values>({ defaultValues: { target: null, excitationPeak: "", emissionPeak: "", expiresOn: "" } });
-  const [update] = useUpdateEntityKindMutation({ refetchQueries: ["GetEntityKind", "GetEntityKinds", "GetKindEntities", "ChannelLabelling"] });
+  const [relation, setRelation] = useState<RelationTypeRefFragment | null>(null);
+  const [creating, setCreating] = useState(false);
+  const form = useForm<Values>({
+    defaultValues: { target: null, excitationPeak: "", emissionPeak: "", expiresOn: "", relationType: blankRelationType() },
+  });
+  const [update] = useUpdateEntityKindMutation({ refetchQueries: ["GetEntityKind", "GetEntityKinds", "GetKindEntities", "ChannelLabelling", "EntityRelations"] });
+  const [createType] = useCreateRelationTypeMutation({ refetchQueries: ["RelationTypes"] });
 
-  const columns = kind.attributes.filter((spec) => spec.type === COLUMN_TYPE[type]);
+  const relates = type === BehaviourType.Relates;
+  const columnType = relates ? undefined : COLUMN_TYPE[type];
+  const columns = kind.attributes.filter((spec) => spec.type === columnType);
   const picked = columns.some((spec) => spec.key === column) ? column : "";
   // Without a pick the server takes the default name: marks it if the kind has it, restores it if archived, refuses another type.
-  const fallback = DEFAULT_COLUMN[type];
+  const fallback = relates ? "" : DEFAULT_COLUMN[type];
   const active = kind.attributes.find((spec) => spec.key === fallback);
   const archived = kind.archivedAttributes.find((spec) => spec.key === fallback);
-  const clash = !picked && ((active && active.type !== COLUMN_TYPE[type]) || (!active && archived && archived.type !== COLUMN_TYPE[type]));
+  const clash = !relates && !picked && ((active && active.type !== columnType) || (!active && archived && archived.type !== columnType));
+
+  /** The relation type picked, or the one made now. */
+  const relationId = async (made: NewRelationTypeValues): Promise<string> => {
+    if (!creating) {
+      if (!relation) throw new Error(`Pick how ${kind.label} relates, or make a new relation type.`);
+      return relation.id;
+    }
+    if (!made.label.trim()) throw new Error("Say how it relates: a label like \"Synapses onto\".");
+    const result = await createType({
+      variables: {
+        input: {
+          label: made.label.trim(),
+          inverseLabel: made.symmetric ? null : made.inverseLabel.trim() || null,
+          targets: made.targets,
+        },
+      },
+    });
+    const id = result.data?.createRelationType.id;
+    if (!id) throw new Error("The relation type was not made.");
+    // Picked from now on: a retry after a later refusal must not make it twice.
+    setRelation(result.data!.createRelationType);
+    setCreating(false);
+    return id;
+  };
 
   const { submit, submitting } = useDialogSubmit(
-    async ({ target, excitationPeak, emissionPeak, expiresOn }: Values) => {
+    async ({ target, excitationPeak, emissionPeak, expiresOn, relationType }: Values) => {
       let added: BehaviourInput;
-      if (scope === "each") {
+      if (relates) {
+        if (scope === "kind" && !target) throw new Error(`Pick the kind every ${kind.label} relates to, or make it different for each.`);
+        const id = await relationId(relationType);
+        added = scope === "each" ? { each: { type, relation: id } } : { relates: { relation: id, target: target! } };
+      } else if (scope === "each") {
         if (clash) throw new Error(`${kind.label} has a column ${keyLabel(fallback)} of another type: pick one under Advanced.`);
         added = { each: { type, attribute: picked || undefined } };
       } else if (type === BehaviourType.Expires) {
@@ -83,14 +128,14 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
       <DialogForm onSubmit={form.handleSubmit((values) => submit(values))}>
         <DialogHeader>
           <DialogTitle>Add a behaviour to {kind.label}</DialogTitle>
-          <DialogDescription>What it does: channel labelling reads it to say what a channel shows.</DialogDescription>
+          <DialogDescription>What it does or how it relates: channel labelling reads what it binds, carries and where it fluoresces.</DialogDescription>
         </DialogHeader>
         <DialogBody className="gap-4">
           <IconChoices
             label="For which"
             options={[
               { value: "kind" as const, label: `The same for every ${kind.label}`, hint: "Said once, on the kind", icon: Copy },
-              { value: "each" as const, label: `Different for each ${kind.label}`, hint: "A column each one fills in", icon: Shuffle },
+              { value: "each" as const, label: `Different for each ${kind.label}`, hint: "Each one has its own", icon: Shuffle },
             ]}
             value={scope}
             onChange={setScope}
@@ -102,13 +147,30 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           {scope === "kind" && type === BehaviourType.Bears && (
             <KindRefField key="bears" name="target" label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} database={KindSource.Fpbase} />
           )}
+          {relates && <RelationTypePicker value={relation} onChange={setRelation} creating={creating} onCreating={setCreating} />}
+          {relates && scope === "kind" && (
+            <KindRefField
+              key="relates"
+              name="target"
+              label={`Every ${kind.label} ${(relation?.label ?? "relates to").toLowerCase()}`}
+              placeholder="Deep cerebellar nuclei"
+              description="The kind every one relates to."
+            />
+          )}
+          {relates && scope === "each" && (
+            <p className="text-sm text-muted-foreground">
+              Each {kind.label} names the {relation?.targets.length ? relation.targets.map((k) => k.label).join(" or ") : "entities"} it{" "}
+              {(relation?.label ?? "relates to").toLowerCase()}, on its page; they read it back
+              {relation?.inverseLabel ? ` as "${relation.inverseLabel}"` : ""}.
+            </p>
+          )}
           {scope === "kind" && type === BehaviourType.Fluoresces && <PeakFields description="Set, a channel can detect it." />}
           {scope === "kind" && type === BehaviourType.Expires && (
             <StringField name="expiresOn" label="Expires on" placeholder="2027-01-15" description={`The day every ${kind.label} expires. Within thirty days it shows on the home page.`} />
           )}
-          {scope === "each" && (
+          {scope === "each" && !relates && (
             <div className="grid gap-2 text-sm">
-              <p className="text-muted-foreground">{EACH[type](kind.label)}</p>
+              <p className="text-muted-foreground">{EACH[type as ColumnType](kind.label)}</p>
               {clash ? (
                 <p className="text-destructive">
                   {kind.label} already has a column <span className="font-medium">{keyLabel(fallback)}</span> of another type: pick one under Advanced.
@@ -124,7 +186,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
                 <summary className="cursor-pointer text-xs text-muted-foreground">Advanced: use a column {kind.label} has</summary>
                 {columns.length === 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {kind.label} has no {COLUMN_TYPE[type].toLowerCase()} column yet.
+                    {kind.label} has no {columnType?.toLowerCase()} column yet.
                   </p>
                 ) : (
                   <div role="radiogroup" aria-label="Column" className="mt-2 flex flex-wrap gap-1.5">
@@ -162,7 +224,8 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
 
 /**
  * Add one behaviour to a kind: what it binds, what it carries, where it
- * fluoresces, when it expires. First the same for every one of the kind (said
+ * fluoresces, when it expires, how it relates (a curated relation type, which
+ * a curator can make in place). First the same for every one of the kind (said
  * on the kind) or different for each (a column each fills in: a new one, or
  * under Advanced one it has). Opened with the kind's id (from its page or its
  * menu), so it reads the kind itself; what it already does is kept.

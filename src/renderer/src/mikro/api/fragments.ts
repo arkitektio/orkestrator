@@ -208,6 +208,8 @@
       "Protocol",
       "ProtocolEvent",
       "ReadoutExport",
+      "Relation",
+      "RelationType",
       "RgbLayer",
       "RigState",
       "RotationTransformation",

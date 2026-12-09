@@ -1,0 +1,55 @@
+# The relation types to pick from: by name, optionally only those that may point to a kind.
+query RelationTypes($search: String, $pagination: OffsetPaginationInput) {
+  relationTypes(filters: { search: $search }, pagination: $pagination) {
+    ...RelationTypeRef
+  }
+}
+
+# An entity's relations, both ends, for the relations panel.
+query EntityRelations($id: ID!) {
+  entity(id: $id) {
+    id
+    name
+    kind {
+      id
+      label
+      features {
+        ...KindFeature
+      }
+      behaviours {
+        id
+        type
+        perEntity
+        relation {
+          ...RelationTypeRef
+        }
+      }
+    }
+    partOf {
+      id
+      name
+      kind {
+        ...KindRef
+      }
+    }
+    parts {
+      id
+      name
+      kind {
+        ...KindRef
+      }
+    }
+    relations {
+      ...ListRelation
+    }
+  }
+}
+
+# Entities a relation may point to: by name, of the type's kinds.
+query RelationTargetOptions($search: String, $kinds: [ID!], $values: [ID!]) {
+  options: entities(filters: { search: $search, kinds: $kinds, ids: $values }, pagination: { limit: 20 }) {
+    value: id
+    label: name
+    description: reference
+  }
+}

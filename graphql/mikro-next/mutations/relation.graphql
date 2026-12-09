@@ -1,0 +1,21 @@
+mutation CreateRelationType($input: CreateRelationTypeInput!) {
+  createRelationType(input: $input) {
+    ...RelationTypeRef
+  }
+}
+
+mutation CreateRelation($input: CreateRelationInput!) {
+  createRelation(input: $input) {
+    ...ListRelation
+  }
+}
+
+mutation DeleteRelation($id: ID!) {
+  deleteRelation(input: { id: $id })
+}
+
+mutation DeleteKindRelations($kind: ID!, $type: ID!) {
+  deleteKindRelations(input: { kind: $kind, type: $type }) {
+    ...DetailEntityKind
+  }
+}

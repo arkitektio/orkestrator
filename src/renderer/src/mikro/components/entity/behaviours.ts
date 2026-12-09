@@ -20,12 +20,16 @@ export const fluorescencesOf = (kind: Pick<DetailEntityKindFragment, 'behaviours
 type Behaviour = Pick<
   DetailEntityKindFragment['behaviours'][number],
   'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
->
+> & { relation?: { id: string; label: string } | null }
 type Behaviours = { behaviours: readonly Behaviour[] }
 
 /** Whether a kind has a behaviour of this type, the same for every one or each its own. */
 export const hasBehaviour = (kind: { behaviours: readonly { type: BehaviourType }[] }, type: BehaviourType) =>
   kind.behaviours.some((b) => b.type === type)
+
+/** The relation types each of a kind's entities relates by, to entities of its own. */
+export const eachRelations = <R extends { id: string }>(kind: { behaviours: readonly { type: BehaviourType; perEntity: boolean; relation?: R | null }[] }): R[] =>
+  kind.behaviours.flatMap((b) => (b.type === BehaviourType.Relates && b.perEntity && b.relation ? [b.relation] : []))
 
 /** The column holding what each of a kind's entities does of its own (`type`), if it is different for each. */
 export const markedColumn = (
@@ -33,8 +37,8 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** The column type a behaviour different for each entity marks. */
-export const COLUMN_TYPE: Record<BehaviourType, ParameterType> = {
+/** The column type a behaviour different for each entity marks; RELATES marks none (each one's relations are its own). */
+export const COLUMN_TYPE: Record<Exclude<BehaviourType, BehaviourType.Relates>, ParameterType> = {
   [BehaviourType.Fluoresces]: ParameterType.Peaks,
   [BehaviourType.Binds]: ParameterType.Kinds,
   [BehaviourType.Bears]: ParameterType.Kinds,
@@ -42,6 +46,11 @@ export const COLUMN_TYPE: Record<BehaviourType, ParameterType> = {
 }
 
 const inputOf = (b: Behaviour): BehaviourInput[] => {
+  if (b.type === BehaviourType.Relates) {
+    if (!b.relation) return []
+    if (b.perEntity) return [{ each: { type: b.type, relation: b.relation.id } }]
+    return b.target ? [{ relates: { relation: b.relation.id, target: b.target.id } }] : []
+  }
   if (b.perEntity) return [{ each: { type: b.type, attribute: b.attribute ?? undefined } }]
   if (b.type === BehaviourType.Fluoresces)
     return b.emission ? [{ fluoresces: { emission: b.emission, excitation: b.excitation ?? undefined } }] : []
@@ -65,14 +74,17 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Fluoresces]: 'fluoresces',
   [BehaviourType.Binds]: 'binds',
   [BehaviourType.Bears]: 'bears',
-  [BehaviourType.Expires]: 'expires'
+  [BehaviourType.Expires]: 'expires',
+  [BehaviourType.Relates]: 'relates'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
 export const withBehaviour = (kind: Behaviours & { label: string }, added: BehaviourInput): BehaviourInput[] => {
   const kept = behaviourInputsOf(kind)
   const has = kind.behaviours.find((b) =>
-    added.each ? b.perEntity && b.type === added.each.type
+    added.each?.type === BehaviourType.Relates ? b.perEntity && b.relation?.id === added.each.relation
+    : added.relates ? !b.perEntity && b.relation?.id === added.relates.relation && b.target?.id === added.relates.target
+    : added.each ? b.perEntity && b.type === added.each.type
     : b.perEntity ? false
     : added.binds ? b.type === BehaviourType.Binds && b.target?.id === added.binds
     : added.bears ? b.type === BehaviourType.Bears && b.target?.id === added.bears
@@ -81,7 +93,9 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
   )
   if (has) {
     const what =
-      has.perEntity ? `${WORD[has.type]} each its own (in ${has.attribute})`
+      has.type === BehaviourType.Relates
+        ? `${has.relation?.label.toLowerCase()} ${has.perEntity ? 'entities of each its own' : has.target?.label}`
+      : has.perEntity ? `${WORD[has.type]} each its own (in ${has.attribute})`
       : has.type === BehaviourType.Fluoresces ? `fluoresces at ${has.emission}`
       : has.type === BehaviourType.Expires ? `expires, on ${has.expiresOn}`
       : `${WORD[has.type]} ${has.target?.label}`
