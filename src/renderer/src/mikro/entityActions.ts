@@ -89,8 +89,8 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     },
   },
   "mention-entity": {
-    title: "Mention Entity…",
-    description: "Say which thing this data measures, or which thing this shape marks",
+    title: "Link a Feature…",
+    description: "Say which feature of which thing this data is about, or this shape is",
     icon: Link2,
     conditions: [{ type: "mixture", identifiers: MENTION_IDENTIFIERS }, { type: "nopartner" }],
     execute: async ({ state, dialog }) => {
