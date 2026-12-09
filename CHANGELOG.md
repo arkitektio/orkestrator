@@ -1,3 +1,15 @@
+# [8.50.0-beta.1](https://github.com/arkitektio/orkestrator/compare/v8.49.0...v8.50.0-beta.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **mikro:** expiry.ts is expiryDates.ts, so Windows does not take it for Expiry.tsx ([88c6922](https://github.com/arkitektio/orkestrator/commit/88c69228ae78358ab64bd793e51a78d392794aad))
+
+
+### Features
+
+* **rekuest:** stop all of an agent's tasks; pause, resume and step from the task header ([82abd54](https://github.com/arkitektio/orkestrator/commit/82abd54d6f8d7116f0ed420961d04817ff2d3a4c))
+
 # [8.50.0-rc.2](https://github.com/arkitektio/orkestrator/compare/v8.50.0-rc.1...v8.50.0-rc.2) (2026-12-09)
 
 
