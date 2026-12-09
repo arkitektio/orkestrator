@@ -46,7 +46,16 @@ await build({
   configFile: false,
   logLevel: 'error',
   plugins: [react()],
-  resolve: {alias: {'@': resolve(root, 'src/renderer/src')}},
+  // The same aliases as electron.vite.config.ts: openchemlib's tables, which its
+  // package exports do not expose, are imported by the conformer worker as `?url`.
+  resolve: {
+    alias: {
+      '@': resolve(root, 'src/renderer/src'),
+      'openchemlib-dist': resolve(root, 'node_modules/openchemlib/dist'),
+    },
+  },
+  // Workers (the conformer's) split into chunks, which IIFE cannot.
+  worker: {format: 'es'},
   // Bundle the dependencies too, so node never has to interop with their CJS.
   ssr: {noExternal: true},
   build: {
