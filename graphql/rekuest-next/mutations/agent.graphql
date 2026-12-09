@@ -49,3 +49,15 @@ mutation Unblock($input: UnblockInput!) {
     ...Agent
   }
 }
+
+mutation CancelAgentTasks($input: AgentTasksInput!) {
+  cancelAgentTasks(input: $input) {
+    id
+  }
+}
+
+mutation InterruptAgentTasks($input: AgentTasksInput!) {
+  interruptAgentTasks(input: $input) {
+    id
+  }
+}

@@ -75,3 +75,9 @@ query ProfileFeedAgents($filters: AgentFilter, $pagination: OffsetPaginationInpu
     installedAt
   }
 }
+
+query AgentOpenTasks($agent: ID!) {
+  taskStats(filters: { agent: $agent, isDone: false }) {
+    count
+  }
+}

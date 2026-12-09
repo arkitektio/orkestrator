@@ -559,6 +559,8 @@ export type Agent = {
   assets: Array<AgentAsset>;
   /** Get the count of implementations available on this agent. */
   blocked: Scalars['Boolean']['output'];
+  /** Whether the current user may cancel or interrupt all of this agent's tasks: its owner or an organization admin. */
+  canStopTasks: Scalars['Boolean']['output'];
   /** The client (app instance) this agent runs as. */
   client: Client;
   /** Is the agent currently connected. */
@@ -956,6 +958,12 @@ export type AgentTaskUpdate = {
   __typename?: 'AgentTaskUpdate';
   create?: Maybe<TaskChange>;
   update?: Maybe<TaskChange>;
+};
+
+/** The agent whose unfinished tasks to stop. */
+export type AgentTasksInput = {
+  /** The agent whose tasks to stop. */
+  agent: Scalars['ID']['input'];
 };
 
 /** Datetime fields of Agent for bucketing */
@@ -1592,6 +1600,7 @@ export type BlokImplementationInput = {
 /** A declared read: one GraphQL query on a service, read as `queries.<key>` (status, value, error, refetching, fetching_more). */
 export type BlokQuery = {
   __typename?: 'BlokQuery';
+  debounce?: Maybe<Scalars['Int']['output']>;
   document: Scalars['String']['output'];
   key: Scalars['String']['output'];
   more?: Maybe<Scalars['String']['output']>;
@@ -1647,6 +1656,7 @@ export type BlokRevision = {
 /** A declared stream: one GraphQL subscription on a service, read as `subscriptions.<key>`. */
 export type BlokSubscription = {
   __typename?: 'BlokSubscription';
+  debounce?: Maybe<Scalars['Int']['output']>;
   document: Scalars['String']['output'];
   history?: Maybe<Scalars['String']['output']>;
   keep?: Maybe<Scalars['Int']['output']>;
@@ -3674,6 +3684,8 @@ export type Mutation = {
   bounce: Agent;
   /** Cancel an active task. */
   cancel: Task;
+  /** Cancel every unfinished task of an agent. Only its owner or an organization admin may. Returns the tasks asked to cancel. */
+  cancelAgentTasks: Array<Task>;
   /** Cancel a probe. Idempotent: cancelling a finished probe is a no-op returning its terminal state. */
   cancelProbe: Probe;
   /** Delete unreferenced actions from the system. */
@@ -3736,6 +3748,8 @@ export type Mutation = {
   inquire: TaskInquiry;
   /** Interrupt the execution of a task. */
   interrupt: Task;
+  /** Interrupt every unfinished task of an agent and their descendants. Only its owner or an organization admin may. Returns the tasks asked to interrupt. */
+  interruptAgentTasks: Array<Task>;
   /** Kick an agent to force disconnect. It will fail and not reconnect. */
   kick: Agent;
   /** Materialize a UI blok: bind it to the agents it runs on. */
@@ -3856,6 +3870,12 @@ export type MutationBounceArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationCancelArgs = {
   input: CancelInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationCancelAgentTasksArgs = {
+  input: AgentTasksInput;
 };
 
 
@@ -4042,6 +4062,12 @@ export type MutationInquireArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationInterruptArgs = {
   input: InterruptInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationInterruptAgentTasksArgs = {
+  input: AgentTasksInput;
 };
 
 
@@ -7902,7 +7928,7 @@ export type AgentLogoFragment = { __typename?: 'Agent', logo?: { __typename?: 'M
     ) } | null };
 
 export type AgentFragment = (
-  { __typename?: 'Agent', id: string, hash: string, blocked: boolean, pinned: boolean, name: string, declaredName: string, description?: string | null, kind: AgentKind, installedAt: any, active: boolean, connected: boolean, lastSeen?: any | null, supervisor?: string | null, implementations: Array<(
+  { __typename?: 'Agent', id: string, hash: string, blocked: boolean, pinned: boolean, canStopTasks: boolean, name: string, declaredName: string, description?: string | null, kind: AgentKind, installedAt: any, active: boolean, connected: boolean, lastSeen?: any | null, supervisor?: string | null, implementations: Array<(
     { __typename?: 'Implementation' }
     & ListImplementationFragment
   )>, memoryShelve?: { __typename?: 'MemoryShelve', id: string } | null, states: Array<(
@@ -9212,6 +9238,20 @@ export type UnblockMutation = { __typename?: 'Mutation', unblock: (
     & AgentFragment
   ) };
 
+export type CancelAgentTasksMutationVariables = Exact<{
+  input: AgentTasksInput;
+}>;
+
+
+export type CancelAgentTasksMutation = { __typename?: 'Mutation', cancelAgentTasks: Array<{ __typename?: 'Task', id: string }> };
+
+export type InterruptAgentTasksMutationVariables = Exact<{
+  input: AgentTasksInput;
+}>;
+
+
+export type InterruptAgentTasksMutation = { __typename?: 'Mutation', interruptAgentTasks: Array<{ __typename?: 'Task', id: string }> };
+
 export type AllowActionMutationVariables = Exact<{
   input: AllowActionInput;
 }>;
@@ -9974,6 +10014,13 @@ export type ProfileFeedAgentsQuery = { __typename?: 'Query', agents: Array<(
     { __typename?: 'Agent', installedAt: any }
     & ListAgentFragment
   )> };
+
+export type AgentOpenTasksQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentOpenTasksQuery = { __typename?: 'Query', taskStats: { __typename?: 'TaskStats', count: number } };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -12267,6 +12314,7 @@ export const AgentFragmentDoc = gql`
   }
   blocked
   pinned
+  canStopTasks
   name
   declaredName
   description
@@ -15244,6 +15292,72 @@ export function useUnblockMutation(baseOptions?: ApolloReactHooks.MutationHookOp
 export type UnblockMutationHookResult = ReturnType<typeof useUnblockMutation>;
 export type UnblockMutationResult = Apollo.MutationResult<UnblockMutation>;
 export type UnblockMutationOptions = Apollo.BaseMutationOptions<UnblockMutation, UnblockMutationVariables>;
+export const CancelAgentTasksDocument = gql`
+    mutation CancelAgentTasks($input: AgentTasksInput!) {
+  cancelAgentTasks(input: $input) {
+    id
+  }
+}
+    `;
+export type CancelAgentTasksMutationFn = Apollo.MutationFunction<CancelAgentTasksMutation, CancelAgentTasksMutationVariables>;
+
+/**
+ * __useCancelAgentTasksMutation__
+ *
+ * To run a mutation, you first call `useCancelAgentTasksMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCancelAgentTasksMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [cancelAgentTasksMutation, { data, loading, error }] = useCancelAgentTasksMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCancelAgentTasksMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CancelAgentTasksMutation, CancelAgentTasksMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CancelAgentTasksMutation, CancelAgentTasksMutationVariables>(CancelAgentTasksDocument, options);
+      }
+export type CancelAgentTasksMutationHookResult = ReturnType<typeof useCancelAgentTasksMutation>;
+export type CancelAgentTasksMutationResult = Apollo.MutationResult<CancelAgentTasksMutation>;
+export type CancelAgentTasksMutationOptions = Apollo.BaseMutationOptions<CancelAgentTasksMutation, CancelAgentTasksMutationVariables>;
+export const InterruptAgentTasksDocument = gql`
+    mutation InterruptAgentTasks($input: AgentTasksInput!) {
+  interruptAgentTasks(input: $input) {
+    id
+  }
+}
+    `;
+export type InterruptAgentTasksMutationFn = Apollo.MutationFunction<InterruptAgentTasksMutation, InterruptAgentTasksMutationVariables>;
+
+/**
+ * __useInterruptAgentTasksMutation__
+ *
+ * To run a mutation, you first call `useInterruptAgentTasksMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useInterruptAgentTasksMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [interruptAgentTasksMutation, { data, loading, error }] = useInterruptAgentTasksMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useInterruptAgentTasksMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<InterruptAgentTasksMutation, InterruptAgentTasksMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<InterruptAgentTasksMutation, InterruptAgentTasksMutationVariables>(InterruptAgentTasksDocument, options);
+      }
+export type InterruptAgentTasksMutationHookResult = ReturnType<typeof useInterruptAgentTasksMutation>;
+export type InterruptAgentTasksMutationResult = Apollo.MutationResult<InterruptAgentTasksMutation>;
+export type InterruptAgentTasksMutationOptions = Apollo.BaseMutationOptions<InterruptAgentTasksMutation, InterruptAgentTasksMutationVariables>;
 export const AllowActionDocument = gql`
     mutation AllowAction($input: AllowActionInput!) {
   allowAction(input: $input) {
@@ -17982,6 +18096,41 @@ export function useProfileFeedAgentsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type ProfileFeedAgentsQueryHookResult = ReturnType<typeof useProfileFeedAgentsQuery>;
 export type ProfileFeedAgentsLazyQueryHookResult = ReturnType<typeof useProfileFeedAgentsLazyQuery>;
 export type ProfileFeedAgentsQueryResult = Apollo.QueryResult<ProfileFeedAgentsQuery, ProfileFeedAgentsQueryVariables>;
+export const AgentOpenTasksDocument = gql`
+    query AgentOpenTasks($agent: ID!) {
+  taskStats(filters: {agent: $agent, isDone: false}) {
+    count
+  }
+}
+    `;
+
+/**
+ * __useAgentOpenTasksQuery__
+ *
+ * To run a query within a React component, call `useAgentOpenTasksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentOpenTasksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentOpenTasksQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *   },
+ * });
+ */
+export function useAgentOpenTasksQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentOpenTasksQuery, AgentOpenTasksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentOpenTasksQuery, AgentOpenTasksQueryVariables>(AgentOpenTasksDocument, options);
+      }
+export function useAgentOpenTasksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentOpenTasksQuery, AgentOpenTasksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentOpenTasksQuery, AgentOpenTasksQueryVariables>(AgentOpenTasksDocument, options);
+        }
+export type AgentOpenTasksQueryHookResult = ReturnType<typeof useAgentOpenTasksQuery>;
+export type AgentOpenTasksLazyQueryHookResult = ReturnType<typeof useAgentOpenTasksLazyQuery>;
+export type AgentOpenTasksQueryResult = Apollo.QueryResult<AgentOpenTasksQuery, AgentOpenTasksQueryVariables>;
 export const MyAllowancesDocument = gql`
     query MyAllowances($action: ID) {
   myAllowances(action: $action) {

@@ -649,6 +649,11 @@ type Agent {
   """Get the count of implementations available on this agent."""
   blocked: Boolean!
 
+  """
+  Whether the current user may cancel or interrupt all of this agent's tasks: its owner or an organization admin.
+  """
+  canStopTasks: Boolean!
+
   """The client (app instance) this agent runs as."""
   client: Client!
 
@@ -1093,6 +1098,12 @@ type AgentStats {
 type AgentTaskUpdate {
   create: TaskChange
   update: TaskChange
+}
+
+"""The agent whose unfinished tasks to stop."""
+input AgentTasksInput {
+  """The agent whose tasks to stop."""
+  agent: ID!
 }
 
 """Datetime fields of Agent for bucketing"""
@@ -2126,6 +2137,7 @@ input BlokImplementationInput {
 A declared read: one GraphQL query on a service, read as `queries.<key>` (status, value, error, refetching, fetching_more).
 """
 type BlokQuery {
+  debounce: Int
   document: String!
   key: String!
   more: String
@@ -2214,6 +2226,7 @@ type BlokRevision {
 A declared stream: one GraphQL subscription on a service, read as `subscriptions.<key>`.
 """
 type BlokSubscription {
+  debounce: Int
   document: String!
   history: String
   keep: Int
@@ -5096,6 +5109,11 @@ type Mutation {
   cancel(input: CancelInput!): Task!
 
   """
+  Cancel every unfinished task of an agent. Only its owner or an organization admin may. Returns the tasks asked to cancel.
+  """
+  cancelAgentTasks(input: AgentTasksInput!): [Task!]!
+
+  """
   Cancel a probe. Idempotent: cancelling a finished probe is a no-op returning its terminal state.
   """
   cancelProbe(input: CancelProbeInput!): Probe!
@@ -5215,6 +5233,11 @@ type Mutation {
 
   """Interrupt the execution of a task."""
   interrupt(input: InterruptInput!): Task!
+
+  """
+  Interrupt every unfinished task of an agent and their descendants. Only its owner or an organization admin may. Returns the tasks asked to interrupt.
+  """
+  interruptAgentTasks(input: AgentTasksInput!): [Task!]!
 
   """Kick an agent to force disconnect. It will fail and not reconnect."""
   kick(input: KickInput!): Agent!

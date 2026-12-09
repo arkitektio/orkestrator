@@ -15,9 +15,18 @@ import {
 import { RekuestTask } from "@/core/linkers";
 import {
   ComponentContext,
+  TaskEventKind,
   useDetailTaskQuery,
 } from "@/rekuest/api/graphql";
-import { ChevronDown, ChevronUp, MoreHorizontal } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  MoreHorizontal,
+  Pause,
+  Play,
+  StepForward,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChildTaskUpdater } from "../components/updaters/ChildTaskUpdater";
@@ -165,11 +174,19 @@ export const TPage = asDetailQueryRoute(
       calls.control("RESUME", data.task.id, step).catch(
         reportErrorAs(step ? "Couldn't step the task" : "Couldn't resume the task"),
       );
-    const primary = isResumable(data.task)
-      ? "resume"
-      : isCancelable(data.task)
-        ? "cancel"
-        : "rerun";
+    const doPause = () =>
+      calls
+        .control("PAUSE", data.task.id)
+        .catch(reportErrorAs("Couldn't pause the task"));
+    // Between a request and the agent's confirmation.
+    const settling =
+      data.task.isDone !== true &&
+      (data.task.latestEventKind === TaskEventKind.Pausing ||
+        data.task.latestEventKind === TaskEventKind.Resuming)
+        ? data.task.latestEventKind === TaskEventKind.Pausing
+          ? "Pausing…"
+          : "Resuming…"
+        : null;
 
     // The lane and its details over the stage's foot: folded or not, remembered.
     const [recordOpen, setRecordOpenState] = useState(
@@ -389,15 +406,53 @@ export const TPage = asDetailQueryRoute(
                 ))}
               </PageActionGroup>
             )}
-            {/* The one thing most likely wanted now; the rest is under More.
-                A paused task waits for a person — a pause someone asked for,
-                or a workflow that held itself for a decision. */}
-            {!bare && primary === "resume" && (
-              <PageAction alwaysShow size="sm" onClick={() => doResume(false)}>
-                Resume
+            {/* Playback: pause a running task, resume or step a paused one;
+                while the agent confirms, what it is doing. The rest is under More. */}
+            {!bare && !settling && isPausable(data.task) && (
+              <PageAction
+                alwaysShow
+                size="sm"
+                variant="outline"
+                icon={<Pause className="h-4 w-4" />}
+                onClick={doPause}
+              >
+                Pause
               </PageAction>
             )}
-            {!bare && primary === "cancel" && (
+            {!bare && settling && (
+              <PageAction
+                alwaysShow
+                size="sm"
+                variant="outline"
+                disabled
+                icon={<Loader2 className="h-4 w-4 animate-spin" />}
+              >
+                {settling}
+              </PageAction>
+            )}
+            {!bare && isResumable(data.task) && (
+              <PageActionGroup alwaysShow className="gap-0">
+                <PageAction
+                  size="sm"
+                  className="rounded-r-none"
+                  icon={<Play className="h-4 w-4" />}
+                  onClick={() => doResume(false)}
+                >
+                  Resume
+                </PageAction>
+                <PageAction
+                  size="sm"
+                  variant="outline"
+                  className="rounded-l-none border-l-0"
+                  title="Resume, and pause again at the next breakpoint"
+                  icon={<StepForward className="h-4 w-4" />}
+                  onClick={() => doResume(true)}
+                >
+                  Step
+                </PageAction>
+              </PageActionGroup>
+            )}
+            {!bare && isCancelable(data.task) && (
               <PageAction
                 alwaysShow
                 size="sm"
@@ -407,7 +462,7 @@ export const TPage = asDetailQueryRoute(
                 Cancel
               </PageAction>
             )}
-            {!bare && primary === "rerun" && (
+            {!bare && data.task.isDone === true && (
               <PageAction alwaysShow size="sm" onClick={() => reassign()}>
                 Rerun
               </PageAction>
@@ -426,26 +481,19 @@ export const TPage = asDetailQueryRoute(
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {isPausable(data.task) && (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      calls
-                        .control("PAUSE", data.task.id)
-                        .catch(reportErrorAs("Couldn't pause the task"))
-                    }
-                  >
-                    Pause
-                  </DropdownMenuItem>
+                {/* Shown in the header unless the blok hides the page's chrome. */}
+                {bare && isPausable(data.task) && (
+                  <DropdownMenuItem onClick={doPause}>Pause</DropdownMenuItem>
                 )}
                 {bare && isResumable(data.task) && (
                   <DropdownMenuItem onClick={() => doResume(false)}>Resume</DropdownMenuItem>
                 )}
-                {isResumable(data.task) && (
+                {bare && isResumable(data.task) && (
                   <DropdownMenuItem onClick={() => doResume(true)}>
                     Step to next breakpoint
                   </DropdownMenuItem>
                 )}
-                {(bare || primary !== "cancel") && isCancelable(data.task) && (
+                {bare && isCancelable(data.task) && (
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onClick={doCancel}
@@ -465,7 +513,7 @@ export const TPage = asDetailQueryRoute(
                     Interrupt
                   </DropdownMenuItem>
                 )}
-                {(bare || primary !== "rerun") && (
+                {(bare || data.task.isDone !== true) && (
                   <DropdownMenuItem onClick={() => reassign()}>
                     Rerun
                   </DropdownMenuItem>
