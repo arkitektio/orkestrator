@@ -35,9 +35,117 @@ import { ProjectMeasured } from '../components/lineage/MeasuredSection'
 import { projectDesignLink } from '../components/project/links'
 import { MIKRO_HELP } from '../help'
 
-/** Its entities as cards; × takes one added by hand back out (its parts come along, so they have none). */
-const Entities = ({ project }: { project: string }) => {
+/** A sample as a card; × takes one added by hand back out (one joined by a rule, or a part, has none). */
+const SampleCard = ({
+  entity,
+  onTakeOut
+}: {
+  entity: Parameters<typeof EntityCard>[0]['item']
+  onTakeOut?: () => void
+}) => (
+  <div className="group/remove relative">
+    <EntityCard item={entity} />
+    {onTakeOut && (
+      <Button
+        variant="secondary"
+        size="icon"
+        className="absolute bottom-1.5 right-1.5 z-30 h-6 w-6 rounded-full opacity-0 group-hover/remove:opacity-100"
+        onClick={onTakeOut}
+        title="Take out of the project"
+      >
+        <X className="h-3 w-3" />
+      </Button>
+    )}
+  </div>
+)
+
+const useTakeOut = (project: string) => {
+  const [remove] = useRemoveFromProjectMutation({
+    refetchQueries: ['GetProject', 'GetEntities', 'GetEntity']
+  })
+  return (entity: string) =>
+    remove({ variables: { input: { project, entities: [entity] } } }).catch((error) =>
+      reportError(error, "Couldn't take it out of the project")
+    )
+}
+
+const AddSamples = ({ project }: { project: string }) => {
   const { openDialog } = useDialog()
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-7 text-xs"
+      onClick={() => openDialog('addtoproject', { project }, { size: 'medium' })}
+    >
+      <PlusIcon className="mr-1 h-3 w-3" /> Add
+    </Button>
+  )
+}
+
+/** What a slot takes, and how full it is: "Mouse · 4 of 6–8 · 2 joined by rule". */
+const slotLine = (slot: DetailProjectFragment['layout'][number]) => {
+  const takes =
+    [...slot.kinds, ...slot.categories.map((c) => `any ${c.toLowerCase()}`)].join(', ') ||
+    'anything'
+  const wants =
+    slot.max != null ? `${slot.min}–${slot.max}` : slot.min ? `at least ${slot.min}` : null
+  return [
+    takes,
+    wants && `${slot.members.length} of ${wants}`,
+    slot.include && `${slot.included.length} joined by rule`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * Its samples, one section per slot of its layout (Mice, Slices), named as the
+ * slot is: what it takes, how full it is, the samples in it. A project without
+ * a layout has one "Samples" section, with their parts on request.
+ */
+const Samples = ({ project }: { project: DetailProjectFragment }) => {
+  const takeOut = useTakeOut(project.id)
+  if (project.layout.length === 0) return <AllSamples project={project.id} />
+  const byHand = new Set(project.entities.map((entity) => entity.id))
+  return (
+    <>
+      {project.layout.map((slot) => {
+        const short = slot.members.length < slot.min
+        return (
+          <Panel
+            key={slot.key}
+            title={slot.label ?? slot.key}
+            count={slot.members.length}
+            actions={<AddSamples project={project.id} />}
+          >
+            <p className={short ? 'mb-2 text-xs text-amber-600' : 'mb-2 text-xs text-muted-foreground'}>
+              {slotLine(slot)}
+            </p>
+            {slot.members.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No samples yet. Press Add, or drag them onto the project.
+              </p>
+            ) : (
+              <div className={CARD_FRAME_GRID}>
+                {slot.members.map((entity) => (
+                  <SampleCard
+                    key={entity.id}
+                    entity={entity}
+                    onTakeOut={byHand.has(entity.id) ? () => takeOut(entity.id) : undefined}
+                  />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )
+      })}
+    </>
+  )
+}
+
+/** A project without a layout: every sample in one section, their parts on request. */
+const AllSamples = ({ project }: { project: string }) => {
   const [withParts, setWithParts] = useState(false)
   const { data } = useGetEntitiesQuery({
     variables: {
@@ -45,55 +153,33 @@ const Entities = ({ project }: { project: string }) => {
       pagination: { limit: 500 }
     }
   })
-  const [remove] = useRemoveFromProjectMutation({
-    refetchQueries: ['GetProject', 'GetEntities', 'GetEntity']
-  })
-  const takeOut = (entity: string) =>
-    remove({ variables: { input: { project, entities: [entity] } } }).catch((error) =>
-      reportError(error, "Couldn't take it out of the project")
-    )
-  const entities = data?.entities ?? []
+  const takeOut = useTakeOut(project)
+  const samples = data?.entities ?? []
   return (
     <Panel
-      title="Entities"
+      title="Samples"
       count={data?.entities.length}
       actions={
         <>
           <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">
             <Switch checked={withParts} onCheckedChange={setWithParts} /> with their parts
           </label>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => openDialog('addtoproject', { project }, { size: 'medium' })}
-          >
-            <PlusIcon className="mr-1 h-3 w-3" /> Add
-          </Button>
+          <AddSamples project={project} />
         </>
       }
     >
-      {data && entities.length === 0 ? (
+      {data && samples.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nothing added yet. Press Add, or drag entities onto the project.
+          No samples yet. Press Add, or drag them onto the project.
         </p>
       ) : (
         <div className={CARD_FRAME_GRID}>
-          {entities.map((entity) => (
-            <div key={entity.id} className="group/remove relative">
-              <EntityCard item={entity} />
-              {!withParts && (
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="absolute bottom-1.5 right-1.5 z-30 h-6 w-6 rounded-full opacity-0 group-hover/remove:opacity-100"
-                  onClick={() => takeOut(entity.id)}
-                  title="Take out of the project"
-                >
-                  <X className="h-3 w-3" />
-                </Button>
-              )}
-            </div>
+          {samples.map((entity) => (
+            <SampleCard
+              key={entity.id}
+              entity={entity}
+              onTakeOut={withParts ? undefined : () => takeOut(entity.id)}
+            />
           ))}
         </div>
       )}
@@ -143,48 +229,6 @@ const Blinding = ({ project }: { project: DetailProjectFragment }) => {
     </Panel>
   )
 }
-
-/** Its slots: what may be in it, how full each is, how many joined by rule. */
-const Layout = ({ project }: { project: DetailProjectFragment }) =>
-  project.layout.length === 0 ? null : (
-    <Panel title="Layout" count={project.layout.length}>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {project.layout.map((slot) => {
-          const full = slot.max != null && slot.members.length >= slot.max
-          const short = slot.members.length < slot.min
-          return (
-            <div key={slot.key} className="rounded-lg border border-border/60 p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium">{slot.label ?? slot.key}</span>
-                <span
-                  className={
-                    short
-                      ? 'text-xs text-amber-600'
-                      : full
-                        ? 'text-xs text-foreground'
-                        : 'text-xs text-muted-foreground'
-                  }
-                >
-                  {slot.members.length}
-                  {slot.max != null
-                    ? ` / ${slot.min}–${slot.max}`
-                    : slot.min
-                      ? ` / ≥${slot.min}`
-                      : ''}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {[...slot.kinds, ...slot.categories.map((c) => `any ${c.toLowerCase()}`)].join(
-                  ', '
-                ) || 'anything'}
-                {slot.include && ` · ${slot.included.length} joined by rule`}
-              </p>
-            </div>
-          )
-        })}
-      </div>
-    </Panel>
-  )
 
 /** Its groups as columns of members, sorted by recorded events; members in none or several flagged. */
 const Groups = ({ project }: { project: DetailProjectFragment }) => {
@@ -262,7 +306,7 @@ const Runs = ({ project }: { project: string }) => {
           loading={events.loading}
           rows={events.data?.protocolEvents}
           showProtocol
-          empty="No events on its entities yet."
+          empty="No events on its samples yet."
         />
       </Panel>
       {shown.length > 0 && (
@@ -287,7 +331,7 @@ const Data = ({ project }: { project: string }) => {
       <MentionTable
         loading={loading}
         rows={data?.instanceMentions}
-        empty="No data mentions its entities yet."
+        empty="No data mentions its samples yet."
       />
     </Panel>
   )
@@ -332,7 +376,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
             icon={<PlusIcon className="h-4 w-4" />}
             onClick={() => openDialog('addtoproject', { project: project.id }, { size: 'medium' })}
           >
-            Add Entities
+            Add samples
           </PageAction>
           {project.owned && (
             <PageAction
@@ -365,7 +409,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
             rows={[
               ['Members', String(project.members)],
               [
-                'Entities',
+                'Samples',
                 `${project.entities.length} added, ${project.entityCount} with their parts`
               ],
               ['Pinned', project.pinned ? 'On your home' : null],
@@ -402,7 +446,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
           }
           chips={
             <>
-              <Chip>{project.entityCount} entities, with parts</Chip>
+              <Chip>{project.entityCount} samples, with parts</Chip>
               {project.pinned && (
                 <Chip>
                   <Pin className="h-3 w-3" /> Pinned
@@ -417,10 +461,9 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
             </p>
           )}
         </ObjectHeader>
-        <Layout project={project} />
+        <Samples project={project} />
         <Groups project={project} />
         <Blinding project={project} />
-        <Entities project={project.id} />
         <Runs project={project.id} />
         <Data project={project.id} />
         {project.scalars.length > 0 && (

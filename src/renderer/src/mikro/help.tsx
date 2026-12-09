@@ -199,11 +199,12 @@ export const MIKRO_HELP = {
   ),
   project: (
     <PageHelp
-      intro="One piece of work: its entities, what was done to them, and the data about them."
+      intro="One piece of work: its samples, what was done to them, and the data about them."
       steps={[
-        <>Press <b>Pin to Home</b> to keep it on the Mikro home. Press <b>Add Entities</b> to add more. Turn on <b>with their parts</b> to list everything they are made of.</>,
-        <>Press × on a row to take an entity out of the project; the entity itself stays.</>,
-        <><b>Events</b> and <b>Measurements</b> list what was done to its entities and their parts.</>,
+        <>Its samples come in one section per slot its design names (Mice, Slices), each saying what it takes and how full it is. Without a design there is one <b>Samples</b> section; turn on <b>with their parts</b> there to list everything they are made of.</>,
+        <>Press <b>Pin to Home</b> to keep it on the Mikro home. Press <b>Add samples</b>, or <b>Add</b> on a section, to add more.</>,
+        <>Press × on a card to take a sample out of the project; the sample itself stays. One a rule brought in has none.</>,
+        <><b>Events</b> and <b>Measurements</b> list what was done to its samples and their parts.</>,
         <>Press <b>Design</b> (your own projects only) to open its design page.</>,
       ]}
     />

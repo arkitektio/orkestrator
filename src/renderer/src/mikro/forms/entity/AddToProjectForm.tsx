@@ -64,7 +64,7 @@ export const AddToProjectForm = ({ project, entities = [] }: { project?: string;
           {!project && (
             <CreateableSearchField name="project" label="Project" description="Type a new name to make one." search={search} create={create} />
           )}
-          <GraphQLListSearchField name="entities" label="Entities" searchQuery={searchEntities} />
+          <GraphQLListSearchField name="entities" label="Samples" searchQuery={searchEntities} />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Add</Button>
