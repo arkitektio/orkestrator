@@ -12856,6 +12856,11 @@ type Mutation {
   recordProtocolEvent(input: RecordProtocolEventInput!): ProtocolEvent!
 
   """
+  Say a table is what a project's readout read (its version, how many members): what an export does once it has written the table. Refused to anyone blind to the project
+  """
+  recordReadoutExport(input: RecordReadoutExportInput!): ReadoutExport!
+
+  """
   Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit
   """
   refreshBigfileUpload(input: RefreshUploadInput!): BigFileUploadGrant!
@@ -14237,6 +14242,7 @@ enum ParameterType {
   DATE
   FLOAT
   INT
+  KINDS
   STRING
 }
 
@@ -15308,6 +15314,9 @@ type Project {
   """
   readout: ProjectReadout
 
+  """Its readout written out as tables, newest first"""
+  readoutExports: [ReadoutExport!]!
+
   """Every version of its readout, newest first"""
   readouts: [ProjectReadout!]!
 
@@ -16232,7 +16241,14 @@ type Query {
   """
   A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id
   """
-  readoutTable(limit: Int! = 200, offset: Int! = 0, project: ID!, version: Int = null): ReadoutTable!
+  readoutTable(
+    """Start after this entity: steady paging while members come and go"""
+    after: ID = null
+    limit: Int! = 200
+    offset: Int! = 0
+    project: ID!
+    version: Int = null
+  ): ReadoutTable!
 
   """
   The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first
@@ -16368,6 +16384,20 @@ type ReadoutCell {
 }
 
 """
+A readout written out as a table: which version, of how many members, into which table
+"""
+type ReadoutExport {
+  createdAt: DateTime!
+  creator: User
+  id: ID!
+
+  """The version it read"""
+  readout: ProjectReadout!
+  rows: Int!
+  table: TableDataset!
+}
+
+"""
 One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value
 """
 type ReadoutMeasure {
@@ -16498,6 +16528,20 @@ input RecordProtocolEventInput {
   retracts: Boolean! = false
   start: DateTime!
   supersedes: ID = null
+}
+
+"""
+Say a table is what a readout read: the version, and how many members. Refused to anyone blind to its project
+"""
+input RecordReadoutExportInput {
+  """The readout version it read"""
+  readout: ID!
+
+  """How many members it read"""
+  rows: Int!
+
+  """The table it wrote"""
+  table: ID!
 }
 
 input RefreshUploadInput {
@@ -21237,7 +21281,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

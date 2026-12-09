@@ -1,12 +1,13 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { MikroEntity } from "@/core/linkers";
+import { MikroTableDataset } from "../../linkers";
 import { Button } from "@/core/ui/button";
 import { ErrorNote } from "@/core/ui/error-note";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { AlertTriangle, Pencil, Table2 } from "lucide-react";
-import { ReadoutAggregate, type ReadoutTableFragment, useReadoutTableQuery } from "../../api/graphql";
+import { ReadoutAggregate, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
 import { AGGREGATE_LABELS, cellText } from "../entity/readouts";
-import { Chip, None, Panel } from "../knowledge/parts";
+import { Chip, None, Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
 
 type Row = ReadoutTableFragment["rows"][number];
@@ -33,6 +34,29 @@ const CellValue = ({ cell, aggregate }: { cell: Cell | undefined; aggregate: Rea
         </Tooltip>
       )}
     </span>
+  );
+};
+
+/** The readout written out as tables: which version, how many members, when. */
+const Exports = ({ project }: { project: string }) => {
+  const { data } = useReadoutExportsQuery({ variables: { id: project }, fetchPolicy: "cache-and-network" });
+  const exports = data?.project.readoutExports ?? [];
+  if (exports.length === 0) return null;
+  return (
+    <div className="grid gap-1 border-t border-border/50 px-3 py-2 text-xs text-muted-foreground">
+      <span className="font-medium uppercase tracking-wide text-[0.65rem]">Exported</span>
+      {exports.map((made) => (
+        <span key={made.id} className="flex flex-wrap items-center gap-2">
+          <MikroTableDataset.DetailLink object={made.table} className="text-foreground hover:underline">
+            {made.table.name}
+          </MikroTableDataset.DetailLink>
+          <span>
+            v{made.readout.version}, {made.rows} {made.rows === 1 ? "member" : "members"},
+          </span>
+          <When at={made.createdAt} />
+        </span>
+      ))}
+    </div>
   );
 };
 
@@ -117,9 +141,10 @@ export const ReadoutPanel = ({ project, owned }: { project: string; owned: boole
           />
           {table.total > table.rows.length && (
             <p className="px-3 py-2 text-xs text-muted-foreground">
-              The first {table.rows.length} of {table.total}.
+              The first {table.rows.length} of {table.total}; an export writes them all.
             </p>
           )}
+          <Exports project={project} />
         </>
       )}
     </Panel>

@@ -9650,6 +9650,8 @@ export type Mutation = {
   recordMeasurement: MeasurementEvent;
   /** Record one time a protocol was done, its participants, and the entities it brought out */
   recordProtocolEvent: ProtocolEvent;
+  /** Say a table is what a project's readout read (its version, how many members): what an export does once it has written the table. Refused to anyone blind to the project */
+  recordReadoutExport: ReadoutExport;
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
   refreshBigfileUpload: BigFileUploadGrant;
   /** Reissue upload credentials for a fabriks upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -10474,6 +10476,11 @@ export type MutationRecordMeasurementArgs = {
 
 export type MutationRecordProtocolEventArgs = {
   input: RecordProtocolEventInput;
+};
+
+
+export type MutationRecordReadoutExportArgs = {
+  input: RecordReadoutExportInput;
 };
 
 
@@ -11622,6 +11629,7 @@ export enum ParameterType {
   Date = 'DATE',
   Float = 'FLOAT',
   Int = 'INT',
+  Kinds = 'KINDS',
   String = 'STRING'
 }
 
@@ -12418,6 +12426,8 @@ export type Project = {
   pinned: Scalars['Boolean']['output'];
   /** Its current readout: the measures its members are read by; `readoutTable` reads them */
   readout?: Maybe<ProjectReadout>;
+  /** Its readout written out as tables, newest first */
+  readoutExports: Array<ReadoutExport>;
   /** Every version of its readout, newest first */
   readouts: Array<ProjectReadout>;
   /** Scalars about its entities and their parts: measuring them, or computed one hop from data that does */
@@ -13708,6 +13718,7 @@ export type QueryProtocolsArgs = {
 
 
 export type QueryReadoutTableArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
   limit?: Scalars['Int']['input'];
   offset?: Scalars['Int']['input'];
   project: Scalars['ID']['input'];
@@ -13866,6 +13877,18 @@ export type ReadoutCell = {
   warnings: Array<Scalars['String']['output']>;
 };
 
+/** A readout written out as a table: which version, of how many members, into which table */
+export type ReadoutExport = {
+  __typename?: 'ReadoutExport';
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  /** The version it read */
+  readout: ProjectReadout;
+  rows: Scalars['Int']['output'];
+  table: TableDataset;
+};
+
 /** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
 export type ReadoutMeasure = {
   __typename?: 'ReadoutMeasure';
@@ -13970,6 +13993,16 @@ export type RecordProtocolEventInput = {
   retracts?: Scalars['Boolean']['input'];
   start: Scalars['DateTime']['input'];
   supersedes?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Say a table is what a readout read: the version, and how many members. Refused to anyone blind to its project */
+export type RecordReadoutExportInput = {
+  /** The readout version it read */
+  readout: Scalars['ID']['input'];
+  /** How many members it read */
+  rows: Scalars['Int']['input'];
+  /** The table it wrote */
+  table: Scalars['ID']['input'];
 };
 
 export type RefreshUploadInput = {
@@ -17512,7 +17545,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -25663,6 +25696,13 @@ export type ProjectReadoutsQuery = { __typename?: 'Query', project: { __typename
       { __typename?: 'ProjectReadout' }
       & ProjectReadoutFragment
     ) | null, readouts: Array<{ __typename?: 'ProjectReadout', id: string, version: number, createdAt: any }> } };
+
+export type ReadoutExportsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ReadoutExportsQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, readoutExports: Array<{ __typename?: 'ReadoutExport', id: string, rows: number, createdAt: any, readout: { __typename?: 'ProjectReadout', version: number }, table: { __typename?: 'TableDataset', id: string, name: string } }> } };
 
 export type RowPlanQueryVariables = Exact<{
   table: Scalars['ID']['input'];
@@ -44049,6 +44089,53 @@ export function useProjectReadoutsLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type ProjectReadoutsQueryHookResult = ReturnType<typeof useProjectReadoutsQuery>;
 export type ProjectReadoutsLazyQueryHookResult = ReturnType<typeof useProjectReadoutsLazyQuery>;
 export type ProjectReadoutsQueryResult = Apollo.QueryResult<ProjectReadoutsQuery, ProjectReadoutsQueryVariables>;
+export const ReadoutExportsDocument = gql`
+    query ReadoutExports($id: ID!) {
+  project(id: $id) {
+    id
+    readoutExports {
+      id
+      rows
+      createdAt
+      readout {
+        version
+      }
+      table {
+        id
+        name
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useReadoutExportsQuery__
+ *
+ * To run a query within a React component, call `useReadoutExportsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useReadoutExportsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useReadoutExportsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useReadoutExportsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ReadoutExportsQuery, ReadoutExportsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ReadoutExportsQuery, ReadoutExportsQueryVariables>(ReadoutExportsDocument, options);
+      }
+export function useReadoutExportsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ReadoutExportsQuery, ReadoutExportsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ReadoutExportsQuery, ReadoutExportsQueryVariables>(ReadoutExportsDocument, options);
+        }
+export type ReadoutExportsQueryHookResult = ReturnType<typeof useReadoutExportsQuery>;
+export type ReadoutExportsLazyQueryHookResult = ReturnType<typeof useReadoutExportsLazyQuery>;
+export type ReadoutExportsQueryResult = Apollo.QueryResult<ReadoutExportsQuery, ReadoutExportsQueryVariables>;
 export const RowPlanDocument = gql`
     query RowPlan($table: ID!, $maxJoinDepth: Int! = 2) {
   rowPlan(table: $table, maxJoinDepth: $maxJoinDepth) {

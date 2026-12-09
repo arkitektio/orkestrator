@@ -37,3 +37,22 @@ query ProjectReadouts($id: ID!) {
     }
   }
 }
+
+# A project's readout written out as tables, newest first.
+query ReadoutExports($id: ID!) {
+  project(id: $id) {
+    id
+    readoutExports {
+      id
+      rows
+      createdAt
+      readout {
+        version
+      }
+      table {
+        id
+        name
+      }
+    }
+  }
+}

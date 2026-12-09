@@ -207,6 +207,7 @@
       "Project",
       "Protocol",
       "ProtocolEvent",
+      "ReadoutExport",
       "RgbLayer",
       "RigState",
       "RotationTransformation",
