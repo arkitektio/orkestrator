@@ -55,5 +55,8 @@ export const participantSentence = (row: Pick<RoleRow, "kinds" | "category" | "m
   return `${many} ${count === "one" ? word : `${word}s`}`;
 };
 
-export const participantIcon = (row: Pick<RoleRow, "direction" | "category" | "kinds">): Glyph =>
-  row.category !== "ANY" ? CATEGORY_ICON[row.category] : row.direction === RoleDirection.Out ? PackagePlus : Boxes;
+export const participantIcon = (row: Pick<RoleRow, "direction" | "category" | "kinds">): Glyph => {
+  if (row.category !== "ANY") return CATEGORY_ICON[row.category];
+  if (row.direction === RoleDirection.Out) return PackagePlus;
+  return row.direction === RoleDirection.Applied ? FlaskConical : Boxes;
+};

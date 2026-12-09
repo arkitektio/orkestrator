@@ -10,7 +10,7 @@ export const canPlay = (
   role: Pick<ProtocolRoleFragment, "direction" | "kinds" | "categories">,
   kind: { key: string; category: KindCategory },
 ) =>
-  role.direction === RoleDirection.In &&
+  role.direction !== RoleDirection.Out &&
   ((!role.kinds.length && !role.categories.length) || role.kinds.includes(kind.key) || role.categories.includes(kind.category));
 
 /** "reagent used", or the role's own word. */
@@ -18,13 +18,21 @@ export const roleName = (role: Pick<ProtocolRoleFragment, "key" | "implicit">) =
 
 /**
  * A role's picture: the flask for reagents, a new package for what the event
- * makes, the category's own icon when it admits one category, else people.
+ * makes, the category's own icon when it admits one category, else the flask
+ * for what is applied and people for what it is done to.
  */
 export const roleIcon = (role: Pick<ProtocolRoleFragment, "direction" | "categories" | "implicit">): Glyph => {
   if (role.implicit) return FlaskConical;
   if (role.direction === RoleDirection.Out) return PackagePlus;
   if (role.categories.length === 1) return CATEGORY_ICON[role.categories[0]!];
-  return Users;
+  return role.direction === RoleDirection.Applied ? FlaskConical : Users;
+};
+
+/** How a role takes part, in a word or two. */
+export const DIRECTION_WORD: Record<RoleDirection, string> = {
+  [RoleDirection.ActedOn]: "done to",
+  [RoleDirection.Applied]: "applied",
+  [RoleDirection.Out]: "made",
 };
 
 /** How many a role wants, in words: "one", "at least 2", "up to 3", "2 to 4", "any number". */

@@ -316,7 +316,7 @@ const EventForm = ({
                   <span className="text-xs font-normal text-muted-foreground">
                     {role.implicit
                       ? 'antibodies, dyes, lots'
-                      : `${role.direction === RoleDirection.Out ? 'made by the event' : 'taking part'} · ${roleCount(role)}`}
+                      : `${role.direction === RoleDirection.Out ? 'made by the event' : role.direction === RoleDirection.Applied ? 'applied' : 'taking part'} · ${roleCount(role)}`}
                   </span>
                 </legend>
                 {indices.map(({ field, index }) => (

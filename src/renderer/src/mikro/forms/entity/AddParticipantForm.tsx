@@ -9,6 +9,18 @@ import { PARTICIPANT_SORTS, type ParticipantSort, participantName, participantRo
 import { CountPills, KindKeys, Label } from "../../components/protocol/parts";
 import type { RoleRow } from "../../components/protocol/protocolForm";
 
+const HEADINGS: Record<RoleDirection, { title: string; description: string }> = {
+  [RoleDirection.ActedOn]: {
+    title: "What is it done to?",
+    description: "Something there already that the event happens to, and that carries on: the animal, the slice.",
+  },
+  [RoleDirection.Applied]: {
+    title: "What is applied?",
+    description: "Something put in or used up: an antibody, a virus lot, a fixative.",
+  },
+  [RoleDirection.Out]: { title: "What comes out?", description: "Something the event makes: it does not exist before." },
+};
+
 /**
  * Add a participant to the protocol being written, in two steps: what sort of
  * thing (a reagent, another specimen, …), then which kinds and how many. It
@@ -27,6 +39,7 @@ export const AddParticipantForm = ({
 }) => {
   const { closeDialog } = useDialog();
   const out = direction === RoleDirection.Out;
+  const words = HEADINGS[direction];
   const [sort, setSort] = useState<ParticipantSort | null>(null);
   const [kinds, setKinds] = useState<string[]>([]);
   const [range, setRange] = useState({ min: "1", max: "1" });
@@ -38,10 +51,8 @@ export const AddParticipantForm = ({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{out ? "What comes out?" : "What goes in?"}</DialogTitle>
-        <DialogDescription>
-          {out ? "Something the event makes: it does not exist before." : "Something that is there already and takes part."}
-        </DialogDescription>
+        <DialogTitle>{words.title}</DialogTitle>
+        <DialogDescription>{words.description}</DialogDescription>
       </DialogHeader>
       {!choice || !sort ? (
         <DialogBody>

@@ -11,10 +11,10 @@ import {
   type ListInstanceMentionFragment,
   type ListProtocolEventFragment,
   type ParameterFragment,
-  type ProtocolRoleFragment,
-  RoleDirection
+  type ProtocolRoleFragment
 } from '../../api/graphql'
 import { CATEGORY_LABEL } from '../entity/categories'
+import { DIRECTION_WORD } from '../entity/roles'
 import { formatParameters } from '../entity/entityFacts'
 import { measurementName } from '../entity/Measurements'
 import { MentionSource } from '../entity/MentionSource'
@@ -227,8 +227,8 @@ export const RoleTable = ({ roles }: { roles: readonly ProtocolRoleFragment[] })
       {
         key: 'direction',
         header: '',
-        className: 'w-16',
-        cell: (row) => <Chip>{row.direction === RoleDirection.Out ? 'made' : 'in'}</Chip>
+        className: 'w-20',
+        cell: (row) => <Chip>{DIRECTION_WORD[row.direction]}</Chip>
       },
       {
         key: 'count',

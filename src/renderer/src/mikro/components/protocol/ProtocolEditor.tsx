@@ -3,13 +3,13 @@ import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Form } from "@/core/ui/form";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { ArrowRight, Pencil, Plus, X } from "lucide-react";
+import { ArrowRight, FlaskConical, Pencil, Plus, Users, X } from "lucide-react";
 import type { PlateEditor } from "platejs/react";
 import { useRef, useState } from "react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 import { type DetailProtocolFragment, RoleDirection, useCreateProtocolMutation, useUpdateProtocolMutation } from "../../api/graphql";
 import { documentOf, documentToSend, ProcedureEditor } from "../entity/ProtocolDocument";
-import { GlyphTile } from "../entity/reagentIcons";
+import { GlyphTile, type IconChoice, IconChoices } from "../entity/reagentIcons";
 import { declarationsOf, ParameterDeclarations } from "../../forms/entity/ParameterDeclarations";
 import { Panel } from "../knowledge/parts";
 import { participantIcon, participantSentence } from "./participants";
@@ -20,6 +20,12 @@ import { type ProtocolValues, type RecordAfter, type RoleRow, protocolValuesOf, 
 export const PROTOCOL_FORM = "protocol-editor";
 
 /** One participant, as a line: its picture, "One Mouse", what it is called. The pencil opens what can be changed. */
+/** What goes in is either done to, or applied; a row can switch between the two. */
+const TAKES_PART: IconChoice<RoleDirection>[] = [
+  { value: RoleDirection.ActedOn, label: "Done to", hint: "The event happens to it and it carries on", icon: Users },
+  { value: RoleDirection.Applied, label: "Applied", hint: "Put in or used up", icon: FlaskConical },
+];
+
 const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => void }) => {
   const form = useFormContext<ProtocolValues>();
   const row = useWatch({ control: form.control, name: `roles.${index}` });
@@ -47,6 +53,12 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
       {open && (
         <div className="grid gap-3 border-t border-border/60 p-3">
           <StringField name={`roles.${index}.key`} label="Called" description="The word it goes by in an event: subject, virus, slice." />
+          {row.direction !== RoleDirection.Out && (
+            <div className="grid gap-1.5">
+              <Label>Takes part as</Label>
+              <IconChoices compact label="Takes part as" options={TAKES_PART} value={row.direction} onChange={(next) => set("direction", next)} />
+            </div>
+          )}
           <div className="grid gap-1.5">
             <Label>Only these kinds</Label>
             <KindKeys value={row.kinds} onChange={(next) => set("kinds", next)} />
@@ -72,7 +84,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
   );
 };
 
-/** One side of the procedure: what goes in, or what comes out, and a way to add to it. */
+/** One side of the procedure: what it is done to, what is applied, or what comes out, and a way to add to it. */
 const Side = ({
   title,
   direction,
@@ -130,7 +142,7 @@ export const ProtocolEditor = ({
   const { openDialog } = useDialog();
   const watched = useWatch({ control: form.control, name: "roles" });
   const listed = roles.fields.map((field, index) => ({ id: field.id, index, direction: watched?.[index]?.direction ?? field.direction }));
-  const sides = { in: listed.filter((row) => row.direction === RoleDirection.In), out: listed.filter((row) => row.direction === RoleDirection.Out) };
+  const side = (direction: RoleDirection) => listed.filter((row) => row.direction === direction);
   const addParticipant = (direction: RoleDirection) =>
     openDialog("addparticipant", { direction, taken: form.getValues("roles").map((row) => row.key), onAdd: (row) => roles.append(row) });
 
@@ -169,22 +181,33 @@ export const ProtocolEditor = ({
         </Panel>
         <Panel title="Participants" count={roles.fields.length}>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <Side
-              title="What goes in"
-              direction={RoleDirection.In}
-              empty="Nothing yet: the animal, the slice, a reagent."
-              add="Add what goes in"
-              rows={sides.in}
-              onAdd={addParticipant}
-              onRemove={roles.remove}
-            />
+            <div className="grid content-start gap-4">
+              <Side
+                title="What it is done to"
+                direction={RoleDirection.ActedOn}
+                empty="Nothing yet: the animal, the slice, the culture."
+                add="Add what it is done to"
+                rows={side(RoleDirection.ActedOn)}
+                onAdd={addParticipant}
+                onRemove={roles.remove}
+              />
+              <Side
+                title="What is applied"
+                direction={RoleDirection.Applied}
+                empty="Nothing named: an antibody, a virus, a fixative."
+                add="Add what is applied"
+                rows={side(RoleDirection.Applied)}
+                onAdd={addParticipant}
+                onRemove={roles.remove}
+              />
+            </div>
             <ArrowRight className="mt-8 hidden size-5 text-muted-foreground lg:block" />
             <Side
               title="What comes out"
               direction={RoleDirection.Out}
               empty="Nothing new: the event only changes what went in."
               add="Add what comes out"
-              rows={sides.out}
+              rows={side(RoleDirection.Out)}
               onAdd={addParticipant}
               onRemove={roles.remove}
             />

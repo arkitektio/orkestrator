@@ -1990,7 +1990,7 @@ export enum BlindHide {
   Used = 'USED'
 }
 
-/** A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events */
+/** A protocol blinded users are kept from: USED hides its values and what was applied (and `roles`), ALL its events */
 export type BlindTo = {
   __typename?: 'BlindTo';
   hide: BlindHide;
@@ -1998,11 +1998,11 @@ export type BlindTo = {
   roles: Array<Scalars['String']['output']>;
 };
 
-/** A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events */
+/** A protocol blinded users are kept from: USED hides its values and what was applied (and `roles`), ALL its events */
 export type BlindToInput = {
   hide?: BlindHide;
   protocol: Scalars['ID']['input'];
-  /** Roles withheld besides the reagents (USED) */
+  /** Roles withheld besides the APPLIED ones (USED) */
   roles?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -12472,7 +12472,7 @@ export type ProtocolEvent = {
   note?: Maybe<Scalars['String']['output']>;
   /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
-  /** Who took part, in which role; reagents withheld from a user blind to what was used */
+  /** Who took part, in which role; APPLIED roles withheld from a user blind to what was used */
   participants: Array<Participant>;
   protocol: Protocol;
   /** The version of its protocol it followed, pinned when it was recorded */
@@ -12544,7 +12544,7 @@ export type ProtocolFilter = {
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
-  /** Only protocols this entity can take part in: a role (IN) admits its kind, the implicit `reagent` role included */
+  /** Only protocols this entity can take part in: a role (ACTED_ON or APPLIED) admits its kind, the implicit `reagent` role included */
   playableBy?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
@@ -12563,7 +12563,7 @@ export type ProtocolRole = {
   __typename?: 'ProtocolRole';
   categories: Array<KindCategory>;
   direction: RoleDirection;
-  /** Every protocol has it without declaring it: `reagent`, the reagents used */
+  /** Every protocol has it without declaring it: `reagent`, the reagents used (APPLIED) */
   implicit: Scalars['Boolean']['output'];
   key: Scalars['String']['output'];
   kinds: Array<Scalars['String']['output']>;
@@ -13928,16 +13928,17 @@ export type RigStateInput = {
   temperature?: InputMaybe<Scalars['Temperature']['input']>;
 };
 
-/** Whether a role takes entities in, or brings them out */
+/** How a role takes part: ACTED_ON (the event happens to it and it carries on: the mouse injected, the slice stained), APPLIED (put in or used up: the virus lot, the antibody, the fixative), OUT (made by the event: the slices cut) */
 export enum RoleDirection {
-  In = 'IN',
+  ActedOn = 'ACTED_ON',
+  Applied = 'APPLIED',
   Out = 'OUT'
 }
 
-/** A role events fill: who goes in (IN) or comes out (OUT), of which kinds, how many */
+/** A role events fill: what is acted on (ACTED_ON), applied (APPLIED) or comes out (OUT), of which kinds, how many */
 export type RoleInput = {
   categories?: InputMaybe<Array<KindCategory>>;
-  direction?: RoleDirection;
+  direction?: InputMaybe<RoleDirection>;
   key: Scalars['String']['input'];
   kinds?: InputMaybe<Array<Scalars['String']['input']>>;
   max?: InputMaybe<Scalars['Int']['input']>;

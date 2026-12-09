@@ -2609,7 +2609,7 @@ enum BlindHide {
 }
 
 """
-A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events
+A protocol blinded users are kept from: USED hides its values and what was applied (and `roles`), ALL its events
 """
 type BlindTo {
   hide: BlindHide!
@@ -2618,13 +2618,13 @@ type BlindTo {
 }
 
 """
-A protocol blinded users are kept from: USED hides its values and reagents (and `roles`), ALL its events
+A protocol blinded users are kept from: USED hides its values and what was applied (and `roles`), ALL its events
 """
 input BlindToInput {
   hide: BlindHide! = USED
   protocol: ID!
 
-  """Roles withheld besides the reagents (USED)"""
+  """Roles withheld besides the APPLIED ones (USED)"""
   roles: [String!] = null
 }
 
@@ -15328,7 +15328,7 @@ type ProtocolEvent {
   parameters: JSON!
 
   """
-  Who took part, in which role; reagents withheld from a user blind to what was used
+  Who took part, in which role; APPLIED roles withheld from a user blind to what was used
   """
   participants: [Participant!]!
   protocol: Protocol!
@@ -15420,7 +15420,7 @@ input ProtocolFilter {
   owner: ID
 
   """
-  Only protocols this entity can take part in: a role (IN) admits its kind, the implicit `reagent` role included
+  Only protocols this entity can take part in: a role (ACTED_ON or APPLIED) admits its kind, the implicit `reagent` role included
   """
   playableBy: ID
 
@@ -15449,7 +15449,7 @@ type ProtocolRole {
   direction: RoleDirection!
 
   """
-  Every protocol has it without declaring it: `reagent`, the reagents used
+  Every protocol has it without declaring it: `reagent`, the reagents used (APPLIED)
   """
   implicit: Boolean!
   key: String!
@@ -16396,18 +16396,21 @@ input RigStateInput {
   temperature: Temperature = null
 }
 
-"""Whether a role takes entities in, or brings them out"""
+"""
+How a role takes part: ACTED_ON (the event happens to it and it carries on: the mouse injected, the slice stained), APPLIED (put in or used up: the virus lot, the antibody, the fixative), OUT (made by the event: the slices cut)
+"""
 enum RoleDirection {
-  IN
+  ACTED_ON
+  APPLIED
   OUT
 }
 
 """
-A role events fill: who goes in (IN) or comes out (OUT), of which kinds, how many
+A role events fill: what is acted on (ACTED_ON), applied (APPLIED) or comes out (OUT), of which kinds, how many
 """
 input RoleInput {
   categories: [KindCategory!] = null
-  direction: RoleDirection! = IN
+  direction: RoleDirection = null
   key: String!
   kinds: [String!] = null
   max: Int = null

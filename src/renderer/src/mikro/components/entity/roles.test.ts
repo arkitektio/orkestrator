@@ -6,10 +6,11 @@ const mouse = { key: "Mouse", category: KindCategory.Subject };
 
 describe("roles", () => {
   it("lets an entity fill an incoming role that names its kind, its category, or nothing", () => {
-    expect(canPlay({ direction: RoleDirection.In, kinds: ["Mouse"], categories: [] }, mouse)).toBe(true);
-    expect(canPlay({ direction: RoleDirection.In, kinds: [], categories: [KindCategory.Subject] }, mouse)).toBe(true);
-    expect(canPlay({ direction: RoleDirection.In, kinds: [], categories: [] }, mouse)).toBe(true);
-    expect(canPlay({ direction: RoleDirection.In, kinds: ["Slice"], categories: [] }, mouse)).toBe(false);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: ["Mouse"], categories: [] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.Applied, kinds: ["Mouse"], categories: [] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [], categories: [KindCategory.Subject] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [], categories: [] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: ["Slice"], categories: [] }, mouse)).toBe(false);
     expect(canPlay({ direction: RoleDirection.Out, kinds: ["Mouse"], categories: [] }, mouse)).toBe(false);
   });
 

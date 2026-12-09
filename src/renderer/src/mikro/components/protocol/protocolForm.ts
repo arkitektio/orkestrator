@@ -19,7 +19,7 @@ export type ProtocolValues = { name: string; change: string; roles: RoleRow[]; p
 /** The entity a new protocol is being written for, so it can be recorded right after: its first role admits that kind. */
 export type RecordAfter = { entity: string; kind: { key: string; category: KindCategory } };
 
-export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.In, kinds: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
+export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.ActedOn, kinds: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
 
 export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recordFor?: RecordAfter): ProtocolValues => ({
   name: protocol?.name ?? "",
