@@ -9,6 +9,8 @@ import { Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 import { type DetailEntityKindFragment, FeatureCardinality, useSetKindFeaturesMutation } from "../../api/graphql";
 import { GENERAL_FEATURE, type LinkableInput, linkablesOf, presetsOf, SHAPE_PRESETS, type ShapePreset } from "../../components/entity/features";
+import { MeasureRows } from "../../components/entity/MeasureRows";
+import { filledRows, inputOf, type MeasureRow, rowOf } from "../../components/entity/readouts";
 
 type Row = {
   key: string;
@@ -22,7 +24,7 @@ type Row = {
   kept: LinkableInput[];
 };
 
-type Values = { rows: Row[] };
+type Values = { rows: Row[]; measures: MeasureRow[] };
 
 const blank = (): Row => ({ key: "", label: "", description: "", cardinality: FeatureCardinality.Many, presets: [], identifiers: "", kept: [] });
 
@@ -111,7 +113,15 @@ const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () =>
 export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEntityKindFragment; /** Open with a new, empty feature to fill in. */ adding?: boolean }) => {
   const [setFeatures] = useSetKindFeaturesMutation({ refetchQueries: ["GetEntityKind", "KindFeatures", "EntityKindFeatures"] });
   const submit = useGraphQLDialog(setFeatures, { errorTitle: "Couldn't change the features" });
-  const form = useForm<Values>({ defaultValues: { rows: adding ? [...rowsOf(kind), blank()] : rowsOf(kind) } });
+  const form = useForm<Values>({
+    defaultValues: { rows: adding ? [...rowsOf(kind), blank()] : rowsOf(kind), measures: kind.measures.map(rowOf) },
+  });
+  // Default measures read the features as this form has them, saved or not.
+  const rows = useWatch({ control: form.control, name: "rows" });
+  const measureFeatures = [
+    { key: GENERAL_FEATURE, general: true },
+    ...rows.filter((row) => keyOf(row.key)).map((row) => ({ key: keyOf(row.key), label: row.label.trim() || null })),
+  ];
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "rows" });
   // A narrowed `general` is kept as it is: this form leaves it alone.
   const general = kind.features.find((feature) => feature.general);
@@ -120,7 +130,7 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
   return (
     <Form {...form}>
       <DialogForm
-        onSubmit={form.handleSubmit(({ rows }) =>
+        onSubmit={form.handleSubmit(({ rows, measures }) =>
           submit({
             variables: {
               input: {
@@ -137,6 +147,7 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
                       linkables: linkablesOf(row.presets, row.identifiers.split(","), row.kept),
                     })),
                 ],
+                measures: filledRows(measures).map(inputOf),
               },
             },
           }),
@@ -157,6 +168,13 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => append(blank())}>
             <Plus className="mr-1 h-3 w-3" /> Add feature
           </Button>
+          <div className="mt-3 grid gap-2 border-t pt-3">
+            <h3 className="text-sm font-medium">Default measures</h3>
+            <p className="text-xs text-muted-foreground">
+              What a project usually reads of a {kind.label}: a project's readout starts from these, and its owner can change them there.
+            </p>
+            <MeasureRows features={measureFeatures} attributes={kind.attributes.map((a) => a.key)} protocols={false} />
+          </div>
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save</Button>

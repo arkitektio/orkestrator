@@ -1,6 +1,7 @@
 import { needsRoles, prefersSize } from "@/core/modules/host/dialogNeeds";
 import { CURATOR_ROLES } from "./components/entity/features";
 import { EditKindFeaturesForm } from "./forms/entity/EditKindFeaturesForm";
+import { EditReadoutForm } from "./forms/project/EditReadoutForm";
 import { CascadeDeleteDialog } from "./components/deletion/CascadeDeleteDialog";
 import { LightPath3DDialog } from "./components/lightpath/LightPath3DDialog";
 import { CommitMeshDesignDialog } from "./components/scene/features/meshDesign/ui/CommitMeshDesignDialog";
@@ -86,6 +87,8 @@ export const MIKRO_DIALOGS = {
   editentitykind: EditEntityKindForm,
   // the parts links name (soma, ais.start): curators only, mikro refuses anyone else too
   editkindfeatures: needsRoles(CURATOR_ROLES, EditKindFeaturesForm),
+  // a project's readout: its owner's (mikro refuses anyone else); rows of measures, no natural width
+  editprojectreadout: prefersSize("large", EditReadoutForm),
   // one more thing a kind does: binds, carries or fluoresces (from its page or its menu)
   addbehaviour: AddBehaviourForm,
   editentityattributes: EditEntityAttributesForm,

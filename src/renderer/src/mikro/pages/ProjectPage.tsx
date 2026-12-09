@@ -33,6 +33,7 @@ import { Chip, Panel, When } from '../components/knowledge/parts'
 import { EventTable, MentionTable } from '../components/knowledge/tables'
 import { ProjectMeasured } from '../components/lineage/MeasuredSection'
 import { projectDesignLink } from '../components/project/links'
+import { ReadoutPanel } from '../components/project/ReadoutPanel'
 import { MIKRO_HELP } from '../help'
 
 /** A sample as a card; × takes one added by hand back out (one joined by a rule, or a part, has none). */
@@ -463,6 +464,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
         </ObjectHeader>
         <Samples project={project} />
         <Groups project={project} />
+        <ReadoutPanel project={project.id} owned={project.owned} />
         <Blinding project={project} />
         <Runs project={project.id} />
         <Data project={project.id} />
