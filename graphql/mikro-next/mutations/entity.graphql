@@ -101,6 +101,12 @@ mutation DeleteProject($id: ID!) {
   deleteProject(input: { id: $id })
 }
 
+mutation SetKindFeatures($input: SetKindFeaturesInput!) {
+  setKindFeatures(input: $input) {
+    ...DetailEntityKind
+  }
+}
+
 mutation UpdateEntityKind($input: UpdateEntityKindInput!) {
   updateEntityKind(input: $input) {
     ...DetailEntityKind

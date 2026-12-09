@@ -14,6 +14,8 @@ import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview"
 import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
+import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
+import { featureTag } from "../components/entity/features";
 import { KindTile } from "../components/entity/kindIcons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
@@ -34,7 +36,17 @@ export const ShownIn = ({ kind }: { kind: string }) => {
         empty="No channel shows it and no shape is classified as one yet."
         columns={[
           { key: "data", header: "Data", cell: (mention) => <MentionSource source={mention} /> },
-          { key: "verb", header: "", className: "w-24", cell: (mention) => <Chip>{mention.verb.toLowerCase()}</Chip> },
+          {
+            key: "verb",
+            header: "",
+            className: "w-32",
+            cell: (mention) => (
+              <Chip>
+                {mention.verb.toLowerCase()}
+                {featureTag(mention.feature) && ` · ${featureTag(mention.feature)}`}
+              </Chip>
+            ),
+          },
         ]}
       />
     </Panel>
@@ -153,6 +165,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         </ObjectHeader>
         {acts && <ReagentOverview kind={kind} type={type} />}
         {region ? <Measured region={kind.id} /> : <KindEntityTable kind={kind} />}
+        <KindFeaturesPanel kind={kind} />
         {kind.smiles && (
           <Panel title="Structure">
             <StructureView smiles={kind.smiles} />

@@ -14,6 +14,31 @@ fragment KindRef on EntityKind {
   label
 }
 
+# A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start`.
+fragment KindFeature on KindFeature {
+  key
+  label
+  description
+  cardinality
+  parent
+  general
+  linkables {
+    identifier
+    requires {
+      key
+      operator
+      value
+    }
+  }
+}
+
+fragment KindFeatures on EntityKind {
+  ...KindRef
+  features {
+    ...KindFeature
+  }
+}
+
 fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
   createdAt
@@ -41,6 +66,9 @@ fragment DetailEntityKind on EntityKind {
   }
   attributes {
     ...Parameter
+  }
+  features {
+    ...KindFeature
   }
 }
 
@@ -103,6 +131,7 @@ fragment MentionAnchor on CoordinateAnchor {
 fragment ListInstanceMention on InstanceMention {
   id
   verb
+  feature
   label
   createdAt
   acquiredAt
@@ -150,6 +179,7 @@ fragment ListInstanceMention on InstanceMention {
 fragment ListClassMention on ClassMention {
   id
   verb
+  feature
   label
   createdAt
   kind {

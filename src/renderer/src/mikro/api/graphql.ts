@@ -2625,6 +2625,8 @@ export type ClassMention = {
   anchor?: Maybe<CoordinateAnchor>;
   annotation?: Maybe<Annotation>;
   createdAt: Scalars['DateTime']['output'];
+  /** Which feature of the kind: `general` (one of it), `soma` (a soma of one) */
+  feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   kind: EntityKind;
   label?: Maybe<Scalars['Int']['output']>;
@@ -2645,6 +2647,8 @@ export type ClassMentionFilter = {
   annotationCollection?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions from this array dataset: its anchors and its mask labels */
   dataset?: InputMaybe<Scalars['ID']['input']>;
+  /** Only links to this feature of the kind (`general`, `soma`) */
+  feature?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3474,6 +3478,8 @@ export type CreateChartInput = {
 
 /** Data showing a kind (LABELS: an anchor) or one of it (CLASSIFIES: a shape or a semantic-mask label) */
 export type CreateClassMentionInput = {
+  /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
+  feature?: Scalars['String']['input'];
   kind?: InputMaybe<Scalars['ID']['input']>;
   kindKey?: InputMaybe<Scalars['String']['input']>;
   source: MentionSourceInput;
@@ -3608,6 +3614,8 @@ export type CreateHeatmapGridLayerInput = {
 /** Data about one thing (MEASURES: an anchor or a scalar), or where it is (MARKS: a shape or an instance-mask label) */
 export type CreateInstanceMentionInput = {
   entity: Scalars['ID']['input'];
+  /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
+  feature?: Scalars['String']['input'];
   /** (MEASURES from an anchor) The measurement that acquired the data */
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** (MEASURES from an anchor) Where in the entity: a REGION kind's id */
@@ -5018,6 +5026,8 @@ export type Entity = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES) */
+  features: Array<EntityFeature>;
   /** The thing's own frame, if it has one */
   frame?: Maybe<CoordinateSystem>;
   /** Its protocol events in time order, current versions only; `inherited` adds those of what it is part of */
@@ -5069,6 +5079,7 @@ export type EntityMeasurementsArgs = {
 
 /** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
 export type EntityMentionsArgs = {
+  feature?: InputMaybe<Scalars['String']['input']>;
   verb?: InputMaybe<InstanceVerb>;
 };
 
@@ -5111,6 +5122,16 @@ export type EntityAtlasView = {
   data: Array<EntityAtlasData>;
   /** Unsaved: the template, the annotation with claimed regions lit, and placed data */
   scene: Scene;
+};
+
+/** One feature of an entity: the places that are it, and the data about it */
+export type EntityFeature = {
+  __typename?: 'EntityFeature';
+  feature: KindFeature;
+  /** The shapes and mask labels that are it */
+  marks: Array<InstanceMention>;
+  /** The data said to be about it */
+  measures: Array<InstanceMention>;
 };
 
 export type EntityFilter = {
@@ -5173,6 +5194,8 @@ export type EntityKind = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start` */
+  features: Array<KindFeature>;
   /** Whether it fluoresces: a channel can detect it */
   fluoresces: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
@@ -5189,6 +5212,7 @@ export type EntityKind = {
 
 /** A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents */
 export type EntityKindMentionsArgs = {
+  feature?: InputMaybe<Scalars['String']['input']>;
   verb?: InputMaybe<ClassVerb>;
 };
 
@@ -5361,6 +5385,35 @@ export type FabriksUploadGrant = {
   store: Scalars['String']['output'];
   uploadContentType?: Maybe<Scalars['String']['output']>;
   uploadFileName: Scalars['String']['output'];
+};
+
+/** How many places may be one entity's feature: ONE (a start, a soma) or MANY (widths, puncta) */
+export enum FeatureCardinality {
+  Many = 'MANY',
+  One = 'ONE'
+}
+
+/** What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say */
+export type FeatureLinkable = {
+  __typename?: 'FeatureLinkable';
+  identifier: Scalars['String']['output'];
+  requires: Array<FeatureRequirement>;
+};
+
+/** What may be a feature: a structure identifier and, for one of mikro's own, what its descriptors must say */
+export type FeatureLinkableInput = {
+  /** `@mikro/annotation`, `@mikro/masklabel`, `@mikro/arraydataset`, or another service's (`@elektro/trace`) */
+  identifier: Scalars['String']['input'];
+  /** What its descriptors must say, as a port's `requires`: `@mikro/annotation_kind` IN [POINT]. Only mikro's own structures take any */
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+};
+
+/** One constraint a linkable's descriptors meet, as a rekuest port states its `requires` */
+export type FeatureRequirement = {
+  __typename?: 'FeatureRequirement';
+  key: Scalars['String']['output'];
+  operator: DescriptorOperator;
+  value?: Maybe<Scalars['JSON']['output']>;
 };
 
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
@@ -6964,6 +7017,8 @@ export type InstanceMention = {
   /** Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown */
   daysSince?: Maybe<Scalars['Float']['output']>;
   entity: Entity;
+  /** Which feature of the entity: `general` (the whole thing), `soma`, `ais.start` */
+  feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
   /** (MEASURES) The measurement that acquired the data, as last corrected; null when retracted or never recorded */
@@ -6997,6 +7052,8 @@ export type InstanceMentionFilter = {
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions of this entity */
   entity?: InputMaybe<Scalars['ID']['input']>;
+  /** Only links to this feature (`general`, `soma`, `ais.start`) */
+  feature?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -7241,6 +7298,37 @@ export enum KindCategory {
   Structure = 'STRUCTURE',
   Subject = 'SUBJECT'
 }
+
+/** A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start` */
+export type KindFeature = {
+  __typename?: 'KindFeature';
+  /** How many places may be one entity's feature */
+  cardinality: FeatureCardinality;
+  /** What it is, for whoever links something to it: its definition */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Whether it is the implicit whole thing */
+  general: Scalars['Boolean']['output'];
+  /** Dotted under its parent: `ais.start` */
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  /** What may be it; empty takes anything. Data about the feature needs none of these */
+  linkables: Array<FeatureLinkable>;
+  /** The feature it is part of, by key */
+  parent?: Maybe<Scalars['String']['output']>;
+};
+
+/** One feature a kind declares */
+export type KindFeatureInput = {
+  /** ONE: at most one place is it per entity */
+  cardinality?: FeatureCardinality;
+  /** What it is, shown to whoever links something to it: its definition */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** A lowercase word, or dotted under a feature declared before it: `soma`, `ais.start`. `general` narrows the whole thing */
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** What may be it; none takes anything */
+  linkables?: InputMaybe<Array<FeatureLinkableInput>>;
+};
 
 /** A kind's entry in a public database */
 export type KindIdentifier = {
@@ -8711,6 +8799,8 @@ export type MembershipFoldersArgs = {
 /** A whole mask's labels in one call */
 export type MentionLabelsInput = {
   classes?: InputMaybe<Array<LabelClassInput>>;
+  /** The feature every label is (`general`, `soma`): stated once for the whole mask */
+  feature?: Scalars['String']['input'];
   instances?: InputMaybe<Array<LabelInstanceInput>>;
   /** The anchor carrying the mask's Segmentation spoke */
   segmentation: Scalars['ID']['input'];
@@ -9621,6 +9711,8 @@ export type Mutation = {
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
+  /** Declare a kind's features (curators): the parts links name, what may be each, and how many */
+  setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
   setLensDefaultScene: Lens;
   /** Name the positions a lens pins (a channel, a frame), or remove the name: how a lens is named. The name sits at the coordinate anchor of those positions, beside what ingest recorded there, and every lens pinning them -- this one, its crops, the sub-lens a scene draws the channel through -- is called by it (`Lens.name`). A crop is named by the annotation it was cut to, a container by its own name */
@@ -10558,6 +10650,11 @@ export type MutationSetDefaultDisplayArgs = {
 
 export type MutationSetDefaultSceneArgs = {
   input: SetDefaultSceneInput;
+};
+
+
+export type MutationSetKindFeaturesArgs = {
+  input: SetKindFeaturesInput;
 };
 
 
@@ -14777,6 +14874,12 @@ export type SetDefaultSceneInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it */
+export type SetKindFeaturesInput = {
+  features: Array<KindFeatureInput>;
+  kind: Scalars['ID']['input'];
+};
+
 /** Nominate the scene to open for a lens, and take its thumbnail from */
 export type SetLensDefaultSceneInput = {
   /** The lens to nominate a scene for */
@@ -18356,6 +18459,16 @@ export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, ke
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
+export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
+
+export type KindFeaturesFragment = (
+  { __typename?: 'EntityKind', features: Array<(
+    { __typename?: 'KindFeature' }
+    & KindFeatureFragment
+  )> }
+  & KindRefFragment
+);
+
 export type DetailEntityKindFragment = (
   { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, binds: Array<(
     { __typename?: 'EntityKind' }
@@ -18369,6 +18482,9 @@ export type DetailEntityKindFragment = (
     ) | null }>, attributes: Array<(
     { __typename?: 'Parameter' }
     & ParameterFragment
+  )>, features: Array<(
+    { __typename?: 'KindFeature' }
+    & KindFeatureFragment
   )> }
   & ListEntityKindFragment
 );
@@ -18379,7 +18495,7 @@ export type ListEntityFragment = { __typename?: 'Entity', id: string, name: stri
 
 export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
 
-export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: (
+export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: (
     { __typename?: 'CoordinateAnchor' }
     & MentionAnchorFragment
   ) | null, segmentation?: (
@@ -18387,7 +18503,7 @@ export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: 
     & MentionAnchorFragment
   ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null };
 
-export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: (
+export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: (
     { __typename?: 'CoordinateAnchor' }
     & MentionAnchorFragment
   ) | null, segmentation?: (
@@ -20579,6 +20695,16 @@ export type DeleteProjectMutationVariables = Exact<{
 
 
 export type DeleteProjectMutation = { __typename?: 'Mutation', deleteProject: string };
+
+export type SetKindFeaturesMutationVariables = Exact<{
+  input: SetKindFeaturesInput;
+}>;
+
+
+export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
 
 export type UpdateEntityKindMutationVariables = Exact<{
   input: UpdateEntityKindInput;
@@ -22967,6 +23093,13 @@ export type GetListAnnotationQuery = { __typename?: 'Query', annotation: (
     & ListAnnotationFragment
   ) };
 
+export type AnnotationShapeKindQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AnnotationShapeKindQuery = { __typename?: 'Query', annotation: { __typename?: 'Annotation', id: string, kind: AnnotationKind } };
+
 export type GetArrayDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -23951,6 +24084,26 @@ export type GetEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<(
     { __typename?: 'EntityKind' }
     & ListEntityKindFragment
   )> };
+
+export type KindFeaturesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type KindFeaturesQuery = { __typename?: 'Query', entityKind: (
+    { __typename?: 'EntityKind' }
+    & KindFeaturesFragment
+  ) };
+
+export type EntityKindFeaturesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type EntityKindFeaturesQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: (
+      { __typename?: 'EntityKind' }
+      & KindFeaturesFragment
+    ) } };
 
 export type GetEntityKindQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -27954,6 +28107,33 @@ export const DerivedResidentFragmentDoc = gql`
   }
 }
     `;
+export const KindFeatureFragmentDoc = gql`
+    fragment KindFeature on KindFeature {
+  key
+  label
+  description
+  cardinality
+  parent
+  general
+  linkables {
+    identifier
+    requires {
+      key
+      operator
+      value
+    }
+  }
+}
+    `;
+export const KindFeaturesFragmentDoc = gql`
+    fragment KindFeatures on EntityKind {
+  ...KindRef
+  features {
+    ...KindFeature
+  }
+}
+    ${KindRefFragmentDoc}
+${KindFeatureFragmentDoc}`;
 export const ListEntityKindFragmentDoc = gql`
     fragment ListEntityKind on EntityKind {
   id
@@ -28000,10 +28180,14 @@ export const DetailEntityKindFragmentDoc = gql`
   attributes {
     ...Parameter
   }
+  features {
+    ...KindFeature
+  }
 }
     ${ListEntityKindFragmentDoc}
 ${KindRefFragmentDoc}
-${ParameterFragmentDoc}`;
+${ParameterFragmentDoc}
+${KindFeatureFragmentDoc}`;
 export const KindCandidateFragmentDoc = gql`
     fragment KindCandidate on KindCandidate {
   source
@@ -28044,6 +28228,7 @@ export const ListClassMentionFragmentDoc = gql`
     fragment ListClassMention on ClassMention {
   id
   verb
+  feature
   label
   createdAt
   kind {
@@ -28264,6 +28449,7 @@ export const ListInstanceMentionFragmentDoc = gql`
     fragment ListInstanceMention on InstanceMention {
   id
   verb
+  feature
   label
   createdAt
   acquiredAt
@@ -32860,6 +33046,39 @@ export function useDeleteProjectMutation(baseOptions?: ApolloReactHooks.Mutation
 export type DeleteProjectMutationHookResult = ReturnType<typeof useDeleteProjectMutation>;
 export type DeleteProjectMutationResult = Apollo.MutationResult<DeleteProjectMutation>;
 export type DeleteProjectMutationOptions = Apollo.BaseMutationOptions<DeleteProjectMutation, DeleteProjectMutationVariables>;
+export const SetKindFeaturesDocument = gql`
+    mutation SetKindFeatures($input: SetKindFeaturesInput!) {
+  setKindFeatures(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type SetKindFeaturesMutationFn = Apollo.MutationFunction<SetKindFeaturesMutation, SetKindFeaturesMutationVariables>;
+
+/**
+ * __useSetKindFeaturesMutation__
+ *
+ * To run a mutation, you first call `useSetKindFeaturesMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetKindFeaturesMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setKindFeaturesMutation, { data, loading, error }] = useSetKindFeaturesMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetKindFeaturesMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetKindFeaturesMutation, SetKindFeaturesMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetKindFeaturesMutation, SetKindFeaturesMutationVariables>(SetKindFeaturesDocument, options);
+      }
+export type SetKindFeaturesMutationHookResult = ReturnType<typeof useSetKindFeaturesMutation>;
+export type SetKindFeaturesMutationResult = Apollo.MutationResult<SetKindFeaturesMutation>;
+export type SetKindFeaturesMutationOptions = Apollo.BaseMutationOptions<SetKindFeaturesMutation, SetKindFeaturesMutationVariables>;
 export const UpdateEntityKindDocument = gql`
     mutation UpdateEntityKind($input: UpdateEntityKindInput!) {
   updateEntityKind(input: $input) {
@@ -36816,6 +37035,42 @@ export function useGetListAnnotationLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type GetListAnnotationQueryHookResult = ReturnType<typeof useGetListAnnotationQuery>;
 export type GetListAnnotationLazyQueryHookResult = ReturnType<typeof useGetListAnnotationLazyQuery>;
 export type GetListAnnotationQueryResult = Apollo.QueryResult<GetListAnnotationQuery, GetListAnnotationQueryVariables>;
+export const AnnotationShapeKindDocument = gql`
+    query AnnotationShapeKind($id: ID!) {
+  annotation(id: $id) {
+    id
+    kind
+  }
+}
+    `;
+
+/**
+ * __useAnnotationShapeKindQuery__
+ *
+ * To run a query within a React component, call `useAnnotationShapeKindQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAnnotationShapeKindQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAnnotationShapeKindQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useAnnotationShapeKindQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AnnotationShapeKindQuery, AnnotationShapeKindQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AnnotationShapeKindQuery, AnnotationShapeKindQueryVariables>(AnnotationShapeKindDocument, options);
+      }
+export function useAnnotationShapeKindLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AnnotationShapeKindQuery, AnnotationShapeKindQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AnnotationShapeKindQuery, AnnotationShapeKindQueryVariables>(AnnotationShapeKindDocument, options);
+        }
+export type AnnotationShapeKindQueryHookResult = ReturnType<typeof useAnnotationShapeKindQuery>;
+export type AnnotationShapeKindLazyQueryHookResult = ReturnType<typeof useAnnotationShapeKindLazyQuery>;
+export type AnnotationShapeKindQueryResult = Apollo.QueryResult<AnnotationShapeKindQuery, AnnotationShapeKindQueryVariables>;
 export const GetArrayDatasetDocument = gql`
     query GetArrayDataset($id: ID!) {
   arrayDataset(id: $id) {
@@ -39487,6 +39742,80 @@ export function useGetEntityKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type GetEntityKindsQueryHookResult = ReturnType<typeof useGetEntityKindsQuery>;
 export type GetEntityKindsLazyQueryHookResult = ReturnType<typeof useGetEntityKindsLazyQuery>;
 export type GetEntityKindsQueryResult = Apollo.QueryResult<GetEntityKindsQuery, GetEntityKindsQueryVariables>;
+export const KindFeaturesDocument = gql`
+    query KindFeatures($id: ID!) {
+  entityKind(id: $id) {
+    ...KindFeatures
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
+
+/**
+ * __useKindFeaturesQuery__
+ *
+ * To run a query within a React component, call `useKindFeaturesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useKindFeaturesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useKindFeaturesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useKindFeaturesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<KindFeaturesQuery, KindFeaturesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<KindFeaturesQuery, KindFeaturesQueryVariables>(KindFeaturesDocument, options);
+      }
+export function useKindFeaturesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<KindFeaturesQuery, KindFeaturesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<KindFeaturesQuery, KindFeaturesQueryVariables>(KindFeaturesDocument, options);
+        }
+export type KindFeaturesQueryHookResult = ReturnType<typeof useKindFeaturesQuery>;
+export type KindFeaturesLazyQueryHookResult = ReturnType<typeof useKindFeaturesLazyQuery>;
+export type KindFeaturesQueryResult = Apollo.QueryResult<KindFeaturesQuery, KindFeaturesQueryVariables>;
+export const EntityKindFeaturesDocument = gql`
+    query EntityKindFeatures($id: ID!) {
+  entity(id: $id) {
+    id
+    name
+    kind {
+      ...KindFeatures
+    }
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
+
+/**
+ * __useEntityKindFeaturesQuery__
+ *
+ * To run a query within a React component, call `useEntityKindFeaturesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEntityKindFeaturesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useEntityKindFeaturesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useEntityKindFeaturesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<EntityKindFeaturesQuery, EntityKindFeaturesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<EntityKindFeaturesQuery, EntityKindFeaturesQueryVariables>(EntityKindFeaturesDocument, options);
+      }
+export function useEntityKindFeaturesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<EntityKindFeaturesQuery, EntityKindFeaturesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<EntityKindFeaturesQuery, EntityKindFeaturesQueryVariables>(EntityKindFeaturesDocument, options);
+        }
+export type EntityKindFeaturesQueryHookResult = ReturnType<typeof useEntityKindFeaturesQuery>;
+export type EntityKindFeaturesLazyQueryHookResult = ReturnType<typeof useEntityKindFeaturesLazyQuery>;
+export type EntityKindFeaturesQueryResult = Apollo.QueryResult<EntityKindFeaturesQuery, EntityKindFeaturesQueryVariables>;
 export const GetEntityKindDocument = gql`
     query GetEntityKind($id: ID!) {
   entityKind(id: $id) {

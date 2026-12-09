@@ -1,7 +1,8 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Link2, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
+import { CURATOR_ROLES } from "./components/entity/features";
 import { projectDesignLink } from "./components/project/links";
 import { editProtocolLink } from "./components/protocol/links";
 import {
@@ -23,6 +24,9 @@ import {
   DeleteProjectDocument,
   DeleteProtocolDocument,
   DeleteScalarDatasetDocument,
+  GetEntityKindDocument,
+  type GetEntityKindQuery,
+  type GetEntityKindQueryVariables,
   GetProjectPinsDocument,
   type GetProjectPinsQuery,
   type GetProjectPinsQueryVariables,
@@ -184,6 +188,22 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       const [kind] = state.left;
       if (!kind) throw new Error("Which kind?");
       dialog.openDialog("createmikroentity", { kind: kind.id }, { size: "medium" });
+    },
+  },
+  "edit-kind-features": {
+    title: "Edit Features…",
+    description: "Declare the parts of this kind links name: a soma, an AIS and its start",
+    icon: ListTree,
+    roles: CURATOR_ROLES,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, dialog, services }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      const { data } = await services.mikro.client.query<GetEntityKindQuery, GetEntityKindQueryVariables>({
+        query: GetEntityKindDocument,
+        variables: { id: kind.id },
+      });
+      dialog.openDialog("editkindfeatures", { kind: data.entityKind });
     },
   },
   "add-behaviour": {

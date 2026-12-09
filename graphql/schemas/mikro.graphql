@@ -3379,6 +3379,11 @@ type ClassMention {
   anchor: CoordinateAnchor
   annotation: Annotation
   createdAt: DateTime!
+
+  """
+  Which feature of the kind: `general` (one of it), `soma` (a soma of one)
+  """
+  feature: String!
   id: ID!
   kind: EntityKind!
   label: Int
@@ -3403,6 +3408,9 @@ input ClassMentionFilter {
 
   """Only mentions from this array dataset: its anchors and its mask labels"""
   dataset: ID
+
+  """Only links to this feature of the kind (`general`, `soma`)"""
+  feature: String
   id: ID
 
   """Filter by list of IDs"""
@@ -4551,6 +4559,10 @@ input CreateChartInput {
 Data showing a kind (LABELS: an anchor) or one of it (CLASSIFIES: a shape or a semantic-mask label)
 """
 input CreateClassMentionInput {
+  """
+  Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`)
+  """
+  feature: String! = "general"
   kind: ID = null
   kindKey: String = null
   source: MentionSourceInput!
@@ -4719,6 +4731,11 @@ Data about one thing (MEASURES: an anchor or a scalar), or where it is (MARKS: a
 """
 input CreateInstanceMentionInput {
   entity: ID!
+
+  """
+  Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`)
+  """
+  feature: String! = "general"
 
   """(MEASURES from an anchor) The measurement that acquired the data"""
   measurement: ID = null
@@ -6566,6 +6583,11 @@ type Entity {
   """
   descriptors: JSON!
 
+  """
+  Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES)
+  """
+  features: [EntityFeature!]!
+
   """The thing's own frame, if it has one"""
   frame: CoordinateSystem
 
@@ -6587,7 +6609,7 @@ type Entity {
   measurements(inherited: Boolean! = true, parts: Boolean! = false): [MeasurementEvent!]!
 
   """The data mentioning it: MEASURES (about it) and MARKS (where it is)"""
-  mentions(verb: InstanceVerb = null): [InstanceMention!]!
+  mentions(feature: String = null, verb: InstanceVerb = null): [InstanceMention!]!
 
   """Its name; its code (S-07) for a user blind to a project it is in"""
   name: String!
@@ -6641,6 +6663,19 @@ type EntityAtlasView {
   Unsaved: the template, the annotation with claimed regions lit, and placed data
   """
   scene: Scene!
+}
+
+"""
+One feature of an entity: the places that are it, and the data about it
+"""
+type EntityFeature {
+  feature: KindFeature!
+
+  """The shapes and mask labels that are it"""
+  marks: [InstanceMention!]!
+
+  """The data said to be about it"""
+  measures: [InstanceMention!]!
 }
 
 input EntityFilter {
@@ -6742,6 +6777,11 @@ type EntityKind {
   """
   descriptors: JSON!
 
+  """
+  Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start`
+  """
+  features: [KindFeature!]!
+
   """Whether it fluoresces: a channel can detect it"""
   fluoresces: Boolean!
   id: ID!
@@ -6756,7 +6796,7 @@ type EntityKind {
   """
   Its class mentions: channels showing it, shapes and mask labels classified as one
   """
-  mentions(verb: ClassVerb = null): [ClassMention!]!
+  mentions(feature: String = null, verb: ClassVerb = null): [ClassMention!]!
 
   """
   Its structure as SMILES, for a small molecule; formula and weight follow from it
@@ -7005,6 +7045,46 @@ type FabriksUploadGrant {
   store: String!
   uploadContentType: String
   uploadFileName: String!
+}
+
+"""
+How many places may be one entity's feature: ONE (a start, a soma) or MANY (widths, puncta)
+"""
+enum FeatureCardinality {
+  MANY
+  ONE
+}
+
+"""
+What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say
+"""
+type FeatureLinkable {
+  identifier: String!
+  requires: [FeatureRequirement!]!
+}
+
+"""
+What may be a feature: a structure identifier and, for one of mikro's own, what its descriptors must say
+"""
+input FeatureLinkableInput {
+  """
+  `@mikro/annotation`, `@mikro/masklabel`, `@mikro/arraydataset`, or another service's (`@elektro/trace`)
+  """
+  identifier: String!
+
+  """
+  What its descriptors must say, as a port's `requires`: `@mikro/annotation_kind` IN [POINT]. Only mikro's own structures take any
+  """
+  requires: [DescriptorConstraintInput!] = null
+}
+
+"""
+One constraint a linkable's descriptors meet, as a rekuest port states its `requires`
+"""
+type FeatureRequirement {
+  key: String!
+  operator: DescriptorOperator!
+  value: JSON
 }
 
 """
@@ -9040,6 +9120,11 @@ type InstanceMention {
   """
   daysSince(protocol: ID!): Float
   entity: Entity!
+
+  """
+  Which feature of the entity: `general` (the whole thing), `soma`, `ais.start`
+  """
+  feature: String!
   id: ID!
   label: Int
 
@@ -9077,6 +9162,9 @@ input InstanceMentionFilter {
 
   """Only mentions of this entity"""
   entity: ID
+
+  """Only links to this feature (`general`, `soma`, `ais.start`)"""
+  feature: String
   id: ID
 
   """Filter by list of IDs"""
@@ -9368,6 +9456,50 @@ enum KindCategory {
   SPECIMEN
   STRUCTURE
   SUBJECT
+}
+
+"""
+A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start`
+"""
+type KindFeature {
+  """How many places may be one entity's feature"""
+  cardinality: FeatureCardinality!
+
+  """What it is, for whoever links something to it: its definition"""
+  description: String
+
+  """Whether it is the implicit whole thing"""
+  general: Boolean!
+
+  """Dotted under its parent: `ais.start`"""
+  key: String!
+  label: String
+
+  """
+  What may be it; empty takes anything. Data about the feature needs none of these
+  """
+  linkables: [FeatureLinkable!]!
+
+  """The feature it is part of, by key"""
+  parent: String
+}
+
+"""One feature a kind declares"""
+input KindFeatureInput {
+  """ONE: at most one place is it per entity"""
+  cardinality: FeatureCardinality! = MANY
+
+  """What it is, shown to whoever links something to it: its definition"""
+  description: String = null
+
+  """
+  A lowercase word, or dotted under a feature declared before it: `soma`, `ais.start`. `general` narrows the whole thing
+  """
+  key: String!
+  label: String = null
+
+  """What may be it; none takes anything"""
+  linkables: [FeatureLinkableInput!] = null
 }
 
 """A kind's entry in a public database"""
@@ -11352,6 +11484,11 @@ type Membership {
 """A whole mask's labels in one call"""
 input MentionLabelsInput {
   classes: [LabelClassInput!] = null
+
+  """
+  The feature every label is (`general`, `soma`): stated once for the whole mask
+  """
+  feature: String! = "general"
   instances: [LabelInstanceInput!] = null
 
   """The anchor carrying the mask's Segmentation spoke"""
@@ -12852,6 +12989,11 @@ type Mutation {
   Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it
   """
   setDefaultScene(input: SetDefaultSceneInput!): ArrayDataset!
+
+  """
+  Declare a kind's features (curators): the parts links name, what may be each, and how many
+  """
+  setKindFeatures(input: SetKindFeaturesInput!): EntityKind!
 
   """
   Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole
@@ -17548,6 +17690,14 @@ input SetDefaultSceneInput {
 
   """The scene to nominate, or null to clear the nomination"""
   scene: ID = null
+}
+
+"""
+Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it
+"""
+input SetKindFeaturesInput {
+  features: [KindFeatureInput!]!
+  kind: ID!
 }
 
 """Nominate the scene to open for a lens, and take its thumbnail from"""

@@ -20,6 +20,7 @@ import { measurementName } from '../entity/Measurements'
 import { MentionSource } from '../entity/MentionSource'
 import { Chip, None, When } from './parts'
 import { RegistryTable } from './RegistryTable'
+import { featureTag } from '../entity/features'
 
 export const KindChip = ({ kind }: { kind: { id: string; label: string } }) => (
   <MikroEntityKind.DetailLink object={kind}>
@@ -142,10 +143,11 @@ export const MentionTable = ({
       {
         key: 'verb',
         header: '',
-        className: 'w-20',
+        className: 'w-28',
         cell: (row) => (
           <span className="text-[0.65rem] uppercase text-muted-foreground">
             {row.verb.toLowerCase()}
+            {featureTag(row.feature) && <span className="normal-case"> · {featureTag(row.feature)}</span>}
           </span>
         )
       },

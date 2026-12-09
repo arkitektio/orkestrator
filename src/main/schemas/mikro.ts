@@ -2611,6 +2611,8 @@ export type ClassMention = {
   anchor?: Maybe<CoordinateAnchor>;
   annotation?: Maybe<Annotation>;
   createdAt: Scalars['DateTime']['output'];
+  /** Which feature of the kind: `general` (one of it), `soma` (a soma of one) */
+  feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   kind: EntityKind;
   label?: Maybe<Scalars['Int']['output']>;
@@ -2631,6 +2633,8 @@ export type ClassMentionFilter = {
   annotationCollection?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions from this array dataset: its anchors and its mask labels */
   dataset?: InputMaybe<Scalars['ID']['input']>;
+  /** Only links to this feature of the kind (`general`, `soma`) */
+  feature?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3460,6 +3464,8 @@ export type CreateChartInput = {
 
 /** Data showing a kind (LABELS: an anchor) or one of it (CLASSIFIES: a shape or a semantic-mask label) */
 export type CreateClassMentionInput = {
+  /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
+  feature?: Scalars['String']['input'];
   kind?: InputMaybe<Scalars['ID']['input']>;
   kindKey?: InputMaybe<Scalars['String']['input']>;
   source: MentionSourceInput;
@@ -3594,6 +3600,8 @@ export type CreateHeatmapGridLayerInput = {
 /** Data about one thing (MEASURES: an anchor or a scalar), or where it is (MARKS: a shape or an instance-mask label) */
 export type CreateInstanceMentionInput = {
   entity: Scalars['ID']['input'];
+  /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
+  feature?: Scalars['String']['input'];
   /** (MEASURES from an anchor) The measurement that acquired the data */
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** (MEASURES from an anchor) Where in the entity: a REGION kind's id */
@@ -5004,6 +5012,8 @@ export type Entity = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES) */
+  features: Array<EntityFeature>;
   /** The thing's own frame, if it has one */
   frame?: Maybe<CoordinateSystem>;
   /** Its protocol events in time order, current versions only; `inherited` adds those of what it is part of */
@@ -5055,6 +5065,7 @@ export type EntityMeasurementsArgs = {
 
 /** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
 export type EntityMentionsArgs = {
+  feature?: InputMaybe<Scalars['String']['input']>;
   verb?: InputMaybe<InstanceVerb>;
 };
 
@@ -5097,6 +5108,16 @@ export type EntityAtlasView = {
   data: Array<EntityAtlasData>;
   /** Unsaved: the template, the annotation with claimed regions lit, and placed data */
   scene: Scene;
+};
+
+/** One feature of an entity: the places that are it, and the data about it */
+export type EntityFeature = {
+  __typename?: 'EntityFeature';
+  feature: KindFeature;
+  /** The shapes and mask labels that are it */
+  marks: Array<InstanceMention>;
+  /** The data said to be about it */
+  measures: Array<InstanceMention>;
 };
 
 export type EntityFilter = {
@@ -5159,6 +5180,8 @@ export type EntityKind = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start` */
+  features: Array<KindFeature>;
   /** Whether it fluoresces: a channel can detect it */
   fluoresces: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
@@ -5175,6 +5198,7 @@ export type EntityKind = {
 
 /** A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents */
 export type EntityKindMentionsArgs = {
+  feature?: InputMaybe<Scalars['String']['input']>;
   verb?: InputMaybe<ClassVerb>;
 };
 
@@ -5347,6 +5371,35 @@ export type FabriksUploadGrant = {
   store: Scalars['String']['output'];
   uploadContentType?: Maybe<Scalars['String']['output']>;
   uploadFileName: Scalars['String']['output'];
+};
+
+/** How many places may be one entity's feature: ONE (a start, a soma) or MANY (widths, puncta) */
+export enum FeatureCardinality {
+  Many = 'MANY',
+  One = 'ONE'
+}
+
+/** What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say */
+export type FeatureLinkable = {
+  __typename?: 'FeatureLinkable';
+  identifier: Scalars['String']['output'];
+  requires: Array<FeatureRequirement>;
+};
+
+/** What may be a feature: a structure identifier and, for one of mikro's own, what its descriptors must say */
+export type FeatureLinkableInput = {
+  /** `@mikro/annotation`, `@mikro/masklabel`, `@mikro/arraydataset`, or another service's (`@elektro/trace`) */
+  identifier: Scalars['String']['input'];
+  /** What its descriptors must say, as a port's `requires`: `@mikro/annotation_kind` IN [POINT]. Only mikro's own structures take any */
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+};
+
+/** One constraint a linkable's descriptors meet, as a rekuest port states its `requires` */
+export type FeatureRequirement = {
+  __typename?: 'FeatureRequirement';
+  key: Scalars['String']['output'];
+  operator: DescriptorOperator;
+  value?: Maybe<Scalars['JSON']['output']>;
 };
 
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
@@ -6950,6 +7003,8 @@ export type InstanceMention = {
   /** Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown */
   daysSince?: Maybe<Scalars['Float']['output']>;
   entity: Entity;
+  /** Which feature of the entity: `general` (the whole thing), `soma`, `ais.start` */
+  feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
   /** (MEASURES) The measurement that acquired the data, as last corrected; null when retracted or never recorded */
@@ -6983,6 +7038,8 @@ export type InstanceMentionFilter = {
   dataset?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions of this entity */
   entity?: InputMaybe<Scalars['ID']['input']>;
+  /** Only links to this feature (`general`, `soma`, `ais.start`) */
+  feature?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -7227,6 +7284,37 @@ export enum KindCategory {
   Structure = 'STRUCTURE',
   Subject = 'SUBJECT'
 }
+
+/** A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start` */
+export type KindFeature = {
+  __typename?: 'KindFeature';
+  /** How many places may be one entity's feature */
+  cardinality: FeatureCardinality;
+  /** What it is, for whoever links something to it: its definition */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Whether it is the implicit whole thing */
+  general: Scalars['Boolean']['output'];
+  /** Dotted under its parent: `ais.start` */
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  /** What may be it; empty takes anything. Data about the feature needs none of these */
+  linkables: Array<FeatureLinkable>;
+  /** The feature it is part of, by key */
+  parent?: Maybe<Scalars['String']['output']>;
+};
+
+/** One feature a kind declares */
+export type KindFeatureInput = {
+  /** ONE: at most one place is it per entity */
+  cardinality?: FeatureCardinality;
+  /** What it is, shown to whoever links something to it: its definition */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** A lowercase word, or dotted under a feature declared before it: `soma`, `ais.start`. `general` narrows the whole thing */
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** What may be it; none takes anything */
+  linkables?: InputMaybe<Array<FeatureLinkableInput>>;
+};
 
 /** A kind's entry in a public database */
 export type KindIdentifier = {
@@ -8697,6 +8785,8 @@ export type MembershipFoldersArgs = {
 /** A whole mask's labels in one call */
 export type MentionLabelsInput = {
   classes?: InputMaybe<Array<LabelClassInput>>;
+  /** The feature every label is (`general`, `soma`): stated once for the whole mask */
+  feature?: Scalars['String']['input'];
   instances?: InputMaybe<Array<LabelInstanceInput>>;
   /** The anchor carrying the mask's Segmentation spoke */
   segmentation: Scalars['ID']['input'];
@@ -9607,6 +9697,8 @@ export type Mutation = {
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
+  /** Declare a kind's features (curators): the parts links name, what may be each, and how many */
+  setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
   setLensDefaultScene: Lens;
   /** Name the positions a lens pins (a channel, a frame), or remove the name: how a lens is named. The name sits at the coordinate anchor of those positions, beside what ingest recorded there, and every lens pinning them -- this one, its crops, the sub-lens a scene draws the channel through -- is called by it (`Lens.name`). A crop is named by the annotation it was cut to, a container by its own name */
@@ -10544,6 +10636,11 @@ export type MutationSetDefaultDisplayArgs = {
 
 export type MutationSetDefaultSceneArgs = {
   input: SetDefaultSceneInput;
+};
+
+
+export type MutationSetKindFeaturesArgs = {
+  input: SetKindFeaturesInput;
 };
 
 
@@ -14763,6 +14860,12 @@ export type SetDefaultSceneInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it */
+export type SetKindFeaturesInput = {
+  features: Array<KindFeatureInput>;
+  kind: Scalars['ID']['input'];
+};
+
 /** Nominate the scene to open for a lens, and take its thumbnail from */
 export type SetLensDefaultSceneInput = {
   /** The lens to nominate a scene for */
@@ -17654,7 +17757,11 @@ export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, ke
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
-export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> };
+export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
+
+export type KindFeaturesFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
+
+export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
 export type KindCandidateFragment = { __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, host?: string | null, target?: string | null, conjugate?: string | null, excitationPeak?: any | null, emissionPeak?: any | null, organism?: string | null, formula?: string | null, molecularWeight?: number | null, smiles?: string | null };
 
@@ -17662,9 +17769,9 @@ export type ListEntityFragment = { __typename?: 'Entity', id: string, name: stri
 
 export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
 
-export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null };
+export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null };
 
-export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
+export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
 
 export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null };
 
@@ -17684,15 +17791,15 @@ export type DetailProtocolEventFragment = { __typename?: 'ProtocolEvent', create
 
 export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
 
-export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
+export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
 
 export type ListProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, creator?: { __typename?: 'User', sub: string } | null };
 
 export type DetailProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, blinded: boolean, owned: boolean, codeNames: boolean, members: number, entities: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, creator?: { __typename?: 'User', sub: string } | null, blindTo: Array<{ __typename?: 'BlindTo', hide: BlindHide, roles: Array<string>, protocol: { __typename?: 'Protocol', id: string, name: string } }>, blindAttributes: Array<{ __typename?: 'BlindAttributes', attributes: Array<string>, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, include?: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withKind?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }> } | null, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, groups: Array<{ __typename?: 'ProjectGroup', key: string, label?: string | null, slot?: string | null, rule: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withKind?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }> }, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, allocation: Array<{ __typename?: 'GroupAllocation', groups: Array<string>, status: AllocationStatus, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null } }>, blindings: Array<{ __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null }> };
 
-export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
+export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
 
-export type DetailMeasurementEventFragment = { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
+export type DetailMeasurementEventFragment = { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
 
 export type EventRuleFragment = { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withKind?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }> };
 
@@ -18523,7 +18630,7 @@ export type EnsureEntityKindMutationVariables = Exact<{
 }>;
 
 
-export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } };
+export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -18566,14 +18673,14 @@ export type CreateInstanceMentionMutationVariables = Exact<{
 }>;
 
 
-export type CreateInstanceMentionMutation = { __typename?: 'Mutation', createInstanceMention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null } };
+export type CreateInstanceMentionMutation = { __typename?: 'Mutation', createInstanceMention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null } };
 
 export type CreateClassMentionMutationVariables = Exact<{
   input: CreateClassMentionInput;
 }>;
 
 
-export type CreateClassMentionMutation = { __typename?: 'Mutation', createClassMention: { __typename?: 'ClassMention', id: string, verb: ClassVerb, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null } };
+export type CreateClassMentionMutation = { __typename?: 'Mutation', createClassMention: { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null } };
 
 export type DeleteInstanceMentionMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -18645,12 +18752,19 @@ export type DeleteProjectMutationVariables = Exact<{
 
 export type DeleteProjectMutation = { __typename?: 'Mutation', deleteProject: string };
 
+export type SetKindFeaturesMutationVariables = Exact<{
+  input: SetKindFeaturesInput;
+}>;
+
+
+export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+
 export type UpdateEntityKindMutationVariables = Exact<{
   input: UpdateEntityKindInput;
 }>;
 
 
-export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } };
+export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type UpdateProtocolMutationVariables = Exact<{
   input: UpdateProtocolInput;
@@ -18664,7 +18778,7 @@ export type RecordMeasurementMutationVariables = Exact<{
 }>;
 
 
-export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasurement: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> } };
+export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasurement: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> } };
 
 export type PinProjectMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -19460,6 +19574,13 @@ export type GetListAnnotationQueryVariables = Exact<{
 
 export type GetListAnnotationQuery = { __typename?: 'Query', annotation: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, coordinates: Array<{ __typename?: 'Coordinate', name: string, value: number }>, collection: { __typename?: 'AnnotationCollection', id: string, name: string, scene?: { __typename?: 'Scene', id: string, name: string } | null } } };
 
+export type AnnotationShapeKindQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AnnotationShapeKindQuery = { __typename?: 'Query', annotation: { __typename?: 'Annotation', id: string, kind: AnnotationKind } };
+
 export type GetArrayDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -19965,12 +20086,26 @@ export type GetEntityKindsQueryVariables = Exact<{
 
 export type GetEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory }> };
 
+export type KindFeaturesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type KindFeaturesQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+
+export type EntityKindFeaturesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type EntityKindFeaturesQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } } };
+
 export type GetEntityKindQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } };
+export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -19995,7 +20130,7 @@ export type GetEntityQueryVariables = Exact<{
 }>;
 
 
-export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> } };
+export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> } };
 
 export type EntityOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -20014,7 +20149,7 @@ export type GetInstanceMentionsQueryVariables = Exact<{
 }>;
 
 
-export type GetInstanceMentionsQuery = { __typename?: 'Query', instanceMentions: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
+export type GetInstanceMentionsQuery = { __typename?: 'Query', instanceMentions: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> };
 
 export type GetClassMentionsQueryVariables = Exact<{
   filters?: InputMaybe<ClassMentionFilter>;
@@ -20022,7 +20157,7 @@ export type GetClassMentionsQueryVariables = Exact<{
 }>;
 
 
-export type GetClassMentionsQuery = { __typename?: 'Query', classMentions: Array<{ __typename?: 'ClassMention', id: string, verb: ClassVerb, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null }> };
+export type GetClassMentionsQuery = { __typename?: 'Query', classMentions: Array<{ __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null }> };
 
 export type GetProtocolsQueryVariables = Exact<{
   filters?: InputMaybe<ProtocolFilter>;
@@ -20103,14 +20238,14 @@ export type GetMeasurementEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetMeasurementEventsQuery = { __typename?: 'Query', measurementEvents: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
+export type GetMeasurementEventsQuery = { __typename?: 'Query', measurementEvents: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
 
 export type GetMeasurementEventQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetMeasurementEventQuery = { __typename?: 'Query', measurementEvent: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> } };
+export type GetMeasurementEventQuery = { __typename?: 'Query', measurementEvent: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start: any, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> } };
 
 export type DatasetAcquisitionQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -23163,6 +23298,33 @@ export const DerivedResidentFragmentDoc = gql`
   }
 }
     `;
+export const KindFeatureFragmentDoc = gql`
+    fragment KindFeature on KindFeature {
+  key
+  label
+  description
+  cardinality
+  parent
+  general
+  linkables {
+    identifier
+    requires {
+      key
+      operator
+      value
+    }
+  }
+}
+    `;
+export const KindFeaturesFragmentDoc = gql`
+    fragment KindFeatures on EntityKind {
+  ...KindRef
+  features {
+    ...KindFeature
+  }
+}
+    ${KindRefFragmentDoc}
+${KindFeatureFragmentDoc}`;
 export const ListEntityKindFragmentDoc = gql`
     fragment ListEntityKind on EntityKind {
   id
@@ -23209,10 +23371,14 @@ export const DetailEntityKindFragmentDoc = gql`
   attributes {
     ...Parameter
   }
+  features {
+    ...KindFeature
+  }
 }
     ${ListEntityKindFragmentDoc}
 ${KindRefFragmentDoc}
-${ParameterFragmentDoc}`;
+${ParameterFragmentDoc}
+${KindFeatureFragmentDoc}`;
 export const KindCandidateFragmentDoc = gql`
     fragment KindCandidate on KindCandidate {
   source
@@ -23253,6 +23419,7 @@ export const ListClassMentionFragmentDoc = gql`
     fragment ListClassMention on ClassMention {
   id
   verb
+  feature
   label
   createdAt
   kind {
@@ -23473,6 +23640,7 @@ export const ListInstanceMentionFragmentDoc = gql`
     fragment ListInstanceMention on InstanceMention {
   id
   verb
+  feature
   label
   createdAt
   acquiredAt
@@ -26004,6 +26172,13 @@ export const DeleteProjectDocument = gql`
   deleteProject(input: {id: $id})
 }
     `;
+export const SetKindFeaturesDocument = gql`
+    mutation SetKindFeatures($input: SetKindFeaturesInput!) {
+  setKindFeatures(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
 export const UpdateEntityKindDocument = gql`
     mutation UpdateEntityKind($input: UpdateEntityKindInput!) {
   updateEntityKind(input: $input) {
@@ -27021,6 +27196,14 @@ export const GetListAnnotationDocument = gql`
   }
 }
     ${ListAnnotationFragmentDoc}`;
+export const AnnotationShapeKindDocument = gql`
+    query AnnotationShapeKind($id: ID!) {
+  annotation(id: $id) {
+    id
+    kind
+  }
+}
+    `;
 export const GetArrayDatasetDocument = gql`
     query GetArrayDataset($id: ID!) {
   arrayDataset(id: $id) {
@@ -27915,6 +28098,24 @@ export const GetEntityKindsDocument = gql`
   }
 }
     ${ListEntityKindFragmentDoc}`;
+export const KindFeaturesDocument = gql`
+    query KindFeatures($id: ID!) {
+  entityKind(id: $id) {
+    ...KindFeatures
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
+export const EntityKindFeaturesDocument = gql`
+    query EntityKindFeatures($id: ID!) {
+  entity(id: $id) {
+    id
+    name
+    kind {
+      ...KindFeatures
+    }
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
 export const GetEntityKindDocument = gql`
     query GetEntityKind($id: ID!) {
   entityKind(id: $id) {
@@ -29612,6 +29813,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     DeleteProject(variables: DeleteProjectMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteProjectMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteProjectMutation>({ document: DeleteProjectDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteProject', 'mutation', variables);
     },
+    SetKindFeatures(variables: SetKindFeaturesMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SetKindFeaturesMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SetKindFeaturesMutation>({ document: SetKindFeaturesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SetKindFeatures', 'mutation', variables);
+    },
     UpdateEntityKind(variables: UpdateEntityKindMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateEntityKindMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<UpdateEntityKindMutation>({ document: UpdateEntityKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateEntityKind', 'mutation', variables);
     },
@@ -29942,6 +30146,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     GetListAnnotation(variables: GetListAnnotationQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetListAnnotationQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetListAnnotationQuery>({ document: GetListAnnotationDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetListAnnotation', 'query', variables);
     },
+    AnnotationShapeKind(variables: AnnotationShapeKindQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AnnotationShapeKindQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<AnnotationShapeKindQuery>({ document: AnnotationShapeKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AnnotationShapeKind', 'query', variables);
+    },
     GetArrayDataset(variables: GetArrayDatasetQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetArrayDatasetQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetArrayDatasetQuery>({ document: GetArrayDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetArrayDataset', 'query', variables);
     },
@@ -30124,6 +30331,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     GetEntityKinds(variables?: GetEntityKindsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEntityKindsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetEntityKindsQuery>({ document: GetEntityKindsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEntityKinds', 'query', variables);
+    },
+    KindFeatures(variables: KindFeaturesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<KindFeaturesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<KindFeaturesQuery>({ document: KindFeaturesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'KindFeatures', 'query', variables);
+    },
+    EntityKindFeatures(variables: EntityKindFeaturesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EntityKindFeaturesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<EntityKindFeaturesQuery>({ document: EntityKindFeaturesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EntityKindFeatures', 'query', variables);
     },
     GetEntityKind(variables: GetEntityKindQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEntityKindQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetEntityKindQuery>({ document: GetEntityKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEntityKind', 'query', variables);

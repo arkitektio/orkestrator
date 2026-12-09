@@ -4,6 +4,23 @@ query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], 
   }
 }
 
+# What a link to this kind, or to an entity of it, can name.
+query KindFeatures($id: ID!) {
+  entityKind(id: $id) {
+    ...KindFeatures
+  }
+}
+
+query EntityKindFeatures($id: ID!) {
+  entity(id: $id) {
+    id
+    name
+    kind {
+      ...KindFeatures
+    }
+  }
+}
+
 query GetEntityKind($id: ID!) {
   entityKind(id: $id) {
     ...DetailEntityKind

@@ -124,3 +124,11 @@ query GetListAnnotation($id: ID!) {
     ...ListAnnotation
   }
 }
+
+# A shape's kind alone: which of a kind's features it can be.
+query AnnotationShapeKind($id: ID!) {
+  annotation(id: $id) {
+    id
+    kind
+  }
+}

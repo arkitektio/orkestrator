@@ -1,0 +1,131 @@
+import { DescriptorOperator, type KindFeatureFragment } from "../../api/graphql";
+import type { MentionTarget } from "./mentionTargets";
+
+/**
+ * Features (mikro `EntityKind.features`): the named parts of a kind a link points at.
+ * `general`, the whole thing, is always there. A place said to *be* a feature (a shape,
+ * a mask label) must fit one of its linkables; data *about* one needs only its name.
+ * mikro checks every link; this only keeps the picker from offering what it would refuse.
+ */
+
+export const GENERAL_FEATURE = "general";
+
+/** What a link points from, as a feature's linkables judge it. */
+export type Place = { identifier: string; annotationKind?: string | null };
+
+const IDENTIFIER_BY_TARGET: Record<MentionTarget["kind"], string> = {
+  dataset: "@mikro/arraydataset",
+  table: "@mikro/tabledataset",
+  sparse: "@mikro/sparsedataset",
+  annotation: "@mikro/annotation",
+  scalar: "@mikro/scalardataset",
+};
+
+export const placeOf = (target: MentionTarget, annotationKind?: string | null): Place => ({
+  identifier: IDENTIFIER_BY_TARGET[target.kind],
+  annotationKind: target.kind === "annotation" ? annotationKind : undefined,
+});
+
+const ANNOTATION_KIND = "@mikro/annotation_kind";
+
+type Requirement = KindFeatureFragment["linkables"][number]["requires"][number];
+
+/** Whether a requirement holds; one the picker cannot judge counts as held, and mikro decides. */
+const holds = (requirement: Requirement, place: Place): boolean => {
+  if (requirement.key !== ANNOTATION_KIND || !place.annotationKind) return true;
+  const value: unknown = requirement.value;
+  const kind = place.annotationKind;
+  switch (requirement.operator) {
+    case "EQUALS":
+    case "MATCHES":
+      return value === kind;
+    case "NOT_EQUALS":
+      return value !== kind;
+    case "IN":
+      return Array.isArray(value) && value.includes(kind);
+    case "NOT_IN":
+      return Array.isArray(value) && !value.includes(kind);
+    default:
+      return true;
+  }
+};
+
+/** Whether a place can be this feature: no linkables take anything. */
+export const fits = (feature: KindFeatureFragment, place: Place): boolean =>
+  feature.linkables.length === 0 ||
+  feature.linkables.some((linkable) => linkable.identifier === place.identifier && linkable.requires.every((r) => holds(r, place)));
+
+/** The features to offer: all of them for data about a feature, those the place fits for one it would be. */
+export const offeredFeatures = (features: readonly KindFeatureFragment[], place: Place, isLink: boolean): KindFeatureFragment[] =>
+  isLink ? features.filter((feature) => fits(feature, place)) : [...features];
+
+/** `ais.start` → "AIS start" unless it has a label; `general` → "General (the whole thing)". */
+export const featureLabel = (feature: Pick<KindFeatureFragment, "key" | "label" | "general">): string => {
+  if (feature.label) return feature.label;
+  if (feature.general) return "General";
+  return feature.key.split(".").join(" › ");
+};
+
+/** A mention's feature as a short tag, or nothing for `general`. */
+export const featureTag = (key: string | null | undefined): string | null =>
+  !key || key === GENERAL_FEATURE ? null : key.split(".").join(" › ");
+
+/** Who may declare a kind's features: mikro's curators (its admins hold every role). */
+export const CURATOR_ROLES = { anyOf: ["mikro_curator", "mikro_admin"] } as const;
+
+/** The shapes a curator picks from; each is a set of annotation kinds, or a mask label. */
+export type ShapePreset = "point" | "points" | "line" | "region" | "volume" | "mask";
+
+export const SHAPE_PRESETS: { value: ShapePreset; label: string; kinds?: string[] }[] = [
+  { value: "point", label: "Point", kinds: ["POINT"] },
+  { value: "points", label: "Points", kinds: ["MULTI_POINT"] },
+  { value: "line", label: "Line or path", kinds: ["LINE", "PATH"] },
+  { value: "region", label: "Region", kinds: ["POLYGON", "RECTANGLE", "ELLIPSE", "CIRCLE"] },
+  { value: "volume", label: "Volume", kinds: ["CUBE", "SPHERE", "ELLIPSOID"] },
+  { value: "mask", label: "Mask label" },
+];
+
+const MASK_LABEL = "@mikro/masklabel";
+const ANNOTATION = "@mikro/annotation";
+
+export type LinkableInput = { identifier: string; requires?: { key: string; operator: DescriptorOperator; value?: unknown }[] };
+
+type Linkable = KindFeatureFragment["linkables"][number];
+
+/** The presets a feature's linkables spell, the identifiers it takes bare, and those neither can say (kept as declared). */
+export const presetsOf = (linkables: readonly Linkable[]): { presets: ShapePreset[]; identifiers: string[]; kept: LinkableInput[] } => {
+  const presets: ShapePreset[] = [];
+  const identifiers: string[] = [];
+  const kept: LinkableInput[] = [];
+  for (const linkable of linkables) {
+    if (linkable.identifier === MASK_LABEL && linkable.requires.length === 0) {
+      presets.push("mask");
+      continue;
+    }
+    const [only] = linkable.requires;
+    const kinds = linkable.requires.length === 1 && only.key === ANNOTATION_KIND && only.operator === DescriptorOperator.In && Array.isArray(only.value) ? (only.value as string[]) : null;
+    const spelled = kinds && SHAPE_PRESETS.filter((preset) => preset.kinds?.every((kind) => kinds.includes(kind)));
+    const covered = spelled && new Set(spelled.flatMap((preset) => preset.kinds ?? []));
+    if (linkable.identifier === ANNOTATION && kinds && covered && kinds.every((kind) => covered.has(kind))) {
+      presets.push(...spelled!.map((preset) => preset.value));
+      continue;
+    }
+    if (linkable.requires.length === 0) {
+      identifiers.push(linkable.identifier);
+      continue;
+    }
+    kept.push({ identifier: linkable.identifier, requires: linkable.requires.map(({ key, operator, value }) => ({ key, operator, value })) });
+  }
+  return { presets, identifiers, kept };
+};
+
+/** The linkables of these presets, bare identifiers and kept ones; none of them takes anything. */
+export const linkablesOf = (presets: readonly ShapePreset[], identifiers: readonly string[], kept: readonly LinkableInput[] = []): LinkableInput[] => {
+  const kinds = SHAPE_PRESETS.filter((preset) => presets.includes(preset.value)).flatMap((preset) => preset.kinds ?? []);
+  return [
+    ...(kinds.length ? [{ identifier: ANNOTATION, requires: [{ key: ANNOTATION_KIND, operator: DescriptorOperator.In, value: kinds }] }] : []),
+    ...(presets.includes("mask") ? [{ identifier: MASK_LABEL }] : []),
+    ...identifiers.map((identifier) => identifier.trim()).filter(Boolean).map((identifier) => ({ identifier })),
+    ...kept,
+  ];
+};
