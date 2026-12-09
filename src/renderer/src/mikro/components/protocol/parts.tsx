@@ -56,7 +56,7 @@ export const KindPicker = ({
     }
   };
   const kinds = data?.entityKinds ?? [];
-  const tagsFound = onTagsChange ? (data?.kindTags ?? []) : [];
+  const tagsFound = onTagsChange ? (data?.kindTags ?? []).slice(0, 8) : [];
   const typed = text.trim();
   const isNew = typed.length >= 2 && !kinds.some((kind) => kind.label.toLowerCase() === typed.toLowerCase());
   const nothing = value.length === 0 && tagged.length === 0;

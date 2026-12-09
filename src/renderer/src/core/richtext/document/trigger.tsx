@@ -8,8 +8,22 @@ import type { ReactNode } from "react";
  * the start of a line or after a space, it becomes a small input (`inputKey`,
  * drawn by `Input`, usually an `InlineCombobox`) holding what is typed after it.
  * A host uses it for its own inline things: mikro's "@" names a participant.
+ * `afterSpaceOnly` leaves the start of a line alone, for a character Markdown
+ * already means there ("#" for "# " headings).
  */
-export const createTriggerPlugin = ({ key, inputKey, trigger, Input }: { key: string; inputKey: string; trigger: string; Input: (props: PlateElementProps) => ReactNode }) => {
+export const createTriggerPlugin = ({
+  key,
+  inputKey,
+  trigger,
+  Input,
+  afterSpaceOnly,
+}: {
+  key: string;
+  inputKey: string;
+  trigger: string;
+  Input: (props: PlateElementProps) => ReactNode;
+  afterSpaceOnly?: boolean;
+}) => {
   const InputPlugin = createPlatePlugin({
     key: inputKey,
     editOnly: true,
@@ -20,7 +34,7 @@ export const createTriggerPlugin = ({ key, inputKey, trigger, Input }: { key: st
     editOnly: true,
     options: {
       trigger,
-      triggerPreviousCharPattern: /^\s?$/,
+      triggerPreviousCharPattern: afterSpaceOnly ? /^\s$/ : /^\s?$/,
       createComboboxInput: () => ({ type: inputKey, children: [{ text: "" }] }),
     },
     plugins: [InputPlugin],

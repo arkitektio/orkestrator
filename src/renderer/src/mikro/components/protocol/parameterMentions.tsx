@@ -151,5 +151,5 @@ export const ParameterMentionPlugin = createPlatePlugin({
   node: { isElement: true, isInline: true, isVoid: true, component: ParameterChip },
 });
 
-/** "#" in the text: name a value noted at each event, or declare one. */
-export const ParameterTriggerPlugin = createTriggerPlugin({ key: "parameter_trigger", inputKey: "parameter_input", trigger: "#", Input: ParameterInput });
+/** "#" after a space: name a value noted at each event, or declare one. At a line's start "# " stays a heading. */
+export const ParameterTriggerPlugin = createTriggerPlugin({ key: "parameter_trigger", inputKey: "parameter_input", trigger: "#", Input: ParameterInput, afterSpaceOnly: true });

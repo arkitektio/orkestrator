@@ -46,13 +46,15 @@ export const MentionChip = ({
   host: Pick<MentionHost<unknown, unknown>, "Edit" | "remove" | "opening">;
 }) => {
   const { Edit, remove, opening } = host;
-  const editable = !!Edit && !missing;
-  const [open, setOpen] = useState(() => editable && opening?.current === itemKey);
+  const [open, setOpen] = useState(false);
+  // The chip of the one just made opens as soon as it names something declared.
   useEffect(() => {
-    if (open && opening?.current === itemKey) opening.current = null;
-    // Only as it first appears: the chip of the one just made.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!Edit || missing || opening?.current !== itemKey) return;
+    opening.current = null;
+    setOpen(true);
+  }, [Edit, missing, opening, itemKey]);
+  // Renaming it from its own popover: for a moment the chip names the old key, which is gone. It stays open.
+  const marked = missing && !open;
 
   const chip = (
     <span
@@ -60,8 +62,8 @@ export const MentionChip = ({
       title={title}
       className={cn(
         "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-[0.92em] font-medium",
-        missing ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10",
-        editable && "cursor-pointer hover:bg-primary/20",
+        marked ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10",
+        Edit && !marked && "cursor-pointer hover:bg-primary/20",
       )}
     >
       <Icon className="size-3.5 shrink-0" />
@@ -70,10 +72,10 @@ export const MentionChip = ({
       {extra}
     </span>
   );
-  if (!editable) return chip;
+  if (!Edit) return chip;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => setOpen(next ? open || !missing : false)}>
       <PopoverTrigger asChild>{chip}</PopoverTrigger>
       <PopoverContent
         align="start"
