@@ -105,7 +105,7 @@ const MeasureRowEditor = ({
         <span className="text-xs text-muted-foreground">to</span>
         <Input className="h-8 w-20" placeholder="max" inputMode="decimal" aria-label="Plausible maximum" {...register(`${name}.max`)} />
       </div>
-      {protocols && source !== ReadoutSource.Attribute && (
+      {protocols && source === ReadoutSource.Scalar && (
         <GraphQLSearchField
           name={`${name}.protocol`}
           label="Only from measurements following"

@@ -73,7 +73,8 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
     feature: row.source === ReadoutSource.Attribute ? GENERAL_FEATURE : row.feature || GENERAL_FEATURE,
     source: row.source,
     sourceKey: marks ? undefined : row.sourceKey.trim() || undefined,
-    protocol: row.protocol || undefined,
+    // Only data a measurement recorded carries a protocol: scalars, not attributes or marks.
+    protocol: row.source === ReadoutSource.Scalar ? row.protocol || undefined : undefined,
     unit: marks ? undefined : row.unit.trim() || undefined,
     aggregate: marks ? ReadoutAggregate.Count : row.aggregate,
     range: min === null && max === null ? undefined : { min, max },

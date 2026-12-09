@@ -1,4 +1,4 @@
-import { useGraphQLDialog } from "@/core/dialogs/useGraphQLDialog";
+import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
 import { Button } from "@/core/ui/button";
 import { DialogBody, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { Form } from "@/core/ui/form";
@@ -112,7 +112,7 @@ const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () =>
 /** A curator's list of a kind's features: the parts links name, what may be each, and how many. */
 export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEntityKindFragment; /** Open with a new, empty feature to fill in. */ adding?: boolean }) => {
   const [setFeatures] = useSetKindFeaturesMutation({ refetchQueries: ["GetEntityKind", "KindFeatures", "EntityKindFeatures"] });
-  const submit = useGraphQLDialog(setFeatures, { errorTitle: "Couldn't change the features" });
+
   const form = useForm<Values>({
     defaultValues: { rows: adding ? [...rowsOf(kind), blank()] : rowsOf(kind), measures: kind.measures.map(rowOf) },
   });
@@ -126,33 +126,35 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
   // A narrowed `general` is kept as it is: this form leaves it alone.
   const general = kind.features.find((feature) => feature.general);
   const keptGeneral = general && general.linkables.length > 0 ? [{ key: GENERAL_FEATURE, linkables: general.linkables.map(({ identifier, requires }) => ({ identifier, requires: requires.map(({ key, operator, value }) => ({ key, operator, value })) })) }] : [];
+  // The input is built inside the submit, so a measure's range that is no number is reported in the dialog.
+  const { submit } = useDialogSubmit(
+    ({ rows, measures }: Values) =>
+      setFeatures({
+        variables: {
+          input: {
+            kind: kind.id,
+            features: [
+              ...keptGeneral,
+              ...rows
+                .filter((row) => keyOf(row.key))
+                .map((row) => ({
+                  key: keyOf(row.key),
+                  label: row.label.trim() || undefined,
+                  description: row.description.trim() || undefined,
+                  cardinality: row.cardinality,
+                  linkables: linkablesOf(row.presets, row.identifiers.split(","), row.kept),
+                })),
+            ],
+            measures: filledRows(measures).map(inputOf),
+          },
+        },
+      }),
+    { errorTitle: "Couldn't change the features" },
+  );
 
   return (
     <Form {...form}>
-      <DialogForm
-        onSubmit={form.handleSubmit(({ rows, measures }) =>
-          submit({
-            variables: {
-              input: {
-                kind: kind.id,
-                features: [
-                  ...keptGeneral,
-                  ...rows
-                    .filter((row) => keyOf(row.key))
-                    .map((row) => ({
-                      key: keyOf(row.key),
-                      label: row.label.trim() || undefined,
-                      description: row.description.trim() || undefined,
-                      cardinality: row.cardinality,
-                      linkables: linkablesOf(row.presets, row.identifiers.split(","), row.kept),
-                    })),
-                ],
-                measures: filledRows(measures).map(inputOf),
-              },
-            },
-          }),
-        )}
-      >
+      <DialogForm onSubmit={form.handleSubmit(submit)}>
         <DialogHeader>
           <DialogTitle>Features of {kind.label}</DialogTitle>
           <DialogDescription>

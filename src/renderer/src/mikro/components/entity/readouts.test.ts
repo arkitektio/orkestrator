@@ -25,6 +25,11 @@ describe("readout measures", () => {
     expect(marks).toMatchObject({ aggregate: ReadoutAggregate.Count, unit: undefined, sourceKey: undefined });
   });
 
+  it("keeps a protocol only on scalars, which a measurement's data carries", () => {
+    expect(inputOf({ ...blankMeasure(), key: "a", protocol: "7" }).protocol).toBe("7");
+    expect(inputOf({ ...blankMeasure(), key: "m", source: ReadoutSource.Marks, protocol: "7" }).protocol).toBeUndefined();
+  });
+
   it("refuses a range that is not a number", () => {
     expect(() => inputOf({ ...blankMeasure(), key: "a", min: "ten" })).toThrow(/not a number/);
   });

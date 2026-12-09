@@ -1,4 +1,4 @@
-import { useGraphQLDialog } from "@/core/dialogs/useGraphQLDialog";
+import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
 import { Button } from "@/core/ui/button";
 import { DialogBody, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { ErrorNote } from "@/core/ui/error-note";
@@ -27,7 +27,20 @@ const kindsOf = (project: Project, slot: string): KindMeasuresFragment[] => {
 
 const Editor = ({ project }: { project: Project }) => {
   const [setReadout] = useSetProjectReadoutMutation({ refetchQueries: ["ProjectReadouts", "ReadoutTable"] });
-  const submit = useGraphQLDialog(setReadout, { errorTitle: "Couldn't set the readout" });
+  // The input is built inside the submit, so a range that is no number is reported in the dialog.
+  const { submit } = useDialogSubmit(
+    (values: Values) =>
+      setReadout({
+        variables: {
+          input: {
+            project: project.id,
+            slot: values.slot === FIRST ? undefined : values.slot,
+            measures: filledRows(values.measures).map(inputOf),
+          },
+        },
+      }),
+    { errorTitle: "Couldn't set the readout" },
+  );
   const current = project.readout;
   const firstSlot = project.layout[0]?.key ?? FIRST;
   const startSlot = current?.slot ?? firstSlot;
@@ -51,17 +64,7 @@ const Editor = ({ project }: { project: Project }) => {
   return (
     <Form {...form}>
       <DialogForm
-        onSubmit={form.handleSubmit((values) =>
-          submit({
-            variables: {
-              input: {
-                project: project.id,
-                slot: values.slot === FIRST ? undefined : values.slot,
-                measures: filledRows(values.measures).map(inputOf),
-              },
-            },
-          }),
-        )}
+        onSubmit={form.handleSubmit(submit)}
       >
         <DialogHeader>
           <DialogTitle>Readout of {project.name}</DialogTitle>
