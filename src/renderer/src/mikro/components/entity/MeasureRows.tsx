@@ -4,7 +4,14 @@ import { Input } from "@/core/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { Plus, X } from "lucide-react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
-import { ReadoutAggregate, ReadoutSource, useProtocolOptionsLazyQuery } from "../../api/graphql";
+import {
+  ReadoutAggregate,
+  ReadoutSource,
+  ReadoutWithin,
+  useEntityKindOptionsLazyQuery,
+  useKindFeaturesQuery,
+  useProtocolOptionsLazyQuery,
+} from "../../api/graphql";
 import { featureLabel, GENERAL_FEATURE } from "./features";
 import { AGGREGATE_LABELS, blankMeasure, type MeasureRow, SOURCE_LABELS } from "./readouts";
 
@@ -52,11 +59,18 @@ const MeasureRowEditor = ({
   const { register } = useFormContext<Values>();
   const [searchProtocols] = useProtocolOptionsLazyQuery();
   const name = `measures.${index}` as const;
-  const [source, feature] = useWatch<Values>({ name: [`${name}.source`, `${name}.feature`] }) as [ReadoutSource, string];
+  const [searchKinds] = useEntityKindOptionsLazyQuery();
+  const [source, feature, within, kind] = useWatch<Values>({
+    name: [`${name}.source`, `${name}.feature`, `${name}.within`, `${name}.kind`],
+  }) as [ReadoutSource, string, ReadoutWithin, string | null];
+  const inside = within === ReadoutWithin.Inside;
+  // Inside the data, the feature is the inside kind's (an AIS is a Neuron's), not the row's.
+  const { data: insideKind } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !inside || !kind });
+  const choices: FeatureChoice[] = inside ? (insideKind?.entityKind.features ?? []) : features;
   const featureOptions = [
-    ...features.map((f) => ({ value: f.key, label: featureLabel({ key: f.key, label: f.label, general: f.general ?? f.key === GENERAL_FEATURE }) })),
+    ...choices.map((f) => ({ value: f.key, label: featureLabel({ key: f.key, label: f.label, general: f.general ?? f.key === GENERAL_FEATURE }) })),
     // A feature the kinds no longer declare stays visible, so it can be changed.
-    ...(features.some((f) => f.key === feature) ? [] : [{ value: feature, label: feature }]),
+    ...(choices.some((f) => f.key === feature) ? [] : [{ value: feature, label: feature }]),
   ];
 
   return (
@@ -64,8 +78,20 @@ const MeasureRowEditor = ({
       <div className="flex flex-wrap items-center gap-2">
         <Input className="h-8 w-48" placeholder="AIS length" aria-label="Label" {...register(`${name}.label`)} />
         <Input className="h-8 w-40 font-mono" placeholder="ais_length" aria-label="Key" {...register(`${name}.key`)} />
-        <span className="text-xs text-muted-foreground">of</span>
-        {source === ReadoutSource.Attribute ? (
+        <Choose
+          name={`${name}.within`}
+          className="h-8 w-44"
+          options={[
+            { value: ReadoutWithin.Self, label: "of the member" },
+            { value: ReadoutWithin.Inside, label: "inside its data, of" },
+          ]}
+        />
+        {inside && (
+          <div className="w-44">
+            <GraphQLSearchField name={`${name}.kind`} label="" placeholder="a kind: Neuron" searchQuery={searchKinds} />
+          </div>
+        )}
+        {source === ReadoutSource.Attribute && !inside ? (
           <span className="text-sm">{featureLabel({ key: GENERAL_FEATURE, general: true })}</span>
         ) : (
           <Choose name={`${name}.feature`} options={featureOptions} />
@@ -77,7 +103,9 @@ const MeasureRowEditor = ({
       <div className="flex flex-wrap items-center gap-2">
         <Choose
           name={`${name}.source`}
-          options={Object.values(ReadoutSource).map((value) => ({ value, label: SOURCE_LABELS[value] }))}
+          options={Object.values(ReadoutSource)
+            .filter((value) => !inside || value !== ReadoutSource.Attribute)
+            .map((value) => ({ value, label: inside && value === ReadoutSource.Marks ? "Count of them" : SOURCE_LABELS[value] }))}
         />
         {source === ReadoutSource.Scalar && (
           <Input className="h-8 w-60 font-mono" placeholder="ais_suite/ais_length" aria-label="Scalar key" {...register(`${name}.sourceKey`)} />
@@ -105,7 +133,7 @@ const MeasureRowEditor = ({
         <span className="text-xs text-muted-foreground">to</span>
         <Input className="h-8 w-20" placeholder="max" inputMode="decimal" aria-label="Plausible maximum" {...register(`${name}.max`)} />
       </div>
-      {protocols && source === ReadoutSource.Scalar && (
+      {protocols && source === ReadoutSource.Scalar && !inside && (
         <GraphQLSearchField
           name={`${name}.protocol`}
           label="Only from measurements following"

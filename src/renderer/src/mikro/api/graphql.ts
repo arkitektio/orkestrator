@@ -14152,6 +14152,8 @@ export type ReadoutMeasure = {
   description?: Maybe<Scalars['String']['output']>;
   feature: Scalars['String']['output'];
   key: Scalars['String']['output'];
+  /** Within INSIDE: the kind whose feature the places are */
+  kind?: Maybe<Scalars['ID']['output']>;
   label?: Maybe<Scalars['String']['output']>;
   /** Only data recorded by a measurement following it */
   protocol?: Maybe<Scalars['ID']['output']>;
@@ -14160,6 +14162,8 @@ export type ReadoutMeasure = {
   /** The scalars' key (`ais_suite/ais_length`) or the attribute's */
   sourceKey?: Maybe<Scalars['String']['output']>;
   unit?: Maybe<Scalars['String']['output']>;
+  /** SELF: the row's own feature; INSIDE: places inside the data the row is of */
+  within: ReadoutWithin;
 };
 
 /** One measure of a readout: what it reads, on which feature, and how it makes one value */
@@ -14171,6 +14175,8 @@ export type ReadoutMeasureInput = {
   feature?: Scalars['String']['input'];
   /** Its column: `ais_length` */
   key: Scalars['String']['input'];
+  /** Within INSIDE: the kind whose feature the places are (an AIS is a Neuron's) */
+  kind?: InputMaybe<Scalars['ID']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
   /** Only data recorded by a measurement following this protocol */
   protocol?: InputMaybe<Scalars['ID']['input']>;
@@ -14181,6 +14187,8 @@ export type ReadoutMeasureInput = {
   sourceKey?: InputMaybe<Scalars['String']['input']>;
   /** The unit to give it in; the first value's when none */
   unit?: InputMaybe<Scalars['String']['input']>;
+  /** SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s `feature` (an AIS on an image of the sample) */
+  within?: ReadoutWithin;
 };
 
 /** A measure's plausible range: a value outside it is warned of */
@@ -14223,6 +14231,12 @@ export type ReadoutTable = {
   /** Whether you are blind to the project: its rows come without values or groups */
   withheld: Scalars['Boolean']['output'];
 };
+
+/** Whose a readout measure reads: SELF, the row's own feature; INSIDE, the places inside the data it is of (an AIS marked on an image of the sample), by their kind and feature */
+export enum ReadoutWithin {
+  Inside = 'INSIDE',
+  Self = 'SELF'
+}
 
 /** One time data was acquired; `supersedes` corrects a record, with `retracts` withdraws it */
 export type RecordMeasurementInput = {
@@ -20446,7 +20460,7 @@ export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: 
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
 
-export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
+export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
 
 export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
@@ -29030,6 +29044,8 @@ export const ReadoutMeasureFragmentDoc = gql`
     min
     max
   }
+  within
+  kind
 }
     `;
 export const RelationTypeRefFragmentDoc = gql`

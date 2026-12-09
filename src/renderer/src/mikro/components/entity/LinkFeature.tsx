@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
+  useCreateClassMentionMutation,
   useCreateEntityMutation,
   useCreateInstanceMentionMutation,
   useFeatureOptionsLazyQuery,
@@ -17,17 +18,22 @@ import {
   useThingOptionsLazyQuery,
 } from "../../api/graphql";
 import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, type Place, placeOf } from "./features";
-import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
+import { classVerbOf, instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
 import { useKindPicker } from "./pickers";
 
 type Picked = { id: string; label: string };
+/** "No particular one": the place is a feature of some thing of the kind (a class mention). */
+const ANY = "*";
+type Link = (entity: string, feature: string, kind: string) => Promise<void>;
 type Row = { value: string; label: string; description?: string | null };
 type Match = Row & { entity: string; feature: string };
 
 /**
  * Link this data (or shape) to a feature of a thing, in place, one step at a time: what kind
  * (a Sample), which one (Sample 12, or a new one), and, when its kind has parts this place may
- * be or be about, which part. Each step is ranked: what it is now, what was linked lately from
+ * be or be about, which part. A shape may also stop short of naming the thing: "any Neuron",
+ * then its part ("a Neuron's AIS"), which a readout still counts inside the data it lies on.
+ * Each step is ranked: what it is now, what was linked lately from
  * places like it, what was made around the acquisition. Typed at the start, the search also
  * finds a feature of a thing outright ("neuron 7 soma").
  */
@@ -38,13 +44,20 @@ export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLin
   const { data: shape } = useAnnotationShapeKindQuery({ variables: { id: target.id }, skip: target.kind !== "annotation" });
   const place = placeOf(target, shape?.annotation.kind);
   const [mention] = useCreateInstanceMentionMutation({ refetchQueries: ["GetInstanceMentions", "GetEntity"] });
+  const [classify] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions"] });
+  const classifies = target.kind === "annotation" ? classVerbOf(target) : undefined;
 
-  const link = async (entity: string, feature: string) => {
+  const link: Link = async (entity, feature, kind) => {
     const source = await resolveSource(client, target);
-    await mention({ variables: { input: { verb, entity, source, feature } } });
+    if (entity === ANY) {
+      if (!classifies) throw new Error("Only a shape can be some thing of a kind; data is of one");
+      await classify({ variables: { input: { verb: classifies, kind, source, feature } } });
+    } else {
+      await mention({ variables: { input: { verb, entity, source, feature } } });
+    }
     onLinked?.();
   };
-  return <DrillSearch place={place} id={target.id} link={link} curator={curator} />;
+  return <DrillSearch place={place} id={target.id} link={link} curator={curator} anyOne={!!classifies} />;
 };
 
 const DrillSearch = ({
@@ -52,11 +65,14 @@ const DrillSearch = ({
   id,
   link,
   curator,
+  anyOne,
 }: {
   place: Place;
   id: string;
-  link: (entity: string, feature: string) => Promise<void>;
+  link: Link;
   curator: boolean;
+  /** Whether "no particular one" may be said: shapes, not data. */
+  anyOne: boolean;
 }) => {
   const [kind, setKind] = useState<Picked | null>(null);
   const [thing, setThing] = useState<Picked | null>(null);
@@ -126,7 +142,7 @@ const DrillSearch = ({
       .finally(() => setBusy(false));
   };
   const finish = (entity: string, feature: string) =>
-    link(entity, feature).then(() => {
+    link(entity, feature, kind?.id ?? "").then(() => {
       reset();
       setFocused(false);
     });
@@ -219,6 +235,12 @@ const DrillSearch = ({
                 {thingRows.map((row) => (
                   <Option key={`thing:${row.value}`} row={row} onSelect={() => run(() => pickThing({ id: row.value, label: row.label }))} />
                 ))}
+                {anyOne && (
+                  <Option
+                    row={{ value: ANY, label: `Any ${kind.label}`, description: "No particular one: say only what kind it is" }}
+                    onSelect={() => run(() => pickThing({ id: ANY, label: `any ${kind.label}` }))}
+                  />
+                )}
                 {thingName && (
                   <Create
                     label={`New ${kind.label} “${thingName}”`}
@@ -240,7 +262,7 @@ const DrillSearch = ({
                     key={`part:${feature.key}`}
                     row={{
                       value: feature.key,
-                      label: feature.key === GENERAL_FEATURE ? `The whole ${thing.label}` : featureLabel(feature),
+                      label: feature.key === GENERAL_FEATURE ? (thing.id === ANY ? `Just ${thing.label}` : `The whole ${thing.label}`) : featureLabel(feature),
                       description: feature.key === GENERAL_FEATURE ? null : feature.description,
                     }}
                     onSelect={() => run(() => finish(thing.id, feature.key))}

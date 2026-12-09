@@ -13,6 +13,9 @@ fragment ReadoutMeasure on ReadoutMeasure {
     min
     max
   }
+  # SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s feature.
+  within
+  kind
 }
 
 # One version of a project's readout.

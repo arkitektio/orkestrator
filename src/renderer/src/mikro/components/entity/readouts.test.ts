@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ReadoutAggregate, ReadoutSource } from "../../api/graphql";
+import { ReadoutAggregate, ReadoutSource, ReadoutWithin } from "../../api/graphql";
 import { blankMeasure, cellText, defaultsMissing, filledRows, inputOf, measureKeyOf, rowOf } from "./readouts";
 
 describe("readout measures", () => {
@@ -28,6 +28,14 @@ describe("readout measures", () => {
   it("keeps a protocol only on scalars, which a measurement's data carries", () => {
     expect(inputOf({ ...blankMeasure(), key: "a", protocol: "7" }).protocol).toBe("7");
     expect(inputOf({ ...blankMeasure(), key: "m", source: ReadoutSource.Marks, protocol: "7" }).protocol).toBeUndefined();
+  });
+
+  it("reads inside the data by another kind's feature, and wants that kind", () => {
+    const row = { ...blankMeasure(), label: "AIS count", feature: "ais", source: ReadoutSource.Marks, within: ReadoutWithin.Inside, kind: "7" };
+    expect(inputOf(row)).toMatchObject({ key: "ais_count", feature: "ais", within: ReadoutWithin.Inside, kind: "7", aggregate: ReadoutAggregate.Count });
+    expect(inputOf({ ...row, source: ReadoutSource.Scalar, sourceKey: "ais_suite/ais_length", protocol: "3" }).protocol).toBeUndefined();
+    expect(() => inputOf({ ...row, kind: null })).toThrow(/what kind of thing is inside/);
+    expect(inputOf({ ...blankMeasure(), label: "x", kind: "7" }).kind).toBeUndefined();
   });
 
   it("refuses a range that is not a number", () => {

@@ -4,6 +4,7 @@ import {
   type ReadoutMeasureFragment,
   type ReadoutMeasureInput,
   ReadoutSource,
+  ReadoutWithin,
 } from "../../api/graphql";
 import { GENERAL_FEATURE } from "./features";
 
@@ -19,6 +20,9 @@ export type MeasureRow = {
   aggregate: ReadoutAggregate;
   min: string;
   max: string;
+  /** SELF: the row's own feature; INSIDE: places inside its data, of `kind`'s feature. */
+  within: ReadoutWithin;
+  kind: string | null;
 };
 
 export const blankMeasure = (): MeasureRow => ({
@@ -32,6 +36,8 @@ export const blankMeasure = (): MeasureRow => ({
   aggregate: ReadoutAggregate.Only,
   min: "",
   max: "",
+  within: ReadoutWithin.Self,
+  kind: null,
 });
 
 export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
@@ -45,6 +51,8 @@ export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
   aggregate: measure.aggregate,
   min: measure.range?.min == null ? "" : String(measure.range.min),
   max: measure.range?.max == null ? "" : String(measure.range.max),
+  within: measure.within,
+  kind: measure.kind ?? null,
 });
 
 const numberOf = (typed: string): number | null => {
@@ -67,6 +75,8 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
   const min = numberOf(row.min);
   const max = numberOf(row.max);
   const marks = row.source === ReadoutSource.Marks;
+  const inside = row.within === ReadoutWithin.Inside;
+  if (inside && !row.kind) throw new Error(`${row.label || row.key || "A measure"}: what kind of thing is inside? (an AIS is a Neuron's)`);
   return {
     key: measureKeyOf(row.key || row.label),
     label: row.label.trim() || undefined,
@@ -74,10 +84,12 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
     source: row.source,
     sourceKey: marks ? undefined : row.sourceKey.trim() || undefined,
     // Only data a measurement recorded carries a protocol: scalars, not attributes or marks.
-    protocol: row.source === ReadoutSource.Scalar ? row.protocol || undefined : undefined,
+    protocol: row.source === ReadoutSource.Scalar && !inside ? row.protocol || undefined : undefined,
     unit: marks ? undefined : row.unit.trim() || undefined,
     aggregate: marks ? ReadoutAggregate.Count : row.aggregate,
     range: min === null && max === null ? undefined : { min, max },
+    within: row.within,
+    kind: inside ? row.kind : undefined,
   };
 };
 

@@ -16665,6 +16665,9 @@ type ReadoutMeasure {
   description: String
   feature: String!
   key: String!
+
+  """Within INSIDE: the kind whose feature the places are"""
+  kind: ID
   label: String
 
   """Only data recorded by a measurement following it"""
@@ -16675,6 +16678,11 @@ type ReadoutMeasure {
   """The scalars' key (`ais_suite/ais_length`) or the attribute's"""
   sourceKey: String
   unit: String
+
+  """
+  SELF: the row's own feature; INSIDE: places inside the data the row is of
+  """
+  within: ReadoutWithin!
 }
 
 """
@@ -16692,6 +16700,11 @@ input ReadoutMeasureInput {
 
   """Its column: `ais_length`"""
   key: String!
+
+  """
+  Within INSIDE: the kind whose feature the places are (an AIS is a Neuron's)
+  """
+  kind: ID = null
   label: String = null
 
   """Only data recorded by a measurement following this protocol"""
@@ -16708,6 +16721,11 @@ input ReadoutMeasureInput {
 
   """The unit to give it in; the first value's when none"""
   unit: String = null
+
+  """
+  SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s `feature` (an AIS on an image of the sample)
+  """
+  within: ReadoutWithin! = SELF
 }
 
 """A measure's plausible range: a value outside it is warned of"""
@@ -16755,6 +16773,14 @@ type ReadoutTable {
   Whether you are blind to the project: its rows come without values or groups
   """
   withheld: Boolean!
+}
+
+"""
+Whose a readout measure reads: SELF, the row's own feature; INSIDE, the places inside the data it is of (an AIS marked on an image of the sample), by their kind and feature
+"""
+enum ReadoutWithin {
+  INSIDE
+  SELF
 }
 
 """
