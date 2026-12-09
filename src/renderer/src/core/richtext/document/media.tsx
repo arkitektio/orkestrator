@@ -2,7 +2,7 @@ import { reportError } from "@/core/notify";
 import { cn } from "@/core/util/utils";
 import { ImageIcon, Trash2 } from "lucide-react";
 import type { ComponentType } from "react";
-import { PathApi, type PluginConfig, type TElement } from "platejs";
+import { type Path, PathApi, type PluginConfig, type TElement } from "platejs";
 import {
   createTPlatePlugin,
   PlateElement,
@@ -45,6 +45,8 @@ export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
  * upload finishes, before the host has heard of its id.
  */
 const previews = new Map<string, string>();
+/** Finished uploads, by upload key: an undo or redo that brings back a node still marked uploading is named from here. */
+const finished = new Map<string, string>();
 
 type ImageConfig = PluginConfig<
   "img",
@@ -130,14 +132,26 @@ const ImageElement = (props: PlateElementProps<TImageElement>) => {
 
 const isPicture = (file: File) => file.type.startsWith("image/");
 
+/** Where an upload's picture is now, if it is still in the document. */
+const findUpload = (editor: PlateEditor, uploadId: string) =>
+  editor.api.node<TImageElement>({ at: [], match: (n) => (n as TImageElement).uploadId === uploadId })?.[1];
+
+/** Name a finished upload's picture by its id. Not an edit of its own: ⌘Z skips it, so it can never go back to "uploading". */
+const settle = (editor: PlateEditor, path: Path, media: string) =>
+  editor.tf.withoutSaving(() => {
+    editor.tf.setNodes<TImageElement>({ media }, { at: path });
+    editor.tf.unsetNodes("uploadId", { at: path });
+  });
+
 /**
- * Put `files` in as pictures after the caret's block (in its place when that
- * is empty), each showing at once and named by its id once uploaded. A failed
- * upload takes its picture out again and says why.
+ * Put `files` in as pictures: at `at`, or after the caret's block (in its
+ * place when that is empty). Each shows at once and is named by its id once
+ * uploaded; a failed upload takes its picture out again and says why.
  */
-export const insertImageFiles = (editor: PlateEditor, files: Iterable<File>) => {
+export const insertImageFiles = (editor: PlateEditor, files: Iterable<File>, { at }: { at?: Path } = {}) => {
   const upload = editor.getOptions(ImagePlugin).upload;
   if (!upload) return;
+  let next = at;
   for (const file of files) {
     if (!isPicture(file)) continue;
     if (file.size > MAX_IMAGE_BYTES) {
@@ -148,28 +162,30 @@ export const insertImageFiles = (editor: PlateEditor, files: Iterable<File>) => 
     previews.set(uploadId, URL.createObjectURL(file));
     const node: TImageElement = { type: ImagePlugin.key, uploadId, caption: "", children: [{ text: "" }] };
 
-    const entry = editor.api.block();
-    if (entry && editor.api.isEmpty(entry[0]) && entry[0].type === "p") {
-      editor.tf.replaceNodes(node, { at: entry[1] });
+    if (next) {
+      editor.tf.insertNodes(node, { at: next });
+      next = PathApi.next(next);
     } else {
-      editor.tf.insertNodes(node, { at: entry ? PathApi.next(entry[1]) : undefined, select: true });
+      const entry = editor.api.block();
+      if (entry && editor.api.isEmpty(entry[0]) && entry[0].type === "p") {
+        editor.tf.replaceNodes(node, { at: entry[1] });
+      } else {
+        editor.tf.insertNodes(node, { at: entry ? PathApi.next(entry[1]) : undefined, select: true });
+      }
     }
 
-    const at = () => editor.api.node<TImageElement>({ at: [], match: (n) => (n as TImageElement).uploadId === uploadId })?.[1];
     upload(file).then(
       (media) => {
+        finished.set(uploadId, media);
         previews.set(media, previews.get(uploadId)!);
-        previews.delete(uploadId);
-        const path = at();
-        if (!path) return;
-        editor.tf.setNodes<TImageElement>({ media }, { at: path });
-        editor.tf.unsetNodes("uploadId", { at: path });
+        const path = findUpload(editor, uploadId);
+        if (path) settle(editor, path, media);
       },
       (error) => {
-        const path = at();
-        if (path) editor.tf.removeNodes({ at: path });
         URL.revokeObjectURL(previews.get(uploadId) ?? "");
         previews.delete(uploadId);
+        const path = findUpload(editor, uploadId);
+        if (path) editor.tf.withoutSaving(() => editor.tf.removeNodes({ at: path }));
         reportError(error, `Couldn't upload ${file.name}`);
       },
     );
@@ -206,7 +222,22 @@ export const ImagePlugin = createTPlatePlugin<ImageConfig>({
       return true;
     },
   },
-});
+}).overrideEditor(({ editor, tf: { normalizeNode } }) => ({
+  transforms: {
+    // A picture that is neither stored nor uploading cannot be saved: a Markdown or
+    // HTML image pasted by its URL, or an upload that failed. An undo or redo can
+    // bring back one marked uploading whose upload has since finished: name it.
+    normalizeNode(entry, options) {
+      const [node, path] = entry as [TImageElement, Path];
+      if (node.type === ImagePlugin.key && !node.media) {
+        const media = node.uploadId ? finished.get(node.uploadId) : undefined;
+        if (media) return settle(editor as PlateEditor, path, media);
+        if (!node.uploadId || !previews.has(node.uploadId)) return editor.tf.removeNodes({ at: path });
+      }
+      return normalizeNode(entry, options);
+    },
+  },
+}));
 
 /** "Picture" for the slash menu and Insert: pick image files to upload. */
 export const IMAGE_COMMAND: BlockCommand = {

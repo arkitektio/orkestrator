@@ -38,8 +38,8 @@ import { ListPlugin } from "@platejs/list/react";
 import { MarkdownPlugin } from "@platejs/markdown";
 import { SlashInputPlugin, SlashPlugin } from "@platejs/slash-command/react";
 import { TogglePlugin } from "@platejs/toggle/react";
-import { type AnyPluginConfig, ExitBreakPlugin, KEYS, TrailingBlockPlugin } from "platejs";
-import type { PlatePlugin } from "platejs/react";
+import { type AnyPluginConfig, ExitBreakPlugin, KEYS, type Path, TrailingBlockPlugin } from "platejs";
+import type { PlateEditor, PlatePlugin } from "platejs/react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import remarkGfm from "remark-gfm";
@@ -60,6 +60,7 @@ import {
   KbdLeaf,
   ToggleElement,
 } from "./elements";
+import { insertImageFiles } from "./media";
 import { createSlashInputElement } from "./slash";
 
 /** The blocks that indent (and so can be list items, or sit folded under a toggle). */
@@ -126,6 +127,8 @@ export const documentPlugins = ({ plugins = [], commands = [] }: { plugins?: rea
   ExitBreakPlugin.configure({ shortcuts: { insert: { keys: "mod+enter" }, insertBefore: { keys: "mod+shift+enter" } } }),
   TrailingBlockPlugin,
   (DndPlugin as PlatePlugin).configure({
+    // A file dropped on a block lands here, not in the editor's own drop handler.
+    options: { onDropFiles: ({ dragItem, editor, target }: { dragItem: { files: FileList }; editor: PlateEditor; target?: Path }) => insertImageFiles(editor, Array.from(dragItem.files), { at: target }) },
     render: {
       aboveNodes: BlockDraggable,
       aboveSlate: ({ children }) => <DndProvider backend={HTML5Backend}>{children}</DndProvider>,
