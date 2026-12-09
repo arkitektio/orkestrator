@@ -17,7 +17,16 @@ const text = (value: unknown) => (typeof value === "boolean" ? (value ? "yes" : 
  * attribute) shown too. Double-click a value to change it, right-click it for
  * the values it held before.
  */
-export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity; history: readonly Change[] }) => {
+export const EntityAttributes = ({
+  entity,
+  history,
+  columns = 3,
+}: {
+  entity: AttributedEntity;
+  history: readonly Change[];
+  /** 1 in a sidebar, where the page's breakpoints say nothing about the room. */
+  columns?: 1 | 2 | 3;
+}) => {
   const { openDialog } = useDialog();
   const values = (entity.attributes ?? {}) as Record<string, unknown>;
   const declared = entity.kind.attributes;
@@ -58,7 +67,7 @@ export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity
         )
       }
     >
-      <PropertyGrid columns={3} rows={rows} />
+      <PropertyGrid columns={columns} rows={rows} />
       {history.length > 1 && (
         <details className="mt-3 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Changed {history.length - 1} times</summary>

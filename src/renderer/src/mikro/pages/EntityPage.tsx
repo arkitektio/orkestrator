@@ -1,18 +1,19 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { MikroEntity, MikroEntityKind, MikroProject } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { Switch } from "@/core/ui/switch";
 import { BrainCircuit, ChevronRight, Plus } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useGetEntityQuery, useGetInstanceMentionsQuery, useGetProjectsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
+import { useGetEntityQuery, useGetInstanceMentionsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
 import { entityAtlasLink } from "../components/atlas/links";
 import { EntityCard } from "../components/cards/KnowledgeCards";
 import { CATEGORY_LABEL } from "../components/entity/categories";
 import { EntityAttributes } from "../components/entity/EntityAttributes";
+import { EntityProjects } from "../components/entity/EntityKnowledge";
 import { RelationsPanel } from "../components/entity/RelationsPanel";
 import { ancestorsOf } from "../components/entity/entityFacts";
 import { EntityTimeline } from "../components/entity/EntityTimeline";
@@ -25,24 +26,6 @@ import { Chip, IdChip, Panel, When, who } from "../components/knowledge/parts";
 import { KindChip, MentionTable } from "../components/knowledge/tables";
 import { EntityMeasured } from "../components/lineage/MeasuredSection";
 import { MIKRO_HELP } from "../help";
-
-/** The projects holding it, also through what it is part of. */
-const Projects = ({ entity }: { entity: string }) => {
-  const { data } = useGetProjectsQuery({ variables: { filters: { entity }, pagination: { limit: 50 } } });
-  const projects = data?.projects ?? [];
-  if (projects.length === 0) return <span>In no project</span>;
-  return (
-    <ul className="flex flex-col gap-0.5">
-      {projects.map((project) => (
-        <li key={project.id}>
-          <MikroProject.DetailLink object={project} className="text-foreground hover:underline">
-            {project.name}
-          </MikroProject.DetailLink>
-        </li>
-      ))}
-    </ul>
-  );
-};
 
 /** Data about it; with its parts, data about anything it is made of. */
 const Data = ({ entity }: { entity: string }) => {
@@ -125,7 +108,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
               ["Part of", entity.partOf && <MikroEntity.DetailLink key="partOf" object={entity.partOf} className="text-foreground hover:underline">{entity.partOf.name}</MikroEntity.DetailLink>],
               ["Reference", entity.reference && <span key="reference" className="font-mono">{entity.reference}</span>],
               ["Frame", entity.frame?.name],
-              ["Projects", <Projects key="projects" entity={entity.id} />],
+              ["Projects", <EntityProjects key="projects" entity={entity.id} />],
               ["Recorded", <span key="recorded"><When at={entity.createdAt} />{entity.creator && <> by {who(entity.creator)}</>}</span>],
             ]}
           />
