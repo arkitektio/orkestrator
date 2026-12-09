@@ -1298,7 +1298,7 @@ export type ArrayDatasetFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
-  /** Only the datasets acquired on this instrument: a microscope state at one of their anchors names it */
+  /** Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it */
   instrument?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
   labelledBy?: InputMaybe<AnnotationKind>;
@@ -1319,6 +1319,8 @@ export type ArrayDatasetFilter = {
   search?: InputMaybe<Scalars['String']['input']>;
   /** Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps */
   segmentation?: InputMaybe<SegmentationKind>;
+  /** Only the datasets acquired on any revision of this setup */
+  setup?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both */
   sourceFile?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the datasets converted from one series of a file. Pair it with `sourceFile`; alone it matches that series identifier in any file */
@@ -3973,6 +3975,13 @@ export type CreateSeriesChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Input for a setup: a name, and the instruments that are its revisions */
+export type CreateSetupInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  instruments?: Array<Scalars['ID']['input']>;
+  name: Scalars['String']['input'];
+};
+
 /** Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose contents are the ids, or the table whose rows they are. Carried on the axis, identified-exactly-once is a property of this input rather than a rule the server enforces. Nothing about the matrix itself is declared: the spec, shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them */
 export type CreateSparseDatasetInput = {
   anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
@@ -4127,6 +4136,8 @@ export enum CtAcquisitionKind {
 export type CtState = {
   __typename?: 'CtState';
   id: Scalars['ID']['output'];
+  /** The instrument the state names, null when it names none */
+  instrument?: Maybe<Instrument>;
   /** The recorded scanner state: tube, exposure and reconstruction as quantities, everything else as per-device named settings */
   state: CtStateGraph;
 };
@@ -4135,6 +4146,7 @@ export type CtState = {
 export type CtStateGraph = {
   __typename?: 'CtStateGraph';
   acquisition?: Maybe<CtAcquisitionKind>;
+  components: Array<DeviceComponentState>;
   contrastAgent?: Maybe<Scalars['String']['output']>;
   convolutionKernel?: Maybe<Scalars['String']['output']>;
   devices: Array<DeviceState>;
@@ -4143,6 +4155,7 @@ export type CtStateGraph = {
   exposureTime?: Maybe<Scalars['Duration']['output']>;
   focalSpot?: Maybe<Scalars['Length']['output']>;
   gantryTilt?: Maybe<Scalars['Angle']['output']>;
+  instrument?: Maybe<Scalars['String']['output']>;
   pitch?: Maybe<Scalars['Float']['output']>;
   projections?: Maybe<Scalars['Int']['output']>;
   sliceThickness?: Maybe<Scalars['Length']['output']>;
@@ -4155,6 +4168,7 @@ export type CtStateGraph = {
 /** The recorded CT scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the DICOM CT Image module; everything else (detector, filter, collimation) is per-device named settings. Voxel spacing is a transformation edge: it does not belong here */
 export type CtStateInput = {
   acquisition?: InputMaybe<CtAcquisitionKind>;
+  components?: Array<DeviceComponentStateInput>;
   contrastAgent?: InputMaybe<Scalars['String']['input']>;
   convolutionKernel?: InputMaybe<Scalars['String']['input']>;
   devices?: Array<DeviceStateInput>;
@@ -4163,6 +4177,8 @@ export type CtStateInput = {
   exposureTime?: InputMaybe<Scalars['Duration']['input']>;
   focalSpot?: InputMaybe<Scalars['Length']['input']>;
   gantryTilt?: InputMaybe<Scalars['Angle']['input']>;
+  instrument?: InputMaybe<Scalars['String']['input']>;
+  instrumentGraph?: InputMaybe<DeviceGraphInput>;
   pitch?: InputMaybe<Scalars['Float']['input']>;
   projections?: InputMaybe<Scalars['Int']['input']>;
   sliceThickness?: InputMaybe<Scalars['Length']['input']>;
@@ -4557,6 +4573,11 @@ export type DeleteSceneSnapshotInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Input for deleting a setup. Its instruments stay, ungrouped */
+export type DeleteSetupInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Input for deleting a sparse dataset by ID */
 export type DeleteSparseDatasetInput = {
   /** Also delete everything made from it -- the closure `preflightDelete<Model>` lists: derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset. Without it, a delete of something anything was made from is refused, naming what */
@@ -4784,6 +4805,99 @@ export type DetectorElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** One part of an instrument that is not a light path: a scanner, a coil, an amplifier, a headstage */
+export type DeviceComponent = {
+  __typename?: 'DeviceComponent';
+  id: Scalars['ID']['output'];
+  kind: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  model?: Maybe<Scalars['String']['output']>;
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  settings: Array<Setting>;
+};
+
+/** Components of which at most one is engaged at a time */
+export type DeviceComponentGroup = {
+  __typename?: 'DeviceComponentGroup';
+  components: Array<Scalars['ID']['output']>;
+  name: Scalars['String']['output'];
+};
+
+/** Components of which at most one is engaged at a time */
+export type DeviceComponentGroupInput = {
+  components: Array<Scalars['ID']['input']>;
+  name: Scalars['String']['input'];
+};
+
+/** One part of an instrument that is not a light path: a scanner, a coil, an amplifier, a headstage. Its identity and nominal specs, never how it was set */
+export type DeviceComponentInput = {
+  id: Scalars['ID']['input'];
+  kind: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  model?: InputMaybe<Scalars['String']['input']>;
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  settings?: Array<SettingInput>;
+};
+
+/** How one component of the instrument was set */
+export type DeviceComponentState = {
+  __typename?: 'DeviceComponentState';
+  component: Scalars['ID']['output'];
+  engaged?: Maybe<Scalars['Boolean']['output']>;
+  settings: Array<Setting>;
+};
+
+/** How one component of the instrument was set */
+export type DeviceComponentStateInput = {
+  component: Scalars['ID']['input'];
+  engaged?: InputMaybe<Scalars['Boolean']['input']>;
+  settings?: Array<SettingInput>;
+};
+
+/** A wire between two components */
+export type DeviceConnection = {
+  __typename?: 'DeviceConnection';
+  id: Scalars['ID']['output'];
+  source: Scalars['ID']['output'];
+  sourcePort?: Maybe<Scalars['String']['output']>;
+  target: Scalars['ID']['output'];
+  targetPort?: Maybe<Scalars['String']['output']>;
+};
+
+/** A wire between two components, e.g. headstage to amplifier channel 1 */
+export type DeviceConnectionInput = {
+  id?: InputMaybe<Scalars['ID']['input']>;
+  source: Scalars['ID']['input'];
+  sourcePort?: InputMaybe<Scalars['String']['input']>;
+  target: Scalars['ID']['input'];
+  targetPort?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** An instrument that is not a light path: its components, their wiring and its groups */
+export type DeviceGraph = {
+  __typename?: 'DeviceGraph';
+  components: Array<DeviceComponent>;
+  connections: Array<DeviceConnection>;
+  groups: Array<DeviceComponentGroup>;
+};
+
+/** An instrument that is not a light path: its components, their wiring and its groups. Stored once by its content */
+export type DeviceGraphInput = {
+  components?: Array<DeviceComponentInput>;
+  connections?: Array<DeviceConnectionInput>;
+  groups?: Array<DeviceComponentGroupInput>;
+};
+
+/** An MR, CT or rig instrument: its components, their wiring and its groups. Stored once by its content; an mr, ct or rig state names it and says how it was set */
+export type DeviceInstrumentInput = {
+  components?: Array<DeviceComponentInput>;
+  connections?: Array<DeviceConnectionInput>;
+  groups?: Array<DeviceComponentGroupInput>;
+  modality: InstrumentModality;
 };
 
 /** One hardware device's recorded state */
@@ -7197,7 +7311,7 @@ export enum InstanceVerb {
   Measures = 'MEASURES'
 }
 
-/** A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set */
+/** An instrument, stored once by content. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, RIG: a scanner's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
 export type Instrument = {
   __typename?: 'Instrument';
   /** The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent */
@@ -7206,19 +7320,29 @@ export type Instrument = {
   createdAt: Scalars['DateTime']['output'];
   /** How many datasets `datasets` lists */
   datasetCount: Scalars['Int']['output'];
-  /** The array datasets acquired on it: a microscope state at one of their anchors names it. Newest first */
+  /** The array datasets acquired on it: a state of its modality at one of their anchors names it. Newest first */
   datasets: Array<ArrayDataset>;
-  /** Its elements, edges and groups */
+  /** Its components, connections and groups. Null when OPTICAL */
+  deviceGraph?: Maybe<DeviceGraph>;
+  /** When its datasets were first acquired: where it starts as a revision. Null when none says */
+  firstUsed?: Maybe<Scalars['DateTime']['output']>;
+  /** Its light path: elements, edges and groups. Empty unless OPTICAL */
   graph: LightpathGraph;
   id: Scalars['ID']['output'];
+  /** When its datasets were last acquired. Null when none says */
+  lastUsed?: Maybe<Scalars['DateTime']['output']>;
+  /** OPTICAL (a light path, `graph`), or MR, CT, RIG (components, `deviceGraph`) */
+  modality: InstrumentModality;
   /** What the facility calls it (`updateInstrument`). Not part of its content */
   name?: Maybe<Scalars['String']['output']>;
-  /** `sha256:` of its canonical JSON: the same optics always get the same ref */
+  /** `sha256:` of its canonical JSON: the same hardware always gets the same ref */
   ref: Scalars['String']['output'];
+  /** The setup it is a revision of, if grouped. Not part of its content */
+  setup?: Maybe<Setup>;
 };
 
 
-/** A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set */
+/** An instrument, stored once by content. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, RIG: a scanner's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
 export type InstrumentDatasetsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
@@ -7230,8 +7354,14 @@ export type InstrumentFilter = {
   OR?: InputMaybe<InstrumentFilter>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only instruments of these modalities */
+  modality?: InputMaybe<Array<InstrumentModality>>;
   /** Search by name or ref (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Only the revisions of this setup */
+  setup?: InputMaybe<Scalars['ID']['input']>;
+  /** True: only instruments in no setup; false: only grouped ones */
+  ungrouped?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** An instrument: every element it has, the edges light can take between their ports, and the groups of which one is engaged at a time. Stored once by its content; an optikit state names it and says how it was set. */
@@ -7240,6 +7370,14 @@ export type InstrumentInput = {
   elements: Array<OpticalElementInput>;
   groups?: Array<ElementGroupInput>;
 };
+
+/** What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT and RIG are component graphs (mr, ct and rig states name them) */
+export enum InstrumentModality {
+  Ct = 'CT',
+  Mr = 'MR',
+  Optical = 'OPTICAL',
+  Rig = 'RIG'
+}
 
 export type InstrumentOrder =
   { createdAt: Ordering; id?: never; name?: never; }
@@ -8960,6 +9098,12 @@ export type MentionSourceInput = {
   segmentation?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Input for merging setups: their revisions move into one, the others go */
+export type MergeSetupsInput = {
+  into: Scalars['ID']['input'];
+  setups: Array<Scalars['ID']['input']>;
+};
+
 /** An immutable collection of meshes, stored as one fabriks prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating meshes through GraphQL */
 export type MeshCollection = {
   __typename?: 'MeshCollection';
@@ -9454,6 +9598,8 @@ export enum MrScanningSequence {
 export type MrState = {
   __typename?: 'MrState';
   id: Scalars['ID']['output'];
+  /** The instrument the state names, null when it names none */
+  instrument?: Maybe<Instrument>;
   /** The recorded scanner state: field, sequence timing and encoding as quantities, everything else as per-device named settings */
   state: MrStateGraph;
 };
@@ -9462,6 +9608,7 @@ export type MrState = {
 export type MrStateGraph = {
   __typename?: 'MrStateGraph';
   acquisition?: Maybe<MrAcquisitionKind>;
+  components: Array<DeviceComponentState>;
   devices: Array<DeviceState>;
   diffusion?: Maybe<MrDiffusion>;
   echoTime?: Maybe<Scalars['Duration']['output']>;
@@ -9469,6 +9616,7 @@ export type MrStateGraph = {
   flipAngle?: Maybe<Scalars['Angle']['output']>;
   imagingFrequency?: Maybe<Scalars['Frequency']['output']>;
   inPlaneAcceleration?: Maybe<Scalars['Float']['output']>;
+  instrument?: Maybe<Scalars['String']['output']>;
   inversionTime?: Maybe<Scalars['Duration']['output']>;
   multibandFactor?: Maybe<Scalars['Int']['output']>;
   phaseEncoding?: Maybe<MrEncodingAxis>;
@@ -9482,6 +9630,7 @@ export type MrStateGraph = {
 /** The recorded MRI scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the BIDS sidecar; everything else (scanner, coils, gradients) is per-device named settings. Geometry is a transformation edge and slice timing an acquisition window: neither belongs here */
 export type MrStateInput = {
   acquisition?: InputMaybe<MrAcquisitionKind>;
+  components?: Array<DeviceComponentStateInput>;
   devices?: Array<DeviceStateInput>;
   diffusion?: InputMaybe<MrDiffusionInput>;
   echoTime?: InputMaybe<Scalars['Duration']['input']>;
@@ -9489,6 +9638,8 @@ export type MrStateInput = {
   flipAngle?: InputMaybe<Scalars['Angle']['input']>;
   imagingFrequency?: InputMaybe<Scalars['Frequency']['input']>;
   inPlaneAcceleration?: InputMaybe<Scalars['Float']['input']>;
+  instrument?: InputMaybe<Scalars['String']['input']>;
+  instrumentGraph?: InputMaybe<DeviceGraphInput>;
   inversionTime?: InputMaybe<Scalars['Duration']['input']>;
   multibandFactor?: InputMaybe<Scalars['Int']['input']>;
   phaseEncoding?: InputMaybe<MrEncodingAxisInput>;
@@ -9629,6 +9780,8 @@ export type Mutation = {
   createSceneSnapshot: SceneSnapshot;
   /** Draw a table as a series in a chart: one numeric column as the value, against the coordinate column the graph lays along the chart's axis */
   createSeriesChartLayer: SeriesChartLayer;
+  /** Make a setup -- a physical setup whose instruments are revisions of each other, e.g. 'Prisma, room 0.12' -- and group instruments in it */
+  createSetup: Setup;
   /** Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose own contents are the ids (which authors a FIELD edge, and is what makes the matrix reachable from a layer over that source), or the table whose rows they are (which authors a foreign key and no edge). Carried on the axis, identified-exactly-once is a property of the input rather than a rule this enforces. Nothing about the matrix itself is declared: the spec, the shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them */
   createSparseDataset: SparseDataset;
   /** The lens keeping these windows of a sparse dataset's axes: the one that exists, or a new one. A subset of positions, never a re-indexing */
@@ -9717,6 +9870,8 @@ export type Mutation = {
   deleteScene: Scalars['ID']['output'];
   /** Delete an existing scene snapshot */
   deleteSceneSnapshot: Scalars['ID']['output'];
+  /** Delete a setup. Its instruments stay, ungrouped */
+  deleteSetup: Scalars['ID']['output'];
   /** Delete an existing sparse dataset */
   deleteSparseDataset: Scalars['ID']['output'];
   /** Delete an existing table dataset */
@@ -9725,6 +9880,8 @@ export type Mutation = {
   deleteTransformation: Scalars['ID']['output'];
   /** Make a project or change its design in one go: name, layout (slots that decide what may be in it, and whom a rule brings in), groups (sorted by recorded events), members to add, users to keep blind */
   designProject: Project;
+  /** Store an MR, CT or rig instrument -- its components, wiring and groups -- by its content: the existing one when the same hardware was stored before. Name it from an mr, ct or rig state by its `ref` */
+  ensureDeviceInstrument: Instrument;
   /** The kind of this key, made on first ask */
   ensureEntityKind: EntityKind;
   /** Create a new folder to organize data */
@@ -9753,6 +9910,8 @@ export type Mutation = {
   linkFile: Array<FileLink>;
   /** Mention a whole mask's labels: instance labels MARK entities, semantic ones CLASSIFY kinds */
   mentionLabels: LabelMentions;
+  /** Merge setups: every revision moves into one, the emptied setups are deleted */
+  mergeSetups: Setup;
   /** Pin a folder for quick access */
   pinFolder: Folder;
   /** Pin a project to your home, or unpin it */
@@ -9867,6 +10026,8 @@ export type Mutation = {
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
+  /** Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays */
+  setInstrumentSetup: Instrument;
   /** Declare a kind's features (curators): the parts links name, what may be each, and how many */
   setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
@@ -9943,6 +10104,8 @@ export type Mutation = {
   updateScene: Scene;
   /** Retune a series: read another value column or table lens against the chart's axis, or restyle it */
   updateSeriesChartLayer: SeriesChartLayer;
+  /** Rename or describe a setup */
+  updateSetup: Setup;
   /** Rename a sparse dataset or redescribe it -- the whole of what is editable. Its stores, axes and coordinate system are fixed at creation; a recomputation is a new dataset */
   updateSparseDataset: SparseDataset;
   /** Rename a table dataset or redescribe it -- the whole of what is editable. Its store, columns and coordinate system are fixed at creation; a recomputation is a new table */
@@ -10278,6 +10441,11 @@ export type MutationCreateSeriesChartLayerArgs = {
 };
 
 
+export type MutationCreateSetupArgs = {
+  input: CreateSetupInput;
+};
+
+
 export type MutationCreateSparseDatasetArgs = {
   input: CreateSparseDatasetInput;
 };
@@ -10493,6 +10661,11 @@ export type MutationDeleteSceneSnapshotArgs = {
 };
 
 
+export type MutationDeleteSetupArgs = {
+  input: DeleteSetupInput;
+};
+
+
 export type MutationDeleteSparseDatasetArgs = {
   input: DeleteSparseDatasetInput;
 };
@@ -10510,6 +10683,11 @@ export type MutationDeleteTransformationArgs = {
 
 export type MutationDesignProjectArgs = {
   input: DesignProjectInput;
+};
+
+
+export type MutationEnsureDeviceInstrumentArgs = {
+  input: DeviceInstrumentInput;
 };
 
 
@@ -10580,6 +10758,11 @@ export type MutationLinkFileArgs = {
 
 export type MutationMentionLabelsArgs = {
   input: MentionLabelsInput;
+};
+
+
+export type MutationMergeSetupsArgs = {
+  input: MergeSetupsInput;
 };
 
 
@@ -10853,6 +11036,11 @@ export type MutationSetDefaultSceneArgs = {
 };
 
 
+export type MutationSetInstrumentSetupArgs = {
+  input: SetInstrumentSetupInput;
+};
+
+
 export type MutationSetKindFeaturesArgs = {
   input: SetKindFeaturesInput;
 };
@@ -11040,6 +11228,11 @@ export type MutationUpdateSceneArgs = {
 
 export type MutationUpdateSeriesChartLayerArgs = {
   input: UpdateSeriesChartLayerInput;
+};
+
+
+export type MutationUpdateSetupArgs = {
+  input: UpdateSetupInput;
 };
 
 
@@ -13103,7 +13296,7 @@ export type Query = {
   instanceMentions: Array<InstanceMention>;
   /** Get a single instrument by ID */
   instrument: Instrument;
-  /** List instruments (microscope optics, each stored once by its content) */
+  /** List instruments (microscope optics, MR and CT scanners, ephys rigs; each stored once by its content) */
   instruments: Array<Instrument>;
   /** The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition */
   kindOptions: Array<KindOption>;
@@ -13229,6 +13422,10 @@ export type Query = {
   scenes: Array<Scene>;
   /** Get statistics about scenes: counts over the scenes of the current organization */
   scenesStats: SceneStats;
+  /** Get a single setup by ID */
+  setup: Setup;
+  /** List setups (instruments grouped as revisions of one physical setup) */
+  setups: Array<Setup>;
   /** Get a single sparse dataset by ID */
   sparseDataset: SparseDataset;
   /** List sparse datasets (matrices over two enumerated axes, stored as anndata-spelled zarr groups) */
@@ -14012,6 +14209,18 @@ export type QueryScenesStatsArgs = {
 };
 
 
+export type QuerySetupArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QuerySetupsArgs = {
+  filters?: InputMaybe<SetupFilter>;
+  ordering?: Array<SetupOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QuerySparseDatasetArgs = {
   id: Scalars['ID']['input'];
 };
@@ -14572,6 +14781,8 @@ export type RgbLayerPlacementValidityArgs = {
 export type RigState = {
   __typename?: 'RigState';
   id: Scalars['ID']['output'];
+  /** The instrument the state names, null when it names none */
+  instrument?: Maybe<Instrument>;
   /** The recorded rig state: clamp mode, holding level and the amplifier's measurements as quantities, everything else as per-device named settings */
   state: RigStateGraph;
 };
@@ -14579,9 +14790,11 @@ export type RigState = {
 /** The recorded electrophysiology rig state: the hardware truth at the moment of acquisition */
 export type RigStateGraph = {
   __typename?: 'RigStateGraph';
+  components: Array<DeviceComponentState>;
   devices: Array<DeviceState>;
   holdingCurrent?: Maybe<Scalars['ElectricCurrent']['output']>;
   holdingPotential?: Maybe<Scalars['ElectricPotential']['output']>;
+  instrument?: Maybe<Scalars['String']['output']>;
   membraneCapacitance?: Maybe<Scalars['Capacitance']['output']>;
   mode?: Maybe<ClampMode>;
   seriesResistance?: Maybe<Scalars['ElectricalResistance']['output']>;
@@ -14590,9 +14803,12 @@ export type RigStateGraph = {
 
 /** The recorded electrophysiology rig state: the hardware truth at the moment of acquisition. The common facts (clamp mode, holding level, access and membrane measurements, temperature) are first-class and quantity-typed; everything else is per-device named settings */
 export type RigStateInput = {
+  components?: Array<DeviceComponentStateInput>;
   devices?: Array<DeviceStateInput>;
   holdingCurrent?: InputMaybe<Scalars['ElectricCurrent']['input']>;
   holdingPotential?: InputMaybe<Scalars['ElectricPotential']['input']>;
+  instrument?: InputMaybe<Scalars['String']['input']>;
+  instrumentGraph?: InputMaybe<DeviceGraphInput>;
   membraneCapacitance?: InputMaybe<Scalars['Capacitance']['input']>;
   mode?: InputMaybe<ClampMode>;
   seriesResistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
@@ -15435,6 +15651,12 @@ export type SetDefaultSceneInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Input for putting an instrument in a setup, moving it, or taking it out */
+export type SetInstrumentSetupInput = {
+  instrument: Scalars['ID']['input'];
+  setup?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it */
 export type SetKindFeaturesInput = {
   features: Array<KindFeatureInput>;
@@ -15485,6 +15707,46 @@ export type SettingInput = {
   quantity?: InputMaybe<Scalars['GenericQuantity']['input']>;
   text?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes */
+export type Setup = {
+  __typename?: 'Setup';
+  /** When it was made */
+  createdAt: Scalars['DateTime']['output'];
+  /** How many datasets `datasets` lists */
+  datasetCount: Scalars['Int']['output'];
+  /** The array datasets acquired on any of its revisions. Newest first */
+  datasets: Array<ArrayDataset>;
+  /** Free text about it */
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What the facility calls it */
+  name: Scalars['String']['output'];
+  /** Its instruments, oldest revision first: by when their datasets were first acquired, else by when they were stored */
+  revisions: Array<Instrument>;
+};
+
+
+/** Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes */
+export type SetupDatasetsArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+export type SetupFilter = {
+  AND?: InputMaybe<SetupFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<SetupFilter>;
+  OR?: InputMaybe<SetupFilter>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Search by name (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SetupOrder =
+  { createdAt: Ordering; id?: never; name?: never; }
+  |  { createdAt?: never; id: Ordering; name?: never; }
+  |  { createdAt?: never; id?: never; name: Ordering; };
 
 /** One shape and the label value it became */
 export type ShapeLabelInput = {
@@ -17493,6 +17755,13 @@ export type UpdateSeriesChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Input for renaming or describing a setup. Unset fields stay */
+export type UpdateSetupInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Input for renaming or redescribing a sparse dataset */
 export type UpdateSparseDatasetInput = {
   description?: InputMaybe<Scalars['String']['input']>;
@@ -17913,7 +18182,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';

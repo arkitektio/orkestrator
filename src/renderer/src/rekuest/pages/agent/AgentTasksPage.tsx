@@ -8,6 +8,7 @@ import {
   useAgentQuery,
 } from "@/rekuest/api/graphql";
 import { AgentSubpageHeader } from "@/rekuest/components/agent/AgentSubpageHeader";
+import { StopAgentTasks } from "@/rekuest/components/agent/StopAgentTasks";
 import TaskList from "@/rekuest/components/lists/TaskList";
 import {
   TASK_DONE_FILTER_OPTIONS as DONE_OPTIONS,
@@ -68,6 +69,7 @@ export const AgentTasksPage = asDetailQueryRoute(
         object={data.agent}
         // The breadcrumb reads the agent's name, not its number.
         crumbs={{ [data.agent.id]: data.agent.name }}
+        pageActions={<StopAgentTasks agent={data.agent} alwaysShow />}
       >
         <div className="flex flex-col gap-6 p-3">
           <AgentSubpageHeader

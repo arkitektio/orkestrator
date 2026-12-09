@@ -220,6 +220,7 @@
       "Segmentation",
       "SequenceTransformation",
       "SeriesChartLayer",
+      "Setup",
       "SparseArray",
       "SparseAxisReference",
       "SparseDataset",

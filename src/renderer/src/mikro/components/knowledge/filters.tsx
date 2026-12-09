@@ -28,7 +28,8 @@ export type ExtraFilters = { active: boolean; clear: () => void }
  * The filter row every knowledge list shares with mikro's lists: search, who made it,
  * when, the order, and Clear; a page puts its own pills between. State lives in the URL
  * (only what was changed), so a narrowed list is a link. `dates` says which time the
- * range filters: when it was made, or (an event) when it happened.
+ * range filters: when it was made, or (an event) when it happened; `false` leaves the
+ * people and date pills out, for a type whose filter has neither.
  */
 export const useKnowledgeFilters = <S extends string>({
   placeholder,
@@ -41,7 +42,7 @@ export const useKnowledgeFilters = <S extends string>({
   placeholder: string
   sorts: Record<S, string>
   defaultSort: NoInfer<S>
-  dates?: 'created' | 'start'
+  dates?: 'created' | 'start' | false
   search?: boolean
   extra?: ExtraFilters
 }) => {
@@ -70,13 +71,13 @@ export const useKnowledgeFilters = <S extends string>({
   const base = useMemo(
     () => ({
       ...(settled ? { search: settled } : {}),
-      ...(owner ? { owner } : {}),
-      ...(from
+      ...(owner && dates ? { owner } : {}),
+      ...(from && dates
         ? dates === 'start'
           ? { after: from.toISOString() }
           : { createdAfter: from.toISOString() }
         : {}),
-      ...(to
+      ...(to && dates
         ? dates === 'start'
           ? { before: to.toISOString() }
           : { createdBefore: to.toISOString() }
@@ -115,17 +116,21 @@ export const useKnowledgeFilters = <S extends string>({
         />
       )}
       {pills}
-      <PeopleFilter value={owner} onChange={setOwner} members={members} />
-      <DateTimeRangePicker
-        key={pickerKey}
-        align="start"
-        initialDateFrom={from || undefined}
-        initialDateTo={to || undefined}
-        onUpdate={({ range }) => {
-          setFrom(range.from || null)
-          setTo(range.to || null)
-        }}
-      />
+      {dates && (
+        <>
+          <PeopleFilter value={owner} onChange={setOwner} members={members} />
+          <DateTimeRangePicker
+            key={pickerKey}
+            align="start"
+            initialDateFrom={from || undefined}
+            initialDateTo={to || undefined}
+            onUpdate={({ range }) => {
+              setFrom(range.from || null)
+              setTo(range.to || null)
+            }}
+          />
+        </>
+      )}
       {keys.length > 1 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

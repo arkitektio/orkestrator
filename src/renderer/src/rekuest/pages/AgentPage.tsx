@@ -45,6 +45,7 @@ import { AgentBloksSidebar } from "../sidebars/AgentBloksSidebar";
 import { REKUEST_HELP } from "../help";
 import { agentPanelLink } from "./agent/AgentPanelPage";
 import { OwnBlokLogo } from "../components/logo/OwnBlokLogo";
+import { StopAgentTasks } from "../components/agent/StopAgentTasks";
 
 export const PinAgent = (props: { agent: AgentFragment }) => {
   const [pin] = usePinAgentMutation({ refetchQueries: ["Pinned"] });
@@ -95,7 +96,6 @@ export const BounceAgentButton = (props: { agent: AgentFragment }) => {
     </Button>
   );
 };
-
 
 const NO_PANELS: ListMaterializedBlokFragment[] = [];
 
@@ -298,6 +298,9 @@ export const AgentPage = asDetailQueryRoute(
             ))}
             <PinAgent agent={data.agent} />
             <BounceAgentButton agent={data.agent} />
+            {/* Owner or admin only; never folded into the overflow popover,
+                which would close under its confirm dialog. */}
+            <StopAgentTasks agent={data.agent} alwaysShow />
             {/* The agent's tasks, states and bloks pages and its Python
                 protocol are in the Info tab, to keep the header short. */}
           </>

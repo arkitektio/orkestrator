@@ -1660,7 +1660,7 @@ input ArrayDatasetFilter {
   inCollaboration: ID
 
   """
-  Only the datasets acquired on this instrument: a microscope state at one of their anchors names it
+  Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it
   """
   instrument: ID
 
@@ -1707,6 +1707,9 @@ input ArrayDatasetFilter {
   Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps
   """
   segmentation: SegmentationKind
+
+  """Only the datasets acquired on any revision of this setup"""
+  setup: ID
 
   """
   Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both
@@ -5205,6 +5208,13 @@ input CreateSeriesChartLayerInput {
   visible: Boolean = null
 }
 
+"""Input for a setup: a name, and the instruments that are its revisions"""
+input CreateSetupInput {
+  description: String = null
+  instruments: [ID!]! = []
+  name: String!
+}
+
 """
 Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose contents are the ids, or the table whose rows they are. Carried on the axis, identified-exactly-once is a property of this input rather than a rule the server enforces. Nothing about the matrix itself is declared: the spec, shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them
 """
@@ -5393,6 +5403,9 @@ The hardware truth: the recorded CT scanner state pinned to a coordinate anchor
 type CtState {
   id: ID!
 
+  """The instrument the state names, null when it names none"""
+  instrument: Instrument
+
   """
   The recorded scanner state: tube, exposure and reconstruction as quantities, everything else as per-device named settings
   """
@@ -5404,6 +5417,7 @@ The recorded CT scanner state: the hardware truth at the moment of acquisition
 """
 type CtStateGraph {
   acquisition: CtAcquisitionKind
+  components: [DeviceComponentState!]!
   contrastAgent: String
   convolutionKernel: String
   devices: [DeviceState!]!
@@ -5412,6 +5426,7 @@ type CtStateGraph {
   exposureTime: Duration
   focalSpot: Length
   gantryTilt: Angle
+  instrument: String
   pitch: Float
   projections: Int
   sliceThickness: Length
@@ -5426,6 +5441,7 @@ The recorded CT scanner state: the hardware truth at the moment of acquisition. 
 """
 input CtStateInput {
   acquisition: CtAcquisitionKind = null
+  components: [DeviceComponentStateInput!]! = []
   contrastAgent: String = null
   convolutionKernel: String = null
   devices: [DeviceStateInput!]! = []
@@ -5434,6 +5450,8 @@ input CtStateInput {
   exposureTime: Duration = null
   focalSpot: Length = null
   gantryTilt: Angle = null
+  instrument: String = null
+  instrumentGraph: DeviceGraphInput = null
   pitch: Float = null
   projections: Int = null
   sliceThickness: Length = null
@@ -5956,6 +5974,11 @@ input DeleteSceneSnapshotInput {
   id: ID!
 }
 
+"""Input for deleting a setup. Its instruments stay, ungrouped"""
+input DeleteSetupInput {
+  id: ID!
+}
+
 """Input for deleting a sparse dataset by ID"""
 input DeleteSparseDatasetInput {
   """
@@ -6299,6 +6322,104 @@ input DetectorElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+}
+
+"""
+One part of an instrument that is not a light path: a scanner, a coil, an amplifier, a headstage
+"""
+type DeviceComponent {
+  id: ID!
+  kind: String!
+  label: String
+  manufacturer: String
+  model: String
+  serialNumber: String
+  settings: [Setting!]!
+}
+
+"""Components of which at most one is engaged at a time"""
+type DeviceComponentGroup {
+  components: [ID!]!
+  name: String!
+}
+
+"""Components of which at most one is engaged at a time"""
+input DeviceComponentGroupInput {
+  components: [ID!]!
+  name: String!
+}
+
+"""
+One part of an instrument that is not a light path: a scanner, a coil, an amplifier, a headstage. Its identity and nominal specs, never how it was set
+"""
+input DeviceComponentInput {
+  id: ID!
+  kind: String!
+  label: String = null
+  manufacturer: String = null
+  model: String = null
+  serialNumber: String = null
+  settings: [SettingInput!]! = []
+}
+
+"""How one component of the instrument was set"""
+type DeviceComponentState {
+  component: ID!
+  engaged: Boolean
+  settings: [Setting!]!
+}
+
+"""How one component of the instrument was set"""
+input DeviceComponentStateInput {
+  component: ID!
+  engaged: Boolean = null
+  settings: [SettingInput!]! = []
+}
+
+"""A wire between two components"""
+type DeviceConnection {
+  id: ID!
+  source: ID!
+  sourcePort: String
+  target: ID!
+  targetPort: String
+}
+
+"""A wire between two components, e.g. headstage to amplifier channel 1"""
+input DeviceConnectionInput {
+  id: ID = ""
+  source: ID!
+  sourcePort: String = null
+  target: ID!
+  targetPort: String = null
+}
+
+"""
+An instrument that is not a light path: its components, their wiring and its groups
+"""
+type DeviceGraph {
+  components: [DeviceComponent!]!
+  connections: [DeviceConnection!]!
+  groups: [DeviceComponentGroup!]!
+}
+
+"""
+An instrument that is not a light path: its components, their wiring and its groups. Stored once by its content
+"""
+input DeviceGraphInput {
+  components: [DeviceComponentInput!]! = []
+  connections: [DeviceConnectionInput!]! = []
+  groups: [DeviceComponentGroupInput!]! = []
+}
+
+"""
+An MR, CT or rig instrument: its components, their wiring and its groups. Stored once by its content; an mr, ct or rig state names it and says how it was set
+"""
+input DeviceInstrumentInput {
+  components: [DeviceComponentInput!]! = []
+  connections: [DeviceConnectionInput!]! = []
+  groups: [DeviceComponentGroupInput!]! = []
+  modality: InstrumentModality!
 }
 
 """One hardware device's recorded state"""
@@ -9405,7 +9526,7 @@ enum InstanceVerb {
 }
 
 """
-A microscope's optics, stored once by content: every element it has (alternatives included), the edges light can take, and the groups of which one is engaged at a time. The optics are immutable, the name is a label; an optikit state names it by `ref` and says how it was set
+An instrument, stored once by content. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, RIG: a scanner's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set
 """
 type Instrument {
   """
@@ -9420,13 +9541,29 @@ type Instrument {
   datasetCount: Int!
 
   """
-  The array datasets acquired on it: a microscope state at one of their anchors names it. Newest first
+  The array datasets acquired on it: a state of its modality at one of their anchors names it. Newest first
   """
   datasets(pagination: OffsetPaginationInput = null): [ArrayDataset!]!
 
-  """Its elements, edges and groups"""
+  """Its components, connections and groups. Null when OPTICAL"""
+  deviceGraph: DeviceGraph
+
+  """
+  When its datasets were first acquired: where it starts as a revision. Null when none says
+  """
+  firstUsed: DateTime
+
+  """Its light path: elements, edges and groups. Empty unless OPTICAL"""
   graph: LightpathGraph!
   id: ID!
+
+  """When its datasets were last acquired. Null when none says"""
+  lastUsed: DateTime
+
+  """
+  OPTICAL (a light path, `graph`), or MR, CT, RIG (components, `deviceGraph`)
+  """
+  modality: InstrumentModality!
 
   """
   What the facility calls it (`updateInstrument`). Not part of its content
@@ -9434,9 +9571,12 @@ type Instrument {
   name: String
 
   """
-  `sha256:` of its canonical JSON: the same optics always get the same ref
+  `sha256:` of its canonical JSON: the same hardware always gets the same ref
   """
   ref: String!
+
+  """The setup it is a revision of, if grouped. Not part of its content"""
+  setup: Setup
 }
 
 input InstrumentFilter {
@@ -9448,8 +9588,17 @@ input InstrumentFilter {
   """Filter by list of IDs"""
   ids: [ID!]
 
+  """Only instruments of these modalities"""
+  modality: [InstrumentModality!]
+
   """Search by name or ref (case-insensitive substring)"""
   search: String
+
+  """Only the revisions of this setup"""
+  setup: ID
+
+  """True: only instruments in no setup; false: only grouped ones"""
+  ungrouped: Boolean
 }
 
 """
@@ -9459,6 +9608,16 @@ input InstrumentInput {
   edges: [LightEdgeInput!]!
   elements: [OpticalElementInput!]!
   groups: [ElementGroupInput!]! = []
+}
+
+"""
+What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT and RIG are component graphs (mr, ct and rig states name them)
+"""
+enum InstrumentModality {
+  CT
+  MR
+  OPTICAL
+  RIG
 }
 
 input InstrumentOrder @oneOf {
@@ -11752,6 +11911,12 @@ input MentionSourceInput {
   segmentation: ID = null
 }
 
+"""Input for merging setups: their revisions move into one, the others go"""
+input MergeSetupsInput {
+  into: ID!
+  setups: [ID!]!
+}
+
 """
 An immutable collection of meshes, stored as one fabriks prefix. Ask its `store` for an access grant and query the Parquet directly (e.g. with DuckDB) rather than paginating meshes through GraphQL
 """
@@ -12439,6 +12604,9 @@ The hardware truth: the recorded MRI scanner state pinned to a coordinate anchor
 type MrState {
   id: ID!
 
+  """The instrument the state names, null when it names none"""
+  instrument: Instrument
+
   """
   The recorded scanner state: field, sequence timing and encoding as quantities, everything else as per-device named settings
   """
@@ -12450,6 +12618,7 @@ The recorded MRI scanner state: the hardware truth at the moment of acquisition
 """
 type MrStateGraph {
   acquisition: MrAcquisitionKind
+  components: [DeviceComponentState!]!
   devices: [DeviceState!]!
   diffusion: MrDiffusion
   echoTime: Duration
@@ -12457,6 +12626,7 @@ type MrStateGraph {
   flipAngle: Angle
   imagingFrequency: Frequency
   inPlaneAcceleration: Float
+  instrument: String
   inversionTime: Duration
   multibandFactor: Int
   phaseEncoding: MrEncodingAxis
@@ -12472,6 +12642,7 @@ The recorded MRI scanner state: the hardware truth at the moment of acquisition.
 """
 input MrStateInput {
   acquisition: MrAcquisitionKind = null
+  components: [DeviceComponentStateInput!]! = []
   devices: [DeviceStateInput!]! = []
   diffusion: MrDiffusionInput = null
   echoTime: Duration = null
@@ -12479,6 +12650,8 @@ input MrStateInput {
   flipAngle: Angle = null
   imagingFrequency: Frequency = null
   inPlaneAcceleration: Float = null
+  instrument: String = null
+  instrumentGraph: DeviceGraphInput = null
   inversionTime: Duration = null
   multibandFactor: Int = null
   phaseEncoding: MrEncodingAxisInput = null
@@ -12781,6 +12954,11 @@ type Mutation {
   createSeriesChartLayer(input: CreateSeriesChartLayerInput!): SeriesChartLayer!
 
   """
+  Make a setup -- a physical setup whose instruments are revisions of each other, e.g. 'Prisma, room 0.12' -- and group instruments in it
+  """
+  createSetup(input: CreateSetupInput!): Setup!
+
+  """
   Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose own contents are the ids (which authors a FIELD edge, and is what makes the matrix reachable from a layer over that source), or the table whose rows they are (which authors a foreign key and no edge). Carried on the axis, identified-exactly-once is a property of the input rather than a rule this enforces. Nothing about the matrix itself is declared: the spec, the shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them
   """
   createSparseDataset(input: CreateSparseDatasetInput!): SparseDataset!
@@ -12958,6 +13136,9 @@ type Mutation {
   """Delete an existing scene snapshot"""
   deleteSceneSnapshot(input: DeleteSceneSnapshotInput!): ID!
 
+  """Delete a setup. Its instruments stay, ungrouped"""
+  deleteSetup(input: DeleteSetupInput!): ID!
+
   """Delete an existing sparse dataset"""
   deleteSparseDataset(input: DeleteSparseDatasetInput!): ID!
 
@@ -12971,6 +13152,11 @@ type Mutation {
   Make a project or change its design in one go: name, layout (slots that decide what may be in it, and whom a rule brings in), groups (sorted by recorded events), members to add, users to keep blind
   """
   designProject(input: DesignProjectInput!): Project!
+
+  """
+  Store an MR, CT or rig instrument -- its components, wiring and groups -- by its content: the existing one when the same hardware was stored before. Name it from an mr, ct or rig state by its `ref`
+  """
+  ensureDeviceInstrument(input: DeviceInstrumentInput!): Instrument!
 
   """The kind of this key, made on first ask"""
   ensureEntityKind(input: EnsureEntityKindInput!): EntityKind!
@@ -13027,6 +13213,11 @@ type Mutation {
   Mention a whole mask's labels: instance labels MARK entities, semantic ones CLASSIFY kinds
   """
   mentionLabels(input: MentionLabelsInput!): LabelMentions!
+
+  """
+  Merge setups: every revision moves into one, the emptied setups are deleted
+  """
+  mergeSetups(input: MergeSetupsInput!): Setup!
 
   """Pin a folder for quick access"""
   pinFolder(input: PinFolderInput!): Folder!
@@ -13264,6 +13455,11 @@ type Mutation {
   setDefaultScene(input: SetDefaultSceneInput!): ArrayDataset!
 
   """
+  Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays
+  """
+  setInstrumentSetup(input: SetInstrumentSetupInput!): Instrument!
+
+  """
   Declare a kind's features (curators): the parts links name, what may be each, and how many
   """
   setKindFeatures(input: SetKindFeaturesInput!): EntityKind!
@@ -13428,6 +13624,9 @@ type Mutation {
   Retune a series: read another value column or table lens against the chart's axis, or restyle it
   """
   updateSeriesChartLayer(input: UpdateSeriesChartLayerInput!): SeriesChartLayer!
+
+  """Rename or describe a setup"""
+  updateSetup(input: UpdateSetupInput!): Setup!
 
   """
   Rename a sparse dataset or redescribe it -- the whole of what is editable. Its stores, axes and coordinate system are fixed at creation; a recomputation is a new dataset
@@ -16260,7 +16459,9 @@ type Query {
   """Get a single instrument by ID"""
   instrument(id: ID!): Instrument!
 
-  """List instruments (microscope optics, each stored once by its content)"""
+  """
+  List instruments (microscope optics, MR and CT scanners, ephys rigs; each stored once by its content)
+  """
   instruments(filters: InstrumentFilter, ordering: [InstrumentOrder!]! = [], pagination: OffsetPaginationInput): [Instrument!]!
 
   """
@@ -16544,6 +16745,12 @@ type Query {
   Get statistics about scenes: counts over the scenes of the current organization
   """
   scenesStats(filters: SceneFilter = null): SceneStats!
+
+  """Get a single setup by ID"""
+  setup(id: ID!): Setup!
+
+  """List setups (instruments grouped as revisions of one physical setup)"""
+  setups(filters: SetupFilter, ordering: [SetupOrder!]! = [], pagination: OffsetPaginationInput): [Setup!]!
 
   """Get a single sparse dataset by ID"""
   sparseDataset(id: ID!): SparseDataset!
@@ -17188,6 +17395,9 @@ The hardware truth: the recorded electrophysiology rig state pinned to a coordin
 type RigState {
   id: ID!
 
+  """The instrument the state names, null when it names none"""
+  instrument: Instrument
+
   """
   The recorded rig state: clamp mode, holding level and the amplifier's measurements as quantities, everything else as per-device named settings
   """
@@ -17198,9 +17408,11 @@ type RigState {
 The recorded electrophysiology rig state: the hardware truth at the moment of acquisition
 """
 type RigStateGraph {
+  components: [DeviceComponentState!]!
   devices: [DeviceState!]!
   holdingCurrent: ElectricCurrent
   holdingPotential: ElectricPotential
+  instrument: String
   membraneCapacitance: Capacitance
   mode: ClampMode
   seriesResistance: ElectricalResistance
@@ -17211,9 +17423,12 @@ type RigStateGraph {
 The recorded electrophysiology rig state: the hardware truth at the moment of acquisition. The common facts (clamp mode, holding level, access and membrane measurements, temperature) are first-class and quantity-typed; everything else is per-device named settings
 """
 input RigStateInput {
+  components: [DeviceComponentStateInput!]! = []
   devices: [DeviceStateInput!]! = []
   holdingCurrent: ElectricCurrent = null
   holdingPotential: ElectricPotential = null
+  instrument: String = null
+  instrumentGraph: DeviceGraphInput = null
   membraneCapacitance: Capacitance = null
   mode: ClampMode = null
   seriesResistance: ElectricalResistance = null
@@ -18376,6 +18591,14 @@ input SetDefaultSceneInput {
 }
 
 """
+Input for putting an instrument in a setup, moving it, or taking it out
+"""
+input SetInstrumentSetupInput {
+  instrument: ID!
+  setup: ID = null
+}
+
+"""
 Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it
 """
 input SetKindFeaturesInput {
@@ -18437,6 +18660,51 @@ input SettingInput {
   number: Float = null
   quantity: GenericQuantity = null
   text: String = null
+}
+
+"""
+Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes
+"""
+type Setup {
+  """When it was made"""
+  createdAt: DateTime!
+
+  """How many datasets `datasets` lists"""
+  datasetCount: Int!
+
+  """The array datasets acquired on any of its revisions. Newest first"""
+  datasets(pagination: OffsetPaginationInput = null): [ArrayDataset!]!
+
+  """Free text about it"""
+  description: String
+  id: ID!
+
+  """What the facility calls it"""
+  name: String!
+
+  """
+  Its instruments, oldest revision first: by when their datasets were first acquired, else by when they were stored
+  """
+  revisions: [Instrument!]!
+}
+
+input SetupFilter {
+  AND: SetupFilter
+  DISTINCT: Boolean
+  NOT: SetupFilter
+  OR: SetupFilter
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Search by name (case-insensitive substring)"""
+  search: String
+}
+
+input SetupOrder @oneOf {
+  createdAt: Ordering
+  id: Ordering
+  name: Ordering
 }
 
 """One shape and the label value it became"""
@@ -21163,6 +21431,13 @@ input UpdateSeriesChartLayerInput {
   visible: Boolean = null
 }
 
+"""Input for renaming or describing a setup. Unset fields stay"""
+input UpdateSetupInput {
+  description: String = null
+  id: ID!
+  name: String = null
+}
+
 """Input for renaming or redescribing a sparse dataset"""
 input UpdateSparseDatasetInput {
   description: String = null
@@ -21698,7 +21973,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!
