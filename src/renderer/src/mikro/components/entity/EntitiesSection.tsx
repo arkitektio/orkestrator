@@ -60,7 +60,7 @@ const Mentions = ({ target }: { target: MentionTarget }) => {
           ))}
         </ul>
         <Button variant="outline" size="sm" className="justify-self-start" onClick={() => openDialog("mentionentity", { target }, { size: "medium" })}>
-          {target.kind === "annotation" ? "Marks entity…" : "Measures entity…"}
+          {target.kind === "annotation" ? "Marks a feature…" : "Measures a feature…"}
         </Button>
       </section>
       {classVerbOf(target) && (
