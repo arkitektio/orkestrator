@@ -1,3 +1,45 @@
+# [8.49.0](https://github.com/arkitektio/orkestrator/compare/v8.48.0...v8.49.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **build:** the catalog export resolves openchemlib's tables and bundles workers as ES ([3c7ee88](https://github.com/arkitektio/orkestrator/commit/3c7ee88416552599d065db00ffd4e7e223604d41))
+* **mikro:** a chip's popover stays open while it is renamed; # at a line's start is a heading ([babf578](https://github.com/arkitektio/orkestrator/commit/babf578e3cbda291705f7f171f77a49b82fc7733))
+* **mikro:** a measure's bad range shows in the dialog; a protocol only on scalars ([f74ca6c](https://github.com/arkitektio/orkestrator/commit/f74ca6ce5a527c8659d109e35c0254b88f537439))
+* **mikro:** adding a behaviour different for each says what happens to a column of its name ([df517b1](https://github.com/arkitektio/orkestrator/commit/df517b16d5c92ed0a6e17ce079db52a981d9dc83))
+* **mikro:** editing a kind's reagent facts keeps how it relates ([2ea2dd2](https://github.com/arkitektio/orkestrator/commit/2ea2dd239b137bed35019e503dc937cf3ac7a716))
+* **richtext:** pictures dropped on a block upload; ⌘Z never strands one ([a3f506e](https://github.com/arkitektio/orkestrator/commit/a3f506efc096110ccfa27bef122028b80f434dc9))
+* **richtext:** words can be typed after @, # and /; a new chip's popover keeps the caret ([b6eded6](https://github.com/arkitektio/orkestrator/commit/b6eded6ce4a3d36e3793fdf1e2e6fa5666e964f7))
+
+
+### Features
+
+* **mikro:** @ makes a participant and # a noted value right in the steps; chips open to edit ([3aff97c](https://github.com/arkitektio/orkestrator/commit/3aff97c3236cf8526ab56a145475034c6f45fdd0))
+* **mikro:** a behaviour is the same for every one of a kind or different for each; columns archive ([3e9fea7](https://github.com/arkitektio/orkestrator/commit/3e9fea72a57132d3d1160e20ca90b82ef8a7160b))
+* **mikro:** a bit more reaget ([ae7befc](https://github.com/arkitektio/orkestrator/commit/ae7befc7ccf0c18582cf235b64af8bc88d9131d5))
+* **mikro:** a new measurement names the feature its data is about ([a489d80](https://github.com/arkitektio/orkestrator/commit/a489d8081543669b4efee1fa01ea280b7177ab27))
+* **mikro:** a new thing is made inline from the feature search; kraph's Knowledge hidden ([fb723f5](https://github.com/arkitektio/orkestrator/commit/fb723f5bfd7e86e25dd58b09868e140e714410fe))
+* **mikro:** a project shows its samples, one section per slot ([d35bf46](https://github.com/arkitektio/orkestrator/commit/d35bf46f158b02bf972db9b31b76d3e98beee04f))
+* **mikro:** a project's readout, and the measures kinds suggest ([7d18814](https://github.com/arkitektio/orkestrator/commit/7d18814e1c0c9349e81f349b26fe3c0189f5f54d))
+* **mikro:** a protocol's steps are written in a full document editor ([5747ebb](https://github.com/arkitektio/orkestrator/commit/5747ebb80337462bb706451c2421d255f5b3c5b8))
+* **mikro:** a protocol's steps hold pictures ([9fe020f](https://github.com/arkitektio/orkestrator/commit/9fe020fc6c5a919417ccdceab7f6d18e3ca473c4))
+* **mikro:** a readout lists the tables it was exported to ([d8a89e0](https://github.com/arkitektio/orkestrator/commit/d8a89e0104b6999be68be0004b6e512d9ae32cab))
+* **mikro:** a shape's float menu asks "What is this?" ([98ee985](https://github.com/arkitektio/orkestrator/commit/98ee98501afc4d3efd3b267025356eba0b29092d))
+* **mikro:** an Add feature button on a kind's features, and the Add Feature… action ([1d6bfd6](https://github.com/arkitektio/orkestrator/commit/1d6bfd6dacc40bd6334a2aee7611bf4d8634fe9b))
+* **mikro:** data says which feature of an entity it is about, not a region ([ecfe781](https://github.com/arkitektio/orkestrator/commit/ecfe7816f776b044947a3ade1b6b04489fa9801a))
+* **mikro:** kind features, and links that say which part they are ([f862060](https://github.com/arkitektio/orkestrator/commit/f8620607923f98759431ea187c07c517caa295d2))
+* **mikro:** kinds are picked and sent by id, never typed as keys ([607f63f](https://github.com/arkitektio/orkestrator/commit/607f63f00e888cbe5865d41d29bc8b3eaab8b2e4))
+* **mikro:** kinds that expire or carry their own, and what expires soon ([85c316d](https://github.com/arkitektio/orkestrator/commit/85c316d0759774a7bde1d55cdd5bc74dd2203de7))
+* **mikro:** link a feature right in the Knowledge sidebar; a place is one thing ([5ef0ec4](https://github.com/arkitektio/orkestrator/commit/5ef0ec48a88911b1260cafedebf609db3ffcd735))
+* **mikro:** link a feature step by step: kind, which one, which part ([7e894c0](https://github.com/arkitektio/orkestrator/commit/7e894c0ea104ba15709dd89af501b69e8498c5cb))
+* **mikro:** linking data to an entity reads "feature … of …" ([a3ce27a](https://github.com/arkitektio/orkestrator/commit/a3ce27ae2df45bb7e72e3bb7afffe6345080d561))
+* **mikro:** name participants with @ while writing a protocol's steps ([3e1d717](https://github.com/arkitektio/orkestrator/commit/3e1d71790826160713e4b3bbc2264f7a9abdf2e7))
+* **mikro:** one search for "soma of Neuron 7"; curators make a new feature from it ([4ab9ba2](https://github.com/arkitektio/orkestrator/commit/4ab9ba2bf6b07d65a297d3ba6c7a0a579b86dae4))
+* **mikro:** protocols say what is done to and what is applied ([08b9ae6](https://github.com/arkitektio/orkestrator/commit/08b9ae6c8543eca114b8f16820bceb8b31971ae1))
+* **mikro:** readouts count what is marked inside a member's data; "any Neuron" for shapes ([69ab610](https://github.com/arkitektio/orkestrator/commit/69ab6109b39ec4c0cce8edc425fb2acde18495f8))
+* **mikro:** relations between entities, as a behaviour ([7c20a63](https://github.com/arkitektio/orkestrator/commit/7c20a63cb417301444b202fb7a908bd2479418fc))
+* **mikro:** the feature picker offers only what this place may link to, and makes new ones ([9d2f10a](https://github.com/arkitektio/orkestrator/commit/9d2f10acdde487c71cc8941d0b577ba99cc11001))
+
 # [8.48.0](https://github.com/arkitektio/orkestrator/compare/v8.47.0...v8.48.0) (2026-12-08)
 
 
