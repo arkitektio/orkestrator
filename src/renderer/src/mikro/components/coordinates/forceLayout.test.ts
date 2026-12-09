@@ -116,10 +116,14 @@ describe("forceLayout", () => {
     started = performance.now();
     forceLayout({ nodes: more.ids, edges: more.links, previous: laid });
     const warm = performance.now() - started;
-    // Loose enough not to flake on a busy box; ELK stress took seconds here.
-    expect(cold).toBeLessThan(1500);
-    expect(warm).toBeLessThan(1000);
+    // Logged before the bounds, so a slow run still says how slow.
     console.info(`[forceLayout] 600 nodes: cold ${cold.toFixed(0)}ms, warm +30: ${warm.toFixed(0)}ms`);
+    // Loose enough not to flake on a busy box; ELK stress took seconds here.
+    // CI runs the suite under v8 coverage on a 2-vCPU runner, ~10x this box
+    // (cold 260ms here, 1.5-2.8s there), so it gets the same 5x headroom as
+    // graphlayout's own "few hundred nodes" bound.
+    expect(cold).toBeLessThan(process.env.CI ? 7500 : 1500);
+    expect(warm).toBeLessThan(process.env.CI ? 5000 : 1000);
   });
 });
 

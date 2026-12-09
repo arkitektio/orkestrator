@@ -25,6 +25,8 @@ vi.mock("./spaceGraph", () => ({
   graphFromComponent: () => ({ graph: true }),
   graphFromLineage: () => ({ lineage: true }),
   mergeGraphs: (a: object, b: object) => ({ ...a, ...b }),
+  // No parents outside the world: the stager never asks for them here.
+  parentSpaceIds: () => [],
 }));
 
 import { drawsLens, loadStageWorld, stageLens } from "./stageLens";

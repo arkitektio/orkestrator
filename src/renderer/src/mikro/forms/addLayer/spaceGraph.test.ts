@@ -367,8 +367,10 @@ describe("mergeGraphs", () => {
     expect(merged.spaces.get("grid-far")?.depth).toBeNull();
     const mask = merged.nodes.get(datasetKey("mask"))!;
     expect(primaryChain(merged, mask)[0].parent?.name).toBe("dapi.zarr");
-    // The far grid is off the tree: known to the engine, never a row.
-    expect(treeSpaces(merged).map((s) => s.id)).toEqual(["world", "grid-mask"]);
+    // The far grid is off the tree (no depth) but one derivation hop above
+    // it: the mask was computed from it, so it is a parent row after the tree.
+    expect(merged.spaces.get("grid-far")?.above).toBe(1);
+    expect(treeSpaces(merged).map((s) => s.id)).toEqual(["world", "grid-mask", "grid-far"]);
   });
 
   it("lets a real node replace a stub, never the reverse", () => {

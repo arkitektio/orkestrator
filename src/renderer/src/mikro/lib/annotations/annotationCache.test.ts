@@ -18,6 +18,7 @@ import {
 const shape = (id: string, name = `shape ${id}`): SceneAnnotationFragment => ({
   __typename: "Annotation",
   id,
+  index: null,
   name,
   kind: AnnotationKind.Point,
   vectors: [[0, 0, 0]],

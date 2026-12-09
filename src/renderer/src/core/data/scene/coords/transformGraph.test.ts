@@ -521,8 +521,9 @@ describe("composeLayerAffine", () => {
       pathToWorld: null,
       asAffine: null,
     });
-    const m = composeLayerAffine(SCENE, layer)!;
-    expect(m[2][3]).toBeCloseTo(4);
+    // The crop clips the dataset grid, it does not move it: with no path there
+    // is no prefix on a pixel pyramid either, so identity, i.e. null.
+    expect(composeLayerAffine(SCENE, layer)).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unregistered"));
     warn.mockRestore();
   });
