@@ -1,3 +1,10 @@
+# [8.50.0-rc.1](https://github.com/arkitektio/orkestrator/compare/v8.49.0...v8.50.0-rc.1) (2026-12-09)
+
+
+### Features
+
+* **rekuest:** stop all of an agent's tasks; pause, resume and step from the task header ([82abd54](https://github.com/arkitektio/orkestrator/commit/82abd54d6f8d7116f0ed420961d04817ff2d3a4c))
+
 # [8.49.0](https://github.com/arkitektio/orkestrator/compare/v8.48.0...v8.49.0) (2026-12-09)
 
 
