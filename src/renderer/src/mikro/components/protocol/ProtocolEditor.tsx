@@ -177,7 +177,7 @@ export const ProtocolEditor = ({
           <StringField name="name" label="Name" placeholder="AAV injection" />
         </div>
         <Panel title="Steps">
-          <ProcedureEditor key={protocol?.id ?? "new"} initial={documentOf(protocol)} editorRef={editorRef} />
+          <ProcedureEditor key={protocol?.id ?? "new"} initial={documentOf(protocol)} media={protocol?.media} editorRef={editorRef} />
         </Panel>
         <Panel title="Participants" count={roles.fields.length}>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">

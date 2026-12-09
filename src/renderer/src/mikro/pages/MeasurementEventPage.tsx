@@ -2,14 +2,13 @@ import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroMeasurementEvent, MikroProtocol } from "@/core/linkers";
-import { DocumentView } from "@/core/richtext/document/DocumentEditor";
 import { Button } from "@/core/ui/button";
 import { ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { useGetMeasurementEventQuery } from "../api/graphql";
 import { dayLabel, formatParameters } from "../components/entity/entityFacts";
 import { measurementName } from "../components/entity/Measurements";
-import { documentOf, VersionNote } from "../components/entity/ProtocolDocument";
+import { documentOf, ProcedureView, VersionNote } from "../components/entity/ProtocolDocument";
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
@@ -118,7 +117,7 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
         )}
         {steps && (
           <Panel title={`Steps followed${version ? ` · v${version.number}` : ""}`} flush>
-            <DocumentView value={steps} className="px-8 py-6 [&_li]:my-1" />
+            <ProcedureView value={steps} media={version?.media} className="px-8 py-6 [&_li]:my-1" />
           </Panel>
         )}
       </PageBody>

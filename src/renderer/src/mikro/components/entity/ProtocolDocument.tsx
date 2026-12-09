@@ -1,12 +1,24 @@
 import { reportError } from "@/core/notify";
 import { fromText, isEmpty, type RichNode } from "@/core/richtext/nodes";
-import { DocumentEditor, DocumentView, useDocumentEditor } from "@/core/richtext/document/DocumentEditor";
+import { DocumentEditor, DocumentView, IMAGE_COMMAND, useDocumentEditor } from "@/core/richtext/document/DocumentEditor";
 import { Button } from "@/core/ui/button";
 import { Pencil } from "lucide-react";
 import { Panel } from "../knowledge/parts";
 import type { PlateEditor } from "platejs/react";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
-import { type DetailProtocolFragment, useUpdateProtocolMutation } from "../../api/graphql";
+import { type DetailProtocolFragment, type MediaStoreFragment, useUpdateProtocolMutation } from "../../api/graphql";
+import { protocolImageView, ProtocolMediaProvider, useProtocolImagePlugin } from "./ProtocolMedia";
+
+/** What a protocol's document can have inserted beyond the kit's own blocks. */
+const PROTOCOL_COMMANDS = [IMAGE_COMMAND];
+const VIEW_PLUGINS = [protocolImageView];
+
+/** A protocol's written steps, read: `media` is the stores its pictures name (a version's, or the protocol's). */
+export const ProcedureView = ({ value, media, className }: { value: RichNode[]; media?: readonly MediaStoreFragment[] | null; className?: string }) => (
+  <ProtocolMediaProvider media={media}>
+    <DocumentView value={value} plugins={VIEW_PLUGINS} className={className} />
+  </ProtocolMediaProvider>
+);
 
 /** The stored document, or the plain description as one, or nothing. */
 export const documentOf = (protocol?: { document?: unknown; description?: string | null } | null): RichNode[] | undefined => {
@@ -20,21 +32,29 @@ export const documentToSend = (editor: PlateEditor | null): RichNode[] | null =>
   return isEmpty(value) ? null : value;
 };
 
-/** A framed editor for written steps; `editorRef` holds it for the form that submits. */
+/** A framed editor for written steps; `editorRef` holds it for the form that submits. Pictures are pasted, dropped or picked with "/". */
 export const ProcedureEditor = ({
   initial,
+  media,
   editorRef,
-  placeholder = "Type / for a block: steps, a checklist, a safety note …",
+  placeholder = "Type / for a block: steps, a checklist, a safety note, a picture …",
 }: {
   initial?: RichNode[];
+  /** The protocol's pictures so far (`Protocol.media`). */
+  media?: readonly MediaStoreFragment[] | null;
   editorRef: MutableRefObject<PlateEditor | null>;
   placeholder?: string;
 }) => {
-  const editor = useDocumentEditor(initial);
+  const images = useProtocolImagePlugin();
+  const editor = useDocumentEditor(initial, { plugins: [images], commands: PROTOCOL_COMMANDS });
   useEffect(() => {
     editorRef.current = editor;
   }, [editor, editorRef]);
-  return <DocumentEditor editor={editor} placeholder={placeholder} contentClassName="min-h-48" />;
+  return (
+    <ProtocolMediaProvider media={media}>
+      <DocumentEditor editor={editor} placeholder={placeholder} commands={PROTOCOL_COMMANDS} contentClassName="min-h-48" />
+    </ProtocolMediaProvider>
+  );
 };
 
 /** The written procedure, edited in place: a save is a new version; recorded events keep theirs. */
@@ -75,13 +95,13 @@ export const ProtocolDocument = ({ protocol }: { protocol: DetailProtocolFragmen
     >
       {editing ? (
         <div className="p-3">
-          <ProcedureEditor initial={document} editorRef={editorRef} />
+          <ProcedureEditor initial={document} media={protocol.media} editorRef={editorRef} />
         </div>
       ) : document ? (
-        <DocumentView value={document} className="px-8 py-6 text-[0.95rem] [&_li]:my-1" />
+        <ProcedureView value={document} media={protocol.media} className="px-8 py-6 text-[0.95rem] [&_li]:my-1" />
       ) : (
         <div className="px-8 py-10 text-sm text-muted-foreground">
-          No written steps yet. Write them here: numbered steps, checklists, safety notes, columns.
+          No written steps yet. Write them here: numbered steps, checklists, safety notes, pictures, columns.
         </div>
       )}
     </Panel>

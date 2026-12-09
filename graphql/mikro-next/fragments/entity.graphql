@@ -258,6 +258,10 @@ fragment ProtocolVersionSpec on ProtocolVersion {
   change
   name
   document
+  # The pictures its document shows: an img node names one by id (`media`).
+  media {
+    ...MediaStore
+  }
   action
   roles {
     ...ProtocolRole
@@ -274,6 +278,10 @@ fragment DetailProtocol on Protocol {
     preferredUsername
   }
   document
+  # Every picture any version showed: what the editor resolves img nodes against.
+  media {
+    ...MediaStore
+  }
   action
   version {
     ...ProtocolVersionSpec

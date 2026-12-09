@@ -15524,6 +15524,9 @@ type Protocol {
   """Its events, every version followed"""
   events(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
   id: ID!
+
+  """Every picture any of its versions showed: kept while the protocol is"""
+  media: [MediaStore!]!
   name: String!
 
   """The parameters each event carries"""
@@ -15711,6 +15714,9 @@ type ProtocolVersion {
 
   """The history row's id"""
   id: ID!
+
+  """The pictures its document shows (`media` of its `img` nodes), in order"""
+  media: [MediaStore!]!
   name: String!
 
   """1 for the protocol as made, then one up per save"""

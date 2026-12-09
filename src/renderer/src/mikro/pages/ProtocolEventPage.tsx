@@ -2,7 +2,6 @@ import { useDialog } from '@/core/dialogs/registry'
 import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroEntity, MikroProtocol, MikroProtocolEvent } from '@/core/linkers'
-import { DocumentView } from '@/core/richtext/document/DocumentEditor'
 import { Button } from '@/core/ui/button'
 import { ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
@@ -12,7 +11,7 @@ import {
   useGetProtocolEventQuery
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
-import { documentOf, VersionNote } from '../components/entity/ProtocolDocument'
+import { documentOf, ProcedureView, VersionNote } from '../components/entity/ProtocolDocument'
 import { KindTile } from '../components/entity/kindIcons'
 import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
 import { InfoRail } from '../components/knowledge/InfoRail'
@@ -267,8 +266,9 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
           )}
           {steps && (
             <Panel title={`Steps followed · v${version.number}`} flush>
-              <DocumentView
+              <ProcedureView
                 value={steps}
+                media={version.media}
                 className="px-8 py-6 [&_li]:my-1"
               />
             </Panel>

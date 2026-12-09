@@ -62,3 +62,4 @@ export const DocumentView = ({ value, plugins, className }: { value: readonly Ri
 export type { BlockCommand } from "./commands";
 export type { ComboboxItem } from "./combobox";
 export { InlineCombobox } from "./combobox";
+export { IMAGE_COMMAND, ImagePlugin, insertImageFiles, MAX_IMAGE_BYTES, type ImageWidth, type PictureProps, type TImageElement } from "./media";

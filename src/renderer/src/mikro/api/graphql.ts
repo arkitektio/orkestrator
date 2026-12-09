@@ -12605,6 +12605,8 @@ export type Protocol = {
   /** Its events, every version followed */
   events: Array<ProtocolEvent>;
   id: Scalars['ID']['output'];
+  /** Every picture any of its versions showed: kept while the protocol is */
+  media: Array<MediaStore>;
   name: Scalars['String']['output'];
   /** The parameters each event carries */
   parameters: Array<Parameter>;
@@ -12751,6 +12753,8 @@ export type ProtocolVersion = {
   document?: Maybe<Scalars['JSON']['output']>;
   /** The history row's id */
   id: Scalars['ID']['output'];
+  /** The pictures its document shows (`media` of its `img` nodes), in order */
+  media: Array<MediaStore>;
   name: Scalars['String']['output'];
   /** 1 for the protocol as made, then one up per save */
   number: Scalars['Int']['output'];
@@ -18720,7 +18724,10 @@ export type ListProtocolFragment = { __typename?: 'Protocol', id: string, name: 
     & ParameterFragment
   )>, version: { __typename?: 'ProtocolVersion', id: string, number: number } };
 
-export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, roles: Array<(
+export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<(
+    { __typename?: 'MediaStore' }
+    & MediaStoreFragment
+  )>, roles: Array<(
     { __typename?: 'ProtocolRole' }
     & ProtocolRoleFragment
   )>, parameters: Array<(
@@ -18729,7 +18736,10 @@ export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: 
   )> };
 
 export type DetailProtocolFragment = (
-  { __typename?: 'Protocol', document?: any | null, action?: string | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, version: (
+  { __typename?: 'Protocol', document?: any | null, action?: string | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, media: Array<(
+    { __typename?: 'MediaStore' }
+    & MediaStoreFragment
+  )>, version: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
   ), versions: Array<{ __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null }> }
@@ -28601,6 +28611,9 @@ export const ProtocolVersionSpecFragmentDoc = gql`
   change
   name
   document
+  media {
+    ...MediaStore
+  }
   action
   roles {
     ...ProtocolRole
@@ -28609,7 +28622,8 @@ export const ProtocolVersionSpecFragmentDoc = gql`
     ...Parameter
   }
 }
-    ${ProtocolRoleFragmentDoc}
+    ${MediaStoreFragmentDoc}
+${ProtocolRoleFragmentDoc}
 ${ParameterFragmentDoc}`;
 export const DetailProtocolFragmentDoc = gql`
     fragment DetailProtocol on Protocol {
@@ -28619,6 +28633,9 @@ export const DetailProtocolFragmentDoc = gql`
     preferredUsername
   }
   document
+  media {
+    ...MediaStore
+  }
   action
   version {
     ...ProtocolVersionSpec
@@ -28635,6 +28652,7 @@ export const DetailProtocolFragmentDoc = gql`
   }
 }
     ${ListProtocolFragmentDoc}
+${MediaStoreFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
 export const EventParticipantFragmentDoc = gql`
     fragment EventParticipant on Participant {
