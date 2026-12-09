@@ -5209,6 +5209,8 @@ export type EntityKind = {
   identifiers: Array<KindIdentifier>;
   key: Scalars['String']['output'];
   label: Scalars['String']['output'];
+  /** Its default measures: what a project's readout of it starts from */
+  measures: Array<ReadoutMeasure>;
   /** Its class mentions: channels showing it, shapes and mask labels classified as one */
   mentions: Array<ClassMention>;
   /** Its structure as SMILES, for a small molecule; formula and weight follow from it */
@@ -9728,6 +9730,8 @@ export type Mutation = {
   setLensDefaultScene: Lens;
   /** Name the positions a lens pins (a channel, a frame), or remove the name: how a lens is named. The name sits at the coordinate anchor of those positions, beside what ingest recorded there, and every lens pinning them -- this one, its crops, the sub-lens a scene draws the channel through -- is called by it (`Lens.name`). A crop is named by the annotation it was cut to, a container by its own name */
   setPositionLabel: Lens;
+  /** Set what a project's members are read by: its readout's rows and measures, as a new version (unless nothing changed). Its owner only */
+  setProjectReadout: ProjectReadout;
   /** Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again */
   shareWorkflow: WorkflowShare;
   /** Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only */
@@ -10676,6 +10680,11 @@ export type MutationSetLensDefaultSceneArgs = {
 
 export type MutationSetPositionLabelArgs = {
   input: SetPositionLabelInput;
+};
+
+
+export type MutationSetProjectReadoutArgs = {
+  input: SetProjectReadoutInput;
 };
 
 
@@ -12390,6 +12399,10 @@ export type Project = {
   owned: Scalars['Boolean']['output'];
   /** Whether you pinned it to your home */
   pinned: Scalars['Boolean']['output'];
+  /** Its current readout: the measures its members are read by; `readoutTable` reads them */
+  readout?: Maybe<ProjectReadout>;
+  /** Every version of its readout, newest first */
+  readouts: Array<ProjectReadout>;
   /** Scalars about its entities and their parts: measuring them, or computed one hop from data that does */
   scalars: Array<ScalarDataset>;
 };
@@ -12497,6 +12510,17 @@ export type ProjectMembersInput = {
 export type ProjectOrder =
   { createdAt: Ordering; name?: never; }
   |  { createdAt?: never; name: Ordering; };
+
+/** One version of a project's readout: its rows (a slot's members) and its measures. Values are read, never stored */
+export type ProjectReadout = {
+  __typename?: 'ProjectReadout';
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  measures: Array<ReadoutMeasure>;
+  slot?: Maybe<Scalars['String']['output']>;
+  version: Scalars['Int']['output'];
+};
 
 /** A slot of a project's layout: which kinds go in, how many, and whom a rule brings in */
 export type ProjectSlot = {
@@ -12965,6 +12989,8 @@ export type Query = {
   protocolEvents: Array<ProtocolEvent>;
   /** List protocols */
   protocols: Array<Protocol>;
+  /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id */
+  readoutTable: ReadoutTable;
   /** The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first */
   roots: Array<RootNode>;
   /** What a picked row of a table reaches -- a point of a chart of values: the row itself, then every hop the schema allows from it, as `attributePlans` describes its chain, plus REVERSE references (a cluster's member rows) and SAME_ROWS crossings (the PCA row of a measurement row). No sample: the picked row's INDEX value is the id. Instructions, never values, and no id argument, so fetch it once per table. Refused for a table not keyed by one INDEX column */
@@ -13657,6 +13683,14 @@ export type QueryProtocolsArgs = {
 };
 
 
+export type QueryReadoutTableArgs = {
+  limit?: Scalars['Int']['input'];
+  offset?: Scalars['Int']['input'];
+  project: Scalars['ID']['input'];
+  version?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QueryRootsArgs = {
   filters?: InputMaybe<RootFilter>;
   kinds?: InputMaybe<Array<LineageNodeKind>>;
@@ -13776,6 +13810,115 @@ export type QueryTransformationsArgs = {
 
 export type QueryVisualizationOptionsArgs = {
   lens: Scalars['ID']['input'];
+};
+
+/** How a readout makes one value of the many it may find */
+export enum ReadoutAggregate {
+  Count = 'COUNT',
+  Latest = 'LATEST',
+  Max = 'MAX',
+  Mean = 'MEAN',
+  Median = 'MEDIAN',
+  Min = 'MIN',
+  Only = 'ONLY',
+  Sum = 'SUM'
+}
+
+/** One measure's value for one row, with what is wrong with it */
+export type ReadoutCell = {
+  __typename?: 'ReadoutCell';
+  /** Its code, where it is one */
+  code?: Maybe<Scalars['String']['output']>;
+  /** How many values were found */
+  count: Scalars['Int']['output'];
+  /** The measure's key */
+  measure: Scalars['String']['output'];
+  /** The scalars it was made of */
+  scalars: Array<Scalars['ID']['output']>;
+  unit?: Maybe<Scalars['String']['output']>;
+  /** Its number, in `unit` */
+  value?: Maybe<Scalars['Float']['output']>;
+  /** Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range */
+  warnings: Array<Scalars['String']['output']>;
+};
+
+/** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
+export type ReadoutMeasure = {
+  __typename?: 'ReadoutMeasure';
+  aggregate: ReadoutAggregate;
+  description?: Maybe<Scalars['String']['output']>;
+  feature: Scalars['String']['output'];
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  /** Only data recorded by a measurement following it */
+  protocol?: Maybe<Scalars['ID']['output']>;
+  range?: Maybe<ReadoutRange>;
+  source: ReadoutSource;
+  /** The scalars' key (`ais_suite/ais_length`) or the attribute's */
+  sourceKey?: Maybe<Scalars['String']['output']>;
+  unit?: Maybe<Scalars['String']['output']>;
+};
+
+/** One measure of a readout: what it reads, on which feature, and how it makes one value */
+export type ReadoutMeasureInput = {
+  /** How many values make one: ONLY refuses more than one, LATEST takes the newest, MEAN… */
+  aggregate?: ReadoutAggregate;
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The feature of the row's entity it reads: `ais` */
+  feature?: Scalars['String']['input'];
+  /** Its column: `ais_length` */
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Only data recorded by a measurement following this protocol */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  range?: InputMaybe<ReadoutRangeInput>;
+  /** SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it */
+  source: ReadoutSource;
+  /** The scalars' key (`ais_suite/ais_length`) or the attribute's */
+  sourceKey?: InputMaybe<Scalars['String']['input']>;
+  /** The unit to give it in; the first value's when none */
+  unit?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A measure's plausible range: a value outside it is warned of */
+export type ReadoutRange = {
+  __typename?: 'ReadoutRange';
+  max?: Maybe<Scalars['Float']['output']>;
+  min?: Maybe<Scalars['Float']['output']>;
+};
+
+/** A measure's plausible range: a value outside it is warned of, not dropped */
+export type ReadoutRangeInput = {
+  max?: InputMaybe<Scalars['Float']['input']>;
+  min?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** One member of a readout and its values */
+export type ReadoutRow = {
+  __typename?: 'ReadoutRow';
+  cells: Array<ReadoutCell>;
+  entity: Entity;
+  /** The groups it fell in */
+  groups: Array<Scalars['String']['output']>;
+};
+
+/** Where a readout's values come from */
+export enum ReadoutSource {
+  Attribute = 'ATTRIBUTE',
+  Marks = 'MARKS',
+  Scalar = 'SCALAR'
+}
+
+/** A project's readout read now: one row per member, one cell per measure. Paged by entity id, as an export reads it */
+export type ReadoutTable = {
+  __typename?: 'ReadoutTable';
+  /** The version read; none when the project has no readout yet */
+  readout?: Maybe<ProjectReadout>;
+  rows: Array<ReadoutRow>;
+  /** How many rows it has in all */
+  total: Scalars['Int']['output'];
+  /** Whether you are blind to the project: its rows come without values or groups */
+  withheld: Scalars['Boolean']['output'];
 };
 
 /** One time data was acquired; `supersedes` corrects a record, with `retracts` withdraws it */
@@ -14889,6 +15032,8 @@ export type SetDefaultSceneInput = {
 export type SetKindFeaturesInput = {
   features: Array<KindFeatureInput>;
   kind: Scalars['ID']['input'];
+  /** Its default measures, replacing the list: what a project's readout of it starts from. Left out, they stay (and must still read declared features) */
+  measures?: InputMaybe<Array<ReadoutMeasureInput>>;
 };
 
 /** Nominate the scene to open for a lens, and take its thumbnail from */
@@ -14905,6 +15050,14 @@ export type SetPositionLabelInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** The lens whose pinned positions to name */
   lens: Scalars['ID']['input'];
+};
+
+/** A new version of a project's readout: its rows (a slot's members) and its measures. Its owner only */
+export type SetProjectReadoutInput = {
+  measures: Array<ReadoutMeasureInput>;
+  project: Scalars['ID']['input'];
+  /** The slot whose members are its rows; the first slot's (or every member) when none */
+  slot?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** One named device setting, exactly one value slot filled */
@@ -17790,7 +17943,7 @@ export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, lab
 
 export type KindFeaturesFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
-export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
+export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
 export type KindCandidateFragment = { __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, host?: string | null, target?: string | null, conjugate?: string | null, excitationPeak?: any | null, emissionPeak?: any | null, organism?: string | null, formula?: string | null, molecularWeight?: number | null, smiles?: string | null };
 
@@ -18175,6 +18328,14 @@ export type ListMeshCollectionFragment = { __typename?: 'MeshCollection', id: st
 export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: string, name?: string | null, label: string, specVersion?: string | null, grid: any, encoding: any, coordinateSystem: { __typename?: 'CoordinateSystem', id: string, name: string, epoch?: any | null, reference?: string | null, axes: Array<{ __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null }> }, store: { __typename?: 'KonnektionStore', id: string, key: string, bucket: string, path: string, specVersion?: string | null, grid?: any | null, encoding?: any | null, axes?: Array<string> | null, counts?: any | null, files?: any | null, attributes?: any | null } };
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
+
+export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
+
+export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> };
+
+export type KindMeasuresFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> };
+
+export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number, withheld: boolean, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }> }> };
 
 export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
 
@@ -18659,7 +18820,7 @@ export type EnsureEntityKindMutationVariables = Exact<{
 }>;
 
 
-export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -18786,14 +18947,14 @@ export type SetKindFeaturesMutationVariables = Exact<{
 }>;
 
 
-export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type UpdateEntityKindMutationVariables = Exact<{
   input: UpdateEntityKindInput;
 }>;
 
 
-export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type UpdateProtocolMutationVariables = Exact<{
   input: UpdateProtocolInput;
@@ -19351,6 +19512,13 @@ export type CreateMeshCollectionMutationVariables = Exact<{
 
 
 export type CreateMeshCollectionMutation = { __typename?: 'Mutation', createMeshCollection: { __typename?: 'MeshCollection', id: string, name?: string | null, label: string, specVersion?: string | null, grid: any, encoding: any, fullLens?: { __typename?: 'MeshLens', id: string } | null, coordinateSystem: { __typename?: 'CoordinateSystem', id: string, name: string, epoch?: any | null, reference?: string | null, axes: Array<{ __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null }> }, store: { __typename?: 'FabriksStore', id: string, key: string, bucket: string, path: string, specVersion?: string | null, grid?: any | null, encoding?: any | null, axes?: Array<string> | null, counts?: any | null, files?: any | null } } };
+
+export type SetProjectReadoutMutationVariables = Exact<{
+  input: SetProjectReadoutInput;
+}>;
+
+
+export type SetProjectReadoutMutation = { __typename?: 'Mutation', setProjectReadout: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } };
 
 export type DeleteScalarDatasetMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -20134,7 +20302,7 @@ export type GetEntityKindQueryVariables = Exact<{
 }>;
 
 
-export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -20836,6 +21004,23 @@ export type ProfileFeedRootsQueryVariables = Exact<{
 
 
 export type ProfileFeedRootsQuery = { __typename?: 'Query', roots: Array<{ __typename?: 'RootNode', key: string, kind: LineageNodeKind, id: string, name: string, createdAt?: any | null }> };
+
+export type ReadoutTableQueryVariables = Exact<{
+  project: Scalars['ID']['input'];
+  version?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type ReadoutTableQuery = { __typename?: 'Query', readoutTable: { __typename?: 'ReadoutTable', total: number, withheld: boolean, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }> }> } };
+
+export type ProjectReadoutsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ProjectReadoutsQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, name: string, owned: boolean, blinded: boolean, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, members: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }> }>, entities: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }>, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } | null, readouts: Array<{ __typename?: 'ProjectReadout', id: string, version: number, createdAt: any }> } };
 
 export type RowPlanQueryVariables = Exact<{
   table: Scalars['ID']['input'];
@@ -23371,6 +23556,23 @@ export const ListEntityKindFragmentDoc = gql`
   category
 }
     `;
+export const ReadoutMeasureFragmentDoc = gql`
+    fragment ReadoutMeasure on ReadoutMeasure {
+  key
+  label
+  description
+  feature
+  source
+  sourceKey
+  protocol
+  unit
+  aggregate
+  range {
+    min
+    max
+  }
+}
+    `;
 export const ParameterFragmentDoc = gql`
     fragment Parameter on Parameter {
   key
@@ -23382,6 +23584,9 @@ export const ParameterFragmentDoc = gql`
 export const DetailEntityKindFragmentDoc = gql`
     fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  measures {
+    ...ReadoutMeasure
+  }
   createdAt
   binds {
     ...KindRef
@@ -23414,6 +23619,7 @@ export const DetailEntityKindFragmentDoc = gql`
   }
 }
     ${ListEntityKindFragmentDoc}
+${ReadoutMeasureFragmentDoc}
 ${KindRefFragmentDoc}
 ${ParameterFragmentDoc}
 ${KindFeatureFragmentDoc}`;
@@ -24600,6 +24806,65 @@ export const ListMeshCollectionFragmentDoc = gql`
   specVersion
 }
     `;
+export const KindMeasuresFragmentDoc = gql`
+    fragment KindMeasures on EntityKind {
+  id
+  key
+  label
+  features {
+    key
+    label
+    general
+  }
+  attributes {
+    key
+    type
+    unit
+  }
+  measures {
+    ...ReadoutMeasure
+  }
+}
+    ${ReadoutMeasureFragmentDoc}`;
+export const ProjectReadoutFragmentDoc = gql`
+    fragment ProjectReadout on ProjectReadout {
+  id
+  version
+  slot
+  createdAt
+  creator {
+    sub
+  }
+  measures {
+    ...ReadoutMeasure
+  }
+}
+    ${ReadoutMeasureFragmentDoc}`;
+export const ReadoutTableFragmentDoc = gql`
+    fragment ReadoutTable on ReadoutTable {
+  total
+  withheld
+  readout {
+    ...ProjectReadout
+  }
+  rows {
+    entity {
+      ...ListEntity
+    }
+    groups
+    cells {
+      measure
+      value
+      unit
+      code
+      count
+      warnings
+      scalars
+    }
+  }
+}
+    ${ProjectReadoutFragmentDoc}
+${ListEntityFragmentDoc}`;
 export const ListScalarDatasetFragmentDoc = gql`
     fragment ListScalarDataset on ScalarDataset {
   id
@@ -26790,6 +27055,13 @@ export const CreateMeshCollectionDocument = gql`
   }
 }
     ${MeshCollectionFragmentDoc}`;
+export const SetProjectReadoutDocument = gql`
+    mutation SetProjectReadout($input: SetProjectReadoutInput!) {
+  setProjectReadout(input: $input) {
+    ...ProjectReadout
+  }
+}
+    ${ProjectReadoutFragmentDoc}`;
 export const DeleteScalarDatasetDocument = gql`
     mutation DeleteScalarDataset($id: ID!, $cascade: Boolean! = false) {
   deleteScalarDataset(input: {id: $id, cascade: $cascade})
@@ -29299,6 +29571,53 @@ export const ProfileFeedRootsDocument = gql`
   }
 }
     `;
+export const ReadoutTableDocument = gql`
+    query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int) {
+  readoutTable(
+    project: $project
+    version: $version
+    offset: $offset
+    limit: $limit
+  ) {
+    ...ReadoutTable
+  }
+}
+    ${ReadoutTableFragmentDoc}`;
+export const ProjectReadoutsDocument = gql`
+    query ProjectReadouts($id: ID!) {
+  project(id: $id) {
+    id
+    name
+    owned
+    blinded
+    layout {
+      key
+      label
+      members {
+        id
+        kind {
+          ...KindMeasures
+        }
+      }
+    }
+    entities {
+      id
+      kind {
+        ...KindMeasures
+      }
+    }
+    readout {
+      ...ProjectReadout
+    }
+    readouts {
+      id
+      version
+      createdAt
+    }
+  }
+}
+    ${KindMeasuresFragmentDoc}
+${ProjectReadoutFragmentDoc}`;
 export const RowPlanDocument = gql`
     query RowPlan($table: ID!, $maxJoinDepth: Int! = 2) {
   rowPlan(table: $table, maxJoinDepth: $maxJoinDepth) {
@@ -30119,6 +30438,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     CreateMeshCollection(variables: CreateMeshCollectionMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMeshCollectionMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateMeshCollectionMutation>({ document: CreateMeshCollectionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMeshCollection', 'mutation', variables);
     },
+    SetProjectReadout(variables: SetProjectReadoutMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SetProjectReadoutMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SetProjectReadoutMutation>({ document: SetProjectReadoutDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SetProjectReadout', 'mutation', variables);
+    },
     DeleteScalarDataset(variables: DeleteScalarDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteScalarDatasetMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteScalarDatasetMutation>({ document: DeleteScalarDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteScalarDataset', 'mutation', variables);
     },
@@ -30673,6 +30995,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     ProfileFeedRoots(variables: ProfileFeedRootsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ProfileFeedRootsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ProfileFeedRootsQuery>({ document: ProfileFeedRootsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ProfileFeedRoots', 'query', variables);
+    },
+    ReadoutTable(variables: ReadoutTableQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ReadoutTableQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<ReadoutTableQuery>({ document: ReadoutTableDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ReadoutTable', 'query', variables);
+    },
+    ProjectReadouts(variables: ProjectReadoutsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ProjectReadoutsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<ProjectReadoutsQuery>({ document: ProjectReadoutsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ProjectReadouts', 'query', variables);
     },
     RowPlan(variables: RowPlanQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RowPlanQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<RowPlanQuery>({ document: RowPlanDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RowPlan', 'query', variables);

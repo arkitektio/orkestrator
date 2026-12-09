@@ -1,0 +1,39 @@
+query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int) {
+  readoutTable(project: $project, version: $version, offset: $offset, limit: $limit) {
+    ...ReadoutTable
+  }
+}
+
+# What a readout editor starts from: the project's slots, its readout, and every version of it.
+query ProjectReadouts($id: ID!) {
+  project(id: $id) {
+    id
+    name
+    owned
+    blinded
+    layout {
+      key
+      label
+      members {
+        id
+        kind {
+          ...KindMeasures
+        }
+      }
+    }
+    entities {
+      id
+      kind {
+        ...KindMeasures
+      }
+    }
+    readout {
+      ...ProjectReadout
+    }
+    readouts {
+      id
+      version
+      createdAt
+    }
+  }
+}

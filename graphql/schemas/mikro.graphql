@@ -6834,6 +6834,9 @@ type EntityKind {
   key: String!
   label: String!
 
+  """Its default measures: what a project's readout of it starts from"""
+  measures: [ReadoutMeasure!]!
+
   """
   Its class mentions: channels showing it, shapes and mask labels classified as one
   """
@@ -13058,6 +13061,11 @@ type Mutation {
   setPositionLabel(input: SetPositionLabelInput!): Lens!
 
   """
+  Set what a project's members are read by: its readout's rows and measures, as a new version (unless nothing changed). Its owner only
+  """
+  setProjectReadout(input: SetProjectReadoutInput!): ProjectReadout!
+
+  """
   Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again
   """
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
@@ -15289,6 +15297,14 @@ type Project {
   pinned: Boolean!
 
   """
+  Its current readout: the measures its members are read by; `readoutTable` reads them
+  """
+  readout: ProjectReadout
+
+  """Every version of its readout, newest first"""
+  readouts: [ProjectReadout!]!
+
+  """
   Scalars about its entities and their parts: measuring them, or computed one hop from data that does
   """
   scalars(key: String = null): [ScalarDataset!]!
@@ -15392,6 +15408,18 @@ input ProjectMembersInput {
 input ProjectOrder @oneOf {
   createdAt: Ordering
   name: Ordering
+}
+
+"""
+One version of a project's readout: its rows (a slot's members) and its measures. Values are read, never stored
+"""
+type ProjectReadout {
+  createdAt: DateTime!
+  creator: User
+  id: ID!
+  measures: [ReadoutMeasure!]!
+  slot: String
+  version: Int!
 }
 
 """
@@ -16183,6 +16211,11 @@ type Query {
   protocols(filters: ProtocolFilter, ordering: [ProtocolOrder!]! = [], pagination: OffsetPaginationInput): [Protocol!]!
 
   """
+  A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id
+  """
+  readoutTable(limit: Int! = 200, offset: Int! = 0, project: ID!, version: Int = null): ReadoutTable!
+
+  """
   The newest parentless data, whatever its kind, newest first: what a home page lists. A root has no up-hop in `lineage` -- no derivation edge into another container and no file it was converted from; a file is one unless it was exported from a container. A file's converted series and a dataset's mask are not roots: they are reached from their parent, with `descendants`. Annotation collections are drawn rather than brought in and are never listed. `kinds` narrows it; the default is every other kind. `filters` narrows it further, by creator, collaboration, creation time and acquisition time; its `search` ranks by match instead of newest first
   """
   roots(filters: RootFilter = null, kinds: [LineageNodeKind!] = null, pagination: OffsetPaginationInput = null): [RootNode!]!
@@ -16278,6 +16311,142 @@ type Query {
 
 """The Color scalar type represents a color as a list of 4 values RGBA"""
 scalar RGBAColor
+
+"""How a readout makes one value of the many it may find"""
+enum ReadoutAggregate {
+  COUNT
+  LATEST
+  MAX
+  MEAN
+  MEDIAN
+  MIN
+  ONLY
+  SUM
+}
+
+"""One measure's value for one row, with what is wrong with it"""
+type ReadoutCell {
+  """Its code, where it is one"""
+  code: String
+
+  """How many values were found"""
+  count: Int!
+
+  """The measure's key"""
+  measure: String!
+
+  """The scalars it was made of"""
+  scalars: [ID!]!
+  unit: String
+
+  """Its number, in `unit`"""
+  value: Float
+
+  """
+  Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range
+  """
+  warnings: [String!]!
+}
+
+"""
+One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value
+"""
+type ReadoutMeasure {
+  aggregate: ReadoutAggregate!
+  description: String
+  feature: String!
+  key: String!
+  label: String
+
+  """Only data recorded by a measurement following it"""
+  protocol: ID
+  range: ReadoutRange
+  source: ReadoutSource!
+
+  """The scalars' key (`ais_suite/ais_length`) or the attribute's"""
+  sourceKey: String
+  unit: String
+}
+
+"""
+One measure of a readout: what it reads, on which feature, and how it makes one value
+"""
+input ReadoutMeasureInput {
+  """
+  How many values make one: ONLY refuses more than one, LATEST takes the newest, MEAN…
+  """
+  aggregate: ReadoutAggregate! = ONLY
+  description: String = null
+
+  """The feature of the row's entity it reads: `ais`"""
+  feature: String! = "general"
+
+  """Its column: `ais_length`"""
+  key: String!
+  label: String = null
+
+  """Only data recorded by a measurement following this protocol"""
+  protocol: ID = null
+  range: ReadoutRangeInput = null
+
+  """
+  SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it
+  """
+  source: ReadoutSource!
+
+  """The scalars' key (`ais_suite/ais_length`) or the attribute's"""
+  sourceKey: String = null
+
+  """The unit to give it in; the first value's when none"""
+  unit: String = null
+}
+
+"""A measure's plausible range: a value outside it is warned of"""
+type ReadoutRange {
+  max: Float
+  min: Float
+}
+
+"""
+A measure's plausible range: a value outside it is warned of, not dropped
+"""
+input ReadoutRangeInput {
+  max: Float = null
+  min: Float = null
+}
+
+"""One member of a readout and its values"""
+type ReadoutRow {
+  cells: [ReadoutCell!]!
+  entity: Entity!
+
+  """The groups it fell in"""
+  groups: [String!]!
+}
+
+"""Where a readout's values come from"""
+enum ReadoutSource {
+  ATTRIBUTE
+  MARKS
+  SCALAR
+}
+
+"""
+A project's readout read now: one row per member, one cell per measure. Paged by entity id, as an export reads it
+"""
+type ReadoutTable {
+  """The version read; none when the project has no readout yet"""
+  readout: ProjectReadout
+  rows: [ReadoutRow!]!
+
+  """How many rows it has in all"""
+  total: Int!
+
+  """
+  Whether you are blind to the project: its rows come without values or groups
+  """
+  withheld: Boolean!
+}
 
 """
 One time data was acquired; `supersedes` corrects a record, with `retracts` withdraws it
@@ -17750,6 +17919,11 @@ Declare a kind's features, replacing the list. A feature links name stays; the l
 input SetKindFeaturesInput {
   features: [KindFeatureInput!]!
   kind: ID!
+
+  """
+  Its default measures, replacing the list: what a project's readout of it starts from. Left out, they stay (and must still read declared features)
+  """
+  measures: [ReadoutMeasureInput!] = null
 }
 
 """Nominate the scene to open for a lens, and take its thumbnail from"""
@@ -17768,6 +17942,19 @@ input SetPositionLabelInput {
 
   """The lens whose pinned positions to name"""
   lens: ID!
+}
+
+"""
+A new version of a project's readout: its rows (a slot's members) and its measures. Its owner only
+"""
+input SetProjectReadoutInput {
+  measures: [ReadoutMeasureInput!]!
+  project: ID!
+
+  """
+  The slot whose members are its rows; the first slot's (or every member) when none
+  """
+  slot: String = null
 }
 
 """One named device setting, exactly one value slot filled"""

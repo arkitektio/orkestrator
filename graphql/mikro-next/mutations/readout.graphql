@@ -1,0 +1,5 @@
+mutation SetProjectReadout($input: SetProjectReadoutInput!) {
+  setProjectReadout(input: $input) {
+    ...ProjectReadout
+  }
+}

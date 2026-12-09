@@ -41,6 +41,9 @@ fragment KindFeatures on EntityKind {
 
 fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  measures {
+    ...ReadoutMeasure
+  }
   createdAt
   binds {
     ...KindRef

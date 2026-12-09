@@ -1,0 +1,74 @@
+# One measure of a project's readout, or a kind's default: what it reads, on which feature, how it makes one value.
+fragment ReadoutMeasure on ReadoutMeasure {
+  key
+  label
+  description
+  feature
+  source
+  sourceKey
+  protocol
+  unit
+  aggregate
+  range {
+    min
+    max
+  }
+}
+
+# One version of a project's readout.
+fragment ProjectReadout on ProjectReadout {
+  id
+  version
+  slot
+  createdAt
+  creator {
+    sub
+  }
+  measures {
+    ...ReadoutMeasure
+  }
+}
+
+# A kind's default measures: what a project's readout of it starts from.
+fragment KindMeasures on EntityKind {
+  id
+  key
+  label
+  features {
+    key
+    label
+    general
+  }
+  attributes {
+    key
+    type
+    unit
+  }
+  measures {
+    ...ReadoutMeasure
+  }
+}
+
+# A readout read now: one row per member, one cell per measure.
+fragment ReadoutTable on ReadoutTable {
+  total
+  withheld
+  readout {
+    ...ProjectReadout
+  }
+  rows {
+    entity {
+      ...ListEntity
+    }
+    groups
+    cells {
+      measure
+      value
+      unit
+      code
+      count
+      warnings
+      scalars
+    }
+  }
+}
