@@ -367,3 +367,16 @@ query GetExpiringEntities($before: Date!, $pagination: OffsetPaginationInput) {
     expiresOn
   }
 }
+
+# The features of things a place may link to, as "soma of Neuron 7": best first (linked here,
+# linked lately, made around the acquisition).
+query FeatureOptions($identifier: String!, $id: ID!, $search: String, $values: [String!]) {
+  options: featureOptions(identifier: $identifier, id: $id, search: $search, values: $values) {
+    value
+    label
+    description
+    group
+    entity
+    feature
+  }
+}

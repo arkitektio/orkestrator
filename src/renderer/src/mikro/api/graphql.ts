@@ -5519,6 +5519,21 @@ export type FeatureRequirement = {
 };
 
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
+/** One feature of one thing a place may link to: `soma` of Neuron 7 */
+export type FeatureOption = {
+  __typename?: 'FeatureOption';
+  /** Its kind, why it is offered first (linked here, linked lately, made around the acquisition), and what the feature is */
+  description?: Maybe<Scalars['String']['output']>;
+  entity: Scalars['ID']['output'];
+  feature: Scalars['String']['output'];
+  /** Its kind's label */
+  group: Scalars['String']['output'];
+  /** `soma of Neuron 7`; the thing's name for the whole of it */
+  label: Scalars['String']['output'];
+  /** `<entity id>:<feature key>`, as `values` takes it back */
+  value: Scalars['String']['output'];
+};
+
 export type FieldInput = {
   max?: InputMaybe<Scalars['Float']['input']>;
   min?: InputMaybe<Scalars['Float']['input']>;
@@ -13054,6 +13069,8 @@ export type Query = {
   /** List files (raw microscopy files such as .czi or .ome.tiff) */
   files: Array<File>;
   /** Get statistics about files: counts and time-bucketed series over the files of the current organization */
+  /** The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed */
+  featureOptions: Array<FeatureOption>;
   filesStats: FileStats;
   /** Every column a mesh collection's objects can be filtered by -- **the same set `colorByOptions` returns**, under the name that reads right where a rule is being authored. One relation, one walk, two names: a colouring and a rule reach the same column through the same join and branch on the same measure-vs-categorical split, so two different sets would mean one of them was wrong. What differs is what a control *means*: MEASURE takes a `min`/`max` bound here and a colormap there. Same arguments, same `joinPath` to pass back, same invariant -- everything returned is something `createMeshLayer(filterBys:)` accepts */
   filterByOptions: Array<FilterByOption>;
@@ -13504,6 +13521,15 @@ export type QueryFileCandidatesArgs = {
   sample: Scalars['String']['input'];
   size: Scalars['ByteCount']['input'];
 };
+export type QueryFeatureOptionsArgs = {
+  id: Scalars['ID']['input'];
+  identifier: Scalars['String']['input'];
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+
 
 
 export type QueryFileDuplicateGroupsArgs = {
@@ -25109,6 +25135,16 @@ export type GetFileQuery = { __typename?: 'Query', file: (
     { __typename?: 'File' }
     & DetailFileFragment
   ) };
+
+export type FeatureOptionsQueryVariables = Exact<{
+  identifier: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['String']['input']> | Scalars['String']['input']>;
+}>;
+
+
+export type FeatureOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'FeatureOption', value: string, label: string, description?: string | null, group: string, entity: string, feature: string }> };
 
 export type GetFilesQueryVariables = Exact<{
   filters?: InputMaybe<FileFilter>;
@@ -42330,6 +42366,54 @@ export const GetFileDocument = gql`
  *
  * To run a query within a React component, call `useGetFileQuery` and pass it any options that fit your needs.
  * When your component renders, `useGetFileQuery` returns an object from Apollo Client that contains loading, error, and data properties
+export const FeatureOptionsDocument = gql`
+    query FeatureOptions($identifier: String!, $id: ID!, $search: String, $values: [String!]) {
+  options: featureOptions(
+    identifier: $identifier
+    id: $id
+    search: $search
+    values: $values
+  ) {
+    value
+    label
+    description
+    group
+    entity
+    feature
+  }
+}
+    `;
+
+/**
+ * __useFeatureOptionsQuery__
+ *
+ * To run a query within a React component, call `useFeatureOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useFeatureOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useFeatureOptionsQuery({
+ *   variables: {
+ *      identifier: // value for 'identifier'
+ *      id: // value for 'id'
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useFeatureOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<FeatureOptionsQuery, FeatureOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<FeatureOptionsQuery, FeatureOptionsQueryVariables>(FeatureOptionsDocument, options);
+      }
+export function useFeatureOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<FeatureOptionsQuery, FeatureOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<FeatureOptionsQuery, FeatureOptionsQueryVariables>(FeatureOptionsDocument, options);
+        }
+export type FeatureOptionsQueryHookResult = ReturnType<typeof useFeatureOptionsQuery>;
+export type FeatureOptionsLazyQueryHookResult = ReturnType<typeof useFeatureOptionsLazyQuery>;
+export type FeatureOptionsQueryResult = Apollo.QueryResult<FeatureOptionsQuery, FeatureOptionsQueryVariables>;
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;

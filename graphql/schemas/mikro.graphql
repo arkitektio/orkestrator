@@ -7254,6 +7254,25 @@ The array a FIELD part reads: a times array, a warp field, a label mask whose pi
 """
 input FieldInput {
   max: Float = null
+"""One feature of one thing a place may link to: `soma` of Neuron 7"""
+type FeatureOption {
+  """
+  Its kind, why it is offered first (linked here, linked lately, made around the acquisition), and what the feature is
+  """
+  description: String
+  entity: ID!
+  feature: String!
+
+  """Its kind's label"""
+  group: String!
+
+  """`soma of Neuron 7`; the thing's name for the whole of it"""
+  label: String!
+
+  """`<entity id>:<feature key>`, as `values` takes it back"""
+  value: String!
+}
+
   min: Float = null
   system: ID!
   unit: String = null
@@ -16146,6 +16165,11 @@ type Query {
   """
   The sets of files of this organization holding the same bytes (the same `store.digest` and size), most redundant bytes first. Files whose digest is still owed are in none: `digest_bigfiles` records it
   """
+  """
+  The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed
+  """
+  featureOptions(id: ID!, identifier: String!, limit: Int! = 30, search: String = null, values: [String!] = null): [FeatureOption!]!
+
   fileDuplicateGroups(pagination: OffsetPaginationInput = null): [DuplicateFileGroup!]!
 
   """List files (raw microscopy files such as .czi or .ome.tiff)"""
