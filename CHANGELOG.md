@@ -1,3 +1,10 @@
+# [8.52.0](https://github.com/arkitektio/orkestrator/compare/v8.51.0...v8.52.0) (2026-12-09)
+
+
+### Features
+
+* **mikro:** storage, protocol documents with a titled first block, top-bar trails ([d056188](https://github.com/arkitektio/orkestrator/commit/d056188e4c90056badcb606df881e6b594e94572))
+
 # [8.51.0](https://github.com/arkitektio/orkestrator/compare/v8.50.0...v8.51.0) (2026-12-09)
 
 
