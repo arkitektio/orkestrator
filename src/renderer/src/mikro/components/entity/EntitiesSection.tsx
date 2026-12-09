@@ -12,7 +12,7 @@ import { instanceFilterOf, instanceVerbOf, type MentionTarget, targetOf } from "
  * Which feature of which thing this data is about (or, a shape, is). A place is one thing:
  * while it has none, the search to link one sits right here.
  */
-const Mentions = ({ target }: { target: MentionTarget }) => {
+export const WhatItIs = ({ target, title = true }: { target: MentionTarget; title?: boolean }) => {
   const instances = useGetInstanceMentionsQuery({ variables: { filters: instanceFilterOf(target), pagination: { limit: 100 } } });
   const [deleteInstance] = useDeleteInstanceMentionMutation({ refetchQueries: ["GetInstanceMentions", "GetEntity"] });
   const rows = instances.data?.instanceMentions ?? [];
@@ -20,7 +20,7 @@ const Mentions = ({ target }: { target: MentionTarget }) => {
 
   return (
     <section className="grid gap-2 p-3">
-      <h3 className="text-xs font-medium uppercase text-muted-foreground">{verb}</h3>
+      {title && <h3 className="text-xs font-medium uppercase text-muted-foreground">{verb}</h3>}
       {rows.map((mention) => (
         <div key={mention.id} className="group flex items-center justify-between gap-2 text-sm">
           <span className="min-w-0 truncate">
@@ -49,5 +49,15 @@ const Mentions = ({ target }: { target: MentionTarget }) => {
 /** What this data says about things (a `knowledge` page section on mikro's data pages). */
 export const EntitiesSection = ({ identifier, object }: { identifier: string; object: Object }) => {
   const target = targetOf(identifier, object.id);
-  return target ? <Mentions target={target} /> : null;
+  return target ? <WhatItIs target={target} /> : null;
+};
+
+/** What a place is, in a few words ("ais › start of Neuron 7"), or null while it is nothing. */
+export const useWhatItIs = (target: MentionTarget): string | null | undefined => {
+  const { data } = useGetInstanceMentionsQuery({ variables: { filters: instanceFilterOf(target), pagination: { limit: 100 } } });
+  if (!data) return undefined;
+  const [first] = data.instanceMentions;
+  if (!first) return null;
+  const tag = featureTag(first.feature);
+  return tag ? `${tag} of ${first.entity.name}` : first.entity.name;
 };

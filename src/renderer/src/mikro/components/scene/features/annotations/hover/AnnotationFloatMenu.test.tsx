@@ -13,6 +13,10 @@ vi.mock("./AnnotationInfoCard", () => ({
   hasDetails: () => false,
 }));
 vi.mock("../useRoiMeasure", () => ({ useRoiMeasure: () => null }));
+vi.mock("@/mikro/components/entity/EntitiesSection", () => ({
+  useWhatItIs: () => "ais › start of Neuron 7",
+  WhatItIs: () => <div data-testid="what" />,
+}));
 vi.mock("../../staging/FloatStaging", () => ({ StagedPane: () => null }));
 // The panes stand for themselves: what each row opens, and with what.
 vi.mock("./AnnotationPairActions", () => ({
@@ -81,7 +85,7 @@ afterEach(() => {
 describe("AnnotationFloatMenu", () => {
   it("offers three ways to run: the shape alone, with a layer, with everything visible", () => {
     render(<Menu />);
-    expect(rows()).toEqual(["Run on path", "Run on layer", "Run on everything", "Derived"]);
+    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Run on everything", "Derived"]);
   });
 
   it("the shape alone needs no image", () => {
@@ -107,6 +111,6 @@ describe("AnnotationFloatMenu", () => {
 
     everything = null;
     render(<Menu />);
-    expect(rows()).toEqual(["Run on path", "Run on layer", "Derived"]);
+    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Derived"]);
   });
 });

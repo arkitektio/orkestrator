@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { DatabaseIcon, EyeIcon, ImageIcon, InfoIcon, LayersIcon, PinIcon, RulerIcon, ShapesIcon } from "lucide-react";
+import { DatabaseIcon, EyeIcon, ImageIcon, InfoIcon, LayersIcon, Link2Icon, PinIcon, RulerIcon, ShapesIcon } from "lucide-react";
+
+import { useWhatItIs, WhatItIs } from "@/mikro/components/entity/EntitiesSection";
 
 import { FloatMenu, type FloatMenuEntry } from "../../../platform/float/FloatMenu";
 import { layerDisplayLabel } from "../../../platform/layerui/layerIdentity";
@@ -29,6 +31,8 @@ const NOTHING = () => {};
  *
  * - **In the scene**: what this card staged, to keep or discard. Shown only
  *   while there is something, first, in the brand hue.
+ * - **What is this?**: which feature of which thing the shape is (the Knowledge
+ *   sidebar's link, in place): its search while it is nothing.
  * - **Run on <shape>**: the actions on this shape alone.
  * - **Run on layer**: a list of the scene's layers; each lists the actions on
  *   this shape with that layer's image, and on its crop to the shape
@@ -63,6 +67,8 @@ export const AnnotationFloatMenu = ({
   const kindWord = formatAnnotationKind(roi.kind).toLowerCase();
   const everything = useVisibleEverything();
   const dataLayerName = useDataLayerName();
+  const target = { kind: "annotation" as const, id: roi.id };
+  const whatItIs = useWhatItIs(target);
 
   const entries: FloatMenuEntry[] = [
     {
@@ -73,6 +79,14 @@ export const AnnotationFloatMenu = ({
       hidden: staged === 0,
       hint: `${staged} not saved`,
       content: () => <StagedPane staging={staging} />,
+    },
+    {
+      // Which feature of which thing this shape is: "ais › start of Neuron 7", set right here.
+      id: "what",
+      label: "What is this?",
+      icon: Link2Icon,
+      hint: whatItIs === undefined ? "…" : (whatItIs ?? "nothing yet"),
+      content: () => <WhatItIs target={target} title={false} />,
     },
     {
       id: "run-shape",
