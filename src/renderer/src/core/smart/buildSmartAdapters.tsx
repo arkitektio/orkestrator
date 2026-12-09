@@ -30,6 +30,8 @@ export type SmartModelPage<T extends Object = Object> = {
   related?: RelatedContext[];
   /** What a breadcrumb reads as in place of its path segment (an id → the object's name) — see PageLayout. */
   crumbs?: Readonly<Record<string, React.ReactNode>>;
+  /** Where the object sits, as crumbs before it (a box's freezer, an entity's parent) — see PageLayout. */
+  trail?: readonly { to: string; label: React.ReactNode }[];
   callback?: (object: T) => void;
 };
 

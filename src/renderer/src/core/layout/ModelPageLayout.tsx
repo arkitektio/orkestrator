@@ -1,4 +1,5 @@
 import { CommandContext } from "@/core/command/CommandContext";
+import type { TrailCrumb } from "./BreadCrumbs";
 import { ObjectButton } from "@/core/smart/ObjectButton";
 import type { RelatedContext } from "@/core/smart/extensions/types";
 import { structure } from "@/core/smart/structure";
@@ -119,6 +120,8 @@ export type ModelPageLayoutProps = {
    * from the URL alone, so a page that knows better says so here.
    */
   crumbs?: Readonly<Record<string, React.ReactNode>>;
+  /** Where the object sits, as crumbs before it (see PageLayout). */
+  trail?: readonly TrailCrumb[];
   callback?: (object: Object) => void;
 };
 
@@ -138,6 +141,7 @@ export const ModelPageLayout = ({
   chat = true,
   related,
   crumbs,
+  trail,
 }: ModelPageLayoutProps) => {
   const label = typeof object.label === "string" ? object.label : typeof object.name === "string" ? object.name : undefined;
   const objects = useMemo(
@@ -175,6 +179,7 @@ export const ModelPageLayout = ({
       help={help}
       overlay={overlay}
       crumbs={crumbs}
+      trail={trail}
       actions={actions}
       // Other modules' small buttons for this model (the "pagebar" slot) sit
       // beside the page's name, left of its own actions.

@@ -359,6 +359,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
       object={project}
       title={project.name}
       help={MIKRO_HELP.project}
+      crumbs={{ [project.id]: project.name }}
       actions={<MikroProject.Actions object={project} />}
       pageActions={
         <>
@@ -440,11 +441,6 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
         <ObjectHeader
           tile={<IconTile icon={OBJECT_ICON.project} size="lg" />}
           title={project.name}
-          trail={
-            <MikroProject.ListLink className="hover:text-foreground hover:underline">
-              Projects
-            </MikroProject.ListLink>
-          }
           chips={
             <>
               <Chip>{project.entityCount} samples, with parts</Chip>

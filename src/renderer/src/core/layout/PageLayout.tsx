@@ -15,7 +15,7 @@ import {
   type ReactElement,
 } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import BreadCrumbs from "./BreadCrumbs";
+import BreadCrumbs, { type TrailCrumb } from "./BreadCrumbs";
 import { Button } from "../ui/button";
 import { ButtonGroup } from "../ui/button-group";
 import {
@@ -61,6 +61,11 @@ export type PageLayoutProps = {
    */
   crumbs?: Readonly<Record<string, React.ReactNode>>;
   /**
+   * Where the object sits, as crumbs before the current page (a box's
+   * freezer and rack, an entity's parents): never a second trail in the page.
+   */
+  trail?: readonly TrailCrumb[];
+  /**
    * A canvas page: the content is one viewer sized `h-full w-full`, inset
    * from the page edges and never scrolled. The rail is the same as on every
    * other page.
@@ -103,6 +108,7 @@ export const PageLayout = ({
   pageActions,
   besideTitle,
   crumbs,
+  trail,
   overlay = false,
   title,
 }: PageLayoutProps) => {
@@ -195,7 +201,7 @@ export const PageLayout = ({
                 the trail truncates instead of wrapping. */}
             <div className="p-2 flex-grow min-w-[10rem] flex flex-row items-center gap-2 truncate">
               <div className="flex-shrink min-w-0 truncate">
-                <BreadCrumbs labels={crumbs} />
+                <BreadCrumbs labels={crumbs} trail={trail} />
               </div>
               {besideTitle && <div className="flex shrink-0 items-center gap-1">{besideTitle}</div>}
             </div>

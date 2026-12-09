@@ -4,13 +4,12 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { Pencil, Sparkles } from "lucide-react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { KindCategory, useGetEntityKindQuery } from "../api/graphql";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
 import { ArchivedColumns } from "../components/entity/ArchivedColumns";
 import { StructureView } from "../components/entity/KindStructure";
 import { MoleculeView3D } from "../components/entity/molecule3d/MoleculeView3D";
-import { REAGENTS_LINK } from "../components/entity/links";
 import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
 import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
@@ -37,6 +36,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
       object={kind}
       title={kind.label}
       help={MIKRO_HELP.reagent}
+      crumbs={{ [kind.id]: kind.label }}
       actions={<MikroEntityKind.Actions object={kind} />}
       pageActions={
         <>
@@ -58,7 +58,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
               ["Type", REAGENT_LABEL[type]],
               ["Key", <span key="key" className="font-mono">{kind.key}</span>],
               ...reagentRows(kind),
-              ["Each lot records", <KindAttributes key="attributes" kind={kind} />],
+              ["Each lot records", kind.attributes.length > 0 && <KindAttributes key="attributes" kind={kind} />],
               ["Listed in", kind.identifiers.length > 0 && <span key="listed" className="flex flex-wrap gap-1"><ListedIn identifiers={kind.identifiers} /></span>],
               ["Made", <When key="made" at={kind.createdAt} />],
             ]}
@@ -72,7 +72,6 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
         <ObjectHeader
           tile={<GlyphTile icon={REAGENT_ICON[type]} size="lg" />}
           title={kind.label}
-          trail={<Link to={REAGENTS_LINK} className="hover:text-foreground hover:underline">Reagents</Link>}
           chips={
             <>
               <Chip>{REAGENT_LABEL[type]}</Chip>

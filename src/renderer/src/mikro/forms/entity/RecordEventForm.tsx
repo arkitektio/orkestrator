@@ -17,6 +17,7 @@ import { Form } from '@/core/ui/form'
 import { ErrorNote } from '@/core/ui/error-note'
 import { CalendarClock, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
+import { askedOf } from '../../components/protocol/asked'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
   type DetailProtocolEventFragment,
@@ -253,6 +254,10 @@ const EventForm = ({
   const rows = useFieldArray({ control: form.control, name: 'participants' })
   const prefillEntity = prefill?.entity
   const prefillRole = prefill?.role
+  // Only what the steps name: participants (@) and values (#). Rows of the rest stay in the
+  // form unseen: blank ones are dropped, a correction's are sent again as they were.
+  const asked = useMemo(() => askedOf(protocol, prefillRole), [protocol, prefillRole])
+  const askedValues = useMemo(() => new Set(asked.parameters.map((p) => p.key)), [asked])
   useEffect(
     () =>
       form.reset(
@@ -312,7 +317,7 @@ const EventForm = ({
               <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
             </div>
           </fieldset>
-          {protocol.roles.map((role) => {
+          {asked.roles.map((role) => {
             const indices = rows.fields
               .map((field, index) => ({ field, index }))
               .filter(({ field }) => field.role === role.key)
@@ -351,12 +356,12 @@ const EventForm = ({
               </fieldset>
             )
           })}
-          {protocol.parameters.length > 0 && (
+          {asked.parameters.length > 0 && (
             <fieldset className="grid grid-cols-2 gap-3">
               <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
                 <SlidersHorizontal className="size-4 text-muted-foreground" /> Parameters
               </legend>
-              <ParameterFields name="parameters" specs={protocol.parameters} />
+              <ParameterFields name="parameters" specs={protocol.parameters} only={(spec) => askedValues.has(spec.key)} />
             </fieldset>
           )}
           <StringField name="note" label="Note" />

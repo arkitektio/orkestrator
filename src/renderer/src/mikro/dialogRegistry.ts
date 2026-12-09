@@ -18,6 +18,8 @@ import { MoveToFolderForm } from "./forms/MoveToFolderForm";
 import { RegisterForm } from "./forms/RegisterForm";
 import { RenameLensForm } from "./forms/RenameLensForm";
 import { NameInstrumentForm } from "./forms/NameInstrumentForm";
+import { PlaceEntityForm } from "./forms/storage/PlaceEntityForm";
+import { CreateStorageForm, CreateStorageTypeForm, EditStorageForm, MoveStorageForm } from "./forms/storage/StorageForms";
 import { UpdateFolderForm } from "./forms/UpdateFolderForm";
 import { UploadFixtureForm } from "./forms/UploadFixtureForm";
 import { AgentUploadFileForm } from "./forms/AgentUploadFileForm";
@@ -67,6 +69,12 @@ export const MIKRO_DIALOGS = {
   createlens: CreateLensForm,
   renamelens: RenameLensForm,
   nameinstrument: prefersSize("small", NameInstrumentForm),
+  // storage: where things are kept (forms/storage)
+  createstorage: CreateStorageForm,
+  editstorage: EditStorageForm,
+  movestorage: MoveStorageForm,
+  createstoragetype: CreateStorageTypeForm,
+  placeentity: PlaceEntityForm,
   movetofolder: MoveToFolderForm,
   updatefolder: UpdateFolderForm,
   uploadfixture: UploadFixtureForm,

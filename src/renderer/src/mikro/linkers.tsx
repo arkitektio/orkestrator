@@ -53,3 +53,4 @@ export const MikroProtocolEvent = smartOf(manifest, "@mikro/protocolevent");
 export const MikroMeasurementEvent = smartOf(manifest, "@mikro/measurementevent");
 export const MikroScalarDataset = smartOf(manifest, "@mikro/scalardataset");
 export const MikroProject = smartOf(manifest, "@mikro/project");
+export const MikroStorage = smartOf(manifest, "@mikro/storage");

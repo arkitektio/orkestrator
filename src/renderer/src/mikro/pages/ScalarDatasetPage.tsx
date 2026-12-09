@@ -18,6 +18,7 @@ export const ScalarDatasetPage = asDetailQueryRoute(useGetScalarDatasetQuery, ({
       object={scalar}
       title={scalar.name}
       help={MIKRO_HELP.scalarDataset}
+      crumbs={{ [scalar.id]: scalar.name }}
       actions={<MikroScalarDataset.Actions object={scalar} />}
       pageActions={<MikroScalarDataset.ObjectButton alwaysShow object={scalar} />}
       additionalSidebars={
@@ -41,7 +42,6 @@ export const ScalarDatasetPage = asDetailQueryRoute(useGetScalarDatasetQuery, ({
         <ObjectHeader
           tile={<IconTile icon={Hash} size="lg" />}
           title={scalar.name}
-          trail={<MikroScalarDataset.ListLink className="hover:text-foreground hover:underline">Scalars</MikroScalarDataset.ListLink>}
           chips={
             <>
               <StatusChip status={correction ? "corrected" : "current"} />

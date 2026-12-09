@@ -1,4 +1,4 @@
-import { Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical } from "lucide-react";
+import { Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator } from "lucide-react";
 
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
@@ -32,6 +32,7 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Entities", route: "/mikro/entities", keywords: ["animals", "samples", "specimens", "subjects", "things", "cells"], group: "Knowledge", icon: Boxes, description: "The things data is about" },
   { label: "Entity Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: "Knowledge", icon: Shapes, description: "Kinds of things" },
   { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: "Knowledge", icon: FlaskConical, description: "Antibodies, dyes and compounds" },
+  { label: "Storage", route: "/mikro/storages", keywords: ["freezer", "fridge", "box", "rack", "where", "location", "slot", "cryobox"], group: "Knowledge", icon: Refrigerator, description: "Where things are kept" },
   { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: "Knowledge", icon: ClipboardList, description: "What was done to them, and when" },
   { label: "Measurements", route: "/mikro/measurementevents", keywords: ["acquisitions", "sessions", "scans", "imaging"], group: "Knowledge", icon: ScanLine, description: "When data was acquired, of what" },
   { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: "Knowledge", icon: BrainCircuit, description: "Reference frames and their structure trees" },

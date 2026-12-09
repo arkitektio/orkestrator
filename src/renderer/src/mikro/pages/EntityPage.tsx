@@ -5,10 +5,11 @@ import { MikroEntity, MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { Switch } from "@/core/ui/switch";
-import { BrainCircuit, ChevronRight, Plus } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { BrainCircuit, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useGetEntityQuery, useGetInstanceMentionsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
+import { BehaviourType, useGetEntityQuery, useGetInstanceMentionsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
+import { EntityStorage } from "../components/storage/EntityStorage";
 import { entityAtlasLink } from "../components/atlas/links";
 import { EntityCard } from "../components/cards/KnowledgeCards";
 import { CATEGORY_LABEL } from "../components/entity/categories";
@@ -81,12 +82,17 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
     [within, entity.id],
   );
   const newPart = () => openDialog("createmikroentity", { partOf: entity.id }, { size: "medium" });
+  // Its kind says it is kept somewhere (and how): the "Stored" section shows even before it is put away.
+  const storing = entity.kind.behaviours.find((behaviour) => behaviour.type === BehaviourType.Storable);
+  const storable = storing ? (storing.storageConditions ?? null) : false;
 
   return (
     <MikroEntity.ModelPage
       object={entity}
       title={entity.name}
       help={MIKRO_HELP.entity}
+      crumbs={{ [entity.id]: entity.name }}
+      trail={ancestors.map((ancestor) => ({ to: MikroEntity.linkBuilder(ancestor.id), label: ancestor.name }))}
       actions={<MikroEntity.Actions object={entity} />}
       pageActions={
         <>
@@ -121,17 +127,6 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
         <ObjectHeader
           tile={<KindTile kind={entity.kind} size="lg" />}
           title={entity.name}
-          trail={
-            ancestors.length > 0 &&
-            ancestors.map((ancestor) => (
-              <Fragment key={ancestor.id}>
-                <MikroEntity.DetailLink object={ancestor} className="hover:text-foreground hover:underline">
-                  {ancestor.name}
-                </MikroEntity.DetailLink>
-                <ChevronRight className="h-3 w-3" />
-              </Fragment>
-            ))
-          }
           chips={
             <>
               <KindChip kind={entity.kind} />
@@ -144,6 +139,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
         </ObjectHeader>
 
         <EntityAttributes entity={entity} history={entity.attributeHistory} />
+        <EntityStorage entity={entity.id} storable={storable} />
         <RelationsPanel entity={entity.id} />
 
         <Panel

@@ -1,27 +1,24 @@
 import type { ReactNode } from "react";
 
 /**
- * The head of a knowledge page, as mikro's detail pages draw theirs: where it sits, its
- * mark and name, a line of chips, one quiet line of who and when. The facts are the Info rail's.
+ * The head of a knowledge page, as mikro's detail pages draw theirs: its mark and name, a
+ * line of chips, one quiet line of who and when. The facts are the Info rail's; where it
+ * sits (its parents, the protocol of an event) is the page's `trail`, in the top breadcrumbs.
  */
 export const ObjectHeader = ({
   tile,
   title,
   chips,
-  trail,
   meta,
   children,
 }: {
   tile: ReactNode;
   title: ReactNode;
   chips?: ReactNode;
-  /** What it sits in: the `part_of` chain, the protocol of an event. */
-  trail?: ReactNode;
   meta?: ReactNode;
   children?: ReactNode;
 }) => (
   <header className="flex min-w-0 flex-col gap-1.5">
-    {trail && <nav className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">{trail}</nav>}
     <div className="flex min-w-0 items-start gap-3">
       {tile}
       <div className="flex min-w-0 flex-col gap-1">

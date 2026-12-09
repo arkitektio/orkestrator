@@ -45,7 +45,9 @@ export const PeakBar = ({ excitation, emission }: { excitation?: string | null; 
 };
 
 const KindNode = ({ kind, icon, children }: { kind: KindRefFragment; icon: Glyph; children?: ReactNode }) => (
-  <MikroEntityKind.Smart object={kind}>
+  // Smart's box is a size container (width from outside, never from its content): here it is
+  // sized by its content, so it would collapse and wrap the name letter by letter.
+  <MikroEntityKind.Smart object={kind} className="[container-type:normal]!">
     <MikroEntityKind.DetailLink
       object={kind}
       className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/60 py-1.5 pl-1.5 pr-3 text-sm hover:bg-muted/60"

@@ -10,13 +10,13 @@ import { PageAction } from "@/core/ui/page-action";
 import { Pencil, PlusIcon } from "lucide-react";
 import { useGetMeasurementEventsQuery, useGetProtocolEventsQuery, useGetProtocolQuery } from "../api/graphql";
 import { MeasurementEventCard } from "../components/cards/KnowledgeCards";
-import { ProtocolDocument } from "../components/entity/ProtocolDocument";
-import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
+import { ProtocolDocument, ProtocolSheet } from "../components/entity/ProtocolDocument";
 import { InfoRail } from "../components/knowledge/InfoRail";
-import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
+import { PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, None, Panel, When, who } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
-import { EventTable, ParameterTable, RoleTable } from "../components/knowledge/tables";
+import { EventTable } from "../components/knowledge/tables";
+import { ParticipantsRail } from "../components/protocol/ParticipantsRail";
 import { MIKRO_HELP } from "../help";
 
 const Runs = ({ protocol }: { protocol: string }) => {
@@ -64,6 +64,7 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
       object={protocol}
       title={protocol.name}
       help={MIKRO_HELP.protocol}
+      crumbs={{ [protocol.id]: protocol.name }}
       actions={<MikroProtocol.Actions object={protocol} />}
       pageActions={
         <>
@@ -81,8 +82,11 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
           <MikroProtocol.ObjectButton alwaysShow object={protocol} />
         </>
       }
-      additionalSidebars={
-        <Sidebars.Tab label="Info">
+      additionalSidebars={[
+        <Sidebars.Tab key="participants" label="Participants">
+          <ParticipantsRail protocol={protocol} onEdit={edit} />
+        </Sidebars.Tab>,
+        <Sidebars.Tab key="info" label="Info">
           <InfoRail
             title={protocol.name}
             description={protocol.document ? protocol.description : null}
@@ -110,17 +114,15 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
               <p className="text-xs text-muted-foreground">Each event keeps the version it followed.</p>
             </div>
           </InfoRail>
-        </Sidebars.Tab>
-      }
-      defaultSidebar="Info"
+        </Sidebars.Tab>,
+      ]}
+      defaultSidebar="Participants"
       sidebarKey="ProtocolDetail"
     >
       <PageBody>
-        <ObjectHeader
-          tile={<IconTile icon={OBJECT_ICON.protocol} size="lg" />}
-          title={protocol.name}
-          trail={<MikroProtocol.ListLink className="hover:text-foreground hover:underline">Protocols</MikroProtocol.ListLink>}
-          chips={
+        {/* The steps are the protocol: its name is their title (their first block), who takes part and what is noted are named in them, and listed at the side. */}
+        <ProtocolSheet
+          head={
             <>
               <Chip>v{protocol.version.number}</Chip>
               <Chip>
@@ -128,27 +130,9 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
               </Chip>
             </>
           }
-        />
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        >
           <ProtocolDocument protocol={protocol} />
-          <div className="flex flex-col gap-6">
-            <Panel
-              title="Roles"
-              count={protocol.roles.length}
-              flush
-              actions={
-                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={edit}>
-                  Edit
-                </Button>
-              }
-            >
-              <RoleTable roles={protocol.roles} />
-            </Panel>
-            <Panel title="Parameters" flush>
-              <ParameterTable parameters={protocol.parameters} roles={protocol.roles} />
-            </Panel>
-          </div>
-        </div>
+        </ProtocolSheet>
         <Runs protocol={protocol.id} />
       </PageBody>
     </MikroProtocol.ModelPage>

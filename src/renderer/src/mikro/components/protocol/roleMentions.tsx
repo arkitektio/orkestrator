@@ -1,9 +1,10 @@
+import { MikroEntity } from "@/core/linkers";
 import { createTriggerPlugin, type ComboboxItem, InlineCombobox } from "@/core/richtext/document/DocumentEditor";
 import { useDebounce } from "@uidotdev/usehooks";
 import { CircleHelp, Plus, Tags } from "lucide-react";
 import type { TElement } from "platejs";
 import { createPlatePlugin, PlateElement, type PlateEditor, type PlateElementProps } from "platejs/react";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, Fragment, useContext, useMemo, useState } from "react";
 import { KindCategory, type ProtocolRoleFragment, useKindsTaggedQuery, useRoleMentionOptionsQuery } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 import { kindIcon } from "../entity/kindIcons";
@@ -25,7 +26,8 @@ export const ROLE_MENTION = "role";
 export type TRoleMention = TElement & { role: string };
 
 /** What a mention shows of its participant: what it takes, and at an event who it was. */
-export type MentionedRole = { key: string; sentence: string; icon: Glyph; who?: readonly string[] };
+/** `who`: at an event, the entities that filled it; the chip then names them instead of the role. */
+export type MentionedRole = { key: string; sentence: string; icon: Glyph; who?: readonly { id: string; name: string }[] };
 
 /** A participant to be made from "@": the word typed, or kinds or a tag it admits. */
 export type ParticipantDraft = {
@@ -53,7 +55,7 @@ export const mentionedFromRows = (rows: readonly RoleRow[]): Map<string, Mention
 /** The participants of a saved protocol (or the version an event followed), and at an event who filled each. */
 export const mentionedFromProtocol = (
   roles: readonly ProtocolRoleFragment[],
-  participants?: readonly { role: string; entity?: { name: string } | null }[],
+  participants?: readonly { role: string; entity?: { id: string; name: string } | null }[],
 ): Map<string, MentionedRole> =>
   new Map(
     roles.map((role) => {
@@ -65,7 +67,7 @@ export const mentionedFromProtocol = (
         min: String(role.min),
         max: role.max == null ? "" : String(role.max),
       };
-      const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => p.entity!.name);
+      const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => ({ id: p.entity!.id, name: p.entity!.name }));
       return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), who }];
     }),
   );
@@ -93,7 +95,19 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
         icon={role?.icon ?? CircleHelp}
         title={role ? `@${role.key}: ${role.sentence}` : `@${props.element.role} is not one of the participants`}
         missing={!role}
-        extra={role?.who && role.who.length > 0 && <span className="font-normal text-muted-foreground">· {role.who.join(", ")}</span>}
+        // At an event the text reads as what happened: "inject Mouse 7", not "inject @subject".
+        label={
+          role?.who && role.who.length > 0
+            ? role.who.map((entity, index) => (
+                <Fragment key={entity.id}>
+                  {index > 0 && ", "}
+                  <MikroEntity.DetailLink object={entity} className="hover:underline">
+                    {entity.name}
+                  </MikroEntity.DetailLink>
+                </Fragment>
+              ))
+            : undefined
+        }
         host={host}
       />
       {props.children}

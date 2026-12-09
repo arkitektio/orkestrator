@@ -1,16 +1,17 @@
 import { fromText, isEmpty, type RichNode } from "@/core/richtext/nodes";
 import { DocumentEditor, DocumentView, IMAGE_COMMAND, useDocumentEditor } from "@/core/richtext/document/DocumentEditor";
+import { markTitle, titleOf, TITLED, titlePlugins, withTitle } from "@/core/richtext/document/title";
+import { cn } from "@/core/util/utils";
 import { Button } from "@/core/ui/button";
 import { Pencil } from "lucide-react";
-import { Panel } from "../knowledge/parts";
 import type { Value } from "platejs";
 import type { PlateEditor } from "platejs/react";
-import { type MutableRefObject, useEffect, useMemo } from "react";
+import { type MutableRefObject, type ReactNode, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import type { DetailProtocolFragment, MediaStoreFragment } from "../../api/graphql";
 import { editProtocolLink } from "../protocol/links";
-import { type MentionedParameter, mentionedFromParameters, ParameterMentionPlugin, ParameterMentionProvider, ParameterTriggerPlugin } from "../protocol/parameterMentions";
-import { type MentionedRole, mentionedFromProtocol, RoleMentionPlugin, RoleMentionProvider, RoleTriggerPlugin } from "../protocol/roleMentions";
+import { type MentionedParameter, mentionedFromParameters, PARAMETER_MENTION, ParameterMentionPlugin, ParameterMentionProvider, ParameterTriggerPlugin } from "../protocol/parameterMentions";
+import { type MentionedRole, mentionedFromProtocol, ROLE_MENTION, RoleMentionPlugin, RoleMentionProvider, RoleTriggerPlugin } from "../protocol/roleMentions";
 import { protocolImageView, ProtocolMediaProvider, useProtocolImagePlugin } from "./ProtocolMedia";
 
 /** What a protocol's document can have inserted beyond the kit's own blocks. */
@@ -31,12 +32,15 @@ export const ProcedureView = ({
   media,
   roles = NO_ROLES,
   parameters = NO_PARAMETERS,
+  titled,
   className,
 }: {
   value: RichNode[];
   media?: readonly MediaStoreFragment[] | null;
   roles?: ReadonlyMap<string, MentionedRole>;
   parameters?: ReadonlyMap<string, MentionedParameter>;
+  /** It opens with its title (`documentOf` with a name): drawn as the page's heading. */
+  titled?: boolean;
   className?: string;
 }) => {
   const roleHost = useMemo(() => ({ items: roles }), [roles]);
@@ -45,24 +49,43 @@ export const ProcedureView = ({
     <RoleMentionProvider value={roleHost}>
       <ParameterMentionProvider value={parameterHost}>
         <ProtocolMediaProvider media={media}>
-          <DocumentView value={value} plugins={VIEW_PLUGINS} className={className} />
+          <DocumentView value={value} plugins={VIEW_PLUGINS} className={cn(titled && TITLED, className)} />
         </ProtocolMediaProvider>
       </ParameterMentionProvider>
     </RoleMentionProvider>
   );
 };
 
-/** The stored document, or the plain description as one, or nothing. */
-export const documentOf = (protocol?: { document?: unknown; description?: string | null } | null): RichNode[] | undefined => {
-  if (Array.isArray(protocol?.document) && protocol.document.length) return protocol.document as RichNode[];
-  return protocol?.description ? fromText(protocol.description) : undefined;
+/** A chip in the text read as a word: a participant or a value by its key. */
+const mentionWord = (element: RichNode): string | undefined => {
+  const node = element as RichNode & { role?: string; parameter?: string };
+  if (node.type === ROLE_MENTION) return node.role ?? "";
+  if (node.type === PARAMETER_MENTION) return node.parameter ?? "";
+  return undefined;
 };
 
-/** What to send: null for an empty document. */
-export const documentToSend = (editor: PlateEditor | null): RichNode[] | null => {
-  const value = (editor?.children ?? []) as RichNode[];
-  return isEmpty(value) ? null : value;
-};
+/** A protocol's name: the text of its document's title, its chips read as their keys. */
+export const protocolNameOf = (value: readonly RichNode[]): string => titleOf(value, mentionWord);
+
+/**
+ * The stored document, or the plain description as one, or nothing. With
+ * `title`, it opens with its title, the protocol's name being its first
+ * block: `authoritative` for the protocol itself (its name now wins over a
+ * title that no longer reads so: it was renamed elsewhere), not for a version
+ * an event followed (its title is what it was called then).
+ */
+export function documentOf(source?: { document?: unknown; description?: string | null } | null): RichNode[] | undefined;
+export function documentOf(source: { document?: unknown; description?: string | null } | null | undefined, title: { name: string; authoritative?: boolean }): RichNode[];
+export function documentOf(source?: { document?: unknown; description?: string | null } | null, title?: { name: string; authoritative?: boolean }): RichNode[] | undefined {
+  const body = Array.isArray(source?.document) && source.document.length ? (source.document as RichNode[]) : source?.description ? fromText(source.description) : undefined;
+  return title ? withTitle(body, title.name, { authoritative: title.authoritative, inline: mentionWord }) : body;
+}
+
+/** Whether a titled document has steps under its title. */
+export const hasSteps = (value: readonly RichNode[]) => !isEmpty(value.slice(1));
+
+/** What to send: the document, its first block marked as the title. */
+export const documentToSend = (editor: PlateEditor | null): RichNode[] => markTitle((editor?.children ?? []) as RichNode[]);
 
 /**
  * A framed editor for written steps; `editorRef` holds it for the form that
@@ -75,6 +98,8 @@ export const ProcedureEditor = ({
   media,
   editorRef,
   onValueChange,
+  contentClassName = "min-h-48",
+  titled,
   placeholder = "Type / for a block or a picture, @ for who takes part, # for what is noted: “Take the @mouse, keep it at #temperature …”",
 }: {
   initial?: RichNode[];
@@ -82,44 +107,59 @@ export const ProcedureEditor = ({
   media?: readonly MediaStoreFragment[] | null;
   editorRef: MutableRefObject<PlateEditor | null>;
   onValueChange?: (value: Value) => void;
+  /** The writing area's classes: its height. */
+  contentClassName?: string;
+  /** Its first block is its title, the protocol's name: always there, always a heading. */
+  titled?: boolean;
   placeholder?: string;
 }) => {
   const images = useProtocolImagePlugin();
-  const editor = useDocumentEditor(initial, { plugins: [images, RoleMentionPlugin, RoleTriggerPlugin, ParameterMentionPlugin, ParameterTriggerPlugin], commands: PROTOCOL_COMMANDS });
+  const editor = useDocumentEditor(initial, {
+    plugins: [images, RoleMentionPlugin, RoleTriggerPlugin, ParameterMentionPlugin, ParameterTriggerPlugin, ...(titled ? titlePlugins("Name it") : [])],
+    commands: PROTOCOL_COMMANDS,
+  });
   useEffect(() => {
     editorRef.current = editor;
   }, [editor, editorRef]);
   return (
     <ProtocolMediaProvider media={media}>
-      <DocumentEditor editor={editor} placeholder={placeholder} commands={PROTOCOL_COMMANDS} contentClassName="min-h-48" onValueChange={onValueChange} />
+      <DocumentEditor editor={editor} placeholder={placeholder} commands={PROTOCOL_COMMANDS} contentClassName={cn(titled && TITLED, contentClassName)} onValueChange={onValueChange} />
     </ProtocolMediaProvider>
   );
 };
 
-/** The written procedure. Edited in the protocol editor, with its participants: a save is a new version; recorded events keep theirs. */
+/**
+ * A protocol as a document, across the page: a small line of where it is and
+ * what it is (`head`), `meta`, then the document, which opens with its title
+ * (the protocol's name). The protocol, its editor and a recorded event are
+ * all drawn on one.
+ */
+export const ProtocolSheet = ({ head, meta, children }: { head?: ReactNode; meta?: ReactNode; children: ReactNode }) => (
+  <article className="flex min-w-0 flex-col gap-2">
+    {head && <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{head}</div>}
+    {meta && <div className="text-sm text-muted-foreground">{meta}</div>}
+    <div className="mt-4 flex min-w-0 flex-col gap-6">{children}</div>
+  </article>
+);
+
+/** The written procedure, read: its name as the title, its steps under it. Edited in the protocol editor; a save is a new version, recorded events keep theirs. */
 export const ProtocolDocument = ({ protocol }: { protocol: DetailProtocolFragment }) => {
   const navigate = useNavigate();
-  const document = useMemo(() => documentOf(protocol), [protocol]);
+  const document = useMemo(() => documentOf(protocol, { name: protocol.name, authoritative: true }), [protocol]);
   const roles = useMemo(() => mentionedFromProtocol(protocol.roles), [protocol.roles]);
   const parameters = useMemo(() => mentionedFromParameters(protocol.parameters), [protocol.parameters]);
   return (
-    <Panel
-      title="Procedure"
-      flush
-      actions={
-        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => navigate(editProtocolLink(protocol.id))}>
-          <Pencil className="mr-1 h-3 w-3" /> {document ? "Edit" : "Write steps"}
-        </Button>
-      }
-    >
-      {document ? (
-        <ProcedureView value={document} media={protocol.media} roles={roles} parameters={parameters} className="px-8 py-6 text-[0.95rem] [&_li]:my-1" />
-      ) : (
-        <div className="px-8 py-10 text-sm text-muted-foreground">
+    <>
+      <ProcedureView value={document} media={protocol.media} roles={roles} parameters={parameters} titled className="text-[1.05rem] [&_li]:my-1" />
+      {!hasSteps(document) && (
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border px-6 py-8 text-sm text-muted-foreground">
           No written steps yet. Write them as you would in a notebook, naming who takes part with @ and what is noted with #: “First take the @mouse …”
+          <Button size="sm" variant="outline" onClick={() => navigate(editProtocolLink(protocol.id))}>
+            <Pencil className="mr-1 h-3 w-3" /> Write steps
+          </Button>
         </div>
       )}
-    </Panel>
+    </>
   );
 };
 

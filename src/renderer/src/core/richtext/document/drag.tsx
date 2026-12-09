@@ -11,10 +11,12 @@ const FIXED = [KEYS.column];
 /**
  * A grip in the left gutter of every top-level block, and of each block in a
  * column: drag it to move the block, a line shows where it lands. The editor
- * leaves a gutter for it (`pl-8` on the content).
+ * leaves a gutter for it (`pl-8` on the content). A title has none.
  */
 export const BlockDraggable: RenderNodeWrapper = ({ editor, element, path }) => {
   if (editor.dom.readOnly || isType(editor, element, FIXED)) return;
+  // A document's title stays first (`title.ts`).
+  if ((element as { title?: unknown }).title === true) return;
   const topLevel = path.length === 1;
   const inColumn = path.length === 3 && editor.api.some({ at: path, match: { type: editor.getType(KEYS.column) } });
   if (!topLevel && !inColumn) return;

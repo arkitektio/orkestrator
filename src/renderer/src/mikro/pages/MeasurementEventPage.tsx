@@ -3,7 +3,6 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroMeasurementEvent, MikroProtocol } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
-import { ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { useGetMeasurementEventQuery } from "../api/graphql";
 import { dayLabel, formatParameters } from "../components/entity/entityFacts";
@@ -35,6 +34,8 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
       object={{ ...measurement, name: title }}
       title={title}
       help={MIKRO_HELP.measurementEvent}
+      crumbs={{ [measurement.id]: title }}
+      trail={protocol ? [{ to: MikroProtocol.linkBuilder(protocol.id), label: protocol.name }] : []}
       actions={<MikroMeasurementEvent.Actions object={measurement} />}
       pageActions={
         status === "current" ? (
@@ -76,19 +77,6 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
         <ObjectHeader
           tile={<IconTile icon={OBJECT_ICON.measurement} size="lg" />}
           title={name}
-          trail={
-            <>
-              <MikroMeasurementEvent.ListLink className="hover:text-foreground hover:underline">Measurements</MikroMeasurementEvent.ListLink>
-              {protocol && (
-                <>
-                  <ChevronRight className="h-3 w-3" />
-                  <MikroProtocol.DetailLink object={protocol} className="hover:text-foreground hover:underline">
-                    {protocol.name}
-                  </MikroProtocol.DetailLink>
-                </>
-              )}
-            </>
-          }
           chips={
             <>
               <StatusChip status={status} />

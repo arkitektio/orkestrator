@@ -311,6 +311,26 @@ export const MIKRO_HELP = {
       steps={[<>Expand the tree and click a structure to see which datasets are registered within it.</>]}
     />
   ),
+  storages: (
+    <PageHelp
+      intro="Storage is where things are kept: rooms, freezers, racks and boxes, each inside the one that holds it. A box with a layout has slots like C4; a shelf or a drawer just holds things."
+      steps={[
+        <>Press <b>New Storage</b> to add a freezer or a room. Open it to add the racks and boxes inside.</>,
+        <>Type into <b>Search storage…</b> to find one anywhere in the tree.</>,
+        <>To put something away, right-click it (a lot, a sample) and pick <b>Put Away…</b>, or drop it onto a storage.</>,
+      ]}
+    />
+  ),
+  storage: (
+    <PageHelp
+      intro="One storage: where it sits, how it is kept, and what is in it. One with a layout is drawn slot by slot."
+      steps={[
+        <>Click an empty slot to put something there, or another storage (a box) there. <b>New Storage Inside</b> adds one that sits in no slot.</>,
+        <>Drop a lot or a sample onto the storage to put it away here.</>,
+        <>Right-click what sits in a slot to open it, move it or take it out.</>,
+      ]}
+    />
+  ),
   instruments: (
     <PageHelp
       intro="Instruments are the microscopes data was acquired on, each stored once by its optics, newest first. One nobody has named yet shows a short reference; every row lists the objectives, light sources and detectors it holds and how many datasets were acquired on it."
@@ -478,7 +498,7 @@ export const MIKRO_HELP = {
         <>Press <b>F2</b>, or click the name of the selected item once more, to rename a folder, dataset, table or file in place.</>,
         <>Press <b>Delete</b> to delete what is selected. A selection of several kinds is asked about once per kind.</>,
         <>Drop files from your computer anywhere on the list, or right-click empty space and choose <b>Upload files…</b>, to upload them into this folder.</>,
-        <>Drag items onto a sub-folder, or onto a folder in the path above the title, to move them there.</>,
+        <>Drag items onto a sub-folder, or onto a folder in the breadcrumbs at the top, to move them there.</>,
         <>Right-click an item for its own actions, for example <b>Visualize</b> on an array dataset. Right-click empty space for <b>New folder</b>, <b>View</b>, <b>Sort by</b> and <b>Refresh</b>.</>,
       ]}
       tips={[

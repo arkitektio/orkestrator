@@ -18,6 +18,9 @@ export const manifest: ModuleManifest = {
     { identifier: "@mikro/entitykind", name: "Entity Kind", datum: false, path: "entitykinds/:id", description: "A kind of thing, such as Animal, Slice, Cell or MAP2. Channels label a kind; shapes and mask labels are classified as one." },
     { identifier: "@mikro/entity", name: "Entity", datum: false, path: "entities/:id", description: "One thing in the world, such as a mouse, a slice or a cell. Data measures or marks it; protocol events happen to it." },
     { identifier: "@mikro/protocol", name: "Protocol", datum: false, path: "protocols/:id", description: "A procedure: the roles its events fill and the parameters they carry, such as an injection or a fixation." },
+    // Where things are kept (a room, a freezer, a rack, a box): a tree, never an entity. An
+    // entity is in one through its placement.
+    { identifier: "@mikro/storage", name: "Storage", datum: false, path: "storages/:id", description: "Where things are kept: a room, a freezer, a rack, a box. One with a layout has slots, like C4, and shows what sits in each." },
     { identifier: "@mikro/project", name: "Project", datum: false, path: "projects/:id", description: "One piece of work, such as a study: the entities added to it, and everything they are made of." },
     { identifier: "@mikro/protocolevent", name: "Protocol Event", datum: false, path: "protocolevents/:id", description: "One time a protocol was done: when, to which entities, with which parameters." },
     { identifier: "@mikro/measurementevent", name: "Measurement", datum: false, path: "measurementevents/:id", description: "One time data was acquired, such as a Head CT or a confocal session: when, following which protocol, of which entities and regions." },

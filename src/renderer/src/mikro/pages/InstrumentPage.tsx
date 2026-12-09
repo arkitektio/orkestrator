@@ -34,6 +34,7 @@ export const InstrumentPage = asDetailQueryRoute(useGetInstrumentQuery, ({ data 
       object={instrument}
       title={title}
       help={MIKRO_HELP.instrument}
+      crumbs={{ [instrument.id]: title }}
       actions={<MikroInstrument.Actions object={instrument} />}
       pageActions={
         <>
@@ -48,11 +49,6 @@ export const InstrumentPage = asDetailQueryRoute(useGetInstrumentQuery, ({ data 
         <ObjectHeader
           tile={<InstrumentTile />}
           title={title}
-          trail={
-            <MikroInstrument.ListLink className="hover:text-foreground hover:underline">
-              Instruments
-            </MikroInstrument.ListLink>
-          }
           chips={
             <>
               {inventory(instrument.graph.elements).map((entry) => (

@@ -3,6 +3,7 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { useMemo } from "react";
 import { useGetEntityQuery, useGetInstanceMentionsQuery, useGetProjectsQuery } from "../../api/graphql";
 import { Panel } from "../knowledge/parts";
+import { EntityStoredAt } from "../storage/EntityStorage";
 import { EntityAttributes } from "./EntityAttributes";
 import { ancestorsOf } from "./entityFacts";
 import { EntityTimeline } from "./EntityTimeline";
@@ -45,8 +46,9 @@ const ProjectsPanel = ({ entity }: { entity: string }) => {
 };
 
 /**
- * One thing the data is about, for a sidebar: what happened to it from first to last (with
- * what reached it through what it is part of), the projects it is in, and its attributes,
+ * One thing the data is about, for a sidebar: where it is kept now (when it is stored), what
+ * happened to it from first to last (with what reached it through what it is part of), the
+ * projects it is in, and its attributes,
  * changed in place or in their dialog, with the values they held before.
  */
 const AboutEntity = ({ id }: { id: string }) => {
@@ -66,6 +68,7 @@ const AboutEntity = ({ id }: { id: string }) => {
           <div className="truncate text-xs text-muted-foreground">{entity.kind.label}</div>
         </div>
       </div>
+      <EntityStoredAt entity={entity.id} />
       <Panel title="Timeline">
         <div className="grid gap-2">
           <EntityTimeline
@@ -88,7 +91,7 @@ const AboutEntity = ({ id }: { id: string }) => {
   );
 };
 
-/** For each thing the data is about (a few at most), its story, projects and attributes. */
+/** For each thing the data is about (a few at most), where it is kept, its story, projects and attributes. */
 export const AboutEntities = ({ target }: { target: MentionTarget }) => {
   const { data } = useGetInstanceMentionsQuery({ variables: { filters: instanceFilterOf(target), pagination: { limit: 100 } } });
   const ids = useMemo(() => [...new Set((data?.instanceMentions ?? []).map((mention) => mention.entity.id))], [data]);

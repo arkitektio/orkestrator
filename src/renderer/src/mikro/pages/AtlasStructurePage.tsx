@@ -2,8 +2,7 @@ import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { MikroArrayDataset, MikroAtlas, MikroAtlasStructure } from "@/core/linkers";
 import { Switch } from "@/core/ui/switch";
-import { ChevronRight } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useGetAtlasStructureClaimsQuery, useGetAtlasStructureQuery } from "../api/graphql";
 import { StructureSwatch } from "../components/atlas/StructureBrowser";
 import { ObjectHeader } from "../components/knowledge/ObjectHeader";
@@ -60,27 +59,17 @@ export const AtlasStructurePage = asDetailQueryRoute(useGetAtlasStructureQuery, 
       object={structure}
       title={`${structure.acronym} · ${structure.name}`}
       help={MIKRO_HELP.atlasStructure}
+      crumbs={{ [structure.id]: structure.acronym }}
+      trail={[
+        { to: MikroAtlas.linkBuilder(structure.atlas.id), label: structure.atlas.name },
+        ...trail.map((ancestor) => ({ to: MikroAtlasStructure.linkBuilder(ancestor.id), label: ancestor.acronym })),
+      ]}
       actions={<MikroAtlasStructure.Actions object={structure} />}
       pageActions={<MikroAtlasStructure.ObjectButton alwaysShow object={structure} />}
     >
       <ObjectHeader
         tile={<StructureSwatch color={structure.color} className="mt-1.5 size-8 rounded-lg" />}
         title={structure.name}
-        trail={
-          <>
-            <MikroAtlas.DetailLink object={structure.atlas} className="hover:text-foreground hover:underline">
-              {structure.atlas.name}
-            </MikroAtlas.DetailLink>
-            {trail.map((ancestor) => (
-              <Fragment key={ancestor.id}>
-                <ChevronRight className="size-3" />
-                <MikroAtlasStructure.DetailLink object={ancestor} className="hover:text-foreground hover:underline">
-                  {ancestor.acronym}
-                </MikroAtlasStructure.DetailLink>
-              </Fragment>
-            ))}
-          </>
-        }
         chips={
           <>
             <Chip>{structure.acronym}</Chip>

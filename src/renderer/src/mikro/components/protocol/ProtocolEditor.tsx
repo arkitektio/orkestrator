@@ -3,12 +3,12 @@ import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Form } from "@/core/ui/form";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { ArrowRight, FlaskConical, PackagePlus, Pencil, Plus, Users, X } from "lucide-react";
+import { FlaskConical, PackagePlus, Pencil, Plus, Users, X } from "lucide-react";
 import type { PlateEditor } from "platejs/react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
+import { createContext, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type UseFieldArrayReturn, useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 import { type DetailProtocolFragment, KindCategory, RoleDirection, useCreateProtocolMutation, useUpdateProtocolMutation } from "../../api/graphql";
-import { documentOf, documentToSend, ProcedureEditor } from "../entity/ProtocolDocument";
+import { documentOf, documentToSend, ProcedureEditor, protocolNameOf, ProtocolSheet } from "../entity/ProtocolDocument";
 import { GlyphTile, type IconChoice, IconChoices } from "../entity/reagentIcons";
 import { blankDeclaration, DeclarationRowFields, declarationsOf, ParameterDeclarations } from "../../forms/entity/ParameterDeclarations";
 import { keyOf } from "../entity/parameterKeys";
@@ -109,7 +109,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
           <span className="truncate font-medium first-letter:uppercase">{participantSentence(row)}</span>
           <span className="truncate text-xs text-muted-foreground">
             called “{row.key || "…"}”{noted.length > 0 && ` · noting ${noted.join(", ")}`}
-            {unmentioned && <span className="italic"> · not mentioned in the steps</span>}
+            {unmentioned && <span className="italic"> · not in the steps, so recording won't ask for it</span>}
           </span>
         </div>
         <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Change" aria-expanded={open}>
@@ -158,9 +158,36 @@ const Side = ({
   </div>
 );
 
+type EditorState = {
+  protocol?: DetailProtocolFragment;
+  recordFor?: RecordAfter;
+  initial?: ProtocolValues;
+  onCancel: () => void;
+  editorRef: MutableRefObject<PlateEditor | null>;
+  roles: UseFieldArrayReturn<ProtocolValues, "roles">;
+  side: (direction: RoleDirection) => { id: string; index: number }[];
+  addParticipant: (direction: RoleDirection) => void;
+  onSteps: (value: readonly unknown[]) => void;
+  save: () => void;
+  saving: boolean;
+  /** Why it could not be saved: no title. */
+  nameError: string | null;
+};
+
+const EditorContext = createContext<EditorState | null>(null);
+
+const useEditor = () => {
+  const state = useContext(EditorContext);
+  if (!state) throw new Error("ProtocolSteps and ProtocolEditorRail render inside a ProtocolEditor");
+  return state;
+};
+
 /**
- * A procedure, written on a page: its steps, who takes part (roles, each a
- * card of plain choices), and what is noted each time. With `protocol`, an
+ * A procedure, written on a page. It holds the form and renders `children`,
+ * which place its two parts: `ProtocolSteps` (the written steps, the page's
+ * body, opening with the protocol's name as their title; participants and
+ * values are named there first, with @ and #) and `ProtocolEditorRail` (who takes part and what is noted, the
+ * sidebar). Wrap the whole page so both are inside it. With `protocol`, an
  * edit: the save is its next version. `onSaved` gets the protocol as saved.
  */
 export const ProtocolEditor = ({
@@ -169,6 +196,7 @@ export const ProtocolEditor = ({
   initial,
   onSaved,
   onCancel,
+  children,
 }: {
   protocol?: DetailProtocolFragment;
   recordFor?: RecordAfter;
@@ -176,6 +204,7 @@ export const ProtocolEditor = ({
   initial?: ProtocolValues;
   onSaved: (saved: DetailProtocolFragment) => void;
   onCancel: () => void;
+  children: ReactNode;
 }) => {
   const form = useForm<ProtocolValues>({ defaultValues: initial ?? protocolValuesOf(protocol, recordFor) });
   const editorRef = useRef<PlateEditor | null>(null);
@@ -183,10 +212,10 @@ export const ProtocolEditor = ({
   const [create] = useCreateProtocolMutation({ refetchQueries: ["GetProtocols", "GetPlayableProtocols"] });
   const [update] = useUpdateProtocolMutation({ refetchQueries: ["GetProtocols", "GetProtocol", "GetPlayableProtocols"] });
   const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
   const { openDialog } = useDialog();
   const watched = useWatch({ control: form.control, name: "roles" });
   const listed = roles.fields.map((field, index) => ({ id: field.id, index, direction: watched?.[index]?.direction ?? field.direction }));
-  const side = (direction: RoleDirection) => listed.filter((row) => row.direction === direction);
   const addParticipant = (direction: RoleDirection) =>
     openDialog("addparticipant", { direction, taken: form.getValues("roles").map((row) => row.key), onAdd: (row) => roles.append(row) });
 
@@ -285,20 +314,22 @@ export const ProtocolEditor = ({
   }, [watchedParameters]);
 
   const save = form.handleSubmit(async (values) => {
-    if (!values.name.trim()) {
-      form.setError("name", { message: "Give it a name" });
-      return;
-    }
+    // Its name is its document's title, the first block.
+    const document = documentToSend(editorRef.current);
+    const name = protocolNameOf(document);
+    // Not a form error: no field holds the name, and an error on none would refuse every later submit.
+    setNameError(name ? null : "Give it a name: the heading the steps start with.");
+    if (!name) return;
     const fields = {
-      name: values.name.trim(),
-      document: documentToSend(editorRef.current) ?? undefined,
+      name,
+      document,
       roles: rolesOf(values.roles),
       parameters: declarationsOf(values.parameters),
     };
     setSaving(true);
     try {
       const saved = protocol
-        ? (await update({ variables: { input: { id: protocol.id, ...fields, document: fields.document ?? [], change: values.change || undefined } } })).data?.updateProtocol
+        ? (await update({ variables: { input: { id: protocol.id, ...fields, change: values.change || undefined } } })).data?.updateProtocol
         : (await create({ variables: { input: fields } })).data?.createProtocol;
       if (saved) onSaved(saved);
     } catch (error) {
@@ -308,62 +339,69 @@ export const ProtocolEditor = ({
     }
   });
 
+  // New each render, like the form's own context: `listed` follows the watched roles.
+  const state: EditorState = {
+    protocol,
+    recordFor,
+    initial,
+    onCancel,
+    editorRef,
+    roles,
+    side: (direction) => listed.filter((row) => row.direction === direction),
+    addParticipant,
+    onSteps,
+    save: () => void save(),
+    saving,
+    nameError,
+  };
+
   return (
     <Form {...form}>
-      <form id={PROTOCOL_FORM} onSubmit={save} className="grid gap-6">
-        <div className="max-w-xl">
-          <StringField name="name" label="Name" placeholder="AAV injection" />
-        </div>
-        <Panel title="Steps">
-          <RoleMentionProvider value={roleHost}>
-            <ParameterMentionProvider value={parameterHost}>
-              <ProcedureEditor key={protocol?.id ?? "new"} initial={documentOf(protocol)} media={protocol?.media} editorRef={editorRef} onValueChange={onSteps} />
-            </ParameterMentionProvider>
-          </RoleMentionProvider>
-        </Panel>
+      <EditorContext.Provider value={state}>
         <MentionedContext.Provider value={mentioned.size > 0 ? mentioned : null}>
-        <Panel title="Participants" count={roles.fields.length}>
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <div className="grid content-start gap-4">
-              <Side
-                title="What it is done to"
-                direction={RoleDirection.ActedOn}
-                empty="Nothing yet: the animal, the slice, the culture."
-                add="Add what it is done to"
-                rows={side(RoleDirection.ActedOn)}
-                onAdd={addParticipant}
-                onRemove={roles.remove}
-              />
-              <Side
-                title="What is applied"
-                direction={RoleDirection.Applied}
-                empty="Nothing named: an antibody, a virus, a fixative."
-                add="Add what is applied"
-                rows={side(RoleDirection.Applied)}
-                onAdd={addParticipant}
-                onRemove={roles.remove}
-              />
-            </div>
-            <ArrowRight className="mt-8 hidden size-5 text-muted-foreground lg:block" />
-            <Side
-              title="What comes out"
-              direction={RoleDirection.Out}
-              empty="Nothing new: the event only changes what went in."
-              add="Add what comes out"
-              rows={side(RoleDirection.Out)}
-              onAdd={addParticipant}
-              onRemove={roles.remove}
-            />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Name one in the steps with @ (“add the @antibody”): a new name is a new participant, and its chip opens to say what it takes. Or add one here. Reagents can always be added when an event is recorded; name one only when the protocol calls for it.
-          </p>
-        </Panel>
+          <RoleMentionProvider value={roleHost}>
+            <ParameterMentionProvider value={parameterHost}>{children}</ParameterMentionProvider>
+          </RoleMentionProvider>
         </MentionedContext.Provider>
-        <Panel title="Noted for each event">
-          <p className="mb-2 text-xs text-muted-foreground">Name one in the steps with # (“keep it at #temperature”), or add it here.</p>
-          <ParameterDeclarations name="parameters" empty="Nothing yet: a temperature, a duration." placeholder="duration" />
-        </Panel>
+      </EditorContext.Provider>
+    </Form>
+  );
+};
+
+/**
+ * The page's body while editing: the protocol as a document, its name the
+ * title and its written steps under it, front and centre. Who takes part is
+ * named in the steps with @, what is noted with #; the sidebar
+ * (`ProtocolEditorRail`) lists them to change. `head` is the small line above
+ * the title: where it is.
+ */
+export const ProtocolSteps = ({ head, meta }: { head?: ReactNode; meta?: ReactNode }) => {
+  const { protocol, recordFor, initial, onCancel, editorRef, onSteps, save, saving, nameError } = useEditor();
+  // A new one starts with its title waiting to be written (a template's name, if it has one).
+  const [document] = useState(() => documentOf(protocol, { name: protocol?.name ?? initial?.name ?? "", authoritative: true }));
+  return (
+    <form
+      id={PROTOCOL_FORM}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <ProtocolSheet head={head} meta={meta}>
+        <ProcedureEditor
+          key={protocol?.id ?? "new"}
+          initial={document}
+          media={protocol?.media}
+          editorRef={editorRef}
+          onValueChange={onSteps}
+          titled
+          contentClassName="min-h-[50vh] text-[1.05rem]"
+        />
+        {nameError && (
+          <p role="alert" className="text-sm text-destructive">
+            {nameError}
+          </p>
+        )}
         {protocol && (
           <div className="max-w-xl">
             <StringField name="change" label="What changed" description="Kept with the version. Optional, at most 100 characters." />
@@ -377,7 +415,54 @@ export const ProtocolEditor = ({
             {saving ? "Saving…" : recordFor && !protocol ? "Save and record" : "Save"}
           </Button>
         </div>
-      </form>
-    </Form>
+      </ProtocolSheet>
+    </form>
+  );
+};
+
+/** The sidebar while editing: who takes part, by what they are to it, and what is noted at each event. */
+export const ProtocolEditorRail = () => {
+  const { roles, side, addParticipant } = useEditor();
+  return (
+    <div className="flex flex-col gap-6 overflow-y-auto p-4">
+      <Panel title="Participants" count={roles.fields.length} className="gap-0">
+        <div className="grid gap-4">
+          <Side
+            title="What it is done to"
+            direction={RoleDirection.ActedOn}
+            empty="Nothing yet: the animal, the slice, the culture."
+            add="Add what it is done to"
+            rows={side(RoleDirection.ActedOn)}
+            onAdd={addParticipant}
+            onRemove={roles.remove}
+          />
+          <Side
+            title="What is applied"
+            direction={RoleDirection.Applied}
+            empty="Nothing named: an antibody, a virus, a fixative."
+            add="Add what is applied"
+            rows={side(RoleDirection.Applied)}
+            onAdd={addParticipant}
+            onRemove={roles.remove}
+          />
+          <Side
+            title="What comes out"
+            direction={RoleDirection.Out}
+            empty="Nothing new: the event only changes what went in."
+            add="Add what comes out"
+            rows={side(RoleDirection.Out)}
+            onAdd={addParticipant}
+            onRemove={roles.remove}
+          />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Name one in the steps with @ (“add the @antibody”): a new name is a new participant, and its chip opens to say what it takes. Recording an event asks only for the participants and values the steps name.
+        </p>
+      </Panel>
+      <Panel title="Noted for each event">
+        <p className="mb-2 text-xs text-muted-foreground">Name one in the steps with # (“keep it at #temperature”), or add it here.</p>
+        <ParameterDeclarations name="parameters" empty="Nothing yet: a temperature, a duration." placeholder="duration" />
+      </Panel>
+    </div>
   );
 };

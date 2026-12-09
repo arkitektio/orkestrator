@@ -14,7 +14,7 @@ import {
   FolderListExplorer,
   useFolderExplorer,
 } from "../components/explorer/FolderListExplorer";
-import { FolderPathBar } from "../components/folder/FolderPathBar";
+import { folderTrail } from "../components/folder/FolderCrumb";
 import { FolderTitle } from "../components/folder/FolderTitle";
 import { FolderInfoSidebar } from "../components/sidebars/FolderInfoSidebar";
 import { MIKRO_HELP } from "../help";
@@ -47,6 +47,7 @@ const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
   );
 
   const ancestorIds = useMemo(() => folder.ancestors.map((ancestor) => ancestor.id), [folder.ancestors]);
+  const trail = useMemo(() => folderTrail(folder.ancestors), [folder.ancestors]);
   const itemCount = explorerState.filteredAndSortedData.length;
 
   return (
@@ -54,6 +55,9 @@ const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
       title={folder?.name}
       object={folder}
       help={MIKRO_HELP.folder}
+      // Where it sits is the top breadcrumbs: every folder above it, each a link and a drop target.
+      crumbs={{ [folder.id]: folder.name }}
+      trail={trail}
       // The contents fill the middle, everything *about* the folder lives in the
       // rail — the same split as the dataset pages.
       additionalSidebars={
@@ -69,12 +73,8 @@ const TPage = asDetailQueryRoute(useGetFolderQuery, ({ data }) => {
       }
     >
       <div className="flex h-full w-full flex-col gap-2">
-        {/* The breadcrumb trail above only knows the route (".../folders/5"),
-            so the folder's own path sits here: Up, every folder above it (each
-            a link and a drop target), then the folder. Inset to the explorer's
-            row content (card border + row `px-3`). */}
+        {/* Inset to the explorer's row content (card border + row `px-3`). */}
         <div className="flex flex-col gap-1 px-2 pt-1">
-          <FolderPathBar folder={folder} ancestors={folder.ancestors} />
           <div className="px-1.5">
             <FolderTitle folder={folder} />
             <div className="flex items-center gap-2 text-xs text-muted-foreground">

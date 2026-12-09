@@ -3,7 +3,6 @@ import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroEntity, MikroProtocol, MikroProtocolEvent } from '@/core/linkers'
 import { Button } from '@/core/ui/button'
-import { ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
 import {
   type EventParticipantFragment,
@@ -11,13 +10,12 @@ import {
   useGetProtocolEventQuery
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
-import { documentOf, ProcedureView, VersionNote } from '../components/entity/ProtocolDocument'
+import { documentOf, ProcedureView, ProtocolSheet, VersionNote } from '../components/entity/ProtocolDocument'
 import { mentionedFromProtocol } from '../components/protocol/roleMentions'
 import { mentionedFromParameters } from '../components/protocol/parameterMentions'
 import { KindTile } from '../components/entity/kindIcons'
-import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
 import { InfoRail } from '../components/knowledge/InfoRail'
-import { ObjectHeader, PageBody } from '../components/knowledge/ObjectHeader'
+import { PageBody } from '../components/knowledge/ObjectHeader'
 import {
   None,
   Panel,
@@ -100,7 +98,8 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
   const { protocol, protocolVersion: version } = event
   const status = statusOf(event)
   const correction = event.supersededBy[0]
-  const steps = useMemo(() => documentOf(version), [version])
+  // Titled with what it was called then; a version from before titles gets today's name.
+  const steps = useMemo(() => documentOf(version, { name: protocol.name }), [version, protocol.name])
   const mentioned = useMemo(() => mentionedFromProtocol(version.roles, event.participants), [version.roles, event.participants])
   const noted = useMemo(() => mentionedFromParameters(version.parameters, event.parameters), [version.parameters, event.parameters])
   const title = `${protocol.name}, ${dayLabel(event.start)}`
@@ -110,6 +109,8 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
       object={{ ...event, name: title }}
       title={title}
       help={MIKRO_HELP.protocolEvent}
+      crumbs={{ [event.id]: title }}
+      trail={[{ to: MikroProtocol.linkBuilder(protocol.id), label: protocol.name }]}
       actions={<MikroProtocolEvent.Actions object={event} />}
       additionalSidebars={
         <Sidebars.Tab label="Info">
@@ -193,27 +194,14 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
       }
     >
       <PageBody>
-        <ObjectHeader
-          tile={<IconTile icon={OBJECT_ICON.event} size="lg" />}
-          title={protocol.name}
-          trail={
+        {/* Drawn as the protocol is: its name the title, the steps it followed under it, read as what happened (the entities in place of the roles). */}
+        <ProtocolSheet
+          head={
             <>
-              <MikroProtocol.ListLink className="hover:text-foreground hover:underline">
-                Protocols
-              </MikroProtocol.ListLink>
-              <ChevronRight className="h-3 w-3" />
-              <MikroProtocol.DetailLink
-                object={protocol}
-                className="hover:text-foreground hover:underline"
-              >
-                {protocol.name}
-              </MikroProtocol.DetailLink>
-            </>
-          }
-          chips={
-            <>
-              <StatusChip status={status} />
-              <VersionNote followed={version.number} current={protocol.version.number} />
+              <span className="inline-flex items-center gap-1.5">
+                <StatusChip status={status} />
+                <VersionNote followed={version.number} current={protocol.version.number} />
+              </span>
             </>
           }
           meta={
@@ -227,24 +215,31 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               )}
             </>
           }
-        />
-        {status !== 'current' && (
-          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-            {status === 'retraction' && 'This record withdraws the event it supersedes.'}
-            {correction && (
-              <>
-                {correction.retracts ? 'This event was retracted.' : 'This record was corrected.'}{' '}
-                <MikroProtocolEvent.DetailLink
-                  object={correction}
-                  className="font-medium underline"
-                >
-                  See the newer record
-                </MikroProtocolEvent.DetailLink>
-              </>
-            )}
-          </div>
-        )}
-        <div className="flex flex-col gap-6">
+        >
+          {status !== 'current' && (
+            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              {status === 'retraction' && 'This record withdraws the event it supersedes.'}
+              {correction && (
+                <>
+                  {correction.retracts ? 'This event was retracted.' : 'This record was corrected.'}{' '}
+                  <MikroProtocolEvent.DetailLink
+                    object={correction}
+                    className="font-medium underline"
+                  >
+                    See the newer record
+                  </MikroProtocolEvent.DetailLink>
+                </>
+              )}
+            </div>
+          )}
+          <ProcedureView
+            value={steps}
+            media={version.media}
+            roles={mentioned}
+            parameters={noted}
+            titled
+            className="text-[1.05rem] [&_li]:my-1"
+          />
           {!event.retracts && (
             <Panel title="Participants" count={event.participants.length} flush>
               <ParticipantTable
@@ -268,18 +263,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               />
             </Panel>
           )}
-          {steps && (
-            <Panel title={`Steps followed · v${version.number}`} flush>
-              <ProcedureView
-                value={steps}
-                media={version.media}
-                roles={mentioned}
-                parameters={noted}
-                className="px-8 py-6 [&_li]:my-1"
-              />
-            </Panel>
-          )}
-        </div>
+        </ProtocolSheet>
       </PageBody>
     </MikroProtocolEvent.ModelPage>
   )

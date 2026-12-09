@@ -33,6 +33,7 @@ export const AtlasPage = asDetailQueryRoute(useGetAtlasQuery, ({ data }) => {
       object={atlas}
       title={atlas.name}
       help={MIKRO_HELP.atlas}
+      crumbs={{ [atlas.id]: atlas.name }}
       actions={<MikroAtlas.Actions object={atlas} />}
       pageActions={
         <>
@@ -50,11 +51,6 @@ export const AtlasPage = asDetailQueryRoute(useGetAtlasQuery, ({ data }) => {
       <ObjectHeader
         tile={<AtlasTile />}
         title={atlas.name}
-        trail={
-          <MikroAtlas.ListLink className="hover:text-foreground hover:underline">
-            Atlases
-          </MikroAtlas.ListLink>
-        }
         chips={
           <>
             {atlas.species && <Chip>{atlas.species.label}</Chip>}

@@ -110,6 +110,7 @@ import {
 import { Action } from "@/core/smart/localactions/LocalActionProvider";
 import { getRefetchableQueriesForEntities } from "@/core/smart/localactions/helpers/refetch";
 import { ENTITY_ACTIONS } from "./entityActions";
+import { STORAGE_ACTIONS } from "./storageActions";
 import { lineageRootOf } from "./forms/collaboration/derivedSelection";
 
 type MikroAction = Action<ModuleServices<"mikro">>;
@@ -241,6 +242,7 @@ const EDITING_ROLES = { anyOf: ['admin', 'editor'] } as const
 
 export const MIKRO_ACTIONS: Record<string, MikroAction> = {
   ...ENTITY_ACTIONS,
+  ...STORAGE_ACTIONS,
   'add-to-collaboration': {
     title: 'Add to Collaboration',
     description: 'Put this in a collaboration, to share it with guests',

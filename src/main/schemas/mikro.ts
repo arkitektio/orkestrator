@@ -1063,6 +1063,8 @@ export type ApertureElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -1079,6 +1081,7 @@ export type ApertureElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -1309,6 +1312,8 @@ export type ArrayDatasetFilter = {
   notDerived?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only the datasets acquired on an instrument with this part (or a part merged into it): it was in the instrument, whether or not a channel used it */
+  part?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene` */
   placeableIn?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored */
@@ -1860,6 +1865,8 @@ export type BeamSplitterElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -1881,6 +1888,7 @@ export type BeamSplitterElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   rFraction?: InputMaybe<Scalars['Float']['input']>;
@@ -1892,16 +1900,18 @@ export type BeamSplitterElementInput = {
 /** One thing a kind does: exactly one of fluoresces, binds, bears, expires (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
   /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; relates?: never; }
+  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; relates?: never; }
+  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
   |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own */
-  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; relates?: never; }
+  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
   |  /** The day every one of its entities expires */
-  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; relates?: never; }
-  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; relates?: never; }
+  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; relates?: never; storable?: never; }
+  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; relates?: never; storable?: never; }
   |  /** Every one relates to a kind, by a curated relation type */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; relates: RelatesInput; };
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; relates: RelatesInput; storable?: never; }
+  |  /** Every one is stored, kept like this (-20 °C, protected from light); where each one is, is its placement */
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; relates?: never; storable: StorableInput; };
 
 /** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day) */
 export enum BehaviourType {
@@ -1909,7 +1919,8 @@ export enum BehaviourType {
   Binds = 'BINDS',
   Expires = 'EXPIRES',
   Fluoresces = 'FLUORESCES',
-  Relates = 'RELATES'
+  Relates = 'RELATES',
+  Storable = 'STORABLE'
 }
 
 /** A structure and how deep below it */
@@ -2134,6 +2145,8 @@ export type CcdElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   pixelSize?: Maybe<Scalars['Length']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
@@ -2152,6 +2165,7 @@ export type CcdElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
@@ -4004,6 +4018,30 @@ export type CreateSparseLensInput = {
   windows?: InputMaybe<Array<WindowInput>>;
 };
 
+/** A new storage: a freezer, a rack, a box. From a `type`, its layout and conditions are copied unless given */
+export type CreateStorageInput = {
+  /** How what is in it is kept; omitted, its type's */
+  conditions?: InputMaybe<StorageConditionsInput>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Its slots; null, none (even when its type has some); omitted, its type's */
+  layout?: InputMaybe<StorageLayoutInput>;
+  name: Scalars['String']['input'];
+  /** The storage it is in; omitted, a top of the tree */
+  parent?: InputMaybe<Scalars['ID']['input']>;
+  /** Where in its parent, which needs one when it has a layout */
+  parentSlot?: InputMaybe<SlotInput>;
+  type?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** A template for storage: `9×9 cryobox`, `5-shelf rack` */
+export type CreateStorageTypeInput = {
+  conditions?: InputMaybe<StorageConditionsInput>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Its slots; omitted, a place without (a shelf) */
+  layout?: InputMaybe<StorageLayoutInput>;
+  name: Scalars['String']['input'];
+};
+
 /** Input for creating a table dataset from a Parquet store. A column is declared ONCE, in `columns`: a non-null `axisType` makes it an axis of the coordinate system the table owns, and the axis-typed columns, in list (= file) order, are the space -- there is no separate axes list, because a table's axes are named columns and every consumer addresses them by name. Declare no axis-typed columns for a pure measurement table (its rows enumerate objects, its space is a synthetic `object` axis, and its lineage edge is UNMAPPABLE) */
 export type CreateTableDatasetInput = {
   anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
@@ -4204,6 +4242,8 @@ export type CustomElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -4224,6 +4264,7 @@ export type CustomElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -4586,6 +4627,16 @@ export type DeleteSparseDatasetInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Delete a storage; refused while it holds anything, storages included. The history of what it held goes with it */
+export type DeleteStorageInput = {
+  id: Scalars['ID']['input'];
+};
+
+/** Delete a storage type; the storages made from it keep their layout */
+export type DeleteStorageTypeInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Input for deleting a table dataset by ID */
 export type DeleteTableDatasetInput = {
   /** Also delete everything made from it -- the closure `preflightDelete<Model>` lists: derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset. Without it, a delete of something anything was made from is refused, naming what */
@@ -4785,6 +4836,8 @@ export type DetectorElement = OpticalElement & {
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
   nepdWPerSqrtHz?: Maybe<Scalars['Float']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -4802,6 +4855,7 @@ export type DetectorElementInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   nepdWPerSqrtHz?: InputMaybe<Scalars['Float']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -5235,6 +5289,10 @@ export type Entity = {
   partOf?: Maybe<Entity>;
   /** The things directly part of this one */
   parts: Array<Entity>;
+  /** Where it is now; null when it is not stored anywhere */
+  placement?: Maybe<Placement>;
+  /** Where it has been: its placements, newest first, the current one included */
+  placements: Array<Placement>;
   /** The projects it was added to (not those it is in through what it is part of) */
   projects: Array<Project>;
   /** Withheld while blind */
@@ -5373,6 +5431,10 @@ export type EntityFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** True: only entities stored somewhere now. False: only those nobody has put away */
+  stored?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only entities in this storage now; with `deep`, also those in the storages below it */
+  storedIn?: InputMaybe<StoredInInput>;
   /** Only entities that underwent a protocol */
   underwent?: InputMaybe<UnderwentInput>;
 };
@@ -6036,6 +6098,8 @@ export type FilterElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -6056,6 +6120,7 @@ export type FilterElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -7335,6 +7400,8 @@ export type Instrument = {
   modality: InstrumentModality;
   /** What the facility calls it (`updateInstrument`). Not part of its content */
   name?: Maybe<Scalars['String']['output']>;
+  /** The parts its elements are keyed as (`partKey`), as stored: a merged one is still itself here, `standsFor` says what it joined */
+  parts: Array<Part>;
   /** `sha256:` of its canonical JSON: the same hardware always gets the same ref */
   ref: Scalars['String']['output'];
   /** The setup it is a revision of, if grouped. Not part of its content */
@@ -7356,6 +7423,8 @@ export type InstrumentFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only instruments of these modalities */
   modality?: InputMaybe<Array<InstrumentModality>>;
+  /** Only instruments with this part, or a part merged into it */
+  part?: InputMaybe<Scalars['ID']['input']>;
   /** Search by name or ref (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
   /** Only the revisions of this setup */
@@ -7514,6 +7583,8 @@ export type KindBehaviour = {
   perEntity: Scalars['Boolean']['output'];
   /** RELATES: the relation type; with a `target` every one relates to that kind */
   relation?: Maybe<RelationType>;
+  /** STORABLE: how every one is kept; where each one is, is its `placement` */
+  storageConditions?: Maybe<StorageConditions>;
   /** BINDS, BEARS: the kind it binds or bears */
   target?: Maybe<EntityKind>;
   type: BehaviourType;
@@ -7981,6 +8052,8 @@ export type LampElement = OpticalElement & {
   lampType?: Maybe<Scalars['String']['output']>;
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -7999,6 +8072,7 @@ export type LampElementInput = {
   lampType?: InputMaybe<Scalars['String']['input']>;
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -8023,6 +8097,8 @@ export type LaserElement = OpticalElement & {
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
   nominalWavelength?: Maybe<Scalars['Length']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -8046,6 +8122,7 @@ export type LaserElementInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   nominalWavelength: Scalars['Length']['input'];
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   pulseKind?: InputMaybe<PulseKind>;
@@ -8306,6 +8383,8 @@ export type LensElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -8324,6 +8403,7 @@ export type LensElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -9098,6 +9178,12 @@ export type MentionSourceInput = {
   segmentation?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Input for merging parts found to be one piece of hardware */
+export type MergePartsInput = {
+  into: Scalars['ID']['input'];
+  parts: Array<Scalars['ID']['input']>;
+};
+
 /** Input for merging setups: their revisions move into one, the others go */
 export type MergeSetupsInput = {
   into: Scalars['ID']['input'];
@@ -9508,6 +9594,8 @@ export type MirrorElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -9528,6 +9616,7 @@ export type MirrorElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -9547,6 +9636,13 @@ export type ModelChange = {
   oldValue?: Maybe<Scalars['String']['output']>;
   /** The old value of the field, preserving its native JSON type. */
   oldValueJson?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** Move a storage into another (a box to another rack), at a slot when that one has a layout; no parent, to the top of the tree */
+export type MoveStorageInput = {
+  id: Scalars['ID']['input'];
+  parent?: InputMaybe<Scalars['ID']['input']>;
+  slot?: InputMaybe<SlotInput>;
 };
 
 /** Whether the data was encoded slice by slice (TWO_D) or as a volume (THREE_D) */
@@ -9786,6 +9882,10 @@ export type Mutation = {
   createSparseDataset: SparseDataset;
   /** The lens keeping these windows of a sparse dataset's axes: the one that exists, or a new one. A subset of positions, never a re-indexing */
   createSparseLens: SparseLens;
+  /** Create a storage (a freezer, a rack, a box), in a parent and at its slot if given */
+  createStorage: Storage;
+  /** Declare a storage type: a template (`9×9 cryobox`) whose layout and conditions a storage copies */
+  createStorageType: StorageType;
   /** Create a table dataset from a Parquet store. Its declared coordinate columns become the axes of a coordinate system it owns, which lets a localization table be placed in a scene; a table with no coordinate columns is a measurement table whose rows enumerate objects and whose lineage edge is UNMAPPABLE */
   createTableDataset: TableDataset;
   /** The lens keeping these windows of a table dataset's columns -- a coordinate (a region of space) or a numeric measurement (a gate, `area >= 50`): the one that exists, or a new one. It lives in the table's own space */
@@ -9874,6 +9974,10 @@ export type Mutation = {
   deleteSetup: Scalars['ID']['output'];
   /** Delete an existing sparse dataset */
   deleteSparseDataset: Scalars['ID']['output'];
+  /** Delete a storage; refused while it holds anything */
+  deleteStorage: Scalars['ID']['output'];
+  /** Delete a storage type; storages made from it keep their layout */
+  deleteStorageType: Scalars['ID']['output'];
   /** Delete an existing table dataset */
   deleteTableDataset: Scalars['ID']['output'];
   /** Delete an existing transformation */
@@ -9910,14 +10014,20 @@ export type Mutation = {
   linkFile: Array<FileLink>;
   /** Mention a whole mask's labels: instance labels MARK entities, semantic ones CLASSIFY kinds */
   mentionLabels: LabelMentions;
+  /** Merge parts found to be one piece of hardware: they become aliases of one, and every lookup follows. Keys, instruments and refs stay */
+  mergeParts: Part;
   /** Merge setups: every revision moves into one, the emptied setups are deleted */
   mergeSetups: Setup;
+  /** Move a storage into another, at a slot (a box to another rack), or to the top of the tree */
+  moveStorage: Storage;
   /** Pin a folder for quick access */
   pinFolder: Folder;
   /** Pin a project to your home, or unpin it */
   pinProject: Project;
   /** Pin a scene snapshot for quick access */
   pinSceneSnapshot: SceneSnapshot;
+  /** Put an entity in a storage, at a slot; where it was is closed, so a move is one call */
+  placeEntity: Placement;
   /** File annotation collections in a folder */
   putAnnotationCollectionsInFolder: Folder;
   /** File array datasets in a folder */
@@ -9974,6 +10084,8 @@ export type Mutation = {
   removeFromCollaboration: Collaboration;
   /** Take entities out of a project; the entities stay */
   removeFromProject: Project;
+  /** Take an entity out of storage: its placement is closed, its history kept */
+  removeFromStorage: Placement;
   /** Request temporary S3 read credentials for a big file */
   requestBigfileAccess: BigFileAccessGrant;
   /** Request an upload grant for a big file store */
@@ -10038,10 +10150,14 @@ export type Mutation = {
   setProjectReadout: ProjectReadout;
   /** Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again */
   shareWorkflow: WorkflowShare;
+  /** Two stored entities trade places in one transaction */
+  swapPlacements: Array<Placement>;
   /** Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only */
   unblindProject: Project;
   /** Delete a file link */
   unlinkFile: Scalars['ID']['output'];
+  /** Take a part out of the one it was merged into: it stands for itself again */
+  unmergePart: Part;
   /** Re-author a camera tour: rename it, or replace its stops */
   updateAnimation: Animation;
   /** Edit an annotation: name, kind, vectors, pins or styling. New vectors re-derive the bounding box against the current transform chain */
@@ -10108,6 +10224,10 @@ export type Mutation = {
   updateSetup: Setup;
   /** Rename a sparse dataset or redescribe it -- the whole of what is editable. Its stores, axes and coordinate system are fixed at creation; a recomputation is a new dataset */
   updateSparseDataset: SparseDataset;
+  /** Rename a storage or change its layout or conditions; a layout must keep every occupied slot */
+  updateStorage: Storage;
+  /** Change a storage type; storages made from it keep what they copied */
+  updateStorageType: StorageType;
   /** Rename a table dataset or redescribe it -- the whole of what is editable. Its store, columns and coordinate system are fixed at creation; a recomputation is a new table */
   updateTableDataset: TableDataset;
   /** Retune a trace: draw another array lens along the chart's axis, or restyle it */
@@ -10456,6 +10576,16 @@ export type MutationCreateSparseLensArgs = {
 };
 
 
+export type MutationCreateStorageArgs = {
+  input: CreateStorageInput;
+};
+
+
+export type MutationCreateStorageTypeArgs = {
+  input: CreateStorageTypeInput;
+};
+
+
 export type MutationCreateTableDatasetArgs = {
   input: CreateTableDatasetInput;
 };
@@ -10671,6 +10801,16 @@ export type MutationDeleteSparseDatasetArgs = {
 };
 
 
+export type MutationDeleteStorageArgs = {
+  input: DeleteStorageInput;
+};
+
+
+export type MutationDeleteStorageTypeArgs = {
+  input: DeleteStorageTypeInput;
+};
+
+
 export type MutationDeleteTableDatasetArgs = {
   input: DeleteTableDatasetInput;
 };
@@ -10761,8 +10901,18 @@ export type MutationMentionLabelsArgs = {
 };
 
 
+export type MutationMergePartsArgs = {
+  input: MergePartsInput;
+};
+
+
 export type MutationMergeSetupsArgs = {
   input: MergeSetupsInput;
+};
+
+
+export type MutationMoveStorageArgs = {
+  input: MoveStorageInput;
 };
 
 
@@ -10778,6 +10928,11 @@ export type MutationPinProjectArgs = {
 
 export type MutationPinSceneSnapshotArgs = {
   input: PinSceneSnapshotInput;
+};
+
+
+export type MutationPlaceEntityArgs = {
+  input: PlaceEntityInput;
 };
 
 
@@ -10918,6 +11073,11 @@ export type MutationRemoveFromCollaborationArgs = {
 
 export type MutationRemoveFromProjectArgs = {
   input: ProjectMembersInput;
+};
+
+
+export type MutationRemoveFromStorageArgs = {
+  input: RemoveFromStorageInput;
 };
 
 
@@ -11066,6 +11226,11 @@ export type MutationShareWorkflowArgs = {
 };
 
 
+export type MutationSwapPlacementsArgs = {
+  input: SwapPlacementsInput;
+};
+
+
 export type MutationUnblindProjectArgs = {
   input: ProjectBlindInput;
 };
@@ -11073,6 +11238,11 @@ export type MutationUnblindProjectArgs = {
 
 export type MutationUnlinkFileArgs = {
   input: UnlinkFileInput;
+};
+
+
+export type MutationUnmergePartArgs = {
+  input: UnmergePartInput;
 };
 
 
@@ -11238,6 +11408,16 @@ export type MutationUpdateSetupArgs = {
 
 export type MutationUpdateSparseDatasetArgs = {
   input: UpdateSparseDatasetInput;
+};
+
+
+export type MutationUpdateStorageArgs = {
+  input: UpdateStorageInput;
+};
+
+
+export type MutationUpdateStorageTypeArgs = {
+  input: UpdateStorageTypeInput;
 };
 
 
@@ -11638,6 +11818,8 @@ export type ObjectiveElement = OpticalElement & {
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
   numericalAperture?: Maybe<Scalars['Float']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -11661,6 +11843,7 @@ export type ObjectiveElementInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   numericalAperture?: InputMaybe<Scalars['Float']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -11711,6 +11894,8 @@ export type OpticalElement = {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -11776,6 +11961,8 @@ export type OpticalElementInput = {
   nominalWavelength?: InputMaybe<Scalars['Length']['input']>;
   /** (OBJECTIVE) Numerical aperture. */
   numericalAperture?: InputMaybe<Scalars['Float']['input']>;
+  /** The part it is, keyed by whoever issued the identifier: `leica:article:11506353`, `leica:serial:1L0030`. The same key is the same part across instruments. None: no part */
+  partKey?: InputMaybe<Scalars['String']['input']>;
   /** (CCD) Pixel size (e.g. '6.5 µm'). */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** List of optical ports belonging to the element. */
@@ -11905,6 +12092,8 @@ export type OtherElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -11922,6 +12111,7 @@ export type OtherElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -11943,6 +12133,8 @@ export type OtherSourceElement = OpticalElement & {
   lampType?: Maybe<Scalars['String']['output']>;
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -11961,6 +12153,7 @@ export type OtherSourceElementInput = {
   lampType?: InputMaybe<Scalars['String']['input']>;
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -12047,6 +12240,59 @@ export type ParquetUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
+/** One piece of hardware -- a lens type, one detector, a laser, a microscope stand -- by the key the converter that saw it gave it (`leica:article:11506353`, `leica:serial:1L0030`). The same key in any instrument is the same part; parts found to be one are merged, keys and instruments untouched */
+export type Part = {
+  __typename?: 'Part';
+  /** The part it was merged into; null when it stands for itself */
+  alias?: Maybe<Part>;
+  /** The parts merged into this one */
+  aliases: Array<Part>;
+  /** When it was first seen */
+  createdAt: Scalars['DateTime']['output'];
+  /** How many datasets `datasets` lists */
+  datasetCount: Scalars['Int']['output'];
+  /** The array datasets acquired on an instrument with it. Newest first */
+  datasets: Array<ArrayDataset>;
+  id: Scalars['ID']['output'];
+  /** The instruments with it, or with a part merged into it. Newest first */
+  instruments: Array<Instrument>;
+  /** Its identity, namespaced by who issued the identifier */
+  key: Scalars['String']['output'];
+  /** The element kind it was first seen as, e.g. OBJECTIVE */
+  kind: Scalars['String']['output'];
+  /** The label of the element it was first seen as */
+  label: Scalars['String']['output'];
+  /** As first seen */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** As first seen */
+  model?: Maybe<Scalars['String']['output']>;
+  /** As first seen */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  /** The part it stands for: the one it was merged into, else itself */
+  standsFor: Part;
+};
+
+
+/** One piece of hardware -- a lens type, one detector, a laser, a microscope stand -- by the key the converter that saw it gave it (`leica:article:11506353`, `leica:serial:1L0030`). The same key in any instrument is the same part; parts found to be one are merged, keys and instruments untouched */
+export type PartDatasetsArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+export type PartFilter = {
+  AND?: InputMaybe<PartFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<PartFilter>;
+  OR?: InputMaybe<PartFilter>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only parts of these element kinds, e.g. OBJECTIVE */
+  kinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Search by key, label, model or serial number (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+  /** True: only parts that stand for themselves; false: only those merged into another */
+  standing?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 /** The kind of one part of a BY_DIMENSION: how it maps its own input axes onto its own output axes. */
 export enum PartKind {
   /** A general affine map. Takes `affine`, one row per output axis of the part and one column per input axis plus the offset. */
@@ -12070,6 +12316,12 @@ export type PartOfInput = {
   depth?: Scalars['Int']['input'];
   entity: Scalars['ID']['input'];
 };
+
+export type PartOrder =
+  { createdAt: Ordering; id?: never; key?: never; kind?: never; }
+  |  { createdAt?: never; id: Ordering; key?: never; kind?: never; }
+  |  { createdAt?: never; id?: never; key: Ordering; kind?: never; }
+  |  { createdAt?: never; id?: never; key?: never; kind: Ordering; };
 
 /** An entity in a role of an event */
 export type Participant = {
@@ -12390,6 +12642,8 @@ export type PinholeElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -12406,9 +12660,49 @@ export type PinholeElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Put an entity in a storage, at a slot when it has a layout; where it was is closed: a move is one call */
+export type PlaceEntityInput = {
+  entity: Scalars['ID']['input'];
+  /** The protocol event the move was part of (thawed and aliquoted) */
+  event?: InputMaybe<Scalars['ID']['input']>;
+  note?: InputMaybe<Scalars['String']['input']>;
+  slot?: InputMaybe<SlotInput>;
+  storage: Scalars['ID']['input'];
+};
+
+/** An entity in a storage, from when it was placed until it was removed or moved. Closed ones are its history */
+export type Placement = {
+  __typename?: 'Placement';
+  createdThrough?: Maybe<Task>;
+  creatorClient?: Maybe<Client>;
+  /** Whether it is there now */
+  current: Scalars['Boolean']['output'];
+  entity: Entity;
+  /** The protocol event that put it there, if it was part of one */
+  event?: Maybe<ProtocolEvent>;
+  id: Scalars['ID']['output'];
+  /** Said when it was put there */
+  note?: Maybe<Scalars['String']['output']>;
+  placedAt: Scalars['DateTime']['output'];
+  /** Who put it there */
+  placedBy?: Maybe<User>;
+  /** The protocol event that took it out or moved it on, if any */
+  removalEvent?: Maybe<ProtocolEvent>;
+  /** Said when it was taken out: used up, thrown away */
+  removalNote?: Maybe<Scalars['String']['output']>;
+  /** When it was taken out or moved on; null while it is there */
+  removedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Who took it out or moved it on */
+  removedBy?: Maybe<User>;
+  /** Its slot, labelled as its storage labels slots; null in a place without a layout */
+  slot?: Maybe<Slot>;
+  storage: Storage;
 };
 
 /** One destination axis of a placement given by an array's values: the world coordinate of a source position `x` (a vector over `AffinePlacement.inputAxes`) is `scale * field[inner · x](component) + base · x`, where `field` is the array of `dataset`, read at the fractional position each row of `inner` gives, one row per axis the array is indexed by, and `component` picks the value-axis position of a vector field (null for a scalar one). `inner` and `base` rows hold one coefficient per source axis and a final constant. `base` is the constant offset for a positions field and adds the source position for a DISPLACEMENT field. The array's values are the positions of the sample *centres*; between samples the map interpolates linearly, so a fractional index (a pyramid level's) is still a position. The server never reads the values: fetch the array and evaluate it. A field read along one source axis -- a lookup, the time of each frame -- also states `inputAxis`, `innerScale` and `innerOffset`, and its values strictly increase, so it can be inverted by binary search */
@@ -12437,6 +12731,35 @@ export type PlacementField = {
   /** Array value to destination coordinate: the factor, including the unit conversion from the array's values */
   scale: Scalars['Float']['output'];
 };
+
+export type PlacementFilter = {
+  AND?: InputMaybe<PlacementFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<PlacementFilter>;
+  OR?: InputMaybe<PlacementFilter>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** True: only where things are now. False: only the history */
+  current?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only this entity's placements: its history */
+  entity?: InputMaybe<Scalars['ID']['input']>;
+  /** Only placements made as part of this protocol event */
+  event?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only placements in this storage, past ones included unless `current` */
+  storage?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type PlacementOrder =
+  { id: Ordering; placedAt?: never; removedAt?: never; }
+  |  { id?: never; placedAt: Ordering; removedAt?: never; }
+  |  { id?: never; placedAt?: never; removedAt: Ordering; };
 
 /** Whether a layer has a place in its scene's world, and if not, why not. Derived, never stored. */
 export enum PlacementState {
@@ -12676,6 +12999,8 @@ export type PolarizerElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -12693,6 +13018,7 @@ export type PolarizerElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -13352,8 +13678,16 @@ export type Query = {
   networkFilterByOptions: Array<FilterByOption>;
   /** A name for a new thing of a kind: its label and the next number (`Sample 13`) */
   nextThingName: Scalars['String']['output'];
+  /** Get a single part by ID */
+  part: Part;
+  /** List parts (pieces of hardware by the key their converter gave them: lens types, detectors, lasers, stands) */
+  parts: Array<Part>;
   /** Get permissions for a specific object */
   permissions: Array<UserObjectPermission>;
+  /** Get a placement by ID */
+  placement: Placement;
+  /** List placements: where entities are (`current`) and were */
+  placements: Array<Placement>;
   /** What deleting this annotation (the shapes refined, converted, split or merged from it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
   preflightDeleteAnnotation: DeletePreflight;
   /** What deleting this annotation collection (its shapes, and whatever was made from them elsewhere, count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
@@ -13432,6 +13766,14 @@ export type Query = {
   sparseDatasets: Array<SparseDataset>;
   /** Get statistics about sparse datasets: counts and time-bucketed series over the sparse datasets of the current organization */
   sparseDatasetsStats: SparseDatasetStats;
+  /** Get a storage by ID */
+  storage: Storage;
+  /** Get a storage type by ID */
+  storageType: StorageType;
+  /** List storage types: templates for storage (`9×9 cryobox`) */
+  storageTypes: Array<StorageType>;
+  /** List storages: where things are kept (rooms, freezers, racks, boxes) */
+  storages: Array<Storage>;
   /** Atlases of the species of what a dataset measures, or of an entity, found up its part_of chain; the one its subject's other data is registered in comes first */
   suggestedAtlases: Array<Atlas>;
   /** Get a single table dataset by ID */
@@ -14010,9 +14352,33 @@ export type QueryNextThingNameArgs = {
 };
 
 
+export type QueryPartArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryPartsArgs = {
+  filters?: InputMaybe<PartFilter>;
+  ordering?: Array<PartOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryPermissionsArgs = {
   identifier: Scalars['String']['input'];
   object: Scalars['ID']['input'];
+};
+
+
+export type QueryPlacementArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryPlacementsArgs = {
+  filters?: InputMaybe<PlacementFilter>;
+  ordering?: Array<PlacementOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -14235,6 +14601,29 @@ export type QuerySparseDatasetsArgs = {
 
 export type QuerySparseDatasetsStatsArgs = {
   filters?: InputMaybe<SparseDatasetFilter>;
+};
+
+
+export type QueryStorageArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryStorageTypeArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryStorageTypesArgs = {
+  filters?: InputMaybe<StorageTypeFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryStoragesArgs = {
+  filters?: InputMaybe<StorageFilter>;
+  ordering?: Array<StorageOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -14582,6 +14971,14 @@ export type RelationTypeFilter = {
 /** Remove a volume from its atlas; the dataset stays */
 export type RemoveAtlasVolumeInput = {
   id: Scalars['ID']['input'];
+};
+
+/** Take an entity out of storage: used up, thrown away, sent off */
+export type RemoveFromStorageInput = {
+  entity: Scalars['ID']['input'];
+  /** The protocol event that took it out, if any */
+  event?: InputMaybe<Scalars['ID']['input']>;
+  note?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Which axis of a data source maps to screen x, y, z, time and intensity. Derived from the axis types, never stored */
@@ -14960,6 +15357,8 @@ export type SampleElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -14977,6 +15376,7 @@ export type SampleElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -15806,6 +16206,8 @@ export type ShutterElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -15823,6 +16225,7 @@ export type ShutterElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
@@ -15863,6 +16266,32 @@ export type SliceInput = {
   stop?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** A slot of a storage with a layout: zero-based indices, and its `label` written in the storage's labelling (C4) */
+export type Slot = {
+  __typename?: 'Slot';
+  column: Scalars['Int']['output'];
+  /** As the storage writes it: C4, 31, 4,3 */
+  label: Scalars['String']['output'];
+  /** Null in a layout without levels */
+  level?: Maybe<Scalars['Int']['output']>;
+  row: Scalars['Int']['output'];
+};
+
+/** A slot: by its `label` as the storage writes it (C4), or by zero-based `row` and `column` (and `level` with levels) */
+export type SlotInput = {
+  column?: InputMaybe<Scalars['Int']['input']>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  level?: InputMaybe<Scalars['Int']['input']>;
+  row?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** How a storage writes its slots: ALPHANUMERIC (C4: rows as letters, columns as numbers), NUMERIC (row by row from 1), COORDINATES (x,y or x,y,z, from 1) */
+export enum SlotLabelling {
+  Alphanumeric = 'ALPHANUMERIC',
+  Coordinates = 'COORDINATES',
+  Numeric = 'NUMERIC'
+}
+
 /** A slot as the design would fill it */
 export type SlotPreview = {
   __typename?: 'SlotPreview';
@@ -15873,6 +16302,16 @@ export type SlotPreview = {
   label?: Maybe<Scalars['String']['output']>;
   max?: Maybe<Scalars['Int']['output']>;
   min: Scalars['Int']['output'];
+};
+
+/** One slot of a storage, and what is in it: a placement, a storage or nothing */
+export type SlotState = {
+  __typename?: 'SlotState';
+  /** The entity in it, if any */
+  placement?: Maybe<Placement>;
+  slot: Slot;
+  /** The storage in it (a box in a rack), if any */
+  storage?: Maybe<Storage>;
 };
 
 /** One file this container was produced from -- the CZI a converter read to write these arrays, the CSV this table was loaded from. Recorded as a link between bytes and data, deliberately not as a coordinate-graph edge: a file has no space, so there is no map to state and `derivedFrom` is the wrong mechanism */
@@ -16301,6 +16740,172 @@ export type StageStateInput = {
   z?: InputMaybe<Scalars['Length']['input']>;
 };
 
+/** How every one of a kind is kept: at -20 °C, protected from light. Both may be left out: it is stored, no more said */
+export type StorableInput = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  /** In °C */
+  temperature?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** Where things are kept: a room, a freezer, a rack, a box. A tree; one with a layout has slots (C4). Never an entity: nothing measures it */
+export type Storage = {
+  __typename?: 'Storage';
+  /** How many slots it has: rows × columns × levels; null without a layout */
+  capacity?: Maybe<Scalars['Int']['output']>;
+  /** The storages directly in it */
+  children: Array<Storage>;
+  /** How what is in it is kept */
+  conditions?: Maybe<StorageConditions>;
+  /** What is in it now, newest first; with `deep`, also what is in the storages below it */
+  contents: Array<Placement>;
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** Its slots; null for a place without (a shelf, a drawer, a room) */
+  layout?: Maybe<StorageLayout>;
+  name: Scalars['String']['output'];
+  /** What it holds directly, things and storages: the 34 of `34 / 81` */
+  occupied: Scalars['Int']['output'];
+  /** The storage it is in: a box's rack */
+  parent?: Maybe<Storage>;
+  /** Where in its parent it sits, when the parent has a layout (rack position 3); null otherwise */
+  parentSlot?: Maybe<Slot>;
+  /** The chain from the top of the tree down to it, itself last: Freezer −80 #2 › Rack 3 › Box 12 */
+  path: Array<Storage>;
+  /** Every slot of its layout, row by row (level by level), with what is in it: for drawing a box. Empty without a layout */
+  slots: Array<SlotState>;
+  /** The template it was made from; its layout and conditions were copied, and are its own since */
+  type?: Maybe<StorageType>;
+};
+
+
+/** Where things are kept: a room, a freezer, a rack, a box. A tree; one with a layout has slots (C4). Never an entity: nothing measures it */
+export type StorageChildrenArgs = {
+  filters?: InputMaybe<StorageFilter>;
+  ordering?: Array<StorageOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** Where things are kept: a room, a freezer, a rack, a box. A tree; one with a layout has slots (C4). Never an entity: nothing measures it */
+export type StorageContentsArgs = {
+  deep?: Scalars['Boolean']['input'];
+};
+
+/** How something is kept: its temperature and a note */
+export type StorageConditions = {
+  __typename?: 'StorageConditions';
+  /** `keep dark`, `upright`, `protected from light` */
+  note?: Maybe<Scalars['String']['output']>;
+  /** In °C */
+  temperature?: Maybe<Scalars['Float']['output']>;
+};
+
+/** How something is kept */
+export type StorageConditionsInput = {
+  /** `keep dark`, `upright` */
+  note?: InputMaybe<Scalars['String']['input']>;
+  /** In °C */
+  temperature?: InputMaybe<Scalars['Float']['input']>;
+};
+
+export type StorageFilter = {
+  AND?: InputMaybe<StorageFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<StorageFilter>;
+  OR?: InputMaybe<StorageFilter>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** True: only storages with slots. False: only places without (shelves, drawers, rooms) */
+  hasLayout?: InputMaybe<Scalars['Boolean']['input']>;
+  /** True: only storages that can take one more thing (a free slot, or no layout to fill). With `hasLayout`, the boxes with a free slot */
+  hasSpace?: InputMaybe<Scalars['Boolean']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only the storages directly in this one */
+  parent?: InputMaybe<Scalars['ID']['input']>;
+  /** True: only the tops of the tree (in no other storage). False: only those in one */
+  root?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Search by name (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+  /** Only storages made from this type */
+  type?: InputMaybe<Scalars['ID']['input']>;
+  /** Only storages under this one, at any depth (itself left out) */
+  within?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** The slots of a storage: rows × columns (× levels) */
+export type StorageLayout = {
+  __typename?: 'StorageLayout';
+  /** rows × columns × levels */
+  capacity: Scalars['Int']['output'];
+  columns: Scalars['Int']['output'];
+  labelling: SlotLabelling;
+  /** For a stack: z; null, one level */
+  levels?: Maybe<Scalars['Int']['output']>;
+  rows: Scalars['Int']['output'];
+};
+
+/** The slots of a storage: rows × columns (× levels) */
+export type StorageLayoutInput = {
+  columns: Scalars['Int']['input'];
+  /** How its slots are written; ALPHANUMERIC (C4) unless said */
+  labelling?: SlotLabelling;
+  /** For a stack: z; omitted, one level */
+  levels?: InputMaybe<Scalars['Int']['input']>;
+  rows: Scalars['Int']['input'];
+};
+
+export type StorageOrder =
+  { createdAt: Ordering; id?: never; name?: never; }
+  |  { createdAt?: never; id: Ordering; name?: never; }
+  |  { createdAt?: never; id?: never; name: Ordering; };
+
+/** A template for storage (`9×9 cryobox`, `5-shelf rack`): a storage made from it copies its layout and conditions */
+export type StorageType = {
+  __typename?: 'StorageType';
+  /** How what is in it is kept */
+  conditions?: Maybe<StorageConditions>;
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** Its slots; null for a place without (a shelf, a drawer) */
+  layout?: Maybe<StorageLayout>;
+  name: Scalars['String']['output'];
+};
+
+export type StorageTypeFilter = {
+  AND?: InputMaybe<StorageTypeFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<StorageTypeFilter>;
+  OR?: InputMaybe<StorageTypeFilter>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Search by name (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A storage, and whether what is in the storages below it counts */
+export type StoredInInput = {
+  /** Through its racks and boxes: everything in Freezer −80 #2 */
+  deep?: Scalars['Boolean']['input'];
+  storage: Scalars['ID']['input'];
+};
+
 export type StrFilterLookup = {
   contains?: InputMaybe<Scalars['String']['input']>;
   endsWith?: InputMaybe<Scalars['String']['input']>;
@@ -16368,6 +16973,13 @@ export type SubscriptionLensesArgs = {
 
 export type SubscriptionTableDatasetsArgs = {
   folder?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Two stored entities trade places, in one transaction */
+export type SwapPlacementsInput = {
+  a: Scalars['ID']['input'];
+  b: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** A parquet-backed table whose rows are scientific records (segmented objects, localizations, cells). It owns a coordinate system whose axes are its coordinate columns, which is what makes a localization table placeable; a table with no coordinate columns enumerates its rows and its lineage edge is UNMAPPABLE. Its store, its columns and that coordinate system are fixed at creation -- only `name` and `description` can be updated, and a recomputation is a new table rather than an edit of this one. Read the rows directly from the Parquet store with a datalayer access grant rather than paginating through GraphQL */
@@ -17317,6 +17929,11 @@ export type UnmappableTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Input for taking a part out of the one it was merged into */
+export type UnmergePartInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Unstructured metadata attached to a file. */
 export type UnstructuredMeta = {
   __typename?: 'UnstructuredMeta';
@@ -17769,6 +18386,24 @@ export type UpdateSparseDatasetInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Rename a storage, or change its layout or conditions. A new layout must keep every slot something sits in; null takes the layout away when nothing sits in a slot */
+export type UpdateStorageInput = {
+  conditions?: InputMaybe<StorageConditionsInput>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  layout?: InputMaybe<StorageLayoutInput>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Change a storage type; the storages made from it keep what they copied. A field left out stays, a `layout` or `conditions` given as null is taken away */
+export type UpdateStorageTypeInput = {
+  conditions?: InputMaybe<StorageConditionsInput>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  layout?: InputMaybe<StorageLayoutInput>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Input for renaming or redescribing a table dataset. These two fields are the whole of what is editable: the store, the declared columns and the coordinate system derived from them are fixed at creation, and a recomputation is a new table */
 export type UpdateTableDatasetInput = {
   description?: InputMaybe<Scalars['String']['input']>;
@@ -18061,6 +18696,8 @@ export type WaveplateElement = OpticalElement & {
   label: Scalars['String']['output'];
   manufacturer?: Maybe<Scalars['String']['output']>;
   model?: Maybe<Scalars['String']['output']>;
+  /** The part it is, as its converter keyed it; `Instrument.parts` holds the parts */
+  partKey?: Maybe<Scalars['String']['output']>;
   /** List of ports on the element */
   ports: Array<LightPort>;
   /** Where the element sits in the light path's frame. Where both ends of an edge are posed, the poses win over its `pathLength` */
@@ -18079,6 +18716,7 @@ export type WaveplateElementInput = {
   label: Scalars['String']['input'];
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
+  partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   retardance?: InputMaybe<Scalars['Float']['input']>;
@@ -18182,7 +18820,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -18637,7 +19275,7 @@ export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, lab
 
 export type KindFeaturesFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
-export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
+export type DetailEntityKindFragment = { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
 export type KindCandidateFragment = { __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, host?: string | null, target?: string | null, conjugate?: string | null, excitationPeak?: any | null, emissionPeak?: any | null, organism?: string | null, formula?: string | null, molecularWeight?: number | null, smiles?: string | null };
 
@@ -18667,7 +19305,7 @@ export type DetailProtocolEventFragment = { __typename?: 'ProtocolEvent', create
 
 export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
 
-export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
+export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> };
 
 export type ListProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, creator?: { __typename?: 'User', sub: string } | null };
 
@@ -19061,6 +19699,20 @@ export type SparseColouringSourceQuery = { __typename?: 'Query', sparseDataset: 
 export type ListSparseDatasetFragment = { __typename?: 'SparseDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, indexableAxes: Array<string> };
 
 export type SparseDatasetFragment = { __typename?: 'SparseDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, indexableAxes: Array<string>, folder?: { __typename?: 'Folder', id: string, name: string } | null, coordinateSystem: { __typename?: 'CoordinateSystem', id: string, name: string, epoch?: any | null, residents: Array<{ __typename: 'AnnotationCollection', id: string, name: string } | { __typename: 'AnnotationLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, annotationCollection: { __typename?: 'AnnotationCollection', id: string, name: string } } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, shape: Array<number>, axisNames: Array<string>, slices: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, dataset: { __typename?: 'ArrayDataset', id: string, name: string, axisNames: Array<string>, shape: Array<number> } } | { __typename: 'DataArray', id: string, level: number } | { __typename: 'Fixture', id: string, label: string } | { __typename: 'FixtureLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, fixture: { __typename?: 'Fixture', id: string, label: string } } | { __typename: 'MeshCollection', id: string, label: string } | { __typename: 'MeshLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, meshCollection: { __typename?: 'MeshCollection', id: string, label: string } } | { __typename: 'NetworkCollection', id: string, label: string } | { __typename: 'NetworkLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, networkCollection: { __typename?: 'NetworkCollection', id: string, label: string } } | { __typename: 'ScalarDataset', id: string, name: string } | { __typename: 'SparseDataset', id: string, name: string } | { __typename: 'SparseLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, sparseDataset: { __typename?: 'SparseDataset', id: string, name: string } } | { __typename: 'TableDataset', id: string, name: string } | { __typename: 'TableLens', id: string, windows: Array<{ __typename?: 'Window', axis: string, min?: number | null, max?: number | null }>, tableDataset: { __typename?: 'TableDataset', id: string, name: string } }>, axes: Array<{ __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null }> }, arrays: Array<{ __typename?: 'SparseArray', id: string, indexedAxis: number, indexedAxisName?: string | null, path: string, store: { __typename?: 'SparseStore', id: string, key: string, bucket: string, path: string, shape?: Array<number> | null, spec?: string | null, layouts: Array<{ __typename?: 'SparseLayout', path: string, indexedAxis: number, indexOrder: Array<number>, nnz: number, dtype: string, chunks?: any | null, rangeReadable: boolean }> } }>, axisReferences: Array<{ __typename?: 'SparseAxisReference', id: string, axis: string, references: { __typename?: 'TableDataset', id: string, name: string, axisNames: Array<string> } }> };
+
+export type StorageLayoutFragment = { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number };
+
+export type StorageSlotFragment = { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string };
+
+export type StorageConditionsFragment = { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null };
+
+export type ListStorageFragment = { __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> };
+
+export type StoragePlacementFragment = { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+
+export type DetailStorageFragment = { __typename?: 'Storage', createdAt: any, id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, creator?: { __typename?: 'User', sub: string } | null, parent?: { __typename?: 'Storage', id: string, name: string, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null } | null, children: Array<{ __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> }>, slots: Array<{ __typename?: 'SlotState', slot: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string }, placement?: { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } } | null, storage?: { __typename?: 'Storage', id: string, name: string, occupied: number, capacity?: number | null } | null }>, contents: Array<{ __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } }>, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> };
+
+export type ListStorageTypeFragment = { __typename?: 'StorageType', id: string, name: string, description?: string | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null };
 
 export type ZarrStoreFragment = { __typename?: 'ZarrStore', id: string, key: string, bucket: string, path: string, shape: Array<number>, dtype?: string | null, chunks: Array<number>, shards?: Array<number> | null, version?: string | null, sizeBytes?: any | null };
 
@@ -19518,7 +20170,7 @@ export type EnsureEntityKindMutationVariables = Exact<{
 }>;
 
 
-export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -19547,7 +20199,7 @@ export type DeleteKindAttributeMutationVariables = Exact<{
 }>;
 
 
-export type DeleteKindAttributeMutation = { __typename?: 'Mutation', deleteKindAttribute: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type DeleteKindAttributeMutation = { __typename?: 'Mutation', deleteKindAttribute: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type DeleteEntityMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -19660,14 +20312,14 @@ export type SetKindFeaturesMutationVariables = Exact<{
 }>;
 
 
-export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type UpdateEntityKindMutationVariables = Exact<{
   input: UpdateEntityKindInput;
 }>;
 
 
-export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type UpdateProtocolMutationVariables = Exact<{
   input: UpdateProtocolInput;
@@ -20260,7 +20912,7 @@ export type DeleteKindRelationsMutationVariables = Exact<{
 }>;
 
 
-export type DeleteKindRelationsMutation = { __typename?: 'Mutation', deleteKindRelations: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type DeleteKindRelationsMutation = { __typename?: 'Mutation', deleteKindRelations: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type DeleteScalarDatasetMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -20331,6 +20983,62 @@ export type ShareWorkflowMutationVariables = Exact<{
 
 
 export type ShareWorkflowMutation = { __typename?: 'Mutation', shareWorkflow: { __typename?: 'WorkflowShare', collaboration: string, dryRun: boolean, covered: number, unknown: Array<string>, added: Array<{ __typename?: 'SharedObject', identifier?: string | null, object: string }>, skipped: Array<{ __typename?: 'SkippedObject', identifier?: string | null, object: string, wholeIdentifier?: string | null, whole: string }> } };
+
+export type CreateStorageMutationVariables = Exact<{
+  input: CreateStorageInput;
+}>;
+
+
+export type CreateStorageMutation = { __typename?: 'Mutation', createStorage: { __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+
+export type UpdateStorageMutationVariables = Exact<{
+  input: UpdateStorageInput;
+}>;
+
+
+export type UpdateStorageMutation = { __typename?: 'Mutation', updateStorage: { __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+
+export type MoveStorageMutationVariables = Exact<{
+  input: MoveStorageInput;
+}>;
+
+
+export type MoveStorageMutation = { __typename?: 'Mutation', moveStorage: { __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+
+export type DeleteStorageMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteStorageMutation = { __typename?: 'Mutation', deleteStorage: string };
+
+export type PlaceEntityMutationVariables = Exact<{
+  input: PlaceEntityInput;
+}>;
+
+
+export type PlaceEntityMutation = { __typename?: 'Mutation', placeEntity: { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } } };
+
+export type RemoveFromStorageMutationVariables = Exact<{
+  input: RemoveFromStorageInput;
+}>;
+
+
+export type RemoveFromStorageMutation = { __typename?: 'Mutation', removeFromStorage: { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } } };
+
+export type SwapPlacementsMutationVariables = Exact<{
+  input: SwapPlacementsInput;
+}>;
+
+
+export type SwapPlacementsMutation = { __typename?: 'Mutation', swapPlacements: Array<{ __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } }> };
+
+export type CreateStorageTypeMutationVariables = Exact<{
+  input: CreateStorageTypeInput;
+}>;
+
+
+export type CreateStorageTypeMutation = { __typename?: 'Mutation', createStorageType: { __typename?: 'StorageType', id: string, name: string, description?: string | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null } };
 
 export type DeleteTableDatasetMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -21044,7 +21752,7 @@ export type GetEntityKindQueryVariables = Exact<{
 }>;
 
 
-export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -21069,7 +21777,7 @@ export type GetEntityQueryVariables = Exact<{
 }>;
 
 
-export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> } };
+export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start: any } | null }> }> } };
 
 export type EntityOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -21942,6 +22650,47 @@ export type GetListSparseDatasetQueryVariables = Exact<{
 
 
 export type GetListSparseDatasetQuery = { __typename?: 'Query', sparseDataset: { __typename?: 'SparseDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, indexableAxes: Array<string> } };
+
+export type GetStoragesQueryVariables = Exact<{
+  filters?: InputMaybe<StorageFilter>;
+  ordering?: InputMaybe<Array<StorageOrder> | StorageOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetStoragesQuery = { __typename?: 'Query', storages: Array<{ __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> }> };
+
+export type GetStorageQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetStorageQuery = { __typename?: 'Query', storage: { __typename?: 'Storage', createdAt: any, id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, creator?: { __typename?: 'User', sub: string } | null, parent?: { __typename?: 'Storage', id: string, name: string, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null } | null, children: Array<{ __typename?: 'Storage', id: string, name: string, description?: string | null, occupied: number, capacity?: number | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> }>, slots: Array<{ __typename?: 'SlotState', slot: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string }, placement?: { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } } | null, storage?: { __typename?: 'Storage', id: string, name: string, occupied: number, capacity?: number | null } | null }>, contents: Array<{ __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } }>, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, type?: { __typename?: 'StorageType', id: string, name: string } | null, parentSlot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+
+export type StorageOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  hasSpace?: InputMaybe<Scalars['Boolean']['input']>;
+  hasLayout?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type StorageOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Storage', value: string, label: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> }> };
+
+export type GetStorageTypesQueryVariables = Exact<{
+  filters?: InputMaybe<StorageTypeFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetStorageTypesQuery = { __typename?: 'Query', storageTypes: Array<{ __typename?: 'StorageType', id: string, name: string, description?: string | null, layout?: { __typename?: 'StorageLayout', rows: number, columns: number, levels?: number | null, labelling: SlotLabelling, capacity: number } | null, conditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> };
+
+export type GetEntityStorageQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetEntityStorageQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, placement?: { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } } | null, placements: Array<{ __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: { __typename?: 'Slot', row: number, column: number, level?: number | null, label: string } | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } }> } };
 
 export type GetTableDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -24412,6 +25161,12 @@ export const RelationTypeRefFragmentDoc = gql`
   }
 }
     ${KindRefFragmentDoc}`;
+export const StorageConditionsFragmentDoc = gql`
+    fragment StorageConditions on StorageConditions {
+  temperature
+  note
+}
+    `;
 export const ParameterFragmentDoc = gql`
     fragment Parameter on Parameter {
   key
@@ -24454,6 +25209,9 @@ export const DetailEntityKindFragmentDoc = gql`
     }
     excitation
     emission
+    storageConditions {
+      ...StorageConditions
+    }
   }
   attributes {
     ...Parameter
@@ -24475,6 +25233,7 @@ export const DetailEntityKindFragmentDoc = gql`
 ${ReadoutMeasureFragmentDoc}
 ${KindRefFragmentDoc}
 ${RelationTypeRefFragmentDoc}
+${StorageConditionsFragmentDoc}
 ${ParameterFragmentDoc}
 ${KindFeatureFragmentDoc}`;
 export const KindCandidateFragmentDoc = gql`
@@ -24843,6 +25602,9 @@ export const DetailEntityFragmentDoc = gql`
       id
       type
       attribute
+      storageConditions {
+        ...StorageConditions
+      }
     }
   }
   attributeHistory {
@@ -24881,6 +25643,7 @@ export const DetailEntityFragmentDoc = gql`
 }
     ${ListEntityFragmentDoc}
 ${ParameterFragmentDoc}
+${StorageConditionsFragmentDoc}
 ${ListMeasurementEventFragmentDoc}`;
 export const ListProjectFragmentDoc = gql`
     fragment ListProject on Project {
@@ -26596,6 +27359,141 @@ export const SparseDatasetFragmentDoc = gql`
 }
     ${CoordinateSystemFragmentDoc}
 ${SparseStoreReadFragmentDoc}`;
+export const StorageLayoutFragmentDoc = gql`
+    fragment StorageLayout on StorageLayout {
+  rows
+  columns
+  levels
+  labelling
+  capacity
+}
+    `;
+export const StorageSlotFragmentDoc = gql`
+    fragment StorageSlot on Slot {
+  row
+  column
+  level
+  label
+}
+    `;
+export const ListStorageFragmentDoc = gql`
+    fragment ListStorage on Storage {
+  id
+  name
+  description
+  occupied
+  capacity
+  layout {
+    ...StorageLayout
+  }
+  conditions {
+    ...StorageConditions
+  }
+  type {
+    id
+    name
+  }
+  parentSlot {
+    ...StorageSlot
+  }
+  path {
+    id
+    name
+  }
+}
+    ${StorageLayoutFragmentDoc}
+${StorageConditionsFragmentDoc}
+${StorageSlotFragmentDoc}`;
+export const StoragePlacementFragmentDoc = gql`
+    fragment StoragePlacement on Placement {
+  id
+  current
+  placedAt
+  removedAt
+  note
+  removalNote
+  placedBy {
+    sub
+  }
+  removedBy {
+    sub
+  }
+  slot {
+    ...StorageSlot
+  }
+  entity {
+    id
+    name
+    kind {
+      id
+      key
+      label
+      category
+    }
+  }
+  storage {
+    id
+    name
+    path {
+      id
+      name
+    }
+  }
+}
+    ${StorageSlotFragmentDoc}`;
+export const DetailStorageFragmentDoc = gql`
+    fragment DetailStorage on Storage {
+  ...ListStorage
+  createdAt
+  creator {
+    sub
+  }
+  parent {
+    id
+    name
+    layout {
+      ...StorageLayout
+    }
+  }
+  children(pagination: {limit: 500}) {
+    ...ListStorage
+  }
+  slots {
+    slot {
+      ...StorageSlot
+    }
+    placement {
+      ...StoragePlacement
+    }
+    storage {
+      id
+      name
+      occupied
+      capacity
+    }
+  }
+  contents {
+    ...StoragePlacement
+  }
+}
+    ${ListStorageFragmentDoc}
+${StorageLayoutFragmentDoc}
+${StorageSlotFragmentDoc}
+${StoragePlacementFragmentDoc}`;
+export const ListStorageTypeFragmentDoc = gql`
+    fragment ListStorageType on StorageType {
+  id
+  name
+  description
+  layout {
+    ...StorageLayout
+  }
+  conditions {
+    ...StorageConditions
+  }
+}
+    ${StorageLayoutFragmentDoc}
+${StorageConditionsFragmentDoc}`;
 export const BrowseTableDatasetFragmentDoc = gql`
     fragment BrowseTableDataset on TableDataset {
   id
@@ -28095,6 +28993,60 @@ export const ShareWorkflowDocument = gql`
   }
 }
     `;
+export const CreateStorageDocument = gql`
+    mutation CreateStorage($input: CreateStorageInput!) {
+  createStorage(input: $input) {
+    ...ListStorage
+  }
+}
+    ${ListStorageFragmentDoc}`;
+export const UpdateStorageDocument = gql`
+    mutation UpdateStorage($input: UpdateStorageInput!) {
+  updateStorage(input: $input) {
+    ...ListStorage
+  }
+}
+    ${ListStorageFragmentDoc}`;
+export const MoveStorageDocument = gql`
+    mutation MoveStorage($input: MoveStorageInput!) {
+  moveStorage(input: $input) {
+    ...ListStorage
+  }
+}
+    ${ListStorageFragmentDoc}`;
+export const DeleteStorageDocument = gql`
+    mutation DeleteStorage($id: ID!) {
+  deleteStorage(input: {id: $id})
+}
+    `;
+export const PlaceEntityDocument = gql`
+    mutation PlaceEntity($input: PlaceEntityInput!) {
+  placeEntity(input: $input) {
+    ...StoragePlacement
+  }
+}
+    ${StoragePlacementFragmentDoc}`;
+export const RemoveFromStorageDocument = gql`
+    mutation RemoveFromStorage($input: RemoveFromStorageInput!) {
+  removeFromStorage(input: $input) {
+    ...StoragePlacement
+  }
+}
+    ${StoragePlacementFragmentDoc}`;
+export const SwapPlacementsDocument = gql`
+    mutation SwapPlacements($input: SwapPlacementsInput!) {
+  swapPlacements(input: $input) {
+    ...StoragePlacement
+  }
+}
+    ${StoragePlacementFragmentDoc}`;
+export const CreateStorageTypeDocument = gql`
+    mutation CreateStorageType($input: CreateStorageTypeInput!) {
+  createStorageType(input: $input) {
+    ...ListStorageType
+  }
+}
+    ${ListStorageTypeFragmentDoc}`;
 export const DeleteTableDatasetDocument = gql`
     mutation DeleteTableDataset($id: ID!, $cascade: Boolean = false) {
   deleteTableDataset(input: {id: $id, cascade: $cascade})
@@ -30843,6 +31795,56 @@ export const GetListSparseDatasetDocument = gql`
   }
 }
     ${ListSparseDatasetFragmentDoc}`;
+export const GetStoragesDocument = gql`
+    query GetStorages($filters: StorageFilter, $ordering: [StorageOrder!], $pagination: OffsetPaginationInput) {
+  storages(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListStorage
+  }
+}
+    ${ListStorageFragmentDoc}`;
+export const GetStorageDocument = gql`
+    query GetStorage($id: ID!) {
+  storage(id: $id) {
+    ...DetailStorage
+  }
+}
+    ${DetailStorageFragmentDoc}`;
+export const StorageOptionsDocument = gql`
+    query StorageOptions($search: String, $values: [ID!], $hasSpace: Boolean, $hasLayout: Boolean) {
+  options: storages(
+    filters: {search: $search, ids: $values, hasSpace: $hasSpace, hasLayout: $hasLayout}
+    pagination: {limit: 20}
+  ) {
+    value: id
+    label: name
+    path {
+      id
+      name
+    }
+  }
+}
+    `;
+export const GetStorageTypesDocument = gql`
+    query GetStorageTypes($filters: StorageTypeFilter, $pagination: OffsetPaginationInput) {
+  storageTypes(filters: $filters, pagination: $pagination) {
+    ...ListStorageType
+  }
+}
+    ${ListStorageTypeFragmentDoc}`;
+export const GetEntityStorageDocument = gql`
+    query GetEntityStorage($id: ID!) {
+  entity(id: $id) {
+    id
+    name
+    placement {
+      ...StoragePlacement
+    }
+    placements {
+      ...StoragePlacement
+    }
+  }
+}
+    ${StoragePlacementFragmentDoc}`;
 export const GetTableDatasetDocument = gql`
     query GetTableDataset($id: ID!) {
   tableDataset(id: $id) {
@@ -31559,6 +32561,30 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     ShareWorkflow(variables: ShareWorkflowMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ShareWorkflowMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<ShareWorkflowMutation>({ document: ShareWorkflowDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ShareWorkflow', 'mutation', variables);
     },
+    CreateStorage(variables: CreateStorageMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateStorageMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateStorageMutation>({ document: CreateStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateStorage', 'mutation', variables);
+    },
+    UpdateStorage(variables: UpdateStorageMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateStorageMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateStorageMutation>({ document: UpdateStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateStorage', 'mutation', variables);
+    },
+    MoveStorage(variables: MoveStorageMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MoveStorageMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MoveStorageMutation>({ document: MoveStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MoveStorage', 'mutation', variables);
+    },
+    DeleteStorage(variables: DeleteStorageMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteStorageMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<DeleteStorageMutation>({ document: DeleteStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteStorage', 'mutation', variables);
+    },
+    PlaceEntity(variables: PlaceEntityMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PlaceEntityMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<PlaceEntityMutation>({ document: PlaceEntityDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PlaceEntity', 'mutation', variables);
+    },
+    RemoveFromStorage(variables: RemoveFromStorageMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RemoveFromStorageMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<RemoveFromStorageMutation>({ document: RemoveFromStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RemoveFromStorage', 'mutation', variables);
+    },
+    SwapPlacements(variables: SwapPlacementsMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SwapPlacementsMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SwapPlacementsMutation>({ document: SwapPlacementsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SwapPlacements', 'mutation', variables);
+    },
+    CreateStorageType(variables: CreateStorageTypeMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateStorageTypeMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateStorageTypeMutation>({ document: CreateStorageTypeDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateStorageType', 'mutation', variables);
+    },
     DeleteTableDataset(variables: DeleteTableDatasetMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteTableDatasetMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteTableDatasetMutation>({ document: DeleteTableDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteTableDataset', 'mutation', variables);
     },
@@ -32161,6 +33187,21 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     GetListSparseDataset(variables: GetListSparseDatasetQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetListSparseDatasetQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetListSparseDatasetQuery>({ document: GetListSparseDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetListSparseDataset', 'query', variables);
+    },
+    GetStorages(variables?: GetStoragesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetStoragesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetStoragesQuery>({ document: GetStoragesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetStorages', 'query', variables);
+    },
+    GetStorage(variables: GetStorageQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetStorageQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetStorageQuery>({ document: GetStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetStorage', 'query', variables);
+    },
+    StorageOptions(variables?: StorageOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<StorageOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<StorageOptionsQuery>({ document: StorageOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'StorageOptions', 'query', variables);
+    },
+    GetStorageTypes(variables?: GetStorageTypesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetStorageTypesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetStorageTypesQuery>({ document: GetStorageTypesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetStorageTypes', 'query', variables);
+    },
+    GetEntityStorage(variables: GetEntityStorageQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEntityStorageQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetEntityStorageQuery>({ document: GetEntityStorageDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEntityStorage', 'query', variables);
     },
     GetTableDataset(variables: GetTableDatasetQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetTableDatasetQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetTableDatasetQuery>({ document: GetTableDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetTableDataset', 'query', variables);

@@ -34,6 +34,7 @@ export const MentionChip = ({
   title,
   missing,
   extra,
+  label,
   host,
 }: {
   editor: PlateEditor;
@@ -43,6 +44,8 @@ export const MentionChip = ({
   title: string;
   missing: boolean;
   extra?: ReactNode;
+  /** What it reads as in place of its key: at an event, who filled it. */
+  label?: ReactNode;
   host: Pick<MentionHost<unknown, unknown>, "Edit" | "remove" | "opening">;
 }) => {
   const { Edit, remove, opening } = host;
@@ -67,8 +70,12 @@ export const MentionChip = ({
       )}
     >
       <Icon className="size-3.5 shrink-0" />
-      {prefix}
-      {itemKey}
+      {label ?? (
+        <>
+          {prefix}
+          {itemKey}
+        </>
+      )}
       {extra}
     </span>
   );

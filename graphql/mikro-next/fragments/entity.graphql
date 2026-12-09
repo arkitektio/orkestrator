@@ -73,6 +73,10 @@ fragment DetailEntityKind on EntityKind {
     }
     excitation
     emission
+    # STORABLE: how every one is kept; where each one is, is its placement.
+    storageConditions {
+      ...StorageConditions
+    }
   }
   attributes {
     ...Parameter
@@ -423,6 +427,9 @@ fragment DetailEntity on Entity {
       id
       type
       attribute
+      storageConditions {
+        ...StorageConditions
+      }
     }
   }
   attributeHistory {

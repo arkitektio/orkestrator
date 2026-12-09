@@ -23,6 +23,7 @@ import { EntitiesSection } from "./components/entity/EntitiesSection";
 import { AtlasSection } from "./components/atlas/AtlasSection";
 import { AtlasDisplay, AtlasStructureDisplay } from "./displays/AtlasDisplays";
 import { InstrumentDisplay } from "./displays/InstrumentDisplay";
+import { StorageDisplay } from "./displays/StorageDisplay";
 import { MENTION_IDENTIFIERS } from "./components/entity/mentionTargets";
 import { MIKRO_FILE_DOWNLOADERS } from "./downloads";
 import { MIKRO_DIALOGS } from "./dialogRegistry";
@@ -74,6 +75,7 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/atlas": AtlasDisplay,
       "@mikro/atlasstructure": AtlasStructureDisplay,
       "@mikro/instrument": InstrumentDisplay,
+      "@mikro/storage": StorageDisplay,
     },
     viewers: {
       "@mikro/scene": SceneViewer,

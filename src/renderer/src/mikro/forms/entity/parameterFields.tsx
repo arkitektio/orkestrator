@@ -1,4 +1,5 @@
 import { ChoicesField } from "@/core/forms/ChoicesField";
+import { DateField } from "@/core/forms/DateField";
 import { SwitchField } from "@/core/forms/SwitchField";
 import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { IntField } from "@arkitektio/bsx/ports/forms/IntField";
@@ -18,10 +19,15 @@ export const peaksOf = (text: string, key: string): { excitation?: number; emiss
 
 const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
 
-/** One input per declared parameter, at `<name>.<index>`. */
-export const ParameterFields = ({ name, specs }: { name: string; specs: readonly ParameterFragment[] }) => (
+/**
+ * One input per declared parameter, at `<name>.<index>`. `only` leaves some
+ * out without moving the others: each keeps its index in `specs`, which is
+ * what `parameterValues` reads them by.
+ */
+export const ParameterFields = ({ name, specs, only }: { name: string; specs: readonly ParameterFragment[]; only?: (spec: ParameterFragment) => boolean }) => (
   <>
     {specs.map((spec, index) => {
+      if (only && !only(spec)) return null;
       const field = `${name}.${index}`;
       switch (spec.type) {
         case ParameterType.Float:
@@ -40,7 +46,7 @@ export const ParameterFields = ({ name, specs }: { name: string; specs: readonly
             />
           );
         case ParameterType.Date:
-          return <StringField key={spec.key} name={field} label={labelOf(spec)} placeholder="YYYY-MM-DD" />;
+          return <DateField key={spec.key} name={field} label={labelOf(spec)} placeholder="No date" />;
         case ParameterType.Kinds:
           return (
             <div key={spec.key} className="col-span-2">

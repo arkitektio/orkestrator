@@ -39,6 +39,8 @@ import AtlasPage from "./pages/AtlasPage";
 import AtlasStructurePage from "./pages/AtlasStructurePage";
 import InstrumentsPage from "./pages/InstrumentsPage";
 import InstrumentPage from "./pages/InstrumentPage";
+import StoragesPage from "./pages/StoragesPage";
+import StoragePage from "./pages/StoragePage";
 import ProtocolsPage from "./pages/ProtocolsPage";
 import ProtocolPage from "./pages/ProtocolPage";
 import ProtocolEventPage from "./pages/ProtocolEventPage";
@@ -120,6 +122,8 @@ export const MikroNextModule = () => {
         <Route path="atlasstructures/:id" element={<AtlasStructurePage />} />
         <Route path="instruments" element={<InstrumentsPage />} />
         <Route path="instruments/:id" element={<InstrumentPage />} />
+        <Route path="storages" element={<StoragesPage />} />
+        <Route path="storages/:id" element={<StoragePage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="protocols/new" element={<NewProtocolPage />} />
         <Route path="protocols/:id" element={<ProtocolPage />} />

@@ -1,6 +1,8 @@
 import { reportError } from "@/core/notify";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/core/ui/context-menu";
+import { DayCalendar, dayLabel } from "@/core/ui/date-picker";
+import { Popover, PopoverAnchor, PopoverContent } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
 import { EyeOff, History, Pencil } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
@@ -50,12 +52,25 @@ const CellEditor = ({ spec, value, onDone }: { spec: ParameterFragment; value: u
       </select>
     );
   }
+  if (spec.type === ParameterType.Date) {
+    // The month opens on the cell: a picked day (or Clear) saves, closing it gives up.
+    return (
+      <Popover open onOpenChange={(open) => !open && onDone(null)}>
+        <PopoverAnchor asChild>
+          <div className={cn(INPUT, "flex items-center")}>{dayLabel(typeof raw === "string" ? raw : undefined) ?? "—"}</div>
+        </PopoverAnchor>
+        <PopoverContent className="w-auto p-0 pb-2" align="start" onKeyDown={(event) => event.stopPropagation()}>
+          <DayCalendar value={typeof raw === "string" ? raw : undefined} onPick={(day) => onDone(day ?? "")} />
+        </PopoverContent>
+      </Popover>
+    );
+  }
   const numeric = spec.type === ParameterType.Int || spec.type === ParameterType.Float;
   return (
     <input
       autoFocus
       className={cn(INPUT, numeric && "font-mono tabular-nums")}
-      type={numeric ? "number" : spec.type === ParameterType.Date ? "date" : "text"}
+      type={numeric ? "number" : "text"}
       step={spec.type === ParameterType.Int ? 1 : "any"}
       value={raw === undefined ? "" : String(raw)}
       onChange={(event) => setRaw(event.target.value)}

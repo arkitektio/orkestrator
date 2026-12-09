@@ -3,13 +3,14 @@ import { Button } from "@/core/ui/button";
 import { ErrorNote } from "@/core/ui/error-note";
 import { DialogBody, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { Form } from "@/core/ui/form";
+import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { CalendarClock, Copy, Link2, Network, Shuffle, Sparkles } from "lucide-react";
+import { CalendarClock, Copy, Link2, Network, Refrigerator, Shuffle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindSource, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
-import { COLUMN_TYPE, withBehaviour } from "../../components/entity/behaviours";
+import { COLUMN_TYPE, type ColumnBehaviour, withBehaviour } from "../../components/entity/behaviours";
 import { keyLabel } from "../../components/entity/parameterKeys";
 import { IconChoices, REAGENT_ICON } from "../../components/entity/reagentIcons";
 import { BEARS_HINT, BINDS_HINT, KindRefField, PeakFields } from "../../components/entity/ReagentFields";
@@ -22,9 +23,10 @@ const TYPES = [
   { value: BehaviourType.Fluoresces, label: "Fluoresces", hint: "Its peaks", icon: Sparkles },
   { value: BehaviourType.Expires, label: "Expires", hint: "On a day", icon: CalendarClock },
   { value: BehaviourType.Relates, label: "Relates", hint: "To others, by a curated relation", icon: Network },
+  { value: BehaviourType.Storable, label: "Stored", hint: "Kept somewhere", icon: Refrigerator },
 ];
 
-type ColumnType = Exclude<BehaviourType, BehaviourType.Relates>;
+type ColumnType = ColumnBehaviour;
 
 /** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
 const DEFAULT_COLUMN: Record<ColumnType, string> = {
@@ -49,30 +51,35 @@ type Values = {
   emissionPeak: string;
   expiresOn: string;
   relationType: NewRelationTypeValues;
+  storedAt: string;
+  storageNote: string;
 };
 
 const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
-  const [scope, setScope] = useState<Scope>("kind");
+  const [chosenScope, setScope] = useState<Scope>("kind");
   const [type, setType] = useState<BehaviourType>(BehaviourType.Binds);
   // "" is a new column, named for the behaviour.
   const [column, setColumn] = useState("");
   const [relation, setRelation] = useState<RelationTypeRefFragment | null>(null);
   const [creating, setCreating] = useState(false);
   const form = useForm<Values>({
-    defaultValues: { target: null, excitationPeak: "", emissionPeak: "", expiresOn: "", relationType: blankRelationType() },
+    defaultValues: { target: null, excitationPeak: "", emissionPeak: "", expiresOn: "", relationType: blankRelationType(), storedAt: "", storageNote: "" },
   });
   const [update] = useUpdateEntityKindMutation({ refetchQueries: ["GetEntityKind", "GetEntityKinds", "GetKindEntities", "ChannelLabelling", "EntityRelations"] });
   const [createType] = useCreateRelationTypeMutation({ refetchQueries: ["RelationTypes"] });
 
   const relates = type === BehaviourType.Relates;
-  const columnType = relates ? undefined : COLUMN_TYPE[type];
+  // Stored is said once for the kind: where each one is, is its placement, not a column.
+  const storable = type === BehaviourType.Storable;
+  const scope: Scope = storable ? "kind" : chosenScope;
+  const columnType = relates || storable ? undefined : COLUMN_TYPE[type as ColumnType];
   const columns = kind.attributes.filter((spec) => spec.type === columnType);
   const picked = columns.some((spec) => spec.key === column) ? column : "";
   // Without a pick the server takes the default name: marks it if the kind has it, restores it if archived, refuses another type.
-  const fallback = relates ? "" : DEFAULT_COLUMN[type];
+  const fallback = relates || storable ? "" : DEFAULT_COLUMN[type as ColumnType];
   const active = kind.attributes.find((spec) => spec.key === fallback);
   const archived = kind.archivedAttributes.find((spec) => spec.key === fallback);
-  const clash = !relates && !picked && ((active && active.type !== columnType) || (!active && archived && archived.type !== columnType));
+  const clash = !relates && !storable && !picked && ((active && active.type !== columnType) || (!active && archived && archived.type !== columnType));
 
   /** The relation type picked, or the one made now. */
   const relationId = async (made: NewRelationTypeValues): Promise<string> => {
@@ -99,9 +106,13 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   };
 
   const { submit, submitting } = useDialogSubmit(
-    async ({ target, excitationPeak, emissionPeak, expiresOn, relationType }: Values) => {
+    async ({ target, excitationPeak, emissionPeak, expiresOn, relationType, storedAt, storageNote }: Values) => {
       let added: BehaviourInput;
-      if (relates) {
+      if (storable) {
+        const temperature = storedAt.trim() ? Number(storedAt) : undefined;
+        if (temperature !== undefined && Number.isNaN(temperature)) throw new Error("The temperature is a number, in °C: −20.");
+        added = { storable: { temperature, note: storageNote.trim() || undefined } };
+      } else if (relates) {
         if (scope === "kind" && !target) throw new Error(`Pick the kind every ${kind.label} relates to, or make it different for each.`);
         const id = await relationId(relationType);
         added = scope === "each" ? { each: { type, relation: id } } : { relates: { relation: id, target: target! } };
@@ -131,15 +142,17 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           <DialogDescription>What it does or how it relates: channel labelling reads what it binds, carries and where it fluoresces.</DialogDescription>
         </DialogHeader>
         <DialogBody className="gap-4">
-          <IconChoices
-            label="For which"
-            options={[
-              { value: "kind" as const, label: `The same for every ${kind.label}`, hint: "Said once, on the kind", icon: Copy },
-              { value: "each" as const, label: `Different for each ${kind.label}`, hint: "Each one has its own", icon: Shuffle },
-            ]}
-            value={scope}
-            onChange={setScope}
-          />
+          {!storable && (
+            <IconChoices
+              label="For which"
+              options={[
+                { value: "kind" as const, label: `The same for every ${kind.label}`, hint: "Said once, on the kind", icon: Copy },
+                { value: "each" as const, label: `Different for each ${kind.label}`, hint: "Each one has its own", icon: Shuffle },
+              ]}
+              value={scope}
+              onChange={setScope}
+            />
+          )}
           <IconChoices label="What it does" options={TYPES} value={type} onChange={setType} />
           {scope === "kind" && type === BehaviourType.Binds && (
             <KindRefField key="binds" name="target" label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} database={KindSource.Uniprot} />
@@ -165,10 +178,21 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
             </p>
           )}
           {scope === "kind" && type === BehaviourType.Fluoresces && <PeakFields description="Set, a channel can detect it." />}
+          {storable && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Every {kind.label} is kept somewhere: each one's page says where, and it can be put away in a box or a freezer. Say how they are kept, if it matters.
+              </p>
+              <div className="grid grid-cols-[8rem_1fr] gap-3">
+                <FloatField name="storedAt" label="Kept at (°C)" placeholder="−20" />
+                <StringField name="storageNote" label="How" placeholder="Protected from light" />
+              </div>
+            </>
+          )}
           {scope === "kind" && type === BehaviourType.Expires && (
             <StringField name="expiresOn" label="Expires on" placeholder="2027-01-15" description={`The day every ${kind.label} expires. Within thirty days it shows on the home page.`} />
           )}
-          {scope === "each" && !relates && (
+          {scope === "each" && !relates && !storable && (
             <div className="grid gap-2 text-sm">
               <p className="text-muted-foreground">{EACH[type as ColumnType](kind.label)}</p>
               {clash ? (

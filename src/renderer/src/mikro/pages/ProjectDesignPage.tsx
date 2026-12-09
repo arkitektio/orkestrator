@@ -78,6 +78,7 @@ export const ProjectDesignPage = asDetailQueryRoute(useGetProjectDesignQuery, ({
       object={project}
       title={`Design · ${project.name}`}
       help={MIKRO_HELP.projectDesign}
+      crumbs={{ [project.id]: project.name }}
       pageActions={
         <>
           <PageAction alwaysShow size="sm" icon={<X className="h-4 w-4" />} onClick={back}>
@@ -108,17 +109,6 @@ export const ProjectDesignPage = asDetailQueryRoute(useGetProjectDesignQuery, ({
             <ObjectHeader
               tile={<IconTile icon={OBJECT_ICON.project} size="lg" />}
               title={`Design of ${project.name}`}
-              trail={
-                <>
-                  <MikroProject.ListLink className="hover:text-foreground hover:underline">
-                    Projects
-                  </MikroProject.ListLink>
-                  <span>/</span>
-                  <MikroProject.DetailLink object={project} className="hover:text-foreground hover:underline">
-                    {project.name}
-                  </MikroProject.DetailLink>
-                </>
-              }
               meta="What may be in it, how its members are grouped, who is kept blind."
             />
             <Panel title="Basics">

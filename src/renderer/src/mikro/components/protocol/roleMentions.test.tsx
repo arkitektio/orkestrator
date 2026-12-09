@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createPlateEditor } from "platejs/react";
 import type { Value } from "platejs";
@@ -151,17 +152,21 @@ describe("participants named in the steps", () => {
     expect(screen.getByText("· 37 °C")).toBeTruthy();
   });
 
-  it("reads a mention with who filled it at an event, and marks one naming nobody", () => {
+  it("reads a mention as the entity that filled it at an event, and marks one naming nobody", () => {
     const roles = mentionedFromProtocol(
       [{ key: "mouse", direction: RoleDirection.ActedOn, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [] }],
-      [{ role: "mouse", entity: { name: "Mouse 7" } }],
+      [{ role: "mouse", entity: { id: "7", name: "Mouse 7" } }],
     );
     render(
-      <RoleMentionProvider value={{ items: roles }}>
-        <DocumentView plugins={[RoleMentionPlugin]} value={[line(chip("mouse"), { text: " then " }, chip("virus")) as never]} />
-      </RoleMentionProvider>,
+      <MemoryRouter>
+        <RoleMentionProvider value={{ items: roles }}>
+          <DocumentView plugins={[RoleMentionPlugin]} value={[line(chip("mouse"), { text: " then " }, chip("virus")) as never]} />
+        </RoleMentionProvider>
+      </MemoryRouter>,
     );
-    expect(screen.getByText("· Mouse 7")).toBeTruthy();
+    // Filled, the chip names the entity, not the role.
+    expect(screen.getByText("Mouse 7")).toBeTruthy();
+    expect(screen.queryByText("mouse")).toBeNull();
     expect(screen.getByTitle("@mouse: one Mouse")).toBeTruthy();
     expect(screen.getByTitle("@virus is not one of the participants")).toBeTruthy();
   });

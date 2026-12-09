@@ -1,0 +1,46 @@
+mutation CreateStorage($input: CreateStorageInput!) {
+  createStorage(input: $input) {
+    ...ListStorage
+  }
+}
+
+mutation UpdateStorage($input: UpdateStorageInput!) {
+  updateStorage(input: $input) {
+    ...ListStorage
+  }
+}
+
+mutation MoveStorage($input: MoveStorageInput!) {
+  moveStorage(input: $input) {
+    ...ListStorage
+  }
+}
+
+# Refused while it holds anything, storages included.
+mutation DeleteStorage($id: ID!) {
+  deleteStorage(input: { id: $id })
+}
+
+mutation PlaceEntity($input: PlaceEntityInput!) {
+  placeEntity(input: $input) {
+    ...StoragePlacement
+  }
+}
+
+mutation RemoveFromStorage($input: RemoveFromStorageInput!) {
+  removeFromStorage(input: $input) {
+    ...StoragePlacement
+  }
+}
+
+mutation SwapPlacements($input: SwapPlacementsInput!) {
+  swapPlacements(input: $input) {
+    ...StoragePlacement
+  }
+}
+
+mutation CreateStorageType($input: CreateStorageTypeInput!) {
+  createStorageType(input: $input) {
+    ...ListStorageType
+  }
+}

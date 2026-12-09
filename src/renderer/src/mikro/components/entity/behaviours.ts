@@ -20,7 +20,7 @@ export const fluorescencesOf = (kind: Pick<DetailEntityKindFragment, 'behaviours
 type Behaviour = Pick<
   DetailEntityKindFragment['behaviours'][number],
   'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
-> & { relation?: { id: string; label: string } | null }
+> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null }
 type Behaviours = { behaviours: readonly Behaviour[] }
 
 /** Whether a kind has a behaviour of this type, the same for every one or each its own. */
@@ -37,8 +37,11 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** The column type a behaviour different for each entity marks; RELATES marks none (each one's relations are its own). */
-export const COLUMN_TYPE: Record<Exclude<BehaviourType, BehaviourType.Relates>, ParameterType> = {
+/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement). */
+export type ColumnBehaviour = Exclude<BehaviourType, BehaviourType.Relates | BehaviourType.Storable>
+
+/** The column type a behaviour different for each entity marks. */
+export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
   [BehaviourType.Fluoresces]: ParameterType.Peaks,
   [BehaviourType.Binds]: ParameterType.Kinds,
   [BehaviourType.Bears]: ParameterType.Kinds,
@@ -55,18 +58,20 @@ const inputOf = (b: Behaviour): BehaviourInput[] => {
   if (b.type === BehaviourType.Fluoresces)
     return b.emission ? [{ fluoresces: { emission: b.emission, excitation: b.excitation ?? undefined } }] : []
   if (b.type === BehaviourType.Expires) return b.expiresOn ? [{ expires: b.expiresOn }] : []
+  if (b.type === BehaviourType.Storable)
+    return [{ storable: { temperature: b.storageConditions?.temperature ?? undefined, note: b.storageConditions?.note ?? undefined } }]
   if (!b.target) return []
   return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
 }
 
 /**
  * What the reagent form does not edit (those different for each entity, an
- * expiry for every one, how it relates), as inputs. A form that rewrites what a
+ * expiry for every one, how it relates, how it is stored), as inputs. A form that rewrites what a
  * kind binds, bears and fluoresces adds these, or the save would drop them.
  */
 export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
   kind.behaviours
-    .filter((b) => b.perEntity || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates)
+    .filter((b) => b.perEntity || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable)
     .flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
@@ -77,7 +82,8 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Binds]: 'binds',
   [BehaviourType.Bears]: 'bears',
   [BehaviourType.Expires]: 'expires',
-  [BehaviourType.Relates]: 'relates'
+  [BehaviourType.Relates]: 'relates',
+  [BehaviourType.Storable]: 'is stored'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
@@ -91,6 +97,7 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
     : added.binds ? b.type === BehaviourType.Binds && b.target?.id === added.binds
     : added.bears ? b.type === BehaviourType.Bears && b.target?.id === added.bears
     : added.expires ? b.type === BehaviourType.Expires
+    : added.storable ? b.type === BehaviourType.Storable
     : b.type === BehaviourType.Fluoresces && b.emission === added.fluoresces?.emission && (b.excitation ?? null) === (added.fluoresces?.excitation ?? null)
   )
   if (has) {
@@ -100,6 +107,7 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
       : has.perEntity ? `${WORD[has.type]} each its own (in ${has.attribute})`
       : has.type === BehaviourType.Fluoresces ? `fluoresces at ${has.emission}`
       : has.type === BehaviourType.Expires ? `expires, on ${has.expiresOn}`
+      : has.type === BehaviourType.Storable ? 'is stored'
       : `${WORD[has.type]} ${has.target?.label}`
     throw new Error(`${kind.label} already ${what}.`)
   }

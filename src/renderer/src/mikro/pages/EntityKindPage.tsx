@@ -1,4 +1,5 @@
 import { useDialog } from "@/core/dialogs/registry";
+import { conditionsText } from "../components/storage/storageFacts";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEntityKind } from "@/core/linkers";
@@ -79,6 +80,7 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Bears]: "Carries",
   [BehaviourType.Expires]: "Expires",
   [BehaviourType.Relates]: "Relates",
+  [BehaviourType.Storable]: "Stored",
 };
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
@@ -108,6 +110,8 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
       continue;
     }
     if (b.type === BehaviourType.Expires && !b.perEntity) rows.push(["Expires", <Expiry key="expires" on={b.expiresOn} />]);
+    // Where each one is, is its placement; the kind says how they are kept.
+    if (b.type === BehaviourType.Storable) rows.push(["Stored", conditionsText(b.storageConditions) ?? "Kept in storage"]);
     if (b.perEntity)
       rows.push([
         `${EACH_WORD[b.type]} each its own`,
@@ -149,6 +153,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
       object={kind}
       title={kind.label}
       help={MIKRO_HELP.entityKind}
+      crumbs={{ [kind.id]: kind.label }}
       actions={<MikroEntityKind.Actions object={kind} />}
       pageActions={
         <>
@@ -185,7 +190,6 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         <ObjectHeader
           tile={acts ? <GlyphTile icon={REAGENT_ICON[type]} size="lg" /> : <KindTile kind={kind} size="lg" />}
           title={kind.label}
-          trail={<MikroEntityKind.ListLink className="hover:text-foreground hover:underline">Entity Kinds</MikroEntityKind.ListLink>}
           chips={
             <>
               <Chip>{acts ? REAGENT_LABEL[type] : CATEGORY_LABEL[kind.category]}</Chip>
