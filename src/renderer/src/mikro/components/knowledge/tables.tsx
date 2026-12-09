@@ -143,11 +143,10 @@ export const MentionTable = ({
       {
         key: 'verb',
         header: '',
-        className: 'w-28',
+        className: 'w-20',
         cell: (row) => (
           <span className="text-[0.65rem] uppercase text-muted-foreground">
             {row.verb.toLowerCase()}
-            {featureTag(row.feature) && <span className="normal-case"> · {featureTag(row.feature)}</span>}
           </span>
         )
       },
@@ -165,16 +164,9 @@ export const MentionTable = ({
           ]
         : []),
       {
-        key: 'region',
-        header: 'Region',
-        cell: (row) =>
-          row.region ? (
-            <MikroEntityKind.DetailLink object={row.region} className="hover:underline">
-              {row.region.label}
-            </MikroEntityKind.DetailLink>
-          ) : (
-            <None />
-          )
+        key: 'feature',
+        header: 'Feature',
+        cell: (row) => featureTag(row.feature) ?? <span className="text-muted-foreground">whole</span>
       },
       ...(showMeasurement
         ? [

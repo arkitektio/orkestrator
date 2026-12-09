@@ -1,9 +1,10 @@
-import { MikroEntity, MikroEntityKind, MikroMeasurementEvent, MikroProtocolEvent } from "@/core/linkers";
+import { MikroEntity, MikroMeasurementEvent, MikroProtocolEvent } from "@/core/linkers";
 import { ScanLine, Syringe } from "lucide-react";
 import type React from "react";
 import { Chip, When } from "../knowledge/parts";
 import type { HistoryEntryFragment, ListMeasurementEventFragment } from "../../api/graphql";
 import { agoLabel, formatParameters } from "./entityFacts";
+import { featureTag } from "./features";
 import { measurementName } from "./Measurements";
 import { MentionSource } from "./MentionSource";
 
@@ -120,11 +121,7 @@ const MeasurementItem = ({
                   </MikroEntity.DetailLink>
                 </span>
               )}
-              {mention.region && (
-                <MikroEntityKind.DetailLink object={mention.region} className="text-muted-foreground hover:underline">
-                  · {mention.region.label}
-                </MikroEntityKind.DetailLink>
-              )}
+              {featureTag(mention.feature) && <span className="text-muted-foreground">› {featureTag(mention.feature)}</span>}
             </li>
           );
         })}

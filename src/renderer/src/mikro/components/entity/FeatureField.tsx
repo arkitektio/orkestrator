@@ -1,8 +1,8 @@
 import { ChoicesField } from "@/core/forms/ChoicesField";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { useAnnotationShapeKindQuery, type KindFeatureFragment } from "../../api/graphql";
-import { featureLabel, offeredFeatures, placeOf } from "./features";
+import { useAnnotationShapeKindQuery, useEntityKindFeaturesQuery, type KindFeatureFragment } from "../../api/graphql";
+import { featureLabel, GENERAL_FEATURE, offeredFeatures, placeOf } from "./features";
 import type { MentionTarget } from "./mentionTargets";
 
 /**
@@ -44,4 +44,16 @@ export const FeatureField = ({
       }
     />
   );
+};
+
+/**
+ * Which feature of `entity` data is about, offered from its kind's features: for a picker whose
+ * entity changes, back to the whole thing whenever it does.
+ */
+export const EntityFeatureField = ({ entity, target, name = "feature" }: { entity?: string; target: MentionTarget; name?: string }) => {
+  const { data } = useEntityKindFeaturesQuery({ variables: { id: entity ?? "" }, skip: !entity });
+  const { setValue } = useFormContext();
+  useEffect(() => setValue(name, GENERAL_FEATURE), [entity, name, setValue]);
+  if (!entity) return null;
+  return <FeatureField features={data?.entity.kind.features} target={target} isLink={false} name={name} />;
 };

@@ -20,10 +20,12 @@ import {
   useRecordMeasurementMutation,
 } from "../../api/graphql";
 import { type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
-import { useEntityPicker, useKindPicker, useRegionPicker } from "../../components/entity/pickers";
+import { EntityFeatureField } from "../../components/entity/FeatureField";
+import { GENERAL_FEATURE } from "../../components/entity/features";
+import { useEntityPicker, useKindPicker } from "../../components/entity/pickers";
 import { ParameterFields, parameterValues, type RawValue, rawValues } from "./parameterFields";
 
-type Row = { entity?: string; region?: string };
+type Row = { entity?: string; feature?: string };
 type Values = {
   name: string;
   protocol?: string;
@@ -33,7 +35,7 @@ type Values = {
   note: string;
   kind?: string;
   entity?: string;
-  region?: string;
+  feature?: string;
   rows: Row[];
 };
 
@@ -72,7 +74,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
     }
   }, [acquisition, form]);
 
-  const [protocolId, kind] = useWatch({ control: form.control, name: ["protocol", "kind"] });
+  const [protocolId, kind, entity, rows] = useWatch({ control: form.control, name: ["protocol", "kind", "entity", "rows"] });
   const { data: chosen } = useGetProtocolQuery({ variables: { id: protocolId ?? "" }, skip: !protocolId });
   // A correction keeps the version the original followed; another protocol, its current one.
   const pinned = old?.measurementEvent.protocol?.id === protocolId ? old?.measurementEvent.protocolVersion : undefined;
@@ -80,7 +82,6 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
   const [searchProtocols] = useProtocolOptionsLazyQuery();
   const kinds = useKindPicker();
   const entities = useEntityPicker(kind);
-  const regions = useRegionPicker();
   const [record] = useRecordMeasurementMutation({
     refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
   });
@@ -93,8 +94,10 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
         const row = values.rows[index] ?? {};
         const entity = row.entity || values.entity;
         if (!entity) throw new Error(`Of what is ${targetLabel(target)}? Pick an entity for all, or for it`);
+        // A dataset with an entity of its own says its own feature; the others, the one for all.
+        const feature = (row.entity ? row.feature : values.feature) || GENERAL_FEATURE;
         const source = await resolveSource(client, target);
-        measured.push({ source, entity, region: row.region || values.region });
+        measured.push({ source, entity, feature });
       }
       return record({
         variables: {
@@ -122,7 +125,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
           <DialogDescription>
             {supersedes
               ? "The original stays on record; its data reads this correction."
-              : "One time data was acquired: a Head CT, a confocal session. Say of what each dataset was taken, and where."}
+              : "One time data was acquired: a Head CT, a confocal session. Say of what each dataset was taken, and which feature of it."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">
@@ -148,7 +151,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
               <div className="grid grid-cols-3 gap-3">
                 <CreateableSearchField name="kind" label="Kind" search={kinds.search} create={kinds.create} />
                 <CreateableSearchField name="entity" label="Entity" search={entities.search} create={entities.create} />
-                <CreateableSearchField name="region" label="Region" search={regions.search} create={regions.create} />
+                <EntityFeatureField entity={entity} target={targets[0]} name="feature" />
               </div>
               {targets.length > 1 && (
                 <details>
@@ -158,7 +161,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
                       <div key={`${target.kind}:${target.id}`} className="grid grid-cols-[8rem_1fr_1fr] items-end gap-2">
                         <span className="pb-2 text-xs text-muted-foreground">{targetLabel(target)}</span>
                         <CreateableSearchField name={`rows.${index}.entity`} label="Entity" search={entities.search} create={entities.create} />
-                        <CreateableSearchField name={`rows.${index}.region`} label="Region" search={regions.search} create={regions.create} />
+                        <EntityFeatureField entity={rows?.[index]?.entity} target={target} name={`rows.${index}.feature`} />
                       </div>
                     ))}
                   </div>

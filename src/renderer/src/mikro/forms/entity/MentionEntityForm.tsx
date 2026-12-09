@@ -21,10 +21,10 @@ import { FeatureField } from "../../components/entity/FeatureField";
 import { dayLabel } from "../../components/entity/entityFacts";
 import { useMeasurementPicker } from "../../components/entity/measurementPicker";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
-import { useEntityPicker, useKindPicker, useRegionPicker } from "../../components/entity/pickers";
+import { useEntityPicker, useKindPicker } from "../../components/entity/pickers";
 
 type From = "none" | "existing" | "new";
-type Values = { kind?: string; entity?: string; feature: string; region?: string; from: From; measurement?: string; name?: string };
+type Values = { kind?: string; entity?: string; feature: string; from: From; measurement?: string; name?: string };
 
 /** Data acquired of a thing (not a shape, not a scalar) can name where and in which measurement. */
 const MEASURABLE = new Set<MentionTarget["kind"]>(["dataset", "table", "sparse"]);
@@ -41,7 +41,6 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
   useEffect(() => form.setValue("feature", GENERAL_FEATURE), [entity, form]);
   const kinds = useKindPicker();
   const entities = useEntityPicker(kind);
-  const regions = useRegionPicker();
   const { data: acquisition } = useDatasetAcquisitionQuery({ variables: { id: target.id }, skip: target.kind !== "dataset" });
   const acquiredAt = acquisition?.arrayDataset.acquisitionStart;
   const measurements = useMeasurementPicker(acquiredAt);
@@ -60,7 +59,7 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
               name: values.name || undefined,
               start: acquiredAt ?? new Date().toISOString(),
               end: acquisition?.arrayDataset.acquisitionEnd ?? undefined,
-              measured: [{ source, entity: values.entity, region: values.region, feature }],
+              measured: [{ source, entity: values.entity, feature }],
             },
           },
         });
@@ -72,7 +71,6 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
             verb,
             entity: values.entity,
             source,
-            region: measurable ? values.region : undefined,
             measurement: values.from === "existing" ? values.measurement : undefined,
             feature,
           },
@@ -111,13 +109,6 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
           {entity && <FeatureField features={picked?.entity.kind.features} target={target} isLink={verb === InstanceVerb.Marks} />}
           {measurable && (
             <>
-              <CreateableSearchField
-                name="region"
-                label="Region"
-                description="Where in it, if one place: Hippocampus, Head. Type to make a new region."
-                search={regions.search}
-                create={regions.create}
-              />
               <ChoicesField
                 name="from"
                 label="From measurement"
