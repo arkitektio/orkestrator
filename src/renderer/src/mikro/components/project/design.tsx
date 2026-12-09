@@ -1,24 +1,15 @@
 import { useSelf } from '@/core/connection/useSelf'
-import { useDialogSubmit } from '@/core/dialogs/useDialogSubmit'
 import { ChoicesField } from '@/core/forms/ChoicesField'
 import { GraphQLListSearchField } from '@/core/forms/GraphQLListSearchField'
 import { GraphQLSearchField } from '@/core/forms/GraphQLSearchField'
 import { StructureDisplay } from '@/core/smart/display/StructureDisplay'
 import { Button } from '@/core/ui/button'
-import {
-  DialogBody,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/core/ui/dialog'
-import { Form } from '@/core/ui/form'
 import { cn } from '@/core/util/utils'
 import { DateTimeField } from '@arkitektio/bsx/ports/forms/DateTimeField'
 import { StringField } from '@arkitektio/bsx/ports/forms/StringField'
 import { Check, EyeOff, Plus, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
+import { useEffect, useMemo } from 'react'
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import {
   BlindHide,
   type DesignProjectInput,
@@ -28,16 +19,15 @@ import {
   ParameterType,
   type ProjectDesignFragment,
   useDeclaredAttributesQuery,
-  useDesignProjectMutation,
   useEntityKindOptionsLazyQuery,
   useEntityOptionsLazyQuery,
-  useGetProjectDesignQuery,
   useGetProtocolQuery,
   useHomeFilterOptionsQuery,
   usePreviewProjectDesignLazyQuery,
   useProtocolOptionsLazyQuery
 } from '../../api/graphql'
-import { CATEGORY_LABEL } from '../../components/entity/categories'
+import { CATEGORY_LABEL } from '../entity/categories'
+import { roleName } from '../entity/roles'
 
 type RuleRow = {
   protocol: string
@@ -65,7 +55,13 @@ type GroupRow = { key: string; label: string; slot: string; rule: RuleRow }
 type BlindRow = { protocol: string; hide: BlindHide; roles: string }
 /** One attribute kept from blind members, as `Kind.attribute`. */
 type BlindAttributeRow = { attribute: string }
-type Values = {
+/**
+ * A project's design, as the parts of its page (`pages/ProjectDesignPage`):
+ * what may be in it (layout), how its members sort into groups, who is kept
+ * blind to what, and members added by hand; with the form values behind them
+ * and the input the server takes.
+ */
+export type DesignValues = {
   name: string
   description: string
   slots: SlotRow[]
@@ -85,8 +81,6 @@ const HIDES = [
   { label: 'what was used (values, reagents)', value: BlindHide.Used },
   { label: 'the whole event', value: BlindHide.All }
 ]
-
-const STEPS = ['Basics', 'Layout', 'Groups', 'Blinding', 'Members'] as const
 
 const CATEGORIES = [
   { label: 'only the kinds listed', value: 'ANY' },
@@ -125,9 +119,9 @@ const ruleRow = (rule?: EventRuleFragment | null): RuleRow =>
       }
     : blankRule()
 
-const valuesOf = (
+export const designValuesOf = (
   project?: ProjectDesignFragment & { name: string; description?: string | null }
-): Values => ({
+): DesignValues => ({
   name: project?.name ?? '',
   description: project?.description ?? '',
   slots: (project?.layout ?? []).map((slot) => ({
@@ -184,7 +178,7 @@ const slug = (text: string, fallback: string) =>
     .replace(/_+$/, '') || fallback
 
 /** The input the server takes. */
-const inputOf = (values: Values, project: string | undefined): DesignProjectInput => ({
+export const designInputOf = (values: DesignValues, project: string | undefined): DesignProjectInput => ({
   id: project,
   name: values.name || (project ? undefined : 'Untitled project'),
   description: values.description || undefined,
@@ -289,7 +283,7 @@ const RuleFields = ({ name }: { name: string }) => {
         options={[
           { label: 'any role', value: '' },
           ...(spec?.roles ?? []).map((role) => ({
-            label: role.implicit ? 'reagent used' : role.key,
+            label: roleName(role),
             value: role.key
           }))
         ]}
@@ -326,8 +320,8 @@ const RuleFields = ({ name }: { name: string }) => {
   )
 }
 
-const LayoutStep = () => {
-  const form = useFormContext<Values>()
+export const LayoutSection = () => {
+  const form = useFormContext<DesignValues>()
   const slots = useFieldArray({ control: form.control, name: 'slots' })
   const autos = useWatch({ control: form.control, name: 'slots' })
   return (
@@ -406,8 +400,8 @@ const LayoutStep = () => {
   )
 }
 
-const GroupsStep = () => {
-  const form = useFormContext<Values>()
+export const GroupsSection = () => {
+  const form = useFormContext<DesignValues>()
   const groups = useFieldArray({ control: form.control, name: 'groups' })
   const slots = useWatch({ control: form.control, name: 'slots' }) ?? []
   return (
@@ -458,8 +452,8 @@ const GroupsStep = () => {
   )
 }
 
-const BlindingStep = ({ already }: { already: readonly string[] }) => {
-  const form = useFormContext<Values>()
+export const BlindingSection = ({ already }: { already: readonly string[] }) => {
+  const form = useFormContext<DesignValues>()
   const blind = useWatch({ control: form.control, name: 'blind' }) ?? []
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: 'cache-first' })
   const { userId } = useSelf()
@@ -612,7 +606,7 @@ const BlindingStep = ({ already }: { already: readonly string[] }) => {
   )
 }
 
-const MembersStep = () => {
+export const MembersSection = () => {
   const [searchEntities] = useEntityOptionsLazyQuery()
   return (
     <div className="grid gap-3">
@@ -625,7 +619,7 @@ const MembersStep = () => {
 }
 
 /** What the design would do, as the server works it out: slot fill, group sizes, or why it is refused. */
-const Preview = ({ input }: { input: DesignProjectInput }) => {
+export const DesignPreview = ({ input }: { input: DesignProjectInput }) => {
   const [run, { data }] = usePreviewProjectDesignLazyQuery({ fetchPolicy: 'network-only' })
   const key = JSON.stringify(input ?? null)
   useEffect(() => {
@@ -634,7 +628,7 @@ const Preview = ({ input }: { input: DesignProjectInput }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, run])
   const preview = data?.previewProjectDesign
-  if (!preview) return null
+  if (!preview) return <p className="text-xs text-muted-foreground">Working it out…</p>
   if (preview.error) {
     return (
       <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -643,7 +637,10 @@ const Preview = ({ input }: { input: DesignProjectInput }) => {
     )
   }
   return (
-    <div className="flex flex-wrap gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs">
+    <div className="flex flex-wrap gap-2 text-xs">
+      {preview.slots.length === 0 && preview.groups.length === 0 && (
+        <span className="text-muted-foreground">No slots and no groups yet: anything goes in.</span>
+      )}
       {preview.slots.map((slot) => (
         <span key={slot.key} className="rounded-full border border-border px-2 py-0.5">
           {slot.label ?? slot.key}: {slot.count}
@@ -663,100 +660,5 @@ const Preview = ({ input }: { input: DesignProjectInput }) => {
         <span className="text-destructive">{preview.conflicts} in several</span>
       )}
     </div>
-  )
-}
-
-/** Make a project, or (`project`) change its design: basics, layout, groups, who is blind, members. */
-export const ProjectWizardForm = ({
-  project,
-  entities
-}: {
-  project?: string
-  entities?: string[]
-}) => {
-  const { data } = useGetProjectDesignQuery({ variables: { id: project ?? '' }, skip: !project })
-  const form = useForm<Values>({ defaultValues: { ...valuesOf(), entities: entities ?? [] } })
-  useEffect(() => {
-    if (data?.project) form.reset(valuesOf(data.project))
-  }, [data, form])
-  const [step, setStep] = useState(0)
-  const values = useWatch({ control: form.control }) as Values
-
-  const input = useMemo(() => inputOf(values, project), [values, project])
-
-  const [design] = useDesignProjectMutation({
-    refetchQueries: ['GetProjects', 'GetProject', 'GetProjectDesign', 'GetEntity']
-  })
-  const { submit, submitting } = useDialogSubmit(
-    async (raw: Values) => {
-      if (!raw.name.trim()) throw new Error('Give it a name')
-      const built = inputOf(raw, project)
-      return design({
-        variables: { input: { ...built, blind: raw.blind.length ? raw.blind : undefined } }
-      })
-    },
-    { errorTitle: project ? "Couldn't save the design" : "Couldn't make the project" }
-  )
-  const already = (data?.project.blindings ?? []).filter((b) => !b.unblindedAt).map((b) => b.sub)
-  const last = step === STEPS.length - 1
-
-  return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)}>
-        <DialogHeader>
-          <DialogTitle>{project ? 'Project design' : 'New project'}</DialogTitle>
-          <DialogDescription>
-            {project
-              ? 'What may be in it, how its members are grouped, who is kept blind.'
-              : 'One piece of work, such as a study: what may be in it, how it is grouped, who is kept blind.'}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex gap-1 px-6 pb-2">
-          {STEPS.map((label, index) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setStep(index)}
-              className={cn(
-                'flex-1 border-b-2 pb-1 text-xs font-medium',
-                index === step
-                  ? 'border-primary text-foreground'
-                  : 'border-border text-muted-foreground'
-              )}
-            >
-              {index + 1}. {label}
-            </button>
-          ))}
-        </div>
-        <DialogBody className="grid gap-4">
-          {step === 0 && (
-            <>
-              <StringField name="name" label="Name" placeholder="AIS development" />
-              <StringField name="description" label="Description" />
-            </>
-          )}
-          {step === 1 && <LayoutStep />}
-          {step === 2 && <GroupsStep />}
-          {step === 3 && <BlindingStep already={already} />}
-          {step === 4 && <MembersStep />}
-          <Preview input={input} />
-        </DialogBody>
-        <DialogFooter>
-          {step > 0 && (
-            <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>
-              Back
-            </Button>
-          )}
-          {!last && (
-            <Button type="button" variant="outline" onClick={() => setStep(step + 1)}>
-              Next
-            </Button>
-          )}
-          <Button type="submit" disabled={submitting}>
-            {project ? 'Save' : 'Create'}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Form>
   )
 }

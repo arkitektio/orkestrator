@@ -32,9 +32,13 @@ import EntityAtlasPage from "./pages/EntityAtlasPage";
 import EntityPage from "./pages/EntityPage";
 import EntityKindsPage from "./pages/EntityKindsPage";
 import EntityKindPage from "./pages/EntityKindPage";
+import ReagentPage from "./pages/ReagentPage";
+import ReagentsPage from "./pages/ReagentsPage";
 import AtlasesPage from "./pages/AtlasesPage";
 import AtlasPage from "./pages/AtlasPage";
 import AtlasStructurePage from "./pages/AtlasStructurePage";
+import InstrumentsPage from "./pages/InstrumentsPage";
+import InstrumentPage from "./pages/InstrumentPage";
 import ProtocolsPage from "./pages/ProtocolsPage";
 import ProtocolPage from "./pages/ProtocolPage";
 import ProtocolEventPage from "./pages/ProtocolEventPage";
@@ -44,6 +48,8 @@ import ScalarDatasetsPage from "./pages/ScalarDatasetsPage";
 import ScalarDatasetPage from "./pages/ScalarDatasetPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectPage from "./pages/ProjectPage";
+import ProjectDesignPage from "./pages/ProjectDesignPage";
+import { EditProtocolPage, NewProtocolPage } from "./pages/ProtocolEditPage";
 import SparseDatasetsPage from "./pages/SparseDatasetsPage";
 import FixturePage from "./pages/FixturePage";
 import ScenesPage from "./pages/ScenesPage";
@@ -105,18 +111,25 @@ export const MikroNextModule = () => {
         <Route path="entities" element={<EntitiesPage />} />
         <Route path="entities/:id" element={<EntityPage />} />
         <Route path="entities/:id/atlas" element={<EntityAtlasPage />} />
+        <Route path="reagents" element={<ReagentsPage />} />
+        <Route path="reagents/:id" element={<ReagentPage />} />
         <Route path="entitykinds" element={<EntityKindsPage />} />
         <Route path="entitykinds/:id" element={<EntityKindPage />} />
         <Route path="atlases" element={<AtlasesPage />} />
         <Route path="atlases/:id" element={<AtlasPage />} />
         <Route path="atlasstructures/:id" element={<AtlasStructurePage />} />
+        <Route path="instruments" element={<InstrumentsPage />} />
+        <Route path="instruments/:id" element={<InstrumentPage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
+        <Route path="protocols/new" element={<NewProtocolPage />} />
         <Route path="protocols/:id" element={<ProtocolPage />} />
+        <Route path="protocols/:id/edit" element={<EditProtocolPage />} />
         <Route path="protocolevents/:id" element={<ProtocolEventPage />} />
         <Route path="measurementevents" element={<MeasurementEventsPage />} />
         <Route path="measurementevents/:id" element={<MeasurementEventPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:id" element={<ProjectPage />} />
+        <Route path="projects/:id/design" element={<ProjectDesignPage />} />
         <Route path="scalardatasets" element={<ScalarDatasetsPage />} />
         <Route path="scalardatasets/:id" element={<ScalarDatasetPage />} />
         <Route path="protocolevents" element={<Navigate to="../protocols" relative="path" replace />} />

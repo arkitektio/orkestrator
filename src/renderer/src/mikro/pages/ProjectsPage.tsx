@@ -25,7 +25,7 @@ const Page = () => {
       title="Projects"
       help={MIKRO_HELP.projects}
       pageActions={
-        <PageAction alwaysShow size="sm" icon={<PlusIcon className="h-4 w-4" />} onClick={() => openDialog("createmikroproject", {}, { size: "large" })}>
+        <PageAction alwaysShow size="sm" icon={<PlusIcon className="h-4 w-4" />} onClick={() => openDialog("createmikroproject", {})}>
           New Project
         </PageAction>
       }

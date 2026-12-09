@@ -9,12 +9,13 @@ import {
   DialogBody,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle
 } from '@/core/ui/dialog'
 import { Form } from '@/core/ui/form'
 import { ErrorNote } from '@/core/ui/error-note'
-import { Plus, X } from 'lucide-react'
+import { CalendarClock, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
@@ -29,6 +30,7 @@ import {
   useRecordProtocolEventMutation
 } from '../../api/graphql'
 import { useEntityPicker } from '../../components/entity/pickers'
+import { roleCount, roleIcon } from '../../components/entity/roles'
 import { ParameterFields, parameterValues, type RawValue, rawValues } from './parameterFields'
 
 type Row = {
@@ -127,7 +129,13 @@ const ParticipantRow = ({
   const isOut = role.direction === RoleDirection.Out
 
   return (
-    <div className="grid gap-2 rounded-md border border-border/60 p-2">
+    <div
+      className={
+        role.parameters.length > 0
+          ? 'grid gap-2 rounded-md border border-border/60 p-2'
+          : 'grid gap-2'
+      }
+    >
       <div className="flex items-end gap-2">
         {mode === 'existing' ? (
           <div className="flex-1">
@@ -178,12 +186,14 @@ const ParticipantRow = ({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
+            title={mode === 'new' ? 'Pick one that exists instead' : 'Make a new one instead'}
+            aria-label={mode === 'new' ? 'Pick one that exists instead' : 'Make a new one instead'}
             onClick={() =>
               form.setValue(`participants.${index}.mode`, mode === 'new' ? 'existing' : 'new')
             }
           >
-            {mode === 'new' ? 'pick existing' : 'make new'}
+            {mode === 'new' ? <Search className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           </Button>
         )}
         <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove">
@@ -271,7 +281,7 @@ const EventForm = ({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)}>
+      <DialogForm onSubmit={form.handleSubmit(submit)}>
         <DialogHeader>
           <DialogTitle>
             {supersedes ? `Correct ${protocol.name}` : `Record ${protocol.name}`}
@@ -282,24 +292,31 @@ const EventForm = ({
               : 'One time this protocol was done: when, to whom, with what.'}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody className="grid gap-5">
-          <div className="grid grid-cols-2 gap-3">
-            <DateTimeField name="start" label="Start" />
-            <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
-          </div>
+        <DialogBody className="gap-5">
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+              <CalendarClock className="size-4 text-muted-foreground" /> When
+            </legend>
+            <div className="grid grid-cols-2 gap-3">
+              <DateTimeField name="start" label="Start" />
+              <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
+            </div>
+          </fieldset>
           {protocol.roles.map((role) => {
             const indices = rows.fields
               .map((field, index) => ({ field, index }))
               .filter(({ field }) => field.role === role.key)
             const full = role.max != null && indices.length >= role.max
+            const RoleIcon = roleIcon(role)
             return (
               <fieldset key={role.key} className="grid gap-2">
-                <legend className="text-sm font-medium">
-                  {role.implicit ? 'Reagents used' : role.key}
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+                  <RoleIcon className="size-4 text-muted-foreground" />
+                  <span className="first-letter:uppercase">{role.implicit ? 'Reagents used' : role.key}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
                     {role.implicit
-                      ? 'any reagent: antibodies, dyes, lots'
-                      : `${role.direction === RoleDirection.Out ? 'made by the event' : 'taking part'} · ${role.min}..${role.max ?? 'n'}`}
+                      ? 'antibodies, dyes, lots'
+                      : `${role.direction === RoleDirection.Out ? 'made by the event' : 'taking part'} · ${roleCount(role)}`}
                   </span>
                 </legend>
                 {indices.map(({ field, index }) => (
@@ -326,7 +343,9 @@ const EventForm = ({
           })}
           {protocol.parameters.length > 0 && (
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="text-sm font-medium">Parameters</legend>
+              <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+                <SlidersHorizontal className="size-4 text-muted-foreground" /> Parameters
+              </legend>
               <ParameterFields name="parameters" specs={protocol.parameters} />
             </fieldset>
           )}
@@ -337,7 +356,7 @@ const EventForm = ({
             {supersedes ? 'Save correction' : 'Record'}
           </Button>
         </DialogFooter>
-      </form>
+      </DialogForm>
     </Form>
   )
 }

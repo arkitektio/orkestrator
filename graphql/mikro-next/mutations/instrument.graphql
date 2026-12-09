@@ -1,0 +1,10 @@
+# Name an instrument, or take the name away (null). The name is a label: its
+# ref and optics stay. Selects what every surface titles it by, so Apollo
+# renames it everywhere at once.
+mutation UpdateInstrument($input: UpdateInstrumentInput!) {
+  updateInstrument(input: $input) {
+    id
+    ref
+    name
+  }
+}

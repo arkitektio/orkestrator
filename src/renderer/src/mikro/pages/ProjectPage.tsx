@@ -10,6 +10,7 @@ import { PageAction } from '@/core/ui/page-action'
 import { Switch } from '@/core/ui/switch'
 import { Eye, EyeOff, LayoutGrid, Pin, PinOff, PlusIcon, X } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   useGetEntitiesQuery,
   useGetInstanceMentionsQuery,
@@ -31,6 +32,7 @@ import { ObjectHeader, PageBody } from '../components/knowledge/ObjectHeader'
 import { Chip, Panel, When } from '../components/knowledge/parts'
 import { EventTable, MentionTable } from '../components/knowledge/tables'
 import { ProjectMeasured } from '../components/lineage/MeasuredSection'
+import { projectDesignLink } from '../components/project/links'
 import { MIKRO_HELP } from '../help'
 
 /** Its entities as cards; × takes one added by hand back out (its parts come along, so they have none). */
@@ -294,6 +296,7 @@ const Data = ({ project }: { project: string }) => {
 export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => {
   const project = data.project
   const { openDialog } = useDialog()
+  const navigate = useNavigate()
   const [pin, { loading: pinning }] = usePinProjectMutation({ refetchQueries: ['GetProjects'] })
   const togglePin = () =>
     pin({ variables: { id: project.id, pin: !project.pinned } }).catch((error) =>
@@ -336,9 +339,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
               alwaysShow
               size="sm"
               icon={<LayoutGrid className="h-4 w-4" />}
-              onClick={() =>
-                openDialog('editmikroproject', { project: project.id }, { size: 'large' })
-              }
+              onClick={() => navigate(projectDesignLink(project.id))}
             >
               Design
             </PageAction>

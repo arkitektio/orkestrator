@@ -10,6 +10,8 @@ query GetEntityKind($id: ID!) {
   }
 }
 
+# Search one public database for what a kind could be. Nothing is stored:
+# picking an entry fills the form it was searched from.
 query EntityKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
     value: id
@@ -294,20 +296,7 @@ query GetProjectDesign($id: ID!) {
 # Search a public database for entries to name a kind by; nothing is stored.
 query LookupKinds($database: KindSource!, $search: String!, $limit: Int = 8) {
   lookupKinds(database: $database, search: $search, limit: $limit) {
-    source
-    accession
-    label
-    description
-    url
-    smiles
-    formula
-    molecularWeight
-    excitationPeak
-    emissionPeak
-    organism
-    host
-    target
-    conjugate
+    ...KindCandidate
   }
 }
 
@@ -326,5 +315,29 @@ query DeclaredAttributes {
     attributes {
       ...Parameter
     }
+  }
+}
+
+# An entity's saves, each with all its attributes as that save left them:
+# a table cell's older values, asked for when the cell is right-clicked.
+query GetEntityAttributeHistory($id: ID!) {
+  entity(id: $id) {
+    id
+    attributeHistory {
+      date
+      attributes
+      user {
+        sub
+      }
+    }
+  }
+}
+
+# A kind's entities with what each records: the kind page's table.
+query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
+  entities(filters: { kind: $kind }, ordering: [{ createdAt: DESC }], pagination: $pagination) {
+    ...ListEntity
+    attributes
+    withheldAttributes
   }
 }

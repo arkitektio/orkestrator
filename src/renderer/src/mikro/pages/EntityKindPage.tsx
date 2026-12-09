@@ -1,16 +1,20 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
-import { Pencil, Plus } from "lucide-react";
-import { type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntitiesQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
+import { Pencil, Sparkles } from "lucide-react";
+import { Navigate } from "react-router-dom";
+import { reagentLink } from "../components/entity/links";
+import { type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
-import { IdentifierBadges, StructureView } from "../components/entity/KindStructure";
+import { StructureView } from "../components/entity/KindStructure";
 import { MentionSource } from "../components/entity/MentionSource";
-import { CategoryTile } from "../components/knowledge/icons";
-import { EntityCard } from "../components/cards/KnowledgeCards";
+import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
+import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
+import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
+import { KindEntityTable } from "../components/entity/KindEntityTable";
+import { KindTile } from "../components/entity/kindIcons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
@@ -20,7 +24,7 @@ import { MIKRO_HELP } from "../help";
 import { fluorescencesOf } from "../components/entity/behaviours";
 
 /** Channels that show the kind and shapes classified as one. */
-const ShownIn = ({ kind }: { kind: string }) => {
+export const ShownIn = ({ kind }: { kind: string }) => {
   const { data, loading } = useGetClassMentionsQuery({ variables: { filters: { kind }, pagination: { limit: 200 } } });
   return (
     <Panel title="Shown in" count={data?.classMentions.length} flush>
@@ -33,32 +37,6 @@ const ShownIn = ({ kind }: { kind: string }) => {
           { key: "verb", header: "", className: "w-24", cell: (mention) => <Chip>{mention.verb.toLowerCase()}</Chip> },
         ]}
       />
-    </Panel>
-  );
-};
-
-const Entities = ({ kind, label }: { kind: string; label: string }) => {
-  const { openDialog } = useDialog();
-  const { data } = useGetEntitiesQuery({ variables: { filters: { kind }, pagination: { limit: 300 } } });
-  return (
-    <Panel
-      title="Entities"
-      count={data?.entities.length}
-      actions={
-        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => openDialog("createmikroentity", { kind }, { size: "medium" })}>
-          <Plus className="mr-1 h-3 w-3" /> New {label}
-        </Button>
-      }
-    >
-      {data && data.entities.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No {label} yet.</p>
-      ) : (
-        <div className={CARD_FRAME_GRID}>
-          {(data?.entities ?? []).map((entity) => (
-            <EntityCard key={entity.id} item={entity} />
-          ))}
-        </div>
-      )}
     </Panel>
   );
 };
@@ -80,7 +58,7 @@ const KindLink = ({ kind }: { kind: { id: string; label: string } }) => (
 );
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
-const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
+export const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
   const rows: [string, React.ReactNode][] = [];
   const links = (kinds: { id: string; label: string }[]) => (
     <span className="flex flex-wrap gap-x-2">
@@ -90,17 +68,37 @@ const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][
     </span>
   );
   if (kind.binds.length) rows.push(["Binds", links(kind.binds)]);
-  if (kind.bears.length) rows.push(["Bears", links(kind.bears)]);
-  for (const glow of fluorescencesOf(kind))
-    rows.push(["Fluoresces", `${glow.excitation ?? "?"} → ${glow.emission} (excitation → emission)`]);
-  if (kind.identifiers.length) rows.push(["Entries", <IdentifierBadges key="entries" identifiers={kind.identifiers} />]);
+  if (kind.bears.length) rows.push(["Carries", links(kind.bears)]);
+  for (const fluorescence of fluorescencesOf(kind))
+    rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
   return rows;
 };
+
+/** What each entity of the kind records, as declared. */
+export const KindAttributes = ({ kind }: { kind: DetailEntityKindFragment }) =>
+  kind.attributes.length > 0 && (
+    <ul className="flex flex-col gap-0.5">
+      {kind.attributes.map((a) => (
+        <li key={a.key}>
+          <span className="font-mono">{a.key}</span>{" "}
+          <span className="text-muted-foreground">
+            {a.choices?.length ? a.choices.join(" · ") : a.type.toLowerCase()}
+            {a.unit && ` (${a.unit})`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 
 export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) => {
   const kind = data.entityKind;
   const { openDialog } = useDialog();
   const region = kind.category === KindCategory.Region;
+  // A reagent has a page of its own; a link to it as a kind lands there.
+  if (kind.category === KindCategory.Reagent) return <Navigate to={reagentLink(kind.id)} replace />;
+  // A kind of another category can still act as one (a bare fluorophore is "Other"): it gets the drawing too.
+  const type = reagentTypeOf(kind);
+  const acts = type !== "other";
   return (
     <MikroEntityKind.ModelPage
       object={kind}
@@ -111,6 +109,9 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         <>
           <Button variant="outline" size="sm" onClick={() => openDialog("editentitykind", { kind }, { size: "medium" })}>
             <Pencil className="mr-1 h-3 w-3" /> Edit
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => openDialog("addbehaviour", { kind: kind.id })}>
+            <Sparkles className="mr-1 h-3 w-3" /> Add behaviour
           </Button>
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
         </>
@@ -124,22 +125,9 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               ["Key", <span key="key" className="font-mono">{kind.key}</span>],
               ["Category", `${CATEGORY_LABEL[kind.category]}: ${CATEGORY_HINT[kind.category]}`],
               ...reagentRows(kind),
-              [
-                "Attributes",
-                kind.attributes.length > 0 && (
-                  <ul key="attributes" className="flex flex-col gap-0.5">
-                    {kind.attributes.map((a) => (
-                      <li key={a.key}>
-                        <span className="font-mono">{a.key}</span>{" "}
-                        <span className="text-muted-foreground">
-                          {a.choices?.length ? a.choices.join(" · ") : a.type.toLowerCase()}
-                          {a.unit && ` (${a.unit})`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ),
-              ],
+              ["Attributes", <KindAttributes key="attributes" kind={kind} />],
+              ["Structure", kind.smiles && <span key="smiles" className="break-all font-mono">{kind.smiles}</span>],
+              ["Listed in", kind.identifiers.length > 0 && <span key="listed" className="flex flex-wrap gap-1"><ListedIn identifiers={kind.identifiers} /></span>],
               ["Made", <When key="made" at={kind.createdAt} />],
             ]}
           />
@@ -150,24 +138,26 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
     >
       <PageBody>
         <ObjectHeader
-          tile={<CategoryTile category={kind.category} size="lg" />}
+          tile={acts ? <GlyphTile icon={REAGENT_ICON[type]} size="lg" /> : <KindTile kind={kind} size="lg" />}
           title={kind.label}
           trail={<MikroEntityKind.ListLink className="hover:text-foreground hover:underline">Entity Kinds</MikroEntityKind.ListLink>}
           chips={
             <>
-              <Chip>{CATEGORY_LABEL[kind.category]}</Chip>
+              <Chip>{acts ? REAGENT_LABEL[type] : CATEGORY_LABEL[kind.category]}</Chip>
               <IdChip value={kind.key} />
+              <ListedIn identifiers={kind.identifiers} />
             </>
           }
         >
           {kind.description && <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{kind.description}</p>}
         </ObjectHeader>
+        {acts && <ReagentOverview kind={kind} type={type} />}
+        {region ? <Measured region={kind.id} /> : <KindEntityTable kind={kind} />}
         {kind.smiles && (
           <Panel title="Structure">
             <StructureView smiles={kind.smiles} />
           </Panel>
         )}
-        {region ? <Measured region={kind.id} /> : <Entities kind={kind.id} label={kind.label} />}
         <ShownIn kind={kind.id} />
       </PageBody>
     </MikroEntityKind.ModelPage>

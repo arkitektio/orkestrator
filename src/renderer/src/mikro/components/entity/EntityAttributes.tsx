@@ -1,16 +1,20 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { Button } from "@/core/ui/button";
-import { EyeOff } from "lucide-react";
 import type { ParameterFragment } from "../../api/graphql";
 import type { AttributedEntity } from "../../forms/entity/EditEntityAttributesForm";
-import { None, Panel, PropertyGrid, When } from "../knowledge/parts";
+import { Panel, PropertyGrid, When } from "../knowledge/parts";
+import { AttributeCell } from "./AttributeCell";
 
 type Change = { date: string; user?: { sub: string } | null; attributes: unknown };
 
 const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
 const text = (value: unknown) => (typeof value === "boolean" ? (value ? "yes" : "no") : String(value));
 
-/** Its kind's attributes and its values; undeclared leftovers (a dropped attribute) shown too. */
+/**
+ * Its kind's attributes and its values; undeclared leftovers (a dropped
+ * attribute) shown too. Double-click a value to change it, right-click it for
+ * the values it held before.
+ */
 export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity; history: readonly Change[] }) => {
   const { openDialog } = useDialog();
   const values = (entity.attributes ?? {}) as Record<string, unknown>;
@@ -20,15 +24,8 @@ export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity
   const rows: [string, React.ReactNode][] = [
     ...declared.map((spec): [string, React.ReactNode] => [
       labelOf(spec),
-      entity.withheldAttributes.includes(spec.key) ? (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <EyeOff className="h-3 w-3" /> blinded
-        </span>
-      ) : spec.key in values ? (
-        text(values[spec.key])
-      ) : (
-        <None />
-      ),
+      // Its saves are already on the page, so right-click asks for nothing; the unit is in the label.
+      <AttributeCell key={spec.key} entity={entity} spec={{ ...spec, unit: null }} history={history} />,
     ]),
     ...leftovers.map((key): [string, React.ReactNode] => [`${key} (no longer declared)`, text(values[key])]),
   ];

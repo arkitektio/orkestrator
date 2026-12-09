@@ -87,6 +87,7 @@ export const MIKRO_HELP = {
         <>Pick <b>Quad</b> in the view switch at the bottom right to see the XY, XZ and YZ slices beside the 3D view. Click in a slice to move the crosshair there: the other slices follow, and the 3D view shows where they cut. Zooming one slice zooms all three, and the button next to a panel’s name enlarges it.</>,
         <>To look at a stack from the side, open the view settings (the gear at the bottom right of the canvas) and pick another <b>Plane</b>, e.g. <b>XZ</b>; the Z slider then moves through the axis you now look down. Flat layers show <b>flat in this view</b> until you switch back, and camera tours only play in <b>XY</b>.</>,
         <>The <b>Info</b> tab shows what the dataset is, what it was derived from and what was derived from it.</>,
+        <>The <b>Acquisition</b> tab shows how it was acquired, as far as that was recorded: when, the light path and its instrument, how the microscope stood, and the OME metadata and source header in full. Type into a search box there to find a value by its name.</>,
       ]}
     />
   ),
@@ -190,7 +191,7 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="Projects are pieces of work, such as a study. A project holds the entities added to it, and everything they are made of: adding a mouse adds its slices and cells."
       steps={[
-        <>Press <b>New Project</b> to make one.</>,
+        <>Press <b>New Project</b>, name it and press <b>Create and design</b>: its design page opens, where you say what may be in it, how it is grouped and who is kept blind.</>,
         <>Select entities and choose <b>Add to Project…</b> in their menu, or drag them onto a project.</>,
         <>Choose <b>Pin / Unpin on Home</b> in a project’s menu to keep it on the Mikro home; <b>Pinned</b> lists yours.</>,
       ]}
@@ -203,6 +204,31 @@ export const MIKRO_HELP = {
         <>Press <b>Pin to Home</b> to keep it on the Mikro home. Press <b>Add Entities</b> to add more. Turn on <b>with their parts</b> to list everything they are made of.</>,
         <>Press × on a row to take an entity out of the project; the entity itself stays.</>,
         <><b>Events</b> and <b>Measurements</b> list what was done to its entities and their parts.</>,
+        <>Press <b>Design</b> (your own projects only) to open its design page.</>,
+      ]}
+    />
+  ),
+  protocolEdit: (
+    <PageHelp
+      intro="A protocol, written on its own page: its steps, who takes part, and what is noted each time it is done."
+      steps={[
+        <>A new protocol starts with <b>What does it do?</b>: pick <b>Alter</b> (treated, stays what it is), <b>Transform</b> (becomes something else), <b>Create</b> (something new appears), <b>Combine</b> (several in, one out) or <b>End</b> (used up). It sets the participants; <b>Start blank</b> sets none.</>,
+        <>Write the <b>Steps</b> as you would in a notebook.</>,
+        <>Under <b>Participants</b>, the left side is <b>what goes in</b> and the right side <b>what comes out</b>. Press <b>Add what goes in</b> (or <b>comes out</b>), pick what it is (a subject, a specimen, a reagent…), then which kinds and how many. The pencil on a participant changes it.</>,
+        <>Under <b>Noted for each event</b>, press <b>Add</b> for every value to write down: a temperature, a duration. What is noted per participant (a reagent's volume) is set on that participant, under its pencil.</>,
+        <>Press <b>Save</b>. Editing a protocol saves its next version; events already recorded keep theirs.</>,
+      ]}
+    />
+  ),
+  projectDesign: (
+    <PageHelp
+      intro="A project's design, one section under the other: what may be in it, how its members sort into groups, who is kept blind, and members to add by hand. Nothing changes until you save."
+      steps={[
+        <>Under <b>Layout</b>, press <b>Slot</b> to say what kinds it takes and how many. Tick <b>Bring in whatever took part in an event</b> to fill a slot by rule.</>,
+        <>Under <b>Groups</b>, press <b>Group</b> and say which recorded event sorts a member into it.</>,
+        <>Under <b>Blinding</b>, pick the protocols to keep from blind members and click a member to blind them.</>,
+        <>Watch the <b>Preview</b> tab on the right: it shows how many members each slot and group would hold, or why the design is refused.</>,
+        <>Press <b>Save Design</b> to save and go back to the project, or <b>Cancel</b> to leave it as it was.</>,
       ]}
     />
   ),
@@ -221,16 +247,18 @@ export const MIKRO_HELP = {
       intro="One thing: what it is part of, what was done to it, and the data about it."
       steps={[
         <>The <b>Timeline</b> lists its events and measurements, newest first. Turn off <b>with what it is part of</b> to hide those inherited from the things above it.</>,
-        <>Press <b>New part</b> to make something that is part of it.</>,
+        <>Press <b>Record Event</b> at the start of the <b>Timeline</b> and pick what was done: each protocol it can take part in is listed with the role it would have. If the protocol is not written down yet, pick <b>New protocol…</b>: it opens on its own page, and once saved you come back here with its first event ready to record.</>,
+        <>Press <b>New Part</b>, pick what kind of thing it is by its symbol and name it.</>,
         <>Drag a dataset or a shape onto it to say the data measures or marks it.</>,
       ]}
     />
   ),
   entityKinds: (
     <PageHelp
-      intro="Kinds of things: Animal, Slice, Cell, MAP2. Every entity has one; a channel or a shape can show one."
+      intro="Kinds of things: Animal, Slice, Cell, MAP2. Every entity has one; a channel or a shape can show one. Reagents are kinds too, but they have a list of their own under Reagents."
       steps={[
-        <>Press <b>New</b> to make a kind. A kind that exists already is kept as it is.</>,
+        <>Press <b>New Kind</b> to make a kind: pick what sort of thing it is by its icon and name it. A kind that exists already is kept as it is.</>,
+        <>Under <b>What each one of them records</b>, add what every entity of the kind should note: genotype, sex, date of birth.</>,
         <>Click a kind to see its entities and the data that shows it.</>,
       ]}
     />
@@ -238,7 +266,31 @@ export const MIKRO_HELP = {
   entityKind: (
     <PageHelp
       intro="One kind of thing: its entities, and the channels and shapes that show it."
-      steps={[<>Press <b>New</b> beside <b>Entities</b> to make one of this kind.</>]}
+      steps={[
+        <><b>Entities</b> is a table: one row each, one column for everything the kind records. Press <b>Add column</b> to record something more (genotype, sex), the pencil on a row to fill in its values, and <b>New</b> to make one of this kind.</>,
+        <>Press <b>Edit</b> to rename it, change what its entities record, or search a database under <b>Listed in</b> to link an entry.</>,
+      ]}
+    />
+  ),
+  reagents: (
+    <PageHelp
+      intro="Reagents: the antibodies, dyes, fluorescent proteins and compounds samples are treated with. Recording which ones touched a sample is how a channel knows what it shows."
+      steps={[
+        <>Press <b>New Reagent</b> and pick what it is, then type its name into the search box to find it in a public database (Antibody Registry, FPbase, PubChem, UniProt): picking an entry fills in what the database knows.</>,
+        <>Nothing found? Fill in <b>Raised in</b>, <b>Against</b> and <b>Carries</b> yourself. Under a field, <b>Find in UniProt</b> or <b>Find it in FPbase</b> looks up that one thing.</>,
+        <>Click a reagent to see what it does and its lots.</>,
+      ]}
+    />
+  ),
+  reagent: (
+    <PageHelp
+      intro="One reagent: what it carries, what it binds, the species it was raised in, where it is excited and where it fluoresces, and its lots and preps."
+      steps={[
+        <>Under <b>What it does</b>, click what it binds or carries to open that kind.</>,
+        <>Press <b>New lot</b> beside <b>Lots and preps</b> to add the tube you actually have. <b>Add column</b> records something for every lot: a lot number, an expiry date, a dilution.</>,
+        <>Click a database chip under the title (such as <b>RRID:AB_…</b>) to open its entry in your browser.</>,
+        <>Press <b>Edit</b> to rename it, change what it binds and carries, or search a database under <b>Listed in</b> to link an entry.</>,
+      ]}
     />
   ),
   atlases: (
@@ -254,6 +306,28 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="One atlas: its frame, its volumes and its structure tree."
       steps={[<>Expand the tree and click a structure to see which datasets are registered within it.</>]}
+    />
+  ),
+  instruments: (
+    <PageHelp
+      intro="Instruments are the microscopes data was acquired on, each stored once by its optics, newest first. One nobody has named yet shows a short reference; every row lists the objectives, light sources and detectors it holds and how many datasets were acquired on it."
+      steps={[
+        <>An instrument is stored when data arrives with the microscope it was acquired on. There is nothing to create here.</>,
+        <>Type into <b>Search instruments…</b> to find one by its name or reference.</>,
+        <>Click an instrument to see its light path, every part it has and what was acquired on it.</>,
+        <>Right-click an instrument and pick <b>Name Instrument…</b> to give it the name your facility calls it by.</>,
+      ]}
+    />
+  ),
+  instrument: (
+    <PageHelp
+      intro="One instrument: its light path with every part it has, the parts of which only one is used at a time, and the datasets acquired on it. This is the instrument itself, not how it was set for one acquisition."
+      steps={[
+        <>Press <b>Name</b> (or <b>Rename</b>) to say what your facility calls it. Its optics and its datasets stay as they are.</>,
+        <>Under <b>Acquired on it</b>, click a dataset to open it. Press <b>Show more</b> for older ones.</>,
+        <>Hover a part of the drawing to read what is recorded about it. Click the drawing to open it in 3D.</>,
+        <>To see how it was set for a dataset, open the dataset and its <b>Acquisition</b> tab.</>,
+      ]}
     />
   ),
   atlasStructure: (

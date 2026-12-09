@@ -167,7 +167,7 @@ export const EntityTimeline = ({
   if (entries.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        Nothing recorded yet. Record an event on a protocol’s page, or a measurement from its datasets.
+        Nothing recorded yet. Measurements come from its datasets.
       </div>
     );
   }

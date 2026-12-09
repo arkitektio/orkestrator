@@ -1,4 +1,6 @@
 import { useDialog } from "@/core/dialogs/registry";
+import { useNavigate } from "react-router-dom";
+import { editProtocolLink } from "../components/protocol/links";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroProtocol } from "@/core/linkers";
@@ -54,7 +56,8 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
   const { openDialog } = useDialog();
   const latest = protocol.versions[0];
   const declared = protocol.roles.filter((role) => !role.implicit).length;
-  const edit = () => openDialog("createprotocol", { protocol: protocol.id }, { size: "large" });
+  const navigate = useNavigate();
+  const edit = () => navigate(editProtocolLink(protocol.id));
 
   return (
     <MikroProtocol.ModelPage

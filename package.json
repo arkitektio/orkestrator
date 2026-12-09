@@ -7,7 +7,7 @@
   "type": "module",
   "author": "jhnnsrs",
   "homepage": "https://arkitekt.live",
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.26.0",
   "resolutions": {
     "vite": "^7.2.6"
   },
@@ -72,9 +72,11 @@
     "fzstd": "^0.1.1",
     "hyparquet": "^1.28.2",
     "hyparquet-writer": "0.16.9",
+    "input-otp": "^1.5.0",
     "maplibre-gl": "^6.11.2",
     "meshoptimizer": "1.2.0",
     "monaco-editor": "0.56.0",
+    "openchemlib": "^9.26.0",
     "react-map-gl": "^8.1.3",
     "reselect": "^5.1.1",
     "sherpa-onnx-node": "1.13.8",
@@ -82,6 +84,7 @@
     "socks-proxy-agent": "^10.1.0",
     "systeminformation": "^5.33.15",
     "undici": "^8.10.2",
+    "vaul": "^1.1.2",
     "webbluetooth": "7.1.0",
     "zundo": "^2.3.0",
     "zustand": "^5.0.12"

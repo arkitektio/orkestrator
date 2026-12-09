@@ -1,25 +1,36 @@
-import { ChoicesField } from "@/core/forms/ChoicesField";
+import { keyOf } from "../../components/entity/parameterKeys";
 import { Button } from "@/core/ui/button";
-import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { Plus, X } from "lucide-react";
+import { Input } from "@/core/ui/input";
+import { Calendar, Hash, ListChecks, Plus, Ruler, ToggleLeft, Type, X } from "lucide-react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ParameterType, type ParameterFragment } from "../../api/graphql";
+import { type IconChoice, IconChoices } from "../../components/entity/reagentIcons";
 
 /** One declared parameter or attribute as the form holds it; `choices` comma-separated. */
 export type DeclarationRow = { key: string; type: ParameterType; unit: string; choices: string };
 
-const TYPES = Object.values(ParameterType).map((value) => ({ label: value.toLowerCase(), value }));
+const TYPES: IconChoice<ParameterType>[] = [
+  { value: ParameterType.Float, label: "Number", icon: Ruler },
+  { value: ParameterType.Int, label: "Whole number", icon: Hash },
+  { value: ParameterType.String, label: "Text", icon: Type },
+  { value: ParameterType.Bool, label: "Yes / no", icon: ToggleLeft },
+  { value: ParameterType.Choice, label: "One of…", icon: ListChecks },
+  { value: ParameterType.Date, label: "Date", icon: Calendar },
+];
+
+export const blankDeclaration = (): DeclarationRow => ({ key: "", type: ParameterType.Float, unit: "", choices: "" });
 
 export const declarationRows = (specs?: readonly ParameterFragment[] | null): DeclarationRow[] =>
   (specs ?? []).map((p) => ({ key: p.key, type: p.type, unit: p.unit ?? "", choices: (p.choices ?? []).join(", ") }));
 
 export const declarationsOf = (rows: DeclarationRow[] = []) =>
   rows
-    .filter((row) => row.key.trim())
+    // "is ugly" is sent as "is_ugly": the server takes letters, digits and underscores.
+    .filter((row) => keyOf(row.key))
     .map((row) => ({
-      key: row.key.trim(),
+      key: keyOf(row.key),
       type: row.type,
-      unit: row.unit.trim() || undefined,
+      unit: (row.type === ParameterType.Float || row.type === ParameterType.Int) && row.unit.trim() ? row.unit.trim() : undefined,
       choices:
         row.type === ParameterType.Choice
           ? row.choices
@@ -29,53 +40,58 @@ export const declarationsOf = (rows: DeclarationRow[] = []) =>
           : undefined,
     }));
 
-const Row = ({ name, onRemove, placeholder }: { name: string; onRemove: () => void; placeholder: string }) => {
-  const type = useWatch({ name: `${name}.type` });
+/** One declaration's inputs at `name`: its name, its sort by a pill, then a unit or choices. `stacked` puts them under each other (a popover). */
+export const DeclarationRowFields = ({ name, onRemove, placeholder, stacked }: { name: string; onRemove?: () => void; placeholder: string; stacked?: boolean }) => {
+  const { register, setValue } = useFormContext();
+  const type = (useWatch({ name: `${name}.type` }) as ParameterType | undefined) ?? ParameterType.Float;
+  const numeric = type === ParameterType.Float || type === ParameterType.Int;
   return (
-    <div className="grid grid-cols-[1fr_8rem_1fr_auto] items-end gap-2">
-      <StringField name={`${name}.key`} label="Key" placeholder={placeholder} />
-      <ChoicesField name={`${name}.type`} label="Type" options={TYPES} />
-      {type === ParameterType.Choice ? (
-        <StringField name={`${name}.choices`} label="Choices" placeholder="WT, HET, KO" />
-      ) : (
-        <StringField name={`${name}.unit`} label="Unit" placeholder={type === ParameterType.Date ? "" : "µl"} />
+    <div className={stacked ? "grid gap-2" : "flex flex-wrap items-center gap-2"}>
+      <Input className={stacked ? "h-8" : "h-8 w-44"} placeholder={placeholder} aria-label="Name" autoFocus={stacked} {...register(`${name}.key`)} />
+      <IconChoices compact label="Sort of value" options={TYPES} value={type} onChange={(next) => setValue(`${name}.type`, next, { shouldDirty: true })} />
+      {numeric && <Input className="h-8 w-20" placeholder="µl" aria-label="Unit" {...register(`${name}.unit`)} />}
+      {type === ParameterType.Choice && <Input className="h-8 w-56" placeholder="WT, HET, KO" aria-label="Choices" {...register(`${name}.choices`)} />}
+      {onRemove && (
+        <Button type="button" variant="ghost" size="icon" className="ml-auto" onClick={onRemove} aria-label="Remove">
+          <X className="h-4 w-4" />
+        </Button>
       )}
-      <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove">
-        <X className="h-4 w-4" />
-      </Button>
     </div>
   );
 };
 
-/** Rows of `{key, type, unit, choices}` at `name`: a protocol's or role's parameters, a kind's attributes. */
+/**
+ * Rows of `{key, type, unit, choices}` at `name`: a protocol's or a
+ * participant's parameters, a kind's attributes. Each is a name and what sort
+ * of value it is, picked by a pill; a number asks for its unit, "one of" for
+ * its choices.
+ */
 export const ParameterDeclarations = ({
   name,
   title,
-  add = "Parameter",
+  empty,
+  add = "Add",
   placeholder = "volume",
 }: {
   name: string;
-  title: string;
+  /** A heading; left out where a panel already names it. */
+  title?: string;
+  empty?: string;
   add?: string;
   placeholder?: string;
 }) => {
   const { control } = useFormContext();
   const { fields, append, remove } = useFieldArray({ control, name });
   return (
-    <fieldset className="grid gap-2">
-      <legend className="text-sm font-medium">{title}</legend>
+    <div className="grid gap-2">
+      {title && <span className="text-sm font-medium">{title}</span>}
+      {fields.length === 0 && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
       {fields.map((field, index) => (
-        <Row key={field.id} name={`${name}.${index}`} onRemove={() => remove(index)} placeholder={placeholder} />
+        <DeclarationRowFields key={field.id} name={`${name}.${index}`} onRemove={() => remove(index)} placeholder={placeholder} />
       ))}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="justify-self-start"
-        onClick={() => append({ key: "", type: ParameterType.Float, unit: "", choices: "" })}
-      >
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => append(blankDeclaration())}>
         <Plus className="mr-1 h-3 w-3" /> {add}
       </Button>
-    </fieldset>
+    </div>
   );
 };

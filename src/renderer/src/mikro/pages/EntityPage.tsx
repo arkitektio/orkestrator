@@ -5,7 +5,7 @@ import { MikroEntity, MikroEntityKind, MikroProject } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { Switch } from "@/core/ui/switch";
-import { BrainCircuit, ChevronRight, ClipboardPlus, Plus } from "lucide-react";
+import { BrainCircuit, ChevronRight, Plus } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useGetEntityQuery, useGetInstanceMentionsQuery, useGetProjectsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
@@ -15,8 +15,9 @@ import { CATEGORY_LABEL } from "../components/entity/categories";
 import { EntityAttributes } from "../components/entity/EntityAttributes";
 import { ancestorsOf } from "../components/entity/entityFacts";
 import { EntityTimeline } from "../components/entity/EntityTimeline";
+import { RecordEventButton } from "../components/entity/RecordEventButton";
 import { ScalarTable } from "../components/entity/ScalarTable";
-import { CategoryTile } from "../components/knowledge/icons";
+import { KindTile } from "../components/entity/kindIcons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, When, who } from "../components/knowledge/parts";
@@ -105,9 +106,6 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
       actions={<MikroEntity.Actions object={entity} />}
       pageActions={
         <>
-          <Button variant="outline" size="sm" onClick={() => openDialog("recordeventfor", { entity: entity.id })}>
-            <ClipboardPlus className="mr-1 h-3 w-3" /> Record Event
-          </Button>
           <Button variant="outline" size="sm" onClick={newPart}>
             <Plus className="mr-1 h-3 w-3" /> New Part
           </Button>
@@ -137,7 +135,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
     >
       <PageBody>
         <ObjectHeader
-          tile={<CategoryTile category={entity.kind.category} size="lg" />}
+          tile={<KindTile kind={entity.kind} size="lg" />}
           title={entity.name}
           trail={
             ancestors.length > 0 &&
@@ -173,7 +171,8 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
             </label>
           }
         >
-          <div className="p-3">
+          <div className="grid gap-3 p-3">
+            <RecordEventButton entity={entity.id} />
             <EntityTimeline
               entityId={entity.id}
               history={entity.history}

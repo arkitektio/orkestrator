@@ -38,13 +38,13 @@ type Shown = Reading['shows'][number]
 
 /** The bonds a shown kind was reached by: ★ fluorophore · the reagent bearing it › what that binds › … › the kind. */
 const BondChain = ({ shown }: { shown: Shown }) => {
-  const [glow, ...reagents] = shown.path
-  if (!glow) return null
+  const [fluorophore, ...reagents] = shown.path
+  if (!fluorophore) return null
   return (
     <div className="flex flex-wrap items-center gap-1 text-xs">
       <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5">
         <Sparkle className="size-3 text-primary" />
-        <Kind kind={glow} />
+        <Kind kind={fluorophore} />
       </span>
       {reagents.map((reagent, i) => (
         <Fragment key={reagent.id}>

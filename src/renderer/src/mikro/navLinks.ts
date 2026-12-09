@@ -1,4 +1,4 @@
-import { Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, PenTool, ScanSearch, Share2, Table2 } from "lucide-react";
+import { Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical } from "lucide-react";
 
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
@@ -31,9 +31,11 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Projects", route: "/mikro/projects", keywords: ["studies", "experiments", "cohorts"], group: "Knowledge", icon: Briefcase, description: "Pieces of work and their entities" },
   { label: "Entities", route: "/mikro/entities", keywords: ["animals", "samples", "specimens", "subjects", "things", "cells"], group: "Knowledge", icon: Boxes, description: "The things data is about" },
   { label: "Entity Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: "Knowledge", icon: Shapes, description: "Kinds of things" },
+  { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: "Knowledge", icon: FlaskConical, description: "Antibodies, dyes and compounds" },
   { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: "Knowledge", icon: ClipboardList, description: "What was done to them, and when" },
   { label: "Measurements", route: "/mikro/measurementevents", keywords: ["acquisitions", "sessions", "scans", "imaging"], group: "Knowledge", icon: ScanLine, description: "When data was acquired, of what" },
   { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: "Knowledge", icon: BrainCircuit, description: "Reference frames and their structure trees" },
+  { label: "Instruments", route: "/mikro/instruments", keywords: ["microscopes", "optics", "light path", "objectives", "lasers", "detectors", "hardware"], group: "Knowledge", icon: Microscope, description: "Microscopes, by their optics" },
   { label: "Scalars", route: "/mikro/scalardatasets", keywords: ["values", "measurements", "metrics", "quantities"], group: "Data", icon: Sigma, description: "One value about one thing" },
   { label: "Collaborations", route: "/mikro/collaborations", keywords: ["share", "guests", "invite", "spaces"], group: "Sharing", icon: Share2, description: "What guests are granted" },
 ];

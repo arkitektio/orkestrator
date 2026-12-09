@@ -1,29 +1,22 @@
 import { useDialog } from '@/core/dialogs/registry'
 import { DialogBody, DialogDescription, DialogHeader, DialogTitle } from '@/core/ui/dialog'
 import { ErrorNote } from '@/core/ui/error-note'
-import { ChevronRight } from 'lucide-react'
-import {
-  type KindCategory,
-  type ProtocolRoleFragment,
-  RoleDirection,
-  useGetPlayableProtocolsQuery
-} from '../../api/graphql'
-import { IconTile, OBJECT_ICON } from '../../components/knowledge/icons'
+import { ChevronRight, Plus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useGetPlayableProtocolsQuery } from '../../api/graphql'
+import { GlyphTile } from '../../components/entity/reagentIcons'
+import { canPlay, roleIcon, roleName } from '../../components/entity/roles'
+import { newProtocolLink } from '../../components/protocol/links'
 import { admits } from '../../components/knowledge/tables'
 
-/** Whether an entity of this kind can fill the role: one naming no kinds and no categories takes anything. */
-export const canPlay = (
-  role: ProtocolRoleFragment,
-  kind: { key: string; category: KindCategory }
-) =>
-  role.direction === RoleDirection.In &&
-  ((!role.kinds.length && !role.categories.length) ||
-    role.kinds.includes(kind.key) ||
-    role.categories.includes(kind.category))
-
-/** Record an event an entity took part in: each protocol it can take part in, once per role it can fill. */
+/**
+ * Record an event an entity took part in: each protocol it can take part in,
+ * once per role it can fill, and a way to write a new protocol right here
+ * when none of them is the one that was done.
+ */
 export const RecordEventForEntityForm = ({ entity }: { entity: string }) => {
-  const { openDialog } = useDialog()
+  const { openDialog, closeDialog } = useDialog()
+  const navigate = useNavigate()
   const { data, error, loading } = useGetPlayableProtocolsQuery({
     variables: { entity },
     fetchPolicy: 'cache-and-network'
@@ -38,25 +31,17 @@ export const RecordEventForEntityForm = ({ entity }: { entity: string }) => {
       <DialogHeader>
         <DialogTitle>Record event{data && ` for ${data.entity.name}`}</DialogTitle>
         <DialogDescription>
-          {kind
-            ? `The protocols a ${kind.label} can take part in, and as what.`
-            : 'Which protocol, and in which role?'}
+          {kind ? `What was done to this ${kind.label}?` : 'What was done?'}
         </DialogDescription>
       </DialogHeader>
-      <DialogBody className="grid gap-2">
+      <DialogBody className="gap-2">
         {error && <ErrorNote error={error} title="Couldn't load the protocols" />}
         {!data && loading && <p className="text-sm text-muted-foreground">Loading protocols…</p>}
-        {data && choices.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No protocol has a role a {kind?.label ?? 'thing of this kind'} can fill. Add one in the
-            protocol editor.
-          </p>
-        )}
         {choices.map(({ protocol, role }) => (
           <button
             key={`${protocol.id}:${role.key}`}
             type="button"
-            className="flex items-center gap-3 rounded-lg border border-border/60 p-3 text-left hover:bg-muted/40"
+            className="flex items-center gap-3 rounded-lg border border-border/60 p-2.5 text-left hover:bg-muted/40"
             onClick={() =>
               openDialog(
                 'recordevent',
@@ -65,20 +50,39 @@ export const RecordEventForEntityForm = ({ entity }: { entity: string }) => {
               )
             }
           >
-            <IconTile icon={OBJECT_ICON.protocol} size="sm" />
+            <GlyphTile icon={roleIcon(role)} size="lg" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">{protocol.name}</span>
               <span className="text-xs text-muted-foreground">
-                as{' '}
-                <span className="font-medium text-foreground">
-                  {role.implicit ? 'reagent used' : role.key}
-                </span>{' '}
-                · takes {admits(role)} · v{protocol.version.number}
+                as <span className="font-medium text-foreground">{roleName(role)}</span>
+                {' · '}takes {admits(role)} · v{protocol.version.number}
               </span>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         ))}
+        {/* Always there: the protocol that was done may not be written down yet. */}
+        {kind && (
+          <button
+            type="button"
+            className="flex items-center gap-3 rounded-lg border border-dashed border-border p-2.5 text-left text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+            onClick={() => {
+              closeDialog()
+              navigate(newProtocolLink(entity))
+            }}
+          >
+            <GlyphTile icon={Plus} size="lg" className="border-dashed bg-transparent" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium text-foreground">New protocol…</span>
+              <span className="text-xs">
+                {choices.length === 0
+                  ? `No protocol takes a ${kind.label} yet. Write one, then record it.`
+                  : 'Something else was done. Write it down, then record it.'}
+              </span>
+            </div>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )}
       </DialogBody>
     </>
   )

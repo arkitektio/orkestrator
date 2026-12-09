@@ -18,6 +18,9 @@ mutation UpdateEntity($input: UpdateEntityInput!) {
   updateEntity(input: $input) {
     ...ListEntity
     description
+    # So an edited table cell updates in place, without a refetch.
+    attributes
+    withheldAttributes
   }
 }
 

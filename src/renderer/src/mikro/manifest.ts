@@ -24,6 +24,8 @@ export const manifest: ModuleManifest = {
     // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
     { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
     { identifier: "@mikro/atlasstructure", name: "Atlas Structure", datum: false, path: "atlasstructures/:id", description: "One structure of an atlas, such as CA1: a node of its tree and a label of its annotation volume. Datasets are registered within it." },
+    // A microscope by its optics. Reference, not data: data names the instrument it was acquired on.
+    { identifier: "@mikro/instrument", name: "Instrument", datum: false, path: "instruments/:id", description: "A microscope by its optics: every part it has, the paths light can take between them, and the parts of which one is used at a time. Stored once by content, so the same optics are always the same instrument." },
     // One value computed from data, in a space with no axes.
     { identifier: "@mikro/scalardataset", name: "Scalar", datum: true, path: "scalardatasets/:id", description: "One value about one thing, such as a length or a count: a quantity with a unit, or a code, derived from the data it was computed from." },
     { identifier: "@mikro/folder", name: "Folder", datum: true, path: "folders/:id", description: "Folders group your datasets and files together, just like folders in a file system." },

@@ -1,19 +1,21 @@
 import { CreatableListSearchField } from '@/core/forms/CreatableListSearchField'
 import { CreateableSearchField } from '@/core/forms/CreateableSearchField'
-import { Button } from '@/core/ui/button'
-import { Input } from '@/core/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/core/ui/select'
+import { reportError } from '@/core/notify/reportError'
 import { StringField } from '@arkitektio/bsx/ports/forms/StringField'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { useFormContext } from 'react-hook-form'
 import {
+  type KindCandidateFragment,
   KindCategory,
+  KindSource,
   useEnsureEntityKindMutation,
   useEntityKindOptionsLazyQuery,
   useFluorophoreOptionsLazyQuery
 } from '../../api/graphql'
 import { behavioursOf } from './behaviours'
-import { FLUOROPHORES, type FluorophorePreset, nm, presetOf } from './fluorophores'
+import { FindInDatabase } from './DatabaseSearch'
+import { type FluorophorePreset, nm, presetOf } from './fluorophores'
+import { SOURCE_LABEL } from './reagentTypes'
 import { kindKeyOf } from './mentionTargets'
 import { useKindPicker } from './pickers'
 
@@ -63,7 +65,7 @@ export const useEnsureFluorophore = () => {
   )
 }
 
-/** Search kinds that glow; typing a known dye (AF488, DAPI, mCherry…) makes it with its peaks. */
+/** Search kinds that fluoresce; typing a known dye (AF488, DAPI, mCherry…) makes it with its peaks. */
 export const useFluorophorePicker = () => {
   const [searchFluorophores] = useFluorophoreOptionsLazyQuery()
   const ensureFluorophore = useEnsureFluorophore()
@@ -82,7 +84,7 @@ export const useFluorophorePicker = () => {
       const preset = presetOf(label)
       if (!preset)
         throw new Error(
-          `No peaks known for "${label}": add it under "New fluorophore" with its peaks`
+          `No peaks known for "${label}": find it in FPbase below, so it comes with its peaks`
         )
       return ensureFluorophore(preset)
     },
@@ -91,71 +93,60 @@ export const useFluorophorePicker = () => {
   return { search, create }
 }
 
-/** A fluorophore the presets don't know: name and peaks, made on the spot and picked into `name`. */
-const NewFluorophore = ({ name }: { name: string }) => {
-  const form = useFormContext()
-  const ensureFluorophore = useEnsureFluorophore()
-  const [open, setOpen] = useState(false)
-  const [label, setLabel] = useState('')
-  const [excitation, setExcitation] = useState('')
-  const [emission, setEmission] = useState('')
-  const [error, setError] = useState<string>()
-  if (!open)
-    return (
-      <button
-        type="button"
-        className="justify-self-start text-xs text-muted-foreground hover:underline"
-        onClick={() => setOpen(true)}
-      >
-        Not listed? New fluorophore…
-      </button>
-    )
-  const add = async () => {
-    const em = Number(emission)
-    if (!label.trim() || !Number.isFinite(em) || em <= 0)
-      return setError('A name and an emission peak (nm)')
-    try {
-      const id = await ensureFluorophore({
-        label: label.trim(),
-        excitation: excitation ? Number(excitation) : null,
-        emission: em
+/**
+ * Make (or find) the kind a database entry names, with the facts it brings: its
+ * accession, its peaks, its structure. An existing kind gains the entry.
+ */
+export const useEnsureFromCandidate = () => {
+  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['GetEntityKinds'] })
+  return useCallback(
+    async (candidate: KindCandidateFragment, category?: KindCategory) => {
+      const key = kindKeyOf(candidate.label)
+      if (!key) throw new Error(`No name to call it by: ${JSON.stringify(candidate.label)}`)
+      const { data } = await ensure({
+        variables: {
+          input: {
+            key,
+            label: candidate.label,
+            category,
+            identifiers: [{ source: candidate.source, accession: candidate.accession }],
+            behaviours: behavioursOf({ excitation: candidate.excitationPeak, emission: candidate.emissionPeak }),
+            smiles: candidate.smiles ?? undefined
+          }
+        }
       })
-      form.setValue(name, id, { shouldDirty: true })
-      setOpen(false)
-      setError(undefined)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+      if (!data) throw new Error(`${candidate.label} wasn't made`)
+      return data.ensureEntityKind.id
+    },
+    [ensure]
+  )
+}
+
+/** Under a kind field: find the thing in a public database, make its kind and pick it into `name`. */
+const PickFromDatabase = ({
+  name,
+  source,
+  children
+}: {
+  name: string
+  source: KindSource
+  children?: React.ReactNode
+}) => {
+  const form = useFormContext()
+  const ensureFromCandidate = useEnsureFromCandidate()
   return (
-    <div className="grid gap-1">
-      <div className="grid grid-cols-[1fr_6rem_6rem_auto] items-center gap-2">
-        <Input
-          className="h-8"
-          placeholder="Name (CF640R)"
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <Input
-          className="h-8"
-          placeholder="Ex nm"
-          inputMode="numeric"
-          value={excitation}
-          onChange={(e) => setExcitation(e.target.value)}
-        />
-        <Input
-          className="h-8"
-          placeholder="Em nm"
-          inputMode="numeric"
-          value={emission}
-          onChange={(e) => setEmission(e.target.value)}
-        />
-        <Button type="button" size="sm" variant="outline" onClick={add}>
-          Add
-        </Button>
-      </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
+    <FindInDatabase
+      source={source}
+      onPick={async (candidate) => {
+        try {
+          form.setValue(name, await ensureFromCandidate(candidate), { shouldDirty: true })
+        } catch (error) {
+          reportError(error, `Couldn't take ${candidate.label} from ${SOURCE_LABEL[source]}`)
+        }
+      }}
+    >
+      {children}
+    </FindInDatabase>
   )
 }
 
@@ -174,14 +165,14 @@ export const FluorophoreField = ({
       <CreateableSearchField
         name={name}
         label={label}
-        description={
-          description ??
-          'The fluorophore conjugated to it. Typing a known one (AF488, Cy3, mCherry…) makes it with its peaks.'
-        }
+        placeholder="Nothing"
+        description={description}
         search={fluorophores.search}
         create={fluorophores.create}
       />
-      <NewFluorophore name={name} />
+      <PickFromDatabase name={name} source={KindSource.Fpbase}>
+        Not listed? Find it in FPbase
+      </PickFromDatabase>
     </div>
   )
 }
@@ -189,21 +180,30 @@ export const FluorophoreField = ({
 export const KindRefField = ({
   name,
   label,
-  description
+  description,
+  placeholder,
+  database
 }: {
   name: string
   label: string
-  description: string
+  description?: string
+  placeholder?: string
+  /** Given, the field offers to find the thing in that database. */
+  database?: KindSource
 }) => {
   const kinds = useKindPicker()
   return (
-    <CreateableSearchField
-      name={name}
-      label={label}
-      description={description}
-      search={kinds.search}
-      create={kinds.create}
-    />
+    <div className="grid gap-1">
+      <CreateableSearchField
+        name={name}
+        label={label}
+        description={description}
+        placeholder={placeholder}
+        search={kinds.search}
+        create={kinds.create}
+      />
+      {database && <PickFromDatabase name={name} source={database} />}
+    </div>
   )
 }
 
@@ -246,33 +246,9 @@ export const useIgGOf = () => {
 
 export const PeakFields = ({ description }: { description?: string }) => (
   <div className="grid grid-cols-2 gap-3">
-    <StringField name="excitationPeak" label="Excitation peak" placeholder="358 nm" />
-    <StringField
-      name="emissionPeak"
-      label="Emission peak"
-      placeholder="461 nm"
-      description={description}
-    />
+    <StringField name="excitationPeak" label="Excited at" placeholder="358 nm" />
+    <StringField name="emissionPeak" label="Fluoresces at" placeholder="461 nm" description={description} />
   </div>
-)
-
-/** Fill a dye from the presets: its name, peaks and what it binds. */
-export const DyePresetSelect = ({ onPick }: { onPick: (preset: FluorophorePreset) => void }) => (
-  <Select onValueChange={(key) => onPick(FLUOROPHORES.find((p) => p.key === key)!)}>
-    <SelectTrigger className="h-8">
-      <SelectValue placeholder="Fill from a known dye or fluorescent protein…" />
-    </SelectTrigger>
-    <SelectContent>
-      {FLUOROPHORES.map((p) => (
-        <SelectItem key={p.key} value={p.key}>
-          {p.label}
-          <span className="ml-2 text-xs text-muted-foreground">
-            {p.excitation}/{p.emission} nm{p.binds ? ` · binds ${p.binds}` : ''}
-          </span>
-        </SelectItem>
-      ))}
-    </SelectContent>
-  </Select>
 )
 
 export const BINDS_HINT =

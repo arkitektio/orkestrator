@@ -279,6 +279,7 @@ fragment MicroscopePath on OptikitState {
   instrument {
     id
     ref
+    name
     assets {
       ...KulisseStore
     }

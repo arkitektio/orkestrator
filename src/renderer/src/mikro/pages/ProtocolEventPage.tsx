@@ -13,7 +13,8 @@ import {
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
 import { documentOf, VersionNote } from '../components/entity/ProtocolDocument'
-import { CategoryTile, IconTile, OBJECT_ICON } from '../components/knowledge/icons'
+import { KindTile } from '../components/entity/kindIcons'
+import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
 import { InfoRail } from '../components/knowledge/InfoRail'
 import { ObjectHeader, PageBody } from '../components/knowledge/ObjectHeader'
 import {
@@ -71,7 +72,7 @@ const ParticipantTable = ({
         cell: (row) => (
           <MikroEntity.Smart object={row.entity}>
             <div className="flex items-center gap-2">
-              <CategoryTile category={row.entity.kind.category} size="sm" />
+              <KindTile kind={row.entity.kind} size="sm" />
               <MikroEntity.DetailLink object={row.entity} className="hover:underline">
                 {row.entity.name}
               </MikroEntity.DetailLink>

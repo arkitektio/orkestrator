@@ -12,6 +12,7 @@ import { Scene } from '../components/scene/Scene'
 import { SceneSwitcher } from '../components/scene/SceneSwitcher'
 import { sceneSidebarTabs, useWorkspaceScene, WorkspaceViewport } from '../components/scene/workspaceScene'
 import { DatasetFacts, DatasetLineage } from '../components/sidebars/DatasetInfoSidebar'
+import { DatasetAcquisition } from '../components/acquisition/DatasetAcquisition'
 import { MIKRO_HELP } from '../help'
 import { wholeLensContexts } from '../lenses'
 import { baseDtypeOf, formatShape } from '../specs'
@@ -135,6 +136,11 @@ export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ d
               <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
                 <DatasetFacts dataset={dataset} />
                 <DatasetLineage dataset={dataset} />
+              </div>
+            </Sidebars.Tab>
+            <Sidebars.Tab label="Acquisition">
+              <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
+                <DatasetAcquisition dataset={dataset} />
               </div>
             </Sidebars.Tab>
           </>

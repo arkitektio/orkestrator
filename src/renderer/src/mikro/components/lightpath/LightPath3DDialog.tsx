@@ -1,4 +1,7 @@
 import { DialogDescription, DialogHeader, DialogTitle } from "@/core/ui/dialog";
+import { useDialog } from "@/core/dialogs/registry";
+import { MikroInstrument } from "@/core/linkers";
+import { instrumentTitle } from "@/mikro/components/instrument/instrumentFacts";
 import { cn } from "@/core/util/utils";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useMikro } from "@/mikro/api/funcs";
@@ -259,8 +262,11 @@ export const LightPath3DDialog = ({
   state,
   assets,
   title,
+  instrument,
 }: {
   graph: LightpathGraphFragment;
+  /** The instrument this path is a part of: the header links to its page. */
+  instrument?: { id: string; ref: string } | null;
   /** How the instrument was set: beam colours and element settings. */
   state?: PathState;
   /** The uploaded models the elements name, by `ref`. */
@@ -275,6 +281,7 @@ export const LightPath3DDialog = ({
   );
   const target = useMemo(() => center(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
+  const { closeDialog } = useDialog();
   const entries = useMemo(() => layout.nodes.map((node) => node.entry).sort(inPathOrder), [layout]);
 
   return (
@@ -285,6 +292,20 @@ export const LightPath3DDialog = ({
           {layout.posed
             ? "Elements stand where their recorded poses put them, drawn by their models where uploaded."
             : "Recorded elements on a generic stand. The faint parts are context, not on record."}
+          {instrument && (
+            <>
+              {" "}
+              This is the part that was in use of{" "}
+              <MikroInstrument.DetailLink
+                object={instrument}
+                className="text-foreground underline decoration-dotted underline-offset-2"
+                onClick={() => closeDialog()}
+              >
+                {instrumentTitle(instrument)}
+              </MikroInstrument.DetailLink>
+              .
+            </>
+          )}
         </DialogDescription>
       </DialogHeader>
 

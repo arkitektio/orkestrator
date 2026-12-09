@@ -1,0 +1,24 @@
+import { type ParameterFragment, ParameterType } from "../../api/graphql";
+
+/**
+ * The server names a parameter, an attribute or a participant by a key of
+ * letters, digits and underscores that starts with a letter. People type
+ * "is ugly" or "date of birth": this is the key that becomes ("is_ugly").
+ * Empty when nothing usable was typed.
+ */
+export const keyOf = (typed: string): string =>
+  typed
+    .trim()
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^[^A-Za-z]+/, "")
+    .replace(/_+$/, "");
+
+/** A key as a heading reads: "date_of_birth" → "date of birth". */
+export const keyLabel = (key: string): string => key.replace(/_+/g, " ");
+
+/** A recorded value as it reads in a cell: yes/no for a switch, its unit after a number, empty when blank. */
+export const attributeText = (spec: Pick<ParameterFragment, "type" | "unit">, value: unknown): string => {
+  if (value === null || value === undefined || value === "") return "";
+  if (spec.type === ParameterType.Bool) return value ? "yes" : "no";
+  return spec.unit ? `${String(value)} ${spec.unit}` : String(value);
+};

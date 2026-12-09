@@ -1,0 +1,80 @@
+# An instrument is its optics, stored once by content; its name is a label a
+# facility may give it, and many have none. A row then tells one from another
+# by what it holds, so the list carries each element's kind and make, and
+# nothing of its geometry.
+fragment ListInstrument on Instrument {
+  id
+  ref
+  name
+  createdAt
+  datasetCount
+  graph {
+    elements {
+      id
+      label
+      kind
+      manufacturer
+      model
+    }
+  }
+}
+
+# The whole instrument: every element and edge, and the models its elements name.
+fragment DetailInstrument on Instrument {
+  id
+  ref
+  name
+  createdAt
+  datasetCount
+  graph {
+    ...LightpathGraph
+  }
+  assets {
+    ...KulisseStore
+  }
+}
+
+# What an anchor says about HOW its data was acquired, for the dataset's
+# Acquisition tab: when, on what light path, and the two documents ingest kept
+# whole (the OME image metadata and the source format's own header). The
+# viewport's `FullCoordinateAnchor` leaves the header out and skims the OME
+# document; this is where both are read in full, so it is fetched only when
+# that tab is opened.
+fragment AcquisitionAnchor on CoordinateAnchor {
+  id
+  coordinates
+  channelLabel {
+    id
+    label
+  }
+  acquisitionWindow {
+    id
+    start
+    end
+  }
+  lightPath: microscope {
+    ...MicroscopePath
+  }
+  microscope {
+    id
+    state {
+      stage {
+        x
+        y
+        z
+      }
+      focus
+      temperature
+      humidity
+      co2
+    }
+  }
+  omeMetadata {
+    id
+    metadata
+  }
+  acquisitionMetadata {
+    id
+    metadata
+  }
+}

@@ -15,6 +15,30 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### What a reagent is used in, and which lots are in use (from 2026-12-08)
+
+The reagent page (`mikro/pages/ReagentPage.tsx`) should say which protocols use
+the reagent, list its last few uses, and show its active lots: those used
+recently. None of the three can be asked for today: `ProtocolFilter.playableBy`
+takes an entity and every protocol's implicit `reagent` role admits any
+reagent, `ProtocolEventFilter.entity` takes one entity, and nothing on
+`Entity` says when it was last used.
+
+- `ProtocolFilter.kind: ID`: protocols whose current version has a role naming
+  this kind (its key in `ProtocolRole.kinds`). For "Used in".
+- `ProtocolEventFilter.kind: ID`: current events that an entity of this kind
+  took part in, in any role. With `ordering: [{ start: DESC }]` and a
+  `pagination: { limit: 5 }` this gives "Recent uses"; each event's
+  `participants` already carry the lot and its amount.
+- `Entity.lastUsed: DateTime` (the start of the latest current event it took
+  part in, or null), `EntityFilter.usedAfter: DateTime` and an
+  `EntityOrder.lastUsed`: "Active lots" are the kind's entities used in the
+  last 90 days, most recently used first.
+
+Until then the page shows all lots and preps, newest first
+(`KindEntityTable`), and no "Used in", "Recent uses" or "Active lots"
+section.
+
 ### Open questions about refining an edge (from 2026-09-17, still unanswered)
 
 Not asks yet; the registration save depends on the answers

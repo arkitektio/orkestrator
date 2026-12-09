@@ -13,6 +13,8 @@ import type {
   MicroscopePathFragment,
 } from "@/mikro/api/graphql";
 import { LightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
+import { instrumentTitle } from "@/mikro/components/instrument/instrumentFacts";
+import { MikroInstrument } from "@/core/linkers";
 import { CtSpoke, MrSpoke, RigSpoke } from "@/core/data/scene/metadata/schematics/HardwareSpokes";
 
 /**
@@ -195,12 +197,23 @@ export const ActiveAnchor = ({
       {anchor.lightPath?.path && (
         // Full width: a drawing has no content to size itself by.
         <div className="flex w-full flex-col gap-1">
-          <MetadataHeader>Light path</MetadataHeader>
+          <div className="flex items-baseline justify-between gap-2">
+            <MetadataHeader>Light path</MetadataHeader>
+            {anchor.lightPath.instrument && (
+              <MikroInstrument.DetailLink
+                object={anchor.lightPath.instrument}
+                className="min-w-0 truncate text-[9px] text-foreground/40 hover:text-foreground hover:underline"
+              >
+                {instrumentTitle(anchor.lightPath.instrument)}
+              </MikroInstrument.DetailLink>
+            )}
+          </div>
           <LightPathSpoke
             graph={anchor.lightPath.path}
             state={anchor.lightPath.state}
             assets={anchor.lightPath.instrument?.assets}
             title={anchor.channelLabel?.label}
+            instrument={anchor.lightPath.instrument}
           />
         </div>
       )}

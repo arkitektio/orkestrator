@@ -14,16 +14,19 @@ import { CreateLensForm } from "./forms/CreateLensForm";
 import { MoveToFolderForm } from "./forms/MoveToFolderForm";
 import { RegisterForm } from "./forms/RegisterForm";
 import { RenameLensForm } from "./forms/RenameLensForm";
+import { NameInstrumentForm } from "./forms/NameInstrumentForm";
 import { UpdateFolderForm } from "./forms/UpdateFolderForm";
 import { UploadFixtureForm } from "./forms/UploadFixtureForm";
 import { AgentUploadFileForm } from "./forms/AgentUploadFileForm";
 import { DuplicateUploadForm } from "./forms/DuplicateUploadForm";
 import { AddToProjectForm } from "./forms/entity/AddToProjectForm";
 import { ClassifyForm } from "./forms/entity/ClassifyForm";
-import { ProjectWizardForm } from "./forms/entity/ProjectWizardForm";
+import { AddParticipantForm } from "./forms/entity/AddParticipantForm";
+import { AddBehaviourForm } from "./forms/entity/AddBehaviourForm";
+import { CreateProjectForm } from "./forms/entity/CreateProjectForm";
 import { CreateEntityForm } from "./forms/entity/CreateEntityForm";
 import { CreateEntityKindForm } from "./forms/entity/CreateEntityKindForm";
-import { CreateProtocolForm } from "./forms/entity/CreateProtocolForm";
+import { CreateReagentForm } from "./forms/entity/CreateReagentForm";
 import { MentionEntityForm } from "./forms/entity/MentionEntityForm";
 import { RecordEventForm } from "./forms/entity/RecordEventForm";
 import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityForm";
@@ -59,6 +62,7 @@ export const MIKRO_DIALOGS = {
   createmikrofolder: CreateFolderForm,
   createlens: CreateLensForm,
   renamelens: RenameLensForm,
+  nameinstrument: prefersSize("small", NameInstrumentForm),
   movetofolder: MoveToFolderForm,
   updatefolder: UpdateFolderForm,
   uploadfixture: UploadFixtureForm,
@@ -70,19 +74,21 @@ export const MIKRO_DIALOGS = {
   cascadedelete: prefersSize("small", CascadeDeleteDialog),
   // entities and protocols (forms/entity)
   createentitykind: CreateEntityKindForm,
+  createreagent: CreateReagentForm,
   createmikroentity: CreateEntityForm,
-  createprotocol: prefersSize("large", CreateProtocolForm),
   recordevent: prefersSize("large", RecordEventForm),
   recordeventfor: RecordEventForEntityForm,
   retractevent: prefersSize("small", RetractEventForm),
   recordmeasurement: RecordMeasurementForm,
   retractmeasurement: RetractMeasurementForm,
   editentitykind: EditEntityKindForm,
+  // one more thing a kind does: binds, carries or fluoresces (from its page or its menu)
+  addbehaviour: AddBehaviourForm,
   editentityattributes: EditEntityAttributesForm,
   mentionentity: MentionEntityForm,
   classifyas: ClassifyForm,
-  createmikroproject: ProjectWizardForm,
-  editmikroproject: ProjectWizardForm,
+  addparticipant: AddParticipantForm,
+  createmikroproject: prefersSize("small", CreateProjectForm),
   addtoproject: AddToProjectForm,
   // atlases (RFC-14): the region tier, a CONSTANT key into the structure space
   registerinatlas: RegisterInAtlasForm,

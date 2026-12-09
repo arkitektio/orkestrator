@@ -40,7 +40,10 @@ export default defineConfig({
     esbuild: { minifyIdentifiers: false },
     resolve: {
       alias: {
-        "@": resolve(__dirname, 'src/renderer/src')
+        "@": resolve(__dirname, 'src/renderer/src'),
+        // openchemlib's torsion and force-field tables, which its package
+        // exports do not expose; the conformer worker fetches them as `?url`.
+        "openchemlib-dist": resolve(__dirname, 'node_modules/openchemlib/dist'),
       },
     },
     assetsInclude: ['**/*.js?worker_file*'],

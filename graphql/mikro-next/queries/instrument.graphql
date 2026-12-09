@@ -1,0 +1,49 @@
+query GetInstruments($filters: InstrumentFilter, $ordering: [InstrumentOrder!], $pagination: OffsetPaginationInput) {
+  instruments(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListInstrument
+  }
+}
+
+query GetInstrument($id: ID!) {
+  instrument(id: $id) {
+    ...DetailInstrument
+  }
+}
+
+# What was acquired on an instrument, newest first, a page at a time.
+query GetInstrumentDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  instrument(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      id
+      name
+      shape
+      axisNames
+      acquisitionStart
+      createdAt
+    }
+  }
+}
+
+# How a dataset was acquired, anchor by anchor: only the anchors that say so
+# (the server picks them by spoke). One page: a dataset pins its acquisition
+# facts to a few of them (the whole dataset, a channel), not to every plane.
+query GetArrayDatasetAcquisition($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    anchors(
+      filters: { spokes: [ACQUISITION_WINDOW, MICROSCOPE, OME_METADATA, ACQUISITION_METADATA] }
+      pagination: { limit: 200 }
+    ) {
+      ...AcquisitionAnchor
+    }
+  }
+}
+
+# One instrument as a row tells it: for a compact display, without its geometry.
+query GetInstrumentSummary($id: ID!) {
+  instrument(id: $id) {
+    ...ListInstrument
+  }
+}

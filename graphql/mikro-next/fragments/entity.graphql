@@ -44,6 +44,24 @@ fragment DetailEntityKind on EntityKind {
   }
 }
 
+# An entry a public database offers to name a kind by, with the facts it brings.
+fragment KindCandidate on KindCandidate {
+  source
+  accession
+  label
+  description
+  url
+  host
+  target
+  conjugate
+  excitationPeak
+  emissionPeak
+  organism
+  formula
+  molecularWeight
+  smiles
+}
+
 fragment ListEntity on Entity {
   id
   name

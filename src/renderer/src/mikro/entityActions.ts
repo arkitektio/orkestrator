@@ -1,7 +1,9 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Link2, Pencil, Pin, Plus, ScanLine, Tag } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Link2, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
+import { projectDesignLink } from "./components/project/links";
+import { editProtocolLink } from "./components/protocol/links";
 import {
   AddToProjectDocument,
   type AddToProjectMutation,
@@ -184,6 +186,17 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       dialog.openDialog("createmikroentity", { kind: kind.id }, { size: "medium" });
     },
   },
+  "add-behaviour": {
+    title: "Add Behaviour…",
+    description: "Say what this kind binds, carries, or where it fluoresces",
+    icon: Sparkles,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      dialog.openDialog("addbehaviour", { kind: kind.id });
+    },
+  },
   "new-part": {
     title: "New Part",
     description: "Make a thing that is part of this one",
@@ -212,7 +225,7 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
     execute: async ({ state, dialog }) => {
       const entities = state.left.filter((item) => item.identifier === "@mikro/entity").map((item) => item.id);
-      dialog.openDialog("createmikroproject", { entities }, { size: "large" });
+      dialog.openDialog("createmikroproject", { entities });
     },
   },
   "pin-project": {
@@ -242,10 +255,10 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     description: "Its layout, its groups, who is kept blind",
     icon: Pencil,
     conditions: [{ type: "identifier", identifier: "@mikro/project" }, { type: "nopartner" }],
-    execute: async ({ state, dialog }) => {
+    execute: async ({ state, navigate }) => {
       const [project] = state.left;
       if (!project) throw new Error("Which project?");
-      dialog.openDialog("editmikroproject", { project: project.id }, { size: "large" });
+      navigate(projectDesignLink(project.id));
     },
   },
   "edit-protocol": {
@@ -253,10 +266,21 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     description: "Change its steps, roles or parameters; recorded events keep their version",
     icon: Pencil,
     conditions: [{ type: "identifier", identifier: "@mikro/protocol" }, { type: "nopartner" }],
-    execute: async ({ state, dialog }) => {
+    execute: async ({ state, navigate }) => {
       const [protocol] = state.left;
       if (!protocol) throw new Error("Which protocol?");
-      dialog.openDialog("createprotocol", { protocol: protocol.id }, { size: "large" });
+      navigate(editProtocolLink(protocol.id));
+    },
+  },
+  "name-instrument": {
+    title: "Name Instrument…",
+    description: "Give it the name your facility calls it by, or take the name away; its optics stay",
+    icon: Pencil,
+    conditions: [{ type: "identifier", identifier: "@mikro/instrument" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [instrument] = state.left;
+      if (!instrument) throw new Error("Which instrument?");
+      dialog.openDialog("nameinstrument", { instrument: instrument.id });
     },
   },
   // Entities dropped onto a project join it.

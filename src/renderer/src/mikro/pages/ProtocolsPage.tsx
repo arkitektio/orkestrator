@@ -1,4 +1,5 @@
-import { useDialog } from "@/core/dialogs/registry";
+import { useNavigate } from "react-router-dom";
+import { newProtocolLink } from "../components/protocol/links";
 import { MikroProtocol } from "@/core/linkers";
 import { PageAction } from "@/core/ui/page-action";
 import { PlusIcon } from "lucide-react";
@@ -10,7 +11,7 @@ import { ProtocolList } from "../components/lists/KnowledgeLists";
 import { MIKRO_HELP } from "../help";
 
 const Page = () => {
-  const { openDialog } = useDialog();
+  const navigate = useNavigate();
   const uses = useUrlPick("uses");
   const { base, ordering, bar } = useKnowledgeFilters({
     placeholder: "Search protocols…",
@@ -25,7 +26,7 @@ const Page = () => {
       title="Protocols"
       help={MIKRO_HELP.protocols}
       pageActions={
-        <PageAction alwaysShow size="sm" icon={<PlusIcon className="h-4 w-4" />} onClick={() => openDialog("createprotocol", {}, { size: "large" })}>
+        <PageAction alwaysShow size="sm" icon={<PlusIcon className="h-4 w-4" />} onClick={() => navigate(newProtocolLink())}>
           New Protocol
         </PageAction>
       }

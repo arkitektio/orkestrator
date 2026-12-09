@@ -17,7 +17,7 @@ export type AttributedEntity = {
 /** Set an entity's values of what its kind declares; a blanked one is removed. Blinded ones are not offered. */
 export const EditEntityAttributesForm = ({ entity }: { entity: AttributedEntity }) => {
   const specs = entity.kind.attributes.filter((spec) => !entity.withheldAttributes.includes(spec.key));
-  const [update] = useUpdateEntityMutation({ refetchQueries: ["GetEntity"] });
+  const [update] = useUpdateEntityMutation({ refetchQueries: ["GetEntity", "GetKindEntities"] });
   const submit = useGraphQLDialog(update, { errorTitle: "Couldn't save the attributes" });
   const form = useForm<{ values: RawValue[] }>({ defaultValues: { values: rawValues(specs, entity.attributes) } });
 

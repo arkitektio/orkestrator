@@ -18372,6 +18372,8 @@ export type DetailEntityKindFragment = (
   & ListEntityKindFragment
 );
 
+export type KindCandidateFragment = { __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, host?: string | null, target?: string | null, conjugate?: string | null, excitationPeak?: Length | null, emissionPeak?: Length | null, organism?: string | null, formula?: string | null, molecularWeight?: number | null, smiles?: string | null };
+
 export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
 
 export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
@@ -18648,6 +18650,21 @@ export type ListGridFragment = { __typename?: 'Grid', descriptors: any, id: stri
     { __typename?: 'Axis' }
     & AxisFragment
   ) | null };
+
+export type ListInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, graph: { __typename?: 'LightpathGraph', elements: Array<{ __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null }> } };
+
+export type DetailInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, graph: (
+    { __typename?: 'LightpathGraph' }
+    & LightpathGraphFragment
+  ), assets: Array<(
+    { __typename?: 'KulisseStore' }
+    & KulisseStoreFragment
+  )> };
+
+export type AcquisitionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null, acquisitionWindow?: { __typename?: 'AcquisitionWindow', id: string, start: any, end: any } | null, lightPath?: (
+    { __typename?: 'OptikitState' }
+    & MicroscopePathFragment
+  ) | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', focus?: Length | null, temperature?: Temperature | null, humidity?: number | null, co2?: number | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null } } | null, omeMetadata?: { __typename?: 'OmeMetadata', id: string, metadata: any } | null, acquisitionMetadata?: { __typename?: 'AcquisitionMetadata', id: string, metadata: any } | null };
 
 export type TransferFunctionFragment = { __typename?: 'TransferFunction', climMin?: number | null, climMax?: number | null, colormap?: ColorMap | null, color?: Array<number> | null, gamma?: number | null, opacity?: number | null, invert?: boolean | null, stops?: Array<{ __typename?: 'LookupStop', position: number, value: number }> | null, colorStops?: Array<{ __typename?: 'ColorStop', position: number, color: Array<number> }> | null };
 
@@ -19661,7 +19678,7 @@ export type EdgeBeamFragment = { __typename?: 'EdgeBeam', edge: string, waveleng
 export type MicroscopePathFragment = { __typename?: 'OptikitState', id: string, path?: (
     { __typename?: 'LightpathGraph' }
     & LightpathGraphFragment
-  ) | null, instrument?: { __typename?: 'Instrument', id: string, ref: string, assets: Array<(
+  ) | null, instrument?: { __typename?: 'Instrument', id: string, ref: string, name?: string | null, assets: Array<(
       { __typename?: 'KulisseStore' }
       & KulisseStoreFragment
     )> } | null, state: { __typename?: 'OptikitStateGraph', elements: Array<(
@@ -20435,7 +20452,7 @@ export type UpdateEntityMutationVariables = Exact<{
 
 
 export type UpdateEntityMutation = { __typename?: 'Mutation', updateEntity: (
-    { __typename?: 'Entity', description?: string | null }
+    { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string> }
     & ListEntityFragment
   ) };
 
@@ -20896,6 +20913,13 @@ export type DeleteGridLayerMutationVariables = Exact<{
 
 
 export type DeleteGridLayerMutation = { __typename?: 'Mutation', deleteGridLayer: string };
+
+export type UpdateInstrumentMutationVariables = Exact<{
+  input: UpdateInstrumentInput;
+}>;
+
+
+export type UpdateInstrumentMutation = { __typename?: 'Mutation', updateInstrument: { __typename?: 'Instrument', id: string, ref: string, name?: string | null } };
 
 export type UpdateLaterMutationVariables = Exact<{
   input: UpdateLayerInput;
@@ -24228,7 +24252,10 @@ export type LookupKindsQueryVariables = Exact<{
 }>;
 
 
-export type LookupKindsQuery = { __typename?: 'Query', lookupKinds: Array<{ __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, smiles?: string | null, formula?: string | null, molecularWeight?: number | null, excitationPeak?: Length | null, emissionPeak?: Length | null, organism?: string | null, host?: string | null, target?: string | null, conjugate?: string | null }> };
+export type LookupKindsQuery = { __typename?: 'Query', lookupKinds: Array<(
+    { __typename?: 'KindCandidate' }
+    & KindCandidateFragment
+  )> };
 
 export type KindByIdentifierQueryVariables = Exact<{
   identifier: KindIdentifierInput;
@@ -24247,6 +24274,24 @@ export type DeclaredAttributesQuery = { __typename?: 'Query', entityKinds: Array
       { __typename?: 'Parameter' }
       & ParameterFragment
     )> }> };
+
+export type GetEntityAttributeHistoryQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetEntityAttributeHistoryQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }> } };
+
+export type GetKindEntitiesQueryVariables = Exact<{
+  kind: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetKindEntitiesQuery = { __typename?: 'Query', entities: Array<(
+    { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string> }
+    & ListEntityFragment
+  )> };
 
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -24549,6 +24594,56 @@ export type CreatedWithAppsQueryVariables = Exact<{
 
 
 export type CreatedWithAppsQuery = { __typename?: 'Query', createdWithApps: Array<{ __typename?: 'CreatingApp', identifier: string, count: number }> };
+
+export type GetInstrumentsQueryVariables = Exact<{
+  filters?: InputMaybe<InstrumentFilter>;
+  ordering?: InputMaybe<Array<InstrumentOrder> | InstrumentOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetInstrumentsQuery = { __typename?: 'Query', instruments: Array<(
+    { __typename?: 'Instrument' }
+    & ListInstrumentFragment
+  )> };
+
+export type GetInstrumentQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetInstrumentQuery = { __typename?: 'Query', instrument: (
+    { __typename?: 'Instrument' }
+    & DetailInstrumentFragment
+  ) };
+
+export type GetInstrumentDatasetsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetInstrumentDatasetsQuery = { __typename?: 'Query', instrument: { __typename?: 'Instrument', id: string, datasetCount: number, datasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string, shape: Array<number>, axisNames: Array<string>, acquisitionStart?: any | null, createdAt: any }> } };
+
+export type GetArrayDatasetAcquisitionQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetArrayDatasetAcquisitionQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, anchors: Array<(
+      { __typename?: 'CoordinateAnchor' }
+      & AcquisitionAnchorFragment
+    )> } };
+
+export type GetInstrumentSummaryQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetInstrumentSummaryQuery = { __typename?: 'Query', instrument: (
+    { __typename?: 'Instrument' }
+    & ListInstrumentFragment
+  ) };
 
 export type PreviewLayerQueryVariables = Exact<{
   input: PreviewLayerInput;
@@ -26299,6 +26394,7 @@ export const MicroscopePathFragmentDoc = gql`
   instrument {
     id
     ref
+    name
     assets {
       ...KulisseStore
     }
@@ -27907,6 +28003,24 @@ export const DetailEntityKindFragmentDoc = gql`
     ${ListEntityKindFragmentDoc}
 ${KindRefFragmentDoc}
 ${ParameterFragmentDoc}`;
+export const KindCandidateFragmentDoc = gql`
+    fragment KindCandidate on KindCandidate {
+  source
+  accession
+  label
+  description
+  url
+  host
+  target
+  conjugate
+  excitationPeak
+  emissionPeak
+  organism
+  formula
+  molecularWeight
+  smiles
+}
+    `;
 export const MentionAnchorFragmentDoc = gql`
     fragment MentionAnchor on CoordinateAnchor {
   id
@@ -28800,6 +28914,80 @@ export const ListGridFragmentDoc = gql`
   }
 }
     ${AxisFragmentDoc}`;
+export const ListInstrumentFragmentDoc = gql`
+    fragment ListInstrument on Instrument {
+  id
+  ref
+  name
+  createdAt
+  datasetCount
+  graph {
+    elements {
+      id
+      label
+      kind
+      manufacturer
+      model
+    }
+  }
+}
+    `;
+export const DetailInstrumentFragmentDoc = gql`
+    fragment DetailInstrument on Instrument {
+  id
+  ref
+  name
+  createdAt
+  datasetCount
+  graph {
+    ...LightpathGraph
+  }
+  assets {
+    ...KulisseStore
+  }
+}
+    ${LightpathGraphFragmentDoc}
+${KulisseStoreFragmentDoc}`;
+export const AcquisitionAnchorFragmentDoc = gql`
+    fragment AcquisitionAnchor on CoordinateAnchor {
+  id
+  coordinates
+  channelLabel {
+    id
+    label
+  }
+  acquisitionWindow {
+    id
+    start
+    end
+  }
+  lightPath: microscope {
+    ...MicroscopePath
+  }
+  microscope {
+    id
+    state {
+      stage {
+        x
+        y
+        z
+      }
+      focus
+      temperature
+      humidity
+      co2
+    }
+  }
+  omeMetadata {
+    id
+    metadata
+  }
+  acquisitionMetadata {
+    id
+    metadata
+  }
+}
+    ${MicroscopePathFragmentDoc}`;
 export const LayerRenderAxesFragmentDoc = gql`
     fragment LayerRenderAxes on RenderAxes {
   x
@@ -32186,6 +32374,8 @@ export const UpdateEntityDocument = gql`
   updateEntity(input: $input) {
     ...ListEntity
     description
+    attributes
+    withheldAttributes
   }
 }
     ${ListEntityFragmentDoc}`;
@@ -33877,6 +34067,41 @@ export function useDeleteGridLayerMutation(baseOptions?: ApolloReactHooks.Mutati
 export type DeleteGridLayerMutationHookResult = ReturnType<typeof useDeleteGridLayerMutation>;
 export type DeleteGridLayerMutationResult = Apollo.MutationResult<DeleteGridLayerMutation>;
 export type DeleteGridLayerMutationOptions = Apollo.BaseMutationOptions<DeleteGridLayerMutation, DeleteGridLayerMutationVariables>;
+export const UpdateInstrumentDocument = gql`
+    mutation UpdateInstrument($input: UpdateInstrumentInput!) {
+  updateInstrument(input: $input) {
+    id
+    ref
+    name
+  }
+}
+    `;
+export type UpdateInstrumentMutationFn = Apollo.MutationFunction<UpdateInstrumentMutation, UpdateInstrumentMutationVariables>;
+
+/**
+ * __useUpdateInstrumentMutation__
+ *
+ * To run a mutation, you first call `useUpdateInstrumentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateInstrumentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateInstrumentMutation, { data, loading, error }] = useUpdateInstrumentMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateInstrumentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateInstrumentMutation, UpdateInstrumentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateInstrumentMutation, UpdateInstrumentMutationVariables>(UpdateInstrumentDocument, options);
+      }
+export type UpdateInstrumentMutationHookResult = ReturnType<typeof useUpdateInstrumentMutation>;
+export type UpdateInstrumentMutationResult = Apollo.MutationResult<UpdateInstrumentMutation>;
+export type UpdateInstrumentMutationOptions = Apollo.BaseMutationOptions<UpdateInstrumentMutation, UpdateInstrumentMutationVariables>;
 export const UpdateLaterDocument = gql`
     mutation UpdateLater($input: UpdateLayerInput!) {
   updateLayer(input: $input) {
@@ -40407,23 +40632,10 @@ export type GetProjectDesignQueryResult = Apollo.QueryResult<GetProjectDesignQue
 export const LookupKindsDocument = gql`
     query LookupKinds($database: KindSource!, $search: String!, $limit: Int = 8) {
   lookupKinds(database: $database, search: $search, limit: $limit) {
-    source
-    accession
-    label
-    description
-    url
-    smiles
-    formula
-    molecularWeight
-    excitationPeak
-    emissionPeak
-    organism
-    host
-    target
-    conjugate
+    ...KindCandidate
   }
 }
-    `;
+    ${KindCandidateFragmentDoc}`;
 
 /**
  * __useLookupKindsQuery__
@@ -40527,6 +40739,90 @@ export function useDeclaredAttributesLazyQuery(baseOptions?: ApolloReactHooks.La
 export type DeclaredAttributesQueryHookResult = ReturnType<typeof useDeclaredAttributesQuery>;
 export type DeclaredAttributesLazyQueryHookResult = ReturnType<typeof useDeclaredAttributesLazyQuery>;
 export type DeclaredAttributesQueryResult = Apollo.QueryResult<DeclaredAttributesQuery, DeclaredAttributesQueryVariables>;
+export const GetEntityAttributeHistoryDocument = gql`
+    query GetEntityAttributeHistory($id: ID!) {
+  entity(id: $id) {
+    id
+    attributeHistory {
+      date
+      attributes
+      user {
+        sub
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetEntityAttributeHistoryQuery__
+ *
+ * To run a query within a React component, call `useGetEntityAttributeHistoryQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEntityAttributeHistoryQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetEntityAttributeHistoryQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetEntityAttributeHistoryQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetEntityAttributeHistoryQuery, GetEntityAttributeHistoryQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetEntityAttributeHistoryQuery, GetEntityAttributeHistoryQueryVariables>(GetEntityAttributeHistoryDocument, options);
+      }
+export function useGetEntityAttributeHistoryLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEntityAttributeHistoryQuery, GetEntityAttributeHistoryQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetEntityAttributeHistoryQuery, GetEntityAttributeHistoryQueryVariables>(GetEntityAttributeHistoryDocument, options);
+        }
+export type GetEntityAttributeHistoryQueryHookResult = ReturnType<typeof useGetEntityAttributeHistoryQuery>;
+export type GetEntityAttributeHistoryLazyQueryHookResult = ReturnType<typeof useGetEntityAttributeHistoryLazyQuery>;
+export type GetEntityAttributeHistoryQueryResult = Apollo.QueryResult<GetEntityAttributeHistoryQuery, GetEntityAttributeHistoryQueryVariables>;
+export const GetKindEntitiesDocument = gql`
+    query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
+  entities(
+    filters: {kind: $kind}
+    ordering: [{createdAt: DESC}]
+    pagination: $pagination
+  ) {
+    ...ListEntity
+    attributes
+    withheldAttributes
+  }
+}
+    ${ListEntityFragmentDoc}`;
+
+/**
+ * __useGetKindEntitiesQuery__
+ *
+ * To run a query within a React component, call `useGetKindEntitiesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetKindEntitiesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetKindEntitiesQuery({
+ *   variables: {
+ *      kind: // value for 'kind'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetKindEntitiesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetKindEntitiesQuery, GetKindEntitiesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetKindEntitiesQuery, GetKindEntitiesQueryVariables>(GetKindEntitiesDocument, options);
+      }
+export function useGetKindEntitiesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetKindEntitiesQuery, GetKindEntitiesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetKindEntitiesQuery, GetKindEntitiesQueryVariables>(GetKindEntitiesDocument, options);
+        }
+export type GetKindEntitiesQueryHookResult = ReturnType<typeof useGetKindEntitiesQuery>;
+export type GetKindEntitiesLazyQueryHookResult = ReturnType<typeof useGetKindEntitiesLazyQuery>;
+export type GetKindEntitiesQueryResult = Apollo.QueryResult<GetKindEntitiesQuery, GetKindEntitiesQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -41701,6 +41997,199 @@ export function useCreatedWithAppsLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type CreatedWithAppsQueryHookResult = ReturnType<typeof useCreatedWithAppsQuery>;
 export type CreatedWithAppsLazyQueryHookResult = ReturnType<typeof useCreatedWithAppsLazyQuery>;
 export type CreatedWithAppsQueryResult = Apollo.QueryResult<CreatedWithAppsQuery, CreatedWithAppsQueryVariables>;
+export const GetInstrumentsDocument = gql`
+    query GetInstruments($filters: InstrumentFilter, $ordering: [InstrumentOrder!], $pagination: OffsetPaginationInput) {
+  instruments(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListInstrument
+  }
+}
+    ${ListInstrumentFragmentDoc}`;
+
+/**
+ * __useGetInstrumentsQuery__
+ *
+ * To run a query within a React component, call `useGetInstrumentsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetInstrumentsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetInstrumentsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetInstrumentsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetInstrumentsQuery, GetInstrumentsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetInstrumentsQuery, GetInstrumentsQueryVariables>(GetInstrumentsDocument, options);
+      }
+export function useGetInstrumentsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetInstrumentsQuery, GetInstrumentsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetInstrumentsQuery, GetInstrumentsQueryVariables>(GetInstrumentsDocument, options);
+        }
+export type GetInstrumentsQueryHookResult = ReturnType<typeof useGetInstrumentsQuery>;
+export type GetInstrumentsLazyQueryHookResult = ReturnType<typeof useGetInstrumentsLazyQuery>;
+export type GetInstrumentsQueryResult = Apollo.QueryResult<GetInstrumentsQuery, GetInstrumentsQueryVariables>;
+export const GetInstrumentDocument = gql`
+    query GetInstrument($id: ID!) {
+  instrument(id: $id) {
+    ...DetailInstrument
+  }
+}
+    ${DetailInstrumentFragmentDoc}`;
+
+/**
+ * __useGetInstrumentQuery__
+ *
+ * To run a query within a React component, call `useGetInstrumentQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetInstrumentQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetInstrumentQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetInstrumentQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetInstrumentQuery, GetInstrumentQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetInstrumentQuery, GetInstrumentQueryVariables>(GetInstrumentDocument, options);
+      }
+export function useGetInstrumentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetInstrumentQuery, GetInstrumentQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetInstrumentQuery, GetInstrumentQueryVariables>(GetInstrumentDocument, options);
+        }
+export type GetInstrumentQueryHookResult = ReturnType<typeof useGetInstrumentQuery>;
+export type GetInstrumentLazyQueryHookResult = ReturnType<typeof useGetInstrumentLazyQuery>;
+export type GetInstrumentQueryResult = Apollo.QueryResult<GetInstrumentQuery, GetInstrumentQueryVariables>;
+export const GetInstrumentDatasetsDocument = gql`
+    query GetInstrumentDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  instrument(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      id
+      name
+      shape
+      axisNames
+      acquisitionStart
+      createdAt
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetInstrumentDatasetsQuery__
+ *
+ * To run a query within a React component, call `useGetInstrumentDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetInstrumentDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetInstrumentDatasetsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetInstrumentDatasetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>(GetInstrumentDatasetsDocument, options);
+      }
+export function useGetInstrumentDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>(GetInstrumentDatasetsDocument, options);
+        }
+export type GetInstrumentDatasetsQueryHookResult = ReturnType<typeof useGetInstrumentDatasetsQuery>;
+export type GetInstrumentDatasetsLazyQueryHookResult = ReturnType<typeof useGetInstrumentDatasetsLazyQuery>;
+export type GetInstrumentDatasetsQueryResult = Apollo.QueryResult<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>;
+export const GetArrayDatasetAcquisitionDocument = gql`
+    query GetArrayDatasetAcquisition($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    anchors(
+      filters: {spokes: [ACQUISITION_WINDOW, MICROSCOPE, OME_METADATA, ACQUISITION_METADATA]}
+      pagination: {limit: 200}
+    ) {
+      ...AcquisitionAnchor
+    }
+  }
+}
+    ${AcquisitionAnchorFragmentDoc}`;
+
+/**
+ * __useGetArrayDatasetAcquisitionQuery__
+ *
+ * To run a query within a React component, call `useGetArrayDatasetAcquisitionQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetArrayDatasetAcquisitionQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetArrayDatasetAcquisitionQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetArrayDatasetAcquisitionQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>(GetArrayDatasetAcquisitionDocument, options);
+      }
+export function useGetArrayDatasetAcquisitionLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>(GetArrayDatasetAcquisitionDocument, options);
+        }
+export type GetArrayDatasetAcquisitionQueryHookResult = ReturnType<typeof useGetArrayDatasetAcquisitionQuery>;
+export type GetArrayDatasetAcquisitionLazyQueryHookResult = ReturnType<typeof useGetArrayDatasetAcquisitionLazyQuery>;
+export type GetArrayDatasetAcquisitionQueryResult = Apollo.QueryResult<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>;
+export const GetInstrumentSummaryDocument = gql`
+    query GetInstrumentSummary($id: ID!) {
+  instrument(id: $id) {
+    ...ListInstrument
+  }
+}
+    ${ListInstrumentFragmentDoc}`;
+
+/**
+ * __useGetInstrumentSummaryQuery__
+ *
+ * To run a query within a React component, call `useGetInstrumentSummaryQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetInstrumentSummaryQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetInstrumentSummaryQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetInstrumentSummaryQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>(GetInstrumentSummaryDocument, options);
+      }
+export function useGetInstrumentSummaryLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>(GetInstrumentSummaryDocument, options);
+        }
+export type GetInstrumentSummaryQueryHookResult = ReturnType<typeof useGetInstrumentSummaryQuery>;
+export type GetInstrumentSummaryLazyQueryHookResult = ReturnType<typeof useGetInstrumentSummaryLazyQuery>;
+export type GetInstrumentSummaryQueryResult = Apollo.QueryResult<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>;
 export const PreviewLayerDocument = gql`
     query PreviewLayer($input: PreviewLayerInput!) {
   previewLayer(input: $input) {

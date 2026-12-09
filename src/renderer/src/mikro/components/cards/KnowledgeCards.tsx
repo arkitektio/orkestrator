@@ -17,6 +17,7 @@ import type {
 import { CATEGORY_LABEL } from "../entity/categories";
 import { measurementName } from "../entity/Measurements";
 import { scalarValue } from "../entity/scalarFacts";
+import { kindIcon } from "../entity/kindIcons";
 import { CATEGORY_ICON, OBJECT_ICON } from "../knowledge/icons";
 import { admits } from "../knowledge/tables";
 
@@ -40,7 +41,7 @@ export const EntityCard = React.memo(({ item }: { item: ListEntityFragment }) =>
   <MikroEntity.Smart object={item} menuButton="top" className={SQUARE}>
     <CardFrame
       tone="geometry"
-      icon={CATEGORY_ICON[item.kind.category]}
+      icon={kindIcon(item.kind)}
       iconLabel={CATEGORY_LABEL[item.kind.category]}
       title={
         <MikroEntity.DetailLink object={item} className="block min-w-0 hover:underline">
@@ -63,7 +64,7 @@ export const EntityKindCard = React.memo(({ item }: { item: ListEntityKindFragme
   <MikroEntityKind.Smart object={item} menuButton="top" className={SQUARE}>
     <CardFrame
       tone="geometry"
-      icon={CATEGORY_ICON[item.category]}
+      icon={kindIcon(item)}
       iconLabel={CATEGORY_LABEL[item.category]}
       title={
         <MikroEntityKind.DetailLink object={item} className="block min-w-0 hover:underline">

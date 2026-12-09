@@ -1,5 +1,6 @@
 import { CollaborationFilter } from "@/core/collaborations/CollaborationFilter";
 import { useSelf } from "@/core/connection/useSelf";
+import { useStructureOptions } from "@/core/modules/hooks/useStructureOptions";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import {
   Command,
@@ -30,9 +31,10 @@ import {
   parseAsStringLiteral,
   useQueryState,
 } from "@/core/util/hooks/use-search-param-state";
+import { cn } from "@/core/util/utils";
 import { useDebounce } from "@uidotdev/usehooks";
 import { Check, Shapes, Users, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrayDatasetSpec, RootFilter, useHomeFilterOptionsQuery } from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
@@ -148,6 +150,21 @@ export const useHomeFilters = () => {
 
 export type HomeFilters = ReturnType<typeof useHomeFilters>;
 
+/** A person in the menu: a small avatar and their name. */
+const PersonFace = ({ sub, label }: { sub: string; label?: string }) => (
+  <span className="flex min-w-0 items-center gap-2">
+    <StructureDisplay
+      identifier="@lok/user"
+      id={sub}
+      variant="avatar"
+      className="size-5 [&_[data-slot=avatar-fallback]]:text-[10px]"
+    />
+    <span className="truncate">
+      {label ?? <StructureDisplay identifier="@lok/user" id={sub} variant="inline" fallback={sub} />}
+    </span>
+  </span>
+);
+
 /** Who made it: the organization's members, "Me" first. */
 export const PeopleFilter = ({
   value,
@@ -166,35 +183,69 @@ export const PeopleFilter = ({
     setOpen(false);
   };
 
+  // Names for the members (and the picked one), so the menu searches by name.
+  const lookup = useStructureOptions("@lok/user");
+  const [names, setNames] = useState<Record<string, string>>({});
+  const wanted = [...new Set([...members, ...(value ? [value] : [])])].sort();
+  const wantedKey = wanted.join(",");
+  useEffect(() => {
+    if (!lookup || !wanted.length) return;
+    let cancelled = false;
+    lookup({ values: wanted }).then((found) => {
+      if (!cancelled) setNames(Object.fromEntries(found.map((option) => [option.value, option.label])));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookup, wantedKey]);
+
+  const tick = (on: boolean) => <Check className={cn("ml-auto size-3.5 shrink-0", !on && "invisible")} />;
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <FilterTrigger active={!!value} icon={Users} aria-label="Created by">
           {value ? (
-            value === userId ? (
-              "Me"
-            ) : (
-              <StructureDisplay identifier="@lok/user" id={value} variant="chip" small fallback={value} />
-            )
+            <span className="flex max-w-40 items-center gap-1.5">
+              <StructureDisplay
+                identifier="@lok/user"
+                id={value}
+                variant="avatar"
+                className="size-4 [&_[data-slot=avatar-fallback]]:text-[8px]"
+              />
+              <span className="truncate">
+                {value === userId ? (
+                  "Me"
+                ) : (
+                  names[value] ?? <StructureDisplay identifier="@lok/user" id={value} variant="inline" fallback={value} />
+                )}
+              </span>
+            </span>
           ) : (
             "Anyone"
           )}
         </FilterTrigger>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
+      <PopoverContent align="start" className="w-60 p-0">
         <Command>
           <CommandInput placeholder="Search people…" />
           <CommandList>
             <CommandEmpty>No one matches.</CommandEmpty>
             <CommandGroup>
               <CommandItem value="anyone" onSelect={() => pick(null)}>
-                Anyone
-                {!value && <Check className="ml-auto h-4 w-4" />}
+                <span className="flex items-center gap-2">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Users className="size-3" />
+                  </span>
+                  Anyone
+                </span>
+                {tick(!value)}
               </CommandItem>
               {userId && (
-                <CommandItem value="me" onSelect={() => pick(userId)}>
-                  Me
-                  {value === userId && <Check className="ml-auto h-4 w-4" />}
+                <CommandItem value="me" keywords={names[userId] ? [names[userId]] : undefined} onSelect={() => pick(userId)}>
+                  <PersonFace sub={userId} label="Me" />
+                  {tick(value === userId)}
                 </CommandItem>
               )}
             </CommandGroup>
@@ -203,9 +254,14 @@ export const PeopleFilter = ({
                 <CommandSeparator />
                 <CommandGroup heading="Members">
                   {others.map((sub) => (
-                    <CommandItem key={sub} value={sub} onSelect={() => pick(sub)}>
-                      <StructureDisplay identifier="@lok/user" id={sub} variant="chip" fallback={sub} />
-                      {value === sub && <Check className="ml-auto h-4 w-4" />}
+                    <CommandItem
+                      key={sub}
+                      value={sub}
+                      keywords={names[sub] ? [names[sub]] : undefined}
+                      onSelect={() => pick(sub)}
+                    >
+                      <PersonFace sub={sub} label={names[sub]} />
+                      {tick(value === sub)}
                     </CommandItem>
                   ))}
                 </CommandGroup>

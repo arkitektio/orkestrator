@@ -139,7 +139,9 @@ export const ModulePageList = ({
   if (nav.groups.length === 0) return null;
 
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
+    // Scrolls on its own: it is mounted straight into a sidebar tab, which clips
+    // what does not fit, and a module's list of pages outgrows a short window.
+    <div className={cn("flex min-h-0 flex-col gap-4 overflow-y-auto", className)}>
       {nav.groups.map(({ title, links }) => {
         const chips = links.every((link) => !link.description && !stats?.[link.route]);
         return (
