@@ -34,7 +34,7 @@ const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => voi
   const known = kinds.some((kind) => kind.label.toLowerCase() === search.toLowerCase());
   const make = () =>
     create(search)
-      .then((id) => onPick({ __typename: "EntityKind", id, key: search, label: search, description: null, category: KindCategory.Other }))
+      .then((id) => onPick({ __typename: "EntityKind", id, key: search, label: search, description: null, category: KindCategory.Other, tags: [] }))
       .catch(reportErrorAs("Couldn't make the kind"));
   return (
     <div className="grid gap-3">

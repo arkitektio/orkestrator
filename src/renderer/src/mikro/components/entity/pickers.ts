@@ -37,19 +37,28 @@ export const useKindPicker = () => {
 };
 
 /** Search entities (of one kind, or of these categories, when given); typing a new name makes one of that kind. */
-export const useEntityPicker = (kind?: string | null, kindKey?: string | null, category?: readonly KindCategory[]) => {
+/** What a protocol role admits, for a search offering only what can fill it. */
+export type Admits = { kinds?: readonly string[]; categories?: readonly KindCategory[]; tags?: readonly string[] };
+
+export const useEntityPicker = (kind?: string | null, kindKey?: string | null, category?: readonly KindCategory[], admits?: Admits) => {
   const [searchEntities] = useEntityOptionsLazyQuery();
   const [createEntity] = useCreateEntityMutation({ refetchQueries: ["GetEntities"] });
   const search = useCallback(
     async ({ search, values }: SearchArgs) => {
+      const by = !kind && !kindKey;
       const scoped = values
         ? {}
-        : { kind: kind ?? undefined, kindKey: kindKey ?? undefined, category: !kind && !kindKey && category?.length ? [...category] : undefined };
+        : {
+            kind: kind ?? undefined,
+            kindKey: kindKey ?? undefined,
+            category: by && !admits && category?.length ? [...category] : undefined,
+            admittedBy: by && admits ? { kinds: admits.kinds ? [...admits.kinds] : undefined, categories: admits.categories ? [...admits.categories] : undefined, tags: admits.tags ? [...admits.tags] : undefined } : undefined,
+          };
       const { data, error } = await searchEntities({ variables: { search, values: values?.map(String), ...scoped } });
       if (error) throw error;
       return data?.options ?? [];
     },
-    [searchEntities, kind, kindKey, category],
+    [searchEntities, kind, kindKey, category, admits],
   );
   const create = useCallback(
     async (name: string) => {

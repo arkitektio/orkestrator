@@ -16,7 +16,7 @@ import {
 import { Form } from '@/core/ui/form'
 import { ErrorNote } from '@/core/ui/error-note'
 import { CalendarClock, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
   type DetailProtocolEventFragment,
@@ -121,11 +121,19 @@ const ParticipantRow = ({
   const form = useFormContext<Values>()
   const mode = useWatch({ control: form.control, name: `participants.${index}.mode` })
   const kind = useWatch({ control: form.control, name: `participants.${index}.kind` })
-  // Scoped to the one kind, or to the categories of a role that lists no kinds.
+  // Scoped to the one kind, to the categories of a role that lists no kinds, or (a role taking a tag) to all it admits.
+  const admits = useMemo(
+    () =>
+      role.tags.length
+        ? { kinds: role.kinds.map((k) => k.id), categories: role.categories, tags: role.tags }
+        : undefined,
+    [role]
+  )
   const entities = useEntityPicker(
-    role.kinds.length === 1 && !role.categories.length ? role.kinds[0]!.id : kind,
+    role.kinds.length === 1 && !role.categories.length && !role.tags.length ? role.kinds[0]!.id : kind,
     undefined,
-    role.kinds.length ? undefined : role.categories
+    role.kinds.length ? undefined : role.categories,
+    admits
   )
   const [searchEntities] = useEntityOptionsLazyQuery()
   const isOut = role.direction === RoleDirection.Out
@@ -146,7 +154,8 @@ const ParticipantRow = ({
               label={
                 [
                   ...role.kinds.map((k) => k.label),
-                  ...role.categories.map((c) => `any ${c.toLowerCase()}`)
+                  ...role.categories.map((c) => `any ${c.toLowerCase()}`),
+                  ...role.tags.map((t) => `any ${t}`)
                 ].join(
                   ' or '
                 ) || 'Entity'

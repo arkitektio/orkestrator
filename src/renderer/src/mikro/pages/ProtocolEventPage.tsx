@@ -12,6 +12,7 @@ import {
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
 import { documentOf, ProcedureView, VersionNote } from '../components/entity/ProtocolDocument'
+import { mentionedFromProtocol } from '../components/protocol/roleMentions'
 import { KindTile } from '../components/entity/kindIcons'
 import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
 import { InfoRail } from '../components/knowledge/InfoRail'
@@ -99,6 +100,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
   const status = statusOf(event)
   const correction = event.supersededBy[0]
   const steps = useMemo(() => documentOf(version), [version])
+  const mentioned = useMemo(() => mentionedFromProtocol(version.roles, event.participants), [version.roles, event.participants])
   const title = `${protocol.name}, ${dayLabel(event.start)}`
 
   return (
@@ -269,6 +271,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               <ProcedureView
                 value={steps}
                 media={version.media}
+                roles={mentioned}
                 className="px-8 py-6 [&_li]:my-1"
               />
             </Panel>

@@ -11,6 +11,13 @@ describe("participants", () => {
     expect(participantName(KindCategory.Specimen, [kind("3", "Brain Slice")], [])).toBe("brain_slice");
   });
 
+  it("names a participant admitting one tag after the tag, as a key", () => {
+    expect(participantName(KindCategory.Reagent, [], [], ["antibody"])).toBe("antibody");
+    expect(participantName(KindCategory.Reagent, [], ["antibody"], ["antibody"])).toBe("antibody2");
+    expect(participantName(KindCategory.Reagent, [], [], ["10x buffer"])).toBe("x_buffer");
+    expect(participantName(KindCategory.Reagent, [], [], ["42"])).toBe("reagent");
+  });
+
   it("lets named kinds win over the whole category", () => {
     const pick = { sort: KindCategory.Specimen as const, direction: RoleDirection.Out, min: "1", max: "1", key: "slice" };
     expect(participantRow({ ...pick, kinds: [] }).category).toBe(KindCategory.Specimen);

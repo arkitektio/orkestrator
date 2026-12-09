@@ -3,7 +3,7 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { Hash, X } from "lucide-react";
 import { useState } from "react";
 import { reportError } from "@/core/notify";
-import { useEnsureEntityKindMutation, useGetEntityKindsQuery } from "../../api/graphql";
+import { useEnsureEntityKindMutation, useRoleMentionOptionsQuery } from "../../api/graphql";
 import { kindKeyOf } from "../entity/mentionTargets";
 import { kindIcon } from "../entity/kindIcons";
 import { type IconChoice, IconChoices } from "../entity/reagentIcons";
@@ -23,10 +23,23 @@ export const Label = ({ children }: { children: string }) => <span className="te
  * Enter takes the first found, or makes a kind of the word typed (a kind is
  * never named by a typed key).
  */
-export const KindPicker = ({ value, onChange }: { value: KindRef[]; onChange: (next: KindRef[]) => void }) => {
+export const KindPicker = ({
+  value,
+  onChange,
+  tags,
+  onTagsChange,
+}: {
+  value: KindRef[];
+  onChange: (next: KindRef[]) => void;
+  /** Kind tags admitted besides the kinds ("any antibody"); offered only with `onTagsChange`. */
+  tags?: string[];
+  onTagsChange?: (next: string[]) => void;
+}) => {
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 250);
-  const { data } = useGetEntityKindsQuery({ variables: { filters: { search }, pagination: { limit: 6 } }, skip: search.length < 2 });
+  const { data } = useRoleMentionOptionsQuery({ variables: { search }, skip: search.length < 2 });
+  const tagged = tags ?? [];
+  const tagsFound = onTagsChange && text.trim().length >= 2 ? (data?.kindTags ?? []).filter((t) => !tagged.includes(t.tag)) : [];
   const [ensure, { loading: making }] = useEnsureEntityKindMutation({ refetchQueries: ["GetEntityKinds"] });
   const taken = new Set(value.map((kind) => kind.id));
   const add = (kind: KindRef) => {
@@ -45,6 +58,15 @@ export const KindPicker = ({ value, onChange }: { value: KindRef[]; onChange: (n
   return (
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
+        {onTagsChange &&
+          tagged.map((tag) => (
+            <span key={`tag:${tag}`} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs">
+              any {tag}
+              <button type="button" aria-label={`Remove any ${tag}`} onClick={() => onTagsChange(tagged.filter((other) => other !== tag))}>
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
         {value.map((kind) => (
           <span key={kind.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs">
             {kind.label}
@@ -68,8 +90,22 @@ export const KindPicker = ({ value, onChange }: { value: KindRef[]; onChange: (n
           aria-label="Add a kind"
         />
       </div>
-      {found.length > 0 && (
+      {(found.length > 0 || tagsFound.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
+          {tagsFound.map(({ tag, kinds }) => (
+            <button
+              key={`tag:${tag}`}
+              type="button"
+              title={`${kinds} kind${kinds === 1 ? "" : "s"} tagged ${tag}`}
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 px-2 py-0.5 text-xs hover:bg-primary/10"
+              onClick={() => {
+                onTagsChange?.([...tagged, tag]);
+                setText("");
+              }}
+            >
+              any {tag} <span className="text-muted-foreground">· {kinds}</span>
+            </button>
+          ))}
           {found.map((kind) => {
             const Icon = kindIcon(kind);
             return (

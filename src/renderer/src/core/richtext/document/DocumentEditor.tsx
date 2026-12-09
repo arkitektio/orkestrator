@@ -33,15 +33,18 @@ export const DocumentEditor = ({
   commands,
   className,
   contentClassName,
+  onValueChange,
 }: {
   editor: PlateEditor;
   placeholder?: string;
   commands?: readonly BlockCommand[];
   className?: string;
   contentClassName?: string;
+  /** Every change of the document, as written. */
+  onValueChange?: (value: Value) => void;
 }) => (
   <div className={cn("rounded-md border border-input", className)}>
-    <Plate editor={editor}>
+    <Plate editor={editor} onValueChange={onValueChange ? ({ value }) => onValueChange(value) : undefined}>
       <DocumentToolbar extra={commands} className="sticky top-0 z-10 rounded-t-md border-b border-input bg-background px-1 py-0.5" />
       <PlateContent placeholder={placeholder} className={cn("min-h-40 py-4 pr-4 pl-10", DOCUMENT, contentClassName)} />
       <SelectionToolbar />
@@ -62,4 +65,5 @@ export const DocumentView = ({ value, plugins, className }: { value: readonly Ri
 export type { BlockCommand } from "./commands";
 export type { ComboboxItem } from "./combobox";
 export { InlineCombobox } from "./combobox";
+export { createTriggerPlugin } from "./trigger";
 export { IMAGE_COMMAND, ImagePlugin, insertImageFiles, MAX_IMAGE_BYTES, type ImageWidth, type PictureProps, type TImageElement } from "./media";

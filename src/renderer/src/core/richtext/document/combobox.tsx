@@ -5,14 +5,14 @@ import { useComboboxInput, useHTMLInputCursorState } from "@platejs/combobox/rea
 import type { LucideIcon } from "lucide-react";
 import type { PointRef, TElement } from "platejs";
 import { useEditorRef } from "platejs/react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { type ComponentType, useEffect, useMemo, useRef, useState } from "react";
 
 /** One row of an inline menu: what it says, where it is filed, what picking it does. */
 export type ComboboxItem = {
   id: string;
   label: string;
   group?: string;
-  icon?: LucideIcon;
+  icon?: LucideIcon | ComponentType<{ className?: string }>;
   description?: string;
   keywords?: readonly string[];
   /** Runs after the typed trigger and query are gone from the text. */

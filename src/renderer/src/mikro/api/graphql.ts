@@ -165,6 +165,13 @@ export type AddManyToCollaborationInput = {
   objects: Array<CollaborationObjectRef>;
 };
 
+/** What a protocol role admits: entities of these kinds, of kinds in these categories, or of kinds carrying these tags. None given, anything */
+export type AdmittedByInput = {
+  categories?: InputMaybe<Array<KindCategory>>;
+  kinds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  tags?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 /** A whole placement path composed into one affine map, labelled with the axes it is written over. `matrix` is M x (N+1) with rows outermost -- the same layout an AffineTransformation's `affine` uses -- its columns in `inputAxes` order and its last column the translation. **`outputAxes` names only the destination axes the path actually constrains**: a (c,y,x) dataset registered on (y,x) into a (t,z,y,x) world gets two rows, not four, because the registration says nothing about t and z and a zero row there would pin the data at their origin rather than leave it unstated. `total` is whether the map covers every destination axis */
 export type AffinePlacement = {
   __typename?: 'AffinePlacement';
@@ -5223,6 +5230,8 @@ export type EntityFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<EntityFilter>;
   OR?: InputMaybe<EntityFilter>;
+  /** Only entities a role admitting this can take: what recording an event offers for it */
+  admittedBy?: InputMaybe<AdmittedByInput>;
   /** Only entities bearing this kind (its id), as their kind does or each its own: the mice with a YFP reporter */
   bears?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ... */
@@ -5510,15 +5519,6 @@ export type FeatureLinkableInput = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
 };
 
-/** One constraint a linkable's descriptors meet, as a rekuest port states its `requires` */
-export type FeatureRequirement = {
-  __typename?: 'FeatureRequirement';
-  key: Scalars['String']['output'];
-  operator: DescriptorOperator;
-  value?: Maybe<Scalars['JSON']['output']>;
-};
-
-/** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
 /** One feature of one thing a place may link to: `soma` of Neuron 7 */
 export type FeatureOption = {
   __typename?: 'FeatureOption';
@@ -5534,6 +5534,15 @@ export type FeatureOption = {
   value: Scalars['String']['output'];
 };
 
+/** One constraint a linkable's descriptors meet, as a rekuest port states its `requires` */
+export type FeatureRequirement = {
+  __typename?: 'FeatureRequirement';
+  key: Scalars['String']['output'];
+  operator: DescriptorOperator;
+  value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
 export type FieldInput = {
   max?: InputMaybe<Scalars['Float']['input']>;
   min?: InputMaybe<Scalars['Float']['input']>;
@@ -9498,7 +9507,7 @@ export type Mutation = {
   __typename?: 'Mutation';
   /** Add a template or annotation volume to an atlas */
   addAtlasVolume: AtlasVolume;
-  /** Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it */
+  /** Add one feature to a kind (curators): a new part to link to, taking what it says may link to it */
   addKindFeature: EntityKind;
   /** Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it */
   addManyToCollaboration: Collaboration;
@@ -13060,6 +13069,8 @@ export type Query = {
   entityKind: EntityKind;
   /** List the kinds of things (Animal, Cell, MAP2) */
   entityKinds: Array<EntityKind>;
+  /** The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed */
+  featureOptions: Array<FeatureOption>;
   /** Get a single file by ID */
   file: File;
   /** The files of this organization that may already hold a file a client is about to upload: the same size and the same `sample` (the SHA-256 of the size and the first, middle and last 4 MiB -- `BigFileStore.sample`). A candidate, not a proof: a candidate whose `store.digest` is known can be compared with the client's own digest of the whole file. Oldest first */
@@ -13069,8 +13080,6 @@ export type Query = {
   /** List files (raw microscopy files such as .czi or .ome.tiff) */
   files: Array<File>;
   /** Get statistics about files: counts and time-bucketed series over the files of the current organization */
-  /** The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed */
-  featureOptions: Array<FeatureOption>;
   filesStats: FileStats;
   /** Every column a mesh collection's objects can be filtered by -- **the same set `colorByOptions` returns**, under the name that reads right where a rule is being authored. One relation, one walk, two names: a colouring and a rule reach the same column through the same join and branch on the same measure-vs-categorical split, so two different sets would mean one of them was wrong. What differs is what a control *means*: MEASURE takes a `min`/`max` bound here and a colormap there. Same arguments, same `joinPath` to pass back, same invariant -- everything returned is something `createMeshLayer(filterBys:)` accepts */
   filterByOptions: Array<FilterByOption>;
@@ -13512,15 +13521,6 @@ export type QueryEntityKindsArgs = {
 };
 
 
-export type QueryFileArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryFileCandidatesArgs = {
-  sample: Scalars['String']['input'];
-  size: Scalars['ByteCount']['input'];
-};
 export type QueryFeatureOptionsArgs = {
   id: Scalars['ID']['input'];
   identifier: Scalars['String']['input'];
@@ -13530,6 +13530,15 @@ export type QueryFeatureOptionsArgs = {
 };
 
 
+export type QueryFileArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryFileCandidatesArgs = {
+  sample: Scalars['String']['input'];
+  size: Scalars['ByteCount']['input'];
+};
 
 
 export type QueryFileDuplicateGroupsArgs = {
@@ -18991,7 +19000,7 @@ type DerivedResident_TableLens_Fragment = { __typename: 'TableLens' };
 
 export type DerivedResidentFragment = DerivedResident_AnnotationCollection_Fragment | DerivedResident_AnnotationLens_Fragment | DerivedResident_ArrayDataset_Fragment | DerivedResident_ArrayLens_Fragment | DerivedResident_DataArray_Fragment | DerivedResident_Fixture_Fragment | DerivedResident_FixtureLens_Fragment | DerivedResident_MeshCollection_Fragment | DerivedResident_MeshLens_Fragment | DerivedResident_NetworkCollection_Fragment | DerivedResident_NetworkLens_Fragment | DerivedResident_ScalarDataset_Fragment | DerivedResident_SparseDataset_Fragment | DerivedResident_SparseLens_Fragment | DerivedResident_TableDataset_Fragment | DerivedResident_TableLens_Fragment;
 
-export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory };
+export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string> };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
@@ -19061,7 +19070,7 @@ export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string
 
 export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null };
 
-export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
+export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
   )>, parameters: Array<(
@@ -24826,6 +24835,7 @@ export type EntityOptionsQueryVariables = Exact<{
   kind?: InputMaybe<Scalars['ID']['input']>;
   kindKey?: InputMaybe<Scalars['String']['input']>;
   category?: InputMaybe<Array<KindCategory> | KindCategory>;
+  admittedBy?: InputMaybe<AdmittedByInput>;
 }>;
 
 
@@ -25126,15 +25136,25 @@ export type GetExpiringEntitiesQuery = { __typename?: 'Query', entities: Array<(
     & ListEntityFragment
   )> };
 
-export type GetFileQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
+export type RoleMentionOptionsQueryVariables = Exact<{
+  search: Scalars['String']['input'];
 }>;
 
 
-export type GetFileQuery = { __typename?: 'Query', file: (
-    { __typename?: 'File' }
-    & DetailFileFragment
-  ) };
+export type RoleMentionOptionsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & ListEntityKindFragment
+  )>, kindTags: Array<{ __typename?: 'KindTag', tag: string, kinds: number }> };
+
+export type KindsTaggedQueryVariables = Exact<{
+  tag: Scalars['String']['input'];
+}>;
+
+
+export type KindsTaggedQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  )> };
 
 export type FeatureOptionsQueryVariables = Exact<{
   identifier: Scalars['String']['input'];
@@ -25145,6 +25165,16 @@ export type FeatureOptionsQueryVariables = Exact<{
 
 
 export type FeatureOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'FeatureOption', value: string, label: string, description?: string | null, group: string, entity: string, feature: string }> };
+
+export type GetFileQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetFileQuery = { __typename?: 'Query', file: (
+    { __typename?: 'File' }
+    & DetailFileFragment
+  ) };
 
 export type GetFilesQueryVariables = Exact<{
   filters?: InputMaybe<FileFilter>;
@@ -28908,6 +28938,7 @@ export const ListEntityKindFragmentDoc = gql`
   label
   description
   category
+  tags
 }
     `;
 export const ReadoutMeasureFragmentDoc = gql`
@@ -29077,6 +29108,7 @@ export const ProtocolRoleFragmentDoc = gql`
     ...KindRef
   }
   categories
+  tags
   min
   max
   implicit
@@ -41131,9 +41163,9 @@ export type GetEntityQueryHookResult = ReturnType<typeof useGetEntityQuery>;
 export type GetEntityLazyQueryHookResult = ReturnType<typeof useGetEntityLazyQuery>;
 export type GetEntityQueryResult = Apollo.QueryResult<GetEntityQuery, GetEntityQueryVariables>;
 export const EntityOptionsDocument = gql`
-    query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!]) {
+    query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!], $admittedBy: AdmittedByInput) {
   options: entities(
-    filters: {search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category}
+    filters: {search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category, admittedBy: $admittedBy}
     pagination: {limit: 10}
   ) {
     value: id
@@ -41159,6 +41191,7 @@ export const EntityOptionsDocument = gql`
  *      kind: // value for 'kind'
  *      kindKey: // value for 'kindKey'
  *      category: // value for 'category'
+ *      admittedBy: // value for 'admittedBy'
  *   },
  * });
  */
@@ -42353,19 +42386,80 @@ export function useGetExpiringEntitiesLazyQuery(baseOptions?: ApolloReactHooks.L
 export type GetExpiringEntitiesQueryHookResult = ReturnType<typeof useGetExpiringEntitiesQuery>;
 export type GetExpiringEntitiesLazyQueryHookResult = ReturnType<typeof useGetExpiringEntitiesLazyQuery>;
 export type GetExpiringEntitiesQueryResult = Apollo.QueryResult<GetExpiringEntitiesQuery, GetExpiringEntitiesQueryVariables>;
-export const GetFileDocument = gql`
-    query GetFile($id: ID!) {
-  file(id: $id) {
-    ...DetailFile
+export const RoleMentionOptionsDocument = gql`
+    query RoleMentionOptions($search: String!) {
+  entityKinds(filters: {search: $search}, pagination: {limit: 8}) {
+    ...ListEntityKind
+  }
+  kindTags(search: $search) {
+    tag
+    kinds
   }
 }
-    ${DetailFileFragmentDoc}`;
+    ${ListEntityKindFragmentDoc}`;
 
 /**
- * __useGetFileQuery__
+ * __useRoleMentionOptionsQuery__
  *
- * To run a query within a React component, call `useGetFileQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetFileQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useRoleMentionOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRoleMentionOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRoleMentionOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useRoleMentionOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<RoleMentionOptionsQuery, RoleMentionOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RoleMentionOptionsQuery, RoleMentionOptionsQueryVariables>(RoleMentionOptionsDocument, options);
+      }
+export function useRoleMentionOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RoleMentionOptionsQuery, RoleMentionOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RoleMentionOptionsQuery, RoleMentionOptionsQueryVariables>(RoleMentionOptionsDocument, options);
+        }
+export type RoleMentionOptionsQueryHookResult = ReturnType<typeof useRoleMentionOptionsQuery>;
+export type RoleMentionOptionsLazyQueryHookResult = ReturnType<typeof useRoleMentionOptionsLazyQuery>;
+export type RoleMentionOptionsQueryResult = Apollo.QueryResult<RoleMentionOptionsQuery, RoleMentionOptionsQueryVariables>;
+export const KindsTaggedDocument = gql`
+    query KindsTagged($tag: String!) {
+  entityKinds(filters: {tags: [$tag]}, pagination: {limit: 12}) {
+    ...KindRef
+  }
+}
+    ${KindRefFragmentDoc}`;
+
+/**
+ * __useKindsTaggedQuery__
+ *
+ * To run a query within a React component, call `useKindsTaggedQuery` and pass it any options that fit your needs.
+ * When your component renders, `useKindsTaggedQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useKindsTaggedQuery({
+ *   variables: {
+ *      tag: // value for 'tag'
+ *   },
+ * });
+ */
+export function useKindsTaggedQuery(baseOptions: ApolloReactHooks.QueryHookOptions<KindsTaggedQuery, KindsTaggedQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<KindsTaggedQuery, KindsTaggedQueryVariables>(KindsTaggedDocument, options);
+      }
+export function useKindsTaggedLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<KindsTaggedQuery, KindsTaggedQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<KindsTaggedQuery, KindsTaggedQueryVariables>(KindsTaggedDocument, options);
+        }
+export type KindsTaggedQueryHookResult = ReturnType<typeof useKindsTaggedQuery>;
+export type KindsTaggedLazyQueryHookResult = ReturnType<typeof useKindsTaggedLazyQuery>;
+export type KindsTaggedQueryResult = Apollo.QueryResult<KindsTaggedQuery, KindsTaggedQueryVariables>;
 export const FeatureOptionsDocument = gql`
     query FeatureOptions($identifier: String!, $id: ID!, $search: String, $values: [String!]) {
   options: featureOptions(
@@ -42414,6 +42508,19 @@ export function useFeatureOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type FeatureOptionsQueryHookResult = ReturnType<typeof useFeatureOptionsQuery>;
 export type FeatureOptionsLazyQueryHookResult = ReturnType<typeof useFeatureOptionsLazyQuery>;
 export type FeatureOptionsQueryResult = Apollo.QueryResult<FeatureOptionsQuery, FeatureOptionsQueryVariables>;
+export const GetFileDocument = gql`
+    query GetFile($id: ID!) {
+  file(id: $id) {
+    ...DetailFile
+  }
+}
+    ${DetailFileFragmentDoc}`;
+
+/**
+ * __useGetFileQuery__
+ *
+ * To run a query within a React component, call `useGetFileQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetFileQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;

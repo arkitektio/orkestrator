@@ -8,6 +8,7 @@ import { Navigate } from "react-router-dom";
 import { reagentLink } from "../components/entity/links";
 import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
+import { KindTags } from "../components/entity/KindTags";
 import { StructureView } from "../components/entity/KindStructure";
 import { MentionSource } from "../components/entity/MentionSource";
 import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
@@ -190,6 +191,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               <Chip>{acts ? REAGENT_LABEL[type] : CATEGORY_LABEL[kind.category]}</Chip>
               <IdChip value={kind.key} />
               <ListedIn identifiers={kind.identifiers} />
+              <KindTags kind={kind} />
             </>
           }
         >

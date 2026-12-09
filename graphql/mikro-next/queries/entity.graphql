@@ -55,9 +55,9 @@ query GetEntity($id: ID!, $inherited: Boolean! = true) {
 }
 
 # A participant picker: scoped to a kind (its key) when the role names one.
-query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!]) {
+query EntityOptions($search: String, $values: [ID!], $kind: ID, $kindKey: String, $category: [KindCategory!], $admittedBy: AdmittedByInput) {
   options: entities(
-    filters: { search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category }
+    filters: { search: $search, ids: $values, kind: $kind, kindKey: $kindKey, category: $category, admittedBy: $admittedBy }
     pagination: { limit: 10 }
   ) {
     value: id
@@ -365,6 +365,24 @@ query GetExpiringEntities($before: Date!, $pagination: OffsetPaginationInput) {
   entities(filters: { expiresBefore: $before }, ordering: [{ expiresOn: ASC }], pagination: $pagination) {
     ...ListEntity
     expiresOn
+  }
+}
+
+# What "@" in a protocol's steps offers: kinds by name, and the tags kinds are filed under.
+query RoleMentionOptions($search: String!) {
+  entityKinds(filters: { search: $search }, pagination: { limit: 8 }) {
+    ...ListEntityKind
+  }
+  kindTags(search: $search) {
+    tag
+    kinds
+  }
+}
+
+# The kinds carrying a tag, to show what "any antibody" takes.
+query KindsTagged($tag: String!) {
+  entityKinds(filters: { tags: [$tag] }, pagination: { limit: 12 }) {
+    ...KindRef
   }
 }
 

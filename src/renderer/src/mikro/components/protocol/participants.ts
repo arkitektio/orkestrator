@@ -24,20 +24,30 @@ const WORD: Record<ParticipantSort, string> = {
   KINDS: "participant",
 };
 
-/** A name nobody has yet: "reagent", then "reagent2". From its one named kind when there is one ("slice"). */
-export const participantName = (sort: ParticipantSort, kinds: readonly KindRef[], taken: readonly string[]): string => {
-  const base = kinds.length === 1 ? kinds[0]!.label.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase() : WORD[sort];
+/** A role key from a label: a word starting with a letter ("10x buffer" is "x_buffer"), else nothing. */
+const keyFrom = (label: string) =>
+  label
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^[^A-Za-z]+/, "")
+    .replace(/_+$/, "")
+    .toLowerCase();
+
+/** A name nobody has yet: "reagent", then "reagent2". From its one named kind ("slice") or, naming none, its one tag ("antibody"). */
+export const participantName = (sort: ParticipantSort, kinds: readonly KindRef[], taken: readonly string[], tags: readonly string[] = []): string => {
+  const one = kinds.length === 1 ? kinds[0]!.label : kinds.length === 0 && tags.length === 1 ? tags[0]! : "";
+  const base = keyFrom(one) || WORD[sort];
   const used = new Set(taken.map((name) => name.trim().toLowerCase()));
   if (!used.has(base)) return base;
   for (let n = 2; ; n += 1) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 };
 
 /** The row a pick becomes: kinds named win over the whole category. */
-export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDirection; kinds: KindRef[]; min: string; max: string; key: string }): RoleRow => ({
+export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDirection; kinds: KindRef[]; tags?: string[]; min: string; max: string; key: string }): RoleRow => ({
   key: pick.key.trim(),
   direction: pick.direction,
   kinds: pick.kinds,
-  category: pick.sort === "KINDS" || pick.kinds.length > 0 ? "ANY" : pick.sort,
+  tags: pick.tags ?? [],
+  category: pick.sort === "KINDS" || pick.kinds.length > 0 || (pick.tags ?? []).length > 0 ? "ANY" : pick.sort,
   min: pick.min,
   max: pick.max,
   parameters: [],
@@ -46,10 +56,11 @@ export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDir
 const HOW_MANY = { one: "one", some: "one or more", any: "any number of" } as const;
 
 /** "One Mouse", "any number of reagents", "2 to 4 Slice or Culture", "one of anything". */
-export const participantSentence = (row: Pick<RoleRow, "kinds" | "category" | "min" | "max">): string => {
+export const participantSentence = (row: Pick<RoleRow, "kinds" | "category" | "min" | "max"> & { tags?: readonly string[] }): string => {
   const count = countOf(row);
   const many = count === "custom" ? (row.max === "" ? `at least ${row.min || 0}` : `${row.min || 0} to ${row.max}`) : HOW_MANY[count];
-  if (row.kinds.length > 0) return `${many} ${row.kinds.map((kind) => kind.label).join(" or ")}`;
+  const named = [...row.kinds.map((kind) => kind.label), ...(row.tags ?? [])];
+  if (named.length > 0) return `${many} ${named.join(" or ")}`;
   if (row.category === "ANY") return count === "one" ? "one of anything" : `${many} things`;
   const word = CATEGORY_LABEL[row.category].toLowerCase();
   return `${many} ${count === "one" ? word : `${word}s`}`;

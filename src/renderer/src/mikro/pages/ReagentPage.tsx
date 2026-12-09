@@ -17,6 +17,7 @@ import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes"
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
+import { KindTags } from "../components/entity/KindTags";
 import { MIKRO_HELP } from "../help";
 import { KindAttributes, reagentRows, ShownIn } from "./EntityKindPage";
 
@@ -77,6 +78,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
               <Chip>{REAGENT_LABEL[type]}</Chip>
               <IdChip value={kind.key} />
               <ListedIn identifiers={kind.identifiers} />
+              <KindTags kind={kind} />
             </>
           }
         >

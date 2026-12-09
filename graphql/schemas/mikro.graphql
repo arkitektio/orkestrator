@@ -80,6 +80,15 @@ input AddManyToCollaborationInput {
 }
 
 """
+What a protocol role admits: entities of these kinds, of kinds in these categories, or of kinds carrying these tags. None given, anything
+"""
+input AdmittedByInput {
+  categories: [KindCategory!] = null
+  kinds: [ID!] = null
+  tags: [String!] = null
+}
+
+"""
 A whole placement path composed into one affine map, labelled with the axes it is written over. `matrix` is M x (N+1) with rows outermost -- the same layout an AffineTransformation's `affine` uses -- its columns in `inputAxes` order and its last column the translation. **`outputAxes` names only the destination axes the path actually constrains**: a (c,y,x) dataset registered on (y,x) into a (t,z,y,x) world gets two rows, not four, because the registration says nothing about t and z and a zero row there would pin the data at their origin rather than leave it unstated. `total` is whether the map covers every destination axis
 """
 type AffinePlacement {
@@ -6810,6 +6819,11 @@ input EntityFilter {
   OR: EntityFilter
 
   """
+  Only entities a role admitting this can take: what recording an event offers for it
+  """
+  admittedBy: AdmittedByInput
+
+  """
   Only entities bearing this kind (its id), as their kind does or each its own: the mice with a YFP reporter
   """
   bears: ID
@@ -7240,20 +7254,6 @@ input FeatureLinkableInput {
   requires: [DescriptorConstraintInput!] = null
 }
 
-"""
-One constraint a linkable's descriptors meet, as a rekuest port states its `requires`
-"""
-type FeatureRequirement {
-  key: String!
-  operator: DescriptorOperator!
-  value: JSON
-}
-
-"""
-The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position
-"""
-input FieldInput {
-  max: Float = null
 """One feature of one thing a place may link to: `soma` of Neuron 7"""
 type FeatureOption {
   """
@@ -7273,6 +7273,20 @@ type FeatureOption {
   value: String!
 }
 
+"""
+One constraint a linkable's descriptors meet, as a rekuest port states its `requires`
+"""
+type FeatureRequirement {
+  key: String!
+  operator: DescriptorOperator!
+  value: JSON
+}
+
+"""
+The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position
+"""
+input FieldInput {
+  max: Float = null
   min: Float = null
   system: ID!
   unit: String = null
@@ -12468,7 +12482,7 @@ type Mutation {
   addAtlasVolume(input: AddAtlasVolumeInput!): AtlasVolume!
 
   """
-  Add one feature to a kind (anyone): a new part to link to, taking what it says may link to it
+  Add one feature to a kind (curators): a new part to link to, taking what it says may link to it
   """
   addKindFeature(input: AddKindFeatureInput!): EntityKind!
 
@@ -16151,6 +16165,11 @@ type Query {
   """List the kinds of things (Animal, Cell, MAP2)"""
   entityKinds(filters: EntityKindFilter, ordering: [EntityKindOrder!]! = [], pagination: OffsetPaginationInput): [EntityKind!]!
 
+  """
+  The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed
+  """
+  featureOptions(id: ID!, identifier: String!, limit: Int! = 30, search: String = null, values: [String!] = null): [FeatureOption!]!
+
   """Get a single file by ID"""
   file(
     """The unique identifier of an object"""
@@ -16165,11 +16184,6 @@ type Query {
   """
   The sets of files of this organization holding the same bytes (the same `store.digest` and size), most redundant bytes first. Files whose digest is still owed are in none: `digest_bigfiles` records it
   """
-  """
-  The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed
-  """
-  featureOptions(id: ID!, identifier: String!, limit: Int! = 30, search: String = null, values: [String!] = null): [FeatureOption!]!
-
   fileDuplicateGroups(pagination: OffsetPaginationInput = null): [DuplicateFileGroup!]!
 
   """List files (raw microscopy files such as .czi or .ome.tiff)"""

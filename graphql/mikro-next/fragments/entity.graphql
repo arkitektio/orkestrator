@@ -6,6 +6,7 @@ fragment ListEntityKind on EntityKind {
   label
   description
   category
+  tags
 }
 
 fragment KindRef on EntityKind {
@@ -236,6 +237,7 @@ fragment ProtocolRole on ProtocolRole {
     ...KindRef
   }
   categories
+  tags
   min
   max
   implicit

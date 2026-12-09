@@ -5,9 +5,9 @@ import { Form } from "@/core/ui/form";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { ArrowRight, FlaskConical, Pencil, Plus, Users, X } from "lucide-react";
 import type { PlateEditor } from "platejs/react";
-import { useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
-import { type DetailProtocolFragment, RoleDirection, useCreateProtocolMutation, useUpdateProtocolMutation } from "../../api/graphql";
+import { type DetailProtocolFragment, KindCategory, RoleDirection, useCreateProtocolMutation, useUpdateProtocolMutation } from "../../api/graphql";
 import { documentOf, documentToSend, ProcedureEditor } from "../entity/ProtocolDocument";
 import { GlyphTile, type IconChoice, IconChoices } from "../entity/reagentIcons";
 import { declarationsOf, ParameterDeclarations } from "../../forms/entity/ParameterDeclarations";
@@ -15,6 +15,12 @@ import { Panel } from "../knowledge/parts";
 import { participantIcon, participantSentence } from "./participants";
 import { CountPills, KindPicker, Label } from "./parts";
 import { type ProtocolValues, type RecordAfter, type RoleRow, protocolValuesOf, rolesOf } from "./protocolForm";
+import { mentionedFromRows, mentionedKeys, type ParticipantDraft, RoleMentionProvider, renameMentions } from "./roleMentions";
+
+/** The participants the steps name, or null while they name none (then nothing is "not mentioned"). */
+const MentionedContext = createContext<ReadonlySet<string> | null>(null);
+
+const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((key) => b.has(key));
 
 /** The id of the editor's form, so a Save button in the page bar can submit it. */
 export const PROTOCOL_FORM = "protocol-editor";
@@ -32,6 +38,8 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
   const [open, setOpen] = useState(false);
   const Icon = participantIcon(row);
   const noted = (row.parameters ?? []).map((parameter) => parameter.key).filter(Boolean);
+  const mentioned = useContext(MentionedContext);
+  const unmentioned = mentioned !== null && !!row.key && !mentioned.has(row.key);
   const set = <K extends keyof RoleRow>(key: K, value: RoleRow[K]) => form.setValue(`roles.${index}.${key}` as never, value as never, { shouldDirty: true });
   return (
     <div className="rounded-lg border border-border/60">
@@ -41,6 +49,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
           <span className="truncate font-medium first-letter:uppercase">{participantSentence(row)}</span>
           <span className="truncate text-xs text-muted-foreground">
             called “{row.key || "…"}”{noted.length > 0 && ` · noting ${noted.join(", ")}`}
+            {unmentioned && <span className="italic"> · not mentioned in the steps</span>}
           </span>
         </div>
         <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Change" aria-expanded={open}>
@@ -61,7 +70,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
           )}
           <div className="grid gap-1.5">
             <Label>Only these kinds</Label>
-            <KindPicker value={row.kinds} onChange={(next) => set("kinds", next)} />
+            <KindPicker value={row.kinds} onChange={(next) => set("kinds", next)} tags={row.tags ?? []} onTagsChange={(next) => set("tags", next)} />
           </div>
           <div className="grid gap-1.5">
             <Label>How many</Label>
@@ -146,6 +155,42 @@ export const ProtocolEditor = ({
   const addParticipant = (direction: RoleDirection) =>
     openDialog("addparticipant", { direction, taken: form.getValues("roles").map((row) => row.key), onAdd: (row) => roles.append(row) });
 
+  // "@" in the steps: the participants to name, and the wizard for a new one, named where the "@" was.
+  const { append } = roles;
+  const propose = useCallback(
+    (draft: ParticipantDraft, onAdded: (key: string) => void) =>
+      openDialog("addparticipant", {
+        direction: draft.tags?.length || draft.category === KindCategory.Reagent ? RoleDirection.Applied : RoleDirection.ActedOn,
+        taken: form.getValues("roles").map((row) => row.key),
+        draft,
+        onAdd: (row) => {
+          append(row);
+          onAdded(row.key);
+        },
+      }),
+    [openDialog, form, append],
+  );
+  const mentionHost = useMemo(() => ({ roles: mentionedFromRows(watched ?? []), propose }), [watched, propose]);
+
+  // What the steps name, for "not mentioned in the steps"; only once they name anyone.
+  const [mentioned, setMentioned] = useState<ReadonlySet<string>>(() => mentionedKeys(documentOf(protocol) ?? []));
+  const onSteps = useCallback((value: readonly unknown[]) => {
+    const next = mentionedKeys(value);
+    setMentioned((before) => (sameKeys(before, next) ? before : next));
+  }, []);
+
+  // A participant renamed keeps its mentions: they follow its key.
+  const keysByField = useRef(new Map<string, string>());
+  useEffect(() => {
+    roles.fields.forEach((field, index) => {
+      const key = watched?.[index]?.key ?? field.key;
+      if (!key) return;
+      const before = keysByField.current.get(field.id);
+      if (before && before !== key && editorRef.current) renameMentions(editorRef.current, before, key);
+      keysByField.current.set(field.id, key);
+    });
+  }, [watched, roles.fields]);
+
   const save = form.handleSubmit(async (values) => {
     if (!values.name.trim()) {
       form.setError("name", { message: "Give it a name" });
@@ -177,8 +222,11 @@ export const ProtocolEditor = ({
           <StringField name="name" label="Name" placeholder="AAV injection" />
         </div>
         <Panel title="Steps">
-          <ProcedureEditor key={protocol?.id ?? "new"} initial={documentOf(protocol)} media={protocol?.media} editorRef={editorRef} />
+          <RoleMentionProvider value={mentionHost}>
+            <ProcedureEditor key={protocol?.id ?? "new"} initial={documentOf(protocol)} media={protocol?.media} editorRef={editorRef} onValueChange={onSteps} />
+          </RoleMentionProvider>
         </Panel>
+        <MentionedContext.Provider value={mentioned.size > 0 ? mentioned : null}>
         <Panel title="Participants" count={roles.fields.length}>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <div className="grid content-start gap-4">
@@ -212,8 +260,11 @@ export const ProtocolEditor = ({
               onRemove={roles.remove}
             />
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Reagents can always be added when an event is recorded; name one here only when the protocol calls for it.</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Name one in the steps with @ (“add the @antibody”), or here. Reagents can always be added when an event is recorded; name one only when the protocol calls for it.
+          </p>
         </Panel>
+        </MentionedContext.Provider>
         <Panel title="Noted for each event">
           <ParameterDeclarations name="parameters" empty="Nothing yet: a temperature, a duration." placeholder="duration" />
         </Panel>

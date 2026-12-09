@@ -11,6 +11,8 @@ export type RoleRow = {
   key: string;
   direction: RoleDirection;
   kinds: KindRef[];
+  /** Kind tags it admits besides `kinds`: "antibody" takes any kind tagged so. */
+  tags: string[];
   category: KindCategory | "ANY";
   min: string;
   max: string;
@@ -24,7 +26,7 @@ export type RecordAfter = { entity: string; kind: KindRef & { category: KindCate
 
 export const kindRefOf = ({ id, key, label }: KindRef): KindRef => ({ id, key, label });
 
-export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.ActedOn, kinds: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
+export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.ActedOn, kinds: [], tags: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
 
 export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recordFor?: RecordAfter): ProtocolValues => ({
   name: protocol?.name ?? "",
@@ -36,6 +38,7 @@ export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recor
           key: role.key,
           direction: role.direction,
           kinds: role.kinds.map(({ id, key, label }) => ({ id, key, label })),
+          tags: [...role.tags],
           category: role.categories[0] ?? "ANY",
           min: String(role.min),
           max: role.max == null ? "" : String(role.max),
@@ -52,6 +55,7 @@ export const rolesOf = (rows: RoleRow[]) =>
       key: keyOf(row.key),
       direction: row.direction,
       kinds: row.kinds.map((kind) => kind.id),
+      tags: row.tags?.length ? row.tags : undefined,
       categories: row.category === "ANY" ? [] : [row.category],
       min: Number(row.min || 0),
       max: row.max === "" ? undefined : Number(row.max),
