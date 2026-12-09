@@ -3,7 +3,7 @@ import { MikroEntity } from "@/core/linkers";
 import { cn } from "@/core/util/utils";
 import { CalendarClock } from "lucide-react";
 import { useGetExpiringEntitiesQuery } from "../api/graphql";
-import { expiryOf, soonBefore } from "../components/entity/expiry";
+import { expiryOf, soonBefore } from "../components/entity/expiryDates";
 
 /**
  * What expires within thirty days, or already has, soonest first: under

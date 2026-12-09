@@ -1,5 +1,5 @@
 import { cn } from "@/core/util/utils";
-import { expiryOf } from "./expiry";
+import { expiryOf } from "./expiryDates";
 
 const TONE = { expired: "text-destructive", soon: "text-primary", later: "text-muted-foreground" } as const;
 
