@@ -1,3 +1,10 @@
+# [8.50.0-beta.2](https://github.com/arkitektio/orkestrator/compare/v8.50.0-beta.1...v8.50.0-beta.2) (2026-12-09)
+
+
+### Features
+
+* **mikro:** a dataset's Knowledge tab tells the story of what it is about ([4d4d81e](https://github.com/arkitektio/orkestrator/commit/4d4d81e851df59a425916285182516768408e1d1))
+
 # [8.50.0-beta.1](https://github.com/arkitektio/orkestrator/compare/v8.49.0...v8.50.0-beta.1) (2026-12-09)
 
 
