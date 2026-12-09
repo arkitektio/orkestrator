@@ -1,4 +1,4 @@
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment } from '../../api/graphql'
+import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType } from '../../api/graphql'
 
 type Facts = {
   binds?: readonly string[]
@@ -15,51 +15,76 @@ export const behavioursOf = ({ binds = [], bears = [], excitation, emission }: F
 ]
 
 export const fluorescencesOf = (kind: Pick<DetailEntityKindFragment, 'behaviours'>) =>
-  kind.behaviours.filter((b) => b.type === BehaviourType.Fluoresces)
+  kind.behaviours.filter((b) => b.type === BehaviourType.Fluoresces && !b.perEntity)
 
-type Behaviours = { behaviours: readonly Pick<DetailEntityKindFragment['behaviours'][number], 'type' | 'target' | 'excitation' | 'emission'>[] }
+type Behaviour = Pick<
+  DetailEntityKindFragment['behaviours'][number],
+  'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
+>
+type Behaviours = { behaviours: readonly Behaviour[] }
 
-/** Whether a kind has a behaviour of this type: EXPIRES, CARRIES give each of its entities a field. */
+/** Whether a kind has a behaviour of this type, the same for every one or each its own. */
 export const hasBehaviour = (kind: { behaviours: readonly { type: BehaviourType }[] }, type: BehaviourType) =>
   kind.behaviours.some((b) => b.type === type)
 
+/** The column holding what each of a kind's entities does of its own (`type`), if it is different for each. */
+export const markedColumn = (
+  kind: { behaviours: readonly { type: BehaviourType; attribute?: string | null }[] },
+  type: BehaviourType
+): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
+
+/** The column type a behaviour different for each entity marks. */
+export const COLUMN_TYPE: Record<BehaviourType, ParameterType> = {
+  [BehaviourType.Fluoresces]: ParameterType.Peaks,
+  [BehaviourType.Binds]: ParameterType.Kinds,
+  [BehaviourType.Bears]: ParameterType.Kinds,
+  [BehaviourType.Expires]: ParameterType.Date
+}
+
+const inputOf = (b: Behaviour): BehaviourInput[] => {
+  if (b.perEntity) return [{ each: { type: b.type, attribute: b.attribute ?? undefined } }]
+  if (b.type === BehaviourType.Fluoresces)
+    return b.emission ? [{ fluoresces: { emission: b.emission, excitation: b.excitation ?? undefined } }] : []
+  if (b.type === BehaviourType.Expires) return b.expiresOn ? [{ expires: b.expiresOn }] : []
+  if (!b.target) return []
+  return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
+}
+
 /**
- * The behaviours that give each entity a field (EXPIRES, CARRIES), as inputs.
- * A form that rewrites what a kind does (binds, bears, fluoresces) adds these,
- * or the save would drop them.
+ * What the reagent form does not edit (those different for each entity, and an
+ * expiry for every one), as inputs. A form that rewrites what a kind binds,
+ * bears and fluoresces adds these, or the save would drop them.
  */
-export const entityFieldInputsOf = (kind: { behaviours: readonly { type: BehaviourType }[] }): BehaviourInput[] => [
-  ...(hasBehaviour(kind, BehaviourType.Expires) ? [{ expires: true }] : []),
-  ...(hasBehaviour(kind, BehaviourType.Carries) ? [{ carries: true }] : [])
-]
+export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
+  kind.behaviours.filter((b) => b.perEntity || b.type === BehaviourType.Expires).flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
-export const behaviourInputsOf = (kind: Behaviours): BehaviourInput[] => [
-  ...kind.behaviours.flatMap((b): BehaviourInput[] => {
-    if (b.type === BehaviourType.Fluoresces)
-      return b.emission ? [{ fluoresces: { emission: b.emission, excitation: b.excitation ?? undefined } }] : []
-    if (!b.target) return []
-    return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
-  }),
-  ...entityFieldInputsOf(kind)
-]
+export const behaviourInputsOf = (kind: Behaviours): BehaviourInput[] => kind.behaviours.flatMap(inputOf)
+
+const WORD: Record<BehaviourType, string> = {
+  [BehaviourType.Fluoresces]: 'fluoresces',
+  [BehaviourType.Binds]: 'binds',
+  [BehaviourType.Bears]: 'bears',
+  [BehaviourType.Expires]: 'expires'
+}
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
 export const withBehaviour = (kind: Behaviours & { label: string }, added: BehaviourInput): BehaviourInput[] => {
   const kept = behaviourInputsOf(kind)
   const has = kind.behaviours.find((b) =>
-    added.binds ? b.type === BehaviourType.Binds && b.target?.id === added.binds
+    added.each ? b.perEntity && b.type === added.each.type
+    : b.perEntity ? false
+    : added.binds ? b.type === BehaviourType.Binds && b.target?.id === added.binds
     : added.bears ? b.type === BehaviourType.Bears && b.target?.id === added.bears
     : added.expires ? b.type === BehaviourType.Expires
-    : added.carries ? b.type === BehaviourType.Carries
     : b.type === BehaviourType.Fluoresces && b.emission === added.fluoresces?.emission && (b.excitation ?? null) === (added.fluoresces?.excitation ?? null)
   )
   if (has) {
     const what =
-      has.type === BehaviourType.Fluoresces ? `fluoresces at ${has.emission}`
-      : has.type === BehaviourType.Expires ? 'expires'
-      : has.type === BehaviourType.Carries ? 'carries kinds of its own'
-      : `${has.type === BehaviourType.Binds ? 'binds' : 'carries'} ${has.target?.label}`
+      has.perEntity ? `${WORD[has.type]} each its own (in ${has.attribute})`
+      : has.type === BehaviourType.Fluoresces ? `fluoresces at ${has.emission}`
+      : has.type === BehaviourType.Expires ? `expires, on ${has.expiresOn}`
+      : `${WORD[has.type]} ${has.target?.label}`
     throw new Error(`${kind.label} already ${what}.`)
   }
   return [...kept, added]

@@ -4,8 +4,17 @@ import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { IntField } from "@arkitektio/bsx/ports/forms/IntField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { ParameterType, type ParameterFragment } from "../../api/graphql";
+import { KindListField } from "../../components/entity/ReagentFields";
 
-export type RawValue = string | boolean | undefined;
+export type RawValue = string | boolean | string[] | undefined;
+
+/** "495, 519" or "495 → 519" (excitation, emission) or "519" (emission): peaks in nm. */
+export const peaksOf = (text: string, key: string): { excitation?: number; emission: number } => {
+  const numbers = text.split(/[^0-9.]+/).filter(Boolean).map(Number);
+  if (numbers.length === 0 || numbers.length > 2 || numbers.some(Number.isNaN))
+    throw new Error(`${key} is its peaks in nm: "495, 519" (excitation, emission) or "519"`);
+  return numbers.length === 2 ? { excitation: numbers[0], emission: numbers[1]! } : { emission: numbers[0]! };
+};
 
 const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
 
@@ -32,6 +41,14 @@ export const ParameterFields = ({ name, specs }: { name: string; specs: readonly
           );
         case ParameterType.Date:
           return <StringField key={spec.key} name={field} label={labelOf(spec)} placeholder="YYYY-MM-DD" />;
+        case ParameterType.Kinds:
+          return (
+            <div key={spec.key} className="col-span-2">
+              <KindListField name={field} label={labelOf(spec)} description="Search the kinds, or type a new one." />
+            </div>
+          );
+        case ParameterType.Peaks:
+          return <StringField key={spec.key} name={field} label={`${spec.key} (nm)`} placeholder="495, 519" description="Excitation, emission; or emission alone" />;
         default:
           return <StringField key={spec.key} name={field} label={labelOf(spec)} />;
       }
@@ -48,7 +65,15 @@ export const parameterValues = (specs: readonly ParameterFragment[], raw: readon
       if (value !== undefined) values[spec.key] = Boolean(value);
       return;
     }
-    if (value === undefined || value === "") return;
+    if (spec.type === ParameterType.Kinds) {
+      if (Array.isArray(value) && value.length) values[spec.key] = value.map(String);
+      return;
+    }
+    if (value === undefined || value === "" || Array.isArray(value)) return;
+    if (spec.type === ParameterType.Peaks) {
+      values[spec.key] = peaksOf(String(value), spec.key);
+      return;
+    }
     if (spec.type === ParameterType.String || spec.type === ParameterType.Choice || spec.type === ParameterType.Date) {
       values[spec.key] = String(value);
       return;
@@ -68,6 +93,11 @@ export const rawValues = (specs: readonly ParameterFragment[], values: unknown):
   return specs.map((spec) => {
     const value = record[spec.key];
     if (value === undefined || value === null) return undefined;
+    if (spec.type === ParameterType.Kinds) return Array.isArray(value) ? value.map(String) : [];
+    if (spec.type === ParameterType.Peaks) {
+      const peaks = value as { excitation?: number | null; emission?: number };
+      return peaks.excitation != null ? `${peaks.excitation}, ${peaks.emission}` : String(peaks.emission ?? "");
+    }
     return typeof value === "boolean" ? value : String(value);
   });
 };

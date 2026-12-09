@@ -62,6 +62,8 @@ fragment DetailEntityKind on EntityKind {
     id
     type
     perEntity
+    attribute
+    expiresOn
     target {
       ...KindRef
     }
@@ -69,6 +71,9 @@ fragment DetailEntityKind on EntityKind {
     emission
   }
   attributes {
+    ...Parameter
+  }
+  archivedAttributes {
     ...Parameter
   }
   features {
@@ -398,9 +403,6 @@ fragment DetailEntity on Entity {
   attributes
   withheldAttributes
   expiresOn
-  carries {
-    ...KindRef
-  }
   kind {
     id
     attributes {
@@ -409,6 +411,7 @@ fragment DetailEntity on Entity {
     behaviours {
       id
       type
+      attribute
     }
   }
   attributeHistory {

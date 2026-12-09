@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { BehaviourType } from '../../api/graphql'
-import { behaviourInputsOf, withBehaviour } from './behaviours'
+import { behaviourInputsOf, keptInputsOf, markedColumn, withBehaviour } from './behaviours'
 
 const target = (id: string, label = id) => ({ id, label, key: id, category: 'OTHER' }) as never
+const fact = { perEntity: false, attribute: null, expiresOn: null }
+const each = (type: BehaviourType, attribute: string) => ({ type, target: null, excitation: null, emission: null, perEntity: true, attribute, expiresOn: null })
 
 const kind = {
   label: 'Anti-MAP2 (chicken)',
   behaviours: [
-    { type: BehaviourType.Binds, target: target('map2', 'MAP2'), excitation: null, emission: null },
-    { type: BehaviourType.Bears, target: target('chicken-igg', 'Chicken IgG'), excitation: null, emission: null },
-    { type: BehaviourType.Fluoresces, target: null, excitation: '495 nm', emission: '519 nm' }
+    { type: BehaviourType.Binds, target: target('map2', 'MAP2'), excitation: null, emission: null, ...fact },
+    { type: BehaviourType.Bears, target: target('chicken-igg', 'Chicken IgG'), excitation: null, emission: null, ...fact },
+    { type: BehaviourType.Fluoresces, target: null, excitation: '495 nm', emission: '519 nm', ...fact }
   ]
 }
 
@@ -36,23 +38,33 @@ describe('withBehaviour', () => {
   })
 })
 
-describe('behaviours that give each entity a field', () => {
+describe('behaviours different for each entity', () => {
   const lots = {
     label: 'AAV-hSyn-GFP',
     behaviours: [
-      { type: BehaviourType.Bears, target: target('gfp', 'GFP'), excitation: null, emission: null },
-      { type: BehaviourType.Expires, target: null, excitation: null, emission: null },
-      { type: BehaviourType.Carries, target: null, excitation: null, emission: null }
+      { type: BehaviourType.Bears, target: target('gfp', 'GFP'), excitation: null, emission: null, ...fact },
+      each(BehaviourType.Expires, 'best_before'),
+      each(BehaviourType.Bears, 'reporters')
     ]
   }
 
-  it('are said again, so an edit that replaces the list keeps them', () => {
-    expect(behaviourInputsOf(lots)).toEqual([{ bears: 'gfp' }, { expires: true }, { carries: true }])
+  it('are said again with the column they mark, so an edit that replaces the list keeps them', () => {
+    expect(behaviourInputsOf(lots)).toEqual([
+      { bears: 'gfp' },
+      { each: { type: BehaviourType.Expires, attribute: 'best_before' } },
+      { each: { type: BehaviourType.Bears, attribute: 'reporters' } }
+    ])
+    expect(keptInputsOf(lots)).toEqual(behaviourInputsOf(lots).slice(1))
   })
 
-  it('are added once', () => {
-    expect(() => withBehaviour(lots, { expires: true })).toThrow('already expires')
-    expect(() => withBehaviour(lots, { carries: true })).toThrow('already carries kinds of its own')
-    expect(withBehaviour(kind, { expires: true })).toEqual([...behaviourInputsOf(kind), { expires: true }])
+  it('are added once for each type, apart from the same for every one', () => {
+    expect(() => withBehaviour(lots, { each: { type: BehaviourType.Expires } })).toThrow('already expires each its own (in best_before)')
+    expect(withBehaviour(lots, { bears: 'rfp' })).toHaveLength(4)
+    expect(withBehaviour(kind, { expires: '2027-01-01' })).toEqual([...behaviourInputsOf(kind), { expires: '2027-01-01' }])
+  })
+
+  it('names the column each one holds its own in', () => {
+    expect(markedColumn(lots, BehaviourType.Expires)).toBe('best_before')
+    expect(markedColumn(lots, BehaviourType.Fluoresces)).toBeUndefined()
   })
 })

@@ -22,7 +22,7 @@ import {
   useEnsureEntityKindMutation,
   useUpdateEntityKindMutation
 } from '../../api/graphql'
-import { behavioursOf, entityFieldInputsOf, fluorescencesOf } from '../../components/entity/behaviours'
+import { behavioursOf, fluorescencesOf, keptInputsOf } from '../../components/entity/behaviours'
 import { CATEGORY_HINT, CATEGORY_LABEL } from '../../components/entity/categories'
 import { DatabaseSearch } from '../../components/entity/DatabaseSearch'
 import { LinkedEntries, NameFields, blank } from '../../components/entity/KindFormParts'
@@ -95,7 +95,7 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
           />
           <NameFields placeholder="Pyramidal cell" />
           <StringField name="description" label="Notes" />
-          <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" />
+          <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" columns />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Create</Button>
@@ -158,7 +158,7 @@ const changes = (
       }),
       ...others,
       // What its entities record (an expiry, kinds of their own) stays: the list is replaced.
-      ...entityFieldInputsOf(kind)
+      ...keptInputsOf(kind)
     ]
   }
   return out
@@ -249,7 +249,7 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
             />
             <DatabaseSearch key={searchRound} source={source} onSourceChange={setSource} onPick={link} />
           </div>
-          <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" />
+          <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" columns />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save</Button>

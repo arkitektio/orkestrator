@@ -22,9 +22,12 @@ mutation UpdateEntity($input: UpdateEntityInput!) {
     attributes
     withheldAttributes
     expiresOn
-    carries {
-      ...KindRef
-    }
+  }
+}
+
+mutation DeleteKindAttribute($kind: ID!, $key: String!) {
+  deleteKindAttribute(input: { kind: $kind, key: $key }) {
+    ...DetailEntityKind
   }
 }
 

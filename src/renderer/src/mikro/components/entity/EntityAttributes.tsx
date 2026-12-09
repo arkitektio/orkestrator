@@ -1,10 +1,9 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { Button } from "@/core/ui/button";
-import { MikroEntityKind } from "@/core/linkers";
 import { BehaviourType, type ParameterFragment } from "../../api/graphql";
 import { type AttributedEntity, hasEntityFields } from "../../forms/entity/EditEntityAttributesForm";
-import { hasBehaviour } from "./behaviours";
-import { Expiry } from "./Expiry";
+import { hasBehaviour, markedColumn } from "./behaviours";
+import { Expiry, ExpiryHint } from "./Expiry";
 import { Panel, PropertyGrid, When } from "../knowledge/parts";
 import { AttributeCell } from "./AttributeCell";
 
@@ -25,32 +24,23 @@ export const EntityAttributes = ({ entity, history }: { entity: AttributedEntity
   const leftovers = Object.keys(values).filter((key) => !declared.some((spec) => spec.key === key));
   if (!hasEntityFields(entity.kind) && leftovers.length === 0) return null;
   const behaviours = { behaviours: entity.kind.behaviours ?? [] };
+  // Its own day is in the column its kind marks, shown with the rest; the kind's day for every one shows here.
+  const ownDay = markedColumn(behaviours, BehaviourType.Expires);
   const rows: [string, React.ReactNode][] = [
-    ...(hasBehaviour(behaviours, BehaviourType.Expires) ? [["Expires", <Expiry key="expires" on={entity.expiresOn} />] as [string, React.ReactNode]] : []),
-    ...(hasBehaviour(behaviours, BehaviourType.Carries)
-      ? [
-          [
-            "Carries",
-            (entity.carries ?? []).length ? (
-              <span key="carries" className="flex flex-wrap gap-x-2">
-                {(entity.carries ?? []).map((carried) => (
-                  <MikroEntityKind.DetailLink key={carried.id} object={carried} className="hover:underline">
-                    {carried.label}
-                  </MikroEntityKind.DetailLink>
-                ))}
-              </span>
-            ) : (
-              <span key="carries" className="text-muted-foreground">—</span>
-            ),
-          ] as [string, React.ReactNode],
-        ]
-      : []),
+    ...(hasBehaviour(behaviours, BehaviourType.Expires) && !ownDay ? [["Expires", <Expiry key="expires" on={entity.expiresOn} />] as [string, React.ReactNode]] : []),
     ...declared.map((spec): [string, React.ReactNode] => [
       labelOf(spec),
       // Its saves are already on the page, so right-click asks for nothing; the unit is in the label.
-      <AttributeCell key={spec.key} entity={entity} spec={{ ...spec, unit: null }} history={history} />,
+      spec.key === ownDay ? (
+        <span key={spec.key} className="flex flex-col leading-tight">
+          <AttributeCell entity={entity} spec={{ ...spec, unit: null }} history={history} />
+          <ExpiryHint on={entity.expiresOn} />
+        </span>
+      ) : (
+        <AttributeCell key={spec.key} entity={entity} spec={{ ...spec, unit: null }} history={history} />
+      ),
     ]),
-    ...leftovers.map((key): [string, React.ReactNode] => [`${key} (no longer declared)`, text(values[key])]),
+    ...leftovers.map((key): [string, React.ReactNode] => [`${key} (archived)`, text(values[key])]),
   ];
   return (
     <Panel

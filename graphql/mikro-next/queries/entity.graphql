@@ -357,9 +357,6 @@ query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
     attributes
     withheldAttributes
     expiresOn
-    carries {
-      ...KindRef
-    }
   }
 }
 

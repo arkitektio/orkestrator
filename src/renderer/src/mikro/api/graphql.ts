@@ -1880,23 +1880,22 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One thing a kind does: exactly one of fluoresces, binds, bears (facts of the kind), expires, carries (a field each of its entities gets) */
+/** One thing a kind does: exactly one of fluoresces, binds, bears, expires (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
   /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { bears: Scalars['ID']['input']; binds?: never; carries?: never; expires?: never; fluoresces?: never; }
+  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { bears?: never; binds: Scalars['ID']['input']; carries?: never; expires?: never; fluoresces?: never; }
-  |  /** `true`: each of its entities bears kinds of its own, chosen per entity (a reporter mouse) */
-  { bears?: never; binds?: never; carries: Scalars['Boolean']['input']; expires?: never; fluoresces?: never; }
-  |  /** `true`: each of its entities (a lot, a prep) has an expiry date */
-  { bears?: never; binds?: never; carries?: never; expires: Scalars['Boolean']['input']; fluoresces?: never; }
-  |  { bears?: never; binds?: never; carries?: never; expires?: never; fluoresces: FluorescesInput; };
+  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; }
+  |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day */
+  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; }
+  |  /** The day every one of its entities expires */
+  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; }
+  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; };
 
-/** What a kind does. Facts of the kind, as channel labelling reads them: FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG). Fields of each of its entities: EXPIRES (each has an expiry date), CARRIES (each bears kinds chosen per entity: a reporter mouse) */
+/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day) */
 export enum BehaviourType {
   Bears = 'BEARS',
   Binds = 'BINDS',
-  Carries = 'CARRIES',
   Expires = 'EXPIRES',
   Fluoresces = 'FLUORESCES'
 }
@@ -3537,11 +3536,7 @@ export type CreateEntityAtlasSceneInput = {
 export type CreateEntityInput = {
   /** Its values of what its kind declares: `{genotype: 'KO'}` */
   attributes?: InputMaybe<Scalars['JSON']['input']>;
-  /** Kinds it bears of its own (ids); only for a kind that CARRIES */
-  carries?: InputMaybe<Array<Scalars['ID']['input']>>;
   description?: InputMaybe<Scalars['String']['input']>;
-  /** When it expires; only for a kind that EXPIRES */
-  expiresOn?: InputMaybe<Scalars['Date']['input']>;
   /** Its own coordinate system, if it has one */
   frame?: InputMaybe<Scalars['ID']['input']>;
   /** Its kind, by id */
@@ -4416,6 +4411,12 @@ export type DeleteGridLayerInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Delete an archived column of a kind and every value of it; an admin's, deliberately. Their history keeps them */
+export type DeleteKindAttributeInput = {
+  key: Scalars['String']['input'];
+  kind: Scalars['ID']['input'];
+};
+
 /** Input for deleting a layer by ID */
 export type DeleteLayerInput = {
   /** The ID of the layer to delete */
@@ -4872,6 +4873,13 @@ export type DuplicateFileGroup = {
   size: Scalars['ByteCount']['output'];
 };
 
+/** Something each of a kind's entities does differently: the column holding each one's own value */
+export type EachOwnInput = {
+  /** The column it marks: PEAKS for FLUORESCES, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `binds`, `bears` or `expires_on`, declared if the kind has none */
+  attribute?: InputMaybe<Scalars['String']['input']>;
+  type: BehaviourType;
+};
+
 /** How a viewer eases the camera along the travel into an animation waypoint. */
 export enum Easing {
   /** Start slow, arrive at full speed. Right for the first leg, pulling away from rest. */
@@ -5028,8 +5036,6 @@ export type Entity = {
   attributes: Scalars['JSON']['output'];
   /** Whether you see it by code: you are blind to a project it is in */
   blinded: Scalars['Boolean']['output'];
-  /** The kinds it bears of its own (Mouse 7: YFP); only for a kind that CARRIES. Channel labelling counts them as part of the sample */
-  carries: Array<EntityKind>;
   createdAt: Scalars['DateTime']['output'];
   createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
@@ -5040,7 +5046,7 @@ export type Entity = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
-  /** When it expires (a lot, a prep); only for a kind that EXPIRES */
+  /** When it expires: its own day (the column its kind marks), else its kind's; null when its kind does not expire or you are blind to it */
   expiresOn?: Maybe<Scalars['Date']['output']>;
   /** Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES) */
   features: Array<EntityFeature>;
@@ -5155,8 +5161,8 @@ export type EntityFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<EntityFilter>;
   OR?: InputMaybe<EntityFilter>;
-  /** Only entities carrying this kind of their own (its id): the mice with a YFP reporter */
-  carries?: InputMaybe<Scalars['ID']['input']>;
+  /** Only entities bearing this kind (its id), as their kind does or each its own: the mice with a YFP reporter */
+  bears?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ... */
   category?: InputMaybe<Array<KindCategory>>;
   /** Filter for items created after this datetime */
@@ -5165,7 +5171,7 @@ export type EntityFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
-  /** Only entities expiring on or before this date (their kind EXPIRES): the lots to use up or reorder */
+  /** Only entities expiring on or before this date (their kind EXPIRES, on one day or each its own): the lots to use up or reorder */
   expiresBefore?: InputMaybe<Scalars['Date']['input']>;
   /** Only entities holding each of these attribute values */
   has?: InputMaybe<Array<HasAttributeInput>>;
@@ -5201,6 +5207,8 @@ export type EntityFilter = {
 /** A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents */
 export type EntityKind = {
   __typename?: 'EntityKind';
+  /** Columns taken away: hidden, their values kept on its entities; declared again, restored. An admin deletes one for good */
+  archivedAttributes: Array<Parameter>;
   /** What its entities record: genotype, sex */
   attributes: Array<Parameter>;
   /** What it bears covalently (its BEARS behaviours): a conjugate's dye, an antibody's IgG */
@@ -5272,7 +5280,8 @@ export type EntityKindOrder =
 
 export type EntityOrder =
   { createdAt: Ordering; expiresOn?: never; id?: never; name?: never; }
-  |  { createdAt?: never; expiresOn: Ordering; id?: never; name?: never; }
+  |  /** When it expires: its own day, else its kind's */
+  { createdAt?: never; expiresOn: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; expiresOn?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; expiresOn?: never; id?: never; name: Ordering; };
 
@@ -7271,15 +7280,19 @@ export type KeyMap = {
   scale: Scalars['Float']['output'];
 };
 
-/** One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind; or a field each of its entities gets: EXPIRES (an expiry date), CARRIES (kinds of its own) */
+/** One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind, EXPIRES (on a day); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own */
 export type KindBehaviour = {
   __typename?: 'KindBehaviour';
+  /** Different for each entity: the column holding each one's own (its peaks, the kinds it binds or bears, its expiry day) */
+  attribute?: Maybe<Scalars['String']['output']>;
   /** FLUORESCES: its emission peak */
   emission?: Maybe<Scalars['Length']['output']>;
   /** FLUORESCES: its excitation peak */
   excitation?: Maybe<Scalars['Length']['output']>;
+  /** EXPIRES, the same for every one: the day they expire */
+  expiresOn?: Maybe<Scalars['Date']['output']>;
   id: Scalars['ID']['output'];
-  /** Whether it gives each of the kind's entities a field (EXPIRES, CARRIES) rather than stating a fact of the kind */
+  /** Whether it is different for each of the kind's entities (then `attribute` names the column) */
   perEntity: Scalars['Boolean']['output'];
   /** BINDS, BEARS: the kind it binds or bears */
   target?: Maybe<EntityKind>;
@@ -9568,6 +9581,8 @@ export type Mutation = {
   deleteGridLayer: Scalars['ID']['output'];
   /** Delete an instance mention */
   deleteInstanceMention: Scalars['ID']['output'];
+  /** Delete an archived column of a kind and every value of it (admins): what archiving keeps */
+  deleteKindAttribute: EntityKind;
   /** Delete an existing layer */
   deleteLayer: Scalars['ID']['output'];
   /** Delete a lens of any kind. Refused while a layer draws through it, and for a container's whole lens */
@@ -10276,6 +10291,11 @@ export type MutationDeleteGridLayerArgs = {
 
 export type MutationDeleteInstanceMentionArgs = {
   input: DeleteMentionInput;
+};
+
+
+export type MutationDeleteKindAttributeArgs = {
+  input: DeleteKindAttributeInput;
 };
 
 
@@ -11630,6 +11650,7 @@ export enum ParameterType {
   Float = 'FLOAT',
   Int = 'INT',
   Kinds = 'KINDS',
+  Peaks = 'PEAKS',
   String = 'STRING'
 }
 
@@ -16830,15 +16851,11 @@ export type UpdateDistributionChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Rename or redescribe an entity, set its frame, attributes, expiry or carried kinds. What it is part of is fixed */
+/** Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is fixed */
 export type UpdateEntityInput = {
   /** Values to set, merged into what it has; a null removes one */
   attributes?: InputMaybe<Scalars['JSON']['input']>;
-  /** Kinds it bears of its own (ids); only for a kind that CARRIES; replaces the list, [] clears */
-  carries?: InputMaybe<Array<Scalars['ID']['input']>>;
   description?: InputMaybe<Scalars['String']['input']>;
-  /** When it expires; only for a kind that EXPIRES; null clears */
-  expiresOn?: InputMaybe<Scalars['Date']['input']>;
   frame?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
@@ -16846,9 +16863,9 @@ export type UpdateEntityInput = {
 
 /** Relabel, redescribe or recategorize a kind. Its key is fixed */
 export type UpdateEntityKindInput = {
-  /** What its entities record; replaces the list. A held value keeps its key's type, unit and choice */
+  /** What its entities record; replaces the list. A column left out is archived, its values kept; one declared again is restored. A held value keeps its key's type, unit and choice */
   attributes?: InputMaybe<Array<ParameterInput>>;
-  /** What it does (fluoresces, binds, bears, expires, carries); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing; a kind keeps expiring or carrying while its entities hold the field */
+  /** What it does, for every one or each its own (then marking a column); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing. Taking away one that is each its own leaves its column and values */
   behaviours?: InputMaybe<Array<BehaviourInput>>;
   category?: InputMaybe<KindCategory>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -18704,10 +18721,13 @@ export type DetailEntityKindFragment = (
   )>, bears: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, excitation?: Length | null, emission?: Length | null, target?: (
+  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: Length | null, emission?: Length | null, target?: (
       { __typename?: 'EntityKind' }
       & KindRefFragment
     ) | null }>, attributes: Array<(
+    { __typename?: 'Parameter' }
+    & ParameterFragment
+  )>, archivedAttributes: Array<(
     { __typename?: 'Parameter' }
     & ParameterFragment
   )>, features: Array<(
@@ -18806,13 +18826,10 @@ export type HistoryEntryFragment = { __typename?: 'Participant', id: string, rol
   ) };
 
 export type DetailEntityFragment = (
-  { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, carries: Array<(
-    { __typename?: 'EntityKind' }
-    & KindRefFragment
-  )>, kind: { __typename?: 'EntityKind', id: string, attributes: Array<(
+  { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, attributes: Array<(
       { __typename?: 'Parameter' }
       & ParameterFragment
-    )>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<(
+    )>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<(
     { __typename?: 'Entity' }
     & ListEntityFragment
   )>, measurements: Array<(
@@ -20835,11 +20852,19 @@ export type UpdateEntityMutationVariables = Exact<{
 
 
 export type UpdateEntityMutation = { __typename?: 'Mutation', updateEntity: (
-    { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, carries: Array<(
-      { __typename?: 'EntityKind' }
-      & KindRefFragment
-    )> }
+    { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null }
     & ListEntityFragment
+  ) };
+
+export type DeleteKindAttributeMutationVariables = Exact<{
+  kind: Scalars['ID']['input'];
+  key: Scalars['String']['input'];
+}>;
+
+
+export type DeleteKindAttributeMutation = { __typename?: 'Mutation', deleteKindAttribute: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
   ) };
 
 export type DeleteEntityMutationVariables = Exact<{
@@ -24722,10 +24747,7 @@ export type GetKindEntitiesQueryVariables = Exact<{
 
 
 export type GetKindEntitiesQuery = { __typename?: 'Query', entities: Array<(
-    { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, carries: Array<(
-      { __typename?: 'EntityKind' }
-      & KindRefFragment
-    )> }
+    { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null }
     & ListEntityFragment
   )> };
 
@@ -28521,6 +28543,8 @@ export const DetailEntityKindFragmentDoc = gql`
     id
     type
     perEntity
+    attribute
+    expiresOn
     target {
       ...KindRef
     }
@@ -28528,6 +28552,9 @@ export const DetailEntityKindFragmentDoc = gql`
     emission
   }
   attributes {
+    ...Parameter
+  }
+  archivedAttributes {
     ...Parameter
   }
   features {
@@ -28895,9 +28922,6 @@ export const DetailEntityFragmentDoc = gql`
   attributes
   withheldAttributes
   expiresOn
-  carries {
-    ...KindRef
-  }
   kind {
     id
     attributes {
@@ -28906,6 +28930,7 @@ export const DetailEntityFragmentDoc = gql`
     behaviours {
       id
       type
+      attribute
     }
   }
   attributeHistory {
@@ -28943,7 +28968,6 @@ export const DetailEntityFragmentDoc = gql`
   }
 }
     ${ListEntityFragmentDoc}
-${KindRefFragmentDoc}
 ${ParameterFragmentDoc}
 ${ListMeasurementEventFragmentDoc}`;
 export const ListProjectFragmentDoc = gql`
@@ -32999,13 +33023,9 @@ export const UpdateEntityDocument = gql`
     attributes
     withheldAttributes
     expiresOn
-    carries {
-      ...KindRef
-    }
   }
 }
-    ${ListEntityFragmentDoc}
-${KindRefFragmentDoc}`;
+    ${ListEntityFragmentDoc}`;
 export type UpdateEntityMutationFn = Apollo.MutationFunction<UpdateEntityMutation, UpdateEntityMutationVariables>;
 
 /**
@@ -33032,6 +33052,40 @@ export function useUpdateEntityMutation(baseOptions?: ApolloReactHooks.MutationH
 export type UpdateEntityMutationHookResult = ReturnType<typeof useUpdateEntityMutation>;
 export type UpdateEntityMutationResult = Apollo.MutationResult<UpdateEntityMutation>;
 export type UpdateEntityMutationOptions = Apollo.BaseMutationOptions<UpdateEntityMutation, UpdateEntityMutationVariables>;
+export const DeleteKindAttributeDocument = gql`
+    mutation DeleteKindAttribute($kind: ID!, $key: String!) {
+  deleteKindAttribute(input: {kind: $kind, key: $key}) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type DeleteKindAttributeMutationFn = Apollo.MutationFunction<DeleteKindAttributeMutation, DeleteKindAttributeMutationVariables>;
+
+/**
+ * __useDeleteKindAttributeMutation__
+ *
+ * To run a mutation, you first call `useDeleteKindAttributeMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteKindAttributeMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteKindAttributeMutation, { data, loading, error }] = useDeleteKindAttributeMutation({
+ *   variables: {
+ *      kind: // value for 'kind'
+ *      key: // value for 'key'
+ *   },
+ * });
+ */
+export function useDeleteKindAttributeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteKindAttributeMutation, DeleteKindAttributeMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteKindAttributeMutation, DeleteKindAttributeMutationVariables>(DeleteKindAttributeDocument, options);
+      }
+export type DeleteKindAttributeMutationHookResult = ReturnType<typeof useDeleteKindAttributeMutation>;
+export type DeleteKindAttributeMutationResult = Apollo.MutationResult<DeleteKindAttributeMutation>;
+export type DeleteKindAttributeMutationOptions = Apollo.BaseMutationOptions<DeleteKindAttributeMutation, DeleteKindAttributeMutationVariables>;
 export const DeleteEntityDocument = gql`
     mutation DeleteEntity($id: ID!, $cascade: Boolean! = false) {
   deleteEntity(input: {id: $id, cascade: $cascade})
@@ -41595,13 +41649,9 @@ export const GetKindEntitiesDocument = gql`
     attributes
     withheldAttributes
     expiresOn
-    carries {
-      ...KindRef
-    }
   }
 }
-    ${ListEntityFragmentDoc}
-${KindRefFragmentDoc}`;
+    ${ListEntityFragmentDoc}`;
 
 /**
  * __useGetKindEntitiesQuery__

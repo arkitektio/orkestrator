@@ -68,6 +68,15 @@ const CellEditor = ({ spec, value, onDone }: { spec: ParameterFragment; value: u
 };
 
 const Shown = ({ spec, value }: { spec: ParameterFragment; value: unknown }) => {
+  // Kinds by id: each shows as its kind.
+  if (spec.type === ParameterType.Kinds && Array.isArray(value) && value.length)
+    return (
+      <span className="flex flex-wrap gap-x-2">
+        {value.map((id) => (
+          <StructureDisplay key={String(id)} identifier="@mikro/entitykind" id={String(id)} variant="inline" />
+        ))}
+      </span>
+    );
   const text = attributeText({ type: spec.type, unit: spec.unit }, value);
   return text ? <>{text}</> : <span className="text-muted-foreground">—</span>;
 };
@@ -95,6 +104,8 @@ export const AttributeCell = ({ entity, spec, history }: { entity: CellEntity; s
   }
 
   const current = valueOf(entity, spec.key);
+  // Kinds are picked and peaks are two numbers: set in the entity's dialog, not in a cell.
+  const inline = spec.type !== ParameterType.Kinds && spec.type !== ParameterType.Peaks;
   const set = async (value: unknown) => {
     if (same(value, current)) return;
     setSaving({ value });
@@ -121,7 +132,7 @@ export const AttributeCell = ({ entity, spec, history }: { entity: CellEntity; s
   // The newest version is what the cell holds; the rest are what it held.
   const earlier = versions.length > 0 && same(versions[0].value, current) ? versions.slice(1) : versions;
 
-  if (editing) return <CellEditor spec={spec} value={current} onDone={finish} />;
+  if (editing && inline) return <CellEditor spec={spec} value={current} onDone={finish} />;
   return (
     <ContextMenu
       onOpenChange={(open) => {
@@ -136,17 +147,21 @@ export const AttributeCell = ({ entity, spec, history }: { entity: CellEntity; s
             preview && "bg-amber-500/15 italic ring-1 ring-amber-500/40",
             saving && "opacity-60",
           )}
-          onDoubleClick={() => setEditing(true)}
-          title="Double-click to change, right-click for earlier values"
+          onDoubleClick={() => inline && setEditing(true)}
+          title={inline ? "Double-click to change, right-click for earlier values" : "Right-click for earlier values"}
         >
           <Shown spec={spec} value={preview ? preview.value : saving ? saving.value : current} />
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-64">
-        <ContextMenuItem onFocus={() => setPreview(null)} onSelect={() => setEditing(true)}>
-          <Pencil className="size-3.5" /> Change {spec.key}
-        </ContextMenuItem>
-        <ContextMenuSeparator />
+        {inline && (
+          <>
+            <ContextMenuItem onFocus={() => setPreview(null)} onSelect={() => setEditing(true)}>
+              <Pencil className="size-3.5" /> Change {spec.key}
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
         <ContextMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
           <History className="size-3.5" /> Earlier values
         </ContextMenuLabel>

@@ -7,6 +7,7 @@ import { Pencil, Sparkles } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { KindCategory, useGetEntityKindQuery } from "../api/graphql";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
+import { ArchivedColumns } from "../components/entity/ArchivedColumns";
 import { StructureView } from "../components/entity/KindStructure";
 import { MoleculeView3D } from "../components/entity/molecule3d/MoleculeView3D";
 import { REAGENTS_LINK } from "../components/entity/links";
@@ -93,6 +94,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
           </Panel>
         )}
         <KindEntityTable kind={kind} title="Lots and preps" one="lot" />
+        <ArchivedColumns kind={kind} />
         <ShownIn kind={kind.id} />
       </PageBody>
     </MikroEntityKind.ModelPage>

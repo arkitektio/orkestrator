@@ -1,5 +1,5 @@
 import { useDialog } from "@/core/dialogs/registry";
-import { MikroEntity, MikroEntityKind } from "@/core/linkers";
+import { MikroEntity } from "@/core/linkers";
 import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
@@ -9,8 +9,8 @@ import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { BehaviourType, type DetailEntityKindFragment, useGetKindEntitiesQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { hasEntityFields } from "../../forms/entity/EditEntityAttributesForm";
-import { hasBehaviour } from "./behaviours";
-import { Expiry } from "./Expiry";
+import { markedColumn } from "./behaviours";
+import { ExpiryHint } from "./Expiry";
 import { type DeclarationRow, blankDeclaration, declarationRows, declarationsOf, DeclarationRowFields } from "../../forms/entity/ParameterDeclarations";
 import { Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
@@ -58,7 +58,7 @@ const AddColumn = ({ kind }: { kind: DetailEntityKindFragment }) => {
               <span className="text-sm font-medium">New column</span>
               <span className="text-xs text-muted-foreground">Something every {kind.label} records: genotype, sex, date of birth.</span>
             </div>
-            <DeclarationRowFields name="column" placeholder="genotype" stacked />
+            <DeclarationRowFields name="column" placeholder="genotype" stacked columns />
             {problem && <span className="text-xs text-destructive">{problem}</span>}
             <Button type="submit" size="sm" className="justify-self-end" disabled={loading}>
               Add column
@@ -82,6 +82,7 @@ export const KindEntityTable = ({ kind, title = "Entities", one = kind.label }: 
   const [search, setSearch] = useState("");
   const { data, loading } = useGetKindEntitiesQuery({ variables: { kind: kind.id, pagination: { limit: 300 } } });
   const needle = search.trim().toLowerCase();
+  const ownDay = markedColumn(kind, BehaviourType.Expires);
   const rows = (data?.entities ?? []).filter(
     (entity) =>
       !needle ||
@@ -129,29 +130,17 @@ export const KindEntityTable = ({ kind, title = "Entities", one = kind.label }: 
           ...kind.attributes.map((spec) => ({
             key: `a:${spec.key}`,
             header: spec.unit ? `${keyLabel(spec.key)} (${spec.unit})` : keyLabel(spec.key),
-            // The unit is in the header; the cell holds the number.
-            cell: (entity: (typeof rows)[number]) => <AttributeCell entity={entity} spec={{ ...spec, unit: null }} />,
+            // The unit is in the header; the cell holds the number. The column each one's expiry is in says how far off it is.
+            cell: (entity: (typeof rows)[number]) =>
+              spec.key === ownDay ? (
+                <span className="flex flex-col leading-tight">
+                  <AttributeCell entity={entity} spec={{ ...spec, unit: null }} />
+                  <ExpiryHint on={entity.expiresOn} />
+                </span>
+              ) : (
+                <AttributeCell entity={entity} spec={{ ...spec, unit: null }} />
+              ),
           })),
-          ...(hasBehaviour(kind, BehaviourType.Expires)
-            ? [{ key: "expires", header: "Expires", className: "w-36", cell: (entity: (typeof rows)[number]) => <Expiry on={entity.expiresOn} /> }]
-            : []),
-          ...(hasBehaviour(kind, BehaviourType.Carries)
-            ? [
-                {
-                  key: "carries",
-                  header: "Carries",
-                  cell: (entity: (typeof rows)[number]) => (
-                    <span className="flex flex-wrap gap-x-2">
-                      {entity.carries.map((carried) => (
-                        <MikroEntityKind.DetailLink key={carried.id} object={carried} className="hover:underline">
-                          {carried.label}
-                        </MikroEntityKind.DetailLink>
-                      ))}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
           {
             key: "partOf",
             header: "Part of",

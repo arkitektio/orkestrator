@@ -24,3 +24,10 @@ describe("parameter keys", () => {
     expect(attributeText({ type: ParameterType.Int, unit: null }, 0)).toBe("0");
   });
 });
+
+describe("attributeText of a kind's own columns", () => {
+  it("writes peaks as excitation → emission, or emission alone", () => {
+    expect(attributeText({ type: ParameterType.Peaks, unit: null }, { excitation: 495, emission: 519 })).toBe("495 → 519 nm");
+    expect(attributeText({ type: ParameterType.Peaks, unit: null }, { emission: 519 })).toBe("519 nm");
+  });
+});

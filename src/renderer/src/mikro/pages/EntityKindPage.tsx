@@ -23,7 +23,10 @@ import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
-import { fluorescencesOf, hasBehaviour } from "../components/entity/behaviours";
+import { fluorescencesOf } from "../components/entity/behaviours";
+import { ArchivedColumns } from "../components/entity/ArchivedColumns";
+import { Expiry } from "../components/entity/Expiry";
+import { keyLabel } from "../components/entity/parameterKeys";
 
 /** Channels that show the kind and shapes classified as one. */
 export const ShownIn = ({ kind }: { kind: string }) => {
@@ -69,6 +72,13 @@ const KindLink = ({ kind }: { kind: { id: string; label: string } }) => (
   </MikroEntityKind.DetailLink>
 );
 
+const EACH_WORD: Record<BehaviourType, string> = {
+  [BehaviourType.Fluoresces]: "Fluoresces",
+  [BehaviourType.Binds]: "Binds",
+  [BehaviourType.Bears]: "Carries",
+  [BehaviourType.Expires]: "Expires",
+};
+
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
 export const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
   const rows: [string, React.ReactNode][] = [];
@@ -83,8 +93,16 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
   if (kind.bears.length) rows.push(["Carries", links(kind.bears)]);
   for (const fluorescence of fluorescencesOf(kind))
     rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
-  if (hasBehaviour(kind, BehaviourType.Expires)) rows.push(["Expires", "Each one has an expiry date"]);
-  if (hasBehaviour(kind, BehaviourType.Carries)) rows.push(["Carries its own", "Chosen per entity: a reporter, an insert"]);
+  for (const b of kind.behaviours) {
+    if (b.type === BehaviourType.Expires && !b.perEntity) rows.push(["Expires", <Expiry key="expires" on={b.expiresOn} />]);
+    if (b.perEntity)
+      rows.push([
+        `${EACH_WORD[b.type]} each its own`,
+        <span key={`each:${b.type}`}>
+          Different for each, in <span className="font-medium">{keyLabel(b.attribute ?? "")}</span>
+        </span>,
+      ]);
+  }
   return rows;
 };
 
@@ -167,6 +185,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         </ObjectHeader>
         {acts && <ReagentOverview kind={kind} type={type} />}
         {region ? <Measured region={kind.id} /> : <KindEntityTable kind={kind} />}
+        <ArchivedColumns kind={kind} />
         <KindFeaturesPanel kind={kind} />
         {kind.smiles && (
           <Panel title="Structure">

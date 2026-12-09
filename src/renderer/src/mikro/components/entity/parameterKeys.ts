@@ -17,8 +17,17 @@ export const keyOf = (typed: string): string =>
 export const keyLabel = (key: string): string => key.replace(/_+/g, " ");
 
 /** A recorded value as it reads in a cell: yes/no for a switch, its unit after a number, empty when blank. */
+/** Peaks as people write them: "495 → 519 nm", or "519 nm" with no excitation. */
+export const peaksText = (value: unknown): string => {
+  const peaks = (value ?? {}) as { excitation?: number | null; emission?: number };
+  if (peaks.emission == null) return "";
+  return peaks.excitation != null ? `${peaks.excitation} → ${peaks.emission} nm` : `${peaks.emission} nm`;
+};
+
 export const attributeText = (spec: Pick<ParameterFragment, "type" | "unit">, value: unknown): string => {
   if (value === null || value === undefined || value === "") return "";
   if (spec.type === ParameterType.Bool) return value ? "yes" : "no";
+  if (spec.type === ParameterType.Peaks) return peaksText(value);
+  if (spec.type === ParameterType.Kinds) return Array.isArray(value) ? `${value.length} kind${value.length === 1 ? "" : "s"}` : "";
   return spec.unit ? `${String(value)} ${spec.unit}` : String(value);
 };

@@ -2449,7 +2449,7 @@ input BeamSplitterElementInput {
 }
 
 """
-One thing a kind does: exactly one of fluoresces, binds, bears (facts of the kind), expires, carries (a field each of its entities gets)
+One thing a kind does: exactly one of fluoresces, binds, bears, expires (the same for every one of its entities), or each (different for each)
 """
 input BehaviourInput @oneOf {
   """
@@ -2463,22 +2463,21 @@ input BehaviourInput @oneOf {
   binds: ID
 
   """
-  `true`: each of its entities bears kinds of its own, chosen per entity (a reporter mouse)
+  Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day
   """
-  carries: Boolean
+  each: EachOwnInput
 
-  """`true`: each of its entities (a lot, a prep) has an expiry date"""
-  expires: Boolean
+  """The day every one of its entities expires"""
+  expires: Date
   fluoresces: FluorescesInput
 }
 
 """
-What a kind does. Facts of the kind, as channel labelling reads them: FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG). Fields of each of its entities: EXPIRES (each has an expiry date), CARRIES (each bears kinds chosen per entity: a reporter mouse)
+What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day)
 """
 enum BehaviourType {
   BEARS
   BINDS
-  CARRIES
   EXPIRES
   FLUORESCES
 }
@@ -4630,13 +4629,7 @@ input CreateEntityAtlasSceneInput {
 input CreateEntityInput {
   """Its values of what its kind declares: `{genotype: 'KO'}`"""
   attributes: JSON = null
-
-  """Kinds it bears of its own (ids); only for a kind that CARRIES"""
-  carries: [ID!] = null
   description: String = null
-
-  """When it expires; only for a kind that EXPIRES"""
-  expiresOn: Date
 
   """Its own coordinate system, if it has one"""
   frame: ID = null
@@ -5755,6 +5748,14 @@ input DeleteGridLayerInput {
   id: ID!
 }
 
+"""
+Delete an archived column of a kind and every value of it; an admin's, deliberately. Their history keeps them
+"""
+input DeleteKindAttributeInput {
+  key: String!
+  kind: ID!
+}
+
 """Input for deleting a layer by ID"""
 input DeleteLayerInput {
   """The ID of the layer to delete"""
@@ -6384,6 +6385,17 @@ type DuplicateFileGroup {
 scalar Duration
 
 """
+Something each of a kind's entities does differently: the column holding each one's own value
+"""
+input EachOwnInput {
+  """
+  The column it marks: PEAKS for FLUORESCES, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `binds`, `bears` or `expires_on`, declared if the kind has none
+  """
+  attribute: String = null
+  type: BehaviourType!
+}
+
+"""
 How a viewer eases the camera along the travel into an animation waypoint.
 """
 enum Easing {
@@ -6588,11 +6600,6 @@ type Entity {
 
   """Whether you see it by code: you are blind to a project it is in"""
   blinded: Boolean!
-
-  """
-  The kinds it bears of its own (Mouse 7: YFP); only for a kind that CARRIES. Channel labelling counts them as part of the sample
-  """
-  carries: [EntityKind!]!
   createdAt: DateTime!
   createdThrough: Task
   creator: User
@@ -6611,7 +6618,9 @@ type Entity {
   """
   descriptors: JSON!
 
-  """When it expires (a lot, a prep); only for a kind that EXPIRES"""
+  """
+  When it expires: its own day (the column its kind marks), else its kind's; null when its kind does not expire or you are blind to it
+  """
   expiresOn: Date
 
   """
@@ -6716,9 +6725,9 @@ input EntityFilter {
   OR: EntityFilter
 
   """
-  Only entities carrying this kind of their own (its id): the mice with a YFP reporter
+  Only entities bearing this kind (its id), as their kind does or each its own: the mice with a YFP reporter
   """
-  carries: ID
+  bears: ID
 
   """
   Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ...
@@ -6737,7 +6746,7 @@ input EntityFilter {
   createdWithApp: String
 
   """
-  Only entities expiring on or before this date (their kind EXPIRES): the lots to use up or reorder
+  Only entities expiring on or before this date (their kind EXPIRES, on one day or each its own): the lots to use up or reorder
   """
   expiresBefore: Date
 
@@ -6792,6 +6801,11 @@ input EntityFilter {
 A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents
 """
 type EntityKind {
+  """
+  Columns taken away: hidden, their values kept on its entities; declared again, restored. An admin deletes one for good
+  """
+  archivedAttributes: [Parameter!]!
+
   """What its entities record: genotype, sex"""
   attributes: [Parameter!]!
 
@@ -6898,6 +6912,8 @@ input EntityKindOrder @oneOf {
 
 input EntityOrder @oneOf {
   createdAt: Ordering
+
+  """When it expires: its own day, else its kind's"""
   expiresOn: Ordering
   id: Ordering
   name: Ordering
@@ -9438,18 +9454,26 @@ type KeyMap {
 }
 
 """
-One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind; or a field each of its entities gets: EXPIRES (an expiry date), CARRIES (kinds of its own)
+One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind, EXPIRES (on a day); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own
 """
 type KindBehaviour {
+  """
+  Different for each entity: the column holding each one's own (its peaks, the kinds it binds or bears, its expiry day)
+  """
+  attribute: String
+
   """FLUORESCES: its emission peak"""
   emission: Length
 
   """FLUORESCES: its excitation peak"""
   excitation: Length
+
+  """EXPIRES, the same for every one: the day they expire"""
+  expiresOn: Date
   id: ID!
 
   """
-  Whether it gives each of the kind's entities a field (EXPIRES, CARRIES) rather than stating a fact of the kind
+  Whether it is different for each of the kind's entities (then `attribute` names the column)
   """
   perEntity: Boolean!
 
@@ -12704,6 +12728,11 @@ type Mutation {
   """Delete an instance mention"""
   deleteInstanceMention(input: DeleteMentionInput!): ID!
 
+  """
+  Delete an archived column of a kind and every value of it (admins): what archiving keeps
+  """
+  deleteKindAttribute(input: DeleteKindAttributeInput!): EntityKind!
+
   """Delete an existing layer"""
   deleteLayer(input: DeleteLayerInput!): ID!
 
@@ -14243,6 +14272,7 @@ enum ParameterType {
   FLOAT
   INT
   KINDS
+  PEAKS
   STRING
 }
 
@@ -20334,20 +20364,12 @@ input UpdateDistributionChartLayerInput {
 }
 
 """
-Rename or redescribe an entity, set its frame, attributes, expiry or carried kinds. What it is part of is fixed
+Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is fixed
 """
 input UpdateEntityInput {
   """Values to set, merged into what it has; a null removes one"""
   attributes: JSON = null
-
-  """
-  Kinds it bears of its own (ids); only for a kind that CARRIES; replaces the list, [] clears
-  """
-  carries: [ID!] = null
   description: String = null
-
-  """When it expires; only for a kind that EXPIRES; null clears"""
-  expiresOn: Date
   frame: ID = null
   id: ID!
   name: String = null
@@ -20356,12 +20378,12 @@ input UpdateEntityInput {
 """Relabel, redescribe or recategorize a kind. Its key is fixed"""
 input UpdateEntityKindInput {
   """
-  What its entities record; replaces the list. A held value keeps its key's type, unit and choice
+  What its entities record; replaces the list. A column left out is archived, its values kept; one declared again is restored. A held value keeps its key's type, unit and choice
   """
   attributes: [ParameterInput!] = null
 
   """
-  What it does (fluoresces, binds, bears, expires, carries); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing; a kind keeps expiring or carrying while its entities hold the field
+  What it does, for every one or each its own (then marking a column); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing. Taking away one that is each its own leaves its column and values
   """
   behaviours: [BehaviourInput!]
   category: KindCategory = null
