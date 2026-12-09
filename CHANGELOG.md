@@ -1,3 +1,10 @@
+## [8.49.1](https://github.com/arkitektio/orkestrator/compare/v8.49.0...v8.49.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **mikro:** expiry.ts is expiryDates.ts, so Windows does not take it for Expiry.tsx ([6fcfea6](https://github.com/arkitektio/orkestrator/commit/6fcfea6f2c24192d34054ecefd8f989d77a6998e))
+
 # [8.49.0](https://github.com/arkitektio/orkestrator/compare/v8.48.0...v8.49.0) (2026-12-09)
 
 
