@@ -17,6 +17,8 @@ export type ComboboxItem = {
   keywords?: readonly string[];
   /** Runs after the typed trigger and query are gone from the text. */
   onSelect: () => void;
+  /** Picking it opens something that takes the caret (a popover): the text does not take it back. */
+  takesFocus?: boolean;
 };
 
 const matches = (item: ComboboxItem, query: string) =>
@@ -97,7 +99,7 @@ export const InlineCombobox = ({
 
   const pick = (item: ComboboxItem | undefined) => {
     if (!item) return;
-    removeInput(true);
+    removeInput(!item.takesFocus);
     item.onSelect();
   };
 
@@ -118,7 +120,10 @@ export const InlineCombobox = ({
 
   let lastGroup: string | undefined;
   return (
-    <span contentEditable={false} className="inline-flex items-baseline">
+    // `data-slate-editor` makes this its own island: Slate leaves the input's caret alone. Without it,
+    // the page's selection (on this span while the input has focus) reads to Slate as a caret on a
+    // void node, and every selection change puts it back into the text: typed keys then go nowhere.
+    <span contentEditable={false} data-slate-editor className="inline-flex items-baseline">
       <span className="text-muted-foreground">{trigger}</span>
       <input
         ref={(node) => {

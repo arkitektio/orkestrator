@@ -80,6 +80,9 @@ export const MentionChip = ({
       <PopoverContent
         align="start"
         className="w-80 gap-3 p-3"
+        // Its first field takes the caret; the editor lets go of it first, or Slate puts the
+        // page's selection back into the text on its next render and typed keys land there.
+        onOpenAutoFocus={() => editor.tf.blur()}
         // The editor taking the caret back must not close it; a click elsewhere or Escape does.
         onFocusOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
@@ -130,8 +133,12 @@ export const keysMentioned = (nodes: readonly unknown[], type: string, field: st
   return found;
 };
 
-/** Put a mention where the caret is, a space after it. */
-export const insertMentionNode = (editor: PlateEditor, node: Record<string, unknown>) => {
+/**
+ * Put a mention where the caret is, a space after it. `focus: false` for one
+ * whose chip opens its popover: a focus here lands late (Slate retries it
+ * until it has drawn the new node) and would take the caret from the popover.
+ */
+export const insertMentionNode = (editor: PlateEditor, node: Record<string, unknown>, { focus = true }: { focus?: boolean } = {}) => {
   editor.tf.insertNodes([{ ...node, children: [{ text: "" }] } as never, { text: " " } as never], { select: true });
-  editor.tf.focus();
+  if (focus) editor.tf.focus();
 };

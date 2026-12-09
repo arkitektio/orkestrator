@@ -73,7 +73,7 @@ export const renameParameterMentions = (editor: PlateEditor, from: string, to: s
 /** Take a value's mentions out of the text. */
 export const removeParameterMentions = (editor: PlateEditor, key: string) => removeMentions(editor, PARAMETER_MENTION, "parameter", key);
 
-const insertMention = (editor: PlateEditor, parameter: string) => insertMentionNode(editor, { type: PARAMETER_MENTION, parameter });
+const insertMention = (editor: PlateEditor, parameter: string, focus = true) => insertMentionNode(editor, { type: PARAMETER_MENTION, parameter }, { focus });
 
 const ParameterChip = (props: PlateElementProps<TParameterMention>) => {
   const host = useContext(ParameterMentionContext);
@@ -121,9 +121,10 @@ const ParameterInput = (props: PlateElementProps) => {
         description: "A new value to note: say what sort next",
         group: "New value",
         icon: Plus,
+        takesFocus: true,
         onSelect: () => {
           const made = host.add?.(query);
-          if (made) insertMention(editor, made);
+          if (made) insertMention(editor, made, false);
         },
       });
     }

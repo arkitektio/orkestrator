@@ -79,7 +79,7 @@ export const renameMentions = (editor: PlateEditor, from: string, to: string) =>
 /** Take a participant's mentions out of the text. */
 export const removeRoleMentions = (editor: PlateEditor, key: string) => removeMentions(editor, ROLE_MENTION, "role", key);
 
-const insertMention = (editor: PlateEditor, role: string) => insertMentionNode(editor, { type: ROLE_MENTION, role });
+const insertMention = (editor: PlateEditor, role: string, focus = true) => insertMentionNode(editor, { type: ROLE_MENTION, role }, { focus });
 
 const RoleChip = (props: PlateElementProps<TRoleMention>) => {
   const host = useContext(RoleMentionContext);
@@ -115,7 +115,7 @@ const RoleInput = (props: PlateElementProps) => {
     const q = query.trim().toLowerCase();
     const make = (draft: ParticipantDraft) => {
       const key = host.add?.(draft);
-      if (key) insertMention(editor, key);
+      if (key) insertMention(editor, key, false);
     };
     const rows: ComboboxItem[] = [...host.items.values()]
       .filter((role) => !q || role.key.toLowerCase().includes(q) || role.sentence.toLowerCase().includes(q))
@@ -125,10 +125,10 @@ const RoleInput = (props: PlateElementProps) => {
     // The word typed, as a participant of its own: the first choice once nothing here is called that.
     const key = roleKeyOf(query);
     if (key && ![...host.items.keys()].some((other) => other.toLowerCase() === key)) {
-      rows.push({ id: "new", label: `@${key}`, description: "A new participant: say what it takes next", group: "New participant", icon: Plus, onSelect: () => make({ key: query }) });
+      rows.push({ id: "new", label: `@${key}`, description: "A new participant: say what it takes next", group: "New participant", icon: Plus, takesFocus: true, onSelect: () => make({ key: query }) });
     }
     for (const { tag, kinds } of data?.kindTags ?? []) {
-      rows.push({ id: `tag:${tag}`, label: `Any ${tag}`, description: `${kinds} kind${kinds === 1 ? "" : "s"} tagged ${tag}`, group: "A participant taking", icon: Tags, onSelect: () => make({ tags: [tag] }) });
+      rows.push({ id: `tag:${tag}`, label: `Any ${tag}`, description: `${kinds} kind${kinds === 1 ? "" : "s"} tagged ${tag}`, group: "A participant taking", icon: Tags, takesFocus: true, onSelect: () => make({ tags: [tag] }) });
     }
     const seen = new Set<string>();
     for (const kind of data?.entityKinds ?? []) {
@@ -139,13 +139,14 @@ const RoleInput = (props: PlateElementProps) => {
         description: kind.tags.length ? kind.tags.join(", ") : CATEGORY_LABEL[kind.category],
         group: "A participant taking",
         icon: kindIcon(kind),
+        takesFocus: true,
         onSelect: () => make({ kinds: [kindRefOf(kind)], category: kind.category }),
       });
     }
     // The kinds filed under the best tag, though their names do not match: "anti-NeuN" for "antib".
     for (const kind of tagged?.entityKinds ?? []) {
       if (seen.has(kind.id)) continue;
-      rows.push({ id: `kind:${kind.id}`, label: kind.label, group: `Tagged ${topTag}`, icon: kindIcon({ ...kind, category: KindCategory.Reagent }), onSelect: () => make({ kinds: [kindRefOf(kind)], category: KindCategory.Reagent }) });
+      rows.push({ id: `kind:${kind.id}`, label: kind.label, group: `Tagged ${topTag}`, icon: kindIcon({ ...kind, category: KindCategory.Reagent }), takesFocus: true, onSelect: () => make({ kinds: [kindRefOf(kind)], category: KindCategory.Reagent }) });
     }
     return rows;
   }, [query, host, data, tagged, topTag, writing, editor]);
