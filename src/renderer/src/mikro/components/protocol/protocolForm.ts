@@ -4,10 +4,13 @@ import { type DeclarationRow, declarationRows, declarationsOf } from "../../form
 
 /** The protocol editor's values, and the input they become. */
 
+/** A kind as a form holds it: sent by id, shown by label. */
+export type KindRef = { id: string; key: string; label: string };
+
 export type RoleRow = {
   key: string;
   direction: RoleDirection;
-  kinds: string[];
+  kinds: KindRef[];
   category: KindCategory | "ANY";
   min: string;
   max: string;
@@ -17,7 +20,9 @@ export type RoleRow = {
 export type ProtocolValues = { name: string; change: string; roles: RoleRow[]; parameters: DeclarationRow[] };
 
 /** The entity a new protocol is being written for, so it can be recorded right after: its first role admits that kind. */
-export type RecordAfter = { entity: string; kind: { key: string; category: KindCategory } };
+export type RecordAfter = { entity: string; kind: KindRef & { category: KindCategory } };
+
+export const kindRefOf = ({ id, key, label }: KindRef): KindRef => ({ id, key, label });
 
 export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.ActedOn, kinds: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
 
@@ -30,13 +35,13 @@ export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recor
         .map((role) => ({
           key: role.key,
           direction: role.direction,
-          kinds: [...role.kinds],
+          kinds: role.kinds.map(({ id, key, label }) => ({ id, key, label })),
           category: role.categories[0] ?? "ANY",
           min: String(role.min),
           max: role.max == null ? "" : String(role.max),
           parameters: declarationRows(role.parameters),
         }))
-    : [blankRole({ key: "subject", kinds: recordFor ? [recordFor.kind.key] : [] })],
+    : [blankRole({ key: "subject", kinds: recordFor ? [kindRefOf(recordFor.kind)] : [] })],
   parameters: declarationRows(protocol?.parameters),
 });
 
@@ -46,7 +51,7 @@ export const rolesOf = (rows: RoleRow[]) =>
     .map((row) => ({
       key: keyOf(row.key),
       direction: row.direction,
-      kinds: row.kinds,
+      kinds: row.kinds.map((kind) => kind.id),
       categories: row.category === "ANY" ? [] : [row.category],
       min: Number(row.min || 0),
       max: row.max === "" ? undefined : Number(row.max),

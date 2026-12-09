@@ -4,7 +4,7 @@ import { canPlay } from "../entity/roles";
 import { rolesOf } from "./protocolForm";
 import { PROTOCOL_TEMPLATES, templateValues } from "./templates";
 
-const mouse = { entity: "1", kind: { key: "Mouse", category: KindCategory.Subject } };
+const mouse = { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Subject } };
 const of = (id: string) => PROTOCOL_TEMPLATES.find((template) => template.id === id)!;
 
 describe("protocol templates", () => {
@@ -24,8 +24,8 @@ describe("protocol templates", () => {
 
   it("always leaves a role the entity it is written for can fill", () => {
     for (const template of PROTOCOL_TEMPLATES) {
-      const roles = rolesOf(templateValues(template, mouse).roles);
-      expect(roles.some((role) => canPlay(role, mouse.kind) && role.kinds.includes("Mouse"))).toBe(true);
+      const roles = templateValues(template, mouse).roles.map((row, i) => ({ ...rolesOf([row])[0]!, kinds: row.kinds, key: `r${i}` }));
+      expect(roles.some((role) => canPlay(role, mouse.kind) && role.kinds.some((kind) => kind.id === "7"))).toBe(true);
     }
   });
 

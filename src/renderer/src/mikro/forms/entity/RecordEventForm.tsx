@@ -30,6 +30,7 @@ import {
   useRecordProtocolEventMutation
 } from '../../api/graphql'
 import { useEntityPicker } from '../../components/entity/pickers'
+import { KindRefField } from '../../components/entity/ReagentFields'
 import { roleCount, roleIcon } from '../../components/entity/roles'
 import { ParameterFields, parameterValues, type RawValue, rawValues } from './parameterFields'
 
@@ -38,7 +39,8 @@ type Row = {
   mode: 'existing' | 'new'
   entity?: string
   name?: string
-  kindKey?: string
+  /** A new entity's kind (its id). */
+  kind?: string
   partOf?: string
   parameters: RawValue[]
 }
@@ -53,7 +55,7 @@ type Values = {
 const blankRow = (role: ProtocolRoleFragment): Row => ({
   role: role.key,
   mode: role.direction === RoleDirection.Out ? 'new' : 'existing',
-  kindKey: role.kinds.length === 1 ? role.kinds[0] : undefined,
+  kind: role.kinds.length === 1 ? role.kinds[0]!.id : undefined,
   parameters: []
 })
 
@@ -118,11 +120,11 @@ const ParticipantRow = ({
 }) => {
   const form = useFormContext<Values>()
   const mode = useWatch({ control: form.control, name: `participants.${index}.mode` })
-  const kindKey = useWatch({ control: form.control, name: `participants.${index}.kindKey` })
+  const kind = useWatch({ control: form.control, name: `participants.${index}.kind` })
   // Scoped to the one kind, or to the categories of a role that lists no kinds.
   const entities = useEntityPicker(
+    role.kinds.length === 1 && !role.categories.length ? role.kinds[0]!.id : kind,
     undefined,
-    role.kinds.length === 1 && !role.categories.length ? role.kinds[0] : kindKey,
     role.kinds.length ? undefined : role.categories
   )
   const [searchEntities] = useEntityOptionsLazyQuery()
@@ -142,7 +144,10 @@ const ParticipantRow = ({
             <CreateableSearchField
               name={`participants.${index}.entity`}
               label={
-                [...role.kinds, ...role.categories.map((c) => `any ${c.toLowerCase()}`)].join(
+                [
+                  ...role.kinds.map((k) => k.label),
+                  ...role.categories.map((c) => `any ${c.toLowerCase()}`)
+                ].join(
                   ' or '
                 ) || 'Entity'
               }
@@ -162,16 +167,12 @@ const ParticipantRow = ({
             {role.kinds.length !== 1 &&
               (role.kinds.length > 1 ? (
                 <ChoicesField
-                  name={`participants.${index}.kindKey`}
+                  name={`participants.${index}.kind`}
                   label="Kind"
-                  options={role.kinds.map((key) => ({ label: key, value: key }))}
+                  options={role.kinds.map((k) => ({ label: k.label, value: k.id }))}
                 />
               ) : (
-                <StringField
-                  name={`participants.${index}.kindKey`}
-                  label="Kind key"
-                  placeholder="Slice"
-                />
+                <KindRefField name={`participants.${index}.kind`} label="Kind" placeholder="Slice" />
               ))}
             <div className="flex-1">
               <GraphQLSearchField
@@ -217,11 +218,11 @@ const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): Par
       const parameters = parameterValues(specsOf(protocol, row.role), row.parameters)
       const own = Object.keys(parameters).length ? { parameters } : {}
       if (row.mode === 'existing') return { role: row.role, entity: row.entity, ...own }
-      if (!row.kindKey) throw new Error(`Say what kind the new ${row.role} is`)
+      if (!row.kind) throw new Error(`Say what kind the new ${row.role} is`)
       return {
         role: row.role,
         name: row.name?.trim(),
-        kindKey: row.kindKey,
+        kind: row.kind,
         partOf: row.partOf || undefined,
         ...own
       }

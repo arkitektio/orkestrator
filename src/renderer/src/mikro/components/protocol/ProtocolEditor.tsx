@@ -13,7 +13,7 @@ import { GlyphTile, type IconChoice, IconChoices } from "../entity/reagentIcons"
 import { declarationsOf, ParameterDeclarations } from "../../forms/entity/ParameterDeclarations";
 import { Panel } from "../knowledge/parts";
 import { participantIcon, participantSentence } from "./participants";
-import { CountPills, KindKeys, Label } from "./parts";
+import { CountPills, KindPicker, Label } from "./parts";
 import { type ProtocolValues, type RecordAfter, type RoleRow, protocolValuesOf, rolesOf } from "./protocolForm";
 
 /** The id of the editor's form, so a Save button in the page bar can submit it. */
@@ -61,7 +61,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
           )}
           <div className="grid gap-1.5">
             <Label>Only these kinds</Label>
-            <KindKeys value={row.kinds} onChange={(next) => set("kinds", next)} />
+            <KindPicker value={row.kinds} onChange={(next) => set("kinds", next)} />
           </div>
           <div className="grid gap-1.5">
             <Label>How many</Label>

@@ -3,7 +3,7 @@ import { KindCategory, RoleDirection } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 import type { Glyph } from "../entity/reagentIcons";
 import { CATEGORY_ICON } from "../knowledge/icons";
-import { type RoleRow, countOf } from "./protocolForm";
+import { type KindRef, type RoleRow, countOf } from "./protocolForm";
 
 /** What can be added to a protocol: a reagent, a subject, a specimen, a structure, or kinds named outright. */
 export type ParticipantSort = KindCategory.Reagent | KindCategory.Subject | KindCategory.Specimen | KindCategory.Structure | "KINDS";
@@ -25,15 +25,15 @@ const WORD: Record<ParticipantSort, string> = {
 };
 
 /** A name nobody has yet: "reagent", then "reagent2". From its one named kind when there is one ("slice"). */
-export const participantName = (sort: ParticipantSort, kinds: readonly string[], taken: readonly string[]): string => {
-  const base = kinds.length === 1 ? kinds[0]!.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase() : WORD[sort];
+export const participantName = (sort: ParticipantSort, kinds: readonly KindRef[], taken: readonly string[]): string => {
+  const base = kinds.length === 1 ? kinds[0]!.label.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase() : WORD[sort];
   const used = new Set(taken.map((name) => name.trim().toLowerCase()));
   if (!used.has(base)) return base;
   for (let n = 2; ; n += 1) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 };
 
 /** The row a pick becomes: kinds named win over the whole category. */
-export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDirection; kinds: string[]; min: string; max: string; key: string }): RoleRow => ({
+export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDirection; kinds: KindRef[]; min: string; max: string; key: string }): RoleRow => ({
   key: pick.key.trim(),
   direction: pick.direction,
   kinds: pick.kinds,
@@ -49,7 +49,7 @@ const HOW_MANY = { one: "one", some: "one or more", any: "any number of" } as co
 export const participantSentence = (row: Pick<RoleRow, "kinds" | "category" | "min" | "max">): string => {
   const count = countOf(row);
   const many = count === "custom" ? (row.max === "" ? `at least ${row.min || 0}` : `${row.min || 0} to ${row.max}`) : HOW_MANY[count];
-  if (row.kinds.length > 0) return `${many} ${row.kinds.join(" or ")}`;
+  if (row.kinds.length > 0) return `${many} ${row.kinds.map((kind) => kind.label).join(" or ")}`;
   if (row.category === "ANY") return count === "one" ? "one of anything" : `${many} things`;
   const word = CATEGORY_LABEL[row.category].toLowerCase();
   return `${many} ${count === "one" ? word : `${word}s`}`;

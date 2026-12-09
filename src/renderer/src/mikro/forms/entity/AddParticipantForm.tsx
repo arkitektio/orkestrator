@@ -6,7 +6,8 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { RoleDirection } from "../../api/graphql";
 import { PARTICIPANT_SORTS, type ParticipantSort, participantName, participantRow } from "../../components/protocol/participants";
-import { CountPills, KindKeys, Label } from "../../components/protocol/parts";
+import { CountPills, KindPicker, Label } from "../../components/protocol/parts";
+import type { KindRef } from "../../components/protocol/protocolForm";
 import type { RoleRow } from "../../components/protocol/protocolForm";
 
 const HEADINGS: Record<RoleDirection, { title: string; description: string }> = {
@@ -41,7 +42,7 @@ export const AddParticipantForm = ({
   const out = direction === RoleDirection.Out;
   const words = HEADINGS[direction];
   const [sort, setSort] = useState<ParticipantSort | null>(null);
-  const [kinds, setKinds] = useState<string[]>([]);
+  const [kinds, setKinds] = useState<KindRef[]>([]);
   const [range, setRange] = useState({ min: "1", max: "1" });
   const [name, setName] = useState<string | null>(null);
   const choice = PARTICIPANT_SORTS.find((option) => option.value === sort);
@@ -79,7 +80,7 @@ export const AddParticipantForm = ({
             </div>
             <div className="grid gap-1.5">
               <Label>{sort === "KINDS" ? "Which kinds" : "Any of them, or only these kinds"}</Label>
-              <KindKeys value={kinds} onChange={setKinds} />
+              <KindPicker value={kinds} onChange={setKinds} />
               {kinds.length === 0 && (
                 <span className="text-xs text-muted-foreground">
                   {sort === "KINDS" ? "None named: anything can be it." : `None named: any ${choice.label.replace(/^An? /, "")} will do.`}

@@ -8,10 +8,10 @@ import type { Glyph } from "./reagentIcons";
 /** Whether an entity of this kind can fill the role: one naming no kinds and no categories takes anything. */
 export const canPlay = (
   role: Pick<ProtocolRoleFragment, "direction" | "kinds" | "categories">,
-  kind: { key: string; category: KindCategory },
+  kind: { id: string; category: KindCategory },
 ) =>
   role.direction !== RoleDirection.Out &&
-  ((!role.kinds.length && !role.categories.length) || role.kinds.includes(kind.key) || role.categories.includes(kind.category));
+  ((!role.kinds.length && !role.categories.length) || role.kinds.some((admitted) => admitted.id === kind.id) || role.categories.includes(kind.category));
 
 /** "reagent used", or the role's own word. */
 export const roleName = (role: Pick<ProtocolRoleFragment, "key" | "implicit">) => (role.implicit ? "reagent used" : role.key);

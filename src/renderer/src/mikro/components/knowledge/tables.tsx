@@ -29,9 +29,9 @@ export const KindChip = ({ kind }: { kind: { id: string; label: string } }) => (
 )
 
 /** `Animal or any reagent`: what a role admits. */
-export const admits = (role: { kinds: readonly string[]; categories: readonly KindCategory[] }) =>
+export const admits = (role: { kinds: readonly { label: string }[]; categories: readonly KindCategory[] }) =>
   [
-    ...role.kinds,
+    ...role.kinds.map((kind) => kind.label),
     ...role.categories.map((category) => `any ${CATEGORY_LABEL[category].toLowerCase()}`)
   ].join(' or ') || 'any kind'
 

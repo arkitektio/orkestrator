@@ -44,7 +44,8 @@ type RuleRow = {
 type SlotRow = {
   key: string
   label: string
-  kinds: string
+  /** The kinds it takes, by id. */
+  kinds: string[]
   category: KindCategory | 'ANY'
   min: string
   max: string
@@ -53,7 +54,7 @@ type SlotRow = {
 }
 type GroupRow = { key: string; label: string; slot: string; rule: RuleRow }
 type BlindRow = { protocol: string; hide: BlindHide; roles: string }
-/** One attribute kept from blind members, as `Kind.attribute`. */
+/** One attribute kept from blind members, as `<kind id>.attribute`. */
 type BlindAttributeRow = { attribute: string }
 /**
  * A project's design, as the parts of its page (`pages/ProjectDesignPage`):
@@ -112,7 +113,7 @@ const ruleRow = (rule?: EventRuleFragment | null): RuleRow =>
         equals: rule.where[0] ? String(rule.where[0].equals) : '',
         attribute: rule.has[0]?.attribute ?? '',
         holds: rule.has[0] ? String(rule.has[0].equals) : '',
-        withKind: rule.withKind ?? '',
+        withKind: rule.withKind?.id ?? '',
         withEntity: rule.withEntity ?? '',
         after: rule.after ? new Date(rule.after) : undefined,
         before: rule.before ? new Date(rule.before) : undefined
@@ -127,7 +128,7 @@ export const designValuesOf = (
   slots: (project?.layout ?? []).map((slot) => ({
     key: slot.key,
     label: slot.label ?? '',
-    kinds: slot.kinds.join(', '),
+    kinds: slot.kinds.map((kind) => kind.id),
     category: slot.categories[0] ?? 'ANY',
     min: String(slot.min),
     max: slot.max == null ? '' : String(slot.max),
@@ -147,7 +148,7 @@ export const designValuesOf = (
     roles: b.roles.join(', ')
   })),
   blindAttributes: (project?.blindAttributes ?? []).flatMap((b) =>
-    b.attributes.map((key) => ({ attribute: `${b.kind.key}.${key}` }))
+    b.attributes.map((key) => ({ attribute: `${b.kind.id}.${key}` }))
   ),
   codeNames: project?.codeNames ?? true,
   blindSeeded: !!project,
@@ -185,10 +186,7 @@ export const designInputOf = (values: DesignValues, project: string | undefined)
   layout: values.slots.map((slot, index) => ({
     key: slug(slot.key || slot.label, `slot${index + 1}`),
     label: slot.label || undefined,
-    kinds: slot.kinds
-      .split(',')
-      .map((kind) => kind.trim())
-      .filter(Boolean),
+    kinds: slot.kinds,
     categories: slot.category === 'ANY' ? [] : [slot.category],
     min: Number(slot.min || 0),
     max: slot.max === '' ? undefined : Number(slot.max),
@@ -230,7 +228,7 @@ const useAttributeOptions = () => {
     const kinds = data?.entityKinds ?? []
     const byKey = new Map(kinds.flatMap((k) => k.attributes.map((a) => [a.key, a] as const)))
     const perKind = kinds.flatMap((k) =>
-      k.attributes.map((a) => ({ label: `${k.key} · ${a.key}`, value: `${k.key}.${a.key}` }))
+      k.attributes.map((a) => ({ label: `${k.key} · ${a.key}`, value: `${k.id}.${a.key}` }))
     )
     return { byKey, perKind }
   }, [data])
@@ -324,6 +322,7 @@ export const LayoutSection = () => {
   const form = useFormContext<DesignValues>()
   const slots = useFieldArray({ control: form.control, name: 'slots' })
   const autos = useWatch({ control: form.control, name: 'slots' })
+  const [searchKinds] = useEntityKindOptionsLazyQuery()
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
@@ -335,7 +334,11 @@ export const LayoutSection = () => {
         <div key={field.id} className="grid gap-2 rounded-lg border border-border/60 p-3">
           <div className="grid grid-cols-[1fr_1fr_12rem_4rem_4rem_auto] items-end gap-2">
             <StringField name={`slots.${index}.label`} label="Slot" placeholder="Animals" />
-            <StringField name={`slots.${index}.kinds`} label="Kinds" placeholder="Mouse, Rat" />
+            <GraphQLListSearchField
+              name={`slots.${index}.kinds`}
+              label="Kinds"
+              searchQuery={searchKinds}
+            />
             <ChoicesField name={`slots.${index}.category`} label="Takes" options={CATEGORIES} />
             <StringField name={`slots.${index}.min`} label="Min" />
             <StringField name={`slots.${index}.max`} label="Max" placeholder="any" />
@@ -365,7 +368,7 @@ export const LayoutSection = () => {
             slots.append({
               key: '',
               label: '',
-              kinds: '',
+              kinds: [],
               category: 'ANY',
               min: '0',
               max: '',
@@ -384,7 +387,7 @@ export const LayoutSection = () => {
             slots.append({
               key: 'reagents',
               label: 'Reagents',
-              kinds: '',
+              kinds: [],
               category: KindCategory.Reagent,
               min: '0',
               max: '',

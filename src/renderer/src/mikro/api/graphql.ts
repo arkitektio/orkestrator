@@ -2002,8 +2002,8 @@ export type BlindAttributes = {
 /** Attributes of a kind blinded users are kept from, on the members and their parts */
 export type BlindAttributesInput = {
   attributes: Array<Scalars['String']['input']>;
-  /** The kind's key */
-  kind: Scalars['String']['input'];
+  /** The kind (its id) */
+  kind: Scalars['ID']['input'];
 };
 
 /** How much of a protocol's events a blinded user sees */
@@ -5305,7 +5305,7 @@ export type EventRule = {
   /** Another participant of that event is this entity (a lot) */
   withEntity?: Maybe<Scalars['ID']['output']>;
   /** Another participant of that event is of this kind (a reagent's) */
-  withKind?: Maybe<Scalars['String']['output']>;
+  withKind?: Maybe<EntityKind>;
 };
 
 /** Whom: who took part in a protocol's events (in a role, with values, alongside a kind or an entity, in a time window), and who holds `has`; a protocol, `has`, or both */
@@ -5319,8 +5319,8 @@ export type EventRuleInput = {
   where?: InputMaybe<Array<RuleConditionInput>>;
   /** Another participant is this entity (a lot) */
   withEntity?: InputMaybe<Scalars['ID']['input']>;
-  /** Another participant is of this kind (a reagent's) */
-  withKind?: InputMaybe<Scalars['String']['input']>;
+  /** Another participant is of this kind (its id): a reagent's */
+  withKind?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** The container this file was written from, as a discriminated union: `kind` selects which sort of container is being named, and only that member's id field is read -- any other is rejected. The member inputs annotated `@unionElementOf(union: "ExportOfInput")` say which field each kind reads. Direction is always this file -> the data it was written from */
@@ -11711,9 +11711,12 @@ export type Participant = {
   role: Scalars['String']['output'];
 };
 
-/** An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kindKey`, `name`) */
+/** An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kind` or `kindKey`, `name`) */
 export type ParticipantInput = {
   entity?: InputMaybe<Scalars['ID']['input']>;
+  /** (OUT) a new entity's kind (its id) */
+  kind?: InputMaybe<Scalars['ID']['input']>;
+  /** (OUT) a new entity's kind by key, made on first ask: for apps; else `kind` */
   kindKey?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   parameters?: InputMaybe<Scalars['JSON']['input']>;
@@ -12545,7 +12548,8 @@ export type ProjectSlot = {
   /** Which of them joined by rule */
   included: Array<Scalars['ID']['output']>;
   key: Scalars['String']['output'];
-  kinds: Array<Scalars['String']['output']>;
+  /** The kinds that go in; with `categories` empty, any */
+  kinds: Array<EntityKind>;
   label?: Maybe<Scalars['String']['output']>;
   max?: Maybe<Scalars['Int']['output']>;
   /** Its members: added, then joined by rule */
@@ -12558,7 +12562,8 @@ export type ProjectSlotInput = {
   categories?: InputMaybe<Array<KindCategory>>;
   include?: InputMaybe<EventRuleInput>;
   key: Scalars['String']['input'];
-  kinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** The kinds (their ids) that go in; with `categories` empty, any */
+  kinds?: InputMaybe<Array<Scalars['ID']['input']>>;
   label?: InputMaybe<Scalars['String']['input']>;
   max?: InputMaybe<Scalars['Int']['input']>;
   min?: Scalars['Int']['input'];
@@ -12726,7 +12731,8 @@ export type ProtocolRole = {
   /** Every protocol has it without declaring it: `applied`, what was applied, of any kind */
   implicit: Scalars['Boolean']['output'];
   key: Scalars['String']['output'];
-  kinds: Array<Scalars['String']['output']>;
+  /** The kinds it admits; with `categories` empty, any */
+  kinds: Array<EntityKind>;
   max?: Maybe<Scalars['Int']['output']>;
   min: Scalars['Int']['output'];
   /** What each of its participants carries (a volume) */
@@ -14219,7 +14225,7 @@ export type RoleInput = {
   categories?: InputMaybe<Array<KindCategory>>;
   direction?: InputMaybe<RoleDirection>;
   key: Scalars['String']['input'];
-  kinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  kinds?: InputMaybe<Array<Scalars['ID']['input']>>;
   max?: InputMaybe<Scalars['Int']['input']>;
   min?: Scalars['Int']['input'];
   parameters?: InputMaybe<Array<ParameterInput>>;
@@ -18698,7 +18704,10 @@ export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string
 
 export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null };
 
-export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, parameters: Array<(
+export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  )>, parameters: Array<(
     { __typename?: 'Parameter' }
     & ParameterFragment
   )> };
@@ -18794,9 +18803,15 @@ export type DetailMeasurementEventFragment = (
   & ListMeasurementEventFragment
 );
 
-export type EventRuleFragment = { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withKind?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }> };
+export type EventRuleFragment = { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ) | null };
 
-export type ProjectSlotFragment = { __typename?: 'ProjectSlot', key: string, label?: string | null, kinds: Array<string>, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, include?: (
+export type ProjectSlotFragment = { __typename?: 'ProjectSlot', key: string, label?: string | null, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, kinds: Array<(
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  )>, include?: (
     { __typename?: 'EventRule' }
     & EventRuleFragment
   ) | null, members: Array<(
@@ -28543,7 +28558,9 @@ export const ProtocolRoleFragmentDoc = gql`
     fragment ProtocolRole on ProtocolRole {
   key
   direction
-  kinds
+  kinds {
+    ...KindRef
+  }
   categories
   min
   max
@@ -28552,7 +28569,8 @@ export const ProtocolRoleFragmentDoc = gql`
     ...Parameter
   }
 }
-    ${ParameterFragmentDoc}`;
+    ${KindRefFragmentDoc}
+${ParameterFragmentDoc}`;
 export const ListProtocolFragmentDoc = gql`
     fragment ListProtocol on Protocol {
   id
@@ -28895,17 +28913,21 @@ export const EventRuleFragmentDoc = gql`
     attribute
     equals
   }
-  withKind
+  withKind {
+    ...KindRef
+  }
   withEntity
   after
   before
 }
-    `;
+    ${KindRefFragmentDoc}`;
 export const ProjectSlotFragmentDoc = gql`
     fragment ProjectSlot on ProjectSlot {
   key
   label
-  kinds
+  kinds {
+    ...KindRef
+  }
   categories
   min
   max
@@ -28917,7 +28939,8 @@ export const ProjectSlotFragmentDoc = gql`
   }
   included
 }
-    ${EventRuleFragmentDoc}
+    ${KindRefFragmentDoc}
+${EventRuleFragmentDoc}
 ${ListEntityFragmentDoc}`;
 export const ProjectGroupFragmentDoc = gql`
     fragment ProjectGroup on ProjectGroup {

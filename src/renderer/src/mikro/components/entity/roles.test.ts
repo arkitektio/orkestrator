@@ -2,16 +2,18 @@ import { describe, expect, it } from "vitest";
 import { KindCategory, RoleDirection } from "../../api/graphql";
 import { canPlay, roleCount, roleName } from "./roles";
 
-const mouse = { key: "Mouse", category: KindCategory.Subject };
+const kind = (id: string, label: string) => ({ id, key: label, label });
+const mouse = { id: "7", category: KindCategory.Subject };
+const Mouse = kind("7", "Mouse");
 
 describe("roles", () => {
   it("lets an entity fill an incoming role that names its kind, its category, or nothing", () => {
-    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: ["Mouse"], categories: [] }, mouse)).toBe(true);
-    expect(canPlay({ direction: RoleDirection.Applied, kinds: ["Mouse"], categories: [] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [Mouse], categories: [] }, mouse)).toBe(true);
+    expect(canPlay({ direction: RoleDirection.Applied, kinds: [Mouse], categories: [] }, mouse)).toBe(true);
     expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [], categories: [KindCategory.Subject] }, mouse)).toBe(true);
     expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [], categories: [] }, mouse)).toBe(true);
-    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: ["Slice"], categories: [] }, mouse)).toBe(false);
-    expect(canPlay({ direction: RoleDirection.Out, kinds: ["Mouse"], categories: [] }, mouse)).toBe(false);
+    expect(canPlay({ direction: RoleDirection.ActedOn, kinds: [kind("8", "Slice")], categories: [] }, mouse)).toBe(false);
+    expect(canPlay({ direction: RoleDirection.Out, kinds: [Mouse], categories: [] }, mouse)).toBe(false);
   });
 
   it("says how many a role wants in words", () => {

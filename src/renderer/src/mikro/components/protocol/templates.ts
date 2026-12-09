@@ -1,7 +1,7 @@
 import { Blend, CircleSlash, FilePlus2, Scissors, Sparkles, Syringe } from "lucide-react";
 import { KindCategory, RoleDirection } from "../../api/graphql";
 import type { Glyph } from "../entity/reagentIcons";
-import { type ProtocolValues, type RecordAfter, type RoleRow, blankRole } from "./protocolForm";
+import { type ProtocolValues, type RecordAfter, type RoleRow, blankRole, kindRefOf } from "./protocolForm";
 
 /**
  * What a procedure does to things, by what goes in and what comes out. A new
@@ -108,8 +108,8 @@ export const templateValues = (template: ProtocolTemplate, recordFor?: RecordAft
   const roles = template.roles.map((seed) => blankRole(seed));
   if (recordFor) {
     const first = roles.find((role) => role.direction === IN && role.category === "ANY");
-    if (first) first.kinds = [recordFor.kind.key];
-    else roles.unshift(blankRole({ key: "subject", kinds: [recordFor.kind.key] }));
+    if (first) first.kinds = [kindRefOf(recordFor.kind)];
+    else roles.unshift(blankRole({ key: "subject", kinds: [kindRefOf(recordFor.kind)] }));
   }
   return { name: "", change: "", roles, parameters: [] };
 };

@@ -2610,8 +2610,8 @@ Attributes of a kind blinded users are kept from, on the members and their parts
 input BlindAttributesInput {
   attributes: [String!]!
 
-  """The kind's key"""
-  kind: String!
+  """The kind (its id)"""
+  kind: ID!
 }
 
 """How much of a protocol's events a blinded user sees"""
@@ -6936,7 +6936,7 @@ type EventRule {
   withEntity: ID
 
   """Another participant of that event is of this kind (a reagent's)"""
-  withKind: String
+  withKind: EntityKind
 }
 
 """
@@ -6955,8 +6955,8 @@ input EventRuleInput {
   """Another participant is this entity (a lot)"""
   withEntity: ID = null
 
-  """Another participant is of this kind (a reagent's)"""
-  withKind: String = null
+  """Another participant is of this kind (its id): a reagent's"""
+  withKind: ID = null
 }
 
 """
@@ -14359,10 +14359,17 @@ type Participant {
 }
 
 """
-An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kindKey`, `name`)
+An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kind` or `kindKey`, `name`)
 """
 input ParticipantInput {
   entity: ID = null
+
+  """(OUT) a new entity's kind (its id)"""
+  kind: ID = null
+
+  """
+  (OUT) a new entity's kind by key, made on first ask: for apps; else `kind`
+  """
   kindKey: String = null
   name: String = null
   parameters: JSON = null
@@ -15434,7 +15441,9 @@ type ProjectSlot {
   """Which of them joined by rule"""
   included: [ID!]!
   key: String!
-  kinds: [String!]!
+
+  """The kinds that go in; with `categories` empty, any"""
+  kinds: [EntityKind!]!
   label: String
   max: Int
 
@@ -15450,7 +15459,9 @@ input ProjectSlotInput {
   categories: [KindCategory!] = null
   include: EventRuleInput = null
   key: String!
-  kinds: [String!] = null
+
+  """The kinds (their ids) that go in; with `categories` empty, any"""
+  kinds: [ID!] = null
   label: String = null
   max: Int = null
   min: Int! = 0
@@ -15675,7 +15686,9 @@ type ProtocolRole {
   """
   implicit: Boolean!
   key: String!
-  kinds: [String!]!
+
+  """The kinds it admits; with `categories` empty, any"""
+  kinds: [EntityKind!]!
   max: Int
   min: Int!
 
@@ -16775,7 +16788,7 @@ input RoleInput {
   categories: [KindCategory!] = null
   direction: RoleDirection = null
   key: String!
-  kinds: [String!] = null
+  kinds: [ID!] = null
   max: Int = null
   min: Int! = 0
   parameters: [ParameterInput!] = null

@@ -39,7 +39,7 @@ export const NewProtocolPage = () => {
   const { data, error, refetch } = useGetPlayableProtocolsQuery({ variables: { entity: entity ?? "" }, skip: !entity });
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
   const subject = data?.entity;
-  const recordFor = entity && subject ? { entity, kind: { key: subject.kind.key, category: subject.kind.category } } : undefined;
+  const recordFor = entity && subject ? { entity, kind: { id: subject.kind.id, key: subject.kind.key, label: subject.kind.label, category: subject.kind.category } } : undefined;
   const [template, setTemplate] = useState<ProtocolTemplate | null>(null);
   return (
     <PageLayout title="New protocol" help={MIKRO_HELP.protocolEdit} pageActions={template && <Save label={recordFor ? "Save and record" : "Save"} />}>

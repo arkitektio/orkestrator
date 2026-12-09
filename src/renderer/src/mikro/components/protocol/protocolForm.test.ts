@@ -6,8 +6,9 @@ import { blankRole, countOf, protocolValuesOf, rolesOf } from "./protocolForm";
 describe("protocol form", () => {
   it("starts a new protocol with one subject, admitting the kind it is written for", () => {
     expect(protocolValuesOf().roles).toEqual([blankRole({ key: "subject" })]);
-    const made = protocolValuesOf(null, { entity: "1", kind: { key: "Mouse", category: KindCategory.Subject } });
-    expect(made.roles[0]!.kinds).toEqual(["Mouse"]);
+    const made = protocolValuesOf(null, { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Subject } });
+    expect(made.roles[0]!.kinds).toEqual([{ id: "7", key: "Mouse", label: "Mouse" }]);
+    expect(rolesOf(made.roles)[0]!.kinds).toEqual(["7"]);
   });
 
   it("reads a count as what people mean", () => {
