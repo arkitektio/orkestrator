@@ -1,0 +1,135 @@
+import { Button } from "@/core/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
+import { cn } from "@/core/util/utils";
+import { Trash2 } from "lucide-react";
+import type { PlateEditor } from "platejs/react";
+import { type ComponentType, type MutableRefObject, type ReactNode, useEffect, useState } from "react";
+import type { Glyph } from "../entity/reagentIcons";
+
+/**
+ * What a protocol's text can name inline, and what writing it offers: "@" a
+ * participant, "#" a value noted at each event. `items` are the declared ones
+ * by key; while writing, `add` declares a new one and returns its key,
+ * `Edit` draws what can be changed of one (in the chip's popover), `remove`
+ * takes it out of the protocol and the text. `opening` holds the key whose
+ * chip opens its popover as it appears: the one just made.
+ */
+export type MentionHost<T, D> = {
+  items: ReadonlyMap<string, T>;
+  add?: (draft: D) => string;
+  Edit?: ComponentType<{ itemKey: string }>;
+  remove?: (key: string) => void;
+  opening?: MutableRefObject<string | null>;
+};
+
+/**
+ * One mention in the text: a chip with its key. Written, a click opens what
+ * can be changed of it; one naming nothing declared is marked and opens nothing.
+ */
+export const MentionChip = ({
+  editor,
+  itemKey,
+  prefix,
+  icon: Icon,
+  title,
+  missing,
+  extra,
+  host,
+}: {
+  editor: PlateEditor;
+  itemKey: string;
+  prefix: string;
+  icon: Glyph;
+  title: string;
+  missing: boolean;
+  extra?: ReactNode;
+  host: Pick<MentionHost<unknown, unknown>, "Edit" | "remove" | "opening">;
+}) => {
+  const { Edit, remove, opening } = host;
+  const editable = !!Edit && !missing;
+  const [open, setOpen] = useState(() => editable && opening?.current === itemKey);
+  useEffect(() => {
+    if (open && opening?.current === itemKey) opening.current = null;
+    // Only as it first appears: the chip of the one just made.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const chip = (
+    <span
+      contentEditable={false}
+      title={title}
+      className={cn(
+        "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-[0.92em] font-medium",
+        missing ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10",
+        editable && "cursor-pointer hover:bg-primary/20",
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" />
+      {prefix}
+      {itemKey}
+      {extra}
+    </span>
+  );
+  if (!editable) return chip;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{chip}</PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-80 gap-3 p-3"
+        // The editor taking the caret back must not close it; a click elsewhere or Escape does.
+        onFocusOutside={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          editor.tf.focus();
+        }}
+      >
+        <Edit itemKey={itemKey} />
+        {remove && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-self-start text-muted-foreground"
+            onClick={() => {
+              setOpen(false);
+              remove(itemKey);
+            }}
+          >
+            <Trash2 className="mr-1 h-3 w-3" /> Remove from the protocol
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+/** Take every mention of `key` out of the text. */
+export const removeMentions = (editor: PlateEditor, type: string, field: string, key: string) =>
+  editor.tf.removeNodes({ at: [], match: (n) => (n as Record<string, unknown>).type === type && (n as Record<string, unknown>)[field] === key });
+
+/** Point every mention of `from` at `to`. */
+export const renameMentionsOf = (editor: PlateEditor, type: string, field: string, from: string, to: string) =>
+  editor.tf.setNodes({ [field]: to } as never, { at: [], match: (n) => (n as Record<string, unknown>).type === type && (n as Record<string, unknown>)[field] === from });
+
+/** Every key mentions of `type` name in a document, nested blocks included. */
+export const keysMentioned = (nodes: readonly unknown[], type: string, field: string): Set<string> => {
+  const found = new Set<string>();
+  const walk = (list: readonly unknown[]) => {
+    for (const node of list) {
+      if (!node || typeof node !== "object") continue;
+      const element = node as Record<string, unknown>;
+      if (element.type === type && typeof element[field] === "string" && element[field]) found.add(element[field] as string);
+      if (Array.isArray(element.children)) walk(element.children);
+    }
+  };
+  walk(nodes);
+  return found;
+};
+
+/** Put a mention where the caret is, a space after it. */
+export const insertMentionNode = (editor: PlateEditor, node: Record<string, unknown>) => {
+  editor.tf.insertNodes([{ ...node, children: [{ text: "" }] } as never, { text: " " } as never], { select: true });
+  editor.tf.focus();
+};

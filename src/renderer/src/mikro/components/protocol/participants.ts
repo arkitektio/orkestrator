@@ -25,7 +25,7 @@ const WORD: Record<ParticipantSort, string> = {
 };
 
 /** A role key from a label: a word starting with a letter ("10x buffer" is "x_buffer"), else nothing. */
-const keyFrom = (label: string) =>
+export const roleKeyOf = (label: string) =>
   label
     .replace(/[^A-Za-z0-9]+/g, "_")
     .replace(/^[^A-Za-z]+/, "")
@@ -35,10 +35,14 @@ const keyFrom = (label: string) =>
 /** A name nobody has yet: "reagent", then "reagent2". From its one named kind ("slice") or, naming none, its one tag ("antibody"). */
 export const participantName = (sort: ParticipantSort, kinds: readonly KindRef[], taken: readonly string[], tags: readonly string[] = []): string => {
   const one = kinds.length === 1 ? kinds[0]!.label : kinds.length === 0 && tags.length === 1 ? tags[0]! : "";
-  const base = keyFrom(one) || WORD[sort];
+  return freshName(roleKeyOf(one) || WORD[sort], taken);
+};
+
+/** `base`, or `base2`, `base3`…: the first nobody in `taken` goes by (case aside). */
+export const freshName = (base: string, taken: readonly string[]): string => {
   const used = new Set(taken.map((name) => name.trim().toLowerCase()));
-  if (!used.has(base)) return base;
-  for (let n = 2; ; n += 1) if (!used.has(`${base}${n}`)) return `${base}${n}`;
+  if (!used.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n += 1) if (!used.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;
 };
 
 /** The row a pick becomes: kinds named win over the whole category. */

@@ -9,7 +9,7 @@ import { type IconChoice, IconChoices } from "../../components/entity/reagentIco
 /** One declared parameter or attribute as the form holds it; `choices` comma-separated. */
 export type DeclarationRow = { key: string; type: ParameterType; unit: string; choices: string };
 
-const TYPES: IconChoice<ParameterType>[] = [
+export const DECLARATION_TYPES: IconChoice<ParameterType>[] = [
   { value: ParameterType.Float, label: "Number", icon: Ruler },
   { value: ParameterType.Int, label: "Whole number", icon: Hash },
   { value: ParameterType.String, label: "Text", icon: Type },
@@ -20,7 +20,7 @@ const TYPES: IconChoice<ParameterType>[] = [
 
 /** A kind's columns also hold kinds (a reporter it bears) and peaks (where it fluoresces); a protocol's parameters do not. */
 const COLUMN_TYPES: IconChoice<ParameterType>[] = [
-  ...TYPES,
+  ...DECLARATION_TYPES,
   { value: ParameterType.Kinds, label: "Kinds", icon: Boxes },
   { value: ParameterType.Peaks, label: "Peaks", icon: Sparkles },
 ];
@@ -68,7 +68,7 @@ export const DeclarationRowFields = ({
   return (
     <div className={stacked ? "grid gap-2" : "flex flex-wrap items-center gap-2"}>
       <Input className={stacked ? "h-8" : "h-8 w-44"} placeholder={placeholder} aria-label="Name" autoFocus={stacked} {...register(`${name}.key`)} />
-      <IconChoices compact label="Sort of value" options={columns ? COLUMN_TYPES : TYPES} value={type} onChange={(next) => setValue(`${name}.type`, next, { shouldDirty: true })} />
+      <IconChoices compact label="Sort of value" options={columns ? COLUMN_TYPES : DECLARATION_TYPES} value={type} onChange={(next) => setValue(`${name}.type`, next, { shouldDirty: true })} />
       {numeric && <Input className="h-8 w-20" placeholder="µl" aria-label="Unit" {...register(`${name}.unit`)} />}
       {type === ParameterType.Choice && <Input className="h-8 w-56" placeholder="WT, HET, KO" aria-label="Choices" {...register(`${name}.choices`)} />}
       {onRemove && (

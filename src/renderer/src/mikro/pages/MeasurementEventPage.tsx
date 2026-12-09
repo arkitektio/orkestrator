@@ -10,6 +10,7 @@ import { dayLabel, formatParameters } from "../components/entity/entityFacts";
 import { measurementName } from "../components/entity/Measurements";
 import { documentOf, ProcedureView, VersionNote } from "../components/entity/ProtocolDocument";
 import { mentionedFromProtocol } from "../components/protocol/roleMentions";
+import { mentionedFromParameters } from "../components/protocol/parameterMentions";
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
@@ -27,6 +28,7 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
   const title = `${name}, ${dayLabel(measurement.start)}`;
   const steps = useMemo(() => documentOf(version), [version]);
   const mentioned = useMemo(() => mentionedFromProtocol(version?.roles ?? []), [version]);
+  const noted = useMemo(() => mentionedFromParameters(version?.parameters ?? [], measurement.parameters), [version, measurement.parameters]);
 
   return (
     <MikroMeasurementEvent.ModelPage
@@ -119,7 +121,7 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
         )}
         {steps && (
           <Panel title={`Steps followed${version ? ` · v${version.number}` : ""}`} flush>
-            <ProcedureView value={steps} media={version?.media} roles={mentioned} className="px-8 py-6 [&_li]:my-1" />
+            <ProcedureView value={steps} media={version?.media} roles={mentioned} parameters={noted} className="px-8 py-6 [&_li]:my-1" />
           </Panel>
         )}
       </PageBody>

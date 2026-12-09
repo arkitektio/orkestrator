@@ -1,6 +1,8 @@
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
 import { Input } from "@/core/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { useDebounce } from "@uidotdev/usehooks";
-import { Hash, X } from "lucide-react";
+import { ChevronsUpDown, Hash, Plus, Tags } from "lucide-react";
 import { useState } from "react";
 import { reportError } from "@/core/notify";
 import { useEnsureEntityKindMutation, useRoleMentionOptionsQuery } from "../../api/graphql";
@@ -19,9 +21,9 @@ export const COUNTS: IconChoice<CountChoice>[] = [
 export const Label = ({ children }: { children: string }) => <span className="text-xs font-medium text-muted-foreground">{children}</span>;
 
 /**
- * The kinds a role names, as chips, held by id. Typing searches the kinds;
- * Enter takes the first found, or makes a kind of the word typed (a kind is
- * never named by a typed key).
+ * The kinds a role names, as chips, held by id; a click opens a search to
+ * pick several (and kind tags: "any antibody"). A kind not there yet is made
+ * from the search ("New kind …"); a kind is never named by a typed key.
  */
 export const KindPicker = ({
   value,
@@ -35,88 +37,104 @@ export const KindPicker = ({
   tags?: string[];
   onTagsChange?: (next: string[]) => void;
 }) => {
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const search = useDebounce(text.trim(), 250);
-  const { data } = useRoleMentionOptionsQuery({ variables: { search }, skip: search.length < 2 });
-  const tagged = tags ?? [];
-  const tagsFound = onTagsChange && text.trim().length >= 2 ? (data?.kindTags ?? []).filter((t) => !tagged.includes(t.tag)) : [];
+  const search = useDebounce(text.trim(), 200);
+  const { data, loading } = useRoleMentionOptionsQuery({ variables: { search }, skip: !open });
   const [ensure, { loading: making }] = useEnsureEntityKindMutation({ refetchQueries: ["GetEntityKinds"] });
-  const taken = new Set(value.map((kind) => kind.id));
-  const add = (kind: KindRef) => {
-    if (!taken.has(kind.id)) onChange([...value, kindRefOf(kind)]);
-    setText("");
-  };
+  const tagged = tags ?? [];
+  const chosen = new Set(value.map((kind) => kind.id));
+  const toggle = (kind: KindRef) => onChange(chosen.has(kind.id) ? value.filter((other) => other.id !== kind.id) : [...value, kindRefOf(kind)]);
+  const toggleTag = (tag: string) => onTagsChange?.(tagged.includes(tag) ? tagged.filter((other) => other !== tag) : [...tagged, tag]);
   const make = async (label: string) => {
     try {
       const { data: made } = await ensure({ variables: { input: { key: kindKeyOf(label), label } } });
-      if (made) add(made.ensureEntityKind);
+      if (made) onChange([...value, kindRefOf(made.ensureEntityKind)]);
+      setText("");
     } catch (error) {
       reportError(error, "Couldn't make that kind");
     }
   };
-  const found = text.trim().length >= 2 ? (data?.entityKinds ?? []).filter((kind) => !taken.has(kind.id)) : [];
+  const kinds = data?.entityKinds ?? [];
+  const tagsFound = onTagsChange ? (data?.kindTags ?? []) : [];
+  const typed = text.trim();
+  const isNew = typed.length >= 2 && !kinds.some((kind) => kind.label.toLowerCase() === typed.toLowerCase());
+  const nothing = value.length === 0 && tagged.length === 0;
+
   return (
-    <div className="grid gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {onTagsChange &&
-          tagged.map((tag) => (
-            <span key={`tag:${tag}`} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs">
-              any {tag}
-              <button type="button" aria-label={`Remove any ${tag}`} onClick={() => onTagsChange(tagged.filter((other) => other !== tag))}>
-                <X className="size-3" />
-              </button>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex min-h-8 w-full flex-wrap items-center gap-1.5 rounded-md border border-input px-2 py-1 text-left text-xs hover:bg-muted/40"
+          aria-label="Pick kinds"
+        >
+          {tagged.map((tag) => (
+            <span key={`tag:${tag}`} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5">
+              <Tags className="size-3" /> any {tag}
             </span>
           ))}
-        {value.map((kind) => (
-          <span key={kind.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs">
-            {kind.label}
-            <button type="button" aria-label={`Remove ${kind.label}`} onClick={() => onChange(value.filter((other) => other.id !== kind.id))}>
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        <Input
-          value={text}
-          disabled={making}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            if (found[0]) add(found[0]);
-            else if (text.trim()) void make(text.trim());
-          }}
-          placeholder={value.length ? "Add a kind…" : "Search kinds: Mouse, Slice…"}
-          className="h-7 w-44 text-xs"
-          aria-label="Add a kind"
-        />
-      </div>
-      {(found.length > 0 || tagsFound.length > 0) && (
-        <div className="flex flex-wrap gap-1.5">
-          {tagsFound.map(({ tag, kinds }) => (
-            <button
-              key={`tag:${tag}`}
-              type="button"
-              title={`${kinds} kind${kinds === 1 ? "" : "s"} tagged ${tag}`}
-              className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 px-2 py-0.5 text-xs hover:bg-primary/10"
-              onClick={() => {
-                onTagsChange?.([...tagged, tag]);
-                setText("");
-              }}
-            >
-              any {tag} <span className="text-muted-foreground">· {kinds}</span>
-            </button>
+          {value.map((kind) => (
+            <span key={kind.id} className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5">
+              {kind.label}
+            </span>
           ))}
-          {found.map((kind) => {
-            const Icon = kindIcon(kind);
-            return (
-              <button key={kind.id} type="button" className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => add(kind)}>
-                <Icon className="size-3" /> {kind.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+          {nothing && <span className="text-muted-foreground">Any kind</span>}
+          <ChevronsUpDown className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        <Command shouldFilter={false}>
+          <CommandInput value={text} onValueChange={setText} placeholder={onTagsChange ? "Search kinds or tags…" : "Search kinds…"} />
+          <CommandList>
+            <CommandEmpty>{loading ? "Searching…" : "No kind found"}</CommandEmpty>
+            {(value.length > 0 || tagged.length > 0) && !typed && (
+              <CommandGroup heading="Picked">
+                {tagged.map((tag) => (
+                  <CommandItem key={`tag:${tag}`} value={`picked-tag:${tag}`} data-checked onSelect={() => toggleTag(tag)}>
+                    <Tags /> any {tag}
+                  </CommandItem>
+                ))}
+                {value.map((kind) => (
+                  <CommandItem key={kind.id} value={`picked:${kind.id}`} data-checked onSelect={() => toggle(kind)}>
+                    {kind.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {tagsFound.length > 0 && (
+              <CommandGroup heading="Tags">
+                {tagsFound.map(({ tag, kinds: count }) => (
+                  <CommandItem key={tag} value={`tag:${tag}`} data-checked={tagged.includes(tag)} onSelect={() => toggleTag(tag)}>
+                    <Tags /> any {tag}
+                    <span className="text-muted-foreground">· {count}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {kinds.length > 0 && (
+              <CommandGroup heading="Kinds">
+                {kinds.map((kind) => {
+                  const Icon = kindIcon(kind);
+                  return (
+                    <CommandItem key={kind.id} value={`kind:${kind.id}`} data-checked={chosen.has(kind.id)} onSelect={() => toggle(kind)}>
+                      <Icon /> {kind.label}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            )}
+            {isNew && (
+              <CommandGroup>
+                <CommandItem value="new" disabled={making} onSelect={() => void make(typed)}>
+                  <Plus /> New kind “{typed}”
+                </CommandItem>
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 };
 
