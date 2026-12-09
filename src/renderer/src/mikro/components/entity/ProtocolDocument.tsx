@@ -1,6 +1,6 @@
 import { reportError } from "@/core/notify";
 import { fromText, isEmpty, type RichNode } from "@/core/richtext/nodes";
-import { RichTextContent, RichTextEditor, RichTextToolbar, RichTextView, useRichTextEditor } from "@/core/richtext/RichText";
+import { DocumentEditor, DocumentView, useDocumentEditor } from "@/core/richtext/document/DocumentEditor";
 import { Button } from "@/core/ui/button";
 import { Pencil } from "lucide-react";
 import { Panel } from "../knowledge/parts";
@@ -24,24 +24,17 @@ export const documentToSend = (editor: PlateEditor | null): RichNode[] | null =>
 export const ProcedureEditor = ({
   initial,
   editorRef,
-  placeholder = "1. Anaesthetize … 2. Inject …",
+  placeholder = "Type / for a block: steps, a checklist, a safety note …",
 }: {
   initial?: RichNode[];
   editorRef: MutableRefObject<PlateEditor | null>;
   placeholder?: string;
 }) => {
-  const editor = useRichTextEditor(initial);
+  const editor = useDocumentEditor(initial);
   useEffect(() => {
     editorRef.current = editor;
   }, [editor, editorRef]);
-  return (
-    <div className="rounded-md border border-input">
-      <RichTextEditor editor={editor}>
-        <RichTextToolbar className="border-b border-input px-1 py-0.5" />
-        <RichTextContent className="min-h-32" placeholder={placeholder} />
-      </RichTextEditor>
-    </div>
-  );
+  return <DocumentEditor editor={editor} placeholder={placeholder} contentClassName="min-h-48" />;
 };
 
 /** The written procedure, edited in place: a save is a new version; recorded events keep theirs. */
@@ -85,10 +78,10 @@ export const ProtocolDocument = ({ protocol }: { protocol: DetailProtocolFragmen
           <ProcedureEditor initial={document} editorRef={editorRef} />
         </div>
       ) : document ? (
-        <RichTextView value={document} className="mx-auto max-w-3xl px-8 py-6 text-[0.95rem] [&_h3]:mt-5 [&_li]:my-1 [&_p]:my-2" />
+        <DocumentView value={document} className="px-8 py-6 text-[0.95rem] [&_li]:my-1" />
       ) : (
-        <div className="px-8 py-10 text-center text-sm text-muted-foreground">
-          No written steps yet. Write them here: lists, headings, links.
+        <div className="px-8 py-10 text-sm text-muted-foreground">
+          No written steps yet. Write them here: numbered steps, checklists, safety notes, columns.
         </div>
       )}
     </Panel>

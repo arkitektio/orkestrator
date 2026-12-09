@@ -2,7 +2,7 @@ import { useDialog } from '@/core/dialogs/registry'
 import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroEntity, MikroProtocol, MikroProtocolEvent } from '@/core/linkers'
-import { RichTextView } from '@/core/richtext/RichText'
+import { DocumentView } from '@/core/richtext/document/DocumentEditor'
 import { Button } from '@/core/ui/button'
 import { ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
@@ -267,9 +267,9 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
           )}
           {steps && (
             <Panel title={`Steps followed · v${version.number}`} flush>
-              <RichTextView
+              <DocumentView
                 value={steps}
-                className="mx-auto max-w-3xl px-8 py-6 [&_li]:my-1 [&_p]:my-2"
+                className="px-8 py-6 [&_li]:my-1"
               />
             </Panel>
           )}

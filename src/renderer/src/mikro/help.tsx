@@ -214,7 +214,7 @@ export const MIKRO_HELP = {
       intro="A protocol, written on its own page: its steps, who takes part, and what is noted each time it is done."
       steps={[
         <>A new protocol starts with <b>What does it do?</b>: pick <b>Alter</b> (treated, stays what it is), <b>Transform</b> (becomes something else), <b>Create</b> (something new appears), <b>Combine</b> (several in, one out) or <b>End</b> (used up). It sets the participants; <b>Start blank</b> sets none.</>,
-        <>Write the <b>Steps</b> as you would in a notebook.</>,
+        <>Write the <b>Steps</b> as you would in a notebook. Type <b>/</b> on an empty line for any block: numbered steps, a checklist, a <b>Safety</b> or <b>Critical step</b> callout, a toggle, columns. Markdown works as you type (<b>## </b>, <b>1. </b>, <b>[] </b>, <b>---</b>), and a block moves by the grip left of it.</>,
         <>Under <b>Participants</b>, the left side is <b>what goes in</b> and the right side <b>what comes out</b>. Press <b>Add what goes in</b> (or <b>comes out</b>), pick what it is (a subject, a specimen, a reagent…), then which kinds and how many. The pencil on a participant changes it.</>,
         <>Under <b>Noted for each event</b>, press <b>Add</b> for every value to write down: a temperature, a duration. What is noted per participant (a reagent's volume) is set on that participant, under its pencil.</>,
         <>Press <b>Save</b>. Editing a protocol saves its next version; events already recorded keep theirs.</>,

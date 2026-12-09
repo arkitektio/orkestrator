@@ -64,7 +64,7 @@ const BlockList: RenderNodeWrapper = (props) => {
 };
 
 /** No href while editing: a click in the editor places the caret, never navigates. */
-const LinkElement = (props: PlateElementProps) => (
+export const LinkElement = (props: PlateElementProps) => (
   <PlateElement
     {...props}
     as="a"
@@ -76,7 +76,7 @@ const LinkElement = (props: PlateElementProps) => (
 );
 
 /** A link that opens in the browser, only for a safe href (a read-only view). */
-const OpenLinkElement = (props: PlateElementProps) => {
+export const OpenLinkElement = (props: PlateElementProps) => {
   const href = safeUrl((props.element as TElement & { url?: string }).url);
   return (
     <PlateElement
@@ -90,7 +90,7 @@ const OpenLinkElement = (props: PlateElementProps) => {
   );
 };
 
-const PROSE = cn(
+export const PROSE = cn(
   "text-sm leading-relaxed outline-none",
   "[&_h3]:mt-2 [&_h3]:text-base [&_h3]:font-semibold",
   "[&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
@@ -164,7 +164,7 @@ export const RichTextContent = ({
   );
 };
 
-const Tool = ({
+export const Tool = ({
   icon: Icon,
   label,
   pressed,
@@ -188,19 +188,19 @@ const Tool = ({
   </Toggle>
 );
 
-const MarkTool = ({ mark, icon, label }: { mark: string; icon: LucideIcon; label: string }) => {
+export const MarkTool = ({ mark, icon, label }: { mark: string; icon: LucideIcon; label: string }) => {
   const editor = useEditorRef();
   const pressed = useEditorSelector((e) => !!e.api.marks()?.[mark], [mark]);
   return <Tool icon={icon} label={label} pressed={pressed} onPress={() => editor.tf.toggleMark(mark)} />;
 };
 
-const BlockTool = ({ type, icon, label }: { type: string; icon: LucideIcon; label: string }) => {
+export const BlockTool = ({ type, icon, label }: { type: string; icon: LucideIcon; label: string }) => {
   const editor = useEditorRef();
   const pressed = useEditorSelector((e) => e.api.some({ match: { type } }), [type]);
   return <Tool icon={icon} label={label} pressed={pressed} onPress={() => editor.tf.toggleBlock(type)} />;
 };
 
-const ListTool = ({ style, icon, label }: { style: string; icon: LucideIcon; label: string }) => {
+export const ListTool = ({ style, icon, label }: { style: string; icon: LucideIcon; label: string }) => {
   const editor = useEditorRef();
   const pressed = useEditorSelector((e) => someList(e, style), [style]);
   return (
@@ -216,7 +216,7 @@ const ListTool = ({ style, icon, label }: { style: string; icon: LucideIcon; lab
   );
 };
 
-const LinkTool = () => {
+export const LinkTool = () => {
   const editor = useEditorRef();
   const inLink = useEditorSelector((e) => e.api.some({ match: { type: KEYS.link } }), []);
   const [open, setOpen] = useState(false);
