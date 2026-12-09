@@ -1,7 +1,7 @@
 import { RoleGuard } from "@/core/connection/roles";
 import { useDialog } from "@/core/dialogs/registry";
 import { Button } from "@/core/ui/button";
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { type DetailEntityKindFragment, FeatureCardinality, type KindFeatureFragment } from "../../api/graphql";
 import { Chip, Panel } from "../knowledge/parts";
 import { CURATOR_ROLES, featureLabel, presetsOf, SHAPE_PRESETS } from "./features";
@@ -26,9 +26,14 @@ export const KindFeaturesPanel = ({ kind }: { kind: DetailEntityKindFragment }) 
       count={kind.features.length}
       actions={
         <RoleGuard require={CURATOR_ROLES}>
-          <Button variant="ghost" size="sm" className="h-7" onClick={() => openDialog("editkindfeatures", { kind })}>
-            <Pencil className="mr-1 h-3 w-3" /> Edit
+          <Button variant="ghost" size="sm" className="h-7" onClick={() => openDialog("editkindfeatures", { kind, adding: true })}>
+            <Plus className="mr-1 h-3 w-3" /> Add feature
           </Button>
+          {kind.features.length > 1 && (
+            <Button variant="ghost" size="sm" className="h-7" onClick={() => openDialog("editkindfeatures", { kind })}>
+              <Pencil className="mr-1 h-3 w-3" /> Edit
+            </Button>
+          )}
         </RoleGuard>
       }
     >

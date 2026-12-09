@@ -190,6 +190,22 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       dialog.openDialog("createmikroentity", { kind: kind.id }, { size: "medium" });
     },
   },
+  "add-kind-feature": {
+    title: "Add Feature…",
+    description: "Declare a new part of this kind links can name: a soma, an AIS start",
+    icon: Plus,
+    roles: CURATOR_ROLES,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, dialog, services }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      const { data } = await services.mikro.client.query<GetEntityKindQuery, GetEntityKindQueryVariables>({
+        query: GetEntityKindDocument,
+        variables: { id: kind.id },
+      });
+      dialog.openDialog("editkindfeatures", { kind: data.entityKind, adding: true });
+    },
+  },
   "edit-kind-features": {
     title: "Edit Features…",
     description: "Declare the parts of this kind links name: a soma, an AIS and its start",

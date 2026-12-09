@@ -68,7 +68,7 @@ const Pills = <T extends string>({ options, chosen, onToggle }: { options: { val
   </div>
 );
 
-const FeatureRow = ({ index, onRemove }: { index: number; onRemove: () => void }) => {
+const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () => void; focus?: boolean }) => {
   const { register, setValue } = useFormContext<Values>();
   const name = `rows.${index}` as const;
   const [presets, cardinality, kept] = useWatch<Values>({ name: [`${name}.presets`, `${name}.cardinality`, `${name}.kept`] }) as [ShapePreset[], FeatureCardinality, LinkableInput[]];
@@ -78,7 +78,7 @@ const FeatureRow = ({ index, onRemove }: { index: number; onRemove: () => void }
   return (
     <div className="grid gap-2 border-b pb-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="h-8 w-44 font-mono" placeholder="ais.start" aria-label="Key" {...register(`${name}.key`)} />
+        <Input className="h-8 w-44 font-mono" placeholder="ais.start" aria-label="Key" autoFocus={focus} {...register(`${name}.key`)} />
         <Input className="h-8 w-48" placeholder="AIS start" aria-label="Label" {...register(`${name}.label`)} />
         <Pills
           options={[
@@ -108,10 +108,10 @@ const FeatureRow = ({ index, onRemove }: { index: number; onRemove: () => void }
 };
 
 /** A curator's list of a kind's features: the parts links name, what may be each, and how many. */
-export const EditKindFeaturesForm = ({ kind }: { kind: DetailEntityKindFragment }) => {
+export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEntityKindFragment; /** Open with a new, empty feature to fill in. */ adding?: boolean }) => {
   const [setFeatures] = useSetKindFeaturesMutation({ refetchQueries: ["GetEntityKind", "KindFeatures", "EntityKindFeatures"] });
   const submit = useGraphQLDialog(setFeatures, { errorTitle: "Couldn't change the features" });
-  const form = useForm<Values>({ defaultValues: { rows: rowsOf(kind) } });
+  const form = useForm<Values>({ defaultValues: { rows: adding ? [...rowsOf(kind), blank()] : rowsOf(kind) } });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "rows" });
   // A narrowed `general` is kept as it is: this form leaves it alone.
   const general = kind.features.find((feature) => feature.general);
@@ -152,7 +152,7 @@ export const EditKindFeaturesForm = ({ kind }: { kind: DetailEntityKindFragment 
         <DialogBody className={cn("gap-3")}>
           {fields.length === 0 && <p className="text-sm text-muted-foreground">No features yet: every link is to the whole thing.</p>}
           {fields.map((field, index) => (
-            <FeatureRow key={field.id} index={index} onRemove={() => remove(index)} />
+            <FeatureRow key={field.id} index={index} onRemove={() => remove(index)} focus={adding && index === fields.length - 1} />
           ))}
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => append(blank())}>
             <Plus className="mr-1 h-3 w-3" /> Add feature
