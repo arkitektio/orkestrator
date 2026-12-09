@@ -7467,6 +7467,16 @@ export type KindIdentifierInput = {
   source: KindSource;
 };
 
+/** A kind a place may be one of, best first */
+export type KindOption = {
+  __typename?: 'KindOption';
+  /** Why it is offered first: linked here, linked lately, things made around the acquisition */
+  description?: Maybe<Scalars['String']['output']>;
+  label: Scalars['String']['output'];
+  /** The kind's id */
+  value: Scalars['ID']['output'];
+};
+
 /** A public database a kind can name its entry in: PUBCHEM (compounds), UNIPROT (proteins), FPBASE (fluorescent proteins, dyes), ANTIBODY_REGISTRY (antibodies, RRIDs) */
 export enum KindSource {
   AntibodyRegistry = 'ANTIBODY_REGISTRY',
@@ -13095,6 +13105,8 @@ export type Query = {
   instrument: Instrument;
   /** List instruments (microscope optics, each stored once by its content) */
   instruments: Array<Instrument>;
+  /** The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition */
+  kindOptions: Array<KindOption>;
   /** The words kinds are filed under (`antibody`), most used first: what a protocol role can admit besides kinds */
   kindTags: Array<KindTag>;
   /** Every column a mask's objects can be coloured or filtered by: `colorByOptions` rooted on the lens a label layer renders instead of on a mesh collection, and the same answer for the same reason -- a mask's pixel values dereference into a table by exactly the FIELD edge a collection's ids do, so the walk, the measure-vs-categorical rule and the `joinPath` to pass back are one. **The set this returns is exactly the set `createLabelLayer(render: {colorBys: ...})` and `filterBys` accept.** The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for */
@@ -13145,6 +13157,8 @@ export type Query = {
   networkColorByOptions: Array<ColorByOption>;
   /** Everything a network layer over one collection can be filtered by -- **the same set `networkColorByOptions` returns**, under the name that reads right where a rule is being authored. A GRAPH option is the one whose rule is per node: `min`/`max` bounds over Strahler order, degree or a radius hide individual nodes and segments, where a COLUMN or SPARSE rule keeps or drops whole objects. Everything returned is something `createNetworkLayer(filterBys:)` accepts */
   networkFilterByOptions: Array<FilterByOption>;
+  /** A name for a new thing of a kind: its label and the next number (`Sample 13`) */
+  nextThingName: Scalars['String']['output'];
   /** Get permissions for a specific object */
   permissions: Array<UserObjectPermission>;
   /** What deleting this annotation (the shapes refined, converted, split or merged from it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
@@ -13233,6 +13247,8 @@ export type Query = {
   task: Task;
   /** List the Rekuest tasks under which objects were created or changed */
   tasks: Array<Task>;
+  /** The things of one kind a place may be of, best first: what it is now, linked lately, made around its acquisition (nearest first), then the newest */
+  thingOptions: Array<ThingOption>;
   /** Get a single transformation by ID */
   transformation: Transformation;
   /** List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations */
@@ -13627,6 +13643,14 @@ export type QueryInstrumentsArgs = {
 };
 
 
+export type QueryKindOptionsArgs = {
+  id: Scalars['ID']['input'];
+  identifier: Scalars['String']['input'];
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryKindTagsArgs = {
   categories?: InputMaybe<Array<KindCategory>>;
   search?: InputMaybe<Scalars['String']['input']>;
@@ -13781,6 +13805,11 @@ export type QueryNetworkFilterByOptionsArgs = {
   maxJoinDepth?: Scalars['Int']['input'];
   networkCollection: Scalars['ID']['input'];
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryNextThingNameArgs = {
+  kind: Scalars['ID']['input'];
 };
 
 
@@ -14032,6 +14061,15 @@ export type QueryTasksArgs = {
   filters?: InputMaybe<TaskFilter>;
   ordering?: Array<TaskOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryThingOptionsArgs = {
+  id: Scalars['ID']['input'];
+  identifier: Scalars['String']['input'];
+  kind: Scalars['ID']['input'];
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -16491,6 +16529,16 @@ export type TaskFilter = {
 export type TaskOrder =
   { createdAt: Ordering; id?: never; }
   |  { createdAt?: never; id: Ordering; };
+
+/** A thing of one kind a place may be of, best first */
+export type ThingOption = {
+  __typename?: 'ThingOption';
+  /** Why it is offered first: linked here, linked lately, made around the acquisition */
+  description?: Maybe<Scalars['String']['output']>;
+  label: Scalars['String']['output'];
+  /** The entity's id */
+  value: Scalars['ID']['output'];
+};
 
 export type TimeBucket = {
   __typename?: 'TimeBucket';
@@ -20995,6 +21043,32 @@ export type FeatureOptionsQueryVariables = Exact<{
 
 
 export type FeatureOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'FeatureOption', value: string, label: string, description?: string | null, group: string, entity: string, feature: string }> };
+
+export type KindOptionsForQueryVariables = Exact<{
+  identifier: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type KindOptionsForQuery = { __typename?: 'Query', options: Array<{ __typename?: 'KindOption', value: string, label: string, description?: string | null }> };
+
+export type ThingOptionsQueryVariables = Exact<{
+  identifier: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  kind: Scalars['ID']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type ThingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'ThingOption', value: string, label: string, description?: string | null }> };
+
+export type NextThingNameQueryVariables = Exact<{
+  kind: Scalars['ID']['input'];
+}>;
+
+
+export type NextThingNameQuery = { __typename?: 'Query', nextThingName: string };
 
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -29450,6 +29524,34 @@ export const FeatureOptionsDocument = gql`
   }
 }
     `;
+export const KindOptionsForDocument = gql`
+    query KindOptionsFor($identifier: String!, $id: ID!, $search: String) {
+  options: kindOptions(identifier: $identifier, id: $id, search: $search) {
+    value
+    label
+    description
+  }
+}
+    `;
+export const ThingOptionsDocument = gql`
+    query ThingOptions($identifier: String!, $id: ID!, $kind: ID!, $search: String) {
+  options: thingOptions(
+    identifier: $identifier
+    id: $id
+    kind: $kind
+    search: $search
+  ) {
+    value
+    label
+    description
+  }
+}
+    `;
+export const NextThingNameDocument = gql`
+    query NextThingName($kind: ID!) {
+  nextThingName(kind: $kind)
+}
+    `;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -31543,6 +31645,15 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     FeatureOptions(variables: FeatureOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<FeatureOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<FeatureOptionsQuery>({ document: FeatureOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'FeatureOptions', 'query', variables);
+    },
+    KindOptionsFor(variables: KindOptionsForQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<KindOptionsForQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<KindOptionsForQuery>({ document: KindOptionsForDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'KindOptionsFor', 'query', variables);
+    },
+    ThingOptions(variables: ThingOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ThingOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<ThingOptionsQuery>({ document: ThingOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ThingOptions', 'query', variables);
+    },
+    NextThingName(variables: NextThingNameQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<NextThingNameQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<NextThingNameQuery>({ document: NextThingNameDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'NextThingName', 'query', variables);
     },
     GetFile(variables: GetFileQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetFileQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetFileQuery>({ document: GetFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetFile', 'query', variables);

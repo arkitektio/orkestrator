@@ -398,3 +398,26 @@ query FeatureOptions($identifier: String!, $id: ID!, $search: String, $values: [
     feature
   }
 }
+
+# The kinds a place may be a thing of, best first: the drill-down's first step.
+query KindOptionsFor($identifier: String!, $id: ID!, $search: String) {
+  options: kindOptions(identifier: $identifier, id: $id, search: $search) {
+    value
+    label
+    description
+  }
+}
+
+# The things of one kind a place may be of, best first: the drill-down's second step.
+query ThingOptions($identifier: String!, $id: ID!, $kind: ID!, $search: String) {
+  options: thingOptions(identifier: $identifier, id: $id, kind: $kind, search: $search) {
+    value
+    label
+    description
+  }
+}
+
+# A name for a new thing of a kind (`Sample 13`).
+query NextThingName($kind: ID!) {
+  nextThingName(kind: $kind)
+}

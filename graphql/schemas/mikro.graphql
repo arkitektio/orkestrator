@@ -9736,6 +9736,18 @@ input KindIdentifierInput {
   source: KindSource!
 }
 
+"""A kind a place may be one of, best first"""
+type KindOption {
+  """
+  Why it is offered first: linked here, linked lately, things made around the acquisition
+  """
+  description: String
+  label: String!
+
+  """The kind's id"""
+  value: ID!
+}
+
 """
 A public database a kind can name its entry in: PUBCHEM (compounds), UNIPROT (proteins), FPBASE (fluorescent proteins, dyes), ANTIBODY_REGISTRY (antibodies, RRIDs)
 """
@@ -16252,6 +16264,11 @@ type Query {
   instruments(filters: InstrumentFilter, ordering: [InstrumentOrder!]! = [], pagination: OffsetPaginationInput): [Instrument!]!
 
   """
+  The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition
+  """
+  kindOptions(id: ID!, identifier: String!, limit: Int! = 20, search: String = null): [KindOption!]!
+
+  """
   The words kinds are filed under (`antibody`), most used first: what a protocol role can admit besides kinds
   """
   kindTags(categories: [KindCategory!] = null, search: String = null): [KindTag!]!
@@ -16355,6 +16372,11 @@ type Query {
   Everything a network layer over one collection can be filtered by -- **the same set `networkColorByOptions` returns**, under the name that reads right where a rule is being authored. A GRAPH option is the one whose rule is per node: `min`/`max` bounds over Strahler order, degree or a radius hide individual nodes and segments, where a COLUMN or SPARSE rule keeps or drops whole objects. Everything returned is something `createNetworkLayer(filterBys:)` accepts
   """
   networkFilterByOptions(filters: ColumnOptionFilter = null, maxJoinDepth: Int! = 1, networkCollection: ID!, pagination: OffsetPaginationInput = null): [FilterByOption!]!
+
+  """
+  A name for a new thing of a kind: its label and the next number (`Sample 13`)
+  """
+  nextThingName(kind: ID!): String!
 
   """Get permissions for a specific object"""
   permissions(identifier: String!, object: ID!): [UserObjectPermission!]!
@@ -16562,6 +16584,11 @@ type Query {
 
   """List the Rekuest tasks under which objects were created or changed"""
   tasks(filters: TaskFilter, ordering: [TaskOrder!]! = [], pagination: OffsetPaginationInput): [Task!]!
+
+  """
+  The things of one kind a place may be of, best first: what it is now, linked lately, made around its acquisition (nearest first), then the newest
+  """
+  thingOptions(id: ID!, identifier: String!, kind: ID!, limit: Int! = 20, search: String = null): [ThingOption!]!
 
   """Get a single transformation by ID"""
   transformation(id: ID!): Transformation!
@@ -19790,6 +19817,18 @@ input TaskOrder @oneOf {
 
 """A temperature (``"310 K"``, ``"37 degC"``)."""
 scalar Temperature
+
+"""A thing of one kind a place may be of, best first"""
+type ThingOption {
+  """
+  Why it is offered first: linked here, linked lately, made around the acquisition
+  """
+  description: String
+  label: String!
+
+  """The entity's id"""
+  value: ID!
+}
 
 """The `Vector` scalar type represents a matrix values as specified by"""
 scalar ThreeDVector

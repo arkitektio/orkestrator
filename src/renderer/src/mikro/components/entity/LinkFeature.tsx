@@ -1,15 +1,10 @@
 import { useHasRoles } from "@/core/connection/roles";
-import { CreateableSearchField } from "@/core/forms/CreateableSearchField";
-import { Button } from "@/core/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
 import { ErrorNote } from "@/core/ui/error-note";
-import { Form } from "@/core/ui/form";
 import { useMikro } from "@/mikro/api/funcs";
-import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { useDebounce } from "@uidotdev/usehooks";
-import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
@@ -17,20 +12,24 @@ import {
   useCreateInstanceMentionMutation,
   useFeatureOptionsLazyQuery,
   useKindFeaturesQuery,
+  useKindOptionsForLazyQuery,
+  useNextThingNameQuery,
+  useThingOptionsLazyQuery,
 } from "../../api/graphql";
-import { CURATOR_ROLES, featureKeyOf, GENERAL_FEATURE, linkableOf, type Place, placeOf } from "./features";
-import { FeatureField } from "./FeatureField";
+import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, type Place, placeOf } from "./features";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
-import { useEntityPicker, useKindPicker } from "./pickers";
+import { useKindPicker } from "./pickers";
 
-type Link = (entity: string, feature: string) => Promise<unknown>;
-type Option = { value: string; label: string; description?: string | null; entity: string; feature: string };
-type Mode = { at: "search" } | { at: "thing"; typed: string } | { at: "feature"; typed: string };
+type Picked = { id: string; label: string };
+type Row = { value: string; label: string; description?: string | null };
+type Match = Row & { entity: string; feature: string };
 
 /**
- * Link this data (or shape) to a feature of a thing, in place: one search, `soma of Neuron 7`,
- * best first (linked here, linked lately, made around the acquisition); picking one links it.
- * What matches nothing can be a new thing (anyone) or a new feature (curators), made right here.
+ * Link this data (or shape) to a feature of a thing, in place, one step at a time: what kind
+ * (a Sample), which one (Sample 12, or a new one), and, when its kind has parts this place may
+ * be or be about, which part. Each step is ranked: what it is now, what was linked lately from
+ * places like it, what was made around the acquisition. Typed at the start, the search also
+ * finds a feature of a thing outright ("neuron 7 soma").
  */
 export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) => {
   const client = useMikro();
@@ -38,117 +37,231 @@ export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLin
   const curator = useHasRoles(CURATOR_ROLES);
   const { data: shape } = useAnnotationShapeKindQuery({ variables: { id: target.id }, skip: target.kind !== "annotation" });
   const place = placeOf(target, shape?.annotation.kind);
-  const [mode, setMode] = useState<Mode>({ at: "search" });
   const [mention] = useCreateInstanceMentionMutation({ refetchQueries: ["GetInstanceMentions", "GetEntity"] });
 
-  const link: Link = async (entity, feature) => {
+  const link = async (entity: string, feature: string) => {
     const source = await resolveSource(client, target);
     await mention({ variables: { input: { verb, entity, source, feature } } });
-    setMode({ at: "search" });
     onLinked?.();
   };
-
-  if (mode.at === "thing") return <NewThing typed={mode.typed} target={target} link={link} onCancel={() => setMode({ at: "search" })} />;
-  if (mode.at === "feature") return <NewFeature typed={mode.typed} place={place} link={link} onCancel={() => setMode({ at: "search" })} />;
-  return (
-    <FeatureSearch
-      place={place}
-      id={target.id}
-      link={link}
-      onNewThing={(typed) => setMode({ at: "thing", typed })}
-      onNewFeature={curator ? (typed) => setMode({ at: "feature", typed }) : undefined}
-    />
-  );
+  return <DrillSearch place={place} id={target.id} link={link} curator={curator} />;
 };
 
-/** The search itself, open in place: the best few while empty, every match while typing. */
-const FeatureSearch = ({
+const DrillSearch = ({
   place,
   id,
   link,
-  onNewThing,
-  onNewFeature,
+  curator,
 }: {
   place: Place;
   id: string;
-  link: Link;
-  onNewThing: (typed: string) => void;
-  onNewFeature?: (typed: string) => void;
+  link: (entity: string, feature: string) => Promise<void>;
+  curator: boolean;
 }) => {
+  const [kind, setKind] = useState<Picked | null>(null);
+  const [thing, setThing] = useState<Picked | null>(null);
   const [typed, setTyped] = useState("");
   const [focused, setFocused] = useState(false);
-  const query = useDebounce(typed, 200);
-  const [options, setOptions] = useState<Option[]>([]);
   const [error, setError] = useState<unknown>(null);
-  const [linking, setLinking] = useState<string | null>(null);
-  const [search, { loading }] = useFeatureOptionsLazyQuery({ fetchPolicy: "network-only" });
-  const open = focused || typed.length > 0;
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const query = useDebounce(typed.trim(), 200);
   const name = typed.trim();
+  const open = focused || !!typed || !!kind;
 
+  const [kindRows, setKindRows] = useState<Row[]>([]);
+  const [thingRows, setThingRows] = useState<Row[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [searchKinds] = useKindOptionsForLazyQuery({ fetchPolicy: "network-only" });
+  const [searchThings] = useThingOptionsLazyQuery({ fetchPolicy: "network-only" });
+  const [searchMatches] = useFeatureOptionsLazyQuery({ fetchPolicy: "network-only" });
+  const { data: kindFeatures } = useKindFeaturesQuery({ variables: { id: kind?.id ?? "" }, skip: !kind });
+  const { data: next } = useNextThingNameQuery({ variables: { kind: kind?.id ?? "" }, skip: !kind, fetchPolicy: "network-only" });
+  const kinds = useKindPicker();
+  const [createEntity] = useCreateEntityMutation({ refetchQueries: ["GetEntities"] });
+  const [addFeature] = useAddKindFeatureMutation({ refetchQueries: ["GetEntityKind", "EntityKindFeatures", "KindFeatures"] });
+
+  const parts = useMemo(() => offeredFeatures(kindFeatures?.entityKind.features ?? [], place), [kindFeatures, place.identifier, place.annotationKind]);
+
+  // Each step asks for its own rows, as typed.
   useEffect(() => {
-    if (!open) return;
+    if (!open || thing) return;
     let current = true;
-    search({ variables: { identifier: place.identifier, id, search: query || undefined } })
-      .then(({ data, error }) => {
-        if (!current) return;
-        if (error) throw error;
-        setOptions(data?.options ?? []);
-      })
-      .catch((e) => current && setError(e));
+    const search = query || undefined;
+    const asked = kind
+      ? searchThings({ variables: { identifier: place.identifier, id, kind: kind.id, search } }).then(({ data, error }) => {
+          if (error) throw error;
+          if (current) setThingRows(data?.options ?? []);
+        })
+      : Promise.all([
+          searchKinds({ variables: { identifier: place.identifier, id, search } }).then(({ data, error }) => {
+            if (error) throw error;
+            if (current) setKindRows(data?.options ?? []);
+          }),
+          search
+            ? searchMatches({ variables: { identifier: place.identifier, id, search } }).then(({ data, error }) => {
+                if (error) throw error;
+                if (current) setMatches((data?.options ?? []).slice(0, 5));
+              })
+            : Promise.resolve(current && setMatches([])),
+        ]);
+    asked.catch((e) => current && setError(e));
     return () => {
       current = false;
     };
-  }, [open, query, place.identifier, id, search]);
+  }, [open, query, kind, thing, place.identifier, id, searchKinds, searchThings, searchMatches]);
 
-  const pick = (option: Option) => {
-    setLinking(option.value);
+  const step = (next: () => void) => {
+    next();
+    setTyped("");
     setError(null);
-    link(option.entity, option.feature)
-      .then(() => {
-        setTyped("");
-        setFocused(false);
-      })
-      .catch(setError)
-      .finally(() => setLinking(null));
+    input.current?.focus();
   };
+  const reset = () => step(() => (setKind(null), setThing(null)));
+  const run = (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    work()
+      .catch(setError)
+      .finally(() => setBusy(false));
+  };
+  const finish = (entity: string, feature: string) =>
+    link(entity, feature).then(() => {
+      reset();
+      setFocused(false);
+    });
+
+  /** A thing picked or made: linked whole at once when its kind has no part this place fits. */
+  const pickThing = async (picked: Picked) => {
+    const loaded = kindFeatures !== undefined;
+    if (loaded && parts.every((feature) => feature.key === GENERAL_FEATURE)) {
+      await finish(picked.id, GENERAL_FEATURE);
+      return;
+    }
+    step(() => setThing(picked));
+  };
+
+  const back = () => step(() => (thing ? setThing(null) : setKind(null)));
+  const suggested = next?.nextThingName;
+  const thingName = name || suggested;
+  const shownParts = parts.filter((feature) => !name || `${feature.key} ${featureLabel(feature)}`.toLowerCase().includes(name.toLowerCase()));
 
   return (
     <div className="grid gap-1">
       <Command shouldFilter={false} className="h-auto rounded-md border">
+        {(kind || thing) && (
+          <div className="flex flex-wrap items-center gap-1 px-2 pt-2">
+            {[kind, thing].filter((chip): chip is Picked => !!chip).map((chip, index) => (
+              <span key={chip.id + index} className="flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs">
+                {chip.label}
+                <button
+                  type="button"
+                  aria-label={`Not ${chip.label}`}
+                  onClick={() => step(() => (index === 0 ? (setKind(null), setThing(null)) : setThing(null)))}
+                >
+                  <X className="h-3 w-3 text-muted-foreground" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <CommandInput
-          placeholder="Link a feature: soma, Neuron 7…"
+          ref={input}
+          placeholder={thing ? `Which part of ${thing.label}?` : kind ? `Which ${kind.label}?` : "What is it? A kind, or a thing by name…"}
           value={typed}
           onValueChange={setTyped}
           onFocus={() => setFocused(true)}
           // Let a click on a row land before the list folds away.
           onBlur={() => setTimeout(() => setFocused(false), 150)}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && !typed && (kind || thing)) {
+              event.preventDefault();
+              back();
+            }
+            if (event.key === "Escape" && (typed || kind)) {
+              event.preventDefault();
+              reset();
+            }
+          }}
+          disabled={busy}
         />
         {open && (
           <CommandList className="max-h-72">
-            {!loading && <CommandEmpty>No feature fits{onNewFeature ? "" : ". A curator adds new ones on the kind's page"}.</CommandEmpty>}
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem key={option.value} value={option.value} disabled={linking !== null} onSelect={() => pick(option)}>
-                  <span className="grid min-w-0">
-                    <span className="truncate">{option.label}</span>
-                    {option.description && <span className="truncate text-xs text-muted-foreground">{option.description}</span>}
-                  </span>
-                  {linking === option.value && <span className="ml-auto text-xs text-muted-foreground">linking…</span>}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            {name.length > 1 && (
+            {!thing && !kind && (
+              <>
+                {matches.length > 0 && (
+                  <CommandGroup heading="Features">
+                    {matches.map((match) => (
+                      <Option key={`match:${match.value}`} row={match} onSelect={() => run(() => finish(match.entity, match.feature))} />
+                    ))}
+                  </CommandGroup>
+                )}
+                <CommandGroup heading="Kinds">
+                  {kindRows.map((row) => (
+                    <Option key={`kind:${row.value}`} row={row} onSelect={() => step(() => setKind({ id: row.value, label: row.label }))} />
+                  ))}
+                  {name.length > 1 && !kindRows.some((row) => row.label.toLowerCase() === name.toLowerCase()) && (
+                    <Create
+                      label={`New kind “${name}”`}
+                      onSelect={() =>
+                        run(async () => {
+                          const made = String(await kinds.create(name));
+                          step(() => setKind({ id: made, label: name }));
+                        })
+                      }
+                    />
+                  )}
+                </CommandGroup>
+              </>
+            )}
+            {kind && !thing && (
               <CommandGroup>
-                <CommandItem value={`thing:${name}`} onSelect={() => onNewThing(name)}>
-                  <Plus className="mr-2 h-4 w-4" /> New thing “{name}”
-                </CommandItem>
-                {onNewFeature && (
-                  <CommandItem value={`feature:${name}`} onSelect={() => onNewFeature(name)}>
-                    <Plus className="mr-2 h-4 w-4" /> New feature “{name}”
-                  </CommandItem>
+                {thingRows.map((row) => (
+                  <Option key={`thing:${row.value}`} row={row} onSelect={() => run(() => pickThing({ id: row.value, label: row.label }))} />
+                ))}
+                {thingName && (
+                  <Create
+                    label={`New ${kind.label} “${thingName}”`}
+                    onSelect={() =>
+                      run(async () => {
+                        const { data } = await createEntity({ variables: { input: { name: thingName, kind: kind.id } } });
+                        if (!data) throw new Error(`${thingName} wasn't made`);
+                        await pickThing({ id: data.createEntity.id, label: thingName });
+                      })
+                    }
+                  />
                 )}
               </CommandGroup>
             )}
+            {kind && thing && (
+              <CommandGroup>
+                {shownParts.map((feature) => (
+                  <Option
+                    key={`part:${feature.key}`}
+                    row={{
+                      value: feature.key,
+                      label: feature.key === GENERAL_FEATURE ? `The whole ${thing.label}` : featureLabel(feature),
+                      description: feature.key === GENERAL_FEATURE ? null : feature.description,
+                    }}
+                    onSelect={() => run(() => finish(thing.id, feature.key))}
+                  />
+                ))}
+                {curator && name.length > 1 && !shownParts.some((feature) => featureLabel(feature).toLowerCase() === name.toLowerCase()) && (
+                  <Create
+                    label={`New feature “${name}” of every ${kind.label}`}
+                    onSelect={() =>
+                      run(async () => {
+                        const made = featureKeyOf(name);
+                        if (!made) throw new Error(`Name the feature with letters: ${JSON.stringify(name)}`);
+                        await addFeature({ variables: { input: { kind: kind.id, feature: { key: made.key, label: made.label, linkables: [linkableOf(place)] } } } });
+                        await finish(thing.id, made.key);
+                      })
+                    }
+                  />
+                )}
+              </CommandGroup>
+            )}
+            <CommandEmpty>{busy ? "Linking…" : thing ? "No part fits." : kind ? `No ${kind.label} yet.` : "Nothing fits."}</CommandEmpty>
           </CommandList>
         )}
       </Command>
@@ -157,103 +270,17 @@ const FeatureSearch = ({
   );
 };
 
-/** A new thing, named as typed: its kind, and which of its features this is. */
-const NewThing = ({ typed, target, link, onCancel }: { typed: string; target: MentionTarget; link: Link; onCancel: () => void }) => {
-  const form = useForm<{ name: string; kind?: string; feature: string }>({ defaultValues: { name: typed, feature: GENERAL_FEATURE } });
-  const kind = useWatch({ control: form.control, name: "kind" });
-  const kinds = useKindPicker();
-  const { data: picked } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !kind });
-  const [createEntity] = useCreateEntityMutation({ refetchQueries: ["GetEntities"] });
-  const [error, setError] = useState<unknown>(null);
+const Option = ({ row, onSelect }: { row: Row; onSelect: () => void }) => (
+  <CommandItem value={row.value} onSelect={onSelect}>
+    <span className="grid min-w-0">
+      <span className="truncate">{row.label}</span>
+      {row.description && <span className="truncate text-xs text-muted-foreground">{row.description}</span>}
+    </span>
+  </CommandItem>
+);
 
-  const submit = form.handleSubmit(async (values) => {
-    setError(null);
-    try {
-      if (!values.name.trim()) throw new Error("Name the new thing");
-      if (!values.kind) throw new Error(`What kind of thing is ${values.name}?`);
-      const { data } = await createEntity({ variables: { input: { name: values.name.trim(), kind: values.kind } } });
-      if (!data) throw new Error(`${values.name} wasn't made`);
-      await link(data.createEntity.id, values.feature || GENERAL_FEATURE);
-    } catch (e) {
-      setError(e);
-    }
-  });
-
-  return (
-    <Form {...form}>
-      <form onSubmit={submit} className="grid gap-3 rounded-md border p-3">
-        <span className="text-sm font-medium">New thing</span>
-        <StringField name="name" label="Name" />
-        <CreateableSearchField name="kind" label="Kind" placeholder="Pick a kind" search={kinds.search} create={kinds.create} />
-        {kind && <FeatureField kind={picked?.entityKind} target={target} />}
-        <ErrorNote error={error} />
-        <Actions submitting={form.formState.isSubmitting} label="Make and link" onCancel={onCancel} />
-      </form>
-    </Form>
-  );
-};
-
-/** A curator's new feature, made from here: of a kind, taking this kind of place, and linked to one thing of that kind. */
-const NewFeature = ({ typed, place, link, onCancel }: { typed: string; place: Place; link: Link; onCancel: () => void }) => {
-  const form = useForm<{ name: string; kind?: string; description: string; entity?: string }>({ defaultValues: { name: typed, description: "" } });
-  const kind = useWatch({ control: form.control, name: "kind" });
-  const kinds = useKindPicker();
-  const entities = useEntityPicker(kind);
-  const [addFeature] = useAddKindFeatureMutation({ refetchQueries: ["GetEntityKind", "EntityKindFeatures"] });
-  const [error, setError] = useState<unknown>(null);
-
-  const submit = form.handleSubmit(async (values) => {
-    setError(null);
-    try {
-      if (!values.kind) throw new Error("A feature of which kind?");
-      if (!values.entity) throw new Error("Of which thing is this one?");
-      const made = featureKeyOf(values.name);
-      if (!made) throw new Error(`Name the feature with letters: ${JSON.stringify(values.name)}`);
-      await addFeature({
-        variables: {
-          input: {
-            kind: values.kind,
-            feature: { key: made.key, label: made.label, description: values.description || null, linkables: [linkableOf(place)] },
-          },
-        },
-      });
-      await link(values.entity, made.key);
-    } catch (e) {
-      setError(e);
-    }
-  });
-
-  return (
-    <Form {...form}>
-      <form onSubmit={submit} className="grid gap-3 rounded-md border p-3">
-        <span className="text-sm font-medium">New feature</span>
-        <StringField name="name" label="Name" description="`ais.start` puts it under `ais`." />
-        <CreateableSearchField name="kind" label="Of every" placeholder="Pick a kind" search={kinds.search} create={kinds.create} />
-        <StringField name="description" label="What it is" description="Optional: shown to whoever links to it." />
-        {kind && (
-          <CreateableSearchField
-            name="entity"
-            label="This one is of"
-            placeholder="Pick a thing"
-            description="Type a new name to make it, of the kind above."
-            search={entities.search}
-            create={entities.create}
-          />
-        )}
-        <ErrorNote error={error} />
-        <Actions submitting={form.formState.isSubmitting} label="Make and link" onCancel={onCancel} />
-      </form>
-    </Form>
-  );
-};
-
-const Actions = ({ submitting, label, onCancel }: { submitting: boolean; label: string; onCancel: () => void }) => (
-  <div className="flex justify-end gap-2">
-    <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-      Cancel
-    </Button>
-    <Button type="submit" size="sm" disabled={submitting}>
-      {label}
-    </Button>
-  </div>
+const Create = ({ label, onSelect }: { label: string; onSelect: () => void }) => (
+  <CommandItem value={`create:${label}`} onSelect={onSelect}>
+    <Plus className="mr-2 h-4 w-4" /> {label}
+  </CommandItem>
 );
