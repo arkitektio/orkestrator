@@ -11343,6 +11343,11 @@ input MeasuredInput {
   """What it was taken of"""
   entity: ID!
 
+  """
+  Which feature of it the data is about: `general` (the whole thing), `soma`
+  """
+  feature: String! = "general"
+
   """Where in it: a REGION kind's id"""
   region: ID = null
 

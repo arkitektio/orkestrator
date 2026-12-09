@@ -52,9 +52,6 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
     async (values: Values) => {
       if (!values.entity) throw new Error("Which thing?");
       const feature = values.feature || GENERAL_FEATURE;
-      if (values.from === "new" && feature !== GENERAL_FEATURE) {
-        throw new Error("A new measurement is of the whole thing: name a feature with an existing measurement, or none");
-      }
       const source = await resolveSource(client, target);
       if (values.from === "new") {
         return record({
@@ -63,7 +60,7 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
               name: values.name || undefined,
               start: acquiredAt ?? new Date().toISOString(),
               end: acquisition?.arrayDataset.acquisitionEnd ?? undefined,
-              measured: [{ source, entity: values.entity, region: values.region }],
+              measured: [{ source, entity: values.entity, region: values.region, feature }],
             },
           },
         });

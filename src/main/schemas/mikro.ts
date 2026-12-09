@@ -8642,6 +8642,8 @@ export type MeasuredFromInput = {
 export type MeasuredInput = {
   /** What it was taken of */
   entity: Scalars['ID']['input'];
+  /** Which feature of it the data is about: `general` (the whole thing), `soma` */
+  feature?: Scalars['String']['input'];
   /** Where in it: a REGION kind's id */
   region?: InputMaybe<Scalars['ID']['input']>;
   /** As `region`, by key (made as a REGION on first ask) */
