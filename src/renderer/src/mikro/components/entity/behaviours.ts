@@ -60,12 +60,14 @@ const inputOf = (b: Behaviour): BehaviourInput[] => {
 }
 
 /**
- * What the reagent form does not edit (those different for each entity, and an
- * expiry for every one), as inputs. A form that rewrites what a kind binds,
- * bears and fluoresces adds these, or the save would drop them.
+ * What the reagent form does not edit (those different for each entity, an
+ * expiry for every one, how it relates), as inputs. A form that rewrites what a
+ * kind binds, bears and fluoresces adds these, or the save would drop them.
  */
 export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
-  kind.behaviours.filter((b) => b.perEntity || b.type === BehaviourType.Expires).flatMap(inputOf)
+  kind.behaviours
+    .filter((b) => b.perEntity || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates)
+    .flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
 export const behaviourInputsOf = (kind: Behaviours): BehaviourInput[] => kind.behaviours.flatMap(inputOf)

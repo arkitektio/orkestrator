@@ -92,6 +92,10 @@ describe('relations', () => {
     expect(withBehaviour(cells, { relates: { relation: 'proj', target: 'vn' } })).toHaveLength(3)
   })
 
+  it('are kept by the reagent form, which rewrites only binds, bears and peaks', () => {
+    expect(keptInputsOf(cells)).toEqual(behaviourInputsOf(cells))
+  })
+
   it('name the types each entity relates by of its own', () => {
     expect(eachRelations(cells)).toEqual([synapses])
   })
