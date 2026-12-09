@@ -12,15 +12,19 @@ import {
   InstanceVerb,
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
+  useCreateEntityMutation,
   useCreateInstanceMentionMutation,
+  useKindFeaturesQuery,
 } from "../../api/graphql";
-import { CURATOR_ROLES, featureKeyOf, linkableOf, type Place, placeOf } from "../../components/entity/features";
+import { CURATOR_ROLES, featureKeyOf, GENERAL_FEATURE, linkableOf, type Place, placeOf } from "../../components/entity/features";
+import { FeatureField } from "../../components/entity/FeatureField";
 import { FeatureLinkField } from "../../components/entity/FeatureLinkField";
+import { X } from "lucide-react";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
 import { useEntityPicker, useKindPicker } from "../../components/entity/pickers";
 
 type Link = (entity: string, feature: string) => Promise<unknown>;
-type Linking = { link?: string };
+type Linking = { link?: string; name: string; kind?: string; feature: string };
 type Creating = { kind?: string; name: string; description: string; entity?: string };
 
 /** Say which feature of which thing this data is about (or, a shape, is): one search, `soma of Neuron 7`. */
@@ -46,9 +50,27 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
 
 const PickFeature = ({ target, place, link, onCreate }: { target: MentionTarget; place: Place; link: Link; onCreate?: (typed: string) => void }) => {
   const verb = instanceVerbOf(target);
-  const form = useForm<Linking>();
+  const form = useForm<Linking>({ defaultValues: { name: "", feature: GENERAL_FEATURE } });
+  // A new thing, made inline: its name, kind and feature instead of a search result.
+  const [making, setMaking] = useState(false);
+  const kind = useWatch({ control: form.control, name: "kind" });
+  const kinds = useKindPicker();
+  const { data: picked } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !making || !kind });
+  const [createEntity] = useCreateEntityMutation({ refetchQueries: ["GetEntities"] });
+  const newThing = (typed: string) => {
+    form.setValue("name", typed);
+    form.setValue("feature", GENERAL_FEATURE);
+    setMaking(true);
+  };
   const { submit, submitting } = useDialogSubmit(
     async (values: Linking) => {
+      if (making) {
+        if (!values.name.trim()) throw new Error("Name the new thing");
+        if (!values.kind) throw new Error(`What kind of thing is ${values.name}?`);
+        const { data } = await createEntity({ variables: { input: { name: values.name.trim(), kind: values.kind } } });
+        if (!data) throw new Error(`${values.name} wasn't made`);
+        return link(data.createEntity.id, values.feature || GENERAL_FEATURE);
+      }
       const [entity, feature] = (values.link ?? "").split(/:(.*)/s);
       if (!entity || !feature) throw new Error("Which feature of which thing?");
       return link(entity, feature);
@@ -64,8 +86,24 @@ const PickFeature = ({ target, place, link, onCreate }: { target: MentionTarget;
         </DialogDescription>
       </DialogHeader>
       <DialogForm onSubmit={form.handleSubmit(submit)}>
-        <DialogBody>
-          <FeatureLinkField name="link" place={place} id={target.id} onCreate={onCreate} />
+        <DialogBody className="grid gap-3">
+          {making ? (
+            <div className="grid gap-3 rounded-md border p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">New thing</span>
+                <Button type="button" variant="ghost" size="icon" className="h-6 w-6" aria-label="Back to the search" onClick={() => setMaking(false)}>
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 items-start gap-3">
+                <StringField name="name" label="Name" />
+                <CreateableSearchField name="kind" label="Kind" placeholder="Pick a kind" search={kinds.search} create={kinds.create} />
+              </div>
+              {kind && <FeatureField kind={picked?.entityKind} target={target} />}
+            </div>
+          ) : (
+            <FeatureLinkField name="link" place={place} id={target.id} onCreate={onCreate} onNewThing={newThing} />
+          )}
         </DialogBody>
         <DialogFooter>
           <Button type="submit" disabled={submitting}>

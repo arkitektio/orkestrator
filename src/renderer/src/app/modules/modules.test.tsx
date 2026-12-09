@@ -72,8 +72,8 @@ describe("page sections", () => {
     const ids = (identifier: string, where: Parameters<typeof pageSectionsFor>[1], datum: boolean) =>
       pageSectionsFor(identifier, where, datum, []).map((section) => section.id);
 
-    // Knowledge is a datum's affair; chat (rooms, then calls) applies to every model.
-    expect(ids("@mikro/image", { slot: "knowledge" }, true)).toEqual(["kraph.knowledge"]);
+    // Knowledge is a datum's affair (kraph's own is hidden for now); chat (rooms, then calls) applies to every model.
+    expect(ids("@mikro/image", { slot: "knowledge" }, true)).toEqual([]);
     expect(ids("@rekuest/agent", { slot: "knowledge" }, false)).toEqual([]);
     expect(ids("@rekuest/agent", { slot: "chat" }, false)).toEqual(["alpaka.rooms", "lovekit.calls"]);
 

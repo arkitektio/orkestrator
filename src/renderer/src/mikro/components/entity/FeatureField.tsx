@@ -1,3 +1,4 @@
+import { useHasRoles } from "@/core/connection/roles";
 import { CreateableSearchField, type SearchOptions } from "@/core/forms/CreateableSearchField";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -7,7 +8,7 @@ import {
   useAnnotationShapeKindQuery,
   useEntityKindFeaturesQuery,
 } from "../../api/graphql";
-import { featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, placeOf } from "./features";
+import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, placeOf } from "./features";
 import type { MentionTarget } from "./mentionTargets";
 
 type Kind = { id: string; features: readonly KindFeatureFragment[] };
@@ -37,8 +38,10 @@ export const FeatureField = ({ kind, target, name = "feature" }: { kind: Kind | 
     },
     [offered],
   );
+  const curator = useHasRoles(CURATOR_ROLES);
   const create = useCallback(
     async (typed: string) => {
+      if (!curator) throw new Error("A curator adds new features");
       if (!kind) throw new Error("Pick what it is of first");
       const made = featureKeyOf(typed);
       if (!made) throw new Error(`Name the feature with letters: ${JSON.stringify(typed)}`);
@@ -48,7 +51,7 @@ export const FeatureField = ({ kind, target, name = "feature" }: { kind: Kind | 
       latest.current = offeredFeatures(data?.addKindFeature.features ?? [], place);
       return made.key;
     },
-    [addFeature, kind, place.identifier, place.annotationKind],
+    [addFeature, curator, kind, place.identifier, place.annotationKind],
   );
 
   if (!kind) return null;
@@ -60,7 +63,7 @@ export const FeatureField = ({ kind, target, name = "feature" }: { kind: Kind | 
       search={search}
       create={create}
       commandPlaceholder="Search or name a new feature"
-      description={selected?.description ?? "Which part of it: the whole thing, or one of its features. Type a new name to add one."}
+      description={selected?.description ?? (curator ? "Which part of it: the whole thing, or one of its features. Type a new name to add one." : "Which part of it: the whole thing, or one of its features.")}
     />
   );
 };

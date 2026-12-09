@@ -32,6 +32,9 @@ import { KRAPH_SECTIONS } from "./smart/sections";
 import { KRAPH_PROFILE_FEED } from "./profile/feed";
 import { KRAPH_PROFILE_SECTIONS } from "./profile/sections";
 
+/** Whether kraph's claims and comments show in the Knowledge sidebar. */
+const SHOW_KNOWLEDGE = false;
+
 export const KRAPH_MODULE = defineModule({
   manifest,
   serviceKey: service.key,
@@ -66,15 +69,20 @@ export const KRAPH_MODULE = defineModule({
     dialogs: KRAPH_DIALOGS,
     actions: KRAPH_ACTIONS,
     pageSections: [
-      {
-        // Claims and comments about any datum: the host's Knowledge sidebar.
-        id: "kraph.knowledge",
-        title: "Knowledge",
-        placement: "sidebar",
-        slot: "knowledge",
-        match: { datum: true },
-        Component: KnowledgeSidebar,
-      },
+      // Claims and comments about any datum: the host's Knowledge sidebar. Hidden for now
+      // (2026-12-09): mikro's entities and features are what the sidebar shows.
+      ...(SHOW_KNOWLEDGE
+        ? [
+            {
+              id: "kraph.knowledge",
+              title: "Knowledge",
+              placement: "sidebar" as const,
+              slot: "knowledge" as const,
+              match: { datum: true },
+              Component: KnowledgeSidebar,
+            },
+          ]
+        : []),
       {
         // The object's todo track beside every datum page's breadcrumbs.
         id: "kraph.todotrack",

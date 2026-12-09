@@ -16,18 +16,20 @@ type Option = { value: string; label: string; description?: string | null };
 /**
  * One search for which feature of which thing a place links to: `soma of Neuron 7`. Opened
  * empty it lists the best first (linked here, linked lately, made around the acquisition).
- * With `onCreate` (curators), what matches nothing can be made a new feature.
+ * What matches nothing can be a new thing (`onNewThing`) or, for curators (`onCreate`), a new feature.
  */
 export const FeatureLinkField = ({
   name,
   place,
   id,
   onCreate,
+  onNewThing,
 }: {
   name: string;
   place: Place;
   id: string;
   onCreate?: (typed: string) => void;
+  onNewThing?: (typed: string) => void;
 }) => {
   const form = useFormContext();
   const [open, setOpen] = useState(false);
@@ -61,7 +63,6 @@ export const FeatureLinkField = ({
     <FormField
       control={form.control}
       name={name}
-      rules={{ required: "Which feature of which thing?" }}
       render={({ field }) => (
         <FormItem className="flex flex-col">
           <FormLabel>Feature</FormLabel>
@@ -101,8 +102,20 @@ export const FeatureLinkField = ({
                       </CommandItem>
                     ))}
                   </CommandGroup>
-                  {onCreate && typed.trim().length > 1 && (
+                  {typed.trim().length > 1 && (onNewThing || onCreate) && (
                     <CommandGroup>
+                      {onNewThing && (
+                        <CommandItem
+                          value={`thing:${typed}`}
+                          onSelect={() => {
+                            setOpen(false);
+                            onNewThing(typed.trim());
+                          }}
+                        >
+                          <Plus className="mr-2 h-4 w-4" /> New thing “{typed.trim()}”
+                        </CommandItem>
+                      )}
+                      {onCreate && (
                       <CommandItem
                         value={`create:${typed}`}
                         onSelect={() => {
@@ -110,8 +123,9 @@ export const FeatureLinkField = ({
                           onCreate(typed.trim());
                         }}
                       >
-                        <Plus className="mr-2 h-4 w-4" /> Create the feature “{typed.trim()}”…
+                        <Plus className="mr-2 h-4 w-4" /> New feature “{typed.trim()}”…
                       </CommandItem>
+                      )}
                     </CommandGroup>
                   )}
                 </CommandList>
