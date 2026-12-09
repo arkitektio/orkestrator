@@ -1,3 +1,10 @@
+# [8.53.0](https://github.com/arkitektio/orkestrator/compare/v8.52.0...v8.53.0) (2026-12-09)
+
+
+### Features
+
+* **mikro:** find data by what it is about: the sample's history, where it is, what a channel shows ([23ad77c](https://github.com/arkitektio/orkestrator/commit/23ad77c64eac7f64d9d2088e96f0dc62b2478be3))
+
 # [8.52.0](https://github.com/arkitektio/orkestrator/compare/v8.51.0...v8.52.0) (2026-12-09)
 
 
