@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/button";
 import { Pencil, Sparkles } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { reagentLink } from "../components/entity/links";
-import { type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
+import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
 import { StructureView } from "../components/entity/KindStructure";
 import { MentionSource } from "../components/entity/MentionSource";
@@ -23,7 +23,7 @@ import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
-import { fluorescencesOf } from "../components/entity/behaviours";
+import { fluorescencesOf, hasBehaviour } from "../components/entity/behaviours";
 
 /** Channels that show the kind and shapes classified as one. */
 export const ShownIn = ({ kind }: { kind: string }) => {
@@ -83,6 +83,8 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
   if (kind.bears.length) rows.push(["Carries", links(kind.bears)]);
   for (const fluorescence of fluorescencesOf(kind))
     rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
+  if (hasBehaviour(kind, BehaviourType.Expires)) rows.push(["Expires", "Each one has an expiry date"]);
+  if (hasBehaviour(kind, BehaviourType.Carries)) rows.push(["Carries its own", "Chosen per entity: a reporter, an insert"]);
   return rows;
 };
 

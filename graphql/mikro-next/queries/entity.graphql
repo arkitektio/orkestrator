@@ -356,5 +356,17 @@ query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
     ...ListEntity
     attributes
     withheldAttributes
+    expiresOn
+    carries {
+      ...KindRef
+    }
+  }
+}
+
+# What expires on or before a date, soonest first: the lots to use up or reorder.
+query GetExpiringEntities($before: Date!, $pagination: OffsetPaginationInput) {
+  entities(filters: { expiresBefore: $before }, ordering: [{ expiresOn: ASC }], pagination: $pagination) {
+    ...ListEntity
+    expiresOn
   }
 }

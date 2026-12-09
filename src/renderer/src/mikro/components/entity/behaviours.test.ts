@@ -35,3 +35,24 @@ describe('withBehaviour', () => {
     expect(withBehaviour(kind, { bears: 'map2' })).toHaveLength(4)
   })
 })
+
+describe('behaviours that give each entity a field', () => {
+  const lots = {
+    label: 'AAV-hSyn-GFP',
+    behaviours: [
+      { type: BehaviourType.Bears, target: target('gfp', 'GFP'), excitation: null, emission: null },
+      { type: BehaviourType.Expires, target: null, excitation: null, emission: null },
+      { type: BehaviourType.Carries, target: null, excitation: null, emission: null }
+    ]
+  }
+
+  it('are said again, so an edit that replaces the list keeps them', () => {
+    expect(behaviourInputsOf(lots)).toEqual([{ bears: 'gfp' }, { expires: true }, { carries: true }])
+  })
+
+  it('are added once', () => {
+    expect(() => withBehaviour(lots, { expires: true })).toThrow('already expires')
+    expect(() => withBehaviour(lots, { carries: true })).toThrow('already carries kinds of its own')
+    expect(withBehaviour(kind, { expires: true })).toEqual([...behaviourInputsOf(kind), { expires: true }])
+  })
+})

@@ -5,6 +5,7 @@ import { shareWorkflowOperation } from "@/core/collaborations/shareWorkflow";
 import { ShareWorkflowDocument } from "./api/graphql";
 import { MIKRO_ACTIONS } from "./actions";
 import { HomeDatasets } from "./dashboard/HomeDatasets";
+import { ExpiringNotifications } from "./dashboard/ExpiringNotifications";
 import { AnnotationDisplay } from "./displays/AnnotationDisplay";
 import { ArrayDatasetDisplay } from "./displays/ArrayDatasetDisplay";
 import { ChartDisplay } from "./displays/ChartDisplay";
@@ -119,6 +120,15 @@ export const MIKRO_MODULE = defineModule({
         priority: 25,
         match: { identifiers: ["@mikro/arraydataset"] },
         Component: AtlasSection,
+      },
+      {
+        // What expires within thirty days, under "Needs you" on the home page.
+        id: "mikro.expiring",
+        title: "Expiring soon",
+        placement: "main",
+        slot: "notifications",
+        match: { identifiers: ["@lok/user"] },
+        Component: ExpiringNotifications,
       },
       {
         // The newest datasets on the home page.

@@ -58,6 +58,7 @@ fragment DetailEntityKind on EntityKind {
   behaviours {
     id
     type
+    perEntity
     target {
       ...KindRef
     }
@@ -383,10 +384,18 @@ fragment DetailEntity on Entity {
   }
   attributes
   withheldAttributes
+  expiresOn
+  carries {
+    ...KindRef
+  }
   kind {
     id
     attributes {
       ...Parameter
+    }
+    behaviours {
+      id
+      type
     }
   }
   attributeHistory {

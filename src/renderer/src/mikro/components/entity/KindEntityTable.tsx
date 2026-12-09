@@ -1,5 +1,5 @@
 import { useDialog } from "@/core/dialogs/registry";
-import { MikroEntity } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind } from "@/core/linkers";
 import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
@@ -7,7 +7,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { type DetailEntityKindFragment, useGetKindEntitiesQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { BehaviourType, type DetailEntityKindFragment, useGetKindEntitiesQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { hasEntityFields } from "../../forms/entity/EditEntityAttributesForm";
+import { hasBehaviour } from "./behaviours";
+import { Expiry } from "./Expiry";
 import { type DeclarationRow, blankDeclaration, declarationRows, declarationsOf, DeclarationRowFields } from "../../forms/entity/ParameterDeclarations";
 import { Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
@@ -129,6 +132,26 @@ export const KindEntityTable = ({ kind, title = "Entities", one = kind.label }: 
             // The unit is in the header; the cell holds the number.
             cell: (entity: (typeof rows)[number]) => <AttributeCell entity={entity} spec={{ ...spec, unit: null }} />,
           })),
+          ...(hasBehaviour(kind, BehaviourType.Expires)
+            ? [{ key: "expires", header: "Expires", className: "w-36", cell: (entity: (typeof rows)[number]) => <Expiry on={entity.expiresOn} /> }]
+            : []),
+          ...(hasBehaviour(kind, BehaviourType.Carries)
+            ? [
+                {
+                  key: "carries",
+                  header: "Carries",
+                  cell: (entity: (typeof rows)[number]) => (
+                    <span className="flex flex-wrap gap-x-2">
+                      {entity.carries.map((carried) => (
+                        <MikroEntityKind.DetailLink key={carried.id} object={carried} className="hover:underline">
+                          {carried.label}
+                        </MikroEntityKind.DetailLink>
+                      ))}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           {
             key: "partOf",
             header: "Part of",
@@ -141,7 +164,7 @@ export const KindEntityTable = ({ kind, title = "Entities", one = kind.label }: 
           },
           { key: "reference", header: "Tag", cell: (entity) => entity.reference && <span className="font-mono text-xs">{entity.reference}</span> },
           { key: "made", header: "Made", className: "w-28", cell: (entity) => <When at={entity.createdAt} /> },
-          ...(kind.attributes.length > 0
+          ...(hasEntityFields(kind)
             ? [
                 {
                   key: "edit",
@@ -153,7 +176,9 @@ export const KindEntityTable = ({ kind, title = "Entities", one = kind.label }: 
                       size="icon"
                       className="h-6 w-6"
                       aria-label={`Set what ${entity.name} records`}
-                      onClick={() => openDialog("editentityattributes", { entity: { ...entity, kind: { attributes: kind.attributes } } }, { size: "medium" })}
+                      onClick={() =>
+                        openDialog("editentityattributes", { entity: { ...entity, kind: { attributes: kind.attributes, behaviours: kind.behaviours } } }, { size: "medium" })
+                      }
                     >
                       <Pencil className="h-3 w-3" />
                     </Button>

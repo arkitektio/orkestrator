@@ -22,7 +22,7 @@ import {
   useEnsureEntityKindMutation,
   useUpdateEntityKindMutation
 } from '../../api/graphql'
-import { behavioursOf, fluorescencesOf } from '../../components/entity/behaviours'
+import { behavioursOf, entityFieldInputsOf, fluorescencesOf } from '../../components/entity/behaviours'
 import { CATEGORY_HINT, CATEGORY_LABEL } from '../../components/entity/categories'
 import { DatabaseSearch } from '../../components/entity/DatabaseSearch'
 import { LinkedEntries, NameFields, blank } from '../../components/entity/KindFormParts'
@@ -156,7 +156,9 @@ const changes = (
         excitation: after.excitationPeak,
         emission: after.emissionPeak
       }),
-      ...others
+      ...others,
+      // What its entities record (an expiry, kinds of their own) stays: the list is replaced.
+      ...entityFieldInputsOf(kind)
     ]
   }
   return out

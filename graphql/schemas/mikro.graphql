@@ -2448,7 +2448,9 @@ input BeamSplitterElementInput {
   tFraction: Float = null
 }
 
-"""One thing a kind does: exactly one of fluoresces, binds, bears"""
+"""
+One thing a kind does: exactly one of fluoresces, binds, bears (facts of the kind), expires, carries (a field each of its entities gets)
+"""
 input BehaviourInput @oneOf {
   """
   A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in
@@ -2459,15 +2461,25 @@ input BehaviourInput @oneOf {
   A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI
   """
   binds: ID
+
+  """
+  `true`: each of its entities bears kinds of its own, chosen per entity (a reporter mouse)
+  """
+  carries: Boolean
+
+  """`true`: each of its entities (a lot, a prep) has an expiry date"""
+  expires: Boolean
   fluoresces: FluorescesInput
 }
 
 """
-What a kind does, as channel labelling reads it: FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG)
+What a kind does. Facts of the kind, as channel labelling reads them: FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG). Fields of each of its entities: EXPIRES (each has an expiry date), CARRIES (each bears kinds chosen per entity: a reporter mouse)
 """
 enum BehaviourType {
   BEARS
   BINDS
+  CARRIES
+  EXPIRES
   FLUORESCES
 }
 
@@ -4618,7 +4630,13 @@ input CreateEntityAtlasSceneInput {
 input CreateEntityInput {
   """Its values of what its kind declares: `{genotype: 'KO'}`"""
   attributes: JSON = null
+
+  """Kinds it bears of its own (ids); only for a kind that CARRIES"""
+  carries: [ID!] = null
   description: String = null
+
+  """When it expires; only for a kind that EXPIRES"""
+  expiresOn: Date
 
   """Its own coordinate system, if it has one"""
   frame: ID = null
@@ -5504,6 +5522,9 @@ input DatasetIdentifiesInput {
   name: String = null
   validity: PlacementValidity = null
 }
+
+"""Date (isoformat)"""
+scalar Date
 
 """Date with time (isoformat)"""
 scalar DateTime
@@ -6531,7 +6552,9 @@ input EnsureEntityKindInput {
   """What its entities record (genotype, sex); set if it declares none yet"""
   attributes: [ParameterInput!] = null
 
-  """What it does (fluoresces, binds, bears); added to what it does"""
+  """
+  What it does (fluoresces, binds, bears, expires, carries); added to what it does
+  """
   behaviours: [BehaviourInput!]
 
   """What its entities are; an existing kind without one takes it"""
@@ -6565,6 +6588,11 @@ type Entity {
 
   """Whether you see it by code: you are blind to a project it is in"""
   blinded: Boolean!
+
+  """
+  The kinds it bears of its own (Mouse 7: YFP); only for a kind that CARRIES. Channel labelling counts them as part of the sample
+  """
+  carries: [EntityKind!]!
   createdAt: DateTime!
   createdThrough: Task
   creator: User
@@ -6582,6 +6610,9 @@ type Entity {
   This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
   """
   descriptors: JSON!
+
+  """When it expires (a lot, a prep); only for a kind that EXPIRES"""
+  expiresOn: Date
 
   """
   Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES)
@@ -6685,6 +6716,11 @@ input EntityFilter {
   OR: EntityFilter
 
   """
+  Only entities carrying this kind of their own (its id): the mice with a YFP reporter
+  """
+  carries: ID
+
+  """
   Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ...
   """
   category: [KindCategory!]
@@ -6699,6 +6735,11 @@ input EntityFilter {
   Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
+
+  """
+  Only entities expiring on or before this date (their kind EXPIRES): the lots to use up or reorder
+  """
+  expiresBefore: Date
 
   """Only entities holding each of these attribute values"""
   has: [HasAttributeInput!]
@@ -6760,7 +6801,7 @@ type EntityKind {
   bears: [EntityKind!]!
 
   """
-  What it does: fluoresces, binds a kind, bears a kind. Channel labelling walks these
+  What it does: fluoresces, binds a kind, bears a kind (channel labelling walks these); expires, carries (fields of its entities)
   """
   behaviours: [KindBehaviour!]!
 
@@ -6854,6 +6895,7 @@ input EntityKindOrder @oneOf {
 
 input EntityOrder @oneOf {
   createdAt: Ordering
+  expiresOn: Ordering
   id: Ordering
   name: Ordering
 }
@@ -9393,7 +9435,7 @@ type KeyMap {
 }
 
 """
-One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind
+One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind; or a field each of its entities gets: EXPIRES (an expiry date), CARRIES (kinds of its own)
 """
 type KindBehaviour {
   """FLUORESCES: its emission peak"""
@@ -9402,6 +9444,11 @@ type KindBehaviour {
   """FLUORESCES: its excitation peak"""
   excitation: Length
   id: ID!
+
+  """
+  Whether it gives each of the kind's entities a field (EXPIRES, CARRIES) rather than stating a fact of the kind
+  """
+  perEntity: Boolean!
 
   """BINDS, BEARS: the kind it binds or bears"""
   target: EntityKind
@@ -15562,7 +15609,7 @@ input ProtocolFilter {
   owner: ID
 
   """
-  Only protocols this entity can take part in: a role (ACTED_ON or APPLIED) admits its kind, the implicit `reagent` role included
+  Only protocols this entity can take part in: a declared role (ACTED_ON or APPLIED) admits its kind; the implicit `applied` role counts for REAGENT kinds
   """
   playableBy: ID
 
@@ -15591,7 +15638,7 @@ type ProtocolRole {
   direction: RoleDirection!
 
   """
-  Every protocol has it without declaring it: `reagent`, the reagents used (APPLIED)
+  Every protocol has it without declaring it: `applied`, what was applied, of any kind
   """
   implicit: Boolean!
   key: String!
@@ -20032,12 +20079,20 @@ input UpdateDistributionChartLayerInput {
 }
 
 """
-Rename or redescribe an entity, set its frame or attributes. What it is part of is fixed
+Rename or redescribe an entity, set its frame, attributes, expiry or carried kinds. What it is part of is fixed
 """
 input UpdateEntityInput {
   """Values to set, merged into what it has; a null removes one"""
   attributes: JSON = null
+
+  """
+  Kinds it bears of its own (ids); only for a kind that CARRIES; replaces the list, [] clears
+  """
+  carries: [ID!] = null
   description: String = null
+
+  """When it expires; only for a kind that EXPIRES; null clears"""
+  expiresOn: Date
   frame: ID = null
   id: ID!
   name: String = null
@@ -20051,7 +20106,7 @@ input UpdateEntityKindInput {
   attributes: [ParameterInput!] = null
 
   """
-  What it does (fluoresces, binds, bears); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing
+  What it does (fluoresces, binds, bears, expires, carries); replaces the list, null clears. A fluorophore channels or reagents rely on keeps fluorescing; a kind keeps expiring or carrying while its entities hold the field
   """
   behaviours: [BehaviourInput!]
   category: KindCategory = null
