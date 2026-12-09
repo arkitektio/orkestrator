@@ -1,6 +1,12 @@
 import { FilterPicker } from "@/core/ui/filter-bar";
-import { Briefcase, ClipboardList, Shapes, Tag } from "lucide-react";
-import { KindCategory, useGetEntityKindsQuery, useGetProjectsQuery, useGetProtocolsQuery } from "../../api/graphql";
+import { Archive, Briefcase, ClipboardList, type LucideIcon, Shapes, Tag } from "lucide-react";
+import {
+  KindCategory,
+  useGetEntityKindsQuery,
+  useGetProjectsQuery,
+  useGetProtocolsQuery,
+  useGetStoragesQuery,
+} from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 
 type Pick = { value: string | null; set: (next: string | null) => void };
@@ -22,18 +28,34 @@ export const CategoryPicker = ({ pick, regions = false, reagents = true, label =
   />
 );
 
-export const KindPicker = ({ pick, category }: { pick: Pick; category?: KindCategory }) => {
+/**
+ * A kind. `label`/`defaultLabel`/`icon` say what the pick means where it is not "the
+ * kind of the thing" (stained with, a channel shows); `everything` offers regions too.
+ */
+export const KindPicker = ({
+  pick,
+  category,
+  label = "Kind",
+  defaultLabel = "Any kind",
+  icon = Tag,
+}: {
+  pick: Pick;
+  category?: KindCategory;
+  label?: string;
+  defaultLabel?: string;
+  icon?: LucideIcon;
+}) => {
   const { data } = useGetEntityKindsQuery({
     variables: { filters: { category: category ? [category] : THINGS }, pagination: { limit: 300 } },
     fetchPolicy: "cache-first",
   });
   return (
     <FilterPicker
-      icon={Tag}
-      label="Kind"
+      icon={icon}
+      label={label}
       value={pick.value}
       onChange={pick.set}
-      defaultLabel="Any kind"
+      defaultLabel={defaultLabel}
       searchable
       options={(data?.entityKinds ?? []).map((kind) => ({ value: kind.id, label: kind.label }))}
     />
@@ -66,6 +88,25 @@ export const ProtocolPicker = ({ pick, defaultLabel = "Any protocol" }: { pick: 
       defaultLabel={defaultLabel}
       searchable
       options={(data?.protocols ?? []).map((protocol) => ({ value: protocol.id, label: protocol.name }))}
+    />
+  );
+};
+
+/** A storage, labelled by its path (Basement › Freezer B2): names repeat across rooms. */
+export const StoragePicker = ({ pick, defaultLabel = "Anywhere" }: { pick: Pick; defaultLabel?: string }) => {
+  const { data } = useGetStoragesQuery({ variables: { pagination: { limit: 300 } }, fetchPolicy: "cache-first" });
+  return (
+    <FilterPicker
+      icon={Archive}
+      label="Stored in"
+      value={pick.value}
+      onChange={pick.set}
+      defaultLabel={defaultLabel}
+      searchable
+      options={(data?.storages ?? []).map((storage) => ({
+        value: storage.id,
+        label: storage.path.length ? storage.path.map((step) => step.name).join(" › ") : storage.name,
+      }))}
     />
   );
 };

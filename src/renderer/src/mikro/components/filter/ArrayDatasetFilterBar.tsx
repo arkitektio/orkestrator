@@ -34,10 +34,12 @@ import {
   ArrayDatasetOrder,
   ArrayDatasetSpec,
   LineageNodeKind,
+  MeasuredArrayDatasetFilter,
   Ordering,
 } from "../../api/graphql";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 import { AppFilter } from "./AppFilter";
+import { useSampleFilter } from "./SampleFilter";
 
 const SORT_FIELDS = ["createdAt", "name", "id"] as const;
 const SORT_FIELD_LABELS: Record<(typeof SORT_FIELDS)[number], string> = {
@@ -199,6 +201,8 @@ export const useArrayDatasetFilterBar = ({
   const [collaboration, setCollaboration] = useQueryState("collab", parseAsString);
   // The identifier of the app it was made with: `createdWithApp`.
   const [app, setApp] = useQueryState("app", parseAsString);
+  // What the data is about (the sample, a channel): only `measuredArrayDatasets` asks it.
+  const sample = useSampleFilter();
 
   // Debounced so a keystroke does not refetch: the list refetches whenever
   // `filters` changes identity.
@@ -216,7 +220,7 @@ export const useArrayDatasetFilterBar = ({
   const dir = sortDirection === "ASC" ? Ordering.Asc : Ordering.Desc;
   const isCustomOrder = sortField !== "createdAt" || sortDirection !== "DESC";
 
-  const filters: ArrayDatasetFilter = useMemo(() => {
+  const filters: MeasuredArrayDatasetFilter = useMemo(() => {
     const specs = [
       ...new Set([
         ...(lockedSpec ? [lockedSpec] : []),
@@ -232,8 +236,12 @@ export const useArrayDatasetFilterBar = ({
       ...arrayDatasetPropertyFilters(origin, pyramid, units),
       ...(collaboration ? { inCollaboration: collaboration } : {}),
       ...(app ? { createdWithApp: app } : {}),
+      ...(sample.about ? { about: sample.about } : {}),
+      ...(sample.channel ? { channel: sample.channel } : {}),
     };
   }, [
+    sample.about,
+    sample.channel,
     collaboration,
     app,
     debouncedSearch,
@@ -325,6 +333,7 @@ export const useArrayDatasetFilterBar = ({
     units !== "any" ||
     !!collaboration ||
     !!app ||
+    sample.active ||
     isCustomOrder;
 
   const clear = () => {
@@ -337,6 +346,7 @@ export const useArrayDatasetFilterBar = ({
     setUnits(null);
     setCollaboration(null);
     setApp(null);
+    sample.clear();
     setSortField(null);
     setSortDirection(null);
   };
@@ -444,6 +454,8 @@ export const useArrayDatasetFilterBar = ({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {sample.pill}
 
       <CollaborationFilter value={collaboration} onChange={setCollaboration} />
       <AppFilter value={app} onChange={setApp} kind={LineageNodeKind.Dataset} />

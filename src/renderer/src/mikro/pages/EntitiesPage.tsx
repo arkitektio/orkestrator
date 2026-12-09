@@ -1,11 +1,18 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { MikroEntity } from "@/core/linkers";
 import { PageAction } from "@/core/ui/page-action";
-import { PlusIcon, Tag } from "lucide-react";
+import { Droplet, PlusIcon, Tag } from "lucide-react";
 import { useMemo } from "react";
 import type { EntityFilter, EntityOrder } from "../api/graphql";
 import { useKnowledgeFilters, useUrlPick } from "../components/knowledge/filters";
-import { CategoryPicker, categoryOf, KindPicker, ProjectPicker, ProtocolPicker } from "../components/knowledge/pickers";
+import {
+  CategoryPicker,
+  categoryOf,
+  KindPicker,
+  ProjectPicker,
+  ProtocolPicker,
+  StoragePicker,
+} from "../components/knowledge/pickers";
 import { EntityList } from "../components/lists/KnowledgeLists";
 import { MIKRO_HELP } from "../help";
 
@@ -15,7 +22,11 @@ const Page = () => {
   const kind = useUrlPick("kind");
   const project = useUrlPick("project");
   const protocol = useUrlPick("protocol");
-  const picks = [category, kind, project, protocol];
+  // What it carries, through any chain of BEARS: the lots with Alexa 488 on them.
+  const carries = useUrlPick("carries");
+  // Where it is: its own placement, else that of the nearest thing it is part of.
+  const storage = useUrlPick("storedIn");
+  const picks = [category, kind, project, protocol, carries, storage];
   const { base, ordering, bar } = useKnowledgeFilters({
     placeholder: "Search entities…",
     sorts: { createdAt: "Date created", name: "Name" },
@@ -30,8 +41,10 @@ const Page = () => {
       ...(kind.value ? { kind: kind.value } : {}),
       ...(project.value ? { project: { project: project.value, inherited: true } } : {}),
       ...(protocol.value ? { underwent: { protocol: protocol.value } } : {}),
+      ...(carries.value ? { carries: carries.value } : {}),
+      ...(storage.value ? { storedIn: { storage: storage.value, deep: true } } : {}),
     }),
-    [base, picked, kind.value, project.value, protocol.value],
+    [base, picked, kind.value, project.value, protocol.value, carries.value, storage.value],
   );
 
   return (
@@ -70,6 +83,8 @@ const Page = () => {
             <KindPicker pick={kind} category={picked} />
             <ProjectPicker pick={project} />
             <ProtocolPicker pick={protocol} defaultLabel="Underwent anything" />
+            <KindPicker pick={carries} label="Carries" defaultLabel="Carries anything" icon={Droplet} />
+            <StoragePicker pick={storage} />
           </>,
         )}
         <EntityList filters={filters} ordering={ordering as EntityOrder[]} />

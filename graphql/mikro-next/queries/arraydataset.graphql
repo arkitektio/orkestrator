@@ -87,6 +87,19 @@ query GetArrayDatasets(
   }
 }
 
+# The same list, asked also by what the data is about: the sample's history (what it
+# underwent, what was applied, before when), where it is stored, and what a channel
+# shows. The entity app's filter, a superset of ArrayDatasetFilter.
+query GetMeasuredArrayDatasets(
+  $filters: MeasuredArrayDatasetFilter
+  $pagination: OffsetPaginationInput
+  $ordering: [ArrayDatasetOrder!]
+) {
+  measuredArrayDatasets(filters: $filters, pagination: $pagination, ordering: $ordering) {
+    ...ListArrayDataset
+  }
+}
+
 # Where this dataset came from and what it produced, plus its edit history — the
 # whole provenance panel in one round trip.
 #

@@ -3051,6 +3051,20 @@ enum ChannelEvidence {
   SPECTRUM
 }
 
+"""What a channel shows or detects: kinds (their ids), on one channel"""
+input ChannelInput {
+  """
+  Only facts from these: DERIVED from the records, ASSERTED, NAME, SPECTRUM
+  """
+  evidence: [ChannelEvidence!] = null
+
+  """A fluorophore it detects: AF488"""
+  fluorophore: ID = null
+
+  """A kind it shows: MAP2, the nuclei"""
+  shows: ID = null
+}
+
 enum ChannelKind {
   FIBER_MM
   FIBER_SM
@@ -7043,6 +7057,11 @@ input EntityFilter {
   bears: ID
 
   """
+  Only entities carrying this kind (its id): of it, or bearing it through any chain of BEARS, as their kind does or each its own -- the lots that put Alexa 488 on a slice. A column you are blind to counts for nothing
+  """
+  carries: ID
+
+  """
   Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ...
   """
   category: [KindCategory!]
@@ -7203,6 +7222,11 @@ input EntityKindFilter {
   DISTINCT: Boolean
   NOT: EntityKindFilter
   OR: EntityKindFilter
+
+  """
+  Only kinds carrying this kind (its id): it, or bearing it through any chain of BEARS -- every conjugate with Alexa 488 on it
+  """
+  carries: ID
 
   """Only kinds of these categories"""
   category: [KindCategory!]
@@ -11804,6 +11828,191 @@ type MapAxisTransformation implements Transformation {
   How many times this edge has been written, counting the row that created it -- so a new edge reads 1. Only comparison is meaningful: this and the edge's `id` together are the cache key for anything derived from the edge, and a change means refetch. It counts the same provenance rows `provenanceEntries` lists, so the audit trail and the token cannot disagree; a rename moves it too, which errs towards refetching something that did not change rather than trusting something that did
   """
   version: Int!
+}
+
+input MeasuredArrayDatasetFilter {
+  AND: MeasuredArrayDatasetFilter
+  DISTINCT: Boolean
+  NOT: MeasuredArrayDatasetFilter
+  OR: MeasuredArrayDatasetFilter
+
+  """
+  Only datasets measuring (a MEASURES mention on any of their anchors) an entity matching this: what it was the image of
+  """
+  about: EntityFilter
+
+  """
+  Filter to datasets acquired, at least in part, after this moment: their `acquisitionEnd` is at or after it. With `acquiredBefore`, the datasets whose acquisition overlaps the window. A dataset with no stated acquisition time never matches
+  """
+  acquiredAfter: DateTime
+
+  """
+  Filter to datasets acquired, at least in part, before this moment: their `acquisitionStart` is at or before it. With `acquiredAfter`, the datasets whose acquisition overlaps the window. A dataset with no stated acquisition time never matches
+  """
+  acquiredBefore: DateTime
+
+  """Filter by the sub of the user that assigned the creating task"""
+  assignedBy: ID
+
+  """
+  Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown
+  """
+  channel: ChannelInput
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """
+  Filter by the database ID of the task the item was created through (the `createdThrough { id }` field)
+  """
+  createdThrough: ID
+
+  """
+  Filter by the database ID of the user that assigned the creating task (the `createdThroughBy { id }` field)
+  """
+  createdThroughBy: ID
+
+  """Filter by the rekuest task id the item was created through"""
+  createdThroughTask: String
+
+  """Only what the workflow (its root task id) created"""
+  createdUnder: ID
+
+  """
+  Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
+  """
+  createdWithApp: String
+
+  """
+  Filter to the datasets computed from this one -- the deconvolutions, segmentations and projections that named a space of it as their parent. Every child, not just the ones it places: a fusion that named it second is listed, and so is a child whose derivation is UNMAPPABLE, since it still came from here
+  """
+  derivedFrom: ID
+
+  """
+  Filter to the datasets computed from a dataset (or a lens' dataset), transitively: its children, theirs, down to `depth`. `derivedFrom` is the one-hop case
+  """
+  descendantOf: DescendantOfInput
+  description: StrFilterLookup
+
+  """
+  Only objects at least one of these implementations can handle: their `Fits` as `Implementation.fits.compiledPath`, with their agent's hardware.
+  """
+  fits: [FitsConstraintInput!]
+
+  """Filter by the folder this dataset is filed in"""
+  folder: ID
+
+  """Filter by a list of folder IDs"""
+  folders: [ID!]
+
+  """
+  Filter to datasets whose intrinsic coordinate system carries every one of these axis types, e.g. [TIME, CHANNEL]. The raw form of `spec`: it asks whether an axis is declared at all, where a spec counts it only when it has more than one position
+  """
+  hasAxisTypes: [AxisType!]
+
+  """
+  Filter by whether the dataset nominates a scene to open (through its whole lens). False finds the ones with no thumbnail
+  """
+  hasDefaultScene: Boolean
+
+  """
+  Filter by whether the dataset's anchors contradict each other: true finds the nonsensical metadata (`derivationConflicts`), false the consistent
+  """
+  hasDerivationConflicts: Boolean
+
+  """
+  Filter by whether the dataset has an edge into a space with real units. False finds the data that is still only pixels, with no pixel size or stage pose recorded. Unrelated to a phasor histogram's `calibrated`, which is about reference correction
+  """
+  hasPhysicalSpace: Boolean
+
+  """
+  Filter by whether the dataset was converted out of a file: true for the series a converter read from an upload, false for data written straight in (by an app, an agent, a script). Pair `false` with `notDerived` for the acquired data that came without a file
+  """
+  hasSourceFile: Boolean
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """
+  Only what is in this collaboration (its key): put in, or part of what was
+  """
+  inCollaboration: ID
+
+  """
+  Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it
+  """
+  instrument: ID
+
+  """
+  Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
+  """
+  labelledBy: AnnotationKind
+
+  """
+  Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level
+  """
+  multiscale: Boolean
+  name: StrFilterLookup
+
+  """
+  Filter for datasets that were acquired rather than computed: true for the roots, those with no derivation edge into another dataset's space
+  """
+  notDerived: Boolean
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Only the datasets acquired on an instrument with this part (or a part merged into it): it was in the instrument, whether or not a channel used it
+  """
+  part: ID
+
+  """
+  Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene`
+  """
+  placeableIn: ID
+
+  """
+  Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """
+  Filter to datasets rendered in this scene, through their lenses' layers. What is actually staged there -- for what merely could be, use `placeableIn`
+  """
+  scene: ID
+
+  """
+  Search by name (case-insensitive substring) or by the meaning of the query against name and description. Ranked: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning; an explicit `ordering` replaces that ranking
+  """
+  search: String
+
+  """
+  Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps
+  """
+  segmentation: SegmentationKind
+
+  """Only the datasets acquired on any revision of this setup"""
+  setup: ID
+
+  """
+  Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both
+  """
+  sourceFile: ID
+
+  """
+  Filter to the datasets converted from one series of a file. Pair it with `sourceFile`; alone it matches that series identifier in any file
+  """
+  sourceSeriesIdentifier: String
+
+  """
+  Filter to datasets satisfying every one of these specs, e.g. [VOLUME, TIMESERIES] for 3D timelapses. Materialized at creation from the axes of the intrinsic coordinate system and the level-0 shape; an axis counts only when it has more than one position, so a stack of one plane is an IMAGE and a single frame is not a TIMESERIES (use `hasAxisTypes` to ask whether an axis is declared at all). A dataset carries one spatial spec (by how many such SPACE axes it has) plus a modifier per non-spatial axis type it has more than one position along (TIMESERIES, MULTICHANNEL, SPECTRAL, FLIM, DISPLACEMENT_FIELD, COORDINATE_FIELD, INDEXED), and TRACE when it is a curve along one measured axis -- `[TRACE]` finds what a chart can draw whole. Two spatial specs together match nothing
+  """
+  spec: [ArrayDatasetSpec!]
 }
 
 """Data, and whether what was made from it counts too"""
@@ -16941,6 +17150,11 @@ type Query {
   """
   measured(down: Int! = 4, starts: [LineageRootInput!]!, viaDerived: Boolean! = true): [MeasuredNode!]!
 
+  """
+  List array datasets, filtered also by what they are about: `about` takes an entity filter (what underwent which protocol with what applied, where it is stored, ...)
+  """
+  measuredArrayDatasets(filters: MeasuredArrayDatasetFilter, ordering: [ArrayDatasetOrder!]! = [], pagination: OffsetPaginationInput): [ArrayDataset!]!
+
   """Get a measurement by ID"""
   measurementEvent(id: ID!): MeasurementEvent!
 
@@ -20184,6 +20398,11 @@ input StorageTypeFilter {
 input StoredInInput {
   """Through its racks and boxes: everything in Freezer −80 #2"""
   deep: Boolean! = false
+
+  """
+  Where it is, is where the nearest of it and what it is part of that is placed is: a cell is where its slide is
+  """
+  inherited: Boolean! = true
   storage: ID!
 }
 
@@ -21455,14 +21674,24 @@ type TranslationTransformation implements Transformation {
 
 """Entities that underwent a protocol (any version of it)"""
 input UnderwentInput {
+  """Only events that started at or after this"""
   after: DateTime = null
+
+  """
+  Only events that applied (an APPLIED role) an entity matching this: a lot of a kind carrying Alexa 488
+  """
+  applied: EntityFilter = null
+
+  """Only events that started before this (strictly)"""
   before: DateTime = null
 
   """
   Count what an entity is part of: a cell was injected because its mouse was
   """
   inherited: Boolean! = true
-  protocol: ID!
+
+  """The protocol, any version; omitted, any event"""
+  protocol: ID = null
   role: String = null
 }
 

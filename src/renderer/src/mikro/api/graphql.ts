@@ -2295,6 +2295,16 @@ export enum ChannelEvidence {
   Spectrum = 'SPECTRUM'
 }
 
+/** What a channel shows or detects: kinds (their ids), on one channel */
+export type ChannelInput = {
+  /** Only facts from these: DERIVED from the records, ASSERTED, NAME, SPECTRUM */
+  evidence?: InputMaybe<Array<ChannelEvidence>>;
+  /** A fluorophore it detects: AF488 */
+  fluorophore?: InputMaybe<Scalars['ID']['input']>;
+  /** A kind it shows: MAP2, the nuclei */
+  shows?: InputMaybe<Scalars['ID']['input']>;
+};
+
 export enum ChannelKind {
   FiberMm = 'FIBER_MM',
   FiberSm = 'FIBER_SM',
@@ -5406,6 +5416,8 @@ export type EntityFilter = {
   admittedBy?: InputMaybe<AdmittedByInput>;
   /** Only entities bearing this kind (its id), as their kind does or each its own: the mice with a YFP reporter */
   bears?: InputMaybe<Scalars['ID']['input']>;
+  /** Only entities carrying this kind (its id): of it, or bearing it through any chain of BEARS, as their kind does or each its own -- the lots that put Alexa 488 on a slice. A column you are blind to counts for nothing */
+  carries?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ... */
   category?: InputMaybe<Array<KindCategory>>;
   /** Filter for items created after this datetime */
@@ -5504,6 +5516,8 @@ export type EntityKindFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<EntityKindFilter>;
   OR?: InputMaybe<EntityKindFilter>;
+  /** Only kinds carrying this kind (its id): it, or bearing it through any chain of BEARS -- every conjugate with Alexa 488 on it */
+  carries?: InputMaybe<Scalars['ID']['input']>;
   /** Only kinds of these categories */
   category?: InputMaybe<Array<KindCategory>>;
   /** Filter for items created after this datetime */
@@ -8987,6 +9001,94 @@ export type MapAxisTransformation = Transformation & {
 /** A permutation of axes, mapping each input axis to an output axis by name */
 export type MapAxisTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+export type MeasuredArrayDatasetFilter = {
+  AND?: InputMaybe<MeasuredArrayDatasetFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<MeasuredArrayDatasetFilter>;
+  OR?: InputMaybe<MeasuredArrayDatasetFilter>;
+  /** Only datasets measuring (a MEASURES mention on any of their anchors) an entity matching this: what it was the image of */
+  about?: InputMaybe<EntityFilter>;
+  /** Filter to datasets acquired, at least in part, after this moment: their `acquisitionEnd` is at or after it. With `acquiredBefore`, the datasets whose acquisition overlaps the window. A dataset with no stated acquisition time never matches */
+  acquiredAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter to datasets acquired, at least in part, before this moment: their `acquisitionStart` is at or before it. With `acquiredAfter`, the datasets whose acquisition overlaps the window. A dataset with no stated acquisition time never matches */
+  acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter by the sub of the user that assigned the creating task */
+  assignedBy?: InputMaybe<Scalars['ID']['input']>;
+  /** Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown */
+  channel?: InputMaybe<ChannelInput>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter by the database ID of the task the item was created through (the `createdThrough { id }` field) */
+  createdThrough?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the database ID of the user that assigned the creating task (the `createdThroughBy { id }` field) */
+  createdThroughBy?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the rekuest task id the item was created through */
+  createdThroughTask?: InputMaybe<Scalars['String']['input']>;
+  /** Only what the workflow (its root task id) created */
+  createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
+  createdWithApp?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to the datasets computed from this one -- the deconvolutions, segmentations and projections that named a space of it as their parent. Every child, not just the ones it places: a fusion that named it second is listed, and so is a child whose derivation is UNMAPPABLE, since it still came from here */
+  derivedFrom?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the datasets computed from a dataset (or a lens' dataset), transitively: its children, theirs, down to `depth`. `derivedFrom` is the one-hop case */
+  descendantOf?: InputMaybe<DescendantOfInput>;
+  description?: InputMaybe<StrFilterLookup>;
+  /** Only objects at least one of these implementations can handle: their `Fits` as `Implementation.fits.compiledPath`, with their agent's hardware. */
+  fits?: InputMaybe<Array<FitsConstraintInput>>;
+  /** Filter by the folder this dataset is filed in */
+  folder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by a list of folder IDs */
+  folders?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter to datasets whose intrinsic coordinate system carries every one of these axis types, e.g. [TIME, CHANNEL]. The raw form of `spec`: it asks whether an axis is declared at all, where a spec counts it only when it has more than one position */
+  hasAxisTypes?: InputMaybe<Array<AxisType>>;
+  /** Filter by whether the dataset nominates a scene to open (through its whole lens). False finds the ones with no thumbnail */
+  hasDefaultScene?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Filter by whether the dataset's anchors contradict each other: true finds the nonsensical metadata (`derivationConflicts`), false the consistent */
+  hasDerivationConflicts?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Filter by whether the dataset has an edge into a space with real units. False finds the data that is still only pixels, with no pixel size or stage pose recorded. Unrelated to a phasor histogram's `calibrated`, which is about reference correction */
+  hasPhysicalSpace?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Filter by whether the dataset was converted out of a file: true for the series a converter read from an upload, false for data written straight in (by an app, an agent, a script). Pair `false` with `notDerived` for the acquired data that came without a file */
+  hasSourceFile?: InputMaybe<Scalars['Boolean']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only what is in this collaboration (its key): put in, or part of what was */
+  inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it */
+  instrument?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
+  labelledBy?: InputMaybe<AnnotationKind>;
+  /** Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level */
+  multiscale?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<StrFilterLookup>;
+  /** Filter for datasets that were acquired rather than computed: true for the roots, those with no derivation edge into another dataset's space */
+  notDerived?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only the datasets acquired on an instrument with this part (or a part merged into it): it was in the instrument, whether or not a channel used it */
+  part?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene` */
+  placeableIn?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored */
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+  /** Filter to datasets rendered in this scene, through their lenses' layers. What is actually staged there -- for what merely could be, use `placeableIn` */
+  scene?: InputMaybe<Scalars['ID']['input']>;
+  /** Search by name (case-insensitive substring) or by the meaning of the query against name and description. Ranked: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning; an explicit `ordering` replaces that ranking */
+  search?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to the datasets with an anchor recording a segmentation of this kind: the instance or semantic label maps */
+  segmentation?: InputMaybe<SegmentationKind>;
+  /** Only the datasets acquired on any revision of this setup */
+  setup?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the datasets converted from this file -- every series of it, unless `sourceSeriesIdentifier` narrows that. A file link, not a derivation: this asks which bytes the arrays were read out of, where `derivedFrom` asks which data they were computed from. A dataset can honestly answer both */
+  sourceFile?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the datasets converted from one series of a file. Pair it with `sourceFile`; alone it matches that series identifier in any file */
+  sourceSeriesIdentifier?: InputMaybe<Scalars['String']['input']>;
+  /** Filter to datasets satisfying every one of these specs, e.g. [VOLUME, TIMESERIES] for 3D timelapses. Materialized at creation from the axes of the intrinsic coordinate system and the level-0 shape; an axis counts only when it has more than one position, so a stack of one plane is an IMAGE and a single frame is not a TIMESERIES (use `hasAxisTypes` to ask whether an axis is declared at all). A dataset carries one spatial spec (by how many such SPACE axes it has) plus a modifier per non-spatial axis type it has more than one position along (TIMESERIES, MULTICHANNEL, SPECTRAL, FLIM, DISPLACEMENT_FIELD, COORDINATE_FIELD, INDEXED), and TRACE when it is a curve along one measured axis -- `[TRACE]` finds what a chart can draw whole. Two spatial specs together match nothing */
+  spec?: InputMaybe<Array<ArrayDatasetSpec>>;
 };
 
 /** Data, and whether what was made from it counts too */
@@ -13664,6 +13766,8 @@ export type Query = {
   lookupKinds: Array<KindCandidate>;
   /** What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored */
   measured: Array<MeasuredNode>;
+  /** List array datasets, filtered also by what they are about: `about` takes an entity filter (what underwent which protocol with what applied, where it is stored, ...) */
+  measuredArrayDatasets: Array<ArrayDataset>;
   /** Get a measurement by ID */
   measurementEvent: MeasurementEvent;
   /** List measurements: each time data was acquired, of what and where */
@@ -14281,6 +14385,13 @@ export type QueryMeasuredArgs = {
   down?: Scalars['Int']['input'];
   starts: Array<LineageRootInput>;
   viaDerived?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryMeasuredArrayDatasetsArgs = {
+  filters?: InputMaybe<MeasuredArrayDatasetFilter>;
+  ordering?: Array<ArrayDatasetOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -16917,6 +17028,8 @@ export type StorageTypeFilter = {
 export type StoredInInput = {
   /** Through its racks and boxes: everything in Freezer −80 #2 */
   deep?: Scalars['Boolean']['input'];
+  /** Where it is, is where the nearest of it and what it is part of that is placed is: a cell is where its slide is */
+  inherited?: Scalars['Boolean']['input'];
   storage: Scalars['ID']['input'];
 };
 
@@ -17877,11 +17990,16 @@ export type TranslationTransformationProvenanceEntriesArgs = {
 
 /** Entities that underwent a protocol (any version of it) */
 export type UnderwentInput = {
+  /** Only events that started at or after this */
   after?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events that applied (an APPLIED role) an entity matching this: a lot of a kind carrying Alexa 488 */
+  applied?: InputMaybe<EntityFilter>;
+  /** Only events that started before this (strictly) */
   before?: InputMaybe<Scalars['DateTime']['input']>;
   /** Count what an entity is part of: a cell was injected because its mouse was */
   inherited?: Scalars['Boolean']['input'];
-  protocol: Scalars['ID']['input'];
+  /** The protocol, any version; omitted, any event */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
   role?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -24916,6 +25034,18 @@ export type GetArrayDatasetsQueryVariables = Exact<{
 
 
 export type GetArrayDatasetsQuery = { __typename?: 'Query', arrayDatasets: Array<(
+    { __typename?: 'ArrayDataset' }
+    & ListArrayDatasetFragment
+  )> };
+
+export type GetMeasuredArrayDatasetsQueryVariables = Exact<{
+  filters?: InputMaybe<MeasuredArrayDatasetFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+  ordering?: InputMaybe<Array<ArrayDatasetOrder> | ArrayDatasetOrder>;
+}>;
+
+
+export type GetMeasuredArrayDatasetsQuery = { __typename?: 'Query', measuredArrayDatasets: Array<(
     { __typename?: 'ArrayDataset' }
     & ListArrayDatasetFragment
   )> };
@@ -40000,6 +40130,47 @@ export function useGetArrayDatasetsLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type GetArrayDatasetsQueryHookResult = ReturnType<typeof useGetArrayDatasetsQuery>;
 export type GetArrayDatasetsLazyQueryHookResult = ReturnType<typeof useGetArrayDatasetsLazyQuery>;
 export type GetArrayDatasetsQueryResult = Apollo.QueryResult<GetArrayDatasetsQuery, GetArrayDatasetsQueryVariables>;
+export const GetMeasuredArrayDatasetsDocument = gql`
+    query GetMeasuredArrayDatasets($filters: MeasuredArrayDatasetFilter, $pagination: OffsetPaginationInput, $ordering: [ArrayDatasetOrder!]) {
+  measuredArrayDatasets(
+    filters: $filters
+    pagination: $pagination
+    ordering: $ordering
+  ) {
+    ...ListArrayDataset
+  }
+}
+    ${ListArrayDatasetFragmentDoc}`;
+
+/**
+ * __useGetMeasuredArrayDatasetsQuery__
+ *
+ * To run a query within a React component, call `useGetMeasuredArrayDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMeasuredArrayDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMeasuredArrayDatasetsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *      ordering: // value for 'ordering'
+ *   },
+ * });
+ */
+export function useGetMeasuredArrayDatasetsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetMeasuredArrayDatasetsQuery, GetMeasuredArrayDatasetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetMeasuredArrayDatasetsQuery, GetMeasuredArrayDatasetsQueryVariables>(GetMeasuredArrayDatasetsDocument, options);
+      }
+export function useGetMeasuredArrayDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMeasuredArrayDatasetsQuery, GetMeasuredArrayDatasetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetMeasuredArrayDatasetsQuery, GetMeasuredArrayDatasetsQueryVariables>(GetMeasuredArrayDatasetsDocument, options);
+        }
+export type GetMeasuredArrayDatasetsQueryHookResult = ReturnType<typeof useGetMeasuredArrayDatasetsQuery>;
+export type GetMeasuredArrayDatasetsLazyQueryHookResult = ReturnType<typeof useGetMeasuredArrayDatasetsLazyQuery>;
+export type GetMeasuredArrayDatasetsQueryResult = Apollo.QueryResult<GetMeasuredArrayDatasetsQuery, GetMeasuredArrayDatasetsQueryVariables>;
 export const GetArrayDatasetDerivedDocument = gql`
     query GetArrayDatasetDerived($id: ID!) {
   arrayDataset(id: $id) {
