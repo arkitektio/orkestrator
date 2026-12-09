@@ -1,4 +1,4 @@
-import { MikroEntity, MikroMeasurementEvent, MikroProtocolEvent } from "@/core/linkers";
+import { MikroEntity, MikroMeasurementEvent, MikroProtocol, MikroProtocolEvent } from "@/core/linkers";
 import { ScanLine, Syringe } from "lucide-react";
 import type React from "react";
 import { Chip, When } from "../knowledge/parts";
@@ -12,22 +12,56 @@ type Entry =
   | { kind: "event"; start: string; key: string; entry: HistoryEntryFragment }
   | { kind: "measurement"; start: string; key: string; measurement: ListMeasurementEventFragment };
 
-/** One row of the feed: the date in a gutter, a marker on the rail, the card beside it. */
-const Row = ({ start, marker, children }: { start: string; marker: React.ReactNode; children: React.ReactNode }) => (
-  <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-3">
-    <div className="pt-2 text-right">
+/**
+ * One row of the feed: the date (a link to the record itself), a marker on the rail, the
+ * card beside it. Compact (a sidebar) puts the date above the card instead of in a gutter.
+ */
+const Row = ({
+  start,
+  date,
+  marker,
+  compact,
+  children,
+}: {
+  start: string;
+  date: (children: React.ReactNode) => React.ReactNode;
+  marker: React.ReactNode;
+  compact: boolean;
+  children: React.ReactNode;
+}) => {
+  const when = date(
+    <>
       <When at={start} />
-      <div className="text-[0.65rem] text-muted-foreground">{agoLabel(start)}</div>
-    </div>
+      <span className="text-[0.65rem] text-muted-foreground">{compact ? ` · ${agoLabel(start)}` : agoLabel(start)}</span>
+    </>,
+  );
+  const rail = (
     <div className="relative flex justify-center">
       <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border" />
       <span className="relative mt-2">{marker}</span>
     </div>
-    <div className="rounded-lg border border-border bg-card px-3 py-2">{children}</div>
-  </li>
-);
+  );
+  if (compact) {
+    return (
+      <li className="relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 pb-2">
+        {rail}
+        <div className="min-w-0 pt-1.5 text-sm">
+          <div className="text-xs">{when}</div>
+          {children}
+        </div>
+      </li>
+    );
+  }
+  return (
+    <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-3">
+      <div className="flex flex-col items-end pt-2 text-right">{when}</div>
+      {rail}
+      <div className="rounded-lg border border-border bg-card px-3 py-2">{children}</div>
+    </li>
+  );
+};
 
-const EventItem = ({ entityId, entry }: { entityId: string; entry: HistoryEntryFragment }) => {
+const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: HistoryEntryFragment; compact: boolean }) => {
   const { event } = entry;
   const inherited = entry.entity.id !== entityId;
   const parameters = [
@@ -37,6 +71,12 @@ const EventItem = ({ entityId, entry }: { entityId: string; entry: HistoryEntryF
   return (
     <Row
       start={event.start}
+      compact={compact}
+      date={(children) => (
+        <MikroProtocolEvent.DetailLink object={{ id: event.id }} className="hover:underline" title="Open this event">
+          {children}
+        </MikroProtocolEvent.DetailLink>
+      )}
       marker={
         <span
           className={`flex h-5 w-5 items-center justify-center rounded-full border ${inherited ? "border-border bg-muted text-muted-foreground" : "border-primary/40 bg-primary/10 text-primary"}`}
@@ -46,9 +86,9 @@ const EventItem = ({ entityId, entry }: { entityId: string; entry: HistoryEntryF
       }
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <MikroProtocolEvent.DetailLink object={{ id: event.id }} className="font-medium hover:underline">
+        <MikroProtocol.DetailLink object={event.protocol} className="font-medium hover:underline" title="Open the protocol">
           {event.protocol.name}
-        </MikroProtocolEvent.DetailLink>
+        </MikroProtocol.DetailLink>
         <Chip>{entry.role}</Chip>
         {inherited && (
           <span className="text-xs text-muted-foreground">
@@ -84,7 +124,9 @@ const MeasurementItem = ({
   ancestors,
   measurement,
   related,
+  compact,
 }: {
+  compact: boolean;
   entityId: string;
   ancestors: ReadonlySet<string>;
   measurement: ListMeasurementEventFragment;
@@ -94,6 +136,12 @@ const MeasurementItem = ({
   return (
     <Row
       start={measurement.start}
+      compact={compact}
+      date={(children) => (
+        <MikroMeasurementEvent.DetailLink object={measurement} className="hover:underline" title="Open this measurement">
+          {children}
+        </MikroMeasurementEvent.DetailLink>
+      )}
       marker={
         <span className="flex h-5 w-5 items-center justify-center rounded-md border border-border bg-muted text-foreground">
           <ScanLine className="h-3 w-3" />
@@ -105,7 +153,11 @@ const MeasurementItem = ({
           {measurementName(measurement)}
         </MikroMeasurementEvent.DetailLink>
         <Chip>measured</Chip>
-        {measurement.protocol && <span className="text-xs text-muted-foreground">{measurement.protocol.name}</span>}
+        {measurement.protocol && (
+          <MikroProtocol.DetailLink object={measurement.protocol} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+            {measurement.protocol.name}
+          </MikroProtocol.DetailLink>
+        )}
       </div>
       <ul className="mt-1 grid gap-0.5 text-xs">
         {measured.map((mention) => {
@@ -132,7 +184,8 @@ const MeasurementItem = ({
 };
 
 /**
- * What was done to an entity and when it was measured, newest first. A protocol event is
+ * What was done to an entity and when it was measured, newest first (or, `order="oldest"`,
+ * as a story read from top to bottom). A protocol event is
  * a dot, a measurement a scan mark. What reached it through something it is part of reads
  * "via <that>"; a measurement of one of its parts reads "of <that>".
  */
@@ -143,6 +196,9 @@ export const EntityTimeline = ({
   ancestors,
   parts,
   inherited,
+  order = "newest",
+  compact = false,
+  empty = "Nothing recorded yet. Measurements come from its datasets.",
 }: {
   entityId: string;
   history: readonly HistoryEntryFragment[];
@@ -150,6 +206,10 @@ export const EntityTimeline = ({
   ancestors: ReadonlySet<string>;
   parts: ReadonlySet<string>;
   inherited: boolean;
+  order?: "newest" | "oldest";
+  /** Narrow (a sidebar): the date above each row, no cards. */
+  compact?: boolean;
+  empty?: string;
 }) => {
   const related = (entity: string) => entity === entityId || parts.has(entity) || (inherited && ancestors.has(entity));
   const entries: Entry[] = [
@@ -159,12 +219,12 @@ export const EntityTimeline = ({
     ...measurements
       .filter((measurement) => measurement.measured.some((mention) => related(mention.entity.id)))
       .map((measurement): Entry => ({ kind: "measurement", start: measurement.start, key: `m${measurement.id}`, measurement })),
-  ].sort((a, b) => b.start.localeCompare(a.start));
+  ].sort((a, b) => (order === "oldest" ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start)));
 
   if (entries.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        Nothing recorded yet. Measurements come from its datasets.
+      <div className={compact ? "text-sm text-muted-foreground" : "rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground"}>
+        {empty}
       </div>
     );
   }
@@ -172,9 +232,9 @@ export const EntityTimeline = ({
     <ol className="relative">
       {entries.map((entry) =>
         entry.kind === "event" ? (
-          <EventItem key={entry.key} entityId={entityId} entry={entry.entry} />
+          <EventItem key={entry.key} entityId={entityId} entry={entry.entry} compact={compact} />
         ) : (
-          <MeasurementItem key={entry.key} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
+          <MeasurementItem key={entry.key} compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
         ),
       )}
     </ol>

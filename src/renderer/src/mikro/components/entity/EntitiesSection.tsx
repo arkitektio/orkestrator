@@ -9,6 +9,7 @@ import {
   useGetClassMentionsQuery,
   useGetInstanceMentionsQuery,
 } from "../../api/graphql";
+import { AboutEntities } from "./EntityKnowledge";
 import { featureTag } from "./features";
 import { LinkFeature } from "./LinkFeature";
 import { MentionContext } from "./Measurements";
@@ -85,10 +86,19 @@ export const WhatItIs = ({ target, title = true }: { target: MentionTarget; titl
   );
 };
 
-/** What this data says about things (a `knowledge` page section on mikro's data pages). */
+/**
+ * What this data says about things (a `knowledge` page section on mikro's data pages), and
+ * for each of them what happened to it, the projects it is in and its attributes.
+ */
 export const EntitiesSection = ({ identifier, object }: { identifier: string; object: Object }) => {
   const target = targetOf(identifier, object.id);
-  return target ? <WhatItIs target={target} /> : null;
+  if (!target) return null;
+  return (
+    <>
+      <WhatItIs target={target} />
+      <AboutEntities target={target} />
+    </>
+  );
 };
 
 /** What a place is, in a few words ("ais › start of Neuron 7"), or null while it is nothing. */
