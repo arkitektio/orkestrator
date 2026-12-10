@@ -6,9 +6,11 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  type CreateInstanceMentionInput,
+  InstanceVerb,
+  LineageNodeKind,
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
-  useCreateClassMentionMutation,
   useCreateInstanceMentionMutation,
   useFeatureOptionsLazyQuery,
   useKindFeaturesQuery,
@@ -17,57 +19,93 @@ import {
   useThingOptionsLazyQuery,
 } from "../../api/graphql";
 import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, type Place, placeOf } from "./features";
-import { classVerbOf, instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
+import { MarkingSearch } from "./MarkingSearch";
+import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
 import { useKindPicker } from "./pickers";
 
 type Picked = { id: string; label: string };
-/** "No particular one": the place is a feature of some thing of the kind (a class mention). */
-const ANY = "*";
 /**
  * A thing not made yet: it is made with its first mention, in one transaction, so a refused
- * link leaves no thing behind. mikro puts a marked STRUCTURE in the sample the data under
- * the shape measures.
+ * link leaves no thing behind.
  */
 const NEW = "+new";
 type Link = (entity: string, feature: string, kind: string, name?: string) => Promise<void>;
 type Row = { value: string; label: string; description?: string | null };
 type Match = Row & { entity: string; feature: string };
 
+/** What a link changes, wherever it is shown. DataSubjects: the knowledge sidebar; ChannelLabelling reads the sample. */
+const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling", "MarkingOptions"];
+
 /**
- * Link this data (or shape) to a feature of a thing, in place, one step at a time: what kind
- * (a Sample), which one (Sample 12, or a new one), and, when its kind has parts this place may
- * be or be about, which part. A shape may also stop short of naming the thing: "any Neuron",
- * then its part ("a Neuron's AIS"), which a readout still counts inside the data it lies on.
- * Each step is ranked: what it is now, what was linked lately from
- * places like it, what was made around the acquisition. Typed at the start, the search also
- * finds a feature of a thing outright ("neuron 7 soma").
+ * Say what this data or shape is, in place. A shape MARKS a feature of a STRUCTURE inside
+ * the sample the image under it measures ("soma of Neuron 7", or of a new one): never a
+ * specimen, a subject or a reagent (`MarkingSearch`). Data is ABOUT what it measures, found
+ * one step at a time (`DrillSearch`).
  */
-export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) => {
+export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) =>
+  target.kind === "annotation" ? <MarkShape id={target.id} onLinked={onLinked} /> : <LinkData target={target} onLinked={onLinked} />;
+
+/** A shape: which structure of its sample it is. */
+const MarkShape = ({ id, onLinked }: { id: string; onLinked?: () => void }) => {
+  const { data: shape, error: shapeError } = useAnnotationShapeKindQuery({ variables: { id } });
+  const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const start = useMemo(() => ({ kind: LineageNodeKind.Annotation, id }), [id]);
+
+  const mark = (input: Omit<CreateInstanceMentionInput, "verb" | "source">) => {
+    setBusy(true);
+    setError(null);
+    mention({ variables: { input: { ...input, verb: InstanceVerb.Marks, source: { annotation: id } } } })
+      .then(() => onLinked?.())
+      .catch(setError)
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div className="grid gap-1">
+      <div className="rounded-md border">
+        {shape ? (
+          <MarkingSearch
+            start={start}
+            annotationKind={shape.annotation.kind}
+            busy={busy}
+            onExisting={(option) => mark({ entity: option.entity, feature: option.feature })}
+            onNew={(marking) => mark({ feature: marking.feature, newEntity: { kind: marking.kind, partOf: marking.within } })}
+          />
+        ) : (
+          <ErrorNote error={shapeError} className="m-3" />
+        )}
+      </div>
+      <ErrorNote error={error} />
+    </div>
+  );
+};
+
+/**
+ * Data: what it is about, one step at a time: what kind (a Sample), which one (Sample 12,
+ * or a new one), and, when its kind has parts this data may be about, which part. Each step
+ * is ranked: what it is now, what was linked lately from places like it, what was made around
+ * the acquisition. Typed at the start, the search also finds a feature of a thing outright
+ * ("sample 12 cortex").
+ */
+const LinkData = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) => {
   const client = useMikro();
   const verb = instanceVerbOf(target);
   const curator = useHasRoles(CURATOR_ROLES);
-  const { data: shape } = useAnnotationShapeKindQuery({ variables: { id: target.id }, skip: target.kind !== "annotation" });
-  const place = placeOf(target, shape?.annotation.kind);
-  const [mention] = useCreateInstanceMentionMutation({
-    // DataSubjects: the knowledge sidebar is drawn from it; ChannelLabelling reads the sample.
-    refetchQueries: ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling"],
-  });
-  const [classify] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions", "DataSubjects"] });
-  const classifies = target.kind === "annotation" ? classVerbOf(target) : undefined;
+  const place = placeOf(target);
+  const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
 
   const link: Link = async (entity, feature, kind, name) => {
     const source = await resolveSource(client, target);
-    if (entity === ANY) {
-      if (!classifies) throw new Error("Only a shape can be some thing of a kind; data is of one");
-      await classify({ variables: { input: { verb: classifies, kind, source, feature } } });
-    } else if (entity === NEW) {
+    if (entity === NEW) {
       await mention({ variables: { input: { verb, source, feature, newEntity: { kind, name } } } });
     } else {
       await mention({ variables: { input: { verb, entity, source, feature } } });
     }
     onLinked?.();
   };
-  return <DrillSearch place={place} id={target.id} link={link} curator={curator} anyOne={!!classifies} />;
+  return <DrillSearch place={place} id={target.id} link={link} curator={curator} />;
 };
 
 const DrillSearch = ({
@@ -75,14 +113,11 @@ const DrillSearch = ({
   id,
   link,
   curator,
-  anyOne,
 }: {
   place: Place;
   id: string;
   link: Link;
   curator: boolean;
-  /** Whether "no particular one" may be said: shapes, not data. */
-  anyOne: boolean;
 }) => {
   const [kind, setKind] = useState<Picked | null>(null);
   const [thing, setThing] = useState<Picked | null>(null);
@@ -244,12 +279,6 @@ const DrillSearch = ({
                 {thingRows.map((row) => (
                   <Option key={`thing:${row.value}`} row={row} onSelect={() => run(() => pickThing({ id: row.value, label: row.label }))} />
                 ))}
-                {anyOne && (
-                  <Option
-                    row={{ value: ANY, label: `Any ${kind.label}`, description: "No particular one: say only what kind it is" }}
-                    onSelect={() => run(() => pickThing({ id: ANY, label: `any ${kind.label}` }))}
-                  />
-                )}
                 {thingName && (
                   <Create
                     label={`New ${kind.label} “${thingName}”`}
@@ -265,7 +294,7 @@ const DrillSearch = ({
                     key={`part:${feature.key}`}
                     row={{
                       value: feature.key,
-                      label: feature.key === GENERAL_FEATURE ? (thing.id === ANY ? `Just ${thing.label}` : `The whole ${thing.label}`) : featureLabel(feature),
+                      label: feature.key === GENERAL_FEATURE ? `The whole ${thing.label}` : featureLabel(feature),
                       description: feature.key === GENERAL_FEATURE ? null : feature.description,
                     }}
                     onSelect={() => run(() => finish(thing.id, feature.key, thing.label))}
