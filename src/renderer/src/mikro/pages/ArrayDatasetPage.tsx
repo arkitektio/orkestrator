@@ -4,7 +4,8 @@ import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroArrayDataset } from '@/core/linkers'
 import { reportErrorAs } from '@/core/notify'
 import { Badge } from '@/core/ui/badge'
-import { GetArrayDatasetQuery, useGetArrayDatasetQuery, useSetDefaultSceneMutation } from '../api/graphql'
+import { GetArrayDatasetQuery, LineageNodeKind, useGetArrayDatasetQuery, useSetDefaultSceneMutation } from '../api/graphql'
+import { DerivedButton } from '../components/lineage/DerivedButton'
 import { DatasetBackdrop } from '../components/arraydataset/DatasetBackdrop'
 import { MoveToFolderButton } from '../components/folder/MoveToFolderButton'
 import { INVERTED, InvertedText } from '../components/lens/InvertedText'
@@ -118,6 +119,7 @@ export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ d
         actions={<MikroArrayDataset.Actions object={dataset} />}
         pageActions={
           <>
+            {dataset.isLineageRoot && <DerivedButton kind={LineageNodeKind.Dataset} id={dataset.id} />}
             {/* `folder` is nullable and the null is meaningful — a dataset nobody
                 filed reads "Unfiled", which is not the same as not knowing. */}
             <MoveToFolderButton

@@ -1,6 +1,8 @@
 query GetArrayDataset($id: ID!) {
   arrayDataset(id: $id) {
     ...ArrayDataset
+    # Whether its page offers "Derived": only where a lineage starts.
+    isLineageRoot
     # The scenes this dataset is rendered in, reached through its lenses'
     # layers. Selected on the query rather than the fragment because it is an
     # inverse relation the list views have no use for.

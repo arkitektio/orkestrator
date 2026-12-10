@@ -323,6 +323,13 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
 
       {SmartObject ? <SmartObject.Smart object={{ id: node.id }}>{header}</SmartObject.Smart> : header}
 
+      {/* A derived path's step matched it (`derivedLineage`): which, on the tile's edge. */}
+      {node.steps.length > 0 && (
+        <span className="pointer-events-none absolute -top-2 left-2 rounded-full bg-primary px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-primary-foreground shadow-sm">
+          {node.steps.length === 1 ? `Step ${node.steps[0]}` : `Steps ${node.steps.join(", ")}`}
+        </span>
+      )}
+
       {axes && (
         <div className="border-t" style={{ height: SCHEMATIC_HEIGHT }}>
           {/* Inside the tile's 1px border. */}

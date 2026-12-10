@@ -1,6 +1,8 @@
 query GetFile($id: ID!) {
   file(id: $id) {
     ...DetailFile
+    # Whether its page offers "Derived": only where a lineage starts.
+    isLineageRoot
   }
 }
 

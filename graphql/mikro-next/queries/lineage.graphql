@@ -1,3 +1,76 @@
+# A lineage answer as the canvas draws it: what `lineage` and `derivedLineage`
+# both return.
+fragment LineageGraph on Lineage {
+  root
+  truncated
+  nodes {
+    key
+    kind
+    id
+    name
+    depth
+    createdAt
+    taskId
+    hasMoreUp
+    hasMoreDown
+    # Every lens is a port: the tile lists them and each edge leaves from
+    # `sourceLens`, one of these.
+    lensCount
+    lenses {
+      id
+      label
+      whole
+      shape
+      slices {
+        axis
+        start
+        stop
+        step
+      }
+    }
+    # An array dataset's schematic: its axes with sizes and chunks, at level 0.
+    axes {
+      name
+      type
+      size
+      chunk
+    }
+    dtype
+    levels
+    # Who made it, task or not (an upload names its app): what the page's App
+    # and User filters group by.
+    app {
+      identifier
+      version
+      clientId
+    }
+    creator
+    # (derivedLineage) Which steps of the path it matched, from 1.
+    steps
+  }
+  edges {
+    key
+    kind
+    source
+    target
+    taskId
+    transformationKind
+    valueRelation
+    annotationId
+    # SHAPE_DERIVATION: how a shape was made from the shape above it.
+    annotationRelation
+    primary
+    sourceLens
+    # The function its task ran, from the task's provenance token: what the
+    # page's Function filter groups by (hash) and shows (name).
+    action {
+      id
+      hash
+      name
+    }
+  }
+}
+
 # The directed lineage around one container or file — what it was made from, `up`
 # hops of it, and what was made from it, `down` hops — with the task behind each
 # step. One recursive walk per direction on the server, so a deeper ask costs no
@@ -14,72 +87,15 @@ query GetLineage(
   $fanout: Int! = 50
 ) {
   lineage(start: $start, up: $up, down: $down, limit: $limit, fanout: $fanout) {
-    root
-    truncated
-    nodes {
-      key
-      kind
-      id
-      name
-      depth
-      createdAt
-      taskId
-      hasMoreUp
-      hasMoreDown
-      # Every lens is a port: the tile lists them and each edge leaves from
-      # `sourceLens`, one of these.
-      lensCount
-      lenses {
-        id
-        label
-        whole
-        shape
-        slices {
-          axis
-          start
-          stop
-          step
-        }
-      }
-      # An array dataset's schematic: its axes with sizes and chunks, at level 0.
-      axes {
-        name
-        type
-        size
-        chunk
-      }
-      dtype
-      levels
-      # Who made it, task or not (an upload names its app): what the page's App
-      # and User filters group by.
-      app {
-        identifier
-        version
-        clientId
-      }
-      creator
-    }
-    edges {
-      key
-      kind
-      source
-      target
-      taskId
-      transformationKind
-      valueRelation
-      annotationId
-      # SHAPE_DERIVATION: how a shape was made from the shape above it.
-      annotationRelation
-      primary
-      sourceLens
-      # The function its task ran, from the task's provenance token: what the
-      # page's Function filter groups by (hash) and shows (name).
-      action {
-        id
-        hash
-        name
-      }
-    }
+    ...LineageGraph
+  }
+}
+
+# What was made from one root along a path of steps: only the ways down that
+# meet them in order. A node a step matched names it in `steps`.
+query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8) {
+  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth) {
+    ...LineageGraph
   }
 }
 

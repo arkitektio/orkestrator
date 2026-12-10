@@ -36,7 +36,7 @@ import { Way } from "../explore/explore";
 import { FoldAllButton } from "../explore/FoldAllButton";
 import { useExploration } from "../explore/useExploration";
 import { useTween } from "../explore/useTween";
-import { rootUnfolded, samePicture, sideControl } from "./lineageExplore";
+import { rootUnfolded, samePicture, sideControl, type Unfolded } from "./lineageExplore";
 import { applyLineageFilter, EMPTY_FILTER, LineageFilter, lineageFacets } from "./lineageFilter";
 import {
   edgeTypes,
@@ -73,7 +73,11 @@ type Positioned = {
  * around the change, but the clicked node stays where it was on screen, so
  * the graph grows around where someone is looking rather than jumping.
  */
-export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
+/**
+ * `openAll` opens every node of the answer at once, rather than the root
+ * and its neighbours: a derived path's answer is the picture, not a start.
+ */
+export const LineageFlow = ({ answer, openAll = false }: { answer: LineageAnswer; openAll?: boolean }) => {
   const client = useMikro();
   const navigate = useNavigate();
   const [instance, setInstance] = React.useState<ReactFlowInstance<FlowNodeType, LineageEdgeType> | null>(null);
@@ -124,7 +128,7 @@ export const LineageFlow = ({ answer }: { answer: LineageAnswer }) => {
   const exploration = useExploration({
     onScreen,
     graph: state,
-    initialUnfolded: () => rootUnfolded(answer.root),
+    initialUnfolded: () => (openAll ? allUnfolded(answer) : rootUnfolded(answer.root)),
     walkState: (key, direction) => walkState(state, key, direction),
     load,
     errorTitle: "Couldn't load more lineage",
@@ -444,3 +448,9 @@ const SelectionPanel = ({
 };
 
 export default LineageFlow;
+
+/** Every node of an answer opened downward, and the root both ways. */
+const allUnfolded = (answer: LineageAnswer): Unfolded => ({
+  ...Object.fromEntries(answer.nodes.map((node) => [node.key, { down: true as const }])),
+  ...rootUnfolded(answer.root),
+});

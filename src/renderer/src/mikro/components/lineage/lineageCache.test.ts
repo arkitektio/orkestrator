@@ -30,6 +30,7 @@ const node = (kind: LineageNodeKind, id: string, depth: number) => ({
   levels: 0,
   app: null,
   creator: null,
+  steps: [],
 });
 
 const answer = (root: string, nodes: ReturnType<typeof node>[]): GetLineageQuery => ({

@@ -1485,6 +1485,11 @@ type ArrayDataset {
   intrinsicSystem: CoordinateSystem
 
   """
+  Whether nothing is above it in its lineage -- no derivation edge into another container, no file it was converted from -- so it is what `roots` lists, and where `derivedLineage` asks from
+  """
+  isLineageRoot: Boolean!
+
+  """
   The most recent picture of this dataset's `defaultScene`, for previewing it without loading the array. Null when no default scene is set. **A picture of the scene, not of the dataset**: snapshots are taken of compositions, so if the nominated scene stages other data too, the tile shows that data as well. This used to answer instead from *sole occupancy* -- the newest picture of a scene whose only anchored dataset was this one -- which guaranteed the picture showed nothing else but returned null for every dataset staged alongside another, and cost a five-query graph walk per request to decide
   """
   latestSnapshot: SceneSnapshot
@@ -4814,7 +4819,7 @@ input CreateHeatmapGridLayerInput {
 }
 
 """
-Data about one thing (MEASURES: an anchor or a scalar), or where it is (MARKS: a shape or an instance-mask label)
+Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label)
 """
 input CreateInstanceMentionInput {
   entity: ID!
@@ -4824,7 +4829,9 @@ input CreateInstanceMentionInput {
   """
   feature: String! = "general"
 
-  """(MEASURES from an anchor) The measurement that acquired the data"""
+  """
+  (MEASURES) The measurement that acquired the data (default: its other data's, else a new one over its acquisition window)
+  """
   measurement: ID = null
 
   """(MEASURES from an anchor) Where in the entity: a REGION kind's id"""
@@ -7208,6 +7215,11 @@ type EntityKind {
   key: String!
   label: String!
 
+  """
+  Whether data may MEASURE its entities: a SUBJECT or a SPECIMEN. Others are MARKED in their specimen's data
+  """
+  measurable: Boolean!
+
   """Its default measures: what a project's readout of it starts from"""
   measures: [ReadoutMeasure!]!
 
@@ -7645,6 +7657,11 @@ type File {
   """
   folder: Folder
   id: ID!
+
+  """
+  Whether nothing is above it in its lineage -- not exported from a container -- so it is what `roots` lists, and where `derivedLineage` asks from
+  """
+  isLineageRoot: Boolean!
   name: String!
 
   """The organization this file belongs to"""
@@ -9668,7 +9685,9 @@ input InstanceMentionFilter {
   within: ID
 }
 
-"""What an instance mention says about its entity"""
+"""
+What an instance mention says about its entity: MEASURES (acquired data of a SUBJECT or SPECIMEN, in a measurement), MARKS (where a thing is)
+"""
 enum InstanceVerb {
   MARKS
   MEASURES
@@ -11614,6 +11633,11 @@ type LineageNode {
   name: String!
 
   """
+  (`derivedLineage`) The steps of the path it matched, counted from 1: empty for a node a path only passes through, and for every node of `lineage`
+  """
+  steps: [Int!]!
+
+  """
   The task it was created through, if any: a rekuest task ID. Null for a mesh or network collection, which do not record one
   """
   taskId: ID
@@ -11672,6 +11696,29 @@ type LineageSlice {
 
   """The first index past the last it keeps"""
   stop: Int!
+}
+
+"""
+One step of a path down the lineage: what a node further down must be. Every field set must hold; none set matches anything
+"""
+input LineageStepInput {
+  """
+  Made under a task running this action, by its hash: what `lineage` names on the edge into it (`action.hash`). A node made without a task, or under a token from before rekuest named actions, never matches
+  """
+  action: String = null
+
+  """
+  Made with this app (its identifier, e.g. 'openuc'): the app `lineage` names on a node, from its creation's provenance record
+  """
+  app: String = null
+
+  """
+  The very next hop below the node the previous step matched (the root, for the first) rather than any number of hops below it, past nodes that match nothing
+  """
+  direct: Boolean! = false
+
+  """Of one of these kinds"""
+  kinds: [LineageNodeKind!] = null
 }
 
 """
@@ -12047,7 +12094,7 @@ input MeasuredFromInput {
 
 """One piece of acquired data, of what, and where in it"""
 input MeasuredInput {
-  """What it was taken of"""
+  """What it was taken of: a SUBJECT or a SPECIMEN"""
   entity: ID!
 
   """
@@ -12061,7 +12108,9 @@ input MeasuredInput {
   """As `region`, by key (made as a REGION on first ask)"""
   regionKey: String = null
 
-  """The data: an anchor (a dataset, or a channel of it)"""
+  """
+  The data: an anchor (a dataset, or a channel of it) or a scalar; acquired, never computed
+  """
   source: MentionSourceInput!
 }
 
@@ -12175,7 +12224,9 @@ type MeasurementEvent {
   """The version of its protocol it followed, pinned when it was recorded"""
   protocolVersion: ProtocolVersion
   retracts: Boolean!
-  start: DateTime!
+
+  """When it began; null when no one knows"""
+  start: DateTime
   supersededBy(filters: MeasurementEventFilter, ordering: [MeasurementEventOrder!]! = [], pagination: OffsetPaginationInput): [MeasurementEvent!]!
   supersedes: MeasurementEvent
 }
@@ -17061,6 +17112,11 @@ type Query {
   dataArrays(filters: DataArrayFilter, ordering: [DataArrayOrder!]! = [], pagination: OffsetPaginationInput): [DataArray!]!
 
   """
+  What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so)
+  """
+  derivedLineage(depth: Int! = 8, fanout: Int! = 50, limit: Int! = 300, start: LineageRootInput!, steps: [LineageStepInput!] = null): Lineage!
+
+  """
   What was made from each of many containers or files, `down` hops deep, in one walk: a page of tiles asks once rather than once per tile. Kind-blind like `lineage` -- a table uploaded on its own is a root just as a converted series is -- but downstream only, and without the edges, lenses and arrays `lineage` carries. `limit` is shared by every root; `fanout` caps the hops per node. A root another organization owns answers nothing, so the result can be shorter than `starts`
   """
   descendants(down: Int! = 3, fanout: Int! = 20, limit: Int! = 500, starts: [LineageRootInput!]!): [Descendants!]!
@@ -17512,6 +17568,11 @@ type Query {
   storages(filters: StorageFilter, ordering: [StorageOrder!]! = [], pagination: OffsetPaginationInput): [Storage!]!
 
   """
+  What some data is about, through what it was made from: the MEASURES mentions of `start` and of every container `up` hops up its lineage, nearest first, each with `depth` and the container it was said of (`via`). A mask, a table or a crop says nothing of its own and answers with its image's; a shape answers with what the image under its collection measures. Computed on every read; nothing is stored
+  """
+  subjects(start: LineageRootInput!, up: Int! = 4): [Subject!]!
+
+  """
   Atlases of the species of what a dataset measures, or of an entity, found up its part_of chain; the one its subject's other data is registered in comes first
   """
   suggestedAtlases(dataset: ID = null, entity: ID = null): [Atlas!]!
@@ -17737,35 +17798,41 @@ enum ReadoutWithin {
 }
 
 """
-One time data was acquired; `supersedes` corrects a record, with `retracts` withdraws it
+One time data was acquired; `supersedes` corrects a record, keeping what it leaves out (change only `start`/`end` to move it); with `retracts` it withdraws it
 """
 input RecordMeasurementInput {
-  end: DateTime = null
+  end: DateTime
   measured: [MeasuredInput!] = null
 
   """What it was: Head CT, Confocal (default: its protocol's name)"""
   name: String = null
-  note: String = null
-  parameters: JSON = null
+  note: String
+  parameters: JSON
 
   """The recipe it followed; `parameters` are checked against it"""
   protocol: ID = null
   retracts: Boolean! = false
-  start: DateTime!
+
+  """
+  When it began (default: its data's acquisition window, else the corrected record's; else unknown)
+  """
+  start: DateTime = null
   supersedes: ID = null
 }
 
 """
-One time a protocol was done. `supersedes` corrects an event; with `retracts` it withdraws it
+One time a protocol was done. `supersedes` corrects an event, keeping what it leaves out (change only `start`/`end` to move it); with `retracts` it withdraws it
 """
 input RecordProtocolEventInput {
-  end: DateTime = null
-  note: String = null
-  parameters: JSON = null
-  participants: [ParticipantInput!] = null
-  protocol: ID!
+  end: DateTime
+  note: String
+  parameters: JSON
+  participants: [ParticipantInput!]
+
+  """Its protocol (a correction: the corrected event's)"""
+  protocol: ID = null
   retracts: Boolean! = false
-  start: DateTime!
+  start: DateTime
   supersedes: ID = null
 }
 
@@ -20512,6 +20579,26 @@ input StrFilterLookup {
   range: [String!]
   regex: String
   startsWith: String
+}
+
+"""
+An entity some data is about: a MEASURES mention of the data itself, or (`depth` > 0) of something it was made from, named in `via`
+"""
+type Subject {
+  """
+  0 when the data itself says it; else how many lineage hops up the container saying it is
+  """
+  depth: Int!
+
+  """
+  The MEASURES mention: the entity, which of its features, the measurement that acquired it
+  """
+  mention: InstanceMention!
+
+  """
+  The container the mention is of, when it is not the data itself: the image a mask was segmented from, the image a shape is drawn over
+  """
+  via: LineageRef
 }
 
 type Subscription {
