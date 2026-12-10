@@ -124,7 +124,9 @@ describe("forceLayout", () => {
     // graphlayout's own "few hundred nodes" bound.
     expect(cold).toBeLessThan(process.env.CI ? 7500 : 1500);
     expect(warm).toBeLessThan(process.env.CI ? 5000 : 1000);
-  });
+    // The bounds above judge the speed; vitest's 5s default would cut a CI run off before
+    // they are read (cold + warm may take up to 12.5s there), so the timeout sits past both.
+  }, 20_000);
 });
 
 void MIN_GAP;
