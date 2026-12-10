@@ -1150,7 +1150,7 @@ export type ArrayDataset = {
   id: Scalars['ID']['output'];
   /** The dataset's INTRINSIC coordinate system: its level-0 pixel grid, the space every pyramid level and lens maps into and the space ROIs resolve against. Structural and unit-independent */
   intrinsicSystem?: Maybe<CoordinateSystem>;
-  /** Whether nothing is above it in its lineage -- no derivation edge into another container, no file it was converted from -- so it is what `roots` lists, and where `derivedLineage` asks from */
+  /** Whether its lineage starts here: no derivation edge from another container above it. A file it was converted out of does not count -- the file is the bytes the lineage came in as, and its series are the roots. Where `derivedLineage` asks from */
   isLineageRoot: Scalars['Boolean']['output'];
   /** The most recent picture of this dataset's `defaultScene`, for previewing it without loading the array. Null when no default scene is set. **A picture of the scene, not of the dataset**: snapshots are taken of compositions, so if the nominated scene stages other data too, the tile shows that data as well. This used to answer instead from *sole occupancy* -- the newest picture of a scene whose only anchored dataset was this one -- which guaranteed the picture showed nothing else but returned null for every dataset staged alongside another, and cost a five-query graph walk per request to decide */
   latestSnapshot?: Maybe<SceneSnapshot>;
@@ -5798,8 +5798,6 @@ export type File = {
   /** The folder this file is filed in, or null once its folder was deleted (deleting a folder unfiles what is in it and destroys nothing). Organisational only: it says where a user keeps the file, nothing about its contents */
   folder?: Maybe<Folder>;
   id: Scalars['ID']['output'];
-  /** Whether nothing is above it in its lineage -- not exported from a container -- so it is what `roots` lists, and where `derivedLineage` asks from */
-  isLineageRoot: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
   /** The organization this file belongs to */
   organization: Organization;
@@ -22359,7 +22357,7 @@ export type GetFileQueryVariables = Exact<{
 }>;
 
 
-export type GetFileQuery = { __typename?: 'Query', file: { __typename?: 'File', isLineageRoot: boolean, createdAt: any, descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, creator: { __typename?: 'User', sub: string }, createdThrough?: { __typename?: 'Task', id: string, taskId: string, createdAt: any, assigner?: { __typename?: 'User', sub: string } | null } | null, store: { __typename?: 'BigFileStore', id: string, originalFileName?: string | null, sizeBytes?: any | null, contentType?: string | null, digest?: string | null, digestAlgorithm?: string | null, key: string, bucket: string, path: string }, duplicates: Array<{ __typename?: 'File', id: string, name: string, size?: number | null, createdAt: any, creator: { __typename?: 'User', sub: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null, store: { __typename?: 'BigFileStore', id: string, digest?: string | null } }>, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, organization: { __typename?: 'Organization', id: string, identifier: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null } };
+export type GetFileQuery = { __typename?: 'Query', file: { __typename?: 'File', createdAt: any, descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, creator: { __typename?: 'User', sub: string }, createdThrough?: { __typename?: 'Task', id: string, taskId: string, createdAt: any, assigner?: { __typename?: 'User', sub: string } | null } | null, store: { __typename?: 'BigFileStore', id: string, originalFileName?: string | null, sizeBytes?: any | null, contentType?: string | null, digest?: string | null, digestAlgorithm?: string | null, key: string, bucket: string, path: string }, duplicates: Array<{ __typename?: 'File', id: string, name: string, size?: number | null, createdAt: any, creator: { __typename?: 'User', sub: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null, store: { __typename?: 'BigFileStore', id: string, digest?: string | null } }>, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, organization: { __typename?: 'Organization', id: string, identifier: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null } };
 
 export type GetFilesQueryVariables = Exact<{
   filters?: InputMaybe<FileFilter>;
@@ -31232,7 +31230,6 @@ export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
     ...DetailFile
-    isLineageRoot
   }
 }
     ${DetailFileFragmentDoc}`;

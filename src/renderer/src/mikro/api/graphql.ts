@@ -1164,7 +1164,7 @@ export type ArrayDataset = {
   id: Scalars['ID']['output'];
   /** The dataset's INTRINSIC coordinate system: its level-0 pixel grid, the space every pyramid level and lens maps into and the space ROIs resolve against. Structural and unit-independent */
   intrinsicSystem?: Maybe<CoordinateSystem>;
-  /** Whether nothing is above it in its lineage -- no derivation edge into another container, no file it was converted from -- so it is what `roots` lists, and where `derivedLineage` asks from */
+  /** Whether its lineage starts here: no derivation edge from another container above it. A file it was converted out of does not count -- the file is the bytes the lineage came in as, and its series are the roots. Where `derivedLineage` asks from */
   isLineageRoot: Scalars['Boolean']['output'];
   /** The most recent picture of this dataset's `defaultScene`, for previewing it without loading the array. Null when no default scene is set. **A picture of the scene, not of the dataset**: snapshots are taken of compositions, so if the nominated scene stages other data too, the tile shows that data as well. This used to answer instead from *sole occupancy* -- the newest picture of a scene whose only anchored dataset was this one -- which guaranteed the picture showed nothing else but returned null for every dataset staged alongside another, and cost a five-query graph walk per request to decide */
   latestSnapshot?: Maybe<SceneSnapshot>;
@@ -5812,8 +5812,6 @@ export type File = {
   /** The folder this file is filed in, or null once its folder was deleted (deleting a folder unfiles what is in it and destroys nothing). Organisational only: it says where a user keeps the file, nothing about its contents */
   folder?: Maybe<Folder>;
   id: Scalars['ID']['output'];
-  /** Whether nothing is above it in its lineage -- not exported from a container -- so it is what `roots` lists, and where `derivedLineage` asks from */
-  isLineageRoot: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
   /** The organization this file belongs to */
   organization: Organization;
@@ -26605,7 +26603,7 @@ export type GetFileQueryVariables = Exact<{
 
 
 export type GetFileQuery = { __typename?: 'Query', file: (
-    { __typename?: 'File', isLineageRoot: boolean }
+    { __typename?: 'File' }
     & DetailFileFragment
   ) };
 
@@ -44826,7 +44824,6 @@ export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
     ...DetailFile
-    isLineageRoot
   }
 }
     ${DetailFileFragmentDoc}`;

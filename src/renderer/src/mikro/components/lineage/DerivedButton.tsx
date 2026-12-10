@@ -6,8 +6,9 @@ import { derivedLink } from "./derivedPath";
 
 /**
  * A root's way to what was made from it: the derived page, where a path of
- * steps narrows it. Only where a lineage starts (`isLineageRoot`), since a
- * path is asked from the original.
+ * steps narrows it. Only where a lineage starts (`isLineageRoot`): a dataset
+ * nothing was derived into, the series converted out of a file included --
+ * the file is the bytes it came in as, never the root.
  */
 export const DerivedButton = ({ kind, id }: { kind: LineageNodeKind; id: string }) => (
   <Button asChild variant="outline" size="sm">

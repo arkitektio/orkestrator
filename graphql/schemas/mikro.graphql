@@ -1485,7 +1485,7 @@ type ArrayDataset {
   intrinsicSystem: CoordinateSystem
 
   """
-  Whether nothing is above it in its lineage -- no derivation edge into another container, no file it was converted from -- so it is what `roots` lists, and where `derivedLineage` asks from
+  Whether its lineage starts here: no derivation edge from another container above it. A file it was converted out of does not count -- the file is the bytes the lineage came in as, and its series are the roots. Where `derivedLineage` asks from
   """
   isLineageRoot: Boolean!
 
@@ -7669,11 +7669,6 @@ type File {
   """
   folder: Folder
   id: ID!
-
-  """
-  Whether nothing is above it in its lineage -- not exported from a container -- so it is what `roots` lists, and where `derivedLineage` asks from
-  """
-  isLineageRoot: Boolean!
   name: String!
 
   """The organization this file belongs to"""

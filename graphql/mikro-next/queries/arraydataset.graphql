@@ -1,7 +1,8 @@
 query GetArrayDataset($id: ID!) {
   arrayDataset(id: $id) {
     ...ArrayDataset
-    # Whether its page offers "Derived": only where a lineage starts.
+    # Whether its page offers "Derived": only where a lineage starts. A file
+    # does not count: the series converted out of it are the roots.
     isLineageRoot
     # The scenes this dataset is rendered in, reached through its lenses'
     # layers. Selected on the query rather than the fragment because it is an

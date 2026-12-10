@@ -11,7 +11,6 @@ import { DownloadIcon, FileIcon, GitBranch } from "lucide-react";
 import React from "react";
 import { Link } from "react-router-dom";
 import { GetFileQuery, LineageNodeKind, useGetFileQuery } from "../api/graphql";
-import { DerivedButton } from "../components/lineage/DerivedButton";
 import { lineageLink } from "../components/lineage/lineageGraph";
 import { MoveToFolderButton } from "../components/folder/MoveToFolderButton";
 import { FileOutcomes } from "../components/file/FileOutcomes";
@@ -173,7 +172,6 @@ export const FilePage = asDetailQueryRoute(useGetFileQuery, ({ data }) => {
       title={file.name}
       pageActions={
         <>
-          {file.isLineageRoot && <DerivedButton kind={LineageNodeKind.File} id={file.id} />}
           {/* `folder` is nullable and the null is meaningful: unfiled, or its
               folder was deleted. Either way the badge says "Unfiled". */}
           <MoveToFolderButton
