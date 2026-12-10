@@ -35,7 +35,10 @@ target (`mikro/components/scene/features/annotations/marking/`) and
   relation: OVERLAPS } })`) and walk lineage up from their datasets. Several
   images measuring different samples is the "several samples" case below. Put
   the same resolution behind `markingOptions(start: ANNOTATION)` and the
-  `NewEntityInput.partOf` default, which use the same words. Until then the
+  `NewEntityInput.partOf` default, which use the same words. The ask is
+  OVERLAPS (or INSIDE): not `tracedOn`, and not the collection's edge. Whether
+  a shape should instead point to or belong to a dataset is an open question in
+  `mikro/docs/RFC_WHAT_A_SHAPE_IS_OF.md`, not part of this ask. Until then the
   scene's tool-bar picker works, because it starts from the data layer's
   dataset, but marking an existing shape from its card does not.
 - **Place a structure when it is first marked.** When a MARKS mention is
