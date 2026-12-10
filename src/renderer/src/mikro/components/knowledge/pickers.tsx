@@ -1,11 +1,16 @@
-import { type FilterOption, FilterPicker } from "@/core/ui/filter-bar";
-import { Archive, Briefcase, ClipboardList, type LucideIcon, Shapes, Tag } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
+import { type FilterOption, FilterPicker, FilterTrigger } from "@/core/ui/filter-bar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
+import { useDebounce } from "@uidotdev/usehooks";
+import { Archive, Briefcase, Check, ClipboardList, Fingerprint, type LucideIcon, Shapes, Tag } from "lucide-react";
+import { useState } from "react";
 import {
   KindCategory,
   useGetEntityKindsQuery,
   useGetProjectsQuery,
   useGetProtocolsQuery,
   useGetStoragesQuery,
+  useSampleEntityOptionsQuery,
 } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 
@@ -132,5 +137,84 @@ export const StoragePicker = ({ pick, defaultLabel = "Anywhere" }: { pick: Pick;
       searchable
       options={options}
     />
+  );
+};
+
+/** The name of one entity, by its id; undefined while it loads or with no id. */
+export const useEntityName = (id: string | null): string | undefined => {
+  const { data } = useSampleEntityOptionsQuery({
+    variables: { values: id ? [id] : [] },
+    skip: !id,
+    fetchPolicy: "cache-first",
+  });
+  return data?.options.find((option) => option.value === id)?.label;
+};
+
+/**
+ * One entity -- a sample: that mouse, that slice -- searched by name on the server as you
+ * type, of `kind` when one is given. There can be thousands, so nothing is listed whole.
+ */
+export const EntityPicker = ({
+  pick,
+  kind,
+  label = "Sample",
+  defaultLabel = "Any one",
+}: {
+  pick: Pick;
+  kind?: string | null;
+  label?: string;
+  defaultLabel?: string;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const search = useDebounce(text.trim(), 250);
+  const { data, loading } = useSampleEntityOptionsQuery({
+    variables: { search: search || null, kinds: kind ? [kind] : null },
+    skip: !open,
+    fetchPolicy: "cache-and-network",
+  });
+  const name = useEntityName(pick.value);
+  const pickOne = (next: string | null) => {
+    pick.set(next);
+    setOpen(false);
+    setText("");
+  };
+  const options = data?.options ?? [];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <FilterTrigger active={pick.value !== null} icon={Fingerprint} aria-label={label}>
+          <span className="max-w-40 truncate">{pick.value === null ? defaultLabel : (name ?? "…")}</span>
+        </FilterTrigger>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        <Command shouldFilter={false}>
+          <CommandInput value={text} onValueChange={setText} placeholder="Search by name…" />
+          <CommandList>
+            <CommandEmpty>{loading ? "Searching…" : "No one by that name"}</CommandEmpty>
+            {!search && (
+              <CommandGroup>
+                <CommandItem value="any" onSelect={() => pickOne(null)}>
+                  {defaultLabel}
+                  {pick.value === null && <Check className="ml-auto h-4 w-4" />}
+                </CommandItem>
+              </CommandGroup>
+            )}
+            {options.length > 0 && (
+              <CommandGroup>
+                {options.map((option) => (
+                  <CommandItem key={option.value} value={option.value} onSelect={() => pickOne(option.value)}>
+                    <span className="truncate">{option.label}</span>
+                    {!kind && <span className="shrink-0 text-xs text-muted-foreground">{option.kind.label}</span>}
+                    {pick.value === option.value && <Check className="ml-auto h-4 w-4 shrink-0" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 };

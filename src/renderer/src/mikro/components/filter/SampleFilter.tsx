@@ -18,10 +18,12 @@ import { type ReactNode, useMemo, useState } from "react";
 import type { ChannelInput, EntityFilter, UnderwentInput } from "../../api/graphql";
 import { useUrlPick } from "../knowledge/filters";
 import {
+  EntityPicker,
   KindPicker,
   ProtocolPicker,
   SAMPLE_CATEGORIES,
   StoragePicker,
+  useEntityName,
   useKindOptions,
   useProtocolOptions,
   useStorageOptions,
@@ -46,6 +48,8 @@ import {
 export type SamplePicks = {
   /** The sample's kind, or the kind of what it is part of (`withinKinds`). */
   kind: string | null;
+  /** One sample: it, or what is part of it (`withinEntities`). */
+  entity: string | null;
   protocol: string | null;
   applied: string | null;
   after: Date | null;
@@ -66,7 +70,7 @@ export type SamplePicks = {
 export const sampleFilters = (
   picks: SamplePicks,
 ): { about?: EntityFilter; channel?: ChannelInput } => {
-  const { kind, protocol, applied, after, before, storage, shows, fluorophore } = picks;
+  const { kind, entity, protocol, applied, after, before, storage, shows, fluorophore } = picks;
   const underwent: UnderwentInput | undefined =
     protocol || applied || after || before
       ? {
@@ -77,10 +81,11 @@ export const sampleFilters = (
         }
       : undefined;
   const about: EntityFilter | undefined =
-    kind || underwent || storage
+    kind || entity || underwent || storage
       ? {
           // What it is part of counts: a cell of a brain slice is from a brain slice.
           ...(kind ? { withinKinds: [kind] } : {}),
+          ...(entity ? { withinEntities: [entity] } : {}),
           ...(underwent ? { underwent } : {}),
           // Deep: a freezer holds what its racks and boxes hold.
           ...(storage ? { storedIn: { storage, deep: true } } : {}),
@@ -94,9 +99,9 @@ export const sampleFilters = (
 };
 
 /** The names of what is picked, as the pickers list them; missing while a list loads. */
-export type SampleLabels = Partial<Record<"kind" | "protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
+export type SampleLabels = Partial<Record<"kind" | "entity" | "protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
 
-export type SampleChipKey = "kind" | "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
+export type SampleChipKey = "kind" | "entity" | "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
 
 /** One picked part, said as a phrase: `prefix` in quiet text, then the `name` it picked. */
 export type SampleChip = { key: SampleChipKey; prefix: string; name: string };
@@ -126,6 +131,8 @@ export const sampleChips = (
           : null;
   const chips: (SampleChip | null)[] = [
     picks.kind ? { key: "kind", prefix: "from a", name: named("kind") } : null,
+    // Beside its kind it says which one ("from a Mouse · namely M2"); alone, whose.
+    picks.entity ? { key: "entity", prefix: picks.kind ? "namely" : "from", name: named("entity") } : null,
     picks.protocol ? { key: "protocol", prefix: "underwent", name: named("protocol") } : null,
     picks.applied ? { key: "applied", prefix: "applied, carrying", name: named("applied") } : null,
     treated,
@@ -193,7 +200,16 @@ const Chip = ({ chip, onRemove }: { chip: SampleChip; onRemove: () => void }) =>
  * removable chips saying what is picked, for under the filter row.
  */
 export const useSampleFilter = () => {
-  const kind = useUrlPick("sampleKind");
+  const pickedKind = useUrlPick("sampleKind");
+  const entity = useUrlPick("sampleEntity");
+  // Another kind leaves the picked one behind: it is of the old kind.
+  const kind = {
+    ...pickedKind,
+    set: (next: string | null) => {
+      if (next !== pickedKind.value) entity.clear();
+      pickedKind.set(next);
+    },
+  };
   const protocol = useUrlPick("treated");
   const applied = useUrlPick("applied");
   const storage = useUrlPick("storedIn");
@@ -208,11 +224,13 @@ export const useSampleFilter = () => {
   // The same cached lists the pickers show, so a chip names what its picker names.
   const kinds = useKindOptions();
   const sampleKinds = useKindOptions(SAMPLE_CATEGORIES);
+  const entityName = useEntityName(entity.value);
   const protocols = useProtocolOptions();
   const storages = useStorageOptions();
 
   const picks: SamplePicks = {
     kind: kind.value,
+    entity: entity.value,
     protocol: protocol.value,
     applied: applied.value,
     after,
@@ -223,6 +241,7 @@ export const useSampleFilter = () => {
   };
   const chips = sampleChips(picks, {
     kind: labelOf(sampleKinds, kind.value),
+    entity: entityName,
     protocol: labelOf(protocols, protocol.value),
     applied: labelOf(kinds, applied.value),
     storage: labelOf(storages, storage.value),
@@ -237,7 +256,7 @@ export const useSampleFilter = () => {
     () => sampleFilters(picks),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kind.value, protocol.value, applied.value, afterKey, beforeKey, storage.value, shows.value, fluorophore.value],
+    [kind.value, entity.value, protocol.value, applied.value, afterKey, beforeKey, storage.value, shows.value, fluorophore.value],
   );
 
   const clearTreated = () => {
@@ -247,6 +266,7 @@ export const useSampleFilter = () => {
   };
   const remove: Record<SampleChipKey, () => void> = {
     kind: kind.clear,
+    entity: entity.clear,
     protocol: protocol.clear,
     applied: applied.clear,
     treated: clearTreated,
@@ -255,7 +275,7 @@ export const useSampleFilter = () => {
     fluorophore: fluorophore.clear,
   };
   const clear = () => {
-    [kind, protocol, applied, storage, shows, fluorophore].forEach((pick) => pick.clear());
+    [kind, entity, protocol, applied, storage, shows, fluorophore].forEach((pick) => pick.clear());
     clearTreated();
   };
 
@@ -274,8 +294,13 @@ export const useSampleFilter = () => {
             stained when its slice was, and is where its slide is.
           </span>
         </div>
-        <Section icon={Shapes} title="What the sample is" hint="Its kind, or the kind of what it is part of">
+        <Section
+          icon={Shapes}
+          title="What the sample is"
+          hint="A kind, and maybe one of them -- what is part of it counts: a mouse's slices are the mouse's"
+        >
           <KindPicker pick={kind} category={SAMPLE_CATEGORIES} label="Sample kind" defaultLabel="Any kind" icon={Shapes} />
+          <EntityPicker pick={entity} kind={kind.value} defaultLabel={kind.value ? "Any of them" : "Any one"} />
         </Section>
         <Section
           icon={ClipboardList}

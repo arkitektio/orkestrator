@@ -5,6 +5,7 @@ import { type SamplePicks, sampleChips, sampleFilters, sampleSummary } from "./S
 
 const none: SamplePicks = {
   kind: null,
+  entity: null,
   protocol: null,
   applied: null,
   after: null,
@@ -41,6 +42,16 @@ describe("sampleFilters", () => {
     expect(sampleFilters({ ...none, kind: "slice", storage: "3" })).toEqual({
       about: { withinKinds: ["slice"], storedIn: { storage: "3", deep: true } },
     });
+  });
+
+  it("asks for one sample and what is part of it, and says which one beside its kind", () => {
+    expect(sampleFilters({ ...none, kind: "mouse", entity: "m2" })).toEqual({
+      about: { withinKinds: ["mouse"], withinEntities: ["m2"] },
+    });
+    const name = (picks: SamplePicks) =>
+      sampleChips(picks, { kind: "Mouse", entity: "M2" }).map((chip) => `${chip.prefix} ${chip.name}`);
+    expect(name({ ...none, kind: "mouse", entity: "m2" })).toEqual(["from a Mouse", "namely M2"]);
+    expect(name({ ...none, entity: "m2" })).toEqual(["from M2"]);
   });
 
   it("asks where it is without asking what it underwent", () => {

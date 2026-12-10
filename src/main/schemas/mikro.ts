@@ -5449,6 +5449,8 @@ export type EntityFilter = {
   storedIn?: InputMaybe<StoredInInput>;
   /** Only entities that underwent a protocol */
   underwent?: InputMaybe<UnderwentInput>;
+  /** Only these entities (their ids) or their parts, transitively: a mouse and its slices and their cells. Empty, any */
+  withinEntities?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any */
   withinKinds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
@@ -22225,6 +22227,15 @@ export type NextThingNameQueryVariables = Exact<{
 
 export type NextThingNameQuery = { __typename?: 'Query', nextThingName: string };
 
+export type SampleEntityOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  kinds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type SampleEntityOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, kind: { __typename?: 'EntityKind', id: string, label: string } }> };
+
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -30964,6 +30975,21 @@ export const NextThingNameDocument = gql`
   nextThingName(kind: $kind)
 }
     `;
+export const SampleEntityOptionsDocument = gql`
+    query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
+  options: entities(
+    filters: {search: $search, kinds: $kinds, ids: $values}
+    pagination: {limit: 20}
+  ) {
+    value: id
+    label: name
+    kind {
+      id
+      label
+    }
+  }
+}
+    `;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -33143,6 +33169,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     NextThingName(variables: NextThingNameQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<NextThingNameQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<NextThingNameQuery>({ document: NextThingNameDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'NextThingName', 'query', variables);
+    },
+    SampleEntityOptions(variables?: SampleEntityOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SampleEntityOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SampleEntityOptionsQuery>({ document: SampleEntityOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SampleEntityOptions', 'query', variables);
     },
     GetFile(variables: GetFileQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetFileQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetFileQuery>({ document: GetFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetFile', 'query', variables);

@@ -421,3 +421,16 @@ query ThingOptions($identifier: String!, $id: ID!, $kind: ID!, $search: String) 
 query NextThingName($kind: ID!) {
   nextThingName(kind: $kind)
 }
+
+# One sample to ask data about: entities of a kind, searched by name on the server as
+# you type. `values` names the picked one, whatever the search.
+query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
+  options: entities(filters: { search: $search, kinds: $kinds, ids: $values }, pagination: { limit: 20 }) {
+    value: id
+    label: name
+    kind {
+      id
+      label
+    }
+  }
+}

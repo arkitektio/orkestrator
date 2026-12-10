@@ -5463,6 +5463,8 @@ export type EntityFilter = {
   storedIn?: InputMaybe<StoredInInput>;
   /** Only entities that underwent a protocol */
   underwent?: InputMaybe<UnderwentInput>;
+  /** Only these entities (their ids) or their parts, transitively: a mouse and its slices and their cells. Empty, any */
+  withinEntities?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any */
   withinKinds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
@@ -26461,6 +26463,15 @@ export type NextThingNameQueryVariables = Exact<{
 
 export type NextThingNameQuery = { __typename?: 'Query', nextThingName: string };
 
+export type SampleEntityOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  kinds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type SampleEntityOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, kind: { __typename?: 'EntityKind', id: string, label: string } }> };
+
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -44430,6 +44441,51 @@ export function useNextThingNameLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type NextThingNameQueryHookResult = ReturnType<typeof useNextThingNameQuery>;
 export type NextThingNameLazyQueryHookResult = ReturnType<typeof useNextThingNameLazyQuery>;
 export type NextThingNameQueryResult = Apollo.QueryResult<NextThingNameQuery, NextThingNameQueryVariables>;
+export const SampleEntityOptionsDocument = gql`
+    query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
+  options: entities(
+    filters: {search: $search, kinds: $kinds, ids: $values}
+    pagination: {limit: 20}
+  ) {
+    value: id
+    label: name
+    kind {
+      id
+      label
+    }
+  }
+}
+    `;
+
+/**
+ * __useSampleEntityOptionsQuery__
+ *
+ * To run a query within a React component, call `useSampleEntityOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSampleEntityOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSampleEntityOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      kinds: // value for 'kinds'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useSampleEntityOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>(SampleEntityOptionsDocument, options);
+      }
+export function useSampleEntityOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>(SampleEntityOptionsDocument, options);
+        }
+export type SampleEntityOptionsQueryHookResult = ReturnType<typeof useSampleEntityOptionsQuery>;
+export type SampleEntityOptionsLazyQueryHookResult = ReturnType<typeof useSampleEntityOptionsLazyQuery>;
+export type SampleEntityOptionsQueryResult = Apollo.QueryResult<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {

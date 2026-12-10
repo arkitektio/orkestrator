@@ -7142,6 +7142,11 @@ input EntityFilter {
   underwent: UnderwentInput
 
   """
+  Only these entities (their ids) or their parts, transitively: a mouse and its slices and their cells. Empty, any
+  """
+  withinEntities: [ID!]
+
+  """
   Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any
   """
   withinKinds: [ID!]
