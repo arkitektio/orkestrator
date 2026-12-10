@@ -19,6 +19,7 @@ import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { KindTags } from "../components/entity/KindTags";
 import { MIKRO_HELP } from "../help";
 import { KindAttributes, reagentRows, ShownIn } from "./EntityKindPage";
+import { PinKindButton } from "../components/entity/PinKindButton";
 
 /**
  * One reagent: what it does (what it carries, what it binds, where it fluoresces),
@@ -46,6 +47,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
           <Button variant="outline" size="sm" onClick={() => openDialog("addbehaviour", { kind: kind.id })}>
             <Sparkles className="mr-1 h-3 w-3" /> Add behaviour
           </Button>
+          <PinKindButton kind={kind} />
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
         </>
       }

@@ -163,3 +163,10 @@ mutation UnblindProject($input: ProjectBlindInput!) {
     ...DetailProject
   }
 }
+
+mutation PinEntityKind($id: ID!, $pin: Boolean!) {
+  pinEntityKind(input: { id: $id, pin: $pin }) {
+    id
+    pinned
+  }
+}

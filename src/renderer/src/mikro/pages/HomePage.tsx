@@ -33,6 +33,7 @@ const useHomePageQueryForRoute: HookFunction<HomePageQuery, OperationVariables> 
   ) as unknown as ReturnType<HookFunction<HomePageQuery, OperationVariables>>;
 import { UploadDialog } from "../components/dialogs/UploadDialog";
 import { PinnedFolders } from "../components/folder/PinnedFolders";
+import { PinnedKinds } from "../components/home/PinnedKinds";
 import { PinnedProjects } from "../components/home/PinnedProjects";
 import { RecentData } from "../components/home/RecentData";
 import { HomeFilterBar, useHomeFilters } from "../components/home/HomeFilters";
@@ -155,6 +156,7 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
                 <RecentData filters={homeFilters.filters} onClear={homeFilters.clear} />
               </div>
               <PinnedProjects />
+              <PinnedKinds />
               <PinnedFolders />
             </HomeResultsProvider>
           )}

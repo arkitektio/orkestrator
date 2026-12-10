@@ -5502,6 +5502,8 @@ export type EntityKind = {
   measures: Array<ReadoutMeasure>;
   /** Its class mentions: channels showing it, shapes and mask labels classified as one */
   mentions: Array<ClassMention>;
+  /** Whether you pinned it to your home */
+  pinned: Scalars['Boolean']['output'];
   /** Its structure as SMILES, for a small molecule; formula and weight follow from it */
   smiles?: Maybe<Scalars['String']['output']>;
   /** The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one */
@@ -5538,6 +5540,8 @@ export type EntityKindFilter = {
   key?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by whether the current user has pinned the item */
+  pinned?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search key and label (case-insensitive substring) */
@@ -10166,6 +10170,8 @@ export type Mutation = {
   mergeSetups: Setup;
   /** Move a storage into another, at a slot (a box to another rack), or to the top of the tree */
   moveStorage: Storage;
+  /** Pin a kind to your home, or unpin it */
+  pinEntityKind: EntityKind;
   /** Pin a folder for quick access */
   pinFolder: Folder;
   /** Pin a project to your home, or unpin it */
@@ -11059,6 +11065,11 @@ export type MutationMergeSetupsArgs = {
 
 export type MutationMoveStorageArgs = {
   input: MoveStorageInput;
+};
+
+
+export type MutationPinEntityKindArgs = {
+  input: PinEntityKindInput;
 };
 
 
@@ -12749,6 +12760,13 @@ export type PhysicalAxisInput = {
   name: Scalars['String']['input'];
   type: AxisType;
   unit?: InputMaybe<Scalars['Unit']['input']>;
+};
+
+/** Pin a kind to your home, or unpin it */
+export type PinEntityKindInput = {
+  id: Scalars['ID']['input'];
+  /** True to pin, false to unpin */
+  pin: Scalars['Boolean']['input'];
 };
 
 /** Input for pinning or unpinning a folder for quick access */
@@ -20141,7 +20159,7 @@ export type KindFeaturesFragment = (
 );
 
 export type DetailEntityKindFragment = (
-  { __typename?: 'EntityKind', createdAt: any, smiles?: string | null, fluoresces: boolean, measures: Array<(
+  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
   )>, binds: Array<(
@@ -22584,6 +22602,14 @@ export type UnblindProjectMutation = { __typename?: 'Mutation', unblindProject: 
     { __typename?: 'Project' }
     & DetailProjectFragment
   ) };
+
+export type PinEntityKindMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  pin: Scalars['Boolean']['input'];
+}>;
+
+
+export type PinEntityKindMutation = { __typename?: 'Mutation', pinEntityKind: { __typename?: 'EntityKind', id: string, pinned: boolean } };
 
 export type From_File_LikeMutationVariables = Exact<{
   file: Scalars['FileLike']['input'];
@@ -26472,6 +26498,14 @@ export type SampleEntityOptionsQueryVariables = Exact<{
 
 export type SampleEntityOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, kind: { __typename?: 'EntityKind', id: string, label: string } }> };
 
+export type PinnedEntityKindsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type PinnedEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & ListEntityKindFragment
+  )> };
+
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -30351,6 +30385,7 @@ export const ParameterFragmentDoc = gql`
 export const DetailEntityKindFragmentDoc = gql`
     fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  pinned
   measures {
     ...ReadoutMeasure
   }
@@ -35851,6 +35886,41 @@ export function useUnblindProjectMutation(baseOptions?: ApolloReactHooks.Mutatio
 export type UnblindProjectMutationHookResult = ReturnType<typeof useUnblindProjectMutation>;
 export type UnblindProjectMutationResult = Apollo.MutationResult<UnblindProjectMutation>;
 export type UnblindProjectMutationOptions = Apollo.BaseMutationOptions<UnblindProjectMutation, UnblindProjectMutationVariables>;
+export const PinEntityKindDocument = gql`
+    mutation PinEntityKind($id: ID!, $pin: Boolean!) {
+  pinEntityKind(input: {id: $id, pin: $pin}) {
+    id
+    pinned
+  }
+}
+    `;
+export type PinEntityKindMutationFn = Apollo.MutationFunction<PinEntityKindMutation, PinEntityKindMutationVariables>;
+
+/**
+ * __usePinEntityKindMutation__
+ *
+ * To run a mutation, you first call `usePinEntityKindMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePinEntityKindMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [pinEntityKindMutation, { data, loading, error }] = usePinEntityKindMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      pin: // value for 'pin'
+ *   },
+ * });
+ */
+export function usePinEntityKindMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PinEntityKindMutation, PinEntityKindMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<PinEntityKindMutation, PinEntityKindMutationVariables>(PinEntityKindDocument, options);
+      }
+export type PinEntityKindMutationHookResult = ReturnType<typeof usePinEntityKindMutation>;
+export type PinEntityKindMutationResult = Apollo.MutationResult<PinEntityKindMutation>;
+export type PinEntityKindMutationOptions = Apollo.BaseMutationOptions<PinEntityKindMutation, PinEntityKindMutationVariables>;
 export const From_File_LikeDocument = gql`
     mutation from_file_like($file: FileLike!, $name: String!, $folder: ID) {
   fromFileLike(input: {file: $file, fileName: $name, folder: $folder}) {
@@ -44486,6 +44556,44 @@ export function useSampleEntityOptionsLazyQuery(baseOptions?: ApolloReactHooks.L
 export type SampleEntityOptionsQueryHookResult = ReturnType<typeof useSampleEntityOptionsQuery>;
 export type SampleEntityOptionsLazyQueryHookResult = ReturnType<typeof useSampleEntityOptionsLazyQuery>;
 export type SampleEntityOptionsQueryResult = Apollo.QueryResult<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>;
+export const PinnedEntityKindsDocument = gql`
+    query PinnedEntityKinds {
+  entityKinds(
+    filters: {pinned: true}
+    ordering: [{label: ASC}]
+    pagination: {limit: 30}
+  ) {
+    ...ListEntityKind
+  }
+}
+    ${ListEntityKindFragmentDoc}`;
+
+/**
+ * __usePinnedEntityKindsQuery__
+ *
+ * To run a query within a React component, call `usePinnedEntityKindsQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePinnedEntityKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePinnedEntityKindsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function usePinnedEntityKindsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>(PinnedEntityKindsDocument, options);
+      }
+export function usePinnedEntityKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>(PinnedEntityKindsDocument, options);
+        }
+export type PinnedEntityKindsQueryHookResult = ReturnType<typeof usePinnedEntityKindsQuery>;
+export type PinnedEntityKindsLazyQueryHookResult = ReturnType<typeof usePinnedEntityKindsLazyQuery>;
+export type PinnedEntityKindsQueryResult = Apollo.QueryResult<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {

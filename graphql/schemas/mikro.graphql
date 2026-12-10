@@ -7216,6 +7216,9 @@ type EntityKind {
   """
   mentions(feature: String = null, verb: ClassVerb = null): [ClassMention!]!
 
+  """Whether you pinned it to your home"""
+  pinned: Boolean!
+
   """
   Its structure as SMILES, for a small molecule; formula and weight follow from it
   """
@@ -7264,6 +7267,9 @@ input EntityKindFilter {
 
   """Filter by the creator's subject ID"""
   owner: ID
+
+  """Filter by whether the current user has pinned the item"""
+  pinned: Boolean
 
   """
   Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
@@ -13679,6 +13685,9 @@ type Mutation {
   """
   moveStorage(input: MoveStorageInput!): Storage!
 
+  """Pin a kind to your home, or unpin it"""
+  pinEntityKind(input: PinEntityKindInput!): EntityKind!
+
   """Pin a folder for quick access"""
   pinFolder(input: PinFolderInput!): Folder!
 
@@ -15702,6 +15711,14 @@ input PhysicalAxisInput {
   name: String!
   type: AxisType!
   unit: Unit = null
+}
+
+"""Pin a kind to your home, or unpin it"""
+input PinEntityKindInput {
+  id: ID!
+
+  """True to pin, false to unpin"""
+  pin: Boolean!
 }
 
 """Input for pinning or unpinning a folder for quick access"""

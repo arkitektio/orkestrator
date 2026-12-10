@@ -16,6 +16,7 @@ import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview"
 import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
+import { PinKindButton } from "../components/entity/PinKindButton";
 import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
 import { featureTag } from "../components/entity/features";
 import { KindTile } from "../components/entity/kindIcons";
@@ -163,6 +164,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
           <Button variant="outline" size="sm" onClick={() => openDialog("addbehaviour", { kind: kind.id })}>
             <Sparkles className="mr-1 h-3 w-3" /> Add behaviour
           </Button>
+          <PinKindButton kind={kind} />
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
         </>
       }

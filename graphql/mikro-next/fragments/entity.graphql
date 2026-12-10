@@ -42,6 +42,7 @@ fragment KindFeatures on EntityKind {
 
 fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  pinned
   measures {
     ...ReadoutMeasure
   }

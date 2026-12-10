@@ -434,3 +434,10 @@ query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
     }
   }
 }
+
+# The kinds the user pinned to their home, by name.
+query PinnedEntityKinds {
+  entityKinds(filters: { pinned: true }, ordering: [{ label: ASC }], pagination: { limit: 30 }) {
+    ...ListEntityKind
+  }
+}
