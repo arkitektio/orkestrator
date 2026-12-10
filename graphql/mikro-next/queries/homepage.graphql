@@ -62,10 +62,12 @@ query PeerHomePageStats($id: ID!, $since: DateTime!){
 # The home page's recent data: the newest parentless data of every kind it shows,
 # newest first. Keys only -- each kind's tiles come from its own list in
 # `HomeRootDetails`, where the tile fields are prefetched. `filters` is the home
-# page's filter row: who made it, which collaboration it is in, and when it was
-# created or acquired.
-query HomeRoots($pagination: OffsetPaginationInput, $filters: RootFilter) {
-  roots(
+# page's filter row: who made it, which collaboration it is in, when it was
+# created or acquired, and what it is about (`measuredRoots`: the sample's history,
+# where it is stored, what a channel shows). Aliased `roots`: it is `roots` when no
+# sample filter is set.
+query HomeRoots($pagination: OffsetPaginationInput, $filters: MeasuredRootFilter) {
+  roots: measuredRoots(
     kinds: [FILE, DATASET, TABLE_DATASET, MESH_COLLECTION, SPARSE_DATASET, NETWORK_COLLECTION]
     pagination: $pagination
     filters: $filters

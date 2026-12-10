@@ -510,6 +510,8 @@ export const useArrayDatasetFilterBar = ({
       </DropdownMenu>
 
       {filtered && <FilterClear onClear={clear} />}
+      {/* Full width, so the picked sample reads on a line of its own under the row. */}
+      {sample.line && <div className="basis-full">{sample.line}</div>}
     </div>
   );
 

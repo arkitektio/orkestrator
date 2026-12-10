@@ -6,6 +6,7 @@ vi.mock("@/core/connection/useSelf", () => ({ useSelf: () => ({ userId: null }) 
 vi.mock("@/core/smart/display/StructureDisplay", () => ({ StructureDisplay: () => null }));
 vi.mock("../../api/graphql", () => ({ useHomeFilterOptionsQuery: () => ({}) }));
 vi.mock("../../specs", () => ({ ADATASET_SPECS: [{ slug: "image" }], ADATASET_SPEC_BY_SLUG: {} }));
+vi.mock("../filter/SampleFilter", () => ({ useSampleFilter: () => ({}) }));
 
 import { homeRootFilter } from "./HomeFilters";
 
@@ -53,5 +54,17 @@ describe("homeRootFilter", () => {
     const base = { user: null, collaboration: null, axis: "acquired" as const, from: null, to: null, specs: [] };
     expect(homeRootFilter({ ...base, search: "  scan  " })).toEqual({ search: "scan" });
     expect(homeRootFilter({ ...base, search: "   " })).toEqual({});
+  });
+
+  it("asks what the data is about beside the row, and nothing for an untouched sample", () => {
+    const base = { search: "", user: null, collaboration: null, axis: "acquired" as const, from: null, to: null, specs: [] };
+    const about = { storedIn: { storage: "3", deep: true } };
+    const channel = { shows: "map2" };
+    expect(homeRootFilter({ ...base, specs: ["VOLUME"] as never }, { about, channel })).toEqual({
+      spec: ["VOLUME"],
+      about,
+      channel,
+    });
+    expect(homeRootFilter(base, {})).toEqual({});
   });
 });

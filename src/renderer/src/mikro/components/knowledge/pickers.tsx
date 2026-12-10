@@ -1,4 +1,4 @@
-import { FilterPicker } from "@/core/ui/filter-bar";
+import { type FilterOption, FilterPicker } from "@/core/ui/filter-bar";
 import { Archive, Briefcase, ClipboardList, type LucideIcon, Shapes, Tag } from "lucide-react";
 import {
   KindCategory,
@@ -32,6 +32,32 @@ export const CategoryPicker = ({ pick, regions = false, reagents = true, label =
  * A kind. `label`/`defaultLabel`/`icon` say what the pick means where it is not "the
  * kind of the thing" (stained with, a channel shows); `everything` offers regions too.
  */
+/**
+ * The options each picker offers, as hooks of their own so a summary of what is picked
+ * (a pill's label, a chip) names it from the very same cached list.
+ */
+export const useKindOptions = (category?: KindCategory): FilterOption[] => {
+  const { data } = useGetEntityKindsQuery({
+    variables: { filters: { category: category ? [category] : THINGS }, pagination: { limit: 300 } },
+    fetchPolicy: "cache-first",
+  });
+  return (data?.entityKinds ?? []).map((kind) => ({ value: kind.id, label: kind.label }));
+};
+
+export const useProtocolOptions = (): FilterOption[] => {
+  const { data } = useGetProtocolsQuery({ variables: { pagination: { limit: 200 } }, fetchPolicy: "cache-first" });
+  return (data?.protocols ?? []).map((protocol) => ({ value: protocol.id, label: protocol.name }));
+};
+
+/** Storages by their path (Basement › Freezer B2): names repeat across rooms. */
+export const useStorageOptions = (): FilterOption[] => {
+  const { data } = useGetStoragesQuery({ variables: { pagination: { limit: 300 } }, fetchPolicy: "cache-first" });
+  return (data?.storages ?? []).map((storage) => ({
+    value: storage.id,
+    label: storage.path.length ? storage.path.map((step) => step.name).join(" › ") : storage.name,
+  }));
+};
+
 export const KindPicker = ({
   pick,
   category,
@@ -45,10 +71,7 @@ export const KindPicker = ({
   defaultLabel?: string;
   icon?: LucideIcon;
 }) => {
-  const { data } = useGetEntityKindsQuery({
-    variables: { filters: { category: category ? [category] : THINGS }, pagination: { limit: 300 } },
-    fetchPolicy: "cache-first",
-  });
+  const options = useKindOptions(category);
   return (
     <FilterPicker
       icon={icon}
@@ -57,7 +80,7 @@ export const KindPicker = ({
       onChange={pick.set}
       defaultLabel={defaultLabel}
       searchable
-      options={(data?.entityKinds ?? []).map((kind) => ({ value: kind.id, label: kind.label }))}
+      options={options}
     />
   );
 };
@@ -78,7 +101,7 @@ export const ProjectPicker = ({ pick }: { pick: Pick }) => {
 };
 
 export const ProtocolPicker = ({ pick, defaultLabel = "Any protocol" }: { pick: Pick; defaultLabel?: string }) => {
-  const { data } = useGetProtocolsQuery({ variables: { pagination: { limit: 200 } }, fetchPolicy: "cache-first" });
+  const options = useProtocolOptions();
   return (
     <FilterPicker
       icon={ClipboardList}
@@ -87,14 +110,14 @@ export const ProtocolPicker = ({ pick, defaultLabel = "Any protocol" }: { pick: 
       onChange={pick.set}
       defaultLabel={defaultLabel}
       searchable
-      options={(data?.protocols ?? []).map((protocol) => ({ value: protocol.id, label: protocol.name }))}
+      options={options}
     />
   );
 };
 
 /** A storage, labelled by its path (Basement › Freezer B2): names repeat across rooms. */
 export const StoragePicker = ({ pick, defaultLabel = "Anywhere" }: { pick: Pick; defaultLabel?: string }) => {
-  const { data } = useGetStoragesQuery({ variables: { pagination: { limit: 300 } }, fetchPolicy: "cache-first" });
+  const options = useStorageOptions();
   return (
     <FilterPicker
       icon={Archive}
@@ -103,10 +126,7 @@ export const StoragePicker = ({ pick, defaultLabel = "Anywhere" }: { pick: Pick;
       onChange={pick.set}
       defaultLabel={defaultLabel}
       searchable
-      options={(data?.storages ?? []).map((storage) => ({
-        value: storage.id,
-        label: storage.path.length ? storage.path.map((step) => step.name).join(" › ") : storage.name,
-      }))}
+      options={options}
     />
   );
 };

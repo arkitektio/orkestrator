@@ -17,7 +17,7 @@ import {
   HomeRootsQuery,
   LineageNodeKind,
   ListArrayDatasetFragment,
-  RootFilter,
+  MeasuredRootFilter,
   useHomeRootDetailsQuery,
   useHomeRootsQuery,
 } from "../../api/graphql";
@@ -318,7 +318,7 @@ const RootsPage = ({
   onAnswer,
 }: {
   index: number;
-  filters: RootFilter | undefined;
+  filters: MeasuredRootFilter | undefined;
   onAnswer: (index: number, answer: PageAnswer) => void;
 }) => {
   // cache-and-network so coming back after a converter ran shows what it wrote.
@@ -360,7 +360,7 @@ const RootsPage = ({
   return null;
 };
 
-export const RecentData = ({ filters, onClear }: { filters?: RootFilter; onClear?: () => void }) => {
+export const RecentData = ({ filters, onClear }: { filters?: MeasuredRootFilter; onClear?: () => void }) => {
   const client = useMikro();
   const [pages, setPages] = useState(1);
   const { ref, count } = useColumnCount();

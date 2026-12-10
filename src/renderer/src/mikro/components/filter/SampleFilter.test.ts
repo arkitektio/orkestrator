@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The graphql module SampleFilter pulls in reaches `window` at import time.
 import { describe, expect, it } from "vitest";
-import { type SamplePicks, sampleFilters } from "./SampleFilter";
+import { type SamplePicks, sampleChips, sampleFilters, sampleSummary } from "./SampleFilter";
 
 const none: SamplePicks = {
   protocol: null,
@@ -40,5 +40,46 @@ describe("sampleFilters", () => {
     expect(sampleFilters({ ...none, storage: "3" })).toEqual({
       about: { storedIn: { storage: "3", deep: true } },
     });
+  });
+});
+
+describe("sampleChips", () => {
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  const friday = new Date("2026-10-16T00:00:00Z");
+  const labels = { protocol: "Staining", applied: "AF488", storage: "Basement › Freezer B2", shows: "MAP2", fluorophore: "AF488" };
+
+  it("reads the picks as one sentence, in the popover's order", () => {
+    const chips = sampleChips({ ...none, protocol: "7", applied: "488", before: friday, storage: "3" }, labels, day);
+    expect(chips.map((chip) => `${chip.prefix} ${chip.name}`)).toEqual([
+      "underwent Staining",
+      "applied, carrying AF488",
+      "treated before 2026-10-16",
+      "now in Basement › Freezer B2",
+    ]);
+  });
+
+  it("says a range as a range, and a fluorophore beside what a channel shows as on that channel", () => {
+    const after = new Date("2026-10-01T00:00:00Z");
+    const chips = sampleChips({ ...none, after, before: friday, shows: "map2", fluorophore: "488" }, labels, day);
+    expect(chips.map((chip) => `${chip.prefix} ${chip.name}`)).toEqual([
+      "treated 2026-10-01 – 2026-10-16",
+      "a channel shows MAP2",
+      "through AF488",
+    ]);
+    expect(sampleChips({ ...none, fluorophore: "488" }, labels, day)[0].prefix).toBe("a channel detects");
+  });
+
+  it("holds a place for a name still loading", () => {
+    expect(sampleChips({ ...none, protocol: "7" }, {}, day)[0].name).toBe("…");
+  });
+});
+
+describe("sampleSummary", () => {
+  const chip = (name: string) => ({ key: "protocol" as const, prefix: "", name });
+
+  it("names the first two picks and counts the rest", () => {
+    expect(sampleSummary([])).toBe("Any sample");
+    expect(sampleSummary([chip("Staining")])).toBe("Staining");
+    expect(sampleSummary([chip("Staining"), chip("AF488"), chip("Basement")])).toBe("Staining · AF488 +1");
   });
 });

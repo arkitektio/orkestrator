@@ -35,8 +35,15 @@ import { cn } from "@/core/util/utils";
 import { useDebounce } from "@uidotdev/usehooks";
 import { Check, Shapes, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { ArrayDatasetSpec, RootFilter, useHomeFilterOptionsQuery } from "../../api/graphql";
+import {
+  ArrayDatasetSpec,
+  ChannelInput,
+  EntityFilter,
+  MeasuredRootFilter,
+  useHomeFilterOptionsQuery,
+} from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
+import { useSampleFilter } from "../filter/SampleFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 
 const SPEC_SLUGS = ADATASET_SPECS.map((entry) => entry.slug) as [string, ...string[]];
@@ -61,12 +68,16 @@ export type HomeFilterState = {
 };
 
 /**
- * The filter row as `roots`' `RootFilter`. A field is omitted, never sent as
- * null, when it does not narrow, so an untouched row asks exactly what the
- * unfiltered page asked. The range goes to the acquisition or the creation
- * fields, never both.
+ * The filter row as `measuredRoots`' `MeasuredRootFilter`. A field is omitted,
+ * never sent as null, when it does not narrow, so an untouched row asks exactly
+ * what the unfiltered page asked. The range goes to the acquisition or the
+ * creation fields, never both. `sample` is what the Sample pill asks
+ * (`sampleFilters`): what the data is about, and what a channel shows.
  */
-export const homeRootFilter = ({ search, user, collaboration, axis, from, to, specs, app }: HomeFilterState): RootFilter => {
+export const homeRootFilter = (
+  { search, user, collaboration, axis, from, to, specs, app }: HomeFilterState,
+  sample: { about?: EntityFilter; channel?: ChannelInput } = {},
+): MeasuredRootFilter => {
   const text = search.trim();
   const after = from?.toISOString();
   const before = to?.toISOString();
@@ -79,6 +90,8 @@ export const homeRootFilter = ({ search, user, collaboration, axis, from, to, sp
     ...(axis === "acquired"
       ? { ...(after ? { acquiredAfter: after } : {}), ...(before ? { acquiredBefore: before } : {}) }
       : { ...(after ? { createdAfter: after } : {}), ...(before ? { createdBefore: before } : {}) }),
+    ...(sample.about ? { about: sample.about } : {}),
+    ...(sample.channel ? { channel: sample.channel } : {}),
   };
 };
 
@@ -100,6 +113,8 @@ export const useHomeFilters = () => {
     "spec",
     parseAsArrayOf(parseAsStringLiteral(SPEC_SLUGS)).withDefault([]),
   );
+  // What the data is about: its own URL keys, its own pill.
+  const sample = useSampleFilter();
 
   // Unknown slugs (a hand-edited URL) drop out rather than reaching the server.
   const specKey = specSlugs.join(",");
@@ -113,10 +128,14 @@ export const useHomeFilters = () => {
   const fromKey = from?.getTime();
   const toKey = to?.getTime();
   const filters = useMemo(
-    () => homeRootFilter({ search: debouncedSearch, user, collaboration, axis, from, to, specs, app }),
+    () =>
+      homeRootFilter(
+        { search: debouncedSearch, user, collaboration, axis, from, to, specs, app },
+        { about: sample.about, channel: sample.channel },
+      ),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app],
+    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, sample.about, sample.channel],
   );
 
   return {
@@ -135,7 +154,9 @@ export const useHomeFilters = () => {
       setFrom(next.from ?? null);
       setTo(next.to ?? null);
     },
+    sample,
     clear: () => {
+      sample.clear();
       setSearch(null);
       setUser(null);
       setCollaboration(null);
@@ -333,12 +354,13 @@ const SpecFilter = ({ value, onChange }: { value: string[]; onChange: (slugs: st
 
 /**
  * The home page's filter row: what it is called, who made it, which collaboration holds it,
- * which app it was made with,
- * what kind of image it is, and when — acquired (what the microscope recorded) or created (when it came in).
+ * which app it was made with, what kind of image it is, what it is about (the sample's
+ * history, where it is stored, what a channel shows: the picked parts read as chips under
+ * the row), and when — acquired (what the microscope recorded) or created (when it came in).
  * One quiet line over the grid; a filter that narrows is tinted.
  */
 export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
-  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, clear } = filters;
+  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, sample, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when the range is reset
   // from outside (Clear), so it does not keep showing the old one.
@@ -358,6 +380,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         <CollaborationFilter value={state.collaboration} onChange={setCollaboration} />
         <AppFilter value={state.app} onChange={setApp} />
         <SpecFilter value={specSlugs} onChange={setSpecSlugs} />
+        {sample.pill}
         <div className="flex items-center gap-1.5">
           <ToggleGroup
             type="single"
@@ -399,9 +422,10 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
           />
         )}
       </div>
-      {((state.axis === "acquired" && hasRange) || state.specs.length > 0) && (
+      {sample.line}
+      {((state.axis === "acquired" && hasRange) || state.specs.length > 0 || sample.active) && (
         <p className="px-0.5 text-xs text-muted-foreground">
-          {state.specs.length > 0
+          {state.specs.length > 0 || sample.active
             ? "Only images and the files they came from are listed: a file shows when one of its images matches."
             : "Only images and the files they came from have an acquisition time."}
         </p>

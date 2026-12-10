@@ -9118,6 +9118,32 @@ export type MeasuredNode = {
   source: LineageRef;
 };
 
+/** What narrows `measuredRoots`: `roots`' filter, and what the data is about. A field left out does not narrow */
+export type MeasuredRootFilter = {
+  /** Only data measuring an entity matching this, as `measuredArrayDatasets`' `about` reads it. A file is judged by the series converted out of it, and matches only when one series meets this with `spec` and the acquisition window; kinds that are not array data drop out */
+  about?: InputMaybe<EntityFilter>;
+  /** Only what was acquired, at least in part, at or after this moment -- the same overlap as `ArrayDatasetFilter.acquiredAfter`. A file is judged by the series converted out of it; kinds with no acquisition time drop out */
+  acquiredAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only what was acquired, at least in part, at or before this moment -- the same overlap as `ArrayDatasetFilter.acquiredBefore`. A file is judged by the series converted out of it; kinds with no acquisition time drop out */
+  acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node */
+  app?: InputMaybe<Scalars['String']['input']>;
+  /** Only data with a channel known to show `shows` and/or detect `fluorophore`, as `measuredArrayDatasets`' `channel` reads it. A file is judged by the series converted out of it, like `about` */
+  channel?: InputMaybe<ChannelInput>;
+  /** Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it */
+  collaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what was created at or after this moment */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only what was created at or before this moment */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only what this user created, by their subject ID. Kinds that record no creator drop out */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what is named with this text, anywhere in the name, ignoring case, or (array and table datasets) whose name and description mean something close to it. A file also matches by the name of a series converted out of it. An unnamed mesh or network collection never matches. Ranked instead of newest first: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning */
+  search?: InputMaybe<Scalars['String']['input']>;
+  /** Only data satisfying every one of these specs, as `ArrayDatasetFilter.spec` reads them, e.g. [VOLUME, TIMESERIES]. A file is judged by the series converted out of it, and matches only when one series meets both this and the acquisition window; kinds that are not array data drop out */
+  spec?: InputMaybe<Array<ArrayDatasetSpec>>;
+};
+
 /** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Immutable: a correction or a retraction supersedes it */
 export type MeasurementEvent = {
   __typename?: 'MeasurementEvent';
@@ -13754,6 +13780,8 @@ export type Query = {
   measured: Array<MeasuredNode>;
   /** List array datasets, filtered also by what they are about: `about` takes an entity filter (what underwent which protocol with what applied, where it is stored, ...) */
   measuredArrayDatasets: Array<ArrayDataset>;
+  /** `roots`, narrowed also by what the data is about: `filters.about` takes an entity filter (what the sample underwent, what was applied to it, where it is stored), `filters.channel` what a channel shows or detects. Only array data answers either -- a file by the series converted out of it -- so other kinds drop out while one is set */
+  measuredRoots: Array<RootNode>;
   /** Get a measurement by ID */
   measurementEvent: MeasurementEvent;
   /** List measurements: each time data was acquired, of what and where */
@@ -14377,6 +14405,13 @@ export type QueryMeasuredArgs = {
 export type QueryMeasuredArrayDatasetsArgs = {
   filters?: InputMaybe<MeasuredArrayDatasetFilter>;
   ordering?: Array<ArrayDatasetOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryMeasuredRootsArgs = {
+  filters?: InputMaybe<MeasuredRootFilter>;
+  kinds?: InputMaybe<Array<LineageNodeKind>>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -22356,7 +22391,7 @@ export type PeerHomePageStatsQuery = { __typename?: 'Query', arrayDatasetsStats:
 
 export type HomeRootsQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
-  filters?: InputMaybe<RootFilter>;
+  filters?: InputMaybe<MeasuredRootFilter>;
 }>;
 
 
@@ -31148,8 +31183,8 @@ export const PeerHomePageStatsDocument = gql`
 }
     `;
 export const HomeRootsDocument = gql`
-    query HomeRoots($pagination: OffsetPaginationInput, $filters: RootFilter) {
-  roots(
+    query HomeRoots($pagination: OffsetPaginationInput, $filters: MeasuredRootFilter) {
+  roots: measuredRoots(
     kinds: [FILE, DATASET, TABLE_DATASET, MESH_COLLECTION, SPARSE_DATASET, NETWORK_COLLECTION]
     pagination: $pagination
     filters: $filters
