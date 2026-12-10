@@ -1,3 +1,21 @@
+# [8.54.0](https://github.com/arkitektio/orkestrator/compare/v8.53.0...v8.54.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **mikro:** Derived is offered from a file's series, not the file ([f7d153a](https://github.com/arkitektio/orkestrator/commit/f7d153a874d3810696b3fce06d8dc18b923da8e4))
+
+
+### Features
+
+* **mikro:** ask about one sample of a kind ([9353c04](https://github.com/arkitektio/orkestrator/commit/9353c04d2e12856da0eafa92d67f37cd87256e8e))
+* **mikro:** ask what kind of sample the data is from ([4c4c686](https://github.com/arkitektio/orkestrator/commit/4c4c6862b8fb34c7a28c31a526ef7233afdc9631))
+* **mikro:** change a recorded event's time ([f40da0c](https://github.com/arkitektio/orkestrator/commit/f40da0c37ca96364740a747ef4f103efe9d30f8c))
+* **mikro:** derived data from a root, step by step, as a lineage graph ([53f66b5](https://github.com/arkitektio/orkestrator/commit/53f66b52a208ee99b18a9d8f182d5b5c9aedd1ec))
+* **mikro:** pin kinds to your home ([db284dc](https://github.com/arkitektio/orkestrator/commit/db284dc1bd522f052c6a051ea4cfcd91f93d1645))
+* **mikro:** the home page asks what its data is about ([ba532e5](https://github.com/arkitektio/orkestrator/commit/ba532e53e609a4dd5f5be1a8fa27bbd11d74f253))
+* **mikro:** the home page asks what was derived, step by step ([5488e94](https://github.com/arkitektio/orkestrator/commit/5488e9404f4b96e60f0bdc3ecfa6a674367182a0))
+
 # [8.53.0](https://github.com/arkitektio/orkestrator/compare/v8.52.0...v8.53.0) (2026-12-09)
 
 
