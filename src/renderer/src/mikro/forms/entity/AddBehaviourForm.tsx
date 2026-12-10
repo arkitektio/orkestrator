@@ -10,14 +10,15 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindSource, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
-import { COLUMN_TYPE, type ColumnBehaviour, withBehaviour } from "../../components/entity/behaviours";
+import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, withBehaviour } from "../../components/entity/behaviours";
 import { keyLabel } from "../../components/entity/parameterKeys";
 import { IconChoices, REAGENT_ICON } from "../../components/entity/reagentIcons";
 import { BEARS_HINT, BINDS_HINT, KindRefField, PeakFields } from "../../components/entity/ReagentFields";
 
 type Scope = "kind" | "each";
 
-const TYPES = [
+/** Each thing a kind can do, by its icon: the picker here, the rows of its schema page. */
+export const BEHAVIOUR_CHOICES = [
   { value: BehaviourType.Binds, label: "Binds", hint: "By affinity", icon: Link2 },
   { value: BehaviourType.Bears, label: "Carries", hint: "Covalently", icon: REAGENT_ICON.secondary },
   { value: BehaviourType.Fluoresces, label: "Fluoresces", hint: "Its peaks", icon: Sparkles },
@@ -27,14 +28,6 @@ const TYPES = [
 ];
 
 type ColumnType = ColumnBehaviour;
-
-/** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
-const DEFAULT_COLUMN: Record<ColumnType, string> = {
-  [BehaviourType.Fluoresces]: "peaks",
-  [BehaviourType.Binds]: "binds",
-  [BehaviourType.Bears]: "bears",
-  [BehaviourType.Expires]: "expires_on",
-};
 
 /** What each one holds of its own, in a sentence. */
 const EACH: Record<ColumnType, (one: string) => string> = {
@@ -153,7 +146,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
               onChange={setScope}
             />
           )}
-          <IconChoices label="What it does" options={TYPES} value={type} onChange={setType} />
+          <IconChoices label="What it does" options={BEHAVIOUR_CHOICES} value={type} onChange={setType} />
           {scope === "kind" && type === BehaviourType.Binds && (
             <KindRefField key="binds" name="target" label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} database={KindSource.Uniprot} />
           )}

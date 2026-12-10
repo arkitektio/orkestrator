@@ -71,6 +71,23 @@ query GetInstanceMentions($filters: InstanceMentionFilter, $pagination: OffsetPa
   }
 }
 
+# What data is about, through what it was made from: its own MEASURES mentions (depth 0),
+# then those of the image a mask, table or crop came from, or a shape is drawn over (`via`).
+query DataSubjects($start: LineageRootInput!, $up: Int) {
+  subjects(start: $start, up: $up) {
+    depth
+    via {
+      key
+      kind
+      id
+      name
+    }
+    mention {
+      ...ListInstanceMention
+    }
+  }
+}
+
 query GetClassMentions($filters: ClassMentionFilter, $pagination: OffsetPaginationInput) {
   classMentions(filters: $filters, pagination: $pagination) {
     ...ListClassMention
@@ -357,6 +374,10 @@ query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
     attributes
     withheldAttributes
     expiresOn
+    # Its kind STORABLE: the table's "Stored in" column.
+    placement {
+      ...StoragePlacement
+    }
   }
 }
 

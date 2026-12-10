@@ -29,6 +29,7 @@ export const SETTINGS_HELP: Record<string, ReactNode> = {
         <>Switch <b>Annotation hover button</b> off to stop the button that follows the pointer over annotations in a scene.</>,
         <>Switch <b>Live tasks in the sidebar</b> off to see running tasks only on their own page.</>,
         <>Switch <b>Scene theme sync</b> on to tint the app to the main layer’s colormap while a scene or image is open. It is off by default.</>,
+        <>Switch <b>I am a developer</b> on to see <b>Copy as code</b> beside a filter row. It copies the query behind the view, with the filters applied right now. It is off by default.</>,
       ]}
       tips={[
         <>Changes are saved as you make them.</>,

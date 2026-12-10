@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { AtlasSection } from "../components/atlas/AtlasSection";
 import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroArrayDataset } from '@/core/linkers'
@@ -138,6 +139,8 @@ export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ d
               <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
                 <DatasetFacts dataset={dataset} />
                 <DatasetLineage dataset={dataset} />
+                {/* Where it sits in an atlas (RFC-14, region tier): a fact, not knowledge. */}
+                <AtlasSection dataset={dataset.id} />
               </div>
             </Sidebars.Tab>
             <Sidebars.Tab label="Acquisition">

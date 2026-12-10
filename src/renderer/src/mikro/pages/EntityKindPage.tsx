@@ -4,9 +4,9 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
-import { Pencil, Sparkles } from "lucide-react";
-import { Navigate } from "react-router-dom";
-import { reagentLink } from "../components/entity/links";
+import { Columns3, Database, Pencil } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { kindDataLink, kindSchemaLink, reagentLink } from "../components/entity/links";
 import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
 import { KindTags } from "../components/entity/KindTags";
@@ -17,7 +17,6 @@ import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
 import { PinKindButton } from "../components/entity/PinKindButton";
-import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
 import { featureTag } from "../components/entity/features";
 import { KindTile } from "../components/entity/kindIcons";
 import { InfoRail } from "../components/knowledge/InfoRail";
@@ -27,7 +26,6 @@ import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
 import { fluorescencesOf } from "../components/entity/behaviours";
-import { ArchivedColumns } from "../components/entity/ArchivedColumns";
 import { Expiry } from "../components/entity/Expiry";
 import { keyLabel } from "../components/entity/parameterKeys";
 
@@ -161,9 +159,18 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
           <Button variant="outline" size="sm" onClick={() => openDialog("editentitykind", { kind }, { size: "medium" })}>
             <Pencil className="mr-1 h-3 w-3" /> Edit
           </Button>
-          <Button variant="outline" size="sm" onClick={() => openDialog("addbehaviour", { kind: kind.id })}>
-            <Sparkles className="mr-1 h-3 w-3" /> Add behaviour
+          <Button asChild variant="outline" size="sm">
+            <Link to={kindSchemaLink(kind.id)}>
+              <Columns3 className="mr-1 h-3 w-3" /> Schema
+            </Link>
           </Button>
+          {!region && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={kindDataLink(kind.id)}>
+                <Database className="mr-1 h-3 w-3" /> Data
+              </Link>
+            </Button>
+          )}
           <PinKindButton kind={kind} />
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
         </>
@@ -205,14 +212,11 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         </ObjectHeader>
         {acts && <ReagentOverview kind={kind} type={type} />}
         {region ? <Measured region={kind.id} /> : <KindEntityTable kind={kind} />}
-        <ArchivedColumns kind={kind} />
-        <KindFeaturesPanel kind={kind} />
         {kind.smiles && (
           <Panel title="Structure">
             <StructureView smiles={kind.smiles} />
           </Panel>
         )}
-        <ShownIn kind={kind.id} />
       </PageBody>
     </MikroEntityKind.ModelPage>
   );

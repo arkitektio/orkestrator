@@ -43,8 +43,11 @@ export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLin
   const curator = useHasRoles(CURATOR_ROLES);
   const { data: shape } = useAnnotationShapeKindQuery({ variables: { id: target.id }, skip: target.kind !== "annotation" });
   const place = placeOf(target, shape?.annotation.kind);
-  const [mention] = useCreateInstanceMentionMutation({ refetchQueries: ["GetInstanceMentions", "GetEntity"] });
-  const [classify] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions"] });
+  const [mention] = useCreateInstanceMentionMutation({
+    // DataSubjects: the knowledge sidebar is drawn from it; ChannelLabelling reads the sample.
+    refetchQueries: ["GetInstanceMentions", "GetEntity", "DataSubjects", "ChannelLabelling"],
+  });
+  const [classify] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions", "DataSubjects"] });
   const classifies = target.kind === "annotation" ? classVerbOf(target) : undefined;
 
   const link: Link = async (entity, feature, kind) => {

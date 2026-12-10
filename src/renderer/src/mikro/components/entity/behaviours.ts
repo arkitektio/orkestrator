@@ -48,6 +48,14 @@ export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
   [BehaviourType.Expires]: ParameterType.Date
 }
 
+/** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
+export const DEFAULT_COLUMN: Record<ColumnBehaviour, string> = {
+  [BehaviourType.Fluoresces]: 'peaks',
+  [BehaviourType.Binds]: 'binds',
+  [BehaviourType.Bears]: 'bears',
+  [BehaviourType.Expires]: 'expires_on'
+}
+
 const inputOf = (b: Behaviour): BehaviourInput[] => {
   if (b.type === BehaviourType.Relates) {
     if (!b.relation) return []

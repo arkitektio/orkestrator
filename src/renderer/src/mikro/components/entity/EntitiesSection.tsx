@@ -1,6 +1,5 @@
 import { reportError } from "@/core/notify";
 import { MikroEntity, MikroEntityKind } from "@/core/linkers";
-import type { Object } from "@/core/types";
 import { X } from "lucide-react";
 import {
   ClassVerb,
@@ -9,20 +8,19 @@ import {
   useGetClassMentionsQuery,
   useGetInstanceMentionsQuery,
 } from "../../api/graphql";
-import { AboutEntities } from "./EntityKnowledge";
 import { featureTag } from "./features";
 import { LinkFeature } from "./LinkFeature";
 import { MentionContext } from "./Measurements";
-import { classFilterOf, instanceFilterOf, instanceVerbOf, type MentionTarget, targetOf } from "./mentionTargets";
+import { classFilterOf, instanceFilterOf, instanceVerbOf, type MentionTarget } from "./mentionTargets";
 
 /** A shape said only to be some thing of a kind: "a Neuron's AIS" (its class mentions that classify). */
-const useClassified = (target: MentionTarget) => {
+export const useClassified = (target: MentionTarget) => {
   const filters = target.kind === "annotation" ? classFilterOf(target) : undefined;
   const { data } = useGetClassMentionsQuery({ variables: { filters }, skip: !filters });
   return { loaded: !filters || !!data, rows: (data?.classMentions ?? []).filter((m) => m.verb === ClassVerb.Classifies) };
 };
 
-const anyOf = (kind: string, feature: string | null | undefined) => {
+export const anyOf = (kind: string, feature: string | null | undefined) => {
   const tag = featureTag(feature);
   return tag ? `a ${kind}'s ${tag}` : `a ${kind}`;
 };
@@ -83,21 +81,6 @@ export const WhatItIs = ({ target, title = true }: { target: MentionTarget; titl
       {/* Until it names a particular thing, the search stays: saying which one replaces "a Neuron's AIS". */}
       {instances.data && classified.loaded && rows.length === 0 && <LinkFeature target={target} />}
     </section>
-  );
-};
-
-/**
- * What this data says about things (a `knowledge` page section on mikro's data pages), and
- * for each of them what happened to it, the projects it is in and its attributes.
- */
-export const EntitiesSection = ({ identifier, object }: { identifier: string; object: Object }) => {
-  const target = targetOf(identifier, object.id);
-  if (!target) return null;
-  return (
-    <>
-      <WhatItIs target={target} />
-      <AboutEntities target={target} />
-    </>
   );
 };
 

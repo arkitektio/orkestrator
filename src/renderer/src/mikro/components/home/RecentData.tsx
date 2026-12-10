@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HOME_PAGE_SIZE } from "./paging";
 import type { ApolloError } from "@apollo/client";
 import { FileIcon, Grid3x3 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -36,7 +37,7 @@ type Root = HomeRootsQuery["roots"][number];
 type HomeFile = NonNullable<HomeRootDetailsQuery["files"]>[number];
 type Series = { id: string; dataset: ListArrayDatasetFragment; series?: string | null };
 
-const PAGE = 12;
+const PAGE = HOME_PAGE_SIZE;
 /** Images a card shows before it says "+N more". */
 const MAX_SHOWN = 5;
 /** The narrowest a grid column may get, and the grid's gap, in px. */
@@ -360,7 +361,19 @@ const RootsPage = ({
   return null;
 };
 
-export const RecentData = ({ filters, onClear }: { filters?: MeasuredRootFilter; onClear?: () => void }) => {
+export const RecentData = ({
+  filters,
+  onClear,
+  title,
+  empty,
+}: {
+  filters?: MeasuredRootFilter;
+  onClear?: () => void;
+  /** In place of "Recent data" / "Matching data". */
+  title?: string;
+  /** Said when nothing matches, in place of the home page's "Nothing matches these filters". */
+  empty?: string;
+}) => {
   const client = useMikro();
   const [pages, setPages] = useState(1);
   const { ref, count } = useColumnCount();
@@ -417,7 +430,7 @@ export const RecentData = ({ filters, onClear }: { filters?: MeasuredRootFilter;
   const error = loaded.find((answer) => answer?.error)?.error;
   if (error) {
     return (
-      <HomeSection title={filtered ? "Matching data" : "Recent data"}>
+      <HomeSection title={title ?? (filtered ? "Matching data" : "Recent data")}>
         {pageRequests}
         <div className="flex flex-col gap-2">
           <ErrorNote error={error} title="Couldn't load the recent data" />
@@ -484,10 +497,10 @@ export const RecentData = ({ filters, onClear }: { filters?: MeasuredRootFilter;
     <div ref={ref} className="min-w-0">
       {pageRequests}
       {filtered && cards.length === 0 && rootsAnswered && (
-        <HomeSection title="Matching data">
+        <HomeSection title={title ?? "Matching data"}>
           <p className="text-sm text-muted-foreground">
-            Nothing matches these filters.{" "}
-            {onClear && (
+            {empty ?? "Nothing matches these filters."}{" "}
+            {!empty && onClear && (
               <button type="button" onClick={onClear} className="underline-offset-2 hover:underline">
                 Clear filters
               </button>
@@ -496,7 +509,7 @@ export const RecentData = ({ filters, onClear }: { filters?: MeasuredRootFilter;
         </HomeSection>
       )}
       {cards.length > 0 && (
-        <HomeSection title={filtered ? "Matching data" : "Recent data"}>
+        <HomeSection title={title ?? (filtered ? "Matching data" : "Recent data")}>
           <BentoGrid columns={count} rowHeight="11rem" style={{ gap: GAP }}>
             {cards}
           </BentoGrid>

@@ -1,20 +1,55 @@
 import { MikroEntity, MikroMeasurementEvent, MikroProtocol, MikroProtocolEvent } from "@/core/linkers";
 import { ScanLine, Syringe } from "lucide-react";
 import type React from "react";
+import { createContext, useContext, useState } from "react";
+import { cn } from "@/core/util/utils";
 import { Chip, When } from "../knowledge/parts";
 import type { HistoryEntryFragment, ListMeasurementEventFragment } from "../../api/graphql";
-import { agoLabel, formatParameters } from "./entityFacts";
+import { formatParameters } from "./entityFacts";
 import { featureTag } from "./features";
 import { measurementName } from "./Measurements";
 import { MentionSource } from "./MentionSource";
+import { relativeDayLabel } from "./relativeDays";
 
+/** `start` is null when no one knows when it was (a measurement may say so; an event always has a day). */
 type Entry =
   | { kind: "event"; start: string; key: string; entry: HistoryEntryFragment }
-  | { kind: "measurement"; start: string; key: string; measurement: ListMeasurementEventFragment };
+  | { kind: "measurement"; start: string | null; key: string; measurement: ListMeasurementEventFragment };
 
 /**
- * One row of the feed: the date (a link to the record itself), a marker on the rail, the
- * card beside it. Compact (a sidebar) puts the date above the card instead of in a gutter.
+ * What the rows' day distances are counted from: null is today, else the day of the row
+ * under the pointer (or keyboard focus), so hovering one row reads every other one as
+ * "5 d before" / "12 d after" it.
+ */
+const ReferenceDay = createContext<{ reference: string | null; pick: (start: string | null) => void }>({
+  reference: null,
+  pick: () => undefined,
+});
+
+/** The day, and under it how far it is from today or from the hovered row. */
+const DayLabel = ({ start }: { start: string }) => {
+  const { reference } = useContext(ReferenceDay);
+  const picked = reference === start;
+  return (
+    <span
+      className={cn(
+        "block text-[0.65rem] tabular-nums transition-colors",
+        // The hovered row is the reference: it says how far it is from today, tinted.
+        picked ? "font-medium text-primary" : reference ? "text-foreground/80" : "text-muted-foreground",
+      )}
+    >
+      {relativeDayLabel(start, picked ? null : reference)}
+    </span>
+  );
+};
+
+/**
+ * One row of the feed: the date (a link to the record itself) with how far it is from today
+ * (or from the hovered row) under it, a marker on the rail, the card beside it. Compact (a
+ * sidebar) puts the date above the card instead of in a gutter.
+ *
+ * A row no one knows the day of says UNKNOWN, on a dotted rail, at the start of the feed: it
+ * has no distance to anything, and hovering it measures the others from today again.
  */
 const Row = ({
   start,
@@ -23,27 +58,35 @@ const Row = ({
   compact,
   children,
 }: {
-  start: string;
+  start: string | null;
   date: (children: React.ReactNode) => React.ReactNode;
   marker: React.ReactNode;
   compact: boolean;
   children: React.ReactNode;
 }) => {
-  const when = date(
+  const { pick } = useContext(ReferenceDay);
+  const when = start ? (
     <>
-      <When at={start} />
-      <span className="text-[0.65rem] text-muted-foreground">{compact ? ` · ${agoLabel(start)}` : agoLabel(start)}</span>
-    </>,
+      {date(<When at={start} />)}
+      <DayLabel start={start} />
+    </>
+  ) : (
+    date(<span className="text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground">Unknown</span>)
   );
+  const asReference = { onMouseEnter: () => pick(start), onFocus: () => pick(start) };
   const rail = (
     <div className="relative flex justify-center">
-      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border" />
+      {start ? (
+        <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border" />
+      ) : (
+        <span className="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l-2 border-dotted border-muted-foreground/40" />
+      )}
       <span className="relative mt-2">{marker}</span>
     </div>
   );
   if (compact) {
     return (
-      <li className="relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 pb-2">
+      <li className="relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 pb-2" {...asReference}>
         {rail}
         <div className="min-w-0 pt-1.5 text-sm">
           <div className="text-xs">{when}</div>
@@ -53,7 +96,7 @@ const Row = ({
     );
   }
   return (
-    <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-3">
+    <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-3" {...asReference}>
       <div className="flex flex-col items-end pt-2 text-right">{when}</div>
       {rail}
       <div className="rounded-lg border border-border bg-card px-3 py-2">{children}</div>
@@ -211,6 +254,7 @@ export const EntityTimeline = ({
   compact?: boolean;
   empty?: string;
 }) => {
+  const [reference, pick] = useState<string | null>(null);
   const related = (entity: string) => entity === entityId || parts.has(entity) || (inherited && ancestors.has(entity));
   const entries: Entry[] = [
     ...history
@@ -218,8 +262,12 @@ export const EntityTimeline = ({
       .map((entry): Entry => ({ kind: "event", start: entry.event.start, key: `e${entry.id}`, entry })),
     ...measurements
       .filter((measurement) => measurement.measured.some((mention) => related(mention.entity.id)))
-      .map((measurement): Entry => ({ kind: "measurement", start: measurement.start, key: `m${measurement.id}`, measurement })),
-  ].sort((a, b) => (order === "oldest" ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start)));
+      .map((measurement): Entry => ({ kind: "measurement", start: measurement.start ?? null, key: `m${measurement.id}`, measurement })),
+  ].sort((a, b) => {
+    // What no one knows the day of comes first, before the dated story starts.
+    if (!a.start || !b.start) return (a.start ? 1 : 0) - (b.start ? 1 : 0);
+    return order === "oldest" ? a.start.localeCompare(b.start) : b.start.localeCompare(a.start);
+  });
 
   if (entries.length === 0) {
     return (
@@ -229,14 +277,21 @@ export const EntityTimeline = ({
     );
   }
   return (
-    <ol className="relative">
-      {entries.map((entry) =>
-        entry.kind === "event" ? (
-          <EventItem key={entry.key} entityId={entityId} entry={entry.entry} compact={compact} />
-        ) : (
-          <MeasurementItem key={entry.key} compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
-        ),
-      )}
-    </ol>
+    <ReferenceDay.Provider value={{ reference, pick }}>
+      <ol
+        className="relative"
+        onMouseLeave={() => pick(null)}
+        // Focus leaving the list (not moving between its links) goes back to today.
+        onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && pick(null)}
+      >
+        {entries.map((entry) =>
+          entry.kind === "event" ? (
+            <EventItem key={entry.key} entityId={entityId} entry={entry.entry} compact={compact} />
+          ) : (
+            <MeasurementItem key={entry.key} compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
+          ),
+        )}
+      </ol>
+    </ReferenceDay.Provider>
   );
 };

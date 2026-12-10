@@ -1,8 +1,9 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Columns3, Database, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
 import { CURATOR_ROLES } from "./components/entity/features";
+import { kindDataLink, kindSchemaLink } from "./components/entity/links";
 import { projectDesignLink } from "./components/project/links";
 import { editProtocolLink } from "./components/protocol/links";
 import {
@@ -220,6 +221,28 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
         variables: { id: kind.id },
       });
       dialog.openDialog("editkindfeatures", { kind: data.entityKind });
+    },
+  },
+  "edit-kind-schema": {
+    title: "Edit Schema",
+    description: "The columns its entities record and what it does",
+    icon: Columns3,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, navigate }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      navigate(kindSchemaLink(kind.id));
+    },
+  },
+  "kind-data": {
+    title: "Measured Data",
+    description: "The data measuring something of this kind, newest first",
+    icon: Database,
+    conditions: [{ type: "identifier", identifier: "@mikro/entitykind" }, { type: "nopartner" }],
+    execute: async ({ state, navigate }) => {
+      const [kind] = state.left;
+      if (!kind) throw new Error("Which kind?");
+      navigate(kindDataLink(kind.id));
     },
   },
   "add-behaviour": {

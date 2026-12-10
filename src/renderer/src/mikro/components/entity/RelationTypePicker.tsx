@@ -44,11 +44,14 @@ export const RelationTypePicker = ({
   onChange,
   creating,
   onCreating,
+  allowCreate = true,
 }: {
   value: RelationTypeRefFragment | null;
   onChange: (type: RelationTypeRefFragment | null) => void;
   creating: boolean;
   onCreating: (creating: boolean) => void;
+  /** Off where the surrounding form has no `relationType` to make one in: only existing ones are picked. */
+  allowCreate?: boolean;
 }) => {
   const [search, setSearch] = useState("");
   const { data, loading } = useRelationTypesQuery({ variables: { search: search.trim() || undefined, pagination: { limit: 12 } } });
@@ -79,7 +82,7 @@ export const RelationTypePicker = ({
           </div>
         </>
       )}
-      <RoleGuard require={CURATOR_ROLES}>
+      {allowCreate && <RoleGuard require={CURATOR_ROLES}>
         {creating ? (
           <>
             <NewRelationTypeFields />
@@ -101,7 +104,7 @@ export const RelationTypePicker = ({
             <Plus className="mr-1 h-3 w-3" /> New relation type
           </Button>
         )}
-      </RoleGuard>
+      </RoleGuard>}
     </div>
   );
 };

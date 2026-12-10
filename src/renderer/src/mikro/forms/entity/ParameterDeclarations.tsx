@@ -1,7 +1,8 @@
-import { keyOf } from "../../components/entity/parameterKeys";
+import { keyLabel, keyOf } from "../../components/entity/parameterKeys";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
-import { Boxes, Calendar, Hash, ListChecks, Plus, Ruler, Sparkles, ToggleLeft, Type, X } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { Boxes, Calendar, GripVertical, Hash, ListChecks, Lock, Plus, Ruler, Sparkles, ToggleLeft, Type, X } from "lucide-react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ParameterType, type ParameterFragment } from "../../api/graphql";
 import { type IconChoice, IconChoices } from "../../components/entity/reagentIcons";
@@ -80,6 +81,23 @@ export const DeclarationRowFields = ({
   );
 };
 
+/** A row that cannot be changed here: its name and sort, and why. */
+const LockedRow = ({ row, reason }: { row: DeclarationRow; reason: ReactNode }) => {
+  const sort = COLUMN_TYPES.find((choice) => choice.value === row.type);
+  const Icon = sort?.icon ?? Lock;
+  return (
+    <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-dashed px-3 py-1.5">
+      <span className="text-sm font-medium">{keyLabel(row.key)}</span>
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <Icon className="h-3 w-3" /> {sort?.label ?? row.type.toLowerCase()}
+      </span>
+      <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+        <Lock className="h-3 w-3" /> {reason}
+      </span>
+    </div>
+  );
+};
+
 /**
  * Rows of `{key, type, unit, choices}` at `name`: a protocol's or a
  * participant's parameters, a kind's attributes. Each is a name and what sort
@@ -93,8 +111,14 @@ export const ParameterDeclarations = ({
   add = "Add",
   placeholder = "volume",
   columns,
+  locked,
+  sortable,
 }: {
   name: string;
+  /** Why a row cannot be changed here (a column a behaviour fills), or nothing. It is kept as it is, and can still be moved. */
+  locked?: (row: DeclarationRow) => ReactNode | undefined;
+  /** Rows can be put in order: dragged by their grip, or moved with the arrow keys on it. The order is kept (a kind's table shows its columns so). */
+  sortable?: boolean;
   /** A kind's columns: kinds and peaks too, and one taken away is archived. */
   columns?: boolean;
   /** A heading; left out where a panel already names it. */
@@ -104,14 +128,74 @@ export const ParameterDeclarations = ({
   placeholder?: string;
 }) => {
   const { control } = useFormContext();
-  const { fields, append, remove } = useFieldArray({ control, name });
+  const { fields, append, remove, move } = useFieldArray({ control, name });
+  // Read live: a row is locked by what it is now, not what it was loaded as.
+  const rows = (useWatch({ control, name }) as DeclarationRow[] | undefined) ?? [];
+  const dragged = useRef<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
   return (
     <div className="grid gap-2">
       {title && <span className="text-sm font-medium">{title}</span>}
       {fields.length === 0 && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
-      {fields.map((field, index) => (
-        <DeclarationRowFields key={field.id} name={`${name}.${index}`} onRemove={() => remove(index)} placeholder={placeholder} columns={columns} />
-      ))}
+      {fields.map((field, index) => {
+        const row = rows[index] ?? (field as unknown as DeclarationRow);
+        const reason = locked?.(row);
+        const body = reason ? (
+          <LockedRow row={row} reason={reason} />
+        ) : (
+          <DeclarationRowFields name={`${name}.${index}`} onRemove={() => remove(index)} placeholder={placeholder} columns={columns} />
+        );
+        if (!sortable) return <div key={field.id}>{body}</div>;
+        return (
+          <div
+            key={field.id}
+            className={`flex items-center gap-1 rounded-md ${over === index ? "ring-1 ring-primary" : ""}`}
+            onDragOver={(event) => {
+              if (dragged.current === null) return;
+              event.preventDefault();
+              setOver(index);
+            }}
+            onDragLeave={() => setOver((now) => (now === index ? null : now))}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragged.current !== null && dragged.current !== index) move(dragged.current, index);
+              dragged.current = null;
+              setOver(null);
+            }}
+          >
+            <button
+              type="button"
+              draggable
+              className="cursor-grab rounded p-1 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary active:cursor-grabbing"
+              aria-label={`Move ${keyLabel(row.key) || "this row"}: drag, or use the arrow keys`}
+              title="Drag to put it in order, or focus it and press ↑ / ↓"
+              onDragStart={(event) => {
+                dragged.current = index;
+                event.dataTransfer.effectAllowed = "move";
+                // Drag the whole row's picture, not just the grip.
+                const rowElement = event.currentTarget.parentElement;
+                if (rowElement) event.dataTransfer.setDragImage(rowElement, 12, 12);
+              }}
+              onDragEnd={() => {
+                dragged.current = null;
+                setOver(null);
+              }}
+              onKeyDown={(event) => {
+                const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : -1;
+                if (to < 0 || to >= fields.length) return;
+                event.preventDefault();
+                move(index, to);
+                // Keep the focus on the grip that moved.
+                const list = event.currentTarget.parentElement?.parentElement;
+                requestAnimationFrame(() => (list?.querySelectorAll<HTMLButtonElement>("button[draggable]")[to])?.focus());
+              }}
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+            <div className="min-w-0 flex-1">{body}</div>
+          </div>
+        );
+      })}
       <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => append(blankDeclaration())}>
         <Plus className="mr-1 h-3 w-3" /> {add}
       </Button>

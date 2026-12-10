@@ -38,6 +38,11 @@ export const ExperimentsPage = () => (
             label="Scene theme sync"
             description="Tint the app to the main layer's colormap while a scene or image is open (off by default)"
           />
+          <SwitchField
+            name="experimentDeveloperMode"
+            label="I am a developer"
+            description="Show developer tools in the app, such as Copy as code beside a filter row: the query behind the view, with the filters applied right now (off by default)"
+          />
         </CardContent>
       </Card>
       {/* Not a recent feature on by default: off, and meant to stay off for most. */}

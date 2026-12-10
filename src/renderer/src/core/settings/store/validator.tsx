@@ -115,6 +115,11 @@ export const settingsValidator = zod.object({
    * (on by default) under Appearance; renamed so a saved "on" does not carry over.
    */
   experimentSceneThemeSync: zod.boolean(),
+  /**
+   * "I am a developer": developer-only affordances, such as "Copy as code"
+   * beside a filter row (`core/debug/CopyAsCode.tsx`).
+   */
+  experimentDeveloperMode: zod.boolean(),
 
   // ── Voice input (see `src/renderer/src/voice`) ──
   /** Master switch. Off means nothing voice-related is loaded or run. */
@@ -261,6 +266,7 @@ export const defaultSettings: Settings = {
   experimentAnnotationHover: true,
   experimentTaskIsland: true,
   experimentSceneThemeSync: false,
+  experimentDeveloperMode: false,
   voiceControl: false,
   voiceEngine: "native",
   voiceLanguage: "auto",

@@ -1,4 +1,5 @@
 import { CollaborationFilter } from "@/core/collaborations/CollaborationFilter";
+import { CopyAsCodeButton } from "@/core/debug/CopyAsCode";
 import { useSelf } from "@/core/connection/useSelf";
 import { useStructureOptions } from "@/core/modules/hooks/useStructureOptions";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
@@ -40,10 +41,12 @@ import {
   ChannelInput,
   EntityFilter,
   LineageStepInput,
+  HomeRootsDocument,
   MeasuredRootFilter,
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
+import { HOME_PAGE_SIZE } from "./paging";
 import { useSampleFilter } from "../filter/SampleFilter";
 import { useDerivedFilter } from "../filter/DerivedFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
@@ -431,6 +434,12 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
             }}
           />
         )}
+        {/* Developers only: the grid's first page, asked exactly as RecentData asks it. */}
+        <CopyAsCodeButton
+          service="mikro"
+          document={HomeRootsDocument}
+          variables={{ pagination: { offset: 0, limit: HOME_PAGE_SIZE }, filters: filters.filters }}
+        />
       </div>
       {sample.line}
       {((state.axis === "acquired" && hasRange) || state.specs.length > 0 || sample.active) && (

@@ -19,8 +19,7 @@ import { SparseDatasetDisplay } from "./displays/SparseDatasetDisplay";
 import { TableDatasetDisplay } from "./displays/TableDatasetDisplay";
 import { EntityDisplay, EntityKindDisplay, ProjectDisplay, ProtocolDisplay, ProtocolEventDisplay, MeasurementEventDisplay, ScalarDatasetDisplay } from "./displays/EntityDisplays";
 import { ChannelsSection } from "./components/entity/ChannelsSection";
-import { EntitiesSection } from "./components/entity/EntitiesSection";
-import { AtlasSection } from "./components/atlas/AtlasSection";
+import { KnowledgeSection } from "./components/entity/KnowledgeSection";
 import { AtlasDisplay, AtlasStructureDisplay } from "./displays/AtlasDisplays";
 import { InstrumentDisplay } from "./displays/InstrumentDisplay";
 import { StorageDisplay } from "./displays/StorageDisplay";
@@ -94,14 +93,15 @@ export const MIKRO_MODULE = defineModule({
     profileFeed: MIKRO_PROFILE_FEED,
     pageSections: [
       {
-        // What the data says about things: the entities it measures or marks, the kinds it shows.
+        // What the data is about: the sample it (or what it was made from) measures; for a
+        // shape, the structure it marks and the sample it lies in.
         id: "mikro.entities",
         title: "Entities",
         placement: "sidebar",
         slot: "knowledge",
         priority: 20,
         match: { identifiers: MENTION_IDENTIFIERS },
-        Component: EntitiesSection,
+        Component: KnowledgeSection,
       },
       {
         // What each channel shows, computed from the sample's stains (RFC-13 labelling).
@@ -112,16 +112,6 @@ export const MIKRO_MODULE = defineModule({
         priority: 22,
         match: { identifiers: ["@mikro/arraydataset"] },
         Component: ChannelsSection,
-      },
-      {
-        // The atlas regions a dataset is registered within (RFC-14, region tier).
-        id: "mikro.atlas",
-        title: "Atlas",
-        placement: "sidebar",
-        slot: "knowledge",
-        priority: 25,
-        match: { identifiers: ["@mikro/arraydataset"] },
-        Component: AtlasSection,
       },
       {
         // What expires within thirty days, under "Needs you" on the home page.

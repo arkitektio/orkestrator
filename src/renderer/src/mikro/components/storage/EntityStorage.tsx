@@ -9,7 +9,7 @@ import { Chip, Panel, When } from "../knowledge/parts";
 import { conditionsText, placeText } from "./storageFacts";
 
 /** "Freezer › Rack 3 › Box 12", each a link, and its slot. */
-const Place = ({ placement }: { placement: StoragePlacementFragment }) => (
+export const Place = ({ placement }: { placement: StoragePlacementFragment }) => (
   <span className="flex flex-wrap items-center gap-1">
     {placement.storage.path.map((storage, index) => (
       <Fragment key={storage.id}>

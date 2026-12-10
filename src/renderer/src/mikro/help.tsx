@@ -270,8 +270,31 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="One kind of thing: its entities, and the channels and shapes that show it."
       steps={[
-        <><b>Entities</b> is a table: one row each, one column for everything the kind records. Press <b>Add column</b> to record something more (genotype, sex), the pencil on a row to fill in its values, and <b>New</b> to make one of this kind.</>,
-        <>Press <b>Edit</b> to rename it, change what its entities record, or search a database under <b>Listed in</b> to link an entry.</>,
+        <><b>Entities</b> is a table: one row each, one column for everything the kind records. Press the pencil on a row to fill in its values, and <b>New</b> to make one of this kind.</>,
+        <>Press <b>Schema</b> (or <b>Edit columns</b> on the table) to change what its entities record and what the kind does.</>,
+        <>Press <b>Data</b> to see the newest data measuring something of this kind.</>,
+        <>Press <b>Edit</b> to rename it, or search a database under <b>Listed in</b> to link an entry.</>,
+      ]}
+    />
+  ),
+  entityKindData: (
+    <PageHelp
+      intro="The data measuring something of this kind, newest first: uploads and data that came on its own. What was computed from it is reached from its card."
+      steps={[
+        <>Click a card to open the file or the image; the images inside a file's card are their own.</>,
+        <>Press <b>Show more</b> for older data, and <b>Back</b> to return to the kind.</>,
+      ]}
+    />
+  ),
+  entityKindSchema: (
+    <PageHelp
+      intro="A kind's schema: the columns each of its entities records, in the order its table shows them, and what the kind does. Nothing changes until you press Save schema."
+      steps={[
+        <>Under <b>Columns</b>, press <b>Add column</b> to record something more (genotype, sex), change a column's sort or unit, or press the cross to archive it. Drag a column by its grip to put it in order, or focus the grip and press ↑ / ↓.</>,
+        <>A column marked <b>Behaviour column</b> holds what each one does of its own (its expiry, its peaks): it can't be changed on its own, only moved. Take the behaviour away first.</>,
+        <>Under <b>Behaviours</b>, press one of <b>Binds</b>, <b>Carries</b>, <b>Fluoresces</b>, <b>Expires</b>, <b>Relates</b> or <b>Stored</b> to add it, then fill in its fields. <b>Different for each</b> gives it a column each one fills in.</>,
+        <><b>Preview</b> shows the table with made-up rows as the schema would draw it. A kind that is <b>Stored</b> gets a <b>Stored in</b> column: where each one is kept.</>,
+        <>Press <b>Save schema</b>, or <b>Discard</b> to go back to what is saved. Under <b>Archived</b>, restore a column or relation taken away.</>,
       ]}
     />
   ),
@@ -290,7 +313,7 @@ export const MIKRO_HELP = {
       intro="One reagent: what it carries, what it binds, the species it was raised in, where it is excited and where it fluoresces, and its lots and preps."
       steps={[
         <>Under <b>What it does</b>, click what it binds or carries to open that kind.</>,
-        <>Press <b>New lot</b> beside <b>Lots and preps</b> to add the tube you actually have. <b>Add column</b> records something for every lot: a lot number, an expiry date, a dilution.</>,
+        <>Press <b>New lot</b> beside <b>Lots and preps</b> to add the tube you actually have. <b>Edit columns</b> records something for every lot: a lot number, an expiry date, a dilution.</>,
         <>Click a database chip under the title (such as <b>RRID:AB_…</b>) to open its entry in your browser.</>,
         <>Press <b>Edit</b> to rename it, change what it binds and carries, or search a database under <b>Listed in</b> to link an entry.</>,
       ]}
@@ -356,7 +379,7 @@ export const MIKRO_HELP = {
   atlasStructure: (
     <PageHelp
       intro="One structure of an atlas: where it sits in the tree, what it contains, and the datasets registered within it."
-      steps={[<>Register a dataset here with <b>Register in atlas…</b> on the dataset.</>]}
+      steps={[<>Register a dataset here with <b>Register in atlas…</b> in the dataset’s <b>Info</b> tab.</>]}
     />
   ),
   protocols: (
@@ -414,7 +437,7 @@ export const MIKRO_HELP = {
   scalarDataset: (
     <PageHelp
       intro="One value. What it was computed from is its lineage; what it is about is in the Knowledge tab."
-      steps={[<>Open <b>Knowledge</b> and press <b>Measures entity…</b> to say which thing it is about.</>]}
+      steps={[<>Open <b>Knowledge</b> and search for the thing it is about to link it.</>]}
     />
   ),
   sparseDatasets: (

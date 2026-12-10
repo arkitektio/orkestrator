@@ -29,7 +29,7 @@ import { LinkedEntries, NameFields, blank } from '../../components/entity/KindFo
 import { BEARS_HINT, BINDS_HINT, KindListField, PeakFields } from '../../components/entity/ReagentFields'
 import { IconChoices } from '../../components/entity/reagentIcons'
 import { CATEGORY_ICON } from '../../components/knowledge/icons'
-import { type DeclarationRow, declarationRows, declarationsOf, ParameterDeclarations } from './ParameterDeclarations'
+import { type DeclarationRow, declarationsOf, ParameterDeclarations } from './ParameterDeclarations'
 
 const ATTRIBUTES_TITLE = 'What each one of them records (genotype, sex, date of birth)'
 
@@ -114,7 +114,6 @@ type EditValues = {
   excitationPeak: string
   emissionPeak: string
   smiles: string
-  attributes: DeclarationRow[]
 }
 
 const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
@@ -125,8 +124,7 @@ const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
   bears: kind.bears.map((k) => k.id),
   excitationPeak: fluorescencesOf(kind)[0]?.excitation ?? '',
   emissionPeak: fluorescencesOf(kind)[0]?.emission ?? '',
-  smiles: kind.smiles ?? '',
-  attributes: declarationRows(kind.attributes)
+  smiles: kind.smiles ?? ''
 })
 
 const BEHAVIOUR_FIELDS = ['binds', 'bears', 'excitationPeak', 'emissionPeak'] as const
@@ -140,8 +138,7 @@ const changes = (
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(after) as (keyof EditValues)[]) {
     if (JSON.stringify(after[key]) === JSON.stringify(before[key])) continue
-    if (key === 'attributes') out[key] = declarationsOf(after.attributes)
-    else if ((BEHAVIOUR_FIELDS as readonly string[]).includes(key)) continue
+    if ((BEHAVIOUR_FIELDS as readonly string[]).includes(key)) continue
     else out[key] = after[key] === '' && key !== 'description' ? null : after[key]
   }
   if (BEHAVIOUR_FIELDS.some((key) => JSON.stringify(after[key]) !== JSON.stringify(before[key]))) {
@@ -166,7 +163,7 @@ const changes = (
 
 const entryKey = (entry: KindIdentifierInput) => `${entry.source}:${entry.accession}`
 
-/** Rename a kind, move it to another category, and say what it does as a reagent and where it is listed; its key stays. */
+/** Rename a kind, move it to another category, and say what it does as a reagent and where it is listed; its key stays. Its columns are its schema page's. */
 export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const [update] = useUpdateEntityKindMutation({
     refetchQueries: ['GetEntityKind', 'GetEntityKinds', 'ChannelLabelling']
@@ -249,7 +246,6 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
             />
             <DatabaseSearch key={searchRound} source={source} onSourceChange={setSource} onPick={link} />
           </div>
-          <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" columns />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save</Button>

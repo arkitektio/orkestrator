@@ -1,18 +1,14 @@
 import { MikroEntity, MikroProject } from "@/core/linkers";
 import { ErrorNote } from "@/core/ui/error-note";
-import { useMemo } from "react";
-import { useGetEntityQuery, useGetInstanceMentionsQuery, useGetProjectsQuery } from "../../api/graphql";
+import { type ReactNode, useMemo } from "react";
+import { useGetEntityQuery, useGetProjectsQuery } from "../../api/graphql";
 import { Panel } from "../knowledge/parts";
 import { EntityStoredAt } from "../storage/EntityStorage";
 import { EntityAttributes } from "./EntityAttributes";
 import { ancestorsOf } from "./entityFacts";
 import { EntityTimeline } from "./EntityTimeline";
 import { KindTile } from "./kindIcons";
-import { instanceFilterOf, type MentionTarget } from "./mentionTargets";
 import { RecordEventButton } from "./RecordEventButton";
-
-/** Past this many, a data page links the things it is about instead of unfolding each. */
-const UNFOLDED = 3;
 
 const NO_PARTS: ReadonlySet<string> = new Set();
 
@@ -49,9 +45,22 @@ const ProjectsPanel = ({ entity }: { entity: string }) => {
  * One thing the data is about, for a sidebar: where it is kept now (when it is stored), what
  * happened to it from first to last (with what reached it through what it is part of), the
  * projects it is in, and its attributes,
- * changed in place or in their dialog, with the values they held before.
+ * changed in place or in their dialog, with the values they held before. `action` sits at
+ * the header's right (what can be undone about the link), `note` under the name (the
+ * feature, the image it is known through); `header={false}` leaves the name out, for a
+ * place that already shows it (an unfolded row).
  */
-const AboutEntity = ({ id }: { id: string }) => {
+export const AboutEntity = ({
+  id,
+  action,
+  note,
+  header = true,
+}: {
+  id: string;
+  action?: ReactNode;
+  note?: ReactNode;
+  header?: boolean;
+}) => {
   const { data, error } = useGetEntityQuery({ variables: { id } });
   const entity = data?.entity;
   const ancestors = useMemo(() => new Set(entity ? ancestorsOf(entity).map((ancestor) => ancestor.id) : []), [entity]);
@@ -59,15 +68,19 @@ const AboutEntity = ({ id }: { id: string }) => {
   if (!entity) return null;
   return (
     <div className="grid gap-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <KindTile kind={entity.kind} size="sm" />
-        <div className="min-w-0">
-          <MikroEntity.DetailLink object={entity} className="block truncate text-sm font-medium hover:underline">
-            {entity.name}
-          </MikroEntity.DetailLink>
-          <div className="truncate text-xs text-muted-foreground">{entity.kind.label}</div>
+      {header && (
+        <div className="flex min-w-0 items-start gap-2">
+          <KindTile kind={entity.kind} size="sm" />
+          <div className="min-w-0 flex-1">
+            <MikroEntity.DetailLink object={entity} className="block truncate text-sm font-medium hover:underline">
+              {entity.name}
+            </MikroEntity.DetailLink>
+            <div className="truncate text-xs text-muted-foreground">{entity.kind.label}</div>
+            {note && <div className="truncate text-xs text-muted-foreground">{note}</div>}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
-      </div>
+      )}
       <EntityStoredAt entity={entity.id} />
       <Panel title="Timeline">
         <div className="grid gap-2">
@@ -87,25 +100,6 @@ const AboutEntity = ({ id }: { id: string }) => {
       </Panel>
       <ProjectsPanel entity={entity.id} />
       <EntityAttributes entity={entity} history={entity.attributeHistory} columns={1} />
-    </div>
-  );
-};
-
-/** For each thing the data is about (a few at most), where it is kept, its story, projects and attributes. */
-export const AboutEntities = ({ target }: { target: MentionTarget }) => {
-  const { data } = useGetInstanceMentionsQuery({ variables: { filters: instanceFilterOf(target), pagination: { limit: 100 } } });
-  const ids = useMemo(() => [...new Set((data?.instanceMentions ?? []).map((mention) => mention.entity.id))], [data]);
-  if (ids.length === 0) return null;
-  return (
-    <div className="grid gap-6 border-t border-border/50 p-3">
-      {ids.slice(0, UNFOLDED).map((id) => (
-        <AboutEntity key={id} id={id} />
-      ))}
-      {ids.length > UNFOLDED && (
-        <p className="text-xs text-muted-foreground">
-          And {ids.length - UNFOLDED} more: open them from the list above.
-        </p>
-      )}
     </div>
   );
 };

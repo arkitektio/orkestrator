@@ -173,14 +173,11 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
   const said = labelling.channels.some(
     (c) => c.fluorophores.length || c.shows.length || c.candidates.length
   )
+  // Measuring nothing, the sidebar is the search to say which sample it is (KnowledgeSection);
+  // the channels follow once the sample's stains can be read.
+  if (labelling.entities.length === 0 && !said) return null
   return (
     <div className="grid gap-2 p-3">
-      {labelling.entities.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Measures nothing yet: say which sample it is, and its stains are read from the sample's
-          events.
-        </p>
-      )}
       {labelling.entities.length > 0 && !labelling.acquiredAt && (
         <p className="text-xs text-muted-foreground">
           Acquisition time unknown: every stain of the sample counts.

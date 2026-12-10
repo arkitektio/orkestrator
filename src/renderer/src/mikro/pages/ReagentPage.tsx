@@ -3,11 +3,11 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
-import { Pencil, Sparkles } from "lucide-react";
-import { Navigate } from "react-router-dom";
+import { Columns3, Pencil } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
 import { KindCategory, useGetEntityKindQuery } from "../api/graphql";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
-import { ArchivedColumns } from "../components/entity/ArchivedColumns";
+import { kindSchemaLink } from "../components/entity/links";
 import { StructureView } from "../components/entity/KindStructure";
 import { MoleculeView3D } from "../components/entity/molecule3d/MoleculeView3D";
 import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
@@ -44,8 +44,10 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
           <Button variant="outline" size="sm" onClick={() => openDialog("editentitykind", { kind }, { size: "medium" })}>
             <Pencil className="mr-1 h-3 w-3" /> Edit
           </Button>
-          <Button variant="outline" size="sm" onClick={() => openDialog("addbehaviour", { kind: kind.id })}>
-            <Sparkles className="mr-1 h-3 w-3" /> Add behaviour
+          <Button asChild variant="outline" size="sm">
+            <Link to={kindSchemaLink(kind.id)}>
+              <Columns3 className="mr-1 h-3 w-3" /> Schema
+            </Link>
           </Button>
           <PinKindButton kind={kind} />
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
@@ -97,7 +99,6 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
           </Panel>
         )}
         <KindEntityTable kind={kind} title="Lots and preps" one="lot" />
-        <ArchivedColumns kind={kind} />
         <ShownIn kind={kind.id} />
       </PageBody>
     </MikroEntityKind.ModelPage>

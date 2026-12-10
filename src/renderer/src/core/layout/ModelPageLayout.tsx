@@ -151,8 +151,12 @@ export const ModelPageLayout = ({
   const datum = smartRegistry.isDatum(identifier);
   // The two host-drawn sidebars, filled by whichever modules contribute to
   // their slot (kraph: knowledge, alpaka: chat), each behind its own guard.
+  // One scrolling column the whole tab tall, so a section can also fill it (an
+  // empty state centred in the sidebar) rather than only stack.
   const knowledgeSidebar = (
-    <SlotSections slot="knowledge" identifier={identifier} object={object} />
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <SlotSections slot="knowledge" identifier={identifier} object={object} />
+    </div>
   );
 
   const chatTab = (
