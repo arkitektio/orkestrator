@@ -11,6 +11,8 @@ import { CATEGORY_LABEL } from "../entity/categories";
 
 type Pick = { value: string | null; set: (next: string | null) => void };
 
+export const SAMPLE_CATEGORIES = [KindCategory.Subject, KindCategory.Specimen, KindCategory.Structure, KindCategory.Other];
+
 const THINGS = [KindCategory.Subject, KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent, KindCategory.Other];
 
 /** A category from the URL, or none for a value that is not one. */
@@ -30,15 +32,17 @@ export const CategoryPicker = ({ pick, regions = false, reagents = true, label =
 
 /**
  * A kind. `label`/`defaultLabel`/`icon` say what the pick means where it is not "the
- * kind of the thing" (stained with, a channel shows); `everything` offers regions too.
+ * kind of the thing" (stained with, a channel shows); `category` narrows the offer to
+ * one category or several.
  */
 /**
  * The options each picker offers, as hooks of their own so a summary of what is picked
  * (a pill's label, a chip) names it from the very same cached list.
  */
-export const useKindOptions = (category?: KindCategory): FilterOption[] => {
+export const useKindOptions = (category?: KindCategory | KindCategory[]): FilterOption[] => {
+  const categories = category === undefined ? THINGS : Array.isArray(category) ? category : [category];
   const { data } = useGetEntityKindsQuery({
-    variables: { filters: { category: category ? [category] : THINGS }, pagination: { limit: 300 } },
+    variables: { filters: { category: categories }, pagination: { limit: 300 } },
     fetchPolicy: "cache-first",
   });
   return (data?.entityKinds ?? []).map((kind) => ({ value: kind.id, label: kind.label }));
@@ -66,7 +70,7 @@ export const KindPicker = ({
   icon = Tag,
 }: {
   pick: Pick;
-  category?: KindCategory;
+  category?: KindCategory | KindCategory[];
   label?: string;
   defaultLabel?: string;
   icon?: LucideIcon;

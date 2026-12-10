@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type SamplePicks, sampleChips, sampleFilters, sampleSummary } from "./SampleFilter";
 
 const none: SamplePicks = {
+  kind: null,
   protocol: null,
   applied: null,
   after: null,
@@ -36,6 +37,12 @@ describe("sampleFilters", () => {
     });
   });
 
+  it("asks what kind of sample it is, counting what it is part of", () => {
+    expect(sampleFilters({ ...none, kind: "slice", storage: "3" })).toEqual({
+      about: { withinKinds: ["slice"], storedIn: { storage: "3", deep: true } },
+    });
+  });
+
   it("asks where it is without asking what it underwent", () => {
     expect(sampleFilters({ ...none, storage: "3" })).toEqual({
       about: { storedIn: { storage: "3", deep: true } },
@@ -46,11 +53,12 @@ describe("sampleFilters", () => {
 describe("sampleChips", () => {
   const day = (date: Date) => date.toISOString().slice(0, 10);
   const friday = new Date("2026-10-16T00:00:00Z");
-  const labels = { protocol: "Staining", applied: "AF488", storage: "Basement › Freezer B2", shows: "MAP2", fluorophore: "AF488" };
+  const labels = { kind: "Mouse", protocol: "Staining", applied: "AF488", storage: "Basement › Freezer B2", shows: "MAP2", fluorophore: "AF488" };
 
   it("reads the picks as one sentence, in the popover's order", () => {
-    const chips = sampleChips({ ...none, protocol: "7", applied: "488", before: friday, storage: "3" }, labels, day);
+    const chips = sampleChips({ ...none, kind: "mouse", protocol: "7", applied: "488", before: friday, storage: "3" }, labels, day);
     expect(chips.map((chip) => `${chip.prefix} ${chip.name}`)).toEqual([
+      "from a Mouse",
       "underwent Staining",
       "applied, carrying AF488",
       "treated before 2026-10-16",

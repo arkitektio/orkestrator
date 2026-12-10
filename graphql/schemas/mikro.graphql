@@ -7140,6 +7140,11 @@ input EntityFilter {
 
   """Only entities that underwent a protocol"""
   underwent: UnderwentInput
+
+  """
+  Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any
+  """
+  withinKinds: [ID!]
 }
 
 """

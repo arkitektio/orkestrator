@@ -5463,6 +5463,8 @@ export type EntityFilter = {
   storedIn?: InputMaybe<StoredInInput>;
   /** Only entities that underwent a protocol */
   underwent?: InputMaybe<UnderwentInput>;
+  /** Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any */
+  withinKinds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 /** A kind of thing (Animal, Cell, Nucleus, MAP2). Flat: kinds have no parents */

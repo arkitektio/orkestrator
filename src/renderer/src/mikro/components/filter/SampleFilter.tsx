@@ -3,13 +3,24 @@ import { DateTimeRangePicker } from "@/core/ui/date-time-range-picker";
 import { FilterTrigger } from "@/core/ui/filter-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { parseAsIsoDateTime, useQueryState } from "@/core/util/hooks/use-search-param-state";
-import { Archive, ClipboardList, Droplet, FlaskConical, type LucideIcon, Microscope, RotateCcw, X } from "lucide-react";
+import {
+  Archive,
+  ClipboardList,
+  Droplet,
+  FlaskConical,
+  type LucideIcon,
+  Microscope,
+  RotateCcw,
+  Shapes,
+  X,
+} from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import type { ChannelInput, EntityFilter, UnderwentInput } from "../../api/graphql";
 import { useUrlPick } from "../knowledge/filters";
 import {
   KindPicker,
   ProtocolPicker,
+  SAMPLE_CATEGORIES,
   StoragePicker,
   useKindOptions,
   useProtocolOptions,
@@ -17,15 +28,15 @@ import {
 } from "../knowledge/pickers";
 
 /**
- * What the data is about, as `measuredArrayDatasets` and `measuredRoots` ask it: the
- * sample's history (what it underwent, what was put on it, between when), where it is
- * stored now, and what a channel shows. "The volumes of what was stained with Alexa 488
+ * What the data is about, as `measuredArrayDatasets` and `measuredRoots` ask it: what kind
+ * of sample it is, its history (what it underwent, what was put on it, between when), where
+ * it is stored now, and what a channel shows. "The volumes of what was stained with Alexa 488
  * before Friday and is in the basement" is protocol + applied + before + stored in, under
  * the Spec pill's VOLUME.
  *
  * Every hop is the server's: the sample is anything a dataset MEASURES, and everything it
  * is part of counts (a cell was stained because its slice was; a cell is where its slide
- * is). `applied` asks what the applied reagent *carries*, through any chain of BEARS, so
+ * is; a cell of a brain slice is from a brain slice). `applied` asks what the applied reagent *carries*, through any chain of BEARS, so
  * "Alexa 488" finds the secondary antibody conjugated with it. The channel facts are the
  * server's stored labelling; one resting on a column you are blind to is not offered.
  *
@@ -33,6 +44,8 @@ import {
  * are the lists' own ranges). Each part is left off the query when unset.
  */
 export type SamplePicks = {
+  /** The sample's kind, or the kind of what it is part of (`withinKinds`). */
+  kind: string | null;
   protocol: string | null;
   applied: string | null;
   after: Date | null;
@@ -53,7 +66,7 @@ export type SamplePicks = {
 export const sampleFilters = (
   picks: SamplePicks,
 ): { about?: EntityFilter; channel?: ChannelInput } => {
-  const { protocol, applied, after, before, storage, shows, fluorophore } = picks;
+  const { kind, protocol, applied, after, before, storage, shows, fluorophore } = picks;
   const underwent: UnderwentInput | undefined =
     protocol || applied || after || before
       ? {
@@ -64,8 +77,10 @@ export const sampleFilters = (
         }
       : undefined;
   const about: EntityFilter | undefined =
-    underwent || storage
+    kind || underwent || storage
       ? {
+          // What it is part of counts: a cell of a brain slice is from a brain slice.
+          ...(kind ? { withinKinds: [kind] } : {}),
           ...(underwent ? { underwent } : {}),
           // Deep: a freezer holds what its racks and boxes hold.
           ...(storage ? { storedIn: { storage, deep: true } } : {}),
@@ -79,9 +94,9 @@ export const sampleFilters = (
 };
 
 /** The names of what is picked, as the pickers list them; missing while a list loads. */
-export type SampleLabels = Partial<Record<"protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
+export type SampleLabels = Partial<Record<"kind" | "protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
 
-export type SampleChipKey = "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
+export type SampleChipKey = "kind" | "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
 
 /** One picked part, said as a phrase: `prefix` in quiet text, then the `name` it picked. */
 export type SampleChip = { key: SampleChipKey; prefix: string; name: string };
@@ -89,7 +104,7 @@ export type SampleChip = { key: SampleChipKey; prefix: string; name: string };
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * The picks as phrases that read as one sentence about the sample ("underwent Staining ·
+ * The picks as phrases that read as one sentence about the sample ("from a Mouse · underwent Staining ·
  * applied, carrying AF488 · treated before 16 Oct 2026 · now in Basement › Freezer B2"),
  * in the order the popover asks them. A fluorophore beside a `shows` is on the same
  * channel -- the server asks both of one channel -- so it reads "through".
@@ -110,6 +125,7 @@ export const sampleChips = (
           ? { key: "treated", prefix: "treated before", name: formatDate(before) }
           : null;
   const chips: (SampleChip | null)[] = [
+    picks.kind ? { key: "kind", prefix: "from a", name: named("kind") } : null,
     picks.protocol ? { key: "protocol", prefix: "underwent", name: named("protocol") } : null,
     picks.applied ? { key: "applied", prefix: "applied, carrying", name: named("applied") } : null,
     treated,
@@ -177,6 +193,7 @@ const Chip = ({ chip, onRemove }: { chip: SampleChip; onRemove: () => void }) =>
  * removable chips saying what is picked, for under the filter row.
  */
 export const useSampleFilter = () => {
+  const kind = useUrlPick("sampleKind");
   const protocol = useUrlPick("treated");
   const applied = useUrlPick("applied");
   const storage = useUrlPick("storedIn");
@@ -190,10 +207,12 @@ export const useSampleFilter = () => {
 
   // The same cached lists the pickers show, so a chip names what its picker names.
   const kinds = useKindOptions();
+  const sampleKinds = useKindOptions(SAMPLE_CATEGORIES);
   const protocols = useProtocolOptions();
   const storages = useStorageOptions();
 
   const picks: SamplePicks = {
+    kind: kind.value,
     protocol: protocol.value,
     applied: applied.value,
     after,
@@ -203,6 +222,7 @@ export const useSampleFilter = () => {
     fluorophore: fluorophore.value,
   };
   const chips = sampleChips(picks, {
+    kind: labelOf(sampleKinds, kind.value),
     protocol: labelOf(protocols, protocol.value),
     applied: labelOf(kinds, applied.value),
     storage: labelOf(storages, storage.value),
@@ -217,7 +237,7 @@ export const useSampleFilter = () => {
     () => sampleFilters(picks),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [protocol.value, applied.value, afterKey, beforeKey, storage.value, shows.value, fluorophore.value],
+    [kind.value, protocol.value, applied.value, afterKey, beforeKey, storage.value, shows.value, fluorophore.value],
   );
 
   const clearTreated = () => {
@@ -226,6 +246,7 @@ export const useSampleFilter = () => {
     setPickerKey((key) => key + 1);
   };
   const remove: Record<SampleChipKey, () => void> = {
+    kind: kind.clear,
     protocol: protocol.clear,
     applied: applied.clear,
     treated: clearTreated,
@@ -234,7 +255,7 @@ export const useSampleFilter = () => {
     fluorophore: fluorophore.clear,
   };
   const clear = () => {
-    [protocol, applied, storage, shows, fluorophore].forEach((pick) => pick.clear());
+    [kind, protocol, applied, storage, shows, fluorophore].forEach((pick) => pick.clear());
     clearTreated();
   };
 
@@ -253,6 +274,9 @@ export const useSampleFilter = () => {
             stained when its slice was, and is where its slide is.
           </span>
         </div>
+        <Section icon={Shapes} title="What the sample is" hint="Its kind, or the kind of what it is part of">
+          <KindPicker pick={kind} category={SAMPLE_CATEGORIES} label="Sample kind" defaultLabel="Any kind" icon={Shapes} />
+        </Section>
         <Section
           icon={ClipboardList}
           title="What the sample underwent"
