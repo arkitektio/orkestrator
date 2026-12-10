@@ -5,6 +5,7 @@ import { AnnotationKind } from "@/mikro/api/graphql";
 import { DEFAULT_TRACE_WEIGHTS, type TraceWeights } from "./enhancers/paths/vectorTrace/traceCost";
 import type { TraceDepth } from "./enhancers/paths/vectorTrace/traceBox";
 import type { DisplayMode } from "../../platform/stores/modeStore";
+import type { MarkingTarget } from "./marking/markingTarget";
 
 /**
  * The drawing tool types the drawer implements. Each maps to a AnnotationKind for
@@ -253,6 +254,18 @@ export interface RoiDrawingState {
   ) => void;
   setPendingPrimitiveAnchor: (anchor: [number, number, number] | null) => void;
   setPrimitiveSessionActive: (active: boolean) => void;
+  /**
+   * What every shape drawn is said to be, while armed: a feature of a
+   * structure in the scene's sample (`marking/markingTarget.ts`). Null draws
+   * shapes that are nothing yet, as before. Read at the moment the server
+   * confirms a shape (`useCreateSceneAnnotation`), never subscribed by the
+   * hot layer components.
+   */
+  markingTarget: MarkingTarget | null;
+  setMarkingTarget: (target: MarkingTarget | null) => void;
+  /** The place structures are listed in and new ones go into: a sample, or what it is part of. */
+  markingWithin: string | null;
+  setMarkingWithin: (within: string | null) => void;
 }
 
 export const createRoiDrawingStore = () =>
@@ -301,6 +314,16 @@ export const createRoiDrawingStore = () =>
       setPrimitiveSessionActive: (active) =>
         set((state) => {
           state.primitiveSessionActive = active;
+        }),
+      markingTarget: null,
+      setMarkingTarget: (target) =>
+        set((state) => {
+          state.markingTarget = target;
+        }),
+      markingWithin: null,
+      setMarkingWithin: (within) =>
+        set((state) => {
+          state.markingWithin = within;
         }),
       addDrawnRoi: (roi) =>
         set((state) => {

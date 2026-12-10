@@ -3656,13 +3656,16 @@ export type CreateHeatmapGridLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label) */
+/** Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity` */
 export type CreateInstanceMentionInput = {
-  entity: Scalars['ID']['input'];
+  /** The thing; or `newEntity` */
+  entity?: InputMaybe<Scalars['ID']['input']>;
   /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
   feature?: Scalars['String']['input'];
   /** (MEASURES) The measurement that acquired the data (default: its other data's, else a new one over its acquisition window) */
   measurement?: InputMaybe<Scalars['ID']['input']>;
+  /** A new thing, made with this mention; or `entity` */
+  newEntity?: InputMaybe<NewEntityInput>;
   /** (MEASURES from an anchor) Where in the entity: a REGION kind's id */
   region?: InputMaybe<Scalars['ID']['input']>;
   /** As `region`, by key (made as a REGION on first ask) */
@@ -4743,6 +4746,31 @@ export type DerivedFromInput = {
   valueRelation?: InputMaybe<ValueRelation>;
 };
 
+/** A source dataset and a dataset made from it along `derivedPairs`' steps: one training pair */
+export type DerivedPair = {
+  __typename?: 'DerivedPair';
+  /** What the last step admitted, made from `source` */
+  derived: ArrayDataset;
+  /** Where `derived`'s voxels land on `sourceLens` (the whole source when null), composed. Computed per pair: ask only when needed */
+  placement?: Maybe<LensPlacement>;
+  /** The dataset `sources` admitted */
+  source: ArrayDataset;
+  /** The lens of `source` the first step was computed from -- a channel, a crop, or the whole dataset. Null when that hop was no derivation edge */
+  sourceLens?: Maybe<ArrayLens>;
+};
+
+/** Which pairs `derivedPairs` keeps when one source has several matches */
+export enum DerivedPick {
+  /** Every match: a source with n matches is n pairs */
+  All = 'ALL',
+  /** The oldest match per source */
+  Earliest = 'EARLIEST',
+  /** The newest match per source */
+  Latest = 'LATEST',
+  /** Exactly one match per source; several refuse the query, naming those sources */
+  Only = 'ONLY'
+}
+
 /** One thing made from a `descendants` root, as a tile names it */
 export type DescendantNode = {
   __typename?: 'DescendantNode';
@@ -5322,8 +5350,12 @@ export type Entity = {
   reference?: Maybe<Scalars['String']['output']>;
   /** Its relations, either end: those from it read by their label, those to it by their inverse. Archived ones are left out */
   relations: Array<Relation>;
+  /** The nearest thing it is part of that is a SPECIMEN: the slice a cell lies in; null when none */
+  sample?: Maybe<Entity>;
   /** Scalars about it: measuring it, or computed one hop from data that measures or marks it */
   scalars: Array<ScalarDataset>;
+  /** The nearest thing it is part of that is a SUBJECT: the animal a slice was cut from; null when none */
+  subject?: Maybe<Entity>;
   /** The attributes you are blind to: kept from you by a project it is in */
   withheldAttributes: Array<Scalars['String']['output']>;
 };
@@ -5434,6 +5466,8 @@ export type EntityFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only the subjects a project's group sorted in */
   inGroup?: InputMaybe<InGroupInput>;
+  /** True: only entities part of a SPECIMEN or SUBJECT, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of) */
+  inSample?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only entities of this kind (its id) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities of this kind (its key) */
@@ -9035,6 +9069,25 @@ export type MapAxisTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** One feature of one structure a shape about to be drawn may mark: `soma` of Neuron 7 */
+export type MarkingOption = {
+  __typename?: 'MarkingOption';
+  /** Its kind, why it is offered first (marked here, marked lately), and what the feature is */
+  description?: Maybe<Scalars['String']['output']>;
+  entity: Scalars['ID']['output'];
+  feature: Scalars['String']['output'];
+  /** Its kind's label */
+  group: Scalars['String']['output'];
+  /** `soma of Neuron 7`; the thing's name for the whole of it */
+  label: Scalars['String']['output'];
+  /** How many shapes and mask labels mark this feature of it */
+  marks: Scalars['Int']['output'];
+  /** The feature is ONE and already marked: another mark is refused until that one is unlinked */
+  taken: Scalars['Boolean']['output'];
+  /** `<entity id>:<feature key>`, as `featureOptions(values:)` takes it back */
+  value: Scalars['String']['output'];
+};
+
 export type MeasuredArrayDatasetFilter = {
   AND?: InputMaybe<MeasuredArrayDatasetFilter>;
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
@@ -10323,6 +10376,8 @@ export type Mutation = {
   setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
   setLensDefaultScene: Lens;
+  /** Say what a thing that is part of nothing is in; it and its parts go below it. Said once: a thing already in something is never moved, and a thing cannot be in its own part */
+  setPartOf: Entity;
   /** Name the positions a lens pins (a channel, a frame), or remove the name: how a lens is named. The name sits at the coordinate anchor of those positions, beside what ingest recorded there, and every lens pinning them -- this one, its crops, the sub-lens a scene draws the channel through -- is called by it (`Lens.name`). A crop is named by the annotation it was cut to, a container by its own name */
   setPositionLabel: Lens;
   /** Set what a project's members are read by: its readout's rows and measures, as a new version (unless nothing changed). Its owner only */
@@ -11395,6 +11450,11 @@ export type MutationSetLensDefaultSceneArgs = {
 };
 
 
+export type MutationSetPartOfArgs = {
+  input: SetPartOfInput;
+};
+
+
 export type MutationSetPositionLabelArgs = {
   input: SetPositionLabelInput;
 };
@@ -11962,6 +12022,18 @@ export type NetworkSample = SampleStep & {
   store: KonnektionStore;
   /** The coordinate system whose contents are the map. Equal to the queried system when the thing's own contents are the map (a label mask, a mesh collection); a different, array-backed system when the map is a separate field. `consumes` is stated in this system's axis order */
   system: CoordinateSystem;
+};
+
+/** A thing made with its first mention, in the same transaction: a mention refused takes it back */
+export type NewEntityInput = {
+  /** Its kind, by id */
+  kind?: InputMaybe<Scalars['ID']['input']>;
+  /** Its kind, by key, made on first ask; for a MARKS a STRUCTURE (a kind still OTHER becomes one) */
+  kindKey?: InputMaybe<Scalars['String']['input']>;
+  /** Its name; left out, its kind's next (`Neuron 8`), picked with the kind locked so two at once never share one */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** What it is in; left out, for a MARKS of a kind that is not measured, the sample the data under the source measures (the most specific, nearest one; several are refused, none leaves it in nothing) */
+  partOf?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export enum ObjectiveCorrectionKind {
@@ -13765,6 +13837,8 @@ export type Query = {
   dataArrays: Array<DataArray>;
   /** What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so) */
   derivedLineage: Lineage;
+  /** Pairs of a source dataset and a dataset made from it -- an image and its segmentation, for training. From every dataset `sources` admits, one direct derivation hop per step, each into a dataset that step's filter admits (its app, its task, its segmentation...): the last step's datasets are the pairs. `pick` says what one source with several matches keeps. Refuses rather than cuts a pair short: too many sources or ways is an error */
+  derivedPairs: Array<DerivedPair>;
   /** What was made from each of many containers or files, `down` hops deep, in one walk: a page of tiles asks once rather than once per tile. Kind-blind like `lineage` -- a table uploaded on its own is a root just as a converted series is -- but downstream only, and without the edges, lenses and arrays `lineage` carries. `limit` is shared by every root; `fanout` caps the hops per node. A root another organization owns answers nothing, so the result can be shorter than `starts` */
   descendants: Array<Descendants>;
   /** The descriptors of one object by its structure's identifier, as a port's `requires` and a runtime formula read them. Empty for an unknown identifier, or an object the organization cannot see. */
@@ -13843,6 +13917,8 @@ export type Query = {
   lineageStepOptions: LineageStepOptions;
   /** Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored */
   lookupKinds: Array<KindCandidate>;
+  /** Before a shape is drawn: the features of the STRUCTUREs inside a sample that a shape of `annotationKind` may mark, as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last */
+  markingOptions: Array<MarkingOption>;
   /** What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored */
   measured: Array<MeasuredNode>;
   /** List array datasets, filtered also by what they are about: `about` takes an entity filter (what underwent which protocol with what applied, where it is stored, ...) */
@@ -14234,6 +14310,13 @@ export type QueryDerivedLineageArgs = {
 };
 
 
+export type QueryDerivedPairsArgs = {
+  pick?: DerivedPick;
+  sources: ArrayDatasetFilter;
+  steps: Array<ArrayDatasetFilter>;
+};
+
+
 export type QueryDescendantsArgs = {
   down?: Scalars['Int']['input'];
   fanout?: Scalars['Int']['input'];
@@ -14470,6 +14553,15 @@ export type QueryLookupKindsArgs = {
   database: KindSource;
   limit?: Scalars['Int']['input'];
   search: Scalars['String']['input'];
+};
+
+
+export type QueryMarkingOptionsArgs = {
+  annotationKind?: InputMaybe<AnnotationKind>;
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+  start: LineageRootInput;
+  within?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -16305,6 +16397,13 @@ export type SetLensDefaultSceneInput = {
   lens: Scalars['ID']['input'];
   /** The scene to nominate, or null to clear the nomination */
   scene?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Say what a thing that is part of nothing is in: a structure marked before anyone said which sample it lies in */
+export type SetPartOfInput = {
+  entity: Scalars['ID']['input'];
+  /** The one thing it is part of from now on */
+  partOf: Scalars['ID']['input'];
 };
 
 /** Input for naming the positions a lens pins -- the way a lens is named */
@@ -18321,7 +18420,7 @@ export type UpdateDistributionChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is fixed */
+/** Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is said once, with `setPartOf` */
 export type UpdateEntityInput = {
   /** Values to set, merged into what it has; a null removes one */
   attributes?: InputMaybe<Scalars['JSON']['input']>;
@@ -19576,6 +19675,8 @@ export type ProjectGroupFragment = { __typename?: 'ProjectGroup', key: string, l
 export type ProjectBlindingFragment = { __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null };
 
 export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, owned: boolean, codeNames: boolean, blindTo: Array<{ __typename?: 'BlindTo', hide: BlindHide, roles: Array<string>, protocol: { __typename?: 'Protocol', id: string, name: string } }>, blindAttributes: Array<{ __typename?: 'BlindAttributes', attributes: Array<string>, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, include?: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null } | null, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, groups: Array<{ __typename?: 'ProjectGroup', key: string, label?: string | null, slot?: string | null, rule: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, allocation: Array<{ __typename?: 'GroupAllocation', groups: Array<string>, status: AllocationStatus, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null } }>, blindings: Array<{ __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null }> };
+
+export type MarkingContainerFragment = { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } };
 
 export type FileFragment = { __typename?: 'File', descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, store: { __typename?: 'BigFileStore', id: string, key: string, bucket: string, path: string }, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, organization: { __typename?: 'Organization', id: string, identifier: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null };
 
@@ -22351,6 +22452,33 @@ export type PinnedEntityKindsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type PinnedEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string> }> };
+
+export type MarkingSamplesQueryVariables = Exact<{
+  start: LineageRootInput;
+  up?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type MarkingSamplesQuery = { __typename?: 'Query', subjects: Array<{ __typename?: 'Subject', depth: number, mention: { __typename?: 'InstanceMention', id: string, entity: { __typename?: 'Entity', id: string, name: string, sample?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } } | null, subject?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } } | null, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } } } }> };
+
+export type MarkingOptionsQueryVariables = Exact<{
+  start: LineageRootInput;
+  within?: InputMaybe<Scalars['ID']['input']>;
+  annotationKind?: InputMaybe<AnnotationKind>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type MarkingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'MarkingOption', value: string, entity: string, feature: string, label: string, group: string, description?: string | null, marks: number, taken: boolean }> };
+
+export type StructureKindsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type StructureKindsQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> }> };
 
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -26120,6 +26248,17 @@ export const DetailMeasurementEventFragmentDoc = gql`
 }
     ${ListMeasurementEventFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
+export const MarkingContainerFragmentDoc = gql`
+    fragment MarkingContainer on Entity {
+  id
+  name
+  kind {
+    id
+    label
+    category
+  }
+}
+    `;
 export const BigFileStoreFragmentDoc = gql`
     fragment BigFileStore on BigFileStore {
   id
@@ -31226,6 +31365,56 @@ export const PinnedEntityKindsDocument = gql`
   }
 }
     ${ListEntityKindFragmentDoc}`;
+export const MarkingSamplesDocument = gql`
+    query MarkingSamples($start: LineageRootInput!, $up: Int) {
+  subjects(start: $start, up: $up) {
+    depth
+    mention {
+      id
+      entity {
+        ...MarkingContainer
+        sample {
+          ...MarkingContainer
+        }
+        subject {
+          ...MarkingContainer
+        }
+      }
+    }
+  }
+}
+    ${MarkingContainerFragmentDoc}`;
+export const MarkingOptionsDocument = gql`
+    query MarkingOptions($start: LineageRootInput!, $within: ID, $annotationKind: AnnotationKind, $search: String, $limit: Int! = 30) {
+  options: markingOptions(
+    start: $start
+    within: $within
+    annotationKind: $annotationKind
+    search: $search
+    limit: $limit
+  ) {
+    value
+    entity
+    feature
+    label
+    group
+    description
+    marks
+    taken
+  }
+}
+    `;
+export const StructureKindsDocument = gql`
+    query StructureKinds($search: String, $limit: Int! = 20) {
+  entityKinds(
+    filters: {category: [STRUCTURE], search: $search}
+    ordering: [{label: ASC}]
+    pagination: {limit: $limit}
+  ) {
+    ...KindFeatures
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -33382,6 +33571,15 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     PinnedEntityKinds(variables?: PinnedEntityKindsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PinnedEntityKindsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<PinnedEntityKindsQuery>({ document: PinnedEntityKindsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PinnedEntityKinds', 'query', variables);
+    },
+    MarkingSamples(variables: MarkingSamplesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MarkingSamplesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MarkingSamplesQuery>({ document: MarkingSamplesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MarkingSamples', 'query', variables);
+    },
+    MarkingOptions(variables: MarkingOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MarkingOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MarkingOptionsQuery>({ document: MarkingOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MarkingOptions', 'query', variables);
+    },
+    StructureKinds(variables?: StructureKindsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<StructureKindsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<StructureKindsQuery>({ document: StructureKindsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'StructureKinds', 'query', variables);
     },
     GetFile(variables: GetFileQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetFileQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetFileQuery>({ document: GetFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetFile', 'query', variables);

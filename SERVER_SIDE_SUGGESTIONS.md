@@ -15,6 +15,25 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### Marking structures while annotating: what is left (from 2026-12-10)
+
+`markingOptions`, `CreateInstanceMentionInput.newEntity`, `Entity.sample` /
+`subject` and `EntityFilter.placed` have shipped. The annotate tools' marking
+target (`mikro/components/scene/features/annotations/marking/`) and
+`LinkFeature` use them. Two asks are left:
+
+- **Place a structure when it is first marked.** When a MARKS mention is
+  created for a STRUCTURE whose `partOf` is null, set `partOf` to the sample
+  the source's data measures, behind a flag
+  `CreateInstanceMentionInput.place: Boolean`. Linking an existing structure
+  from a shape's card (`LinkFeature`) would then place it too. Until then only
+  structures made with `newEntity` get a `partOf`.
+- **Several samples in one image.** A plate or a tiled slide measures several
+  specimens, each through an anchor. When `start` is an annotation, `subjects`
+  and `markingOptions` could keep only the samples whose anchor region contains
+  the shape. Until then the picker asks the user which sample to mark in
+  (`SamplePicker`) and always passes `within`.
+
 ### What a reagent is used in, and which lots are in use (from 2026-12-08)
 
 The reagent page (`mikro/pages/ReagentPage.tsx`) should say which protocols use

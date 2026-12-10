@@ -8,6 +8,7 @@ import {
   type AnnotateTool,
 } from "./roiDrawingStore";
 import { isAnnotateToolAvailable } from "./modeCompat";
+import { MarkingPicker } from "./marking/MarkingPicker";
 import {
   Square,
   Circle,
@@ -210,6 +211,8 @@ export const AnnotationToolbar = () => {
           enhancers={enhancers}
         />
       )}
+      {/* What each shape is said to be: a structure of the sample. */}
+      <MarkingPicker />
     </div>
   );
 };

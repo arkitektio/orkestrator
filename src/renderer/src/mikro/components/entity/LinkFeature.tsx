@@ -9,7 +9,6 @@ import {
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
   useCreateClassMentionMutation,
-  useCreateEntityMutation,
   useCreateInstanceMentionMutation,
   useFeatureOptionsLazyQuery,
   useKindFeaturesQuery,
@@ -24,7 +23,13 @@ import { useKindPicker } from "./pickers";
 type Picked = { id: string; label: string };
 /** "No particular one": the place is a feature of some thing of the kind (a class mention). */
 const ANY = "*";
-type Link = (entity: string, feature: string, kind: string) => Promise<void>;
+/**
+ * A thing not made yet: it is made with its first mention, in one transaction, so a refused
+ * link leaves no thing behind. mikro puts a marked STRUCTURE in the sample the data under
+ * the shape measures.
+ */
+const NEW = "+new";
+type Link = (entity: string, feature: string, kind: string, name?: string) => Promise<void>;
 type Row = { value: string; label: string; description?: string | null };
 type Match = Row & { entity: string; feature: string };
 
@@ -45,16 +50,18 @@ export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLin
   const place = placeOf(target, shape?.annotation.kind);
   const [mention] = useCreateInstanceMentionMutation({
     // DataSubjects: the knowledge sidebar is drawn from it; ChannelLabelling reads the sample.
-    refetchQueries: ["GetInstanceMentions", "GetEntity", "DataSubjects", "ChannelLabelling"],
+    refetchQueries: ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling"],
   });
   const [classify] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions", "DataSubjects"] });
   const classifies = target.kind === "annotation" ? classVerbOf(target) : undefined;
 
-  const link: Link = async (entity, feature, kind) => {
+  const link: Link = async (entity, feature, kind, name) => {
     const source = await resolveSource(client, target);
     if (entity === ANY) {
       if (!classifies) throw new Error("Only a shape can be some thing of a kind; data is of one");
       await classify({ variables: { input: { verb: classifies, kind, source, feature } } });
+    } else if (entity === NEW) {
+      await mention({ variables: { input: { verb, source, feature, newEntity: { kind, name } } } });
     } else {
       await mention({ variables: { input: { verb, entity, source, feature } } });
     }
@@ -97,7 +104,6 @@ const DrillSearch = ({
   const { data: kindFeatures } = useKindFeaturesQuery({ variables: { id: kind?.id ?? "" }, skip: !kind });
   const { data: next } = useNextThingNameQuery({ variables: { kind: kind?.id ?? "" }, skip: !kind, fetchPolicy: "network-only" });
   const kinds = useKindPicker();
-  const [createEntity] = useCreateEntityMutation({ refetchQueries: ["GetEntities"] });
   const [addFeature] = useAddKindFeatureMutation({ refetchQueries: ["GetEntityKind", "EntityKindFeatures", "KindFeatures"] });
 
   const parts = useMemo(() => offeredFeatures(kindFeatures?.entityKind.features ?? [], place), [kindFeatures, place.identifier, place.annotationKind]);
@@ -144,8 +150,8 @@ const DrillSearch = ({
       .catch(setError)
       .finally(() => setBusy(false));
   };
-  const finish = (entity: string, feature: string) =>
-    link(entity, feature, kind?.id ?? "").then(() => {
+  const finish = (entity: string, feature: string, name?: string) =>
+    link(entity, feature, kind?.id ?? "", name).then(() => {
       reset();
       setFocused(false);
     });
@@ -154,7 +160,7 @@ const DrillSearch = ({
   const pickThing = async (picked: Picked) => {
     const loaded = kindFeatures !== undefined;
     if (loaded && parts.every((feature) => feature.key === GENERAL_FEATURE)) {
-      await finish(picked.id, GENERAL_FEATURE);
+      await finish(picked.id, GENERAL_FEATURE, picked.label);
       return;
     }
     step(() => setThing(picked));
@@ -247,13 +253,7 @@ const DrillSearch = ({
                 {thingName && (
                   <Create
                     label={`New ${kind.label} “${thingName}”`}
-                    onSelect={() =>
-                      run(async () => {
-                        const { data } = await createEntity({ variables: { input: { name: thingName, kind: kind.id } } });
-                        if (!data) throw new Error(`${thingName} wasn't made`);
-                        await pickThing({ id: data.createEntity.id, label: thingName });
-                      })
-                    }
+                    onSelect={() => run(() => pickThing({ id: NEW, label: thingName }))}
                   />
                 )}
               </CommandGroup>
@@ -268,7 +268,7 @@ const DrillSearch = ({
                       label: feature.key === GENERAL_FEATURE ? (thing.id === ANY ? `Just ${thing.label}` : `The whole ${thing.label}`) : featureLabel(feature),
                       description: feature.key === GENERAL_FEATURE ? null : feature.description,
                     }}
-                    onSelect={() => run(() => finish(thing.id, feature.key))}
+                    onSelect={() => run(() => finish(thing.id, feature.key, thing.label))}
                   />
                 ))}
                 {curator && name.length > 1 && !shownParts.some((feature) => featureLabel(feature).toLowerCase() === name.toLowerCase()) && (
@@ -279,7 +279,7 @@ const DrillSearch = ({
                         const made = featureKeyOf(name);
                         if (!made) throw new Error(`Name the feature with letters: ${JSON.stringify(name)}`);
                         await addFeature({ variables: { input: { kind: kind.id, feature: { key: made.key, label: made.label, linkables: [linkableOf(place)] } } } });
-                        await finish(thing.id, made.key);
+                        await finish(thing.id, made.key, thing.label);
                       })
                     }
                   />

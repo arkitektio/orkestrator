@@ -18,6 +18,7 @@ import { layerLensPartner, pairLayerId } from "./hover/annotationActionTarget";
 import { primeCardDescriptors } from "./hover/primeCardDescriptors";
 import { useSceneEventsApi } from "../../platform/events/sceneEvents";
 import { descriptorsOf } from "@/core/smart/structure";
+import { useMarkDrawn } from "./marking/useMarkDrawn";
 
 export type CreatedSceneAnnotation = CreateAnnotationMutation["createAnnotation"];
 
@@ -49,6 +50,7 @@ export const useCreateSceneAnnotation = () => {
   const events = useSceneEventsApi();
   const [createAnnotation] = useCreateAnnotationMutation();
   const [createWithCut] = useCreateSceneAnnotationMutation();
+  const markDrawn = useMarkDrawn();
 
   const createSceneAnnotation = useCallback(
     async (
@@ -124,6 +126,8 @@ export const useCreateSceneAnnotation = () => {
         const answered = result.data?.createAnnotation ?? null;
         if (!answered) return null;
         const created = inSceneOrder(answered);
+        // Armed with a marking target: the shape is said to be it ("soma of Neuron 7").
+        markDrawn(answered.id, answered.kind);
 
         // Whoever composed this scene hears of it (`sceneHost.useSceneEvents`).
         // A draw on a lens also carries the lens and the descriptors the server
@@ -179,7 +183,7 @@ export const useCreateSceneAnnotation = () => {
         return null;
       }
     },
-    [createAnnotation, createWithCut, sceneStoreApi, viewerStoreApi, roiSelectionApi, events],
+    [createAnnotation, createWithCut, sceneStoreApi, viewerStoreApi, roiSelectionApi, events, markDrawn],
   );
 
   const createPointAnnotation = useCallback(

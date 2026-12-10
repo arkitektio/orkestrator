@@ -462,3 +462,48 @@ query PinnedEntityKinds {
     ...ListEntityKind
   }
 }
+
+# What a scene's data is of, for marking in it: the SUBJECTs and SPECIMENs its MEASURES
+# mentions name (through its lineage, nearest first), each with the sample and subject it
+# is part of. A structure that runs through serial sections is part of the animal, so the
+# annotate tools offer the animal as a wider place to mark in.
+query MarkingSamples($start: LineageRootInput!, $up: Int) {
+  subjects(start: $start, up: $up) {
+    depth
+    mention {
+      id
+      entity {
+        ...MarkingContainer
+        sample {
+          ...MarkingContainer
+        }
+        subject {
+          ...MarkingContainer
+        }
+      }
+    }
+  }
+}
+
+# Before a shape is drawn: the features of the STRUCTUREs inside a sample that a shape of
+# this kind may mark, best first ("soma of Neuron 7"). A feature that is ONE and already
+# marked comes `taken`, last.
+query MarkingOptions($start: LineageRootInput!, $within: ID, $annotationKind: AnnotationKind, $search: String, $limit: Int! = 30) {
+  options: markingOptions(start: $start, within: $within, annotationKind: $annotationKind, search: $search, limit: $limit) {
+    value
+    entity
+    feature
+    label
+    group
+    description
+    marks
+    taken
+  }
+}
+
+# The kinds a new structure can be, with their features: the annotate tools' "New …" rows.
+query StructureKinds($search: String, $limit: Int! = 20) {
+  entityKinds(filters: { category: [STRUCTURE], search: $search }, ordering: [{ label: ASC }], pagination: { limit: $limit }) {
+    ...KindFeatures
+  }
+}

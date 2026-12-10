@@ -3670,13 +3670,16 @@ export type CreateHeatmapGridLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label) */
+/** Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity` */
 export type CreateInstanceMentionInput = {
-  entity: Scalars['ID']['input'];
+  /** The thing; or `newEntity` */
+  entity?: InputMaybe<Scalars['ID']['input']>;
   /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
   feature?: Scalars['String']['input'];
   /** (MEASURES) The measurement that acquired the data (default: its other data's, else a new one over its acquisition window) */
   measurement?: InputMaybe<Scalars['ID']['input']>;
+  /** A new thing, made with this mention; or `entity` */
+  newEntity?: InputMaybe<NewEntityInput>;
   /** (MEASURES from an anchor) Where in the entity: a REGION kind's id */
   region?: InputMaybe<Scalars['ID']['input']>;
   /** As `region`, by key (made as a REGION on first ask) */
@@ -4757,6 +4760,31 @@ export type DerivedFromInput = {
   valueRelation?: InputMaybe<ValueRelation>;
 };
 
+/** A source dataset and a dataset made from it along `derivedPairs`' steps: one training pair */
+export type DerivedPair = {
+  __typename?: 'DerivedPair';
+  /** What the last step admitted, made from `source` */
+  derived: ArrayDataset;
+  /** Where `derived`'s voxels land on `sourceLens` (the whole source when null), composed. Computed per pair: ask only when needed */
+  placement?: Maybe<LensPlacement>;
+  /** The dataset `sources` admitted */
+  source: ArrayDataset;
+  /** The lens of `source` the first step was computed from -- a channel, a crop, or the whole dataset. Null when that hop was no derivation edge */
+  sourceLens?: Maybe<ArrayLens>;
+};
+
+/** Which pairs `derivedPairs` keeps when one source has several matches */
+export enum DerivedPick {
+  /** Every match: a source with n matches is n pairs */
+  All = 'ALL',
+  /** The oldest match per source */
+  Earliest = 'EARLIEST',
+  /** The newest match per source */
+  Latest = 'LATEST',
+  /** Exactly one match per source; several refuse the query, naming those sources */
+  Only = 'ONLY'
+}
+
 /** One thing made from a `descendants` root, as a tile names it */
 export type DescendantNode = {
   __typename?: 'DescendantNode';
@@ -5336,8 +5364,12 @@ export type Entity = {
   reference?: Maybe<Scalars['String']['output']>;
   /** Its relations, either end: those from it read by their label, those to it by their inverse. Archived ones are left out */
   relations: Array<Relation>;
+  /** The nearest thing it is part of that is a SPECIMEN: the slice a cell lies in; null when none */
+  sample?: Maybe<Entity>;
   /** Scalars about it: measuring it, or computed one hop from data that measures or marks it */
   scalars: Array<ScalarDataset>;
+  /** The nearest thing it is part of that is a SUBJECT: the animal a slice was cut from; null when none */
+  subject?: Maybe<Entity>;
   /** The attributes you are blind to: kept from you by a project it is in */
   withheldAttributes: Array<Scalars['String']['output']>;
 };
@@ -5448,6 +5480,8 @@ export type EntityFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only the subjects a project's group sorted in */
   inGroup?: InputMaybe<InGroupInput>;
+  /** True: only entities part of a SPECIMEN or SUBJECT, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of) */
+  inSample?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only entities of this kind (its id) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities of this kind (its key) */
@@ -9049,6 +9083,25 @@ export type MapAxisTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** One feature of one structure a shape about to be drawn may mark: `soma` of Neuron 7 */
+export type MarkingOption = {
+  __typename?: 'MarkingOption';
+  /** Its kind, why it is offered first (marked here, marked lately), and what the feature is */
+  description?: Maybe<Scalars['String']['output']>;
+  entity: Scalars['ID']['output'];
+  feature: Scalars['String']['output'];
+  /** Its kind's label */
+  group: Scalars['String']['output'];
+  /** `soma of Neuron 7`; the thing's name for the whole of it */
+  label: Scalars['String']['output'];
+  /** How many shapes and mask labels mark this feature of it */
+  marks: Scalars['Int']['output'];
+  /** The feature is ONE and already marked: another mark is refused until that one is unlinked */
+  taken: Scalars['Boolean']['output'];
+  /** `<entity id>:<feature key>`, as `featureOptions(values:)` takes it back */
+  value: Scalars['String']['output'];
+};
+
 export type MeasuredArrayDatasetFilter = {
   AND?: InputMaybe<MeasuredArrayDatasetFilter>;
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
@@ -10337,6 +10390,8 @@ export type Mutation = {
   setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
   setLensDefaultScene: Lens;
+  /** Say what a thing that is part of nothing is in; it and its parts go below it. Said once: a thing already in something is never moved, and a thing cannot be in its own part */
+  setPartOf: Entity;
   /** Name the positions a lens pins (a channel, a frame), or remove the name: how a lens is named. The name sits at the coordinate anchor of those positions, beside what ingest recorded there, and every lens pinning them -- this one, its crops, the sub-lens a scene draws the channel through -- is called by it (`Lens.name`). A crop is named by the annotation it was cut to, a container by its own name */
   setPositionLabel: Lens;
   /** Set what a project's members are read by: its readout's rows and measures, as a new version (unless nothing changed). Its owner only */
@@ -11409,6 +11464,11 @@ export type MutationSetLensDefaultSceneArgs = {
 };
 
 
+export type MutationSetPartOfArgs = {
+  input: SetPartOfInput;
+};
+
+
 export type MutationSetPositionLabelArgs = {
   input: SetPositionLabelInput;
 };
@@ -11976,6 +12036,18 @@ export type NetworkSample = SampleStep & {
   store: KonnektionStore;
   /** The coordinate system whose contents are the map. Equal to the queried system when the thing's own contents are the map (a label mask, a mesh collection); a different, array-backed system when the map is a separate field. `consumes` is stated in this system's axis order */
   system: CoordinateSystem;
+};
+
+/** A thing made with its first mention, in the same transaction: a mention refused takes it back */
+export type NewEntityInput = {
+  /** Its kind, by id */
+  kind?: InputMaybe<Scalars['ID']['input']>;
+  /** Its kind, by key, made on first ask; for a MARKS a STRUCTURE (a kind still OTHER becomes one) */
+  kindKey?: InputMaybe<Scalars['String']['input']>;
+  /** Its name; left out, its kind's next (`Neuron 8`), picked with the kind locked so two at once never share one */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** What it is in; left out, for a MARKS of a kind that is not measured, the sample the data under the source measures (the most specific, nearest one; several are refused, none leaves it in nothing) */
+  partOf?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export enum ObjectiveCorrectionKind {
@@ -13779,6 +13851,8 @@ export type Query = {
   dataArrays: Array<DataArray>;
   /** What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so) */
   derivedLineage: Lineage;
+  /** Pairs of a source dataset and a dataset made from it -- an image and its segmentation, for training. From every dataset `sources` admits, one direct derivation hop per step, each into a dataset that step's filter admits (its app, its task, its segmentation...): the last step's datasets are the pairs. `pick` says what one source with several matches keeps. Refuses rather than cuts a pair short: too many sources or ways is an error */
+  derivedPairs: Array<DerivedPair>;
   /** What was made from each of many containers or files, `down` hops deep, in one walk: a page of tiles asks once rather than once per tile. Kind-blind like `lineage` -- a table uploaded on its own is a root just as a converted series is -- but downstream only, and without the edges, lenses and arrays `lineage` carries. `limit` is shared by every root; `fanout` caps the hops per node. A root another organization owns answers nothing, so the result can be shorter than `starts` */
   descendants: Array<Descendants>;
   /** The descriptors of one object by its structure's identifier, as a port's `requires` and a runtime formula read them. Empty for an unknown identifier, or an object the organization cannot see. */
@@ -13857,6 +13931,8 @@ export type Query = {
   lineageStepOptions: LineageStepOptions;
   /** Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored */
   lookupKinds: Array<KindCandidate>;
+  /** Before a shape is drawn: the features of the STRUCTUREs inside a sample that a shape of `annotationKind` may mark, as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last */
+  markingOptions: Array<MarkingOption>;
   /** What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored */
   measured: Array<MeasuredNode>;
   /** List array datasets, filtered also by what they are about: `about` takes an entity filter (what underwent which protocol with what applied, where it is stored, ...) */
@@ -14248,6 +14324,13 @@ export type QueryDerivedLineageArgs = {
 };
 
 
+export type QueryDerivedPairsArgs = {
+  pick?: DerivedPick;
+  sources: ArrayDatasetFilter;
+  steps: Array<ArrayDatasetFilter>;
+};
+
+
 export type QueryDescendantsArgs = {
   down?: Scalars['Int']['input'];
   fanout?: Scalars['Int']['input'];
@@ -14484,6 +14567,15 @@ export type QueryLookupKindsArgs = {
   database: KindSource;
   limit?: Scalars['Int']['input'];
   search: Scalars['String']['input'];
+};
+
+
+export type QueryMarkingOptionsArgs = {
+  annotationKind?: InputMaybe<AnnotationKind>;
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+  start: LineageRootInput;
+  within?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -16319,6 +16411,13 @@ export type SetLensDefaultSceneInput = {
   lens: Scalars['ID']['input'];
   /** The scene to nominate, or null to clear the nomination */
   scene?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Say what a thing that is part of nothing is in: a structure marked before anyone said which sample it lies in */
+export type SetPartOfInput = {
+  entity: Scalars['ID']['input'];
+  /** The one thing it is part of from now on */
+  partOf: Scalars['ID']['input'];
 };
 
 /** Input for naming the positions a lens pins -- the way a lens is named */
@@ -18335,7 +18434,7 @@ export type UpdateDistributionChartLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is fixed */
+/** Rename or redescribe an entity, set its frame or attributes (its expiry, what it bears of its own: the columns its kind marks). What it is part of is said once, with `setPartOf` */
 export type UpdateEntityInput = {
   /** Values to set, merged into what it has; a null removes one */
   attributes?: InputMaybe<Scalars['JSON']['input']>;
@@ -20441,6 +20540,8 @@ export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, 
     { __typename?: 'ProjectBlinding' }
     & ProjectBlindingFragment
   )> };
+
+export type MarkingContainerFragment = { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } };
 
 export type FileFragment = { __typename?: 'File', descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, store: (
     { __typename?: 'BigFileStore' }
@@ -26597,6 +26698,45 @@ export type PinnedEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<
     & ListEntityKindFragment
   )> };
 
+export type MarkingSamplesQueryVariables = Exact<{
+  start: LineageRootInput;
+  up?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type MarkingSamplesQuery = { __typename?: 'Query', subjects: Array<{ __typename?: 'Subject', depth: number, mention: { __typename?: 'InstanceMention', id: string, entity: (
+        { __typename?: 'Entity', sample?: (
+          { __typename?: 'Entity' }
+          & MarkingContainerFragment
+        ) | null, subject?: (
+          { __typename?: 'Entity' }
+          & MarkingContainerFragment
+        ) | null }
+        & MarkingContainerFragment
+      ) } }> };
+
+export type MarkingOptionsQueryVariables = Exact<{
+  start: LineageRootInput;
+  within?: InputMaybe<Scalars['ID']['input']>;
+  annotationKind?: InputMaybe<AnnotationKind>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type MarkingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'MarkingOption', value: string, entity: string, feature: string, label: string, group: string, description?: string | null, marks: number, taken: boolean }> };
+
+export type StructureKindsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type StructureKindsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & KindFeaturesFragment
+  )> };
+
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -31133,6 +31273,17 @@ export const DetailMeasurementEventFragmentDoc = gql`
 }
     ${ListMeasurementEventFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
+export const MarkingContainerFragmentDoc = gql`
+    fragment MarkingContainer on Entity {
+  id
+  name
+  kind {
+    id
+    label
+    category
+  }
+}
+    `;
 export const BigFileStoreFragmentDoc = gql`
     fragment BigFileStore on BigFileStore {
   id
@@ -44820,6 +44971,146 @@ export function usePinnedEntityKindsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type PinnedEntityKindsQueryHookResult = ReturnType<typeof usePinnedEntityKindsQuery>;
 export type PinnedEntityKindsLazyQueryHookResult = ReturnType<typeof usePinnedEntityKindsLazyQuery>;
 export type PinnedEntityKindsQueryResult = Apollo.QueryResult<PinnedEntityKindsQuery, PinnedEntityKindsQueryVariables>;
+export const MarkingSamplesDocument = gql`
+    query MarkingSamples($start: LineageRootInput!, $up: Int) {
+  subjects(start: $start, up: $up) {
+    depth
+    mention {
+      id
+      entity {
+        ...MarkingContainer
+        sample {
+          ...MarkingContainer
+        }
+        subject {
+          ...MarkingContainer
+        }
+      }
+    }
+  }
+}
+    ${MarkingContainerFragmentDoc}`;
+
+/**
+ * __useMarkingSamplesQuery__
+ *
+ * To run a query within a React component, call `useMarkingSamplesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMarkingSamplesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMarkingSamplesQuery({
+ *   variables: {
+ *      start: // value for 'start'
+ *      up: // value for 'up'
+ *   },
+ * });
+ */
+export function useMarkingSamplesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MarkingSamplesQuery, MarkingSamplesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MarkingSamplesQuery, MarkingSamplesQueryVariables>(MarkingSamplesDocument, options);
+      }
+export function useMarkingSamplesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MarkingSamplesQuery, MarkingSamplesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MarkingSamplesQuery, MarkingSamplesQueryVariables>(MarkingSamplesDocument, options);
+        }
+export type MarkingSamplesQueryHookResult = ReturnType<typeof useMarkingSamplesQuery>;
+export type MarkingSamplesLazyQueryHookResult = ReturnType<typeof useMarkingSamplesLazyQuery>;
+export type MarkingSamplesQueryResult = Apollo.QueryResult<MarkingSamplesQuery, MarkingSamplesQueryVariables>;
+export const MarkingOptionsDocument = gql`
+    query MarkingOptions($start: LineageRootInput!, $within: ID, $annotationKind: AnnotationKind, $search: String, $limit: Int! = 30) {
+  options: markingOptions(
+    start: $start
+    within: $within
+    annotationKind: $annotationKind
+    search: $search
+    limit: $limit
+  ) {
+    value
+    entity
+    feature
+    label
+    group
+    description
+    marks
+    taken
+  }
+}
+    `;
+
+/**
+ * __useMarkingOptionsQuery__
+ *
+ * To run a query within a React component, call `useMarkingOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMarkingOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMarkingOptionsQuery({
+ *   variables: {
+ *      start: // value for 'start'
+ *      within: // value for 'within'
+ *      annotationKind: // value for 'annotationKind'
+ *      search: // value for 'search'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useMarkingOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MarkingOptionsQuery, MarkingOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MarkingOptionsQuery, MarkingOptionsQueryVariables>(MarkingOptionsDocument, options);
+      }
+export function useMarkingOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MarkingOptionsQuery, MarkingOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MarkingOptionsQuery, MarkingOptionsQueryVariables>(MarkingOptionsDocument, options);
+        }
+export type MarkingOptionsQueryHookResult = ReturnType<typeof useMarkingOptionsQuery>;
+export type MarkingOptionsLazyQueryHookResult = ReturnType<typeof useMarkingOptionsLazyQuery>;
+export type MarkingOptionsQueryResult = Apollo.QueryResult<MarkingOptionsQuery, MarkingOptionsQueryVariables>;
+export const StructureKindsDocument = gql`
+    query StructureKinds($search: String, $limit: Int! = 20) {
+  entityKinds(
+    filters: {category: [STRUCTURE], search: $search}
+    ordering: [{label: ASC}]
+    pagination: {limit: $limit}
+  ) {
+    ...KindFeatures
+  }
+}
+    ${KindFeaturesFragmentDoc}`;
+
+/**
+ * __useStructureKindsQuery__
+ *
+ * To run a query within a React component, call `useStructureKindsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useStructureKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useStructureKindsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useStructureKindsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<StructureKindsQuery, StructureKindsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<StructureKindsQuery, StructureKindsQueryVariables>(StructureKindsDocument, options);
+      }
+export function useStructureKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StructureKindsQuery, StructureKindsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<StructureKindsQuery, StructureKindsQueryVariables>(StructureKindsDocument, options);
+        }
+export type StructureKindsQueryHookResult = ReturnType<typeof useStructureKindsQuery>;
+export type StructureKindsLazyQueryHookResult = ReturnType<typeof useStructureKindsLazyQuery>;
+export type StructureKindsQueryResult = Apollo.QueryResult<StructureKindsQuery, StructureKindsQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {

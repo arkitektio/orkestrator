@@ -643,3 +643,14 @@ fragment ProjectDesign on Project {
     ...ProjectBlinding
   }
 }
+
+# A sample a structure can be in, as the annotate tools' scope picker names it.
+fragment MarkingContainer on Entity {
+  id
+  name
+  kind {
+    id
+    label
+    category
+  }
+}
