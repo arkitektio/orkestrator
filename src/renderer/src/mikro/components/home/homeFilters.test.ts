@@ -7,6 +7,7 @@ vi.mock("@/core/smart/display/StructureDisplay", () => ({ StructureDisplay: () =
 vi.mock("../../api/graphql", () => ({ useHomeFilterOptionsQuery: () => ({}) }));
 vi.mock("../../specs", () => ({ ADATASET_SPECS: [{ slug: "image" }], ADATASET_SPEC_BY_SLUG: {} }));
 vi.mock("../filter/SampleFilter", () => ({ useSampleFilter: () => ({}) }));
+vi.mock("../filter/DerivedFilter", () => ({ useDerivedFilter: () => ({}) }));
 
 import { homeRootFilter } from "./HomeFilters";
 
@@ -66,5 +67,13 @@ describe("homeRootFilter", () => {
       channel,
     });
     expect(homeRootFilter(base, {})).toEqual({});
+  });
+
+  it("asks for what was derived along the path, and nothing for no steps", () => {
+    const base = { search: "", user: null, collaboration: null, axis: "created" as const, from: null, to: null, specs: [] };
+    const derived = [{ app: null, action: "sha-seg", kinds: null, direct: false }];
+    expect(homeRootFilter({ ...base, app: "openuc" }, {}, derived)).toEqual({ app: "openuc", derived });
+    expect(homeRootFilter(base, {}, [])).toEqual({});
+    expect(homeRootFilter(base, {}, undefined)).toEqual({});
   });
 });

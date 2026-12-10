@@ -39,11 +39,13 @@ import {
   ArrayDatasetSpec,
   ChannelInput,
   EntityFilter,
+  LineageStepInput,
   MeasuredRootFilter,
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
 import { useSampleFilter } from "../filter/SampleFilter";
+import { useDerivedFilter } from "../filter/DerivedFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 
 const SPEC_SLUGS = ADATASET_SPECS.map((entry) => entry.slug) as [string, ...string[]];
@@ -77,6 +79,7 @@ export type HomeFilterState = {
 export const homeRootFilter = (
   { search, user, collaboration, axis, from, to, specs, app }: HomeFilterState,
   sample: { about?: EntityFilter; channel?: ChannelInput } = {},
+  derived?: LineageStepInput[],
 ): MeasuredRootFilter => {
   const text = search.trim();
   const after = from?.toISOString();
@@ -92,6 +95,7 @@ export const homeRootFilter = (
       : { ...(after ? { createdAfter: after } : {}), ...(before ? { createdBefore: before } : {}) }),
     ...(sample.about ? { about: sample.about } : {}),
     ...(sample.channel ? { channel: sample.channel } : {}),
+    ...(derived && derived.length > 0 ? { derived } : {}),
   };
 };
 
@@ -115,6 +119,8 @@ export const useHomeFilters = () => {
   );
   // What the data is about: its own URL keys, its own pill.
   const sample = useSampleFilter();
+  // What was made from it, step by step: likewise.
+  const path = useDerivedFilter();
 
   // Unknown slugs (a hand-edited URL) drop out rather than reaching the server.
   const specKey = specSlugs.join(",");
@@ -132,10 +138,11 @@ export const useHomeFilters = () => {
       homeRootFilter(
         { search: debouncedSearch, user, collaboration, axis, from, to, specs, app },
         { about: sample.about, channel: sample.channel },
+        path.derived,
       ),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, sample.about, sample.channel],
+    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, sample.about, sample.channel, path.derived],
   );
 
   return {
@@ -155,8 +162,10 @@ export const useHomeFilters = () => {
       setTo(next.to ?? null);
     },
     sample,
+    path,
     clear: () => {
       sample.clear();
+      path.clear();
       setSearch(null);
       setUser(null);
       setCollaboration(null);
@@ -360,7 +369,7 @@ const SpecFilter = ({ value, onChange }: { value: string[]; onChange: (slugs: st
  * One quiet line over the grid; a filter that narrows is tinted.
  */
 export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
-  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, sample, clear } = filters;
+  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, sample, path, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when the range is reset
   // from outside (Clear), so it does not keep showing the old one.
@@ -381,6 +390,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         <AppFilter value={state.app} onChange={setApp} />
         <SpecFilter value={specSlugs} onChange={setSpecSlugs} />
         {sample.pill}
+        {path.pill}
         <div className="flex items-center gap-1.5">
           <ToggleGroup
             type="single"

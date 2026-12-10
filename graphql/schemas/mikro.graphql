@@ -5459,6 +5459,18 @@ input CreateVolumeLayerInput {
   visible: Boolean = null
 }
 
+"""An action the organization's tasks ran, and how often"""
+type CreatingAction {
+  """How many tasks ran it here"""
+  count: Int!
+
+  """The action's hash, as `LineageStepInput.action` takes it"""
+  hash: String!
+
+  """Its name when a task last ran it, if the token said"""
+  name: String
+}
+
 """An app the organization's data was made with, and how much of it"""
 type CreatingApp {
   """How many it made: of what `roots` lists, or of the asked kind"""
@@ -11721,6 +11733,15 @@ input LineageStepInput {
   kinds: [LineageNodeKind!] = null
 }
 
+"""What a step of a lineage path can ask anywhere in the organization"""
+type LineageStepOptions {
+  """The actions its tasks ran, most first"""
+  actions: [CreatingAction!]!
+
+  """The apps any of its data was made with, most first"""
+  apps: [CreatingApp!]!
+}
+
 """
 Record a link between a file and the data it encodes, after both already exist. Two shapes, one per direction: name a `file` plus `sourceOf` to record what that file was written from, or name one container plus `sourceFiles` to record which files it was produced from
 """
@@ -12178,6 +12199,11 @@ input MeasuredRootFilter {
 
   """Only what was created at or before this moment"""
   createdBefore: DateTime = null
+
+  """
+  Only roots something was made from along these steps, in order: what `derivedLineage` would find from the root, walked 8 hops deep. Each root is walked until its first match, so a selective path over many roots costs a walk per root
+  """
+  derived: [LineageStepInput!] = null
 
   """
   Only what this user created, by their subject ID. Kinds that record no creator drop out
@@ -17280,6 +17306,11 @@ type Query {
   lineageGraph(coordinateSystem: ID!, maxDepth: Int = null): LineageGraph!
 
   """
+  What a step of a lineage path (`derivedLineage`, `RootFilter.derived`) can ask anywhere in the organization: the apps any of its data was made with and the actions its tasks ran, most first. Where a root is at hand, its own lineage says it more narrowly
+  """
+  lineageStepOptions: LineageStepOptions!
+
+  """
   Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored
   """
   lookupKinds(database: KindSource!, limit: Int! = 8, search: String!): [KindCandidate!]!
@@ -18307,6 +18338,11 @@ input RootFilter {
 
   """Only what was created at or before this moment"""
   createdBefore: DateTime = null
+
+  """
+  Only roots something was made from along these steps, in order: what `derivedLineage` would find from the root, walked 8 hops deep. Each root is walked until its first match, so a selective path over many roots costs a walk per root
+  """
+  derived: [LineageStepInput!] = null
 
   """
   Only what this user created, by their subject ID. Kinds that record no creator drop out

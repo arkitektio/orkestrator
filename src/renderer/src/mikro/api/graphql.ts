@@ -4178,6 +4178,17 @@ export type CreateVolumeLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** An action the organization's tasks ran, and how often */
+export type CreatingAction = {
+  __typename?: 'CreatingAction';
+  /** How many tasks ran it here */
+  count: Scalars['Int']['output'];
+  /** The action's hash, as `LineageStepInput.action` takes it */
+  hash: Scalars['String']['output'];
+  /** Its name when a task last ran it, if the token said */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 /** An app the organization's data was made with, and how much of it */
 export type CreatingApp = {
   __typename?: 'CreatingApp';
@@ -8926,6 +8937,15 @@ export type LineageStepInput = {
   kinds?: InputMaybe<Array<LineageNodeKind>>;
 };
 
+/** What a step of a lineage path can ask anywhere in the organization */
+export type LineageStepOptions = {
+  __typename?: 'LineageStepOptions';
+  /** The actions its tasks ran, most first */
+  actions: Array<CreatingAction>;
+  /** The apps any of its data was made with, most first */
+  apps: Array<CreatingApp>;
+};
+
 /** Record a link between a file and the data it encodes, after both already exist. Two shapes, one per direction: name a `file` plus `sourceOf` to record what that file was written from, or name one container plus `sourceFiles` to record which files it was produced from */
 export type LinkFileInput = {
   /** The annotation collection the files were read into */
@@ -9178,6 +9198,8 @@ export type MeasuredRootFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what was created at or before this moment */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only roots something was made from along these steps, in order: what `derivedLineage` would find from the root, walked 8 hops deep. Each root is walked until its first match, so a selective path over many roots costs a walk per root */
+  derived?: InputMaybe<Array<LineageStepInput>>;
   /** Only what this user created, by their subject ID. Kinds that record no creator drop out */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Only what is named with this text, anywhere in the name, ignoring case, or (array and table datasets) whose name and description mean something close to it. A file also matches by the name of a series converted out of it. An unnamed mesh or network collection never matches. Ranked instead of newest first: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning */
@@ -13833,6 +13855,8 @@ export type Query = {
   lineage: Lineage;
   /** Walk the *derivation* edges out from one container and return its provenance component: everything this data was computed from, everything computed from it, transitively in both directions, and the edges between them. Distinct from `coordinateGraph`, which walks every edge touching a space -- a registration there drags in every other dataset registered into the same world, which is a neighbourhood rather than a lineage. Nodes are containers, not spaces: a dataset's grid, its levels and its lenses are one node in a provenance story. Kind-blind, so an UNMAPPABLE edge is included and is the point -- that is how a measurement table hangs off the mask it was measured from; filter on `kind` for the chain that actually places things. Root it at any container's coordinate system */
   lineageGraph: LineageGraph;
+  /** What a step of a lineage path (`derivedLineage`, `RootFilter.derived`) can ask anywhere in the organization: the apps any of its data was made with and the actions its tasks ran, most first. Where a root is at hand, its own lineage says it more narrowly */
+  lineageStepOptions: LineageStepOptions;
   /** Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored */
   lookupKinds: Array<KindCandidate>;
   /** What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored */
@@ -15469,6 +15493,8 @@ export type RootFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what was created at or before this moment */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only roots something was made from along these steps, in order: what `derivedLineage` would find from the root, walked 8 hops deep. Each root is walked until its first match, so a selective path over many roots costs a walk per root */
+  derived?: InputMaybe<Array<LineageStepInput>>;
   /** Only what this user created, by their subject ID. Kinds that record no creator drop out */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Only what is named with this text, anywhere in the name, ignoring case, or (array and table datasets) whose name and description mean something close to it. A file also matches by the name of a series converted out of it. An unnamed mesh or network collection never matches. Ranked instead of newest first: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning */
@@ -26482,7 +26508,10 @@ export type GetKindEntitiesQueryVariables = Exact<{
 
 
 export type GetKindEntitiesQuery = { __typename?: 'Query', entities: Array<(
-    { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null }
+    { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, placement?: (
+      { __typename?: 'Placement' }
+      & StoragePlacementFragment
+    ) | null }
     & ListEntityFragment
   )> };
 
@@ -27330,6 +27359,11 @@ export type MeasuredFromQuery = { __typename?: 'Query', measured: Array<(
     { __typename?: 'MeasuredNode' }
     & MeasuredNodeFragment
   )> };
+
+export type LineageStepOptionsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LineageStepOptionsQuery = { __typename?: 'Query', lineageStepOptions: { __typename?: 'LineageStepOptions', apps: Array<{ __typename?: 'CreatingApp', identifier: string, count: number }>, actions: Array<{ __typename?: 'CreatingAction', hash: string, name?: string | null, count: number }> } };
 
 export type GetMeshObjectInfoQueryVariables = Exact<{
   collection: Scalars['ID']['input'];
@@ -44389,9 +44423,13 @@ export const GetKindEntitiesDocument = gql`
     attributes
     withheldAttributes
     expiresOn
+    placement {
+      ...StoragePlacement
+    }
   }
 }
-    ${ListEntityFragmentDoc}`;
+    ${ListEntityFragmentDoc}
+${StoragePlacementFragmentDoc}`;
 
 /**
  * __useGetKindEntitiesQuery__
@@ -46704,6 +46742,48 @@ export function useMeasuredFromLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type MeasuredFromQueryHookResult = ReturnType<typeof useMeasuredFromQuery>;
 export type MeasuredFromLazyQueryHookResult = ReturnType<typeof useMeasuredFromLazyQuery>;
 export type MeasuredFromQueryResult = Apollo.QueryResult<MeasuredFromQuery, MeasuredFromQueryVariables>;
+export const LineageStepOptionsDocument = gql`
+    query LineageStepOptions {
+  lineageStepOptions {
+    apps {
+      identifier
+      count
+    }
+    actions {
+      hash
+      name
+      count
+    }
+  }
+}
+    `;
+
+/**
+ * __useLineageStepOptionsQuery__
+ *
+ * To run a query within a React component, call `useLineageStepOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useLineageStepOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useLineageStepOptionsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useLineageStepOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<LineageStepOptionsQuery, LineageStepOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<LineageStepOptionsQuery, LineageStepOptionsQueryVariables>(LineageStepOptionsDocument, options);
+      }
+export function useLineageStepOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<LineageStepOptionsQuery, LineageStepOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<LineageStepOptionsQuery, LineageStepOptionsQueryVariables>(LineageStepOptionsDocument, options);
+        }
+export type LineageStepOptionsQueryHookResult = ReturnType<typeof useLineageStepOptionsQuery>;
+export type LineageStepOptionsLazyQueryHookResult = ReturnType<typeof useLineageStepOptionsLazyQuery>;
+export type LineageStepOptionsQueryResult = Apollo.QueryResult<LineageStepOptionsQuery, LineageStepOptionsQueryVariables>;
 export const GetMeshObjectInfoDocument = gql`
     query GetMeshObjectInfo($collection: ID!, $object: Int!) {
   meshObject(collection: $collection, object: $object) {

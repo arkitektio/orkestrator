@@ -119,3 +119,19 @@ query MeasuredFrom($starts: [LineageRootInput!]!, $viaDerived: Boolean! = true) 
     ...MeasuredNode
   }
 }
+
+# What a path step can ask anywhere in the organization: the home page's
+# Derived pill, where no one root's lineage is at hand.
+query LineageStepOptions {
+  lineageStepOptions {
+    apps {
+      identifier
+      count
+    }
+    actions {
+      hash
+      name
+      count
+    }
+  }
+}
