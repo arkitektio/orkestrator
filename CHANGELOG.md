@@ -1,3 +1,13 @@
+# [8.55.0](https://github.com/arkitektio/orkestrator/compare/v8.54.0...v8.55.0) (2026-12-10)
+
+
+### Features
+
+* **mikro:** a shape's "What is this?" lists the sample's structures ([920593e](https://github.com/arkitektio/orkestrator/commit/920593ea5b3061d5a07437a2b586086509d86a4b))
+* **mikro:** kind schema and data pages, one knowledge section, copy as code ([295d683](https://github.com/arkitektio/orkestrator/commit/295d683e8b8c68c95b2a88171f8e243384e8932a))
+* **mikro:** mark what you draw as a structure of the sample ([69940dd](https://github.com/arkitektio/orkestrator/commit/69940dddb9d68da8abb649b77258eb7a6d123478))
+* **mikro:** relate a shape's structure in one click ([18edb00](https://github.com/arkitektio/orkestrator/commit/18edb0053c7bd053025d9a7e54162dd1e36d073f))
+
 # [8.54.0](https://github.com/arkitektio/orkestrator/compare/v8.53.0...v8.54.0) (2026-12-10)
 
 
