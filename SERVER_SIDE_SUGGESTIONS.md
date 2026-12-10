@@ -20,8 +20,24 @@ Paths are relative to `src/renderer/src/`.
 `markingOptions`, `CreateInstanceMentionInput.newEntity`, `Entity.sample` /
 `subject` and `EntityFilter.placed` have shipped. The annotate tools' marking
 target (`mikro/components/scene/features/annotations/marking/`) and
-`LinkFeature` use them. Two asks are left:
+`LinkFeature` use them. Three asks are left:
 
+- **Find the image under a shape by overlap, not by the collection's edge.**
+  Most urgent: without it, a scene's shapes can't be marked. `subjects(start:
+  { kind: ANNOTATION })` answers with "what the image under its collection
+  measures", read off the collection's `derivedFrom`. A collection minted by a
+  scene has one edge, an identity into the scene's world, and no image behind
+  it. So every scene shape answers with no sample: the shape card's "What is
+  this?" says "of no sample yet" even when dataset 22 measures Sample 125. This
+  is the mistake `AnnotationLensRelation.DRAWN_ON` was deprecated for. When
+  `start` is an ANNOTATION (or a collection), resolve the data under it as the
+  lenses the shape OVERLAPS (`lenses(filters: { relatedTo: { annotation,
+  relation: OVERLAPS } })`) and walk lineage up from their datasets. Several
+  images measuring different samples is the "several samples" case below. Put
+  the same resolution behind `markingOptions(start: ANNOTATION)` and the
+  `NewEntityInput.partOf` default, which use the same words. Until then the
+  scene's tool-bar picker works, because it starts from the data layer's
+  dataset, but marking an existing shape from its card does not.
 - **Place a structure when it is first marked.** When a MARKS mention is
   created for a STRUCTURE whose `partOf` is null, set `partOf` to the sample
   the source's data measures, behind a flag
