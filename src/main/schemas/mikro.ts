@@ -22978,7 +22978,7 @@ export type EntityRelationsQueryVariables = Exact<{
 }>;
 
 
-export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'ProtocolEvent', id: string } | null }> } };
+export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'ProtocolEvent', id: string } | null }> } };
 
 export type RelationTargetOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -22988,6 +22988,14 @@ export type RelationTargetOptionsQueryVariables = Exact<{
 
 
 export type RelationTargetOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, description?: string | null }> };
+
+export type RelateTargetsQueryVariables = Exact<{
+  filters: EntityFilter;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type RelateTargetsQuery = { __typename?: 'Query', entities: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }> };
 
 export type RowPlanQueryVariables = Exact<{
   table: Scalars['ID']['input'];
@@ -32206,6 +32214,14 @@ export const EntityRelationsDocument = gql`
         ...KindRef
       }
     }
+    sample {
+      id
+      name
+    }
+    subject {
+      id
+      name
+    }
     parts {
       id
       name
@@ -32234,6 +32250,21 @@ export const RelationTargetOptionsDocument = gql`
   }
 }
     `;
+export const RelateTargetsDocument = gql`
+    query RelateTargets($filters: EntityFilter!, $limit: Int! = 8) {
+  entities(
+    filters: $filters
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    id
+    name
+    kind {
+      ...KindRef
+    }
+  }
+}
+    ${KindRefFragmentDoc}`;
 export const RowPlanDocument = gql`
     query RowPlan($table: ID!, $maxJoinDepth: Int! = 2) {
   rowPlan(table: $table, maxJoinDepth: $maxJoinDepth) {
@@ -33769,6 +33800,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     RelationTargetOptions(variables?: RelationTargetOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RelationTargetOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<RelationTargetOptionsQuery>({ document: RelationTargetOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RelationTargetOptions', 'query', variables);
+    },
+    RelateTargets(variables: RelateTargetsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RelateTargetsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<RelateTargetsQuery>({ document: RelateTargetsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RelateTargets', 'query', variables);
     },
     RowPlan(variables: RowPlanQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RowPlanQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<RowPlanQuery>({ document: RowPlanDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RowPlan', 'query', variables);

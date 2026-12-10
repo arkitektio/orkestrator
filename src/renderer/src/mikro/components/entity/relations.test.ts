@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ListRelationFragment } from '../../api/graphql'
-import { asSeenFrom, groupRelations } from './relations'
+import { asSeenFrom, groupRelations, relateTargetFilter } from './relations'
 
 const end = (id: string, name: string) => ({ id, name, kind: { id: 'k', key: 'cell', label: 'Cell' } })
 const relation = (id: string, source: string, target: string, inverseLabel: string | null = 'Receives synapses from'): ListRelationFragment =>
@@ -31,5 +31,29 @@ describe('a relation as either end reads it', () => {
       ['Synapses onto', ['a', 'c']],
       ['Receives synapses from', ['b']]
     ])
+  })
+})
+
+describe('where a one-click relation looks', () => {
+  const ais = { id: 'ais-9', sample: { id: 'slice-3' }, subject: { id: 'mouse-12' } }
+
+  it('looks in the whole animal, so a neuron through other slices is found', () => {
+    expect(relateTargetFilter(ais, { targets: [{ id: 'neuron' }] })).toEqual({
+      kinds: ['neuron'],
+      partOf: { entity: 'mouse-12' },
+      NOT: { ids: ['ais-9'] }
+    })
+  })
+
+  it('falls back to the sample, and takes any kind when the type names none', () => {
+    expect(relateTargetFilter({ ...ais, subject: null }, { targets: [] }, 'neu')).toEqual({
+      partOf: { entity: 'slice-3' },
+      search: 'neu',
+      NOT: { ids: ['ais-9'] }
+    })
+  })
+
+  it('looks everywhere for an unplaced structure, never at itself', () => {
+    expect(relateTargetFilter({ id: 'ais-9' }, { targets: [] })).toEqual({ NOT: { ids: ['ais-9'] } })
   })
 })

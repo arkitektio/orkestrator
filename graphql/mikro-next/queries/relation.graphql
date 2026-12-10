@@ -32,6 +32,15 @@ query EntityRelations($id: ID!) {
         ...KindRef
       }
     }
+    # Where its relation targets are looked for: the animal first, so a neuron across slices is found.
+    sample {
+      id
+      name
+    }
+    subject {
+      id
+      name
+    }
     parts {
       id
       name
@@ -51,5 +60,17 @@ query RelationTargetOptions($search: String, $kinds: [ID!], $values: [ID!]) {
     value: id
     label: name
     description: reference
+  }
+}
+
+# What a structure can relate to in one click: entities of the type's kinds, inside the same
+# sample or animal, newest first. The filter is built by the caller (the place is optional).
+query RelateTargets($filters: EntityFilter!, $limit: Int! = 8) {
+  entities(filters: $filters, ordering: [{ createdAt: DESC }], pagination: { limit: $limit }) {
+    id
+    name
+    kind {
+      ...KindRef
+    }
   }
 }

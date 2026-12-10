@@ -20,7 +20,7 @@ Paths are relative to `src/renderer/src/`.
 `markingOptions`, `CreateInstanceMentionInput.newEntity`, `Entity.sample` /
 `subject` and `EntityFilter.placed` have shipped. The annotate tools' marking
 target (`mikro/components/scene/features/annotations/marking/`) and
-`LinkFeature` use them. Three asks are left:
+`LinkFeature` use them. Four asks are left:
 
 - **Find the image under a shape by overlap, not by the collection's edge.**
   Most urgent: without it, a scene's shapes can't be marked. `subjects(start:
@@ -47,6 +47,14 @@ target (`mikro/components/scene/features/annotations/marking/`) and
   `CreateInstanceMentionInput.place: Boolean`. Linking an existing structure
   from a shape's card (`LinkFeature`) would then place it too. Until then only
   structures made with `newEntity` get a `partOf`.
+- **Say what a structure is part of after it was made.** Add
+  `UpdateEntityInput.partOf: ID` (null takes it out). The shape card's
+  one-click relate menu (`mikro/components/entity/RelateMenu.tsx`) should offer
+  "is part of" next to the curated relations: AIS 9 is part of Neuron 7, a
+  nucleus part of its cell. Refuse a cycle, and refuse moving a structure out
+  of its sample's tree unless asked. Until then `partOf` can only be set when
+  an entity is made, and the menu offers only the relation types its kind
+  takes up.
 - **Several samples in one image.** A plate or a tiled slide measures several
   specimens, each through an anchor. When `start` is an annotation, `subjects`
   and `markingOptions` could keep only the samples whose anchor region contains

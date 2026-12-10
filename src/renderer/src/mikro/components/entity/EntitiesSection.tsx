@@ -11,6 +11,7 @@ import {
 import { featureTag } from "./features";
 import { LinkFeature } from "./LinkFeature";
 import { MentionContext } from "./Measurements";
+import { RelateMenu } from "./RelateMenu";
 import { classFilterOf, instanceFilterOf, instanceVerbOf, type MentionTarget } from "./mentionTargets";
 
 /** A shape said only to be some thing of a kind: "a Neuron's AIS" (its class mentions that classify). */
@@ -41,23 +42,27 @@ export const WhatItIs = ({ target, title = true }: { target: MentionTarget; titl
     <section className="grid gap-2 p-3">
       {title && <h3 className="text-xs font-medium uppercase text-muted-foreground">{verb}</h3>}
       {rows.map((mention) => (
-        <div key={mention.id} className="group flex items-center justify-between gap-2 text-sm">
-          <span className="min-w-0 truncate">
-            {featureTag(mention.feature) && <span className="text-muted-foreground">{featureTag(mention.feature)} of </span>}
-            <MikroEntity.DetailLink object={mention.entity} className="font-medium">
-              {mention.entity.name}
-            </MikroEntity.DetailLink>
-            <span className="text-muted-foreground"> · {mention.entity.kind.label}</span>
-            <MentionContext mention={{ ...mention, feature: "general" }} />
-          </span>
-          <button
-            type="button"
-            className="opacity-0 transition-opacity group-hover:opacity-100"
-            onClick={() => deleteInstance({ variables: { id: mention.id } }).catch((error) => reportError(error, "Couldn't unlink it"))}
-            aria-label="Unlink"
-          >
-            <X className="h-3 w-3 text-muted-foreground" />
-          </button>
+        <div key={mention.id} className="grid gap-0.5">
+          <div className="group flex items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate">
+              {featureTag(mention.feature) && <span className="text-muted-foreground">{featureTag(mention.feature)} of </span>}
+              <MikroEntity.DetailLink object={mention.entity} className="font-medium">
+                {mention.entity.name}
+              </MikroEntity.DetailLink>
+              <span className="text-muted-foreground"> · {mention.entity.kind.label}</span>
+              <MentionContext mention={{ ...mention, feature: "general" }} />
+            </span>
+            <button
+              type="button"
+              className="opacity-0 transition-opacity group-hover:opacity-100"
+              onClick={() => deleteInstance({ variables: { id: mention.id } }).catch((error) => reportError(error, "Couldn't unlink it"))}
+              aria-label="Unlink"
+            >
+              <X className="h-3 w-3 text-muted-foreground" />
+            </button>
+          </div>
+          {/* A shape's structure: relate it in one click, from the feature the shape marks. */}
+          {target.kind === "annotation" && <RelateMenu entity={mention.entity.id} feature={mention.feature} />}
         </div>
       ))}
       {classified.rows.map((mention) => (

@@ -27748,7 +27748,7 @@ export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?
         ) | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: (
         { __typename?: 'EntityKind' }
         & KindRefFragment
-      ) } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: (
+      ) } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: (
         { __typename?: 'EntityKind' }
         & KindRefFragment
       ) }>, relations: Array<(
@@ -27764,6 +27764,17 @@ export type RelationTargetOptionsQueryVariables = Exact<{
 
 
 export type RelationTargetOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, description?: string | null }> };
+
+export type RelateTargetsQueryVariables = Exact<{
+  filters: EntityFilter;
+  limit?: Scalars['Int']['input'];
+}>;
+
+
+export type RelateTargetsQuery = { __typename?: 'Query', entities: Array<{ __typename?: 'Entity', id: string, name: string, kind: (
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    ) }> };
 
 export type RowPlanQueryVariables = Exact<{
   table: Scalars['ID']['input'];
@@ -47660,6 +47671,14 @@ export const EntityRelationsDocument = gql`
         ...KindRef
       }
     }
+    sample {
+      id
+      name
+    }
+    subject {
+      id
+      name
+    }
     parts {
       id
       name
@@ -47746,6 +47765,50 @@ export function useRelationTargetOptionsLazyQuery(baseOptions?: ApolloReactHooks
 export type RelationTargetOptionsQueryHookResult = ReturnType<typeof useRelationTargetOptionsQuery>;
 export type RelationTargetOptionsLazyQueryHookResult = ReturnType<typeof useRelationTargetOptionsLazyQuery>;
 export type RelationTargetOptionsQueryResult = Apollo.QueryResult<RelationTargetOptionsQuery, RelationTargetOptionsQueryVariables>;
+export const RelateTargetsDocument = gql`
+    query RelateTargets($filters: EntityFilter!, $limit: Int! = 8) {
+  entities(
+    filters: $filters
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    id
+    name
+    kind {
+      ...KindRef
+    }
+  }
+}
+    ${KindRefFragmentDoc}`;
+
+/**
+ * __useRelateTargetsQuery__
+ *
+ * To run a query within a React component, call `useRelateTargetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRelateTargetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRelateTargetsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useRelateTargetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<RelateTargetsQuery, RelateTargetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RelateTargetsQuery, RelateTargetsQueryVariables>(RelateTargetsDocument, options);
+      }
+export function useRelateTargetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RelateTargetsQuery, RelateTargetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RelateTargetsQuery, RelateTargetsQueryVariables>(RelateTargetsDocument, options);
+        }
+export type RelateTargetsQueryHookResult = ReturnType<typeof useRelateTargetsQuery>;
+export type RelateTargetsLazyQueryHookResult = ReturnType<typeof useRelateTargetsLazyQuery>;
+export type RelateTargetsQueryResult = Apollo.QueryResult<RelateTargetsQuery, RelateTargetsQueryVariables>;
 export const RowPlanDocument = gql`
     query RowPlan($table: ID!, $maxJoinDepth: Int! = 2) {
   rowPlan(table: $table, maxJoinDepth: $maxJoinDepth) {
