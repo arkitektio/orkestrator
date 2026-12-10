@@ -39,6 +39,7 @@ import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityFor
 import { RecordMeasurementForm, RetractMeasurementForm } from "./forms/entity/RecordMeasurementForm";
 import { EditEntityKindForm } from "./forms/entity/CreateEntityKindForm";
 import { EditEntityAttributesForm } from "./forms/entity/EditEntityAttributesForm";
+import { ChangeEventTimeForm, ChangeMeasurementTimeForm } from "./forms/entity/ChangeTimeForm";
 import { RetractEventForm } from "./forms/entity/RetractEventForm";
 import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
 import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
@@ -91,8 +92,10 @@ export const MIKRO_DIALOGS = {
   recordevent: prefersSize("large", RecordEventForm),
   recordeventfor: RecordEventForEntityForm,
   retractevent: prefersSize("small", RetractEventForm),
+  changeeventtime: prefersSize("small", ChangeEventTimeForm),
   recordmeasurement: RecordMeasurementForm,
   retractmeasurement: RetractMeasurementForm,
+  changemeasurementtime: prefersSize("small", ChangeMeasurementTimeForm),
   editentitykind: EditEntityKindForm,
   // the parts links name (soma, ais.start): curators only, mikro refuses anyone else too
   editkindfeatures: needsRoles(CURATOR_ROLES, EditKindFeaturesForm),

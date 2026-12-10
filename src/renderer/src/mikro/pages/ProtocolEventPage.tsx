@@ -181,6 +181,19 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               size="sm"
               onClick={() =>
                 openDialog(
+                  'changeeventtime',
+                  { event: event.id, start: event.start, end: event.end },
+                  { size: 'small' }
+                )
+              }
+            >
+              Change time
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                openDialog(
                   'retractevent',
                   { event: event.id, protocol: protocol.id, start: event.start },
                   { size: 'small' }

@@ -43,7 +43,8 @@ const valuesOf = (old?: DetailMeasurementEventFragment | null, targets: readonly
   name: old?.name ?? "",
   protocol: old?.protocol?.id,
   parameters: old?.protocolVersion ? rawValues(old.protocolVersion.parameters, old.parameters) : [],
-  start: old ? new Date(old.start) : new Date(),
+  // Unknown stays empty; a new record takes its dataset's acquisition window (below).
+  start: old?.start ? new Date(old.start) : undefined,
   end: old?.end ? new Date(old.end) : undefined,
   note: old?.note ?? "",
   rows: targets.map(() => ({})),
@@ -88,7 +89,6 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
 
   const { submit, submitting } = useDialogSubmit(
     async (values: Values) => {
-      if (!values.start) throw new Error("When did it start?");
       const measured: MeasuredInput[] = [];
       for (const [index, target] of targets.entries()) {
         const row = values.rows[index] ?? {};
@@ -104,10 +104,11 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
           input: {
             name: values.name || undefined,
             protocol: values.protocol || undefined,
-            parameters: protocolId ? parameterValues(specs, values.parameters) : undefined,
-            start: new Date(values.start).toISOString(),
-            end: values.end ? new Date(values.end).toISOString() : undefined,
-            note: values.note || undefined,
+            // null, not undefined: a correction keeps what it leaves out, so a cleared field says so.
+            parameters: protocolId ? parameterValues(specs, values.parameters) : null,
+            start: values.start ? new Date(values.start).toISOString() : null,
+            end: values.end ? new Date(values.end).toISOString() : null,
+            note: values.note || null,
             measured,
             supersedes,
           },
@@ -139,7 +140,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <DateTimeField name="start" label="Start" />
+            <DateTimeField name="start" label="Start" description="Empty: its data's acquisition time, else unknown." />
             <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
           </div>
           <StringField name="note" label="Note" />

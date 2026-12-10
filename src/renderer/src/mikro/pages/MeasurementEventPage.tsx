@@ -46,6 +46,13 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
             <Button
               variant="outline"
               size="sm"
+              onClick={() => openDialog("changemeasurementtime", { measurement: measurement.id, start: measurement.start, end: measurement.end }, { size: "small" })}
+            >
+              Change time
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => openDialog("retractmeasurement", { measurement: measurement.id, start: measurement.start }, { size: "small" })}
             >
               Retract

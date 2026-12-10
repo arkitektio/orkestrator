@@ -13,7 +13,9 @@ export const agoLabel = (when: string): string => {
 };
 
 /** `2026-11-04`, the local day. */
-export const dayLabel = (when: string): string => new Date(when).toLocaleDateString("sv-SE");
+/** A day as `2026-12-10`; a measurement's unknown time as "unknown date". */
+export const dayLabel = (when?: string | null): string =>
+  when ? new Date(when).toLocaleDateString("sv-SE") : "unknown date";
 
 type ParameterSpec = { key: string; unit?: string | null };
 

@@ -282,9 +282,10 @@ const EventForm = ({
           input: {
             protocol: protocolId,
             start: new Date(values.start).toISOString(),
-            end: values.end ? new Date(values.end).toISOString() : undefined,
-            note: values.note || undefined,
-            parameters: Object.keys(parameters).length ? parameters : undefined,
+            // null, not undefined: a correction keeps what it leaves out, so a cleared field says so.
+            end: values.end ? new Date(values.end).toISOString() : null,
+            note: values.note || null,
+            parameters: Object.keys(parameters).length ? parameters : null,
             participants: participantsOf(protocol, values.participants),
             supersedes: supersedes?.id
           }

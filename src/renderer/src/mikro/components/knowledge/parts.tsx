@@ -101,7 +101,8 @@ export const StatusChip = ({ status }: { status: RecordStatus }) => (
 );
 
 /** `2026-11-04 10:00`, mono; the full time on hover. */
-export const When = ({ at, time = false }: { at: string; time?: boolean }) => {
+export const When = ({ at, time = false }: { at?: string | null; time?: boolean }) => {
+  if (!at) return <span className="text-xs text-muted-foreground">unknown</span>;
   const date = new Date(at);
   const day = date.toLocaleDateString("sv-SE");
   const clock = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
