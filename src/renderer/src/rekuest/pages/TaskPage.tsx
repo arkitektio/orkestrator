@@ -58,6 +58,7 @@ import {
 } from "../lib/taskStatus";
 import { TaskFiredBy } from "../components/task/TaskFiredBy";
 import { HoldCard } from "../components/task/HoldCard";
+import { HumanTaskPanel } from "../human/HumanTaskPanel";
 import { askClosed, holdKey, pendingHolds } from "../lib/holds";
 import { REKUEST_HELP } from "../help";
 import { TaskFacts } from "../sidebars/TaskInfoSidebar";
@@ -565,6 +566,11 @@ export const TPage = asDetailQueryRoute(
           {!bare && (
             <div className="shrink-0">
               <TaskStatusHero task={data.task} />
+            </div>
+          )}
+          {!bare && (
+            <div className="shrink-0 px-4 pt-3 empty:hidden">
+              <HumanTaskPanel task={data.task} />
             </div>
           )}
           {holds.length > 0 && closed !== "ended" && !askInView && !bare && (

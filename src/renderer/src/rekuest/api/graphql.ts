@@ -397,6 +397,8 @@ export type ActionDependency = {
 export type ActionDependencyInput = {
   /** Allow inactive nodes, defaults to true */
   allowInactive?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The demanded action in full, so a person can take it on ("Do it myself"). */
+  definition?: InputMaybe<DefinitionInput>;
   /** The matching criteria the resolved action must satisfy (app/key preferred; matches loosen). */
   demand?: InputMaybe<ActionDemandInput>;
   /** The description of the dependency, why it is needed and what it is used for. */
@@ -757,6 +759,8 @@ export type AgentDependencyInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** The key of this dependency, when assigning you can reference this key to specify which agent_dependency you are assigning to. */
   key: Scalars['String']['input'];
+  /** False: never done by a person. Unset allows it. */
+  manual?: InputMaybe<Scalars['Boolean']['input']>;
   /** The maximum amount of viable instances for the agent. This is used to identify the demand in the system. */
   maxViableInstances?: InputMaybe<Scalars['Int']['input']>;
   /** The minimum amount of viable instances for the agent. This is used to identify the demand in the system. */
@@ -864,6 +868,7 @@ export type AgentInput = {
 };
 
 export enum AgentKind {
+  Human = 'HUMAN',
   Webhook = 'WEBHOOK',
   Websocket = 'WEBSOCKET'
 }
@@ -2096,6 +2101,12 @@ export type CollectionActionsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Finish a task in your inbox with the action's returns. */
+export type CompleteHumanTaskInput = {
+  returns?: InputMaybe<Scalars['Args']['input']>;
+  task: Scalars['ID']['input'];
+};
+
 /** What draws a blok, as its `<Blok context=...>` says, and the renderer a catalog component lives in: PANEL (panels, dashboards, popouts), SCENE (a 3D view) or LOGO (an SVG drawing: an agent's logo, or an action's when the blok's kind is action). */
 export enum ComponentContext {
   Logo = 'LOGO',
@@ -2376,6 +2387,12 @@ export type DecideInput = {
   values?: InputMaybe<Scalars['Args']['input']>;
 };
 
+/** Turn down a task in your inbox. */
+export type DeclineHumanTaskInput = {
+  reason?: InputMaybe<Scalars['String']['input']>;
+  task: Scalars['ID']['input'];
+};
+
 /**
  * A definition
  *
@@ -2551,6 +2568,11 @@ export enum DiagnosticLevel {
   Error = 'ERROR',
   Warning = 'WARNING'
 }
+
+/** Take on a dependency yourself ("Do it myself"). */
+export type DoItMyselfInput = {
+  dependency: Scalars['ID']['input'];
+};
 
 /** A bound state pointer referencing a variable inside a Blok state instance. */
 export type DynamicValue = {
@@ -2765,6 +2787,11 @@ export type FitsInput = {
   source?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Drop something you took on. */
+export type ForgetByHandInput = {
+  implementation: Scalars['ID']['input'];
+};
+
 /** Copy a blok an app provides into a custom blok of the caller's organization, to edit it or bind other agents to it. */
 export type ForkBlokInput = {
   /** The provided blok to fork. */
@@ -2869,6 +2896,11 @@ export type HostedStructureFilter = {
 export type HostedStructureOrder =
   { identifier: Ordering; label?: never; }
   |  { identifier?: never; label: Ordering; };
+
+/** A task in your inbox. */
+export type HumanTaskInput = {
+  task: Scalars['ID']['input'];
+};
 
 /** The limits an image is held to when it is added to the store. */
 export type ImagePolicy = {
@@ -3692,6 +3724,8 @@ export type Mutation = {
   cleanupActions: Scalars['Int']['output'];
   /** Collect results from a task. */
   collect: Array<Scalars['String']['output']>;
+  /** Finish a task in your inbox with the action's returns, checked against its return ports. */
+  completeHumanTask: Task;
   /** Verify an asset uploaded with a grant from `requestAssetUpload` (its hash and the rules of its kind) and record it. Returns the existing asset if the hash is stored already; a refusal carries its code in `extensions.code` and deletes the upload. */
   createAsset: Asset;
   /** Create a user interface panel. */
@@ -3710,6 +3744,8 @@ export type Mutation = {
   createTrigger: Trigger;
   /** Answer a held task. A child an agent asked for runs once approved, or ends DENIED without running; a task that holds itself carries on with the decision. Only the user the task runs for may decide, and never from the client of the agent that asked. With `remember`, the approval of a child is kept as an allowance on their auto list. */
   decide: Task;
+  /** Turn down a task in your inbox: it fails with your reason. */
+  declineHumanTask: Task;
   /** Delete an agent record. */
   deleteAgent: Scalars['ID']['output'];
   /** Delete a blok by ID. */
@@ -3728,18 +3764,26 @@ export type Mutation = {
   deleteTrigger: Scalars['ID']['output'];
   /** Delete a wiregram and the rules it owns. */
   deleteWiregram: Scalars['ID']['output'];
+  /** Take on what a dependency asks for yourself: your human agent implements it, and can be pinned to it. Refused when the dependency must not be done by hand, reads an agent's state, or does not describe its actions in full. */
+  doItMyself: Agent;
   /** Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant beside it). A provided blok is forked first. With dryRun, every check runs and nothing is kept. */
   editBlok: BlokEdit;
   /** Ensure agent record exists or is up to date. */
   ensureAgent: Agent;
+  /** Your own agent as a person (kind HUMAN), created if missing: work given to it waits in your inbox. It comes with review and to-do. */
+  ensureHumanAgent: Agent;
   /** Write existing schedules and triggers down as a wiregram document, to import elsewhere. Changes nothing. */
   exportWiregram: Scalars['AnyDefault']['output'];
   /** Finalize a media upload after the client has written the object */
   finishMediaUpload: MediaStore;
   /** Fire a trigger on a stored signal by hand (a replay). The run is created whether or not the signal satisfies the trigger, and logged as a firing of its own. */
   fireTrigger: Firing;
+  /** Drop something you took on by hand. Review and to-do stay. */
+  forgetByHand: Agent;
   /** Copy a blok an app provides into a custom blok, to edit it or bind other agents to it. The copy lives on whatever the providing agents do. */
   forkBlok: Blok;
+  /** A token for a task in your inbox, to send to a service (mikro) as `rekuest-task` while doing it: what you make there records the task. Bound to the app you call from; short-lived; null when the task gets none. */
+  humanTaskToken?: Maybe<Scalars['String']['output']>;
   /** Implement an agent with given states and implementations. This is used to set up an agent with its initial configuration and capabilities. */
   implementAgent: Agent;
   /** Import a wiregram: one document of schedules and triggers. All or nothing; importing the same key again updates what it created and removes what it no longer lists. */
@@ -3798,6 +3842,8 @@ export type Mutation = {
   shareWorkflow: WorkflowShare;
   /** Shelve data into a memory drawer. */
   shelveInMemoryDrawer: MemoryDrawer;
+  /** Say you are on a task in your inbox. */
+  startHumanTask: Task;
   /** Run a schedule now: its waiting run is moved to now. Refused while a run is executing. */
   triggerSchedule: Task;
   /** Remove a shortcut's binding to a user. */
@@ -3898,6 +3944,12 @@ export type MutationCollectArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationCompleteHumanTaskArgs = {
+  input: CompleteHumanTaskInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationCreateAssetArgs = {
   input: CreateAssetInput;
 };
@@ -3948,6 +4000,12 @@ export type MutationCreateTriggerArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationDecideArgs = {
   input: DecideInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationDeclineHumanTaskArgs = {
+  input: DeclineHumanTaskInput;
 };
 
 
@@ -4006,6 +4064,12 @@ export type MutationDeleteWiregramArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationDoItMyselfArgs = {
+  input: DoItMyselfInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationEditBlokArgs = {
   input: EditBlokInput;
 };
@@ -4036,8 +4100,20 @@ export type MutationFireTriggerArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationForgetByHandArgs = {
+  input: ForgetByHandInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationForkBlokArgs = {
   input: ForkBlokInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationHumanTaskTokenArgs = {
+  input: HumanTaskInput;
 };
 
 
@@ -4212,6 +4288,12 @@ export type MutationShareWorkflowArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationShelveInMemoryDrawerArgs = {
   input: ShelveInMemoryDrawerInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationStartHumanTaskArgs = {
+  input: HumanTaskInput;
 };
 
 
@@ -4699,6 +4781,8 @@ export type Query = {
   implementationAt: Implementation;
   /** All registered implementations. */
   implementations: Array<Implementation>;
+  /** How much waits on you: open tasks in your inbox and holds you decide. */
+  inboxCount: Scalars['Int']['output'];
   /** Fetch an interface by its '@package/key' identifier (derived from port identifiers). */
   interface: Interface;
   /** All interfaces referenced by the org's action ports (derived, not registered). */
@@ -4725,6 +4809,8 @@ export type Query = {
   modules: Array<Module>;
   /** Your auto list in this organization: the actions that run under your runs without asking you, newest first. With `action`, the entries for that action. An allowance of a single run is not listed. */
   myAllowances: Array<ActionAllowance>;
+  /** Your own agent as a person (kind HUMAN), if you have one: what is given to it waits in your inbox. */
+  myHumanAgent?: Maybe<Agent>;
   /** Find your implementation at a specific interface. */
   myImplementationAt: Implementation;
   /** Fetch the root tasks this client created (caller-scoped). */
@@ -5512,6 +5598,10 @@ export type ResolvedAgentDependency = {
   dependency?: Maybe<Dependency>;
   /** Get the key of the resolved dependency. */
   key: Scalars['String']['output'];
+  /** Whether you could do this dependency yourself (doItMyself). Only a dry run says so. */
+  manualPossible: Scalars['Boolean']['output'];
+  /** Why this dependency cannot be done by hand, when it cannot. Only a dry run says so. */
+  manualRefusal?: Maybe<Scalars['String']['output']>;
   /** Get a specific argument by key. */
   mappedAgents: Array<AgentMapping>;
   /** Why an assign would refuse this dependency as it is bound here. Only a dry run (dependencyTree) says so; null when it is met. */
@@ -7100,6 +7190,10 @@ export type TaskFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Open holds you are the one to decide (true): held tasks of runs you started */
+  heldForMe?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Open tasks in your inbox: on your own human agent (true), or not (false) */
+  humanForMe?: InputMaybe<Scalars['Boolean']['input']>;
   /** Keep only workflows someone started (true): root tasks no schedule ran and no trigger or signal fired: what a person would share (`shareWorkflow` takes any root task). False keeps every other task */
   humanInduced?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter by IDs of the tasks */
@@ -9024,9 +9118,9 @@ export type PostmanTaskFragment = { __typename?: 'Task', id: string, policy: Tas
     { __typename?: 'TaskEvent' }
     & TaskEventFragment
   )>, action: (
-    { __typename?: 'Action', hash: any, id: string, name: string, stateful: boolean }
+    { __typename?: 'Action', hash: any, id: string, key: string, name: string, stateful: boolean }
     & PortsFragment
-  ), agent?: { __typename?: 'Agent', id: string } | null, implementation?: { __typename?: 'Implementation', id: string, interface: string, higherOrderFor?: { __typename?: 'Implementation', id: string, action: { __typename?: 'Action', id: string, key: string } } | null } | null };
+  ), agent?: { __typename?: 'Agent', id: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null, implementation?: { __typename?: 'Implementation', id: string, interface: string, higherOrderFor?: { __typename?: 'Implementation', id: string, action: { __typename?: 'Action', id: string, key: string } } | null } | null };
 
 export type LiveTaskFragment = { __typename?: 'Task', id: string, latestEventKind: TaskEventKind, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, args: any, reference?: string | null, isDone: boolean, dependencyMethod?: string | null, dependency?: string | null, dependencies: any, createdAt: any, finishedAt?: any | null, events: Array<(
     { __typename?: 'TaskEvent' }
@@ -9630,6 +9724,71 @@ export type RequestMediaAccessMutation = { __typename?: 'Mutation', requestMedia
     { __typename?: 'MediaAccessGrant' }
     & MediaAccessGrantFragment
   ) };
+
+export type EnsureHumanAgentMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type EnsureHumanAgentMutation = { __typename?: 'Mutation', ensureHumanAgent: (
+    { __typename?: 'Agent' }
+    & ListAgentFragment
+  ) };
+
+export type DoItMyselfMutationVariables = Exact<{
+  input: DoItMyselfInput;
+}>;
+
+
+export type DoItMyselfMutation = { __typename?: 'Mutation', doItMyself: (
+    { __typename?: 'Agent' }
+    & ListAgentFragment
+  ) };
+
+export type ForgetByHandMutationVariables = Exact<{
+  input: ForgetByHandInput;
+}>;
+
+
+export type ForgetByHandMutation = { __typename?: 'Mutation', forgetByHand: (
+    { __typename?: 'Agent' }
+    & ListAgentFragment
+  ) };
+
+export type StartHumanTaskMutationVariables = Exact<{
+  input: HumanTaskInput;
+}>;
+
+
+export type StartHumanTaskMutation = { __typename?: 'Mutation', startHumanTask: (
+    { __typename?: 'Task' }
+    & PostmanTaskFragment
+  ) };
+
+export type CompleteHumanTaskMutationVariables = Exact<{
+  input: CompleteHumanTaskInput;
+}>;
+
+
+export type CompleteHumanTaskMutation = { __typename?: 'Mutation', completeHumanTask: (
+    { __typename?: 'Task' }
+    & PostmanTaskFragment
+  ) };
+
+export type DeclineHumanTaskMutationVariables = Exact<{
+  input: DeclineHumanTaskInput;
+}>;
+
+
+export type DeclineHumanTaskMutation = { __typename?: 'Mutation', declineHumanTask: (
+    { __typename?: 'Task' }
+    & PostmanTaskFragment
+  ) };
+
+export type HumanTaskTokenMutationVariables = Exact<{
+  input: HumanTaskInput;
+}>;
+
+
+export type HumanTaskTokenMutation = { __typename?: 'Mutation', humanTaskToken?: string | null };
 
 export type StartProbeMutationVariables = Exact<{
   input: ProbeInput;
@@ -10433,6 +10592,34 @@ export type ActionUsageStatsQueryVariables = Exact<{
 
 
 export type ActionUsageStatsQuery = { __typename?: 'Query', total: { __typename?: 'TaskStats', count: number }, recent: { __typename?: 'TaskStats', count: number, series: Array<{ __typename?: 'TimeBucket', ts: any, count: number }> }, completed: { __typename?: 'TaskStats', count: number }, failed: { __typename?: 'TaskStats', count: number }, running: { __typename?: 'TaskStats', count: number } };
+
+export type MyHumanAgentQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyHumanAgentQuery = { __typename?: 'Query', myHumanAgent?: (
+    { __typename?: 'Agent', implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, action: { __typename?: 'Action', id: string, name: string, description?: string | null } }> }
+    & ListAgentFragment
+  ) | null };
+
+export type InboxCountQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type InboxCountQuery = { __typename?: 'Query', inboxCount: number };
+
+export type PeopleQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type PeopleQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, user: { __typename?: 'User', sub: string }, implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, action: { __typename?: 'Action', id: string, name: string, description?: string | null, args: Array<{ __typename?: 'ArgPort', key: string, kind: PortKind, identifier?: any | null, nullable: boolean, children?: Array<{ __typename?: 'ArgPort', key: string, kind: PortKind, identifier?: any | null }> | null }> } }> }> };
+
+export type TasksOnQueryVariables = Exact<{
+  actedOn: Array<Scalars['String']['input']>;
+}>;
+
+
+export type TasksOnQuery = { __typename?: 'Query', tasks: Array<(
+    { __typename?: 'Task', agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind } | null }
+    & ListTaskFragment
+  )> };
 
 export type ImplementationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -13857,12 +14044,17 @@ export const PostmanTaskFragmentDoc = gql`
   action {
     hash
     id
+    key
     name
     stateful
     ...Ports
   }
   agent {
     id
+    kind
+    user {
+      sub
+    }
   }
   dependencyMethod
   dependency
@@ -16686,6 +16878,234 @@ export function useRequestMediaAccessMutation(baseOptions?: ApolloReactHooks.Mut
 export type RequestMediaAccessMutationHookResult = ReturnType<typeof useRequestMediaAccessMutation>;
 export type RequestMediaAccessMutationResult = Apollo.MutationResult<RequestMediaAccessMutation>;
 export type RequestMediaAccessMutationOptions = Apollo.BaseMutationOptions<RequestMediaAccessMutation, RequestMediaAccessMutationVariables>;
+export const EnsureHumanAgentDocument = gql`
+    mutation EnsureHumanAgent {
+  ensureHumanAgent {
+    ...ListAgent
+  }
+}
+    ${ListAgentFragmentDoc}`;
+export type EnsureHumanAgentMutationFn = Apollo.MutationFunction<EnsureHumanAgentMutation, EnsureHumanAgentMutationVariables>;
+
+/**
+ * __useEnsureHumanAgentMutation__
+ *
+ * To run a mutation, you first call `useEnsureHumanAgentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useEnsureHumanAgentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [ensureHumanAgentMutation, { data, loading, error }] = useEnsureHumanAgentMutation({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useEnsureHumanAgentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<EnsureHumanAgentMutation, EnsureHumanAgentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<EnsureHumanAgentMutation, EnsureHumanAgentMutationVariables>(EnsureHumanAgentDocument, options);
+      }
+export type EnsureHumanAgentMutationHookResult = ReturnType<typeof useEnsureHumanAgentMutation>;
+export type EnsureHumanAgentMutationResult = Apollo.MutationResult<EnsureHumanAgentMutation>;
+export type EnsureHumanAgentMutationOptions = Apollo.BaseMutationOptions<EnsureHumanAgentMutation, EnsureHumanAgentMutationVariables>;
+export const DoItMyselfDocument = gql`
+    mutation DoItMyself($input: DoItMyselfInput!) {
+  doItMyself(input: $input) {
+    ...ListAgent
+  }
+}
+    ${ListAgentFragmentDoc}`;
+export type DoItMyselfMutationFn = Apollo.MutationFunction<DoItMyselfMutation, DoItMyselfMutationVariables>;
+
+/**
+ * __useDoItMyselfMutation__
+ *
+ * To run a mutation, you first call `useDoItMyselfMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDoItMyselfMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [doItMyselfMutation, { data, loading, error }] = useDoItMyselfMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useDoItMyselfMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DoItMyselfMutation, DoItMyselfMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DoItMyselfMutation, DoItMyselfMutationVariables>(DoItMyselfDocument, options);
+      }
+export type DoItMyselfMutationHookResult = ReturnType<typeof useDoItMyselfMutation>;
+export type DoItMyselfMutationResult = Apollo.MutationResult<DoItMyselfMutation>;
+export type DoItMyselfMutationOptions = Apollo.BaseMutationOptions<DoItMyselfMutation, DoItMyselfMutationVariables>;
+export const ForgetByHandDocument = gql`
+    mutation ForgetByHand($input: ForgetByHandInput!) {
+  forgetByHand(input: $input) {
+    ...ListAgent
+  }
+}
+    ${ListAgentFragmentDoc}`;
+export type ForgetByHandMutationFn = Apollo.MutationFunction<ForgetByHandMutation, ForgetByHandMutationVariables>;
+
+/**
+ * __useForgetByHandMutation__
+ *
+ * To run a mutation, you first call `useForgetByHandMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useForgetByHandMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [forgetByHandMutation, { data, loading, error }] = useForgetByHandMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useForgetByHandMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ForgetByHandMutation, ForgetByHandMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ForgetByHandMutation, ForgetByHandMutationVariables>(ForgetByHandDocument, options);
+      }
+export type ForgetByHandMutationHookResult = ReturnType<typeof useForgetByHandMutation>;
+export type ForgetByHandMutationResult = Apollo.MutationResult<ForgetByHandMutation>;
+export type ForgetByHandMutationOptions = Apollo.BaseMutationOptions<ForgetByHandMutation, ForgetByHandMutationVariables>;
+export const StartHumanTaskDocument = gql`
+    mutation StartHumanTask($input: HumanTaskInput!) {
+  startHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+    ${PostmanTaskFragmentDoc}`;
+export type StartHumanTaskMutationFn = Apollo.MutationFunction<StartHumanTaskMutation, StartHumanTaskMutationVariables>;
+
+/**
+ * __useStartHumanTaskMutation__
+ *
+ * To run a mutation, you first call `useStartHumanTaskMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useStartHumanTaskMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [startHumanTaskMutation, { data, loading, error }] = useStartHumanTaskMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useStartHumanTaskMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<StartHumanTaskMutation, StartHumanTaskMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<StartHumanTaskMutation, StartHumanTaskMutationVariables>(StartHumanTaskDocument, options);
+      }
+export type StartHumanTaskMutationHookResult = ReturnType<typeof useStartHumanTaskMutation>;
+export type StartHumanTaskMutationResult = Apollo.MutationResult<StartHumanTaskMutation>;
+export type StartHumanTaskMutationOptions = Apollo.BaseMutationOptions<StartHumanTaskMutation, StartHumanTaskMutationVariables>;
+export const CompleteHumanTaskDocument = gql`
+    mutation CompleteHumanTask($input: CompleteHumanTaskInput!) {
+  completeHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+    ${PostmanTaskFragmentDoc}`;
+export type CompleteHumanTaskMutationFn = Apollo.MutationFunction<CompleteHumanTaskMutation, CompleteHumanTaskMutationVariables>;
+
+/**
+ * __useCompleteHumanTaskMutation__
+ *
+ * To run a mutation, you first call `useCompleteHumanTaskMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCompleteHumanTaskMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [completeHumanTaskMutation, { data, loading, error }] = useCompleteHumanTaskMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCompleteHumanTaskMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CompleteHumanTaskMutation, CompleteHumanTaskMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CompleteHumanTaskMutation, CompleteHumanTaskMutationVariables>(CompleteHumanTaskDocument, options);
+      }
+export type CompleteHumanTaskMutationHookResult = ReturnType<typeof useCompleteHumanTaskMutation>;
+export type CompleteHumanTaskMutationResult = Apollo.MutationResult<CompleteHumanTaskMutation>;
+export type CompleteHumanTaskMutationOptions = Apollo.BaseMutationOptions<CompleteHumanTaskMutation, CompleteHumanTaskMutationVariables>;
+export const DeclineHumanTaskDocument = gql`
+    mutation DeclineHumanTask($input: DeclineHumanTaskInput!) {
+  declineHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+    ${PostmanTaskFragmentDoc}`;
+export type DeclineHumanTaskMutationFn = Apollo.MutationFunction<DeclineHumanTaskMutation, DeclineHumanTaskMutationVariables>;
+
+/**
+ * __useDeclineHumanTaskMutation__
+ *
+ * To run a mutation, you first call `useDeclineHumanTaskMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeclineHumanTaskMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [declineHumanTaskMutation, { data, loading, error }] = useDeclineHumanTaskMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useDeclineHumanTaskMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeclineHumanTaskMutation, DeclineHumanTaskMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeclineHumanTaskMutation, DeclineHumanTaskMutationVariables>(DeclineHumanTaskDocument, options);
+      }
+export type DeclineHumanTaskMutationHookResult = ReturnType<typeof useDeclineHumanTaskMutation>;
+export type DeclineHumanTaskMutationResult = Apollo.MutationResult<DeclineHumanTaskMutation>;
+export type DeclineHumanTaskMutationOptions = Apollo.BaseMutationOptions<DeclineHumanTaskMutation, DeclineHumanTaskMutationVariables>;
+export const HumanTaskTokenDocument = gql`
+    mutation HumanTaskToken($input: HumanTaskInput!) {
+  humanTaskToken(input: $input)
+}
+    `;
+export type HumanTaskTokenMutationFn = Apollo.MutationFunction<HumanTaskTokenMutation, HumanTaskTokenMutationVariables>;
+
+/**
+ * __useHumanTaskTokenMutation__
+ *
+ * To run a mutation, you first call `useHumanTaskTokenMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useHumanTaskTokenMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [humanTaskTokenMutation, { data, loading, error }] = useHumanTaskTokenMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useHumanTaskTokenMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<HumanTaskTokenMutation, HumanTaskTokenMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<HumanTaskTokenMutation, HumanTaskTokenMutationVariables>(HumanTaskTokenDocument, options);
+      }
+export type HumanTaskTokenMutationHookResult = ReturnType<typeof useHumanTaskTokenMutation>;
+export type HumanTaskTokenMutationResult = Apollo.MutationResult<HumanTaskTokenMutation>;
+export type HumanTaskTokenMutationOptions = Apollo.BaseMutationOptions<HumanTaskTokenMutation, HumanTaskTokenMutationVariables>;
 export const StartProbeDocument = gql`
     mutation StartProbe($input: ProbeInput!) {
   probe(input: $input) {
@@ -19749,6 +20169,183 @@ export function useActionUsageStatsLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type ActionUsageStatsQueryHookResult = ReturnType<typeof useActionUsageStatsQuery>;
 export type ActionUsageStatsLazyQueryHookResult = ReturnType<typeof useActionUsageStatsLazyQuery>;
 export type ActionUsageStatsQueryResult = Apollo.QueryResult<ActionUsageStatsQuery, ActionUsageStatsQueryVariables>;
+export const MyHumanAgentDocument = gql`
+    query MyHumanAgent {
+  myHumanAgent {
+    ...ListAgent
+    implementations {
+      id
+      interface
+      action {
+        id
+        name
+        description
+      }
+    }
+  }
+}
+    ${ListAgentFragmentDoc}`;
+
+/**
+ * __useMyHumanAgentQuery__
+ *
+ * To run a query within a React component, call `useMyHumanAgentQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMyHumanAgentQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMyHumanAgentQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useMyHumanAgentQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<MyHumanAgentQuery, MyHumanAgentQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MyHumanAgentQuery, MyHumanAgentQueryVariables>(MyHumanAgentDocument, options);
+      }
+export function useMyHumanAgentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MyHumanAgentQuery, MyHumanAgentQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MyHumanAgentQuery, MyHumanAgentQueryVariables>(MyHumanAgentDocument, options);
+        }
+export type MyHumanAgentQueryHookResult = ReturnType<typeof useMyHumanAgentQuery>;
+export type MyHumanAgentLazyQueryHookResult = ReturnType<typeof useMyHumanAgentLazyQuery>;
+export type MyHumanAgentQueryResult = Apollo.QueryResult<MyHumanAgentQuery, MyHumanAgentQueryVariables>;
+export const InboxCountDocument = gql`
+    query InboxCount {
+  inboxCount
+}
+    `;
+
+/**
+ * __useInboxCountQuery__
+ *
+ * To run a query within a React component, call `useInboxCountQuery` and pass it any options that fit your needs.
+ * When your component renders, `useInboxCountQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useInboxCountQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useInboxCountQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<InboxCountQuery, InboxCountQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<InboxCountQuery, InboxCountQueryVariables>(InboxCountDocument, options);
+      }
+export function useInboxCountLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<InboxCountQuery, InboxCountQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<InboxCountQuery, InboxCountQueryVariables>(InboxCountDocument, options);
+        }
+export type InboxCountQueryHookResult = ReturnType<typeof useInboxCountQuery>;
+export type InboxCountLazyQueryHookResult = ReturnType<typeof useInboxCountLazyQuery>;
+export type InboxCountQueryResult = Apollo.QueryResult<InboxCountQuery, InboxCountQueryVariables>;
+export const PeopleDocument = gql`
+    query People {
+  agents(filters: {kind: HUMAN}, pagination: {limit: 200}) {
+    id
+    name
+    user {
+      sub
+    }
+    implementations {
+      id
+      interface
+      action {
+        id
+        name
+        description
+        args {
+          key
+          kind
+          identifier
+          nullable
+          children {
+            key
+            kind
+            identifier
+          }
+        }
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __usePeopleQuery__
+ *
+ * To run a query within a React component, call `usePeopleQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePeopleQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePeopleQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function usePeopleQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<PeopleQuery, PeopleQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PeopleQuery, PeopleQueryVariables>(PeopleDocument, options);
+      }
+export function usePeopleLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PeopleQuery, PeopleQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PeopleQuery, PeopleQueryVariables>(PeopleDocument, options);
+        }
+export type PeopleQueryHookResult = ReturnType<typeof usePeopleQuery>;
+export type PeopleLazyQueryHookResult = ReturnType<typeof usePeopleLazyQuery>;
+export type PeopleQueryResult = Apollo.QueryResult<PeopleQuery, PeopleQueryVariables>;
+export const TasksOnDocument = gql`
+    query TasksOn($actedOn: [String!]!) {
+  tasks(
+    filters: {actedOn: $actedOn}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: 30}
+  ) {
+    ...ListTask
+    agent {
+      id
+      name
+      kind
+    }
+  }
+}
+    ${ListTaskFragmentDoc}`;
+
+/**
+ * __useTasksOnQuery__
+ *
+ * To run a query within a React component, call `useTasksOnQuery` and pass it any options that fit your needs.
+ * When your component renders, `useTasksOnQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useTasksOnQuery({
+ *   variables: {
+ *      actedOn: // value for 'actedOn'
+ *   },
+ * });
+ */
+export function useTasksOnQuery(baseOptions: ApolloReactHooks.QueryHookOptions<TasksOnQuery, TasksOnQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<TasksOnQuery, TasksOnQueryVariables>(TasksOnDocument, options);
+      }
+export function useTasksOnLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<TasksOnQuery, TasksOnQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<TasksOnQuery, TasksOnQueryVariables>(TasksOnDocument, options);
+        }
+export type TasksOnQueryHookResult = ReturnType<typeof useTasksOnQuery>;
+export type TasksOnLazyQueryHookResult = ReturnType<typeof useTasksOnLazyQuery>;
+export type TasksOnQueryResult = Apollo.QueryResult<TasksOnQuery, TasksOnQueryVariables>;
 export const ImplementationDocument = gql`
     query Implementation($id: ID!) {
   implementation(id: $id) {

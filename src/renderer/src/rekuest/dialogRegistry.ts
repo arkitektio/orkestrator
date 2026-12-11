@@ -24,6 +24,8 @@ import {
 } from "./dialogs/AutomationDialog";
 import { ExportWiregramDialog, ImportWiregramDialog } from "./dialogs/WiregramDialogs";
 import { UpdateAgentForm } from "./forms/UpdateAgentForm";
+import { AskPerformDialog, AskReviewDialog, NewTodoDialog } from "./human/AskPerson";
+import { AssignToDialog } from "./human/AssignTo";
 
 /**
  * rekuest's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -31,6 +33,12 @@ import { UpdateAgentForm } from "./forms/UpdateAgentForm";
  * the module's actions (whose type refers back to `useDialog`).
  */
 export const REKUEST_DIALOGS = {
+  // a person's inbox: ask someone to review the selection, or give them a to-do
+  askreview: AskReviewDialog,
+  askperform: AskPerformDialog,
+  // a person and one of the things they do that takes the object
+  assignto: prefersSize("medium", AssignToDialog),
+  newtodo: NewTodoDialog,
   // an action or one implementation (`target`); a stacked form: one argument
   // per row reads better than a page-wide strip
   assign: prefersSize("medium", AssignDialog),

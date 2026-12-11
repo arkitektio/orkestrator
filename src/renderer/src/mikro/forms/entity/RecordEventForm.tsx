@@ -1,4 +1,5 @@
 import { useDialogSubmit } from '@/core/dialogs/useDialogSubmit'
+import { toast } from '@/core/notify'
 import { CreateableSearchField } from '@/core/forms/CreateableSearchField'
 import { ChoicesField } from '@/core/forms/ChoicesField'
 import { GraphQLSearchField } from '@/core/forms/GraphQLSearchField'
@@ -16,7 +17,7 @@ import {
 import { Form } from '@/core/ui/form'
 import { ErrorNote } from '@/core/ui/error-note'
 import { CalendarClock, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { askedOf } from '../../components/protocol/asked'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
@@ -65,34 +66,37 @@ const blankRow = (role: ProtocolRoleFragment): Row => ({
 const specsOf = (protocol: ProtocolVersionSpecFragment, role: string) =>
   protocol.roles.find((r) => r.key === role)?.parameters ?? []
 
-/** Who is already known to take part: an entity the form was opened from, in its role. */
+/** Who is already known to take part: an entity the form was opened from (or a task named), in its role. */
 type Prefill = { entity: string; role: string }
 
-/** One blank row per role it needs (the reagents start empty), the prefilled entity in its role's first. */
-const freshRows = (protocol: ProtocolVersionSpecFragment, prefill?: Prefill): Row[] => {
+/** One blank row per role it needs (the reagents start empty), each prefilled entity in its role's next free row. */
+const freshRows = (protocol: ProtocolVersionSpecFragment, prefill: readonly Prefill[] = []): Row[] => {
   const rows = protocol.roles.flatMap((role) =>
     Array.from({ length: role.implicit ? 0 : Math.max(role.min, 1) }, () => blankRow(role))
   )
-  if (!prefill) return rows
-  const slot = rows.find((row) => row.role === prefill.role && !row.entity)
-  if (slot) {
-    slot.entity = prefill.entity
-    slot.mode = 'existing'
-    return rows
+  for (const known of prefill) {
+    const slot = rows.find((row) => row.role === known.role && !row.entity)
+    if (slot) {
+      slot.entity = known.entity
+      slot.mode = 'existing'
+      continue
+    }
+    const role = protocol.roles.find((r) => r.key === known.role)
+    if (role) rows.push({ ...blankRow(role), mode: 'existing', entity: known.entity })
   }
-  const role = protocol.roles.find((r) => r.key === prefill.role)
-  return role ? [...rows, { ...blankRow(role), mode: 'existing', entity: prefill.entity }] : rows
+  return rows
 }
 
 const valuesOf = (
   protocol: ProtocolVersionSpecFragment,
   event?: DetailProtocolEventFragment | null,
-  prefill?: Prefill
+  prefill?: readonly Prefill[],
+  note?: string
 ): Values => {
   if (!event) {
     return {
       start: new Date(),
-      note: '',
+      note: note ?? '',
       parameters: [],
       participants: freshRows(protocol, prefill)
     }
@@ -244,31 +248,28 @@ const EventForm = ({
   protocolId,
   protocol,
   editing,
-  prefill
+  prefill,
+  note,
+  task
 }: {
   protocolId: string
   protocol: ProtocolVersionSpecFragment
   editing?: DetailProtocolEventFragment | null
-  prefill?: Prefill
+  prefill?: readonly Prefill[]
+  note?: string
+  task?: RecordForTask
 }) => {
-  const form = useForm<Values>({ defaultValues: valuesOf(protocol, editing, prefill) })
+  const form = useForm<Values>({ defaultValues: valuesOf(protocol, editing, prefill, note) })
   const rows = useFieldArray({ control: form.control, name: 'participants' })
-  const prefillEntity = prefill?.entity
-  const prefillRole = prefill?.role
+  const prefillKey = JSON.stringify(prefill ?? [])
+  const prefillRole = prefill?.[0]?.role
   // Only what the steps name: participants (@) and values (#). Rows of the rest stay in the
   // form unseen: blank ones are dropped, an edited event's are sent again as they were.
   const asked = useMemo(() => askedOf(protocol, prefillRole), [protocol, prefillRole])
   const askedValues = useMemo(() => new Set(asked.parameters.map((p) => p.key)), [asked])
   useEffect(
-    () =>
-      form.reset(
-        valuesOf(
-          protocol,
-          editing,
-          prefillEntity && prefillRole ? { entity: prefillEntity, role: prefillRole } : undefined
-        )
-      ),
-    [protocol, editing, prefillEntity, prefillRole, form]
+    () => form.reset(valuesOf(protocol, editing, JSON.parse(prefillKey) as Prefill[], note)),
+    [protocol, editing, prefillKey, note, form]
   )
 
   const [record] = useRecordProtocolEventMutation({
@@ -277,8 +278,11 @@ const EventForm = ({
   const [update] = useUpdateProtocolEventMutation({
     refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
   })
+  // Recorded for a task whose finishing failed: a retry finishes it, never records twice.
+  const recorded = useRef<string | undefined>(undefined)
   const { submit, submitting } = useDialogSubmit(
     async (values: Values) => {
+      if (recorded.current && task) return task.onRecorded(recorded.current)
       const parameters = parameterValues(protocol.parameters, values.parameters)
       const fields = {
         start: values.start ? new Date(values.start).toISOString() : null,
@@ -291,7 +295,21 @@ const EventForm = ({
       if (editing) {
         return update({ variables: { input: { id: editing.id, revision: editing.revision, ...fields } } })
       }
-      return record({ variables: { input: { protocol: protocolId, ...fields } } })
+      const variables = { input: { protocol: protocolId, ...fields } }
+      // Done for a task: the event says so (mikro stamps the task it was made through). A token
+      // mikro will not take never stops the record: it goes without the stamp, and says so.
+      const headers = task ? await task.headers().catch(() => ({})) : {}
+      const result = await record({ context: { headers }, variables }).catch(async (error: unknown) => {
+        if (!Object.keys(headers).length || !/provenance/i.test(String(error))) throw error
+        toast.warning('Recorded without linking it to the task: mikro did not accept its token')
+        return record({ variables })
+      })
+      const event = result.data?.recordProtocolEvent.id
+      if (task && event) {
+        recorded.current = event
+        await task.onRecorded(event)
+      }
+      return result
     },
     { errorTitle: "Couldn't record the event" }
   )
@@ -378,17 +396,29 @@ const EventForm = ({
   )
 }
 
-/** Record one event of a protocol, or edit one (`event`); `entity` takes part in `role`. */
+/** Recording as the work of a task: `headers` carry its token, `onRecorded` finishes it. */
+export type RecordForTask = {
+  headers: () => Promise<Record<string, string>>
+  onRecorded: (event: string) => Promise<unknown>
+}
+
+/** Record one event of a protocol, or edit one (`event`); `entity` takes part in `role`, as do `participants`. */
 export const RecordEventForm = ({
   protocol,
   event,
   entity,
-  role
+  role,
+  participants,
+  note,
+  task
 }: {
   protocol: string
   event?: string
   entity?: string
   role?: string
+  participants?: readonly Prefill[]
+  note?: string
+  task?: RecordForTask
 }) => {
   const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })
   const eventQuery = useGetProtocolEventQuery({
@@ -421,7 +451,9 @@ export const RecordEventForm = ({
         eventQuery.data?.protocolEvent.protocolVersion ?? protocolQuery.data.protocol.version
       }
       editing={eventQuery.data?.protocolEvent}
-      prefill={entity && role ? { entity, role } : undefined}
+      prefill={[...(entity && role ? [{ entity, role }] : []), ...(participants ?? [])]}
+      note={note}
+      task={task}
     />
   )
 }

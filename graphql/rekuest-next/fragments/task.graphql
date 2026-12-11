@@ -14,13 +14,19 @@ fragment PostmanTask on Task {
   action {
     hash
     id
+    key
     name
     stateful
     ...Ports
   }
-  # The agent it ran on: a rerun of a stateful action names it again.
+  # The agent it ran on: a rerun of a stateful action names it again. A HUMAN
+  # agent's task is done by its person (the inbox).
   agent {
     id
+    kind
+    user {
+      sub
+    }
   }
   dependencyMethod
   dependency

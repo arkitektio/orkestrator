@@ -12,6 +12,8 @@ import { TaskIsland } from "./components/global/TaskIsland";
 import { SessionStatusCard } from "./session/SessionStatusCard";
 import { SessionSyncIndicator } from "./session/SessionSyncIndicator";
 import { HomeTasks } from "./dashboard/HomeTasks";
+import { AssignTrack } from "./human/AssignTo";
+import { HomeInbox } from "./human/HomeInbox";
 import { REKUEST_DIALOGS } from "./dialogRegistry";
 import { ActionDisplay } from "./displays/ActionDisplay";
 import { AgentDisplay } from "./displays/AgentDisplay";
@@ -97,6 +99,25 @@ export const REKUEST_MODULE = defineModule({
         priority: 20,
         match: { identifiers: ["@lok/user"] },
         Component: HomeTasks,
+      },
+      {
+        // What a person is given, on the home page.
+        id: "rekuest.homeinbox",
+        title: "For you to do",
+        placement: "main",
+        slot: "home",
+        priority: 30,
+        match: { identifiers: ["@lok/user"] },
+        Component: HomeInbox,
+      },
+      {
+        // Every task acting on the object, and "Assign to…", beside every datum page's breadcrumbs.
+        id: "rekuest.assigntrack",
+        title: "Tasks",
+        placement: "actions",
+        slot: "pagebar",
+        match: { datum: true },
+        Component: AssignTrack,
       },
       {
         // Run the "enhance" collection's actions on a category (fill in its

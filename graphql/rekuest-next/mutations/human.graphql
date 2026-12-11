@@ -1,0 +1,41 @@
+# A person's own agent (kind HUMAN) and their inbox.
+
+mutation EnsureHumanAgent {
+  ensureHumanAgent {
+    ...ListAgent
+  }
+}
+
+mutation DoItMyself($input: DoItMyselfInput!) {
+  doItMyself(input: $input) {
+    ...ListAgent
+  }
+}
+
+mutation ForgetByHand($input: ForgetByHandInput!) {
+  forgetByHand(input: $input) {
+    ...ListAgent
+  }
+}
+
+mutation StartHumanTask($input: HumanTaskInput!) {
+  startHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+
+mutation CompleteHumanTask($input: CompleteHumanTaskInput!) {
+  completeHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+
+mutation DeclineHumanTask($input: DeclineHumanTaskInput!) {
+  declineHumanTask(input: $input) {
+    ...PostmanTask
+  }
+}
+
+mutation HumanTaskToken($input: HumanTaskInput!) {
+  humanTaskToken(input: $input)
+}

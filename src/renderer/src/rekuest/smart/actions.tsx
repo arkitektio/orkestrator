@@ -13,7 +13,9 @@ import {
   PrimaryActionFragment,
   useRunOnImplementationsQuery,
 } from "@/rekuest/api/graphql";
-import { buildAssignInput, canTakeWork, directAssignTarget } from "@/rekuest/assign";
+import { buildAssignInput, canTakeWork, directAssignTarget, isPersonsAction } from "@/rekuest/assign";
+import { smartRegistry } from "@/core/smart/registry";
+import { OPEN_IDENTIFIER } from "@/rekuest/human/assignTo";
 import { formatEstimate } from "@/rekuest/lib/estimatedRuntime";
 import { fitsImplementation } from "@/rekuest/lib/fits";
 import { assignAutoKey, rememberedPolicy } from "@/rekuest/components/AutoModeToggle";
@@ -92,6 +94,20 @@ export const implementationFitsObjects = (
     }),
   );
   return fitsImplementation(implementation, descriptors).verdict !== "no";
+};
+
+/**
+ * A row's title: an action taking anything (`*`) first names what it is offered on ("Review"
+ * on an image is "Review Image").
+ */
+export const actionTitle = (
+  action: Pick<PrimaryActionFragment, "name" | "args">,
+  objects: readonly { identifier: string }[],
+) => {
+  const identifier = objects[0]?.identifier;
+  return action.args.at(0)?.identifier === OPEN_IDENTIFIER && identifier
+    ? `${action.name} ${smartRegistry.getDisplayName(identifier)}`
+    : action.name;
 };
 
 /**
@@ -444,6 +460,15 @@ export const AssignButton = (
       }
       setDoing(false);
     }
+    // Nobody is picked for a person's action: whom, in the "Assign to" dialog.
+    if (isPersonsAction(action) && run.objects[0]) {
+      openDialog("assignto", {
+        identifier: run.objects[0].identifier,
+        objects: run.objects.map((object) => object.id),
+        action: action.id,
+      });
+      return;
+    }
     let keys: Record<string, unknown>;
     try {
       keys = buildActionArgs(action, run);
@@ -504,7 +529,8 @@ export const AssignButton = (
 
   const inlineErrorToast = error ? formatAssignErrorToast(error) : null;
   // Outside a menu with the picker (no `RunOnSubmenu`) the row runs, or asks in the assign form.
-  const choose = needsAgentChoice(props.action) ? submenu : null;
+  // A person's action names whom too: the people who do it are its implementations.
+  const choose = needsAgentChoice(props.action) || isPersonsAction(props.action) ? submenu : null;
 
   return (
     <CommandActionRow
@@ -513,7 +539,7 @@ export const AssignButton = (
       }
       onContextMenu={runOn}
       value={props.action.id}
-      title={props.action.name}
+      title={actionTitle(props.action, props.objects)}
       description={props.action.description}
       progress={progress}
       running={doing}
@@ -523,7 +549,7 @@ export const AssignButton = (
       trailing={
         choose ? (
           <span className="shrink-0 text-[10px] text-muted-foreground">
-            Choose agent · {props.action.liveImplementations}
+            {isPersonsAction(props.action) ? "Choose person" : "Choose agent"} · {props.action.liveImplementations}
           </span>
         ) : props.action.estimatedRuntimeSeconds != null ? (
           <span className="shrink-0 text-[10px] text-muted-foreground">
@@ -582,6 +608,16 @@ export const BatchAssignButton = (
         return;
       }
       setDoing(false);
+    }
+
+    // Nobody is picked for a person's action: whom, in the "Assign to" dialog (one task each).
+    if (isPersonsAction(action) && run.objects[0]) {
+      openDialog("assignto", {
+        identifier: run.objects[0].identifier,
+        objects: run.objects.map((object) => object.id),
+        action: action.id,
+      });
+      return;
     }
 
     const target = directAssignTarget(action);
@@ -649,7 +685,7 @@ export const BatchAssignButton = (
       onSelect={() => conditionalAssign(props.action)}
       onContextMenu={runOn}
       value={props.action.id}
-      title={props.action.name}
+      title={actionTitle(props.action, props.objects)}
       description={props.action.description}
       progress={progress}
       running={doing}

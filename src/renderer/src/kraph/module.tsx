@@ -24,8 +24,6 @@ import { manifest } from "./manifest";
 import { service } from "./service";
 import { KRAPH_NAV_LINKS } from "./navLinks";
 import { KnowledgeSidebar } from "./components/sidebars/KnowledgeSidebar";
-import { TodoPageTrack } from "./components/todos/TodoPageTrack";
-import { HomeTodos } from "./dashboard/HomeTodos";
 import { MentionNotifications } from "./dashboard/MentionNotifications";
 import { KraphEntitySearch } from "./search";
 import { KRAPH_SECTIONS } from "./smart/sections";
@@ -83,25 +81,6 @@ export const KRAPH_MODULE = defineModule({
             },
           ]
         : []),
-      {
-        // The object's todo track beside every datum page's breadcrumbs.
-        id: "kraph.todotrack",
-        title: "Todo",
-        placement: "actions",
-        slot: "pagebar",
-        match: { datum: true },
-        Component: TodoPageTrack,
-      },
-      {
-        // The member's open todo items on the home page.
-        id: "kraph.hometodos",
-        title: "My todos",
-        placement: "main",
-        slot: "home",
-        priority: 30,
-        match: { identifiers: ["@lok/user"] },
-        Component: HomeTodos,
-      },
       {
         // The member's mentions, under "Needs you" on the home page.
         id: "kraph.mentionnotifications",

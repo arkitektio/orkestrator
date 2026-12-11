@@ -446,6 +446,11 @@ input ActionDependencyInput {
   allowInactive: Boolean = true
 
   """
+  The demanded action in full, so a person can take it on ("Do it myself").
+  """
+  definition: DefinitionInput = null
+
+  """
   The matching criteria the resolved action must satisfy (app/key preferred; matches loosen).
   """
   demand: ActionDemandInput = null
@@ -850,6 +855,9 @@ input AgentDependencyInput {
   """
   key: String!
 
+  """False: never done by a person. Unset allows it."""
+  manual: Boolean = null
+
   """
   The maximum amount of viable instances for the agent. This is used to identify the demand in the system.
   """
@@ -1025,6 +1033,7 @@ input AgentInput {
 }
 
 enum AgentKind {
+  HUMAN
   WEBHOOK
   WEBSOCKET
 }
@@ -2753,6 +2762,12 @@ type Collection {
   name: String!
 }
 
+"""Finish a task in your inbox with the action's returns."""
+input CompleteHumanTaskInput {
+  returns: Args = null
+  task: ID!
+}
+
 """
 What draws a blok, as its `<Blok context=...>` says, and the renderer a catalog component lives in: PANEL (panels, dashboards, popouts), SCENE (a 3D view) or LOGO (an SVG drawing: an agent's logo, or an action's when the blok's kind is action).
 """
@@ -3188,6 +3203,12 @@ input DecideInput {
   values: Args = null
 }
 
+"""Turn down a task in your inbox."""
+input DeclineHumanTaskInput {
+  reason: String = null
+  task: ID!
+}
+
 "A definition\n\n    Definitions are the building implementation for Actions and provide the\n    information needed to create a action. They are primarly composed of a name,\n    a description, and a list of ports.\n\n    Definitions provide a protocol of input and output, and do not contain\n    any information about the actual implementation of the action ( this is handled\n    by a implementation that implements a action).\n\n    "
 input DefinitionInput {
   """
@@ -3456,6 +3477,11 @@ Severity of a finding on a blok or a definition, as the blok vocabulary's diagno
 enum DiagnosticLevel {
   ERROR
   WARNING
+}
+
+"""Take on a dependency yourself ("Do it myself")."""
+input DoItMyselfInput {
+  dependency: ID!
 }
 
 """
@@ -3784,6 +3810,11 @@ input FitsInput {
   source: String = null
 }
 
+"""Drop something you took on."""
+input ForgetByHandInput {
+  implementation: ID!
+}
+
 """
 Copy a blok an app provides into a custom blok of the caller's organization, to edit it or bind other agents to it.
 """
@@ -3912,6 +3943,11 @@ input HostedStructureFilter {
 input HostedStructureOrder @oneOf {
   identifier: Ordering
   label: Ordering
+}
+
+"""A task in your inbox."""
+input HumanTaskInput {
+  task: ID!
 }
 
 """
@@ -5125,6 +5161,11 @@ type Mutation {
   collect(input: CollectInput!): [String!]!
 
   """
+  Finish a task in your inbox with the action's returns, checked against its return ports.
+  """
+  completeHumanTask(input: CompleteHumanTaskInput!): Task!
+
+  """
   Verify an asset uploaded with a grant from `requestAssetUpload` (its hash and the rules of its kind) and record it. Returns the existing asset if the hash is stored already; a refusal carries its code in `extensions.code` and deletes the upload.
   """
   createAsset(input: CreateAssetInput!): Asset!
@@ -5161,6 +5202,9 @@ type Mutation {
   """
   decide(input: DecideInput!): Task!
 
+  """Turn down a task in your inbox: it fails with your reason."""
+  declineHumanTask(input: DeclineHumanTaskInput!): Task!
+
   """Delete an agent record."""
   deleteAgent(input: DeleteAgentInput!): ID!
 
@@ -5191,12 +5235,22 @@ type Mutation {
   deleteWiregram(input: WiregramIdInput!): ID!
 
   """
+  Take on what a dependency asks for yourself: your human agent implements it, and can be pinned to it. Refused when the dependency must not be done by hand, reads an agent's state, or does not describe its actions in full.
+  """
+  doItMyself(input: DoItMyselfInput!): Agent!
+
+  """
   Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant beside it). A provided blok is forked first. With dryRun, every check runs and nothing is kept.
   """
   editBlok(input: EditBlokInput!): BlokEdit!
 
   """Ensure agent record exists or is up to date."""
   ensureAgent(input: AgentInput!): Agent!
+
+  """
+  Your own agent as a person (kind HUMAN), created if missing: work given to it waits in your inbox. It comes with review and to-do.
+  """
+  ensureHumanAgent: Agent!
 
   """
   Write existing schedules and triggers down as a wiregram document, to import elsewhere. Changes nothing.
@@ -5211,10 +5265,18 @@ type Mutation {
   """
   fireTrigger(input: FireTriggerInput!): Firing!
 
+  """Drop something you took on by hand. Review and to-do stay."""
+  forgetByHand(input: ForgetByHandInput!): Agent!
+
   """
   Copy a blok an app provides into a custom blok, to edit it or bind other agents to it. The copy lives on whatever the providing agents do.
   """
   forkBlok(input: ForkBlokInput!): Blok!
+
+  """
+  A token for a task in your inbox, to send to a service (mikro) as `rekuest-task` while doing it: what you make there records the task. Bound to the app you call from; short-lived; null when the task gets none.
+  """
+  humanTaskToken(input: HumanTaskInput!): String
 
   """
   Implement an agent with given states and implementations. This is used to set up an agent with its initial configuration and capabilities.
@@ -5336,6 +5398,9 @@ type Mutation {
 
   """Shelve data into a memory drawer."""
   shelveInMemoryDrawer(input: ShelveInMemoryDrawerInput!): MemoryDrawer!
+
+  """Say you are on a task in your inbox."""
+  startHumanTask(input: HumanTaskInput!): Task!
 
   """
   Run a schedule now: its waiting run is moved to now. Refused while a run is executing.
@@ -6031,6 +6096,9 @@ type Query {
   """All registered implementations."""
   implementations(filters: ImplementationFilter, ordering: [ImplementationOrder!]! = [], pagination: OffsetPaginationInput): [Implementation!]!
 
+  """How much waits on you: open tasks in your inbox and holds you decide."""
+  inboxCount: Int!
+
   """
   Fetch an interface by its '@package/key' identifier (derived from port identifiers).
   """
@@ -6083,6 +6151,11 @@ type Query {
   Your auto list in this organization: the actions that run under your runs without asking you, newest first. With `action`, the entries for that action. An allowance of a single run is not listed.
   """
   myAllowances(action: ID = null): [ActionAllowance!]!
+
+  """
+  Your own agent as a person (kind HUMAN), if you have one: what is given to it waits in your inbox.
+  """
+  myHumanAgent: Agent
 
   """Find your implementation at a specific interface."""
   myImplementationAt(actionId: ID = null, interface: String = null): Implementation!
@@ -6427,6 +6500,16 @@ type ResolvedAgentDependency {
 
   """Get the key of the resolved dependency."""
   key: String!
+
+  """
+  Whether you could do this dependency yourself (doItMyself). Only a dry run says so.
+  """
+  manualPossible: Boolean!
+
+  """
+  Why this dependency cannot be done by hand, when it cannot. Only a dry run says so.
+  """
+  manualRefusal: String
 
   """Get a specific argument by key."""
   mappedAgents: [AgentMapping!]!
@@ -8490,6 +8573,16 @@ input TaskFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Open holds you are the one to decide (true): held tasks of runs you started
+  """
+  heldForMe: Boolean
+
+  """
+  Open tasks in your inbox: on your own human agent (true), or not (false)
+  """
+  humanForMe: Boolean
 
   """
   Keep only workflows someone started (true): root tasks no schedule ran and no trigger or signal fired: what a person would share (`shareWorkflow` takes any root task). False keeps every other task

@@ -1,0 +1,68 @@
+# What waits on you: tasks in your inbox and holds you decide.
+
+query MyHumanAgent {
+  myHumanAgent {
+    ...ListAgent
+    implementations {
+      id
+      interface
+      action {
+        id
+        name
+        description
+      }
+    }
+  }
+}
+
+query InboxCount {
+  inboxCount
+}
+
+# The people of the organization, and what each can be asked to do (with its arguments: an
+# object is handed to the one that takes its kind, or anything).
+query People {
+  agents(filters: { kind: HUMAN }, pagination: { limit: 200 }) {
+    id
+    name
+    user {
+      sub
+    }
+    implementations {
+      id
+      interface
+      action {
+        id
+        name
+        description
+        args {
+          key
+          kind
+          identifier
+          nullable
+          children {
+            key
+            kind
+            identifier
+          }
+        }
+      }
+    }
+  }
+}
+
+# Every task acting on an object (`identifier:id`), newest first.
+query TasksOn($actedOn: [String!]!) {
+  tasks(
+    filters: { actedOn: $actedOn }
+    ordering: [{ createdAt: DESC }]
+    pagination: { limit: 30 }
+  ) {
+    ...ListTask
+    agent {
+      id
+      name
+      kind
+    }
+  }
+}

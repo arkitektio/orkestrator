@@ -18,6 +18,19 @@ describe("row availability", () => {
     expect(canTakeWork({ kind: AgentKind.Websocket, active: false })).toBe(false);
   });
 
+  it("a person's action always asks whom", () => {
+    const person = { id: "p", agent: { kind: AgentKind.Human, active: false } };
+    expect(directAssignTarget({ id: "a", stateful: false, implementations: [person] })).toBeNull();
+  });
+
+  it("a person takes work when named, but is never picked on their own", () => {
+    expect(canTakeWork({ kind: AgentKind.Human, active: false })).toBe(true);
+    const person = { id: "p", agent: { kind: AgentKind.Human, active: false } };
+    expect(directAssignTarget({ id: "a", stateful: true, implementations: [person, on("i2", true)] })).toEqual({
+      implementation: "i2",
+    });
+  });
+
   it("only a stateful action more than one agent could take asks which", () => {
     expect(needsAgentChoice({ stateful: true, liveImplementations: 2 })).toBe(true);
     expect(needsAgentChoice({ stateful: true, liveImplementations: 1 })).toBe(false);

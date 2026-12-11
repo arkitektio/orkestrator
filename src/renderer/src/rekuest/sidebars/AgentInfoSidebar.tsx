@@ -11,6 +11,7 @@ import { CopyAgentPythonButton } from "../components/copy-agent-python";
 const KIND_LABEL: Record<AgentKind, string> = {
   [AgentKind.Websocket]: "Websocket",
   [AgentKind.Webhook]: "Webhook",
+  [AgentKind.Human]: "Person",
 };
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (

@@ -8,6 +8,7 @@ import { useDisplayComponent } from "@/core/smart/display/displays";
 import { smartRegistry } from "@/core/smart/registry";
 import { DefaultPortBlokRenderer } from "@arkitektio/bsx/ports/widgets/custom/PortBlokWidget";
 import { providedPortBlokRenderer } from "./portBlokSlot";
+import { DoItMyself } from "@/rekuest/human/DoItMyself";
 
 /**
  * What an action's form gets from this app (`@arkitektio/bsx/ports` asks once,
@@ -27,6 +28,8 @@ configurePortHost({
   StructureViewer,
   useReportError: () => useDialogError().report,
   // Asked for at render, not here: the module that draws it is installed after this runs.
+  // "Do it myself" beside a dependency a dry run finds unmet.
+  DependencyAction: DoItMyself,
   PortBlokRenderer: (props) => {
     const Provided = providedPortBlokRenderer() ?? DefaultPortBlokRenderer;
     return <Provided {...props} />;

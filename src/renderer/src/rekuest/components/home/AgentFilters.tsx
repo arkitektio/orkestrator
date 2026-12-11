@@ -14,6 +14,7 @@ const DEFAULT_KIND = AgentKind.Websocket;
 const KIND_LABELS: Record<AgentKind, string> = {
   [AgentKind.Websocket]: "Apps",
   [AgentKind.Webhook]: "Webhooks",
+  [AgentKind.Human]: "People",
 };
 
 /**
@@ -106,6 +107,7 @@ export const AgentFilterBar = ({ filters, onlineCount }: { filters: AgentFilters
         defaultLabel={KIND_LABELS[DEFAULT_KIND]}
         pinned={[
           { value: AgentKind.Webhook, label: KIND_LABELS[AgentKind.Webhook] },
+          { value: AgentKind.Human, label: KIND_LABELS[AgentKind.Human] },
           { value: ALL, label: "All types" },
         ]}
         options={[]}

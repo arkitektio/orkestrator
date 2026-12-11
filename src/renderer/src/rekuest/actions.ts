@@ -96,7 +96,7 @@ import { createBlokFromAgents } from './lib/createBlokFromAgents'
 import type { ModuleServices } from '@/core/connection/arkitekt/host'
 import { buildDeleteAction } from '@/core/smart/localactions/builders/deleteAction'
 import { Action } from '@/core/smart/localactions/LocalActionProvider'
-import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, Shuffle, ShieldCheck, ToggleLeft, Trash2, Upload, Zap } from 'lucide-react'
+import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, Shuffle, ShieldCheck, ToggleLeft, Trash2, Upload, UserCheck, Zap } from 'lucide-react'
 import { toast } from "@/core/notify";
 import { REKUEST_ADMIN } from './roles'
 import { isPausable, isResumable } from '@/rekuest/lib/taskStatus'
@@ -136,6 +136,26 @@ const only = (identifier: string) =>
   ] as const
 
 export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
+  'rekuest-ask-perform': {
+    title: 'Ask someone to perform…',
+    description: 'Send this protocol to someone\'s inbox; they record it when done',
+    icon: UserCheck,
+    conditions: only('@mikro/protocol'),
+    execute: async ({ state, dialog }) => {
+      dialog.openDialog('askperform', { protocol: selected(state, '@mikro/protocol') })
+    },
+  },
+  'rekuest-ask-review': {
+    title: 'Ask for a review…',
+    description: 'Send what is selected to someone\'s inbox to approve',
+    icon: UserCheck,
+    conditions: [{ type: 'homogenous' }, { type: 'nopartner' }],
+    execute: async ({ state, dialog }) => {
+      dialog.openDialog('askreview', {
+        subjects: state.left.map((item) => ({ identifier: item.identifier, id: item.id })),
+      })
+    },
+  },
   'rekuest-update-agent': {
     title: 'Rename / Update Agent',
     description: 'Open the update dialog for this agent',
