@@ -1,3 +1,18 @@
+# [8.56.0](https://github.com/arkitektio/orkestrator/compare/v8.55.0...v8.56.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bsx 7.4 for logo tints and the DependencyAction slot ([15109fd](https://github.com/arkitektio/orkestrator/commit/15109fdcd39183e27d5559dc5b81bb8aaca2612d))
+
+
+### Features
+
+* a person's inbox, Do it myself, Assign to with task chips on every page, people's actions in the menu ([d74438b](https://github.com/arkitektio/orkestrator/commit/d74438b039ca5a13f5f403f3f4d131959fde29b2))
+* behaviour suggestions, STAINS, ORDERABLE and TRANSMITTED channels; reagents are created without a database search ([6b663f5](https://github.com/arkitektio/orkestrator/commit/6b663f5cb9082145f5484fc9cf84e416bee3dd17))
+* edit and delete protocol events and measurements in place, with a history panel ([4fee43c](https://github.com/arkitektio/orkestrator/commit/4fee43c428b4ee0cec04eec47d3000411cb8855b))
+* Logo colours setting and the soft logo pens ([49887ee](https://github.com/arkitektio/orkestrator/commit/49887ee876258b63bd7321cca9ef52cd51fb5f9d))
+
 # [8.55.0](https://github.com/arkitektio/orkestrator/compare/v8.54.0...v8.55.0) (2026-12-10)
 
 
