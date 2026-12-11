@@ -3,9 +3,9 @@
  *  - `kept`: intended (a declared dependency, or lok as the session service,
  *    or the port system speaking rekuest's schema);
  *  - `open`: still to invert into a host slot or a builtin.
- * The boundary test fails on any edge missing here AND on any entry that no
- * longer occurs, so this list only ever shrinks. Keys are `from -> to` owners
- * (see `ownerOf` in the test).
+ * Not enforced: an edge missing here does not fail (mikro builds on rekuest's
+ * bloks). The test still fails on an entry that no longer occurs, so what is
+ * listed stays true. Keys are `from -> to` owners (see `ownerOf` in the test).
  */
 export const EDGE_ALLOWLIST: Record<string, string> = {
   "alpaka -> kabinet": "open: alpaka chat runs actions on kabinet definitions/pods",

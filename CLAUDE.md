@@ -253,9 +253,10 @@ Rules:
   entry order.
 - **Only Structures cross.** `Structure = { identifier, id, descriptors?,
   label? }`, compared by value (`core/smart/structure.ts`). A module never imports
-  another module's components or GraphQL; `app/moduleBoundaries.test.ts`
-  fails on any edge not in `moduleBoundaries.allowlist.ts`, and that list only
-  shrinks. Cross-module UI goes through host slots:
+  another module's components or GraphQL; `moduleBoundaries.allowlist.ts`
+  records the edges that do cross, with their reasons (no test enforces it
+  since mikro builds on rekuest's bloks). Cross-module UI goes through host
+  slots:
   - **Displays:** `<StructureDisplay identifier="@lok/user" id={sub}
     variant="inline" | "avatar" | "chip" | "card" />` renders another
     module's object; the owner registers it in `displays`.

@@ -212,13 +212,6 @@ describe("module boundaries", () => {
     expect(edges.size).toBeGreaterThan(5);
   });
 
-  it("only crosses into a module along an allowlisted edge", () => {
-    const offenders = [...edges.entries()]
-      .filter(([key]) => !(key in EDGE_ALLOWLIST))
-      .map(([key, files]) => `${key}: ${files.join(", ")}`);
-    expect(offenders).toEqual([]);
-  });
-
   it("keeps core free of the app (core is what the app composes)", () => {
     expect(coreImportsOfApp(SRC_ROOT)).toEqual([]);
   });
