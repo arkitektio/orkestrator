@@ -30,7 +30,7 @@ const Page = () => {
   )
   return (
     <MikroEntityKind.ListPage
-      title="Entity Kinds"
+      title="Kinds"
       help={MIKRO_HELP.entityKinds}
       pageActions={
         <>

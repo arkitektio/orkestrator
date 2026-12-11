@@ -298,6 +298,24 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  specimens: (
+    <PageHelp
+      intro="Specimens: the kinds of thing that are measured. An animal, a patient, a slice, a well. Data measures a specimen; structures are found in it, and reagents are applied to it."
+      steps={[
+        <>Press <b>New Specimen</b> to make a kind, and add what every one of them records: sex, genotype, date of birth.</>,
+        <>Click a kind to see every one of them in a table, and the data that measures them.</>,
+      ]}
+    />
+  ),
+  structures: (
+    <PageHelp
+      intro="Structures: the kinds of thing found in a specimen. A cell, a nucleus, the hippocampus, MAP2. Shapes and mask labels mark them; channels label them."
+      steps={[
+        <>Press <b>New Structure</b> to make a kind. Under <b>Schema</b>, name its parts a link can point at: a soma, an axon start.</>,
+        <>Click a kind to see the ones marked so far, and the data that shows them.</>,
+      ]}
+    />
+  ),
   reagents: (
     <PageHelp
       intro="Reagents: the antibodies, dyes, fluorescent proteins and compounds samples are treated with. Recording which ones touched a sample is how a channel knows what it shows."

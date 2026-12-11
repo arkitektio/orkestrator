@@ -15,6 +15,20 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### How many of a kind there are (from 2026-12-11)
+
+The Knowledge page (`mikro/pages/CategoryKindsPage.tsx`: Specimens, Structures,
+Reagents) lists kinds as cards. Each card should say how many there are: "Mouse
+· 17", "Anti-MAP2 · 3 lots". Nothing on `EntityKind` says it, and counting by
+listing each kind's entities is one query per card.
+
+- `EntityKind.entityCount: Int!`: its current entities (not archived), the ones
+  the caller may see.
+- `EntityKindOrder.entityCount: Ordering`, so a tab can put the kinds with the
+  most first.
+
+Until then the cards show no count.
+
 ### Marking structures while annotating: what is left (from 2026-12-10)
 
 `markingOptions`, `CreateInstanceMentionInput.newEntity`, `Entity.sample` /

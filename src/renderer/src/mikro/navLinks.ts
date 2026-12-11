@@ -1,4 +1,4 @@
-import { Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator } from "lucide-react";
+import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator } from "lucide-react";
 
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
@@ -30,7 +30,9 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Grids", route: "/mikro/grids", keywords: ["heatmap", "matrix", "plate", "wells", "cells"], group: "Data", icon: Grid3x3, description: "Which: members in rows and columns" },
   { label: "Projects", route: "/mikro/projects", keywords: ["studies", "experiments", "cohorts"], group: "Knowledge", icon: Briefcase, description: "Pieces of work and their entities" },
   { label: "Entities", route: "/mikro/entities", keywords: ["animals", "samples", "specimens", "subjects", "things", "cells"], group: "Knowledge", icon: Boxes, description: "The things data is about" },
-  { label: "Entity Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: "Knowledge", icon: Shapes, description: "Kinds of things" },
+  { label: "Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: "Knowledge", icon: Shapes, description: "Kinds of things" },
+  { label: "Specimens", route: "/mikro/specimens", keywords: ["animals", "mice", "subjects", "patients", "slices", "sections", "samples", "wells"], group: "Knowledge", icon: TestTube, description: "What is measured: animals, slices, wells" },
+  { label: "Structures", route: "/mikro/structures", keywords: ["cells", "neurons", "nuclei", "regions", "markers", "organelles"], group: "Knowledge", icon: CircleDot, description: "What is found in a specimen: cells, regions, markers" },
   { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: "Knowledge", icon: FlaskConical, description: "Antibodies, dyes and compounds" },
   { label: "Storage", route: "/mikro/storages", keywords: ["freezer", "fridge", "box", "rack", "where", "location", "slot", "cryobox"], group: "Knowledge", icon: Refrigerator, description: "Where things are kept" },
   { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: "Knowledge", icon: ClipboardList, description: "What was done to them, and when" },

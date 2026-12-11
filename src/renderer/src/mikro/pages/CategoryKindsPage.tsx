@@ -1,0 +1,130 @@
+import { useDialog } from "@/core/dialogs/registry";
+import { PageLayout } from "@/core/layout/PageLayout";
+import { ModuleHomeHeader } from "@/core/layout/ModuleHome";
+import { PageAction } from "@/core/ui/page-action";
+import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs";
+import { type LucideIcon, PlusIcon } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
+import { PiGraph } from "react-icons/pi";
+import { useNavigate } from "react-router-dom";
+import { type EntityKindFilter, type EntityKindOrder, KindCategory } from "../api/graphql";
+import { CATEGORY_HINT } from "../components/entity/categories";
+import { useKnowledgeFilters } from "../components/knowledge/filters";
+import { CATEGORY_ICON } from "../components/knowledge/icons";
+import { EntityKindList } from "../components/lists/KnowledgeLists";
+import { MIKRO_HELP } from "../help";
+
+type CategoryTab = {
+  title: string;
+  route: string;
+  /** What "New …" makes, named in the button. */
+  one: string;
+  placeholder: string;
+  help: ReactNode;
+  icon: LucideIcon;
+};
+
+/**
+ * The Knowledge page's tabs, in the order a sample's story goes: what is measured, what is
+ * found in it, what is applied to it. Each is a page of its own (a link, back and forward).
+ */
+const TABS: Record<KindCategory, CategoryTab> = {
+  [KindCategory.Specimen]: {
+    title: "Specimens",
+    route: "/mikro/specimens",
+    one: "Specimen",
+    placeholder: "Search specimens…",
+    help: MIKRO_HELP.specimens,
+    icon: CATEGORY_ICON[KindCategory.Specimen],
+  },
+  [KindCategory.Structure]: {
+    title: "Structures",
+    route: "/mikro/structures",
+    one: "Structure",
+    placeholder: "Search structures…",
+    help: MIKRO_HELP.structures,
+    icon: CATEGORY_ICON[KindCategory.Structure],
+  },
+  [KindCategory.Reagent]: {
+    title: "Reagents",
+    route: "/mikro/reagents",
+    one: "Reagent",
+    placeholder: "Search reagents…",
+    help: MIKRO_HELP.reagents,
+    icon: CATEGORY_ICON[KindCategory.Reagent],
+  },
+};
+
+const ORDER = [KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent] as const;
+
+/** Where the Knowledge tile lands: the specimens. */
+export const KNOWLEDGE_HOME = TABS[KindCategory.Specimen].route;
+
+/**
+ * Knowledge: the kinds of things there are, one category per tab. Specimens first (Mouse,
+ * Slice, Well), then Structures (Neuron, Nucleus, MAP2) and Reagents (antibodies, dyes). A kind
+ * opens on its table of entities. "New …" makes a kind of the tab's category (a reagent through
+ * its own dialog, which searches the public databases).
+ */
+export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
+  const { openDialog } = useDialog();
+  const navigate = useNavigate();
+  const tab = TABS[category];
+  const { base, ordering, bar } = useKnowledgeFilters({
+    placeholder: tab.placeholder,
+    sorts: { createdAt: "Date created", label: "Name", key: "Key" },
+    defaultSort: "createdAt",
+  });
+  const filters: EntityKindFilter = useMemo(() => ({ ...base, category: [category] }), [base, category]);
+  return (
+    <PageLayout
+      title={tab.title}
+      help={tab.help}
+      pageActions={
+        <PageAction
+          alwaysShow
+          size="sm"
+          icon={<PlusIcon className="h-4 w-4" />}
+          onClick={() =>
+            category === KindCategory.Reagent
+              ? openDialog("createreagent", {}, { size: "medium" })
+              : openDialog("createentitykind", { category }, { size: "medium" })
+          }
+        >
+          New {tab.one}
+        </PageAction>
+      }
+    >
+      <div className="flex flex-col gap-4 p-3">
+        <ModuleHomeHeader
+          moduleKey="mikro"
+          icon={<PiGraph />}
+          title="Knowledge"
+          description="What there is: what is measured, what is found in it, and what is applied to it."
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs value={category} onValueChange={(next) => navigate(TABS[next as KindCategory].route)}>
+            <TabsList>
+              {ORDER.map((value) => {
+                const Icon = TABS[value].icon;
+                return (
+                  <TabsTrigger key={value} value={value} className="gap-1.5">
+                    <Icon className="h-3.5 w-3.5" />
+                    {TABS[value].title}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
+          <span className="text-xs text-muted-foreground first-letter:uppercase">{CATEGORY_HINT[category]}</span>
+        </div>
+        {bar()}
+        <EntityKindList filters={filters} ordering={ordering as EntityKindOrder[]} />
+      </div>
+    </PageLayout>
+  );
+};
+
+export const SpecimensPage = () => <CategoryKindsPage category={KindCategory.Specimen} />;
+export const StructuresPage = () => <CategoryKindsPage category={KindCategory.Structure} />;
+export const ReagentsPage = () => <CategoryKindsPage category={KindCategory.Reagent} />;
