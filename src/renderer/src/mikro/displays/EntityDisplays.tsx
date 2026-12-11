@@ -9,12 +9,14 @@ import {
   useGetProtocolsQuery,
   useGetScalarDatasetQuery,
 } from "@/mikro/api/graphql";
+import { KindSymbol } from "../components/entity/KindSymbol";
 import { eventName } from "../components/entity/Measurements";
 import { dayLabel } from "@/mikro/components/entity/entityFacts";
 import { scalarValue } from "@/mikro/components/entity/scalarFacts";
 
-const Line = ({ title, detail }: { title: ReactNode; detail?: ReactNode }) => (
+const Line = ({ leading, title, detail }: { leading?: ReactNode; title: ReactNode; detail?: ReactNode }) => (
   <div className="flex min-w-0 items-center gap-2">
+    {leading}
     <span className="truncate text-sm font-medium">{title}</span>
     {detail && <span className="shrink-0 text-xs text-muted-foreground">{detail}</span>}
   </div>
@@ -39,7 +41,12 @@ export const EntityKindDisplay = ({ id }: DisplayWidgetProps) => {
   if (!kind) return <Missing what="Kind" />;
   return (
     <MikroEntityKind.DetailLink object={kind}>
-      <Line title={kind.label} detail={<span className="font-mono">{kind.key}</span>} />
+      <Line
+        // Its own symbol, when it has one, before its name.
+        leading={kind.symbol ? <KindSymbol kind={kind} className="h-4 w-4" /> : undefined}
+        title={kind.label}
+        detail={<span className="font-mono">{kind.key}</span>}
+      />
     </MikroEntityKind.DetailLink>
   );
 };

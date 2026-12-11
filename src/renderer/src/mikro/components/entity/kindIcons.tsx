@@ -30,8 +30,10 @@ import {
   Worm,
   Zap,
 } from "lucide-react";
+import { cn } from "@/core/util/utils";
 import { KindCategory } from "../../api/graphql";
 import { CATEGORY_ICON, IconTile } from "../knowledge/icons";
+import { KindSymbol, type KindWithSymbol } from "./KindSymbol";
 
 /**
  * Every kind has a symbol: one read off its name (a mouse is a mouse, a slice
@@ -72,6 +74,9 @@ const BY_WORD: readonly [RegExp, LucideIcon][] = [
 
 type KindLike = { key?: string | null; label?: string | null; category: KindCategory };
 
+/** A kind as a tile draws it: by its own symbol when it has one (and its id says which). */
+type TileKind = KindLike & Partial<KindWithSymbol>;
+
 /** A kind's symbol: by a word of its name or key, else its category's. */
 export const kindIcon = (kind: KindLike): LucideIcon => {
   // "PyramidalCell" and "pyramidal_cell" read as words too.
@@ -86,7 +91,30 @@ export const kindIcon = (kind: KindLike): LucideIcon => {
   return CATEGORY_ICON[kind.category];
 };
 
-/** The kind's symbol in a square tile. */
-export const KindTile = ({ kind, size, className }: { kind: KindLike; size?: "sm" | "md" | "lg"; className?: string }) => (
-  <IconTile icon={kindIcon(kind)} size={size} className={className} />
-);
+/** The tile's box, the same as `IconTile`'s, for a kind drawn by its own symbol. */
+const SYMBOL_TILE = {
+  sm: "h-5 w-5 rounded-md p-px",
+  md: "h-7 w-7 rounded-md p-0.5",
+  lg: "h-11 w-11 rounded-lg p-1",
+} as const;
+
+/**
+ * The kind in a square tile: its own symbol (a LOGO blok, `KindSymbol`) when
+ * it has one, else the icon read off its name or category.
+ */
+export const KindTile = ({ kind, size = "md", className }: { kind: TileKind; size?: "sm" | "md" | "lg"; className?: string }) => {
+  if (kind.id && kind.symbol) {
+    return (
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center overflow-hidden border border-border bg-muted",
+          SYMBOL_TILE[size],
+          className,
+        )}
+      >
+        <KindSymbol kind={{ id: kind.id, symbol: kind.symbol }} className="size-full" />
+      </span>
+    );
+  }
+  return <IconTile icon={kindIcon(kind)} size={size} className={className} />;
+};

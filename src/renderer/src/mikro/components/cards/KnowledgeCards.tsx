@@ -19,6 +19,7 @@ import { CATEGORY_LABEL } from "../entity/categories";
 import { eventName } from "../entity/Measurements";
 import { scalarValue } from "../entity/scalarFacts";
 import { kindIcon } from "../entity/kindIcons";
+import { KindSymbol } from "../entity/KindSymbol";
 import { CATEGORY_ICON, OBJECT_ICON } from "../knowledge/icons";
 import { admits } from "../knowledge/tables";
 
@@ -44,6 +45,8 @@ export const EntityCard = React.memo(({ item }: { item: ListEntityFragment }) =>
       tone="geometry"
       icon={kindIcon(item.kind)}
       iconLabel={CATEGORY_LABEL[item.kind.category]}
+      // Its kind's own symbol, when the kind has one, in the icon's place.
+      leading={item.kind.symbol ? <KindSymbol kind={item.kind} className="h-5 w-5" /> : undefined}
       title={
         <MikroEntity.DetailLink object={item} className="block min-w-0 hover:underline">
           <Name>{item.name}</Name>
@@ -67,6 +70,9 @@ export const EntityKindCard = React.memo(({ item }: { item: ListEntityKindFragme
       tone="geometry"
       icon={kindIcon(item)}
       iconLabel={CATEGORY_LABEL[item.category]}
+      // Its own symbol in the icon's place, and large and faint behind the card (as an agent's logo).
+      leading={item.symbol ? <KindSymbol kind={item} className="h-5 w-5" /> : undefined}
+      watermark={item.symbol ? <KindSymbol kind={item} /> : undefined}
       title={
         <MikroEntityKind.DetailLink object={item} className="block min-w-0 hover:underline">
           <Name>{item.label}</Name>
