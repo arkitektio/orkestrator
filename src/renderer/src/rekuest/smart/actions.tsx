@@ -15,7 +15,7 @@ import {
 } from "@/rekuest/api/graphql";
 import { buildAssignInput, canTakeWork, directAssignTarget, isPersonsAction } from "@/rekuest/assign";
 import { smartRegistry } from "@/core/smart/registry";
-import { OPEN_IDENTIFIER } from "@/rekuest/human/assignTo";
+import { OPEN_IDENTIFIER } from "@/rekuest/human/objectSlot";
 import { formatEstimate } from "@/rekuest/lib/estimatedRuntime";
 import { fitsImplementation } from "@/rekuest/lib/fits";
 import { assignAutoKey, rememberedPolicy } from "@/rekuest/components/AutoModeToggle";

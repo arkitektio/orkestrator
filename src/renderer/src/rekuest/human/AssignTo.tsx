@@ -11,7 +11,7 @@ import { AgentKind, type PeopleQuery, usePeopleQuery, useTasksOnQuery } from '..
 import { AssignErrorNote } from '../components/AssignErrorNote'
 import { useAssign } from '../hooks/useAssign'
 import { statusBucket, TaskStatusIcon } from '../lib/taskStatus'
-import { objectSlot } from './assignTo'
+import { objectSlot } from "./objectSlot";
 
 /**
  * Pick a person, then one of the things they do that takes these objects (or just whom, for
