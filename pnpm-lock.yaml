@@ -195,8 +195,8 @@ importers:
   .:
     dependencies:
       '@arkitektio/bsx':
-        specifier: ^7.2.0
-        version: 7.2.0(5a22b775d39681a84d02eb656dc80014)
+        specifier: ^7.4.0
+        version: 7.4.0(5a22b775d39681a84d02eb656dc80014)
       '@aws-sdk/client-s3':
         specifier: ^3.1010.0
         version: 3.1048.0
@@ -719,8 +719,8 @@ packages:
     peerDependencies:
       graphql: '*'
 
-  '@arkitektio/bsx@7.2.0':
-    resolution: {integrity: sha512-Tt8lvZEgNa2F8pMr02EmSjCAgOTvWQL1tDrEY5uHFyzXcXgyUqr3QgTtAAQtTp4GBecMDg75U+k1MKaVFyy1ow==}
+  '@arkitektio/bsx@7.4.0':
+    resolution: {integrity: sha512-cHyO/mEOAArLGcz6Jqair31gqBb+NsQiZc+CazaYE0VvctVab8uGoLvmapVfOLRGcL7H/1zLocnpTjtL8XwJCw==}
     peerDependencies:
       '@hookform/resolvers': ^5.2.2
       '@monaco-editor/react': ^4.7.0
@@ -7315,6 +7315,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -10191,7 +10192,7 @@ snapshots:
       immutable: 5.1.9
       invariant: 2.2.4
 
-  '@arkitektio/bsx@7.2.0(5a22b775d39681a84d02eb656dc80014)':
+  '@arkitektio/bsx@7.4.0(5a22b775d39681a84d02eb656dc80014)':
     dependencies:
       graphql: 16.14.0
       react: 19.2.7
