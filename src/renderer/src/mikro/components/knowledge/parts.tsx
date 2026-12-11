@@ -86,14 +86,6 @@ const STATUS: Record<RecordStatus, { label: string; className: string }> = {
   retraction: { label: "Retraction", className: "border-destructive/30 bg-destructive/10 text-destructive" },
 };
 
-/** Where an immutable record stands: the one read, replaced by a correction, or withdrawn. */
-export const statusOf = (record: { retracts: boolean; supersededBy: readonly { retracts: boolean }[] }): RecordStatus => {
-  if (record.retracts) return "retraction";
-  const next = record.supersededBy[0];
-  if (!next) return "current";
-  return next.retracts ? "retracted" : "corrected";
-};
-
 export const StatusChip = ({ status }: { status: RecordStatus }) => (
   <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[0.7rem] font-medium", STATUS[status].className)}>
     {STATUS[status].label}

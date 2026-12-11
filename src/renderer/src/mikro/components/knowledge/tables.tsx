@@ -49,7 +49,7 @@ export const EventTable = ({
 }) => (
   <RegistryTable
     loading={loading}
-    rows={rows && [...rows].sort((a, b) => b.start.localeCompare(a.start))}
+    rows={rows && [...rows].sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))}
     rowKey={(row) => row.id}
     empty={empty}
     columns={[

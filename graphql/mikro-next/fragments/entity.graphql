@@ -341,7 +341,7 @@ fragment ListProtocolEvent on ProtocolEvent {
   start
   end
   note
-  retracts
+  revision
   parameters
   protocol {
     id
@@ -362,6 +362,24 @@ fragment ListProtocolEvent on ProtocolEvent {
   }
 }
 
+fragment EventVersion on EventVersion {
+  date
+  change
+  user {
+    sub
+    preferredUsername
+  }
+  client {
+    id
+    name
+  }
+  revision
+  start
+  end
+  note
+  parameters
+}
+
 fragment DetailProtocolEvent on ProtocolEvent {
   ...ListProtocolEvent
   createdAt
@@ -369,14 +387,22 @@ fragment DetailProtocolEvent on ProtocolEvent {
     sub
     preferredUsername
   }
-  supersedes {
-    id
-    start
+  versions {
+    ...EventVersion
   }
-  supersededBy {
-    id
-    start
-    retracts
+  participantChanges {
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+    role
+    entity {
+      id
+      name
+    }
+    parameters
   }
   protocol {
     id
@@ -498,14 +524,10 @@ fragment ListMeasurementEvent on MeasurementEvent {
   creator {
     sub
   }
-  supersededBy {
-    id
-    retracts
-  }
   start
   end
   note
-  retracts
+  revision
   protocol {
     id
     name
@@ -523,14 +545,8 @@ fragment DetailMeasurementEvent on MeasurementEvent {
     sub
     preferredUsername
   }
-  supersedes {
-    id
-    start
-  }
-  supersededBy {
-    id
-    start
-    retracts
+  versions {
+    ...EventVersion
   }
   protocol {
     id

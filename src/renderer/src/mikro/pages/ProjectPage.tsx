@@ -294,10 +294,10 @@ const Groups = ({ project }: { project: DetailProjectFragment }) => {
 
 const Runs = ({ project }: { project: string }) => {
   const events = useGetProtocolEventsQuery({
-    variables: { filters: { project, current: true }, pagination: { limit: 500 } }
+    variables: { filters: { project }, pagination: { limit: 500 } }
   })
   const measurements = useGetMeasurementEventsQuery({
-    variables: { filters: { project, current: true }, pagination: { limit: 200 } }
+    variables: { filters: { project }, pagination: { limit: 200 } }
   })
   const shown = measurements.data?.measurementEvents ?? []
   return (

@@ -14,7 +14,7 @@ export const useMeasurementPicker = (near?: string | null) => {
       const window = values || at === undefined ? {} : { after: new Date(at - DAY).toISOString(), before: new Date(at + DAY).toISOString() };
       const { data, error } = await searchMeasurements({
         variables: {
-          filters: values ? { ids: values.map(String) } : { search, current: true, ...window },
+          filters: values ? { ids: values.map(String) } : { search, ...window },
           pagination: { limit: 10 },
         },
       });

@@ -6,6 +6,7 @@ import { Button } from "@/core/ui/button";
 import { useMemo } from "react";
 import { useGetMeasurementEventQuery } from "../api/graphql";
 import { dayLabel, formatParameters } from "../components/entity/entityFacts";
+import { EventHistory } from "../components/entity/EventHistory";
 import { measurementName } from "../components/entity/Measurements";
 import { documentOf, ProcedureView, VersionNote } from "../components/entity/ProtocolDocument";
 import { mentionedFromProtocol } from "../components/protocol/roleMentions";
@@ -13,7 +14,7 @@ import { mentionedFromParameters } from "../components/protocol/parameterMention
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
-import { Panel, statusOf, StatusChip, When, who } from "../components/knowledge/parts";
+import { Panel, When, who } from "../components/knowledge/parts";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
 
@@ -21,8 +22,6 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
   const measurement = data.measurementEvent;
   const { openDialog } = useDialog();
   const { protocol, protocolVersion: version } = measurement;
-  const status = statusOf(measurement);
-  const correction = measurement.supersededBy[0];
   const name = measurementName(measurement);
   const title = `${name}, ${dayLabel(measurement.start)}`;
   const steps = useMemo(() => documentOf(version), [version]);
@@ -38,27 +37,27 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
       trail={protocol ? [{ to: MikroProtocol.linkBuilder(protocol.id), label: protocol.name }] : []}
       actions={<MikroMeasurementEvent.Actions object={measurement} />}
       pageActions={
-        status === "current" ? (
-          <>
-            <Button variant="outline" size="sm" onClick={() => openDialog("recordmeasurement", { supersedes: measurement.id }, { size: "large" })}>
-              Correct
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openDialog("changemeasurementtime", { measurement: measurement.id, start: measurement.start, end: measurement.end }, { size: "small" })}
-            >
-              Change time
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openDialog("retractmeasurement", { measurement: measurement.id, start: measurement.start }, { size: "small" })}
-            >
-              Retract
-            </Button>
-          </>
-        ) : undefined
+        <>
+          <Button variant="outline" size="sm" onClick={() => openDialog("recordmeasurement", { measurement: measurement.id }, { size: "large" })}>
+            Edit
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              openDialog(
+                "changemeasurementtime",
+                { measurement: measurement.id, revision: measurement.revision, start: measurement.start, end: measurement.end },
+                { size: "small" },
+              )
+            }
+          >
+            Change time
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => openDialog("deletemeasurement", { measurement: measurement.id }, { size: "small" })}>
+            Delete
+          </Button>
+        </>
       }
       additionalSidebars={
         <Sidebars.Tab label="Info">
@@ -71,7 +70,7 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
               ["Acquired", <When key="start" at={measurement.start} time />],
               ["Until", measurement.end && <When key="end" at={measurement.end} time />],
               ["Parameters", version && formatParameters(measurement.parameters, version.parameters)],
-              ["Corrects", measurement.supersedes && <MikroMeasurementEvent.DetailLink key="supersedes" object={measurement.supersedes} className="text-foreground hover:underline">record of {dayLabel(measurement.supersedes.start)}</MikroMeasurementEvent.DetailLink>],
+              ["Revision", measurement.revision],
               ["Recorded", <span key="recorded"><When at={measurement.createdAt} />{measurement.creator && <> by {who(measurement.creator)}</>}</span>],
             ]}
           />
@@ -86,7 +85,6 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
           title={name}
           chips={
             <>
-              <StatusChip status={status} />
               {protocol && version && <VersionNote followed={version.number} current={protocol.version.number} />}
             </>
           }
@@ -96,29 +94,15 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
             </>
           }
         />
-        {status !== "current" && (
-          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-            {status === "retraction" && "This record withdraws the measurement it supersedes."}
-            {correction && (
-              <>
-                {correction.retracts ? "This measurement was retracted." : "This record was corrected; its data reads the newer one."}{" "}
-                <MikroMeasurementEvent.DetailLink object={correction} className="font-medium underline">
-                  See the newer record
-                </MikroMeasurementEvent.DetailLink>
-              </>
-            )}
-          </div>
-        )}
-        {!measurement.retracts && (
-          <Panel title="Data" count={measurement.measured.length} flush>
-            <MentionTable rows={measurement.measured} showMeasurement={false} empty="No data linked." />
-          </Panel>
-        )}
+        <Panel title="Data" count={measurement.measured.length} flush>
+          <MentionTable rows={measurement.measured} showMeasurement={false} empty="No data linked." />
+        </Panel>
         {steps && (
           <Panel title={`Steps followed${version ? ` · v${version.number}` : ""}`} flush>
             <ProcedureView value={steps} media={version?.media} roles={mentioned} parameters={noted} className="px-8 py-6 [&_li]:my-1" />
           </Panel>
         )}
+        <EventHistory versions={measurement.versions} />
       </PageBody>
     </MikroMeasurementEvent.ModelPage>
   );

@@ -403,19 +403,19 @@ export const MIKRO_HELP = {
   ),
   protocolEvent: (
     <PageHelp
-      intro="One time a protocol was done. A record is never edited: a correction or a retraction replaces it and the original stays on record."
+      intro="One time a protocol was done. Edit it in place; its history keeps every version, and who saved it."
       steps={[
-        <>Press <b>Correct</b> to record what really happened.</>,
-        <>Press <b>Retract</b> to withdraw it; it drops out of every timeline.</>,
+        <>Press <b>Edit</b> to fix what happened, <b>Change time</b> to move it.</>,
+        <>Press <b>Delete</b> to remove it; it drops out of every timeline.</>,
       ]}
     />
   ),
   measurementEvent: (
     <PageHelp
-      intro="One time data was acquired. Its data says of what and where; the record is never edited."
+      intro="One time data was acquired. Its data says of what and where; its history keeps every version."
       steps={[
-        <>Press <b>Correct</b> to fix when or how; its data reads the correction.</>,
-        <>Press <b>Retract</b> to withdraw it; its data stays, with no measurement.</>,
+        <>Press <b>Edit</b> to fix when or how, <b>Change time</b> to move it.</>,
+        <>Press <b>Delete</b> to remove it; its datasets stay.</>,
       ]}
     />
   ),

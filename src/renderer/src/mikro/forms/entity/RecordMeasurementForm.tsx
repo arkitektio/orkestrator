@@ -17,7 +17,9 @@ import {
   useGetMeasurementEventQuery,
   useGetProtocolQuery,
   useProtocolOptionsLazyQuery,
+  useDeleteMeasurementMutation,
   useRecordMeasurementMutation,
+  useUpdateMeasurementMutation,
 } from "../../api/graphql";
 import { type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
 import { EntityFeatureField } from "../../components/entity/FeatureField";
@@ -54,15 +56,12 @@ const NONE: MentionTarget[] = [];
 
 const targetLabel = (target: MentionTarget) => `${target.kind} ${target.id}`;
 
-/**
- * One acquisition and its data: each dataset of what, and where. With `supersedes`, a
- * correction of when and how; its data keeps pointing at the original and reads this.
- */
-export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?: MentionTarget[]; supersedes?: string }) => {
+/** One acquisition and its data: each dataset of what, and where. With `measurement`, an edit of when and how. */
+export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets?: MentionTarget[]; measurement?: string }) => {
   const client = useMikro();
-  const { data: old } = useGetMeasurementEventQuery({ variables: { id: supersedes ?? "" }, skip: !supersedes });
+  const { data: old } = useGetMeasurementEventQuery({ variables: { id: measurement ?? "" }, skip: !measurement });
   const first = targets.find((target) => target.kind === "dataset");
-  const { data: acquisition } = useDatasetAcquisitionQuery({ variables: { id: first?.id ?? "" }, skip: !first || !!supersedes });
+  const { data: acquisition } = useDatasetAcquisitionQuery({ variables: { id: first?.id ?? "" }, skip: !first || !!measurement });
   const form = useForm<Values>({ defaultValues: valuesOf(undefined, targets) });
   useEffect(() => {
     if (old?.measurementEvent) form.reset(valuesOf(old.measurementEvent, targets));
@@ -77,7 +76,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
 
   const [protocolId, kind, entity, rows] = useWatch({ control: form.control, name: ["protocol", "kind", "entity", "rows"] });
   const { data: chosen } = useGetProtocolQuery({ variables: { id: protocolId ?? "" }, skip: !protocolId });
-  // A correction keeps the version the original followed; another protocol, its current one.
+  // An edit keeps the version the measurement followed; another protocol, its current one.
   const pinned = old?.measurementEvent.protocol?.id === protocolId ? old?.measurementEvent.protocolVersion : undefined;
   const specs = (pinned ?? chosen?.protocol.version)?.parameters ?? [];
   const [searchProtocols] = useProtocolOptionsLazyQuery();
@@ -86,9 +85,24 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
   const [record] = useRecordMeasurementMutation({
     refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
   });
+  const [update] = useUpdateMeasurementMutation({
+    refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
+  });
 
   const { submit, submitting } = useDialogSubmit(
     async (values: Values) => {
+      const fields = {
+        name: values.name || null,
+        // null, not undefined: an edit keeps what it leaves out, so a cleared field says so.
+        parameters: protocolId ? parameterValues(specs, values.parameters) : null,
+        start: values.start ? new Date(values.start).toISOString() : null,
+        end: values.end ? new Date(values.end).toISOString() : null,
+        note: values.note || null,
+      };
+      const editing = old?.measurementEvent;
+      if (editing) {
+        return update({ variables: { input: { id: editing.id, revision: editing.revision, protocol: values.protocol || null, ...fields } } });
+      }
       const measured: MeasuredInput[] = [];
       for (const [index, target] of targets.entries()) {
         const row = values.rows[index] ?? {};
@@ -101,17 +115,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
       }
       return record({
         variables: {
-          input: {
-            name: values.name || undefined,
-            protocol: values.protocol || undefined,
-            // null, not undefined: a correction keeps what it leaves out, so a cleared field says so.
-            parameters: protocolId ? parameterValues(specs, values.parameters) : null,
-            start: values.start ? new Date(values.start).toISOString() : null,
-            end: values.end ? new Date(values.end).toISOString() : null,
-            note: values.note || null,
-            measured,
-            supersedes,
-          },
+          input: { ...fields, protocol: values.protocol || undefined, measured },
         },
       });
     },
@@ -122,10 +126,10 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
     <Form {...form}>
       <form onSubmit={form.handleSubmit(submit)}>
         <DialogHeader>
-          <DialogTitle>{supersedes ? "Correct measurement" : "Record measurement"}</DialogTitle>
+          <DialogTitle>{measurement ? "Edit measurement" : "Record measurement"}</DialogTitle>
           <DialogDescription>
-            {supersedes
-              ? "The original stays on record; its data reads this correction."
+            {measurement
+              ? "Saved over the measurement; its history keeps what it was."
               : "One time data was acquired: a Head CT, a confocal session. Say of what each dataset was taken, and which feature of it."}
           </DialogDescription>
         </DialogHeader>
@@ -173,7 +177,7 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
         </DialogBody>
         <DialogFooter>
           <Button type="submit" disabled={submitting}>
-            {supersedes ? "Correct" : "Record"}
+            {measurement ? "Save" : "Record"}
           </Button>
         </DialogFooter>
       </form>
@@ -181,19 +185,19 @@ export const RecordMeasurementForm = ({ targets = NONE, supersedes }: { targets?
   );
 };
 
-/** Withdraw a measurement: a retraction supersedes it; its data no longer reads one. */
-export const RetractMeasurementForm = ({ measurement, start }: { measurement: string; start: string }) => {
-  const [record] = useRecordMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity"] });
-  const submit = useGraphQLDialog(record, { errorTitle: "Couldn't retract the measurement" });
+/** Delete a measurement and the links saying what its data is of; the datasets stay, its history keeps it. */
+export const DeleteMeasurementForm = ({ measurement }: { measurement: string }) => {
+  const [remove] = useDeleteMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetEntity", "GetInstanceMentions"] });
+  const submit = useGraphQLDialog(remove, { errorTitle: "Couldn't delete the measurement" });
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Retract measurement</DialogTitle>
-        <DialogDescription>It drops out of every timeline. Its data stays, with no measurement. The record stays, marked as retracted.</DialogDescription>
+        <DialogTitle>Delete measurement</DialogTitle>
+        <DialogDescription>It drops out of every timeline, with the links saying what its data is of. The datasets stay; its history keeps it.</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button variant="destructive" onClick={() => submit({ variables: { input: { start, supersedes: measurement, retracts: true } } })}>
-          Retract
+        <Button variant="destructive" onClick={() => submit({ variables: { id: measurement } })}>
+          Delete
         </Button>
       </DialogFooter>
     </>

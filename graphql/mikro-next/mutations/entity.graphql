@@ -80,6 +80,16 @@ mutation RecordProtocolEvent($input: RecordProtocolEventInput!) {
   }
 }
 
+mutation UpdateProtocolEvent($input: UpdateProtocolEventInput!) {
+  updateProtocolEvent(input: $input) {
+    ...DetailProtocolEvent
+  }
+}
+
+mutation DeleteProtocolEvent($id: ID!) {
+  deleteProtocolEvent(input: { id: $id })
+}
+
 mutation CreateProject($input: CreateProjectInput!) {
   createProject(input: $input) {
     ...ListProject
@@ -137,6 +147,16 @@ mutation RecordMeasurement($input: RecordMeasurementInput!) {
   recordMeasurement(input: $input) {
     ...DetailMeasurementEvent
   }
+}
+
+mutation UpdateMeasurement($input: UpdateMeasurementInput!) {
+  updateMeasurement(input: $input) {
+    ...DetailMeasurementEvent
+  }
+}
+
+mutation DeleteMeasurement($id: ID!) {
+  deleteMeasurement(input: { id: $id })
 }
 
 mutation PinProject($id: ID!, $pin: Boolean!) {

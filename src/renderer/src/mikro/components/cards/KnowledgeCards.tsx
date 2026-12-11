@@ -111,7 +111,6 @@ export const MeasurementEventCard = React.memo(({ item }: { item: ListMeasuremen
       <CardFrame
         tone="image"
         icon={OBJECT_ICON.measurement}
-        quiet={item.retracts || item.supersededBy.length > 0}
         title={
           <MikroMeasurementEvent.DetailLink object={item} className="block min-w-0 hover:underline">
             <Name>{measurementName(item)}</Name>

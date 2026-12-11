@@ -21,8 +21,8 @@ import { MIKRO_HELP } from "../help";
 
 const Runs = ({ protocol }: { protocol: string }) => {
   const { openDialog } = useDialog();
-  const events = useGetProtocolEventsQuery({ variables: { filters: { protocol, current: true }, pagination: { limit: 500 } } });
-  const measurements = useGetMeasurementEventsQuery({ variables: { filters: { protocol, current: true }, pagination: { limit: 200 } } });
+  const events = useGetProtocolEventsQuery({ variables: { filters: { protocol }, pagination: { limit: 500 } } });
+  const measurements = useGetMeasurementEventsQuery({ variables: { filters: { protocol }, pagination: { limit: 200 } } });
   const shown = measurements.data?.measurementEvents ?? [];
   return (
     <>

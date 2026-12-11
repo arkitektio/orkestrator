@@ -10,6 +10,7 @@ import {
   useGetProtocolEventQuery
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
+import { EventHistory } from '../components/entity/EventHistory'
 import { documentOf, ProcedureView, ProtocolSheet, VersionNote } from '../components/entity/ProtocolDocument'
 import { mentionedFromProtocol } from '../components/protocol/roleMentions'
 import { mentionedFromParameters } from '../components/protocol/parameterMentions'
@@ -20,8 +21,6 @@ import {
   None,
   Panel,
   PropertyGrid,
-  statusOf,
-  StatusChip,
   When,
   who
 } from '../components/knowledge/parts'
@@ -38,8 +37,8 @@ const headerOf = (spec: ParameterFragment) =>
   spec.unit ? `${spec.key} (${spec.unit})` : spec.key
 
 /** How long it took, when it had an end. */
-const duration = (start: string, end?: string | null) => {
-  if (!end) return null
+const duration = (start?: string | null, end?: string | null) => {
+  if (!start || !end) return null
   const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000)
   if (minutes < 120) return `${minutes} min`
   const hours = minutes / 60
@@ -96,8 +95,6 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
   const event = data.protocolEvent
   const { openDialog } = useDialog()
   const { protocol, protocolVersion: version } = event
-  const status = statusOf(event)
-  const correction = event.supersededBy[0]
   // Titled with what it was called then; a version from before titles gets today's name.
   const steps = useMemo(() => documentOf(version, { name: protocol.name }), [version, protocol.name])
   const mentioned = useMemo(() => mentionedFromProtocol(version.roles, event.participants), [version.roles, event.participants])
@@ -135,18 +132,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               ['Start', <When key="start" at={event.start} time />],
               ['End', event.end && <When key="end" at={event.end} time />],
               ['Took', duration(event.start, event.end)],
-              [
-                'Corrects',
-                event.supersedes && (
-                  <MikroProtocolEvent.DetailLink
-                    key="supersedes"
-                    object={event.supersedes}
-                    className="text-foreground hover:underline"
-                  >
-                    record of {dayLabel(event.supersedes.start)}
-                  </MikroProtocolEvent.DetailLink>
-                )
-              ],
+              ['Revision', event.revision],
               [
                 'Recorded',
                 <span key="recorded">
@@ -161,20 +147,17 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
       defaultSidebar="Info"
       sidebarKey="ProtocolEventDetail"
       pageActions={
-        status === 'current' ? (
+        // Blind to what it used: an edit could not keep what this user cannot see.
+        event.withheld ? undefined : (
           <>
             <Button
               variant="outline"
               size="sm"
               onClick={() =>
-                openDialog(
-                  'recordevent',
-                  { protocol: protocol.id, supersedes: event.id },
-                  { size: 'large' }
-                )
+                openDialog('recordevent', { protocol: protocol.id, event: event.id }, { size: 'large' })
               }
             >
-              Correct
+              Edit
             </Button>
             <Button
               variant="outline"
@@ -182,7 +165,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               onClick={() =>
                 openDialog(
                   'changeeventtime',
-                  { event: event.id, start: event.start, end: event.end },
+                  { event: event.id, revision: event.revision, start: event.start, end: event.end },
                   { size: 'small' }
                 )
               }
@@ -192,18 +175,12 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                openDialog(
-                  'retractevent',
-                  { event: event.id, protocol: protocol.id, start: event.start },
-                  { size: 'small' }
-                )
-              }
+              onClick={() => openDialog('deleteevent', { event: event.id }, { size: 'small' })}
             >
-              Retract
+              Delete
             </Button>
           </>
-        ) : undefined
+        )
       }
     >
       <PageBody>
@@ -212,7 +189,6 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
           head={
             <>
               <span className="inline-flex items-center gap-1.5">
-                <StatusChip status={status} />
                 <VersionNote followed={version.number} current={protocol.version.number} />
               </span>
             </>
@@ -229,22 +205,6 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
             </>
           }
         >
-          {status !== 'current' && (
-            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              {status === 'retraction' && 'This record withdraws the event it supersedes.'}
-              {correction && (
-                <>
-                  {correction.retracts ? 'This event was retracted.' : 'This record was corrected.'}{' '}
-                  <MikroProtocolEvent.DetailLink
-                    object={correction}
-                    className="font-medium underline"
-                  >
-                    See the newer record
-                  </MikroProtocolEvent.DetailLink>
-                </>
-              )}
-            </div>
-          )}
           <ProcedureView
             value={steps}
             media={version.media}
@@ -253,19 +213,17 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
             titled
             className="text-[1.05rem] [&_li]:my-1"
           />
-          {!event.retracts && (
-            <Panel title="Participants" count={event.participants.length} flush>
-              <ParticipantTable
-                participants={event.participants}
-                specs={[
-                  ...new Map(
-                    version.roles.flatMap((r) => r.parameters).map((p) => [p.key, p])
-                  ).values()
-                ]}
-              />
-            </Panel>
-          )}
-          {version.parameters.length > 0 && !event.retracts && (
+          <Panel title="Participants" count={event.participants.length} flush>
+            <ParticipantTable
+              participants={event.participants}
+              specs={[
+                ...new Map(
+                  version.roles.flatMap((r) => r.parameters).map((p) => [p.key, p])
+                ).values()
+              ]}
+            />
+          </Panel>
+          {version.parameters.length > 0 && (
             <Panel title="Parameters">
               <PropertyGrid
                 columns={3}
@@ -276,6 +234,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
               />
             </Panel>
           )}
+          <EventHistory versions={event.versions} participants={event.participantChanges} />
         </ProtocolSheet>
       </PageBody>
     </MikroProtocolEvent.ModelPage>

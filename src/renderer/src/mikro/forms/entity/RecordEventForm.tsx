@@ -28,7 +28,8 @@ import {
   useEntityOptionsLazyQuery,
   useGetProtocolEventQuery,
   useGetProtocolQuery,
-  useRecordProtocolEventMutation
+  useRecordProtocolEventMutation,
+  useUpdateProtocolEventMutation
 } from '../../api/graphql'
 import { useEntityPicker } from '../../components/entity/pickers'
 import { KindRefField } from '../../components/entity/ReagentFields'
@@ -97,7 +98,7 @@ const valuesOf = (
     }
   }
   return {
-    start: new Date(event.start),
+    start: event.start ? new Date(event.start) : undefined,
     end: event.end ? new Date(event.end) : undefined,
     note: event.note ?? '',
     parameters: rawValues(protocol.parameters, event.parameters),
@@ -238,24 +239,24 @@ const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): Par
       }
     })
 
-/** `protocol` is the version the form follows: the current one, or for a correction the one the original pinned. */
+/** `protocol` is the version the form follows: the current one, or for an edit the one the event pinned. */
 const EventForm = ({
   protocolId,
   protocol,
-  supersedes,
+  editing,
   prefill
 }: {
   protocolId: string
   protocol: ProtocolVersionSpecFragment
-  supersedes?: DetailProtocolEventFragment | null
+  editing?: DetailProtocolEventFragment | null
   prefill?: Prefill
 }) => {
-  const form = useForm<Values>({ defaultValues: valuesOf(protocol, supersedes, prefill) })
+  const form = useForm<Values>({ defaultValues: valuesOf(protocol, editing, prefill) })
   const rows = useFieldArray({ control: form.control, name: 'participants' })
   const prefillEntity = prefill?.entity
   const prefillRole = prefill?.role
   // Only what the steps name: participants (@) and values (#). Rows of the rest stay in the
-  // form unseen: blank ones are dropped, a correction's are sent again as they were.
+  // form unseen: blank ones are dropped, an edited event's are sent again as they were.
   const asked = useMemo(() => askedOf(protocol, prefillRole), [protocol, prefillRole])
   const askedValues = useMemo(() => new Set(asked.parameters.map((p) => p.key)), [asked])
   useEffect(
@@ -263,34 +264,34 @@ const EventForm = ({
       form.reset(
         valuesOf(
           protocol,
-          supersedes,
+          editing,
           prefillEntity && prefillRole ? { entity: prefillEntity, role: prefillRole } : undefined
         )
       ),
-    [protocol, supersedes, prefillEntity, prefillRole, form]
+    [protocol, editing, prefillEntity, prefillRole, form]
   )
 
   const [record] = useRecordProtocolEventMutation({
     refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
   })
+  const [update] = useUpdateProtocolEventMutation({
+    refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
+  })
   const { submit, submitting } = useDialogSubmit(
     async (values: Values) => {
-      if (!values.start) throw new Error('When did it start?')
       const parameters = parameterValues(protocol.parameters, values.parameters)
-      return record({
-        variables: {
-          input: {
-            protocol: protocolId,
-            start: new Date(values.start).toISOString(),
-            // null, not undefined: a correction keeps what it leaves out, so a cleared field says so.
-            end: values.end ? new Date(values.end).toISOString() : null,
-            note: values.note || null,
-            parameters: Object.keys(parameters).length ? parameters : null,
-            participants: participantsOf(protocol, values.participants),
-            supersedes: supersedes?.id
-          }
-        }
-      })
+      const fields = {
+        start: values.start ? new Date(values.start).toISOString() : null,
+        // null, not undefined: an edit keeps what it leaves out, so a cleared field says so.
+        end: values.end ? new Date(values.end).toISOString() : null,
+        note: values.note || null,
+        parameters: Object.keys(parameters).length ? parameters : null,
+        participants: participantsOf(protocol, values.participants)
+      }
+      if (editing) {
+        return update({ variables: { input: { id: editing.id, revision: editing.revision, ...fields } } })
+      }
+      return record({ variables: { input: { protocol: protocolId, ...fields } } })
     },
     { errorTitle: "Couldn't record the event" }
   )
@@ -300,11 +301,11 @@ const EventForm = ({
       <DialogForm onSubmit={form.handleSubmit(submit)}>
         <DialogHeader>
           <DialogTitle>
-            {supersedes ? `Correct ${protocol.name}` : `Record ${protocol.name}`}
+            {editing ? `Edit ${protocol.name}` : `Record ${protocol.name}`}
           </DialogTitle>
           <DialogDescription>
-            {supersedes
-              ? 'The correction replaces the event; the original stays on record.'
+            {editing
+              ? 'Saved over the event; its history keeps what it was.'
               : 'One time this protocol was done: when, to whom, with what.'}
           </DialogDescription>
         </DialogHeader>
@@ -314,7 +315,7 @@ const EventForm = ({
               <CalendarClock className="size-4 text-muted-foreground" /> When
             </legend>
             <div className="grid grid-cols-2 gap-3">
-              <DateTimeField name="start" label="Start" />
+              <DateTimeField name="start" label="Start" description="Empty: unknown." />
               <DateTimeField name="end" label="End" description="Leave empty for a moment in time." />
             </div>
           </fieldset>
@@ -369,7 +370,7 @@ const EventForm = ({
         </DialogBody>
         <DialogFooter>
           <Button type="submit" disabled={submitting}>
-            {supersedes ? 'Save correction' : 'Record'}
+            {editing ? 'Save' : 'Record'}
           </Button>
         </DialogFooter>
       </DialogForm>
@@ -377,22 +378,22 @@ const EventForm = ({
   )
 }
 
-/** Record one event of a protocol, or (`supersedes`) a correction of one; `entity` takes part in `role`. */
+/** Record one event of a protocol, or edit one (`event`); `entity` takes part in `role`. */
 export const RecordEventForm = ({
   protocol,
-  supersedes,
+  event,
   entity,
   role
 }: {
   protocol: string
-  supersedes?: string
+  event?: string
   entity?: string
   role?: string
 }) => {
   const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })
   const eventQuery = useGetProtocolEventQuery({
-    variables: { id: supersedes ?? '' },
-    skip: !supersedes
+    variables: { id: event ?? '' },
+    skip: !event
   })
   const error = protocolQuery.error ?? eventQuery.error
   if (error) {
@@ -405,7 +406,7 @@ export const RecordEventForm = ({
       </>
     )
   }
-  if (!protocolQuery.data || (supersedes && !eventQuery.data)) {
+  if (!protocolQuery.data || (event && !eventQuery.data)) {
     return (
       <DialogHeader>
         <DialogTitle>Record event</DialogTitle>
@@ -419,7 +420,7 @@ export const RecordEventForm = ({
       protocol={
         eventQuery.data?.protocolEvent.protocolVersion ?? protocolQuery.data.protocol.version
       }
-      supersedes={eventQuery.data?.protocolEvent}
+      editing={eventQuery.data?.protocolEvent}
       prefill={entity && role ? { entity, role } : undefined}
     />
   )

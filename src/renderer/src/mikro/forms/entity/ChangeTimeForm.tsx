@@ -4,7 +4,7 @@ import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle 
 import { Form } from "@/core/ui/form";
 import { DateTimeField } from "@arkitektio/bsx/ports/forms/DateTimeField";
 import { useForm } from "react-hook-form";
-import { useRecordMeasurementMutation, useRecordProtocolEventMutation } from "../../api/graphql";
+import { useUpdateMeasurementMutation, useUpdateProtocolEventMutation } from "../../api/graphql";
 
 type Values = { start?: Date | string; end?: Date | string };
 
@@ -29,7 +29,7 @@ const TimeFields = ({
       <form onSubmit={form.handleSubmit(submit)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>A correction with the new time; the rest stays as it was, and the original stays on record.</DialogDescription>
+          <DialogDescription>The rest stays as it was; its history keeps the old time.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid grid-cols-2 gap-3">
           <DateTimeField name="start" label="Start" description={startRequired ? undefined : "Empty: unknown."} />
@@ -50,24 +50,21 @@ const valuesOf = (start?: string | null, end?: string | null): Values => ({
   end: end ? new Date(end) : undefined,
 });
 
-/** Move a protocol event (an immunostaining, an injection) in time: a correction restating only its time. */
-export const ChangeEventTimeForm = ({ event, start, end }: { event: string; start: string; end?: string | null }) => {
-  const [record] = useRecordProtocolEventMutation({ refetchQueries: ["GetProtocolEvents", "GetEntity", "GetProtocolEvent"] });
+/** Move a protocol event (an immunostaining, an injection) in time. */
+export const ChangeEventTimeForm = ({ event, revision, start, end }: { event: string; revision?: number; start?: string | null; end?: string | null }) => {
+  const [update] = useUpdateProtocolEventMutation({ refetchQueries: ["GetProtocolEvents", "GetEntity", "GetProtocolEvent"] });
   const { submit, submitting } = useDialogSubmit(
-    async (values: Values) => {
-      if (!values.start) throw new Error("When did it start?");
-      return record({ variables: { input: { supersedes: event, start: iso(values.start), end: iso(values.end) } } });
-    },
+    (values: Values) => update({ variables: { input: { id: event, revision, start: iso(values.start), end: iso(values.end) } } }),
     { errorTitle: "Couldn't change the time" },
   );
-  return <TimeFields title="Change time" values={valuesOf(start, end)} submit={submit} submitting={submitting} startRequired />;
+  return <TimeFields title="Change time" values={valuesOf(start, end)} submit={submit} submitting={submitting} startRequired={false} />;
 };
 
-/** Move a measurement in time; its data reads the correction. */
-export const ChangeMeasurementTimeForm = ({ measurement, start, end }: { measurement: string; start?: string | null; end?: string | null }) => {
-  const [record] = useRecordMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"] });
+/** Move a measurement in time; its data reads the new time. */
+export const ChangeMeasurementTimeForm = ({ measurement, revision, start, end }: { measurement: string; revision?: number; start?: string | null; end?: string | null }) => {
+  const [update] = useUpdateMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"] });
   const { submit, submitting } = useDialogSubmit(
-    (values: Values) => record({ variables: { input: { supersedes: measurement, start: iso(values.start), end: iso(values.end) } } }),
+    (values: Values) => update({ variables: { input: { id: measurement, revision, start: iso(values.start), end: iso(values.end) } } }),
     { errorTitle: "Couldn't change the time" },
   );
   return <TimeFields title="Change measurement time" values={valuesOf(start, end)} submit={submit} submitting={submitting} startRequired={false} />;
