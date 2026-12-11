@@ -3,7 +3,7 @@ import { openInBrowser } from '@/core/util/openInBrowser'
 import { ExternalLink, X } from 'lucide-react'
 import type { KindSource } from '../../api/graphql'
 import { useMolecule } from './chemistry'
-import { SOURCE_LABELS } from './KindLookup'
+import { SOURCE_LABEL } from './reagentTypes'
 
 /** A SMILES drawn, with the formula and weight RDKit reads from it. */
 export const StructureView = ({
@@ -46,7 +46,7 @@ export const IdentifierBadges = ({
   <span className="flex flex-wrap gap-1">
     {identifiers.map((i) => (
       <Badge key={`${i.source}:${i.accession}`} variant="outline" className="gap-1 font-normal">
-        <span className="text-muted-foreground">{SOURCE_LABELS[i.source].label}</span>
+        <span className="text-muted-foreground">{SOURCE_LABEL[i.source]}</span>
         {i.url ? (
           <button
             type="button"

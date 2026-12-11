@@ -10,22 +10,17 @@ import {
   DialogTitle
 } from '@/core/ui/dialog'
 import { Form } from '@/core/ui/form'
-import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import {
   type DetailEntityKindFragment,
-  type KindCandidateFragment,
   KindCategory,
-  type KindIdentifierInput,
-  KindSource,
   type UpdateEntityKindInput,
   useEnsureEntityKindMutation,
   useUpdateEntityKindMutation
 } from '../../api/graphql'
 import { behavioursOf, fluorescencesOf, keptInputsOf } from '../../components/entity/behaviours'
 import { CATEGORY_HINT, CATEGORY_LABEL } from '../../components/entity/categories'
-import { DatabaseSearch } from '../../components/entity/DatabaseSearch'
-import { LinkedEntries, NameFields, blank } from '../../components/entity/KindFormParts'
+import { NameFields, blank } from '../../components/entity/KindFormParts'
 import { BEARS_HINT, BINDS_HINT, KindListField, PeakFields } from '../../components/entity/ReagentFields'
 import { IconChoices } from '../../components/entity/reagentIcons'
 import { CATEGORY_ICON } from '../../components/knowledge/icons'
@@ -161,9 +156,7 @@ const changes = (
   return out
 }
 
-const entryKey = (entry: KindIdentifierInput) => `${entry.source}:${entry.accession}`
-
-/** Rename a kind, move it to another category, and say what it does as a reagent and where it is listed; its key stays. Its columns are its schema page's. */
+/** Rename a kind, move it to another category, and say what it does as a reagent; its key stays. Its columns are its schema page's. */
 export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const [update] = useUpdateEntityKindMutation({
     refetchQueries: ['GetEntityKind', 'GetEntityKinds', 'ChannelLabelling']
@@ -171,10 +164,6 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
   const submit = useGraphQLDialog(update, { errorTitle: "Couldn't change the kind" })
   const before = valuesOf(kind)
   const form = useForm<EditValues>({ defaultValues: before })
-  const listed = kind.identifiers.map(({ source, accession }) => ({ source, accession }))
-  const [identifiers, setIdentifiers] = useState<KindIdentifierInput[]>(listed)
-  const [source, setSource] = useState<KindSource>(listed[0]?.source ?? KindSource.Uniprot)
-  const [searchRound, setSearchRound] = useState(0)
   const category = useWatch({ control: form.control, name: 'category' })
   // Bonds and peaks are asked of a reagent, and of any kind that already has some.
   const acts =
@@ -184,21 +173,6 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
     kind.fluoresces ||
     !!kind.smiles
 
-  /** Link an entry, and take the peaks and structure it brings where none is set. */
-  const link = (candidate: KindCandidateFragment) => {
-    const entry = { source: candidate.source, accession: candidate.accession }
-    setIdentifiers((all) => (all.some((other) => entryKey(other) === entryKey(entry)) ? all : [...all, entry]))
-    setSearchRound((round) => round + 1)
-    const fill = (name: 'excitationPeak' | 'emissionPeak' | 'smiles', value?: string | null) => {
-      if (value && !form.getValues(name)) form.setValue(name, value, { shouldDirty: true })
-    }
-    fill('excitationPeak', candidate.excitationPeak)
-    fill('emissionPeak', candidate.emissionPeak)
-    fill('smiles', candidate.smiles)
-  }
-
-  const relinked = identifiers.map(entryKey).join() !== listed.map(entryKey).join()
-
   return (
     <Form {...form}>
       <DialogForm
@@ -207,8 +181,7 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
             variables: {
               input: {
                 id: kind.id,
-                ...changes(kind, before, values),
-                ...(relinked ? { identifiers } : {})
+                ...changes(kind, before, values)
               }
             }
           })
@@ -238,14 +211,6 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
               <StringField name="smiles" label="Structure" placeholder="SMILES" />
             </>
           )}
-          <div className="grid gap-2">
-            <div className="text-sm font-medium">Listed in</div>
-            <LinkedEntries
-              entries={identifiers}
-              onRemove={(entry) => setIdentifiers((all) => all.filter((other) => other !== entry))}
-            />
-            <DatabaseSearch key={searchRound} source={source} onSourceChange={setSource} onPick={link} />
-          </div>
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save</Button>

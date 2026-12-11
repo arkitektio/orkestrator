@@ -17,6 +17,26 @@ export const peaksOf = (text: string, key: string): { excitation?: number; emiss
   return numbers.length === 2 ? { excitation: numbers[0], emission: numbers[1]! } : { emission: numbers[0]! };
 };
 
+/** "0.65, 0.70, 0.29": an RGB optical density, three numbers none negative. */
+export const vectorOf = (text: string, what: string): number[] => {
+  const numbers = text.split(/[^0-9.eE-]+/).filter(Boolean).map(Number);
+  if (numbers.length !== 3 || numbers.some((n) => Number.isNaN(n) || n < 0))
+    throw new Error(`${what} is three optical densities, red, green, blue: "0.65, 0.70, 0.29"`);
+  return numbers;
+};
+
+/** "540" (absorbance, nm), "0.65, 0.70, 0.29" (vector), or both split by ";": a stain. */
+export const stainOf = (text: string, key: string): { absorbance?: number; vector?: number[] } => {
+  const stain: { absorbance?: number; vector?: number[] } = {};
+  for (const part of text.split(";").map((p) => p.trim()).filter(Boolean)) {
+    if (part.split(/[^0-9.eE-]+/).filter(Boolean).length === 3) stain.vector = vectorOf(part, key);
+    else if (!Number.isNaN(Number.parseFloat(part))) stain.absorbance = Number.parseFloat(part);
+    else throw new Error(`${key} is a stain: "540" (absorbance, nm), "0.65, 0.70, 0.29" (vector), or both split by ";"`);
+  }
+  if (stain.absorbance === undefined && !stain.vector) throw new Error(`${key} is a stain: its absorbance in nm, its vector, or both`);
+  return stain;
+};
+
 const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
 
 /**
@@ -55,6 +75,8 @@ export const ParameterFields = ({ name, specs, only }: { name: string; specs: re
           );
         case ParameterType.Peaks:
           return <StringField key={spec.key} name={field} label={`${spec.key} (nm)`} placeholder="495, 519" description="Excitation, emission; or emission alone" />;
+        case ParameterType.Stain:
+          return <StringField key={spec.key} name={field} label={spec.key} placeholder="540; 0.65, 0.70, 0.29" description="Absorbance (nm); stain vector (red, green, blue); either or both" />;
         default:
           return <StringField key={spec.key} name={field} label={labelOf(spec)} />;
       }
@@ -80,6 +102,10 @@ export const parameterValues = (specs: readonly ParameterFragment[], raw: readon
       values[spec.key] = peaksOf(String(value), spec.key);
       return;
     }
+    if (spec.type === ParameterType.Stain) {
+      values[spec.key] = stainOf(String(value), spec.key);
+      return;
+    }
     if (spec.type === ParameterType.String || spec.type === ParameterType.Choice || spec.type === ParameterType.Date) {
       values[spec.key] = String(value);
       return;
@@ -103,6 +129,10 @@ export const rawValues = (specs: readonly ParameterFragment[], values: unknown):
     if (spec.type === ParameterType.Peaks) {
       const peaks = value as { excitation?: number | null; emission?: number };
       return peaks.excitation != null ? `${peaks.excitation}, ${peaks.emission}` : String(peaks.emission ?? "");
+    }
+    if (spec.type === ParameterType.Stain) {
+      const stain = value as { absorbance?: number | null; vector?: number[] | null };
+      return [stain.absorbance != null ? String(stain.absorbance) : "", stain.vector?.join(", ") ?? ""].filter(Boolean).join("; ");
     }
     return typeof value === "boolean" ? value : String(value);
   });

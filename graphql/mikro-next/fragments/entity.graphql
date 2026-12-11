@@ -60,6 +60,7 @@ fragment DetailEntityKind on EntityKind {
     url
   }
   fluoresces
+  stains
   behaviours {
     id
     type
@@ -74,9 +75,18 @@ fragment DetailEntityKind on EntityKind {
     }
     excitation
     emission
+    absorbance
+    stainVector
     # STORABLE: how every one is kept; where each one is, is its placement.
     storageConditions {
       ...StorageConditions
+    }
+    # ORDERABLE: one vendor's offer.
+    offer {
+      vendor
+      catalogNumber
+      packSize
+      url
     }
   }
   attributes {
@@ -94,24 +104,6 @@ fragment DetailEntityKind on EntityKind {
   features {
     ...KindFeature
   }
-}
-
-# An entry a public database offers to name a kind by, with the facts it brings.
-fragment KindCandidate on KindCandidate {
-  source
-  accession
-  label
-  description
-  url
-  host
-  target
-  conjugate
-  excitationPeak
-  emissionPeak
-  organism
-  formula
-  molecularWeight
-  smiles
 }
 
 fragment ListEntity on Entity {

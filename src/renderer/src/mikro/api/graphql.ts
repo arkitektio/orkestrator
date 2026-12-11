@@ -1913,29 +1913,35 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One thing a kind does: exactly one of fluoresces, binds, bears, expires (the same for every one of its entities), or each (different for each) */
+/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
   /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
+  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
+  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own */
-  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; relates?: never; storable?: never; }
+  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** The day every one of its entities expires */
-  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; relates?: never; storable?: never; }
-  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; relates?: never; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  /** It can be ordered: one vendor's offer (a kind may have several) */
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
   |  /** Every one relates to a kind, by a curated relation type */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; relates: RelatesInput; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
+  |  /** It absorbs light: hematoxylin, eosin, DAB */
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
   |  /** Every one is stored, kept like this (-20 °C, protected from light); where each one is, is its placement */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; relates?: never; storable: StorableInput; };
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
 
-/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day) */
+/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer) */
 export enum BehaviourType {
   Bears = 'BEARS',
   Binds = 'BINDS',
   Expires = 'EXPIRES',
   Fluoresces = 'FLUORESCES',
+  Orderable = 'ORDERABLE',
   Relates = 'RELATES',
+  Stains = 'STAINS',
   Storable = 'STORABLE'
 }
 
@@ -2289,19 +2295,27 @@ export type ChangeFolderInput = {
   parent?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), SPECTRUM (its wavelengths against the sample's fluorophores), DERIVED (the reagents that carried its fluorophore) */
+/** What one save did: made it, changed it, or deleted it */
+export enum ChangeKind {
+  Changed = 'CHANGED',
+  Created = 'CREATED',
+  Deleted = 'DELETED'
+}
+
+/** Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), SPECTRUM (its wavelengths against the sample's fluorophores), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore) */
 export enum ChannelEvidence {
   Asserted = 'ASSERTED',
   Derived = 'DERIVED',
   Name = 'NAME',
-  Spectrum = 'SPECTRUM'
+  Spectrum = 'SPECTRUM',
+  Transmitted = 'TRANSMITTED'
 }
 
 /** What a channel shows or detects: kinds (their ids), on one channel */
 export type ChannelInput = {
   /** Only facts from these: DERIVED from the records, ASSERTED, NAME, SPECTRUM */
   evidence?: InputMaybe<Array<ChannelEvidence>>;
-  /** A fluorophore it detects: AF488 */
+  /** A fluorophore or stain it detects: AF488, hematoxylin */
   fluorophore?: InputMaybe<Scalars['ID']['input']>;
   /** A kind it shows: MAP2, the nuclei */
   shows?: InputMaybe<Scalars['ID']['input']>;
@@ -2340,6 +2354,7 @@ export type ChannelReading = {
   candidates: Array<EntityKind>;
   /** A stored LABELS the records contradict */
   conflict?: Maybe<Scalars['String']['output']>;
+  /** What it detects: fluorophores; on a transmitted-light channel, stains */
   fluorophores: Array<DetectedFluorophore>;
   /** Its index on the `c` axis; null for a dataset without one */
   index?: Maybe<Scalars['Int']['output']>;
@@ -2348,6 +2363,8 @@ export type ChannelReading = {
   shows: Array<ShownKind>;
   /** What it excited and detected, as recorded */
   spectrum?: Maybe<ChannelSpectrum>;
+  /** Transmitted light (named brightfield, DIC, ..., or a component of the dataset's RGB picture): it detects stains, not fluorophores */
+  transmitted: Scalars['Boolean']['output'];
 };
 
 /** A single intensity channel of the layer's lens, with its own transfer function */
@@ -4565,6 +4582,11 @@ export type DeleteLensInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Delete a measurement and the mentions filing data under it; its history keeps it */
+export type DeleteMeasurementInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Delete a mention by id */
 export type DeleteMentionInput = {
   id: Scalars['ID']['input'];
@@ -4607,6 +4629,11 @@ export type DeletePreflight = {
 
 /** Delete a project; its entities stay */
 export type DeleteProjectInput = {
+  id: Scalars['ID']['input'];
+};
+
+/** Delete an event; its history keeps it */
+export type DeleteProtocolEventInput = {
   id: Scalars['ID']['input'];
 };
 
@@ -4879,7 +4906,7 @@ export type DesociateInput = {
   selfs: Array<Scalars['ID']['input']>;
 };
 
-/** A fluorophore a channel detects, and how that is known */
+/** A fluorophore or stain a channel detects, and how that is known */
 export type DetectedFluorophore = {
   __typename?: 'DetectedFluorophore';
   kind: EntityKind;
@@ -5157,7 +5184,7 @@ export type DuplicateFileGroup = {
 
 /** Something each of a kind's entities does differently: the column holding each one's own value; RELATES: each one's relations of a type */
 export type EachOwnInput = {
-  /** The column it marks: PEAKS for FLUORESCES, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `binds`, `bears` or `expires_on`, declared if the kind has none. Not for RELATES */
+  /** The column it marks: PEAKS for FLUORESCES, STAIN for STAINS, KINDS for BINDS and BEARS, DATE for EXPIRES. Omitted: `peaks`, `stain`, `binds`, `bears` or `expires_on`, declared if the kind has none. Not for RELATES */
   attribute?: InputMaybe<Scalars['String']['input']>;
   /** RELATES: the relation type each of its entities relates by, to entities of their own */
   relation?: InputMaybe<Scalars['ID']['input']>;
@@ -5297,7 +5324,7 @@ export type ElementStateInput = {
 export type EnsureEntityKindInput = {
   /** What its entities record (genotype, sex); set if it declares none yet */
   attributes?: InputMaybe<Array<ParameterInput>>;
-  /** What it does (fluoresces, binds, bears, expires, carries); added to what it does */
+  /** What it does (fluoresces, stains, binds, bears, expires, carries); added to what it does */
   behaviours?: InputMaybe<Array<BehaviourInput>>;
   /** What its entities are; an existing kind without one takes it */
   category?: InputMaybe<KindCategory>;
@@ -5527,7 +5554,7 @@ export type EntityKind = {
   attributes: Array<Parameter>;
   /** What it bears covalently (its BEARS behaviours): a conjugate's dye, an antibody's IgG */
   bears: Array<EntityKind>;
-  /** What it does: fluoresces, binds a kind, bears a kind (channel labelling walks these); expires, carries (fields of its entities) */
+  /** What it does: fluoresces, stains, binds a kind, bears a kind (channel labelling walks these); expires, carries (fields of its entities) */
   behaviours: Array<KindBehaviour>;
   /** What it binds by affinity (its BINDS behaviours): an antigen, a species' IgG, DNA */
   binds: Array<EntityKind>;
@@ -5555,6 +5582,8 @@ export type EntityKind = {
   pinned: Scalars['Boolean']['output'];
   /** Its structure as SMILES, for a small molecule; formula and weight follow from it */
   smiles?: Maybe<Scalars['String']['output']>;
+  /** Whether it stains: a transmitted-light channel shows it */
+  stains: Scalars['Boolean']['output'];
   /** The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one */
   tags: Array<Scalars['String']['output']>;
 };
@@ -5587,6 +5616,8 @@ export type EntityKindFilter = {
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   key?: InputMaybe<StrFilterLookup>;
+  /** Only kinds that can be ordered (or, false, that cannot): what has a vendor's offer */
+  orderable?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by whether the current user has pinned the item */
@@ -5595,6 +5626,8 @@ export type EntityKindFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search key and label (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Only kinds that stain (or, false, that do not): what transmitted light shows */
+  stain?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only kinds carrying one of these tags */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
@@ -5656,6 +5689,21 @@ export type EventRuleInput = {
   withEntity?: InputMaybe<Scalars['ID']['input']>;
   /** Another participant is of this kind (its id): a reagent's */
   withKind?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** An event or a measurement as it read after one save: who saved what, when */
+export type EventVersion = {
+  __typename?: 'EventVersion';
+  change: ChangeKind;
+  client?: Maybe<Client>;
+  date: Scalars['DateTime']['output'];
+  end?: Maybe<Scalars['DateTime']['output']>;
+  note?: Maybe<Scalars['String']['output']>;
+  parameters: Scalars['JSON']['output'];
+  revision: Scalars['Int']['output'];
+  start?: Maybe<Scalars['DateTime']['output']>;
+  task?: Maybe<Task>;
+  user?: Maybe<User>;
 };
 
 /** The container this file was written from, as a discriminated union: `kind` selects which sort of container is being named, and only that member's id field is read -- any other is rejected. The member inputs annotated `@unionElementOf(union: "ExportOfInput")` say which field each kind reads. Direction is always this file -> the data it was written from */
@@ -7397,7 +7445,7 @@ export type InstanceMention = {
   feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
-  /** (MEASURES) The measurement that acquired the data, as last corrected; null when retracted or never recorded */
+  /** (MEASURES) The measurement that acquired the data; null when never recorded */
   measurement?: Maybe<MeasurementEvent>;
   /** (MEASURES) Where in the entity the data was taken: a REGION kind */
   region?: Maybe<EntityKind>;
@@ -7435,7 +7483,7 @@ export type InstanceMentionFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only mentions of entities of this kind (its key) */
   kindKey?: InputMaybe<Scalars['String']['input']>;
-  /** Only data acquired by this measurement (any record of it) */
+  /** Only data acquired by this measurement */
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions of a project's entities and their parts */
   project?: InputMaybe<Scalars['ID']['input']>;
@@ -7652,10 +7700,12 @@ export type KeyMap = {
   scale: Scalars['Float']['output'];
 };
 
-/** One thing a kind does: FLUORESCES (its peaks), BINDS or BEARS a `target` kind, EXPIRES (on a day); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own */
+/** One thing a kind does: FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS or BEARS a `target` kind, EXPIRES (on a day), STORABLE (how kept), ORDERABLE (an `offer`); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own */
 export type KindBehaviour = {
   __typename?: 'KindBehaviour';
-  /** Different for each entity: the column holding each one's own (its peaks, the kinds it binds or bears, its expiry day) */
+  /** STAINS: its absorbance peak */
+  absorbance?: Maybe<Scalars['Length']['output']>;
+  /** Different for each entity: the column holding each one's own (its peaks, its stain, the kinds it binds or bears, its expiry day) */
   attribute?: Maybe<Scalars['String']['output']>;
   /** FLUORESCES: its emission peak */
   emission?: Maybe<Scalars['Length']['output']>;
@@ -7664,10 +7714,14 @@ export type KindBehaviour = {
   /** EXPIRES, the same for every one: the day they expire */
   expiresOn?: Maybe<Scalars['Date']['output']>;
   id: Scalars['ID']['output'];
+  /** ORDERABLE: the vendor's offer */
+  offer?: Maybe<Offer>;
   /** Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own */
   perEntity: Scalars['Boolean']['output'];
   /** RELATES: the relation type; with a `target` every one relates to that kind */
   relation?: Maybe<RelationType>;
+  /** STAINS: its reference RGB optical density, unit length */
+  stainVector?: Maybe<Array<Scalars['Float']['output']>>;
   /** STORABLE: how every one is kept; where each one is, is its `placement` */
   storageConditions?: Maybe<StorageConditions>;
   /** BINDS, BEARS: the kind it binds or bears */
@@ -9259,7 +9313,7 @@ export type MeasuredRootFilter = {
   spec?: InputMaybe<Array<ArrayDatasetSpec>>;
 };
 
-/** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Immutable: a correction or a retraction supersedes it */
+/** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Edited in place: `versions` keeps what it was */
 export type MeasurementEvent = {
   __typename?: 'MeasurementEvent';
   createdAt: Scalars['DateTime']['output'];
@@ -9269,7 +9323,7 @@ export type MeasurementEvent = {
   descriptors: Scalars['JSON']['output'];
   end?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['ID']['output'];
-  /** The data it acquired, of what and where: the MEASURES mentions of every record of this measurement */
+  /** The data it acquired, of what and where: its MEASURES mentions */
   measured: Array<InstanceMention>;
   name?: Maybe<Scalars['String']['output']>;
   note?: Maybe<Scalars['String']['output']>;
@@ -9278,19 +9332,12 @@ export type MeasurementEvent = {
   protocol?: Maybe<Protocol>;
   /** The version of its protocol it followed, pinned when it was recorded */
   protocolVersion?: Maybe<ProtocolVersion>;
-  retracts: Scalars['Boolean']['output'];
+  /** One up per edit: send it with an edit, which is refused if it moved */
+  revision: Scalars['Int']['output'];
   /** When it began; null when no one knows */
   start?: Maybe<Scalars['DateTime']['output']>;
-  supersededBy: Array<MeasurementEvent>;
-  supersedes?: Maybe<MeasurementEvent>;
-};
-
-
-/** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Immutable: a correction or a retraction supersedes it */
-export type MeasurementEventSupersededByArgs = {
-  filters?: InputMaybe<MeasurementEventFilter>;
-  ordering?: Array<MeasurementEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
+  /** Every version, oldest first: who saved what, when */
+  versions: Array<EventVersion>;
 };
 
 export type MeasurementEventFilter = {
@@ -9306,8 +9353,6 @@ export type MeasurementEventFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only the heads of correction chains, retractions dropped */
-  current?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only current measurements of this entity or anything it is made of */
   entity?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -10192,6 +10237,8 @@ export type Mutation = {
   deleteLayer: Scalars['ID']['output'];
   /** Delete a lens of any kind. Refused while a layer draws through it, and for a container's whole lens */
   deleteLens: Scalars['ID']['output'];
+  /** Delete a measurement and the mentions filing data under it */
+  deleteMeasurement: Scalars['ID']['output'];
   /** Delete an existing mesh collection */
   deleteMeshCollection: Scalars['ID']['output'];
   /** Delete an existing network collection */
@@ -10202,6 +10249,8 @@ export type Mutation = {
   deleteProject: Scalars['ID']['output'];
   /** Delete a protocol no event cites */
   deleteProtocol: Scalars['ID']['output'];
+  /** Delete an event and its participations; its history keeps them */
+  deleteProtocolEvent: Scalars['ID']['output'];
   /** Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched */
   deleteRegistration: Array<Scalars['ID']['output']>;
   /** Delete a relation */
@@ -10288,7 +10337,7 @@ export type Mutation = {
   putMeshCollectionsInFolder: Folder;
   /** File table datasets in a folder */
   putTableDatasetsInFolder: Folder;
-  /** Record one time data was acquired, and of what and where each piece of it was taken; or correct or retract a record */
+  /** Record one time data was acquired, and of what and where each piece of it was taken */
   recordMeasurement: MeasurementEvent;
   /** Record one time a protocol was done, its participants, and the entities it brought out */
   recordProtocolEvent: ProtocolEvent;
@@ -10446,6 +10495,8 @@ export type Mutation = {
   updateLabelLayer: LabelLayer;
   /** Update a general image layer's lens, scene, compositing settings and render graph. Refuses every other kind, naming the mutation that does write its settings -- a layer's kind is fixed for the life of the row */
   updateLayer: ImageLayer;
+  /** Edit a measurement in place; its history keeps what it was */
+  updateMeasurement: MeasurementEvent;
   /** Retune how a mesh layer is drawn: its material, wireframe, compositing, and which table column colours its objects. A patch -- an omitted field keeps its value */
   updateMeshLayer: MeshLayer;
   /** Retune how a network layer is drawn: its colour, its widths, whether direction and nodes are drawn, and the compositing it takes part in. A patch -- an omitted field keeps its value */
@@ -10460,6 +10511,8 @@ export type Mutation = {
   updateProject: Project;
   /** Edit a protocol; the save is its next version, and recorded events keep theirs */
   updateProtocol: Protocol;
+  /** Edit an event in place; its history keeps what it was */
+  updateProtocolEvent: ProtocolEvent;
   /** Relabel a relation type or change the kinds it may point to (curators) */
   updateRelationType: RelationType;
   /** Update an RGB layer's channel indices, contrast limits and compositing settings. A patch: what is not sent keeps its current value */
@@ -10989,6 +11042,11 @@ export type MutationDeleteLensArgs = {
 };
 
 
+export type MutationDeleteMeasurementArgs = {
+  input: DeleteMeasurementInput;
+};
+
+
 export type MutationDeleteMeshCollectionArgs = {
   input: DeleteMeshCollectionInput;
 };
@@ -11006,6 +11064,11 @@ export type MutationDeleteProjectArgs = {
 
 export type MutationDeleteProtocolArgs = {
   input: DeleteProtocolInput;
+};
+
+
+export type MutationDeleteProtocolEventArgs = {
+  input: DeleteProtocolEventInput;
 };
 
 
@@ -11604,6 +11667,11 @@ export type MutationUpdateLayerArgs = {
 };
 
 
+export type MutationUpdateMeasurementArgs = {
+  input: UpdateMeasurementInput;
+};
+
+
 export type MutationUpdateMeshLayerArgs = {
   input: UpdateMeshLayerInput;
 };
@@ -11636,6 +11704,11 @@ export type MutationUpdateProjectArgs = {
 
 export type MutationUpdateProtocolArgs = {
   input: UpdateProtocolInput;
+};
+
+
+export type MutationUpdateProtocolEventArgs = {
+  input: UpdateProtocolEventInput;
 };
 
 
@@ -12131,6 +12204,18 @@ export enum ObjectiveImmersion {
   WaterDipping = 'WATER_DIPPING'
 }
 
+/** A vendor's offer: who sells it, under which number, in which pack */
+export type Offer = {
+  __typename?: 'Offer';
+  /** The vendor's catalogue number */
+  catalogNumber?: Maybe<Scalars['String']['output']>;
+  /** What one order brings: `100 µl`, `5 x 1 mg` */
+  packSize?: Maybe<Scalars['String']['output']>;
+  /** Its shop page */
+  url?: Maybe<Scalars['String']['output']>;
+  vendor: Scalars['String']['output'];
+};
+
 export type OffsetPaginationInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: Scalars['Int']['input'];
@@ -12332,6 +12417,18 @@ export type OptikitStateInput = {
   temperature?: InputMaybe<Scalars['Temperature']['input']>;
 };
 
+/** A vendor's offer: who sells it, under which number, in which pack */
+export type OrderableInput = {
+  /** The vendor's catalogue number */
+  catalogNumber?: InputMaybe<Scalars['String']['input']>;
+  /** What one order brings: `100 µl`, `5 x 1 mg` */
+  packSize?: InputMaybe<Scalars['String']['input']>;
+  /** Its shop page */
+  url?: InputMaybe<Scalars['String']['input']>;
+  /** Who sells it: Abcam, Thermo Fisher */
+  vendor: Scalars['String']['input'];
+};
+
 export enum Ordering {
   Asc = 'ASC',
   AscNullsFirst = 'ASC_NULLS_FIRST',
@@ -12447,7 +12544,7 @@ export type ParameterInput = {
   unit?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The type of a parameter's or attribute's value: CHOICE is one of its `choices`, DATE an ISO date */
+/** The type of a parameter's or attribute's value: CHOICE is one of its `choices`, DATE an ISO date, PEAKS `{excitation?, emission}` and STAIN `{absorbance?, vector?}` in nm */
 export enum ParameterType {
   Bool = 'BOOL',
   Choice = 'CHOICE',
@@ -12456,6 +12553,7 @@ export enum ParameterType {
   Int = 'INT',
   Kinds = 'KINDS',
   Peaks = 'PEAKS',
+  Stain = 'STAIN',
   String = 'STRING'
 }
 
@@ -12602,6 +12700,20 @@ export type Participant = {
   /** Its own parameter values (a reagent's volume); empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
   role: Scalars['String']['output'];
+};
+
+/** One participant added to an event, changed, or taken off it */
+export type ParticipantChange = {
+  __typename?: 'ParticipantChange';
+  change: ChangeKind;
+  client?: Maybe<Client>;
+  date: Scalars['DateTime']['output'];
+  /** Null once the entity is deleted */
+  entity?: Maybe<Entity>;
+  parameters: Scalars['JSON']['output'];
+  role: Scalars['String']['output'];
+  task?: Maybe<Task>;
+  user?: Maybe<User>;
 };
 
 /** An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kind` or `kindKey`, `name`) */
@@ -13602,7 +13714,7 @@ export type ProtocolEventsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
-/** One time a protocol was done. Immutable: a correction or a retraction supersedes it */
+/** One time a protocol was done. Edited in place: `versions` and `participantChanges` keep what it was */
 export type ProtocolEvent = {
   __typename?: 'ProtocolEvent';
   createdAt: Scalars['DateTime']['output'];
@@ -13615,25 +13727,21 @@ export type ProtocolEvent = {
   note?: Maybe<Scalars['String']['output']>;
   /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
+  /** Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them */
+  participantChanges: Array<ParticipantChange>;
   /** Who took part, in which role; APPLIED roles withheld from a user blind to what was used */
   participants: Array<Participant>;
   protocol: Protocol;
   /** The version of its protocol it followed, pinned when it was recorded */
   protocolVersion: ProtocolVersion;
-  retracts: Scalars['Boolean']['output'];
-  start: Scalars['DateTime']['output'];
-  supersededBy: Array<ProtocolEvent>;
-  supersedes?: Maybe<ProtocolEvent>;
+  /** One up per edit: send it with an edit, which is refused if it moved */
+  revision: Scalars['Int']['output'];
+  /** When it began; null when no one knows */
+  start?: Maybe<Scalars['DateTime']['output']>;
+  /** Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used */
+  versions: Array<EventVersion>;
   /** Whether you see it without what was used: you are blind to its protocol in a project */
   withheld: Scalars['Boolean']['output'];
-};
-
-
-/** One time a protocol was done. Immutable: a correction or a retraction supersedes it */
-export type ProtocolEventSupersededByArgs = {
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: Array<ProtocolEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 export type ProtocolEventFilter = {
@@ -13649,8 +13757,6 @@ export type ProtocolEventFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only the heads of correction chains, retractions dropped */
-  current?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only events this entity took part in */
   entity?: InputMaybe<Scalars['ID']['input']>;
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -15158,7 +15264,7 @@ export enum ReadoutWithin {
   Self = 'SELF'
 }
 
-/** One time data was acquired; `supersedes` corrects a record, keeping what it leaves out (change only `start`/`end` to move it); with `retracts` it withdraws it */
+/** One time data was acquired */
 export type RecordMeasurementInput = {
   end?: InputMaybe<Scalars['DateTime']['input']>;
   measured?: InputMaybe<Array<MeasuredInput>>;
@@ -15168,23 +15274,19 @@ export type RecordMeasurementInput = {
   parameters?: InputMaybe<Scalars['JSON']['input']>;
   /** The recipe it followed; `parameters` are checked against it */
   protocol?: InputMaybe<Scalars['ID']['input']>;
-  retracts?: Scalars['Boolean']['input'];
-  /** When it began (default: its data's acquisition window, else the corrected record's; else unknown) */
+  /** When it began (default: its data's acquisition window; else unknown) */
   start?: InputMaybe<Scalars['DateTime']['input']>;
-  supersedes?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** One time a protocol was done. `supersedes` corrects an event, keeping what it leaves out (change only `start`/`end` to move it); with `retracts` it withdraws it */
+/** One time a protocol was done */
 export type RecordProtocolEventInput = {
   end?: InputMaybe<Scalars['DateTime']['input']>;
   note?: InputMaybe<Scalars['String']['input']>;
   parameters?: InputMaybe<Scalars['JSON']['input']>;
   participants?: InputMaybe<Array<ParticipantInput>>;
-  /** Its protocol (a correction: the corrected event's) */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  retracts?: Scalars['Boolean']['input'];
+  protocol: Scalars['ID']['input'];
+  /** When it began; left out, unknown */
   start?: InputMaybe<Scalars['DateTime']['input']>;
-  supersedes?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Say a table is what a readout read: the version, and how many members. Refused to anyone blind to its project */
@@ -16532,10 +16634,10 @@ export type ShownKind = {
   /** The events that put it there, oldest first */
   events: Array<ProtocolEvent>;
   kind: EntityKind;
-  /** From the fluorophore to the kind: the fluorophore, then each reagent in the chain */
+  /** From the fluorophore or stain to the kind: it, then each reagent in the chain */
   path: Array<EntityKind>;
   source: ChannelEvidence;
-  /** The fluorophore it shows through */
+  /** The fluorophore or stain it shows through */
   via?: Maybe<EntityKind>;
 };
 
@@ -17085,6 +17187,14 @@ export type StageStateInput = {
   x?: InputMaybe<Scalars['Length']['input']>;
   y?: InputMaybe<Scalars['Length']['input']>;
   z?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** How it absorbs, at least one of: a transmitted-light channel shows it */
+export type StainsInput = {
+  /** Its absorbance peak, e.g. '540 nm' */
+  absorbance?: InputMaybe<Scalars['Length']['input']>;
+  /** Its reference RGB optical density for colour deconvolution, e.g. hematoxylin [0.65, 0.70, 0.29]; stored unit length */
+  vector?: InputMaybe<Array<Scalars['Float']['input']>>;
 };
 
 /** How every one of a kind is kept: at -20 °C, protected from light. Both may be left out: it is stored, no more said */
@@ -18550,6 +18660,20 @@ export type UpdateLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Edit a measurement: what it leaves out stays, null clears; its data stays filed under it */
+export type UpdateMeasurementInput = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  note?: InputMaybe<Scalars['String']['input']>;
+  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  /** Another recipe, followed as it is today; null, none */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** The revision you read: refused if someone edited it since */
+  revision?: InputMaybe<Scalars['Int']['input']>;
+  start?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 /** Retune how a mesh layer is drawn. A patch: an OMITTED field keeps its current value, so switching the colouring cannot silently drop the material or the wireframe -- while an explicit `null` CLEARS the fields whose null means something. The collection and the scene are not editable -- a layer renders what it was created to render */
 export type UpdateMeshLayerInput = {
   /** Which entry of `colorBys` is drawn, as an index into it. Null draws the flat `materialColor` -- what having no colouring has always meant. Pass `null` to publish the picker and draw none of it; omit to leave the choice alone. Re-checked against the picker being written, never the stored one. If a new `colorBys` no longer holds the entry that was active, the layer falls back to `materialColor` -- name `activeColorBy` in the same call to point at another entry instead */
@@ -18671,6 +18795,18 @@ export type UpdateProjectInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Edit an event: what it leaves out stays, null clears; `participants` replaces the list */
+export type UpdateProtocolEventInput = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  participants?: InputMaybe<Array<ParticipantInput>>;
+  /** The revision you read: refused if someone edited it since */
+  revision?: InputMaybe<Scalars['Int']['input']>;
+  start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 /** Edit a protocol: the save is its next version; recorded events keep the version they followed */
@@ -20335,7 +20471,7 @@ export type KindFeaturesFragment = (
 );
 
 export type DetailEntityKindFragment = (
-  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, measures: Array<(
+  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
   )>, binds: Array<(
@@ -20344,7 +20480,7 @@ export type DetailEntityKindFragment = (
   )>, bears: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: Length | null, emission?: Length | null, target?: (
+  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: Length | null, emission?: Length | null, absorbance?: Length | null, stainVector?: Array<number> | null, target?: (
       { __typename?: 'EntityKind' }
       & KindRefFragment
     ) | null, relation?: (
@@ -20353,7 +20489,7 @@ export type DetailEntityKindFragment = (
     ) | null, storageConditions?: (
       { __typename?: 'StorageConditions' }
       & StorageConditionsFragment
-    ) | null }>, attributes: Array<(
+    ) | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<(
     { __typename?: 'Parameter' }
     & ParameterFragment
   )>, archivedAttributes: Array<(
@@ -20368,8 +20504,6 @@ export type DetailEntityKindFragment = (
   )> }
   & ListEntityKindFragment
 );
-
-export type KindCandidateFragment = { __typename?: 'KindCandidate', source: KindSource, accession: string, label: string, description?: string | null, url: string, host?: string | null, target?: string | null, conjugate?: string | null, excitationPeak?: Length | null, emissionPeak?: Length | null, organism?: string | null, formula?: string | null, molecularWeight?: number | null, smiles?: string | null };
 
 export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
 
@@ -20433,7 +20567,7 @@ export type DetailProtocolFragment = (
 
 export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
 
-export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start: any, end?: any | null, note?: string | null, retracts: boolean, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
+export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
       { __typename?: 'Parameter' }
       & ParameterFragment
     )>, roles: Array<(
@@ -20444,8 +20578,13 @@ export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: stri
     & EventParticipantFragment
   )> };
 
+export type EventVersionFragment = { __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null };
+
 export type DetailProtocolEventFragment = (
-  { __typename?: 'ProtocolEvent', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'ProtocolEvent', id: string, start: any } | null, supersededBy: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, retracts: boolean }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: (
+  { __typename?: 'ProtocolEvent', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
+    { __typename?: 'EventVersion' }
+    & EventVersionFragment
+  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
   ) }
@@ -20485,13 +20624,16 @@ export type DetailProjectFragment = (
   & ProjectDesignFragment
 );
 
-export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, retracts: boolean, creator?: { __typename?: 'User', sub: string } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<(
+export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<(
     { __typename?: 'InstanceMention' }
     & ListInstanceMentionFragment
   )> };
 
 export type DetailMeasurementEventFragment = (
-  { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, supersedes?: { __typename?: 'MeasurementEvent', id: string, start?: any | null } | null, supersededBy: Array<{ __typename?: 'MeasurementEvent', id: string, start?: any | null, retracts: boolean }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
+  { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
+    { __typename?: 'EventVersion' }
+    & EventVersionFragment
+  )>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
   ) | null }
@@ -22646,6 +22788,23 @@ export type RecordProtocolEventMutation = { __typename?: 'Mutation', recordProto
     & DetailProtocolEventFragment
   ) };
 
+export type UpdateProtocolEventMutationVariables = Exact<{
+  input: UpdateProtocolEventInput;
+}>;
+
+
+export type UpdateProtocolEventMutation = { __typename?: 'Mutation', updateProtocolEvent: (
+    { __typename?: 'ProtocolEvent' }
+    & DetailProtocolEventFragment
+  ) };
+
+export type DeleteProtocolEventMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteProtocolEventMutation = { __typename?: 'Mutation', deleteProtocolEvent: string };
+
 export type CreateProjectMutationVariables = Exact<{
   input: CreateProjectInput;
 }>;
@@ -22742,6 +22901,23 @@ export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasure
     { __typename?: 'MeasurementEvent' }
     & DetailMeasurementEventFragment
   ) };
+
+export type UpdateMeasurementMutationVariables = Exact<{
+  input: UpdateMeasurementInput;
+}>;
+
+
+export type UpdateMeasurementMutation = { __typename?: 'Mutation', updateMeasurement: (
+    { __typename?: 'MeasurementEvent' }
+    & DetailMeasurementEventFragment
+  ) };
+
+export type DeleteMeasurementMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteMeasurementMutation = { __typename?: 'Mutation', deleteMeasurement: string };
 
 export type PinProjectMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -26511,7 +26687,7 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: Length | null, emission?: Length | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: Length | null, emission?: Length | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
           { __typename?: 'EntityKind' }
           & KindRefFragment
         ) }>, candidates: Array<(
@@ -26526,7 +26702,7 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
         ) | null, path: Array<(
           { __typename?: 'EntityKind' }
           & KindRefFragment
-        )>, events: Array<{ __typename?: 'ProtocolEvent', id: string, start: any, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
+        )>, events: Array<{ __typename?: 'ProtocolEvent', id: string, start?: any | null, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -26562,18 +26738,6 @@ export type GetProjectDesignQuery = { __typename?: 'Query', project: (
     { __typename?: 'Project', id: string, name: string, description?: string | null }
     & ProjectDesignFragment
   ) };
-
-export type LookupKindsQueryVariables = Exact<{
-  database: KindSource;
-  search: Scalars['String']['input'];
-  limit?: InputMaybe<Scalars['Int']['input']>;
-}>;
-
-
-export type LookupKindsQuery = { __typename?: 'Query', lookupKinds: Array<(
-    { __typename?: 'KindCandidate' }
-    & KindCandidateFragment
-  )> };
 
 export type KindByIdentifierQueryVariables = Exact<{
   identifier: KindIdentifierInput;
@@ -30667,6 +30831,7 @@ export const DetailEntityKindFragmentDoc = gql`
     url
   }
   fluoresces
+  stains
   behaviours {
     id
     type
@@ -30681,8 +30846,16 @@ export const DetailEntityKindFragmentDoc = gql`
     }
     excitation
     emission
+    absorbance
+    stainVector
     storageConditions {
       ...StorageConditions
+    }
+    offer {
+      vendor
+      catalogNumber
+      packSize
+      url
     }
   }
   attributes {
@@ -30708,24 +30881,6 @@ ${RelationTypeRefFragmentDoc}
 ${StorageConditionsFragmentDoc}
 ${ParameterFragmentDoc}
 ${KindFeatureFragmentDoc}`;
-export const KindCandidateFragmentDoc = gql`
-    fragment KindCandidate on KindCandidate {
-  source
-  accession
-  label
-  description
-  url
-  host
-  target
-  conjugate
-  excitationPeak
-  emissionPeak
-  organism
-  formula
-  molecularWeight
-  smiles
-}
-    `;
 export const MentionAnchorFragmentDoc = gql`
     fragment MentionAnchor on CoordinateAnchor {
   id
@@ -30888,7 +31043,7 @@ export const ListProtocolEventFragmentDoc = gql`
   start
   end
   note
-  retracts
+  revision
   parameters
   protocol {
     id
@@ -30911,6 +31066,25 @@ export const ListProtocolEventFragmentDoc = gql`
     ${ParameterFragmentDoc}
 ${ProtocolRoleFragmentDoc}
 ${EventParticipantFragmentDoc}`;
+export const EventVersionFragmentDoc = gql`
+    fragment EventVersion on EventVersion {
+  date
+  change
+  user {
+    sub
+    preferredUsername
+  }
+  client {
+    id
+    name
+  }
+  revision
+  start
+  end
+  note
+  parameters
+}
+    `;
 export const DetailProtocolEventFragmentDoc = gql`
     fragment DetailProtocolEvent on ProtocolEvent {
   ...ListProtocolEvent
@@ -30919,14 +31093,22 @@ export const DetailProtocolEventFragmentDoc = gql`
     sub
     preferredUsername
   }
-  supersedes {
-    id
-    start
+  versions {
+    ...EventVersion
   }
-  supersededBy {
-    id
-    start
-    retracts
+  participantChanges {
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+    role
+    entity {
+      id
+      name
+    }
+    parameters
   }
   protocol {
     id
@@ -30941,6 +31123,7 @@ export const DetailProtocolEventFragmentDoc = gql`
   }
 }
     ${ListProtocolEventFragmentDoc}
+${EventVersionFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
 export const HistoryEntryFragmentDoc = gql`
     fragment HistoryEntry on Participant {
@@ -31033,14 +31216,10 @@ export const ListMeasurementEventFragmentDoc = gql`
   creator {
     sub
   }
-  supersededBy {
-    id
-    retracts
-  }
   start
   end
   note
-  retracts
+  revision
   protocol {
     id
     name
@@ -31261,14 +31440,8 @@ export const DetailMeasurementEventFragmentDoc = gql`
     sub
     preferredUsername
   }
-  supersedes {
-    id
-    start
-  }
-  supersededBy {
-    id
-    start
-    retracts
+  versions {
+    ...EventVersion
   }
   protocol {
     id
@@ -31283,6 +31456,7 @@ export const DetailMeasurementEventFragmentDoc = gql`
   }
 }
     ${ListMeasurementEventFragmentDoc}
+${EventVersionFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
 export const MarkingContainerFragmentDoc = gql`
     fragment MarkingContainer on Entity {
@@ -35762,6 +35936,70 @@ export function useRecordProtocolEventMutation(baseOptions?: ApolloReactHooks.Mu
 export type RecordProtocolEventMutationHookResult = ReturnType<typeof useRecordProtocolEventMutation>;
 export type RecordProtocolEventMutationResult = Apollo.MutationResult<RecordProtocolEventMutation>;
 export type RecordProtocolEventMutationOptions = Apollo.BaseMutationOptions<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>;
+export const UpdateProtocolEventDocument = gql`
+    mutation UpdateProtocolEvent($input: UpdateProtocolEventInput!) {
+  updateProtocolEvent(input: $input) {
+    ...DetailProtocolEvent
+  }
+}
+    ${DetailProtocolEventFragmentDoc}`;
+export type UpdateProtocolEventMutationFn = Apollo.MutationFunction<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>;
+
+/**
+ * __useUpdateProtocolEventMutation__
+ *
+ * To run a mutation, you first call `useUpdateProtocolEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateProtocolEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateProtocolEventMutation, { data, loading, error }] = useUpdateProtocolEventMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>(UpdateProtocolEventDocument, options);
+      }
+export type UpdateProtocolEventMutationHookResult = ReturnType<typeof useUpdateProtocolEventMutation>;
+export type UpdateProtocolEventMutationResult = Apollo.MutationResult<UpdateProtocolEventMutation>;
+export type UpdateProtocolEventMutationOptions = Apollo.BaseMutationOptions<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>;
+export const DeleteProtocolEventDocument = gql`
+    mutation DeleteProtocolEvent($id: ID!) {
+  deleteProtocolEvent(input: {id: $id})
+}
+    `;
+export type DeleteProtocolEventMutationFn = Apollo.MutationFunction<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>;
+
+/**
+ * __useDeleteProtocolEventMutation__
+ *
+ * To run a mutation, you first call `useDeleteProtocolEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteProtocolEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteProtocolEventMutation, { data, loading, error }] = useDeleteProtocolEventMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>(DeleteProtocolEventDocument, options);
+      }
+export type DeleteProtocolEventMutationHookResult = ReturnType<typeof useDeleteProtocolEventMutation>;
+export type DeleteProtocolEventMutationResult = Apollo.MutationResult<DeleteProtocolEventMutation>;
+export type DeleteProtocolEventMutationOptions = Apollo.BaseMutationOptions<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>;
 export const CreateProjectDocument = gql`
     mutation CreateProject($input: CreateProjectInput!) {
   createProject(input: $input) {
@@ -36090,6 +36328,70 @@ export function useRecordMeasurementMutation(baseOptions?: ApolloReactHooks.Muta
 export type RecordMeasurementMutationHookResult = ReturnType<typeof useRecordMeasurementMutation>;
 export type RecordMeasurementMutationResult = Apollo.MutationResult<RecordMeasurementMutation>;
 export type RecordMeasurementMutationOptions = Apollo.BaseMutationOptions<RecordMeasurementMutation, RecordMeasurementMutationVariables>;
+export const UpdateMeasurementDocument = gql`
+    mutation UpdateMeasurement($input: UpdateMeasurementInput!) {
+  updateMeasurement(input: $input) {
+    ...DetailMeasurementEvent
+  }
+}
+    ${DetailMeasurementEventFragmentDoc}`;
+export type UpdateMeasurementMutationFn = Apollo.MutationFunction<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>;
+
+/**
+ * __useUpdateMeasurementMutation__
+ *
+ * To run a mutation, you first call `useUpdateMeasurementMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateMeasurementMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateMeasurementMutation, { data, loading, error }] = useUpdateMeasurementMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>(UpdateMeasurementDocument, options);
+      }
+export type UpdateMeasurementMutationHookResult = ReturnType<typeof useUpdateMeasurementMutation>;
+export type UpdateMeasurementMutationResult = Apollo.MutationResult<UpdateMeasurementMutation>;
+export type UpdateMeasurementMutationOptions = Apollo.BaseMutationOptions<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>;
+export const DeleteMeasurementDocument = gql`
+    mutation DeleteMeasurement($id: ID!) {
+  deleteMeasurement(input: {id: $id})
+}
+    `;
+export type DeleteMeasurementMutationFn = Apollo.MutationFunction<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>;
+
+/**
+ * __useDeleteMeasurementMutation__
+ *
+ * To run a mutation, you first call `useDeleteMeasurementMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteMeasurementMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteMeasurementMutation, { data, loading, error }] = useDeleteMeasurementMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>(DeleteMeasurementDocument, options);
+      }
+export type DeleteMeasurementMutationHookResult = ReturnType<typeof useDeleteMeasurementMutation>;
+export type DeleteMeasurementMutationResult = Apollo.MutationResult<DeleteMeasurementMutation>;
+export type DeleteMeasurementMutationOptions = Apollo.BaseMutationOptions<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>;
 export const PinProjectDocument = gql`
     mutation PinProject($id: ID!, $pin: Boolean!) {
   pinProject(input: {id: $id, pin: $pin}) {
@@ -44165,6 +44467,7 @@ export const ChannelLabellingDocument = gql`
     channels {
       index
       name
+      transmitted
       anchor {
         id
       }
@@ -44420,43 +44723,6 @@ export function useGetProjectDesignLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type GetProjectDesignQueryHookResult = ReturnType<typeof useGetProjectDesignQuery>;
 export type GetProjectDesignLazyQueryHookResult = ReturnType<typeof useGetProjectDesignLazyQuery>;
 export type GetProjectDesignQueryResult = Apollo.QueryResult<GetProjectDesignQuery, GetProjectDesignQueryVariables>;
-export const LookupKindsDocument = gql`
-    query LookupKinds($database: KindSource!, $search: String!, $limit: Int = 8) {
-  lookupKinds(database: $database, search: $search, limit: $limit) {
-    ...KindCandidate
-  }
-}
-    ${KindCandidateFragmentDoc}`;
-
-/**
- * __useLookupKindsQuery__
- *
- * To run a query within a React component, call `useLookupKindsQuery` and pass it any options that fit your needs.
- * When your component renders, `useLookupKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useLookupKindsQuery({
- *   variables: {
- *      database: // value for 'database'
- *      search: // value for 'search'
- *      limit: // value for 'limit'
- *   },
- * });
- */
-export function useLookupKindsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<LookupKindsQuery, LookupKindsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<LookupKindsQuery, LookupKindsQueryVariables>(LookupKindsDocument, options);
-      }
-export function useLookupKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<LookupKindsQuery, LookupKindsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<LookupKindsQuery, LookupKindsQueryVariables>(LookupKindsDocument, options);
-        }
-export type LookupKindsQueryHookResult = ReturnType<typeof useLookupKindsQuery>;
-export type LookupKindsLazyQueryHookResult = ReturnType<typeof useLookupKindsLazyQuery>;
-export type LookupKindsQueryResult = Apollo.QueryResult<LookupKindsQuery, LookupKindsQueryVariables>;
 export const KindByIdentifierDocument = gql`
     query KindByIdentifier($identifier: KindIdentifierInput!) {
   entityKinds(filters: {identifier: $identifier}, pagination: {limit: 1}) {

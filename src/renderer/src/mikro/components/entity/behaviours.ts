@@ -17,10 +17,21 @@ export const behavioursOf = ({ binds = [], bears = [], excitation, emission }: F
 export const fluorescencesOf = (kind: Pick<DetailEntityKindFragment, 'behaviours'>) =>
   kind.behaviours.filter((b) => b.type === BehaviourType.Fluoresces && !b.perEntity)
 
+export const stainingsOf = (kind: Pick<DetailEntityKindFragment, 'behaviours'>) =>
+  kind.behaviours.filter((b) => b.type === BehaviourType.Stains && !b.perEntity)
+
+/** Where a kind can be ordered: one offer per vendor (pack). */
+export const offersOf = (kind: Pick<DetailEntityKindFragment, 'behaviours'>) =>
+  kind.behaviours.flatMap((b) => (b.type === BehaviourType.Orderable && b.offer ? [b.offer] : []))
+
+/** "Abcam ab150169 · 500 µg". */
+export const offerText = (offer: Offer) => [[offer.vendor, offer.catalogNumber].filter(Boolean).join(' '), offer.packSize].filter(Boolean).join(' · ')
+
 type Behaviour = Pick<
   DetailEntityKindFragment['behaviours'][number],
   'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
-> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null }
+> & Partial<Pick<DetailEntityKindFragment['behaviours'][number], 'absorbance' | 'stainVector'>> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null; offer?: Offer | null }
+type Offer = { vendor: string; catalogNumber?: string | null; packSize?: string | null; url?: string | null }
 type Behaviours = { behaviours: readonly Behaviour[] }
 
 /** Whether a kind has a behaviour of this type, the same for every one or each its own. */
@@ -37,12 +48,13 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement). */
-export type ColumnBehaviour = Exclude<BehaviourType, BehaviourType.Relates | BehaviourType.Storable>
+/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor). */
+export type ColumnBehaviour = Exclude<BehaviourType, BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable>
 
 /** The column type a behaviour different for each entity marks. */
 export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
   [BehaviourType.Fluoresces]: ParameterType.Peaks,
+  [BehaviourType.Stains]: ParameterType.Stain,
   [BehaviourType.Binds]: ParameterType.Kinds,
   [BehaviourType.Bears]: ParameterType.Kinds,
   [BehaviourType.Expires]: ParameterType.Date
@@ -51,6 +63,7 @@ export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
 /** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
 export const DEFAULT_COLUMN: Record<ColumnBehaviour, string> = {
   [BehaviourType.Fluoresces]: 'peaks',
+  [BehaviourType.Stains]: 'stain',
   [BehaviourType.Binds]: 'binds',
   [BehaviourType.Bears]: 'bears',
   [BehaviourType.Expires]: 'expires_on'
@@ -65,21 +78,27 @@ const inputOf = (b: Behaviour): BehaviourInput[] => {
   if (b.perEntity) return [{ each: { type: b.type, attribute: b.attribute ?? undefined } }]
   if (b.type === BehaviourType.Fluoresces)
     return b.emission ? [{ fluoresces: { emission: b.emission, excitation: b.excitation ?? undefined } }] : []
+  if (b.type === BehaviourType.Stains)
+    return b.absorbance || b.stainVector ? [{ stains: { absorbance: b.absorbance ?? undefined, vector: b.stainVector ?? undefined } }] : []
   if (b.type === BehaviourType.Expires) return b.expiresOn ? [{ expires: b.expiresOn }] : []
   if (b.type === BehaviourType.Storable)
     return [{ storable: { temperature: b.storageConditions?.temperature ?? undefined, note: b.storageConditions?.note ?? undefined } }]
+  if (b.type === BehaviourType.Orderable)
+    return b.offer
+      ? [{ orderable: { vendor: b.offer.vendor, catalogNumber: b.offer.catalogNumber ?? undefined, packSize: b.offer.packSize ?? undefined, url: b.offer.url ?? undefined } }]
+      : []
   if (!b.target) return []
   return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
 }
 
 /**
- * What the reagent form does not edit (those different for each entity, an
- * expiry for every one, how it relates, how it is stored), as inputs. A form that rewrites what a
+ * What the reagent form does not edit (those different for each entity, how it
+ * stains, an expiry for every one, how it relates, how it is stored, where it is ordered), as inputs. A form that rewrites what a
  * kind binds, bears and fluoresces adds these, or the save would drop them.
  */
 export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
   kind.behaviours
-    .filter((b) => b.perEntity || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable)
+    .filter((b) => b.perEntity || b.type === BehaviourType.Stains || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable || b.type === BehaviourType.Orderable)
     .flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
@@ -87,11 +106,13 @@ export const behaviourInputsOf = (kind: Behaviours): BehaviourInput[] => kind.be
 
 const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Fluoresces]: 'fluoresces',
+  [BehaviourType.Stains]: 'stains',
   [BehaviourType.Binds]: 'binds',
   [BehaviourType.Bears]: 'bears',
   [BehaviourType.Expires]: 'expires',
   [BehaviourType.Relates]: 'relates',
-  [BehaviourType.Storable]: 'is stored'
+  [BehaviourType.Storable]: 'is stored',
+  [BehaviourType.Orderable]: 'is ordered'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
@@ -106,6 +127,8 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
     : added.bears ? b.type === BehaviourType.Bears && b.target?.id === added.bears
     : added.expires ? b.type === BehaviourType.Expires
     : added.storable ? b.type === BehaviourType.Storable
+    : added.orderable ? b.type === BehaviourType.Orderable && b.offer?.vendor === added.orderable.vendor.trim() && (b.offer?.catalogNumber ?? '') === (added.orderable.catalogNumber?.trim() ?? '') && (b.offer?.packSize ?? '') === (added.orderable.packSize?.trim() ?? '')
+    : added.stains ? b.type === BehaviourType.Stains
     : b.type === BehaviourType.Fluoresces && b.emission === added.fluoresces?.emission && (b.excitation ?? null) === (added.fluoresces?.excitation ?? null)
   )
   if (has) {
@@ -114,8 +137,10 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
         ? `${has.relation?.label.toLowerCase()} ${has.perEntity ? 'entities of each its own' : has.target?.label}`
       : has.perEntity ? `${WORD[has.type]} each its own (in ${has.attribute})`
       : has.type === BehaviourType.Fluoresces ? `fluoresces at ${has.emission}`
+      : has.type === BehaviourType.Stains ? 'stains; change how on its schema page'
       : has.type === BehaviourType.Expires ? `expires, on ${has.expiresOn}`
       : has.type === BehaviourType.Storable ? 'is stored'
+      : has.type === BehaviourType.Orderable && has.offer ? `is ordered as ${offerText(has.offer)}`
       : `${WORD[has.type]} ${has.target?.label}`
     throw new Error(`${kind.label} already ${what}.`)
   }

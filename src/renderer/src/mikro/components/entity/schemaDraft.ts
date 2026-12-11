@@ -1,6 +1,7 @@
 import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType, type RelationTypeRefFragment } from "../../api/graphql";
 import { type DeclarationRow } from "../../forms/entity/ParameterDeclarations";
 import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN } from "./behaviours";
+import { vectorOf } from "../../forms/entity/parameterFields";
 import { keyOf } from "./parameterKeys";
 
 /**
@@ -17,9 +18,15 @@ export type BehaviourDraft = {
   relation: RelationTypeRefFragment | null;
   excitation: string;
   emission: string;
+  absorbance: string;
+  vector: string;
   expiresOn: string;
   temperature: number | string | null;
   note: string;
+  vendor: string;
+  catalogNumber: string;
+  packSize: string;
+  url: string;
 };
 
 export type SchemaValues = { columns: DeclarationRow[]; behaviours: BehaviourDraft[] };
@@ -32,9 +39,15 @@ export const blankBehaviour = (type: BehaviourType): BehaviourDraft => ({
   relation: null,
   excitation: "",
   emission: "",
+  absorbance: "",
+  vector: "",
   expiresOn: "",
   temperature: null,
   note: "",
+  vendor: "",
+  catalogNumber: "",
+  packSize: "",
+  url: "",
 });
 
 export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][number]): BehaviourDraft => ({
@@ -45,9 +58,15 @@ export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][numbe
   relation: b.relation ?? null,
   excitation: b.excitation ?? "",
   emission: b.emission ?? "",
+  absorbance: b.absorbance ?? "",
+  vector: b.stainVector?.join(", ") ?? "",
   expiresOn: b.expiresOn ?? "",
   temperature: b.storageConditions?.temperature ?? null,
   note: b.storageConditions?.note ?? "",
+  vendor: b.offer?.vendor ?? "",
+  catalogNumber: b.offer?.catalogNumber ?? "",
+  packSize: b.offer?.packSize ?? "",
+  url: b.offer?.url ?? "",
 });
 
 /** Whether a behaviour can be different for each one in a column of its own. */
@@ -82,9 +101,11 @@ const WHAT: Record<BehaviourType, string> = {
   [BehaviourType.Binds]: "binds",
   [BehaviourType.Bears]: "carries",
   [BehaviourType.Fluoresces]: "fluoresces",
+  [BehaviourType.Stains]: "stains",
   [BehaviourType.Expires]: "expires",
   [BehaviourType.Relates]: "relates",
   [BehaviourType.Storable]: "is stored",
+  [BehaviourType.Orderable]: "is ordered",
 };
 
 /** A draft as the input `updateEntityKind` takes; one missing what its type needs is refused in a sentence. */
@@ -100,6 +121,11 @@ export const behaviourInputOf = (d: BehaviourDraft, label: string): BehaviourInp
     if (raw !== undefined && Number.isNaN(raw)) throw new Error("The temperature it is kept at is a number, in °C: −20.");
     return { storable: { temperature: raw, note: d.note.trim() || undefined } };
   }
+  if (d.type === BehaviourType.Orderable) {
+    if (!d.vendor.trim()) throw new Error(`Say who sells ${label}: its vendor.`);
+    const or = (text: string) => text.trim() || undefined;
+    return { orderable: { vendor: d.vendor.trim(), catalogNumber: or(d.catalogNumber), packSize: or(d.packSize), url: or(d.url) } };
+  }
   if (d.each) {
     if (!d.attribute) throw new Error(`Say which column holds what each ${label} ${WHAT[d.type]}.`);
     return { each: { type: d.type, attribute: keyOf(d.attribute) } };
@@ -107,6 +133,10 @@ export const behaviourInputOf = (d: BehaviourDraft, label: string): BehaviourInp
   if (d.type === BehaviourType.Fluoresces) {
     if (!d.emission.trim()) throw new Error(`Say where ${label} fluoresces: its emission peak, like 519 nm.`);
     return { fluoresces: { emission: d.emission.trim(), excitation: d.excitation.trim() || undefined } };
+  }
+  if (d.type === BehaviourType.Stains) {
+    if (!d.absorbance.trim() && !d.vector.trim()) throw new Error(`Say how ${label} stains: its absorbance peak, its stain vector or both.`);
+    return { stains: { absorbance: d.absorbance.trim() || undefined, vector: d.vector.trim() ? vectorOf(d.vector, "A stain vector") : undefined } };
   }
   if (d.type === BehaviourType.Expires) {
     if (!d.expiresOn.trim()) throw new Error(`Say the day every ${label} expires, or make it different for each.`);
@@ -144,6 +174,8 @@ export const fakeValue = (column: { type: ParameterType; choices?: string[] | nu
         { excitation: 561, emission: 594 },
         { emission: 461 },
       ][i % 3];
+    case ParameterType.Stain:
+      return [{ absorbance: 550, vector: [0.65, 0.7, 0.29] }, { absorbance: 525, vector: [0.07, 0.99, 0.11] }, { vector: [0.27, 0.57, 0.78] }][i % 3];
     default:
       return ["alpha", "beta", "gamma"][i % 3];
   }

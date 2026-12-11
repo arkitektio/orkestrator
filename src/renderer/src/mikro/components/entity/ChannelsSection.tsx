@@ -21,6 +21,7 @@ const EVIDENCE: Record<ChannelEvidence, string> = {
   [ChannelEvidence.Asserted]: 'said',
   [ChannelEvidence.Name]: 'by name',
   [ChannelEvidence.Spectrum]: 'by spectrum',
+  [ChannelEvidence.Transmitted]: 'in transmitted light',
   [ChannelEvidence.Derived]: 'from stains'
 }
 
@@ -148,7 +149,7 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
     ) : (
       reading.fluorophores.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          No stain on record leads from this fluorophore to a target.
+          No stain on record leads from this {reading.transmitted ? 'dye' : 'fluorophore'} to a target.
         </p>
       )
     )}

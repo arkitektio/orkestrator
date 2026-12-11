@@ -24,10 +24,17 @@ export const peaksText = (value: unknown): string => {
   return peaks.excitation != null ? `${peaks.excitation} → ${peaks.emission} nm` : `${peaks.emission} nm`;
 };
 
+/** A stain as people write it: "540 nm · 0.65, 0.70, 0.29". */
+export const stainText = (value: unknown): string => {
+  const stain = (value ?? {}) as { absorbance?: number | null; vector?: number[] | null };
+  return [stain.absorbance != null ? `${stain.absorbance} nm` : "", stain.vector?.map((v) => v.toFixed(2)).join(", ") ?? ""].filter(Boolean).join(" · ");
+};
+
 export const attributeText = (spec: Pick<ParameterFragment, "type" | "unit">, value: unknown): string => {
   if (value === null || value === undefined || value === "") return "";
   if (spec.type === ParameterType.Bool) return value ? "yes" : "no";
   if (spec.type === ParameterType.Peaks) return peaksText(value);
+  if (spec.type === ParameterType.Stain) return stainText(value);
   if (spec.type === ParameterType.Kinds) return Array.isArray(value) ? `${value.length} kind${value.length === 1 ? "" : "s"}` : "";
   return spec.unit ? `${String(value)} ${spec.unit}` : String(value);
 };

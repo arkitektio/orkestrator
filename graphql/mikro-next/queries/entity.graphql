@@ -222,6 +222,7 @@ query ChannelLabelling($dataset: ID!) {
     channels {
       index
       name
+      transmitted
       anchor {
         id
       }
@@ -324,13 +325,6 @@ query GetProjectDesign($id: ID!) {
     name
     description
     ...ProjectDesign
-  }
-}
-
-# Search a public database for entries to name a kind by; nothing is stored.
-query LookupKinds($database: KindSource!, $search: String!, $limit: Int = 8) {
-  lookupKinds(database: $database, search: $search, limit: $limit) {
-    ...KindCandidate
   }
 }
 

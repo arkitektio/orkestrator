@@ -2,7 +2,7 @@ import { keyLabel, keyOf } from "../../components/entity/parameterKeys";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { type ReactNode, useRef, useState } from "react";
-import { Boxes, Calendar, GripVertical, Hash, ListChecks, Lock, Plus, Ruler, Sparkles, ToggleLeft, Type, X } from "lucide-react";
+import { Boxes, Calendar, Droplet, GripVertical, Hash, ListChecks, Lock, Plus, Ruler, Sparkles, ToggleLeft, Type, X } from "lucide-react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ParameterType, type ParameterFragment } from "../../api/graphql";
 import { type IconChoice, IconChoices } from "../../components/entity/reagentIcons";
@@ -19,11 +19,12 @@ export const DECLARATION_TYPES: IconChoice<ParameterType>[] = [
   { value: ParameterType.Date, label: "Date", icon: Calendar },
 ];
 
-/** A kind's columns also hold kinds (a reporter it bears) and peaks (where it fluoresces); a protocol's parameters do not. */
+/** A kind's columns also hold kinds (a reporter it bears), peaks (where it fluoresces) and stains (how it absorbs); a protocol's parameters do not. */
 const COLUMN_TYPES: IconChoice<ParameterType>[] = [
   ...DECLARATION_TYPES,
   { value: ParameterType.Kinds, label: "Kinds", icon: Boxes },
   { value: ParameterType.Peaks, label: "Peaks", icon: Sparkles },
+  { value: ParameterType.Stain, label: "Stain", icon: Droplet },
 ];
 
 export const blankDeclaration = (): DeclarationRow => ({ key: "", type: ParameterType.Float, unit: "", choices: "" });

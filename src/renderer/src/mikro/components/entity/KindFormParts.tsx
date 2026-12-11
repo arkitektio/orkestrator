@@ -1,49 +1,12 @@
 import { AutoDerivedStringField, StringField } from '@arkitektio/bsx/ports/forms/StringField'
-import { X } from 'lucide-react'
 import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
-import type { KindIdentifierInput } from '../../api/graphql'
 import { kindKeyOf } from './mentionTargets'
-import { SOURCE_ICON } from './reagentIcons'
-import { citeIdentifier } from './reagentTypes'
 
-/** What the kind dialogs share: the name with its tucked-away key, and the database entries a kind is listed under. */
+/** What the kind dialogs share: the name with its tucked-away key. */
 
 export const blank = (value: string | null | undefined) => (value ? value : undefined)
 export const listOf = (...ids: (string | null | undefined)[]) => ids.filter((id): id is string => !!id)
-
-/** The database entries a kind is listed under, each removable; nothing when it has none. */
-export const LinkedEntries = ({
-  entries,
-  onRemove
-}: {
-  entries: readonly KindIdentifierInput[]
-  onRemove: (entry: KindIdentifierInput) => void
-}) =>
-  entries.length === 0 ? null : (
-    <div className="flex flex-wrap gap-1.5">
-      {entries.map((entry) => {
-        const Icon = SOURCE_ICON[entry.source]
-        return (
-          <span
-            key={`${entry.source}:${entry.accession}`}
-            className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-0.5 pl-2 pr-1 font-mono text-xs"
-          >
-            <Icon className="size-3" />
-            {citeIdentifier(entry)}
-            <button
-              type="button"
-              aria-label={`Remove ${citeIdentifier(entry)}`}
-              className="rounded-full p-0.5 text-muted-foreground hover:bg-background/60 hover:text-foreground"
-              onClick={() => onRemove(entry)}
-            >
-              <X className="size-3" />
-            </button>
-          </span>
-        )
-      })}
-    </div>
-  )
 
 /**
  * A new kind's name, and the key apps ask for it by. The key follows the name

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KindSource } from "../../api/graphql";
-import { candidateFacts, citeIdentifier, conjugateOf, reagentStory, reagentTypeOf, targetSpecies } from "./reagentTypes";
+import { citeIdentifier, reagentStory, reagentTypeOf, targetSpecies } from "./reagentTypes";
 
 const kind = (facts: Partial<Parameters<typeof reagentTypeOf>[0]>) => ({ binds: [], bears: [], identifiers: [], ...facts });
 
@@ -26,26 +26,6 @@ describe("reagentTypeOf", () => {
 });
 
 describe("candidates", () => {
-  it("lists the facts that tell results apart", () => {
-    expect(
-      candidateFacts({ source: KindSource.AntibodyRegistry, accession: "AB_1", label: "x", host: "Goat", target: "Chicken IgY", conjugate: "Alexa Fluor 488" }),
-    ).toEqual(["raised in Goat", "against Chicken IgY", "Alexa Fluor 488"]);
-    expect(candidateFacts({ source: KindSource.Fpbase, accession: "egfp", label: "EGFP", excitationPeak: "488 nm", emissionPeak: "507 nm" })).toEqual([
-      "488 nm → 507 nm",
-    ]);
-    expect(candidateFacts({ source: KindSource.Pubchem, accession: "712", label: "Formaldehyde", formula: "CH2O", molecularWeight: 30.03 })).toEqual([
-      "CH2O",
-      "30.03 g/mol",
-    ]);
-  });
-
-  it("takes 'unconjugated' as carrying nothing", () => {
-    const base = { source: KindSource.AntibodyRegistry, accession: "AB_1", label: "x" };
-    expect(conjugateOf({ ...base, conjugate: "Unconjugated" })).toBeNull();
-    expect(conjugateOf({ ...base, conjugate: "Alexa Fluor 488" })).toBe("Alexa Fluor 488");
-    expect(conjugateOf(base)).toBeNull();
-  });
-
   it("cites an entry the way a methods section does", () => {
     expect(citeIdentifier({ source: KindSource.AntibodyRegistry, accession: "AB_2534096" })).toBe("RRID:AB_2534096");
     expect(citeIdentifier({ source: KindSource.Uniprot, accession: "P11137" })).toBe("UniProt P11137");

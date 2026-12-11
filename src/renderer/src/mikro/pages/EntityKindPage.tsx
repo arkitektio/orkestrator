@@ -25,9 +25,10 @@ import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
-import { fluorescencesOf } from "../components/entity/behaviours";
+import { fluorescencesOf, offerText, stainingsOf } from "../components/entity/behaviours";
+import { openInBrowser } from "@/core/util/openInBrowser";
 import { Expiry } from "../components/entity/Expiry";
-import { keyLabel } from "../components/entity/parameterKeys";
+import { keyLabel, stainText } from "../components/entity/parameterKeys";
 
 /** Channels that show the kind and shapes classified as one. */
 export const ShownIn = ({ kind }: { kind: string }) => {
@@ -75,11 +76,13 @@ const KindLink = ({ kind }: { kind: { id: string; label: string } }) => (
 
 const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Fluoresces]: "Fluoresces",
+  [BehaviourType.Stains]: "Stains",
   [BehaviourType.Binds]: "Binds",
   [BehaviourType.Bears]: "Carries",
   [BehaviourType.Expires]: "Expires",
   [BehaviourType.Relates]: "Relates",
   [BehaviourType.Storable]: "Stored",
+  [BehaviourType.Orderable]: "Ordered",
 };
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
@@ -96,6 +99,8 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
   if (kind.bears.length) rows.push(["Carries", links(kind.bears)]);
   for (const fluorescence of fluorescencesOf(kind))
     rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
+  for (const staining of stainingsOf(kind))
+    rows.push(["Stains", [staining.absorbance && `absorbs at ${staining.absorbance}`, staining.stainVector && `vector ${stainText({ vector: staining.stainVector })}`].filter(Boolean).join(" · ")]);
   for (const b of kind.behaviours) {
     if (b.type === BehaviourType.Relates) {
       rows.push([
@@ -111,6 +116,17 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
     if (b.type === BehaviourType.Expires && !b.perEntity) rows.push(["Expires", <Expiry key="expires" on={b.expiresOn} />]);
     // Where each one is, is its placement; the kind says how they are kept.
     if (b.type === BehaviourType.Storable) rows.push(["Stored", conditionsText(b.storageConditions) ?? "Kept in storage"]);
+    if (b.type === BehaviourType.Orderable && b.offer)
+      rows.push([
+        "Ordered from",
+        b.offer.url ? (
+          <button key={`offer:${b.id}`} type="button" className="text-left hover:underline" onClick={() => openInBrowser(b.offer!.url!)}>
+            {offerText(b.offer)}
+          </button>
+        ) : (
+          offerText(b.offer)
+        ),
+      ]);
     if (b.perEntity)
       rows.push([
         `${EACH_WORD[b.type]} each its own`,

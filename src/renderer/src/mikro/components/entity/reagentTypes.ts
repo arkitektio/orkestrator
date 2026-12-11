@@ -8,13 +8,13 @@ import { KindSource } from "../../api/graphql";
  */
 export type ReagentType = "primary" | "secondary" | "dye" | "protein" | "molecule" | "other";
 
-export const REAGENT_TYPES: { value: ReagentType; label: string; hint: string; database: KindSource | null }[] = [
-  { value: "primary", label: "Primary antibody", hint: "binds a protein", database: KindSource.AntibodyRegistry },
-  { value: "secondary", label: "Secondary antibody", hint: "binds another antibody", database: KindSource.AntibodyRegistry },
-  { value: "dye", label: "Dye or stain", hint: "DAPI, phalloidin, a lectin", database: KindSource.Fpbase },
-  { value: "protein", label: "Fluorescent protein", hint: "EGFP, mCherry", database: KindSource.Fpbase },
-  { value: "molecule", label: "Compound", hint: "a drug, a fixative", database: KindSource.Pubchem },
-  { value: "other", label: "Something else", hint: "a virus prep, a buffer", database: null },
+export const REAGENT_TYPES: { value: ReagentType; label: string; hint: string }[] = [
+  { value: "primary", label: "Primary antibody", hint: "binds a protein" },
+  { value: "secondary", label: "Secondary antibody", hint: "binds another antibody" },
+  { value: "dye", label: "Dye or stain", hint: "DAPI, phalloidin, a lectin" },
+  { value: "protein", label: "Fluorescent protein", hint: "EGFP, mCherry" },
+  { value: "molecule", label: "Compound", hint: "a drug, a fixative" },
+  { value: "other", label: "Something else", hint: "a virus prep, a buffer" },
 ];
 
 export const REAGENT_LABEL = Object.fromEntries(REAGENT_TYPES.map((type) => [type.value, type.label])) as Record<
@@ -29,14 +29,6 @@ export const SOURCE_LABEL: Record<KindSource, string> = {
   [KindSource.Uniprot]: "UniProt",
 };
 
-/** What each database lists, for the search box that asks it. */
-export const SOURCE_HOLDS: Record<KindSource, string> = {
-  [KindSource.AntibodyRegistry]: "antibodies, by name, target or RRID",
-  [KindSource.Fpbase]: "dyes and fluorescent proteins",
-  [KindSource.Pubchem]: "compounds",
-  [KindSource.Uniprot]: "proteins",
-};
-
 /** How an entry is cited: `RRID:AB_2534096`, `UniProt P11137`. */
 export const citeIdentifier = (identifier: { source: KindSource; accession: string }) =>
   identifier.source === KindSource.AntibodyRegistry
@@ -49,6 +41,7 @@ type KindFacts = {
   binds: readonly { label: string }[];
   bears: readonly { label: string }[];
   emissionPeak?: unknown;
+  stains?: boolean;
   smiles?: string | null;
   identifiers: readonly { source: KindSource }[];
 };
@@ -58,7 +51,7 @@ const isIgG = (kind: { label: string }) => /\bIg[GMAYE]\b/i.test(kind.label);
 /**
  * The type a reagent's facts say it is. An antibody bears its species' IgG (or
  * is listed in the Antibody Registry); a secondary is one that binds an IgG.
- * What fluoresces is a dye, or a fluorescent protein when UniProt lists it. What
+ * What fluoresces is a dye, or a fluorescent protein when UniProt lists it; what stains is a dye. What
  * has a structure and does not fluoresce is a compound.
  */
 export const reagentTypeOf = (kind: KindFacts): ReagentType => {
@@ -66,45 +59,13 @@ export const reagentTypeOf = (kind: KindFacts): ReagentType => {
   if (listed(KindSource.AntibodyRegistry) || kind.bears.some(isIgG))
     return kind.binds.some(isIgG) ? "secondary" : "primary";
   if (kind.emissionPeak) return listed(KindSource.Uniprot) ? "protein" : "dye";
+  // A brightfield stain: hematoxylin, eosin.
+  if (kind.stains) return "dye";
   // A stain with a borne fluorophore: phalloidin-AF647.
   if (kind.binds.length > 0 && kind.bears.length > 0) return "dye";
   if (listed(KindSource.Fpbase)) return "dye";
   if (kind.smiles || listed(KindSource.Pubchem)) return "molecule";
   return "other";
-};
-
-export type Candidate = {
-  source: KindSource;
-  accession: string;
-  label: string;
-  host?: string | null;
-  target?: string | null;
-  conjugate?: string | null;
-  excitationPeak?: string | null;
-  emissionPeak?: string | null;
-  organism?: string | null;
-  formula?: string | null;
-  molecularWeight?: number | null;
-};
-
-/** The few facts that tell one search result from the next, in the order a reader wants them. */
-export const candidateFacts = (candidate: Candidate): string[] =>
-  [
-    candidate.host && `raised in ${candidate.host}`,
-    candidate.target && `against ${candidate.target}`,
-    candidate.conjugate,
-    candidate.excitationPeak || candidate.emissionPeak
-      ? `${candidate.excitationPeak ?? "?"} → ${candidate.emissionPeak ?? "?"}`
-      : null,
-    candidate.organism,
-    candidate.formula,
-    candidate.molecularWeight != null ? `${candidate.molecularWeight} g/mol` : null,
-  ].filter((fact): fact is string => !!fact);
-
-/** "Unconjugated" and its spellings are the registry saying an antibody carries nothing. */
-export const conjugateOf = (candidate: Candidate): string | null => {
-  const said = candidate.conjugate?.trim();
-  return !said || /^(un|non)[- ]?conjugated$|^none$|^purified$/i.test(said) ? null : said;
 };
 
 const speciesOf = (igg: { label: string }) => igg.label.replace(/\s*\bIg[GMAYE]\b.*$/i, "").trim() || igg.label;

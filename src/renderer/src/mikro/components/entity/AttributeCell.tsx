@@ -119,8 +119,8 @@ export const AttributeCell = ({ entity, spec, history }: { entity: CellEntity; s
   }
 
   const current = valueOf(entity, spec.key);
-  // Kinds are picked and peaks are two numbers: set in the entity's dialog, not in a cell.
-  const inline = spec.type !== ParameterType.Kinds && spec.type !== ParameterType.Peaks;
+  // Kinds are picked, peaks and stains are several numbers: set in the entity's dialog, not in a cell.
+  const inline = spec.type !== ParameterType.Kinds && spec.type !== ParameterType.Peaks && spec.type !== ParameterType.Stain;
   const set = async (value: unknown) => {
     if (same(value, current)) return;
     setSaving({ value });

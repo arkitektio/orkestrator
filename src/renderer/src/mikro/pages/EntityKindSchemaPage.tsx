@@ -11,7 +11,7 @@ import { ArrowLeft, Check, ChevronRight, Copy, Plus, Shuffle, Sparkles, Undo2, X
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { BehaviourType, type DetailEntityKindFragment, KindCategory, KindSource, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../api/graphql";
+import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../api/graphql";
 import { ArchivedColumns } from "../components/entity/ArchivedColumns";
 import { COLUMN_TYPE } from "../components/entity/behaviours";
 import { ExpiryHint } from "../components/entity/Expiry";
@@ -19,7 +19,7 @@ import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
 import { KindTile } from "../components/entity/kindIcons";
 import { reagentLink } from "../components/entity/links";
 import { attributeText, keyLabel, keyOf } from "../components/entity/parameterKeys";
-import { BEARS_HINT, BINDS_HINT, KindRefField } from "../components/entity/ReagentFields";
+import { BEARS_HINT, BINDS_HINT, KindRefField, OfferFields } from "../components/entity/ReagentFields";
 import { RelationTypePicker, relationTypeText } from "../components/entity/RelationTypePicker";
 import {
   type BehaviourDraft,
@@ -159,13 +159,15 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
     setValue(`behaviours.${index}.attribute`, made.key, { shouldDirty: true });
   };
   const relates = d.type === BehaviourType.Relates;
+  // Said once for the kind: where each one is, is its placement; each vendor's offer is its own row.
+  const kindOnly = d.type === BehaviourType.Storable || d.type === BehaviourType.Orderable;
   return (
     <li className="grid gap-3 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Icon className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium">{behaviourLabel(d.type)}</span>
         {choice?.hint && <span className="text-xs text-muted-foreground">{choice.hint}</span>}
-        {d.type !== BehaviourType.Storable && (
+        {!kindOnly && (
           <div role="radiogroup" aria-label="For which" className="ml-auto flex gap-1">
             {[
               { each: false, label: `Same for every ${kind.label}`, icon: Copy },
@@ -190,7 +192,7 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
           type="button"
           variant="ghost"
           size="icon"
-          className={d.type === BehaviourType.Storable ? "ml-auto h-7 w-7" : "h-7 w-7"}
+          className={kindOnly ? "ml-auto h-7 w-7" : "h-7 w-7"}
           aria-label={`Take ${behaviourLabel(d.type).toLowerCase()} away`}
           title="Take it away: its column, if it fills one, stays"
           onClick={onRemove}
@@ -209,15 +211,21 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
       {relates && d.each && <p className="text-xs text-muted-foreground">Each {kind.label} names its own, on its page.</p>}
       {fillsColumn(d.type) && d.each && <ColumnPick index={index} type={d.type} />}
       {!d.each && d.type === BehaviourType.Binds && (
-        <KindRefField name={field("target")} label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} database={KindSource.Uniprot} />
+        <KindRefField name={field("target")} label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} />
       )}
       {!d.each && d.type === BehaviourType.Bears && (
-        <KindRefField name={field("target")} label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} database={KindSource.Fpbase} />
+        <KindRefField name={field("target")} label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} />
       )}
       {!d.each && d.type === BehaviourType.Fluoresces && (
         <div className="grid gap-3 sm:grid-cols-2">
           <StringField name={field("excitation")} label="Excited at" placeholder="488 nm" />
           <StringField name={field("emission")} label="Fluoresces at" placeholder="519 nm" />
+        </div>
+      )}
+      {!d.each && d.type === BehaviourType.Stains && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StringField name={field("absorbance")} label="Absorbs at" placeholder="540 nm" />
+          <StringField name={field("vector")} label="Stain vector (R, G, B)" placeholder="0.65, 0.70, 0.29" description="Its optical density, for colour deconvolution" />
         </div>
       )}
       {!d.each && d.type === BehaviourType.Expires && (
@@ -229,6 +237,7 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
           <StringField name={field("note")} label="How" placeholder="Protected from light" />
         </div>
       )}
+      {d.type === BehaviourType.Orderable && <OfferFields prefix={`behaviours.${index}.`} />}
     </li>
   );
 };

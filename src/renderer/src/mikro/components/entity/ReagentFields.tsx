@@ -1,21 +1,15 @@
 import { CreatableListSearchField } from '@/core/forms/CreatableListSearchField'
 import { CreateableSearchField } from '@/core/forms/CreateableSearchField'
-import { reportError } from '@/core/notify/reportError'
 import { StringField } from '@arkitektio/bsx/ports/forms/StringField'
 import { useCallback } from 'react'
-import { useFormContext } from 'react-hook-form'
 import {
-  type KindCandidateFragment,
   KindCategory,
-  KindSource,
   useEnsureEntityKindMutation,
   useEntityKindOptionsLazyQuery,
   useFluorophoreOptionsLazyQuery
 } from '../../api/graphql'
 import { behavioursOf } from './behaviours'
-import { FindInDatabase } from './DatabaseSearch'
 import { type FluorophorePreset, nm, presetOf } from './fluorophores'
-import { SOURCE_LABEL } from './reagentTypes'
 import { kindKeyOf } from './mentionTargets'
 import { useKindPicker } from './pickers'
 
@@ -84,70 +78,13 @@ export const useFluorophorePicker = () => {
       const preset = presetOf(label)
       if (!preset)
         throw new Error(
-          `No peaks known for "${label}": find it in FPbase below, so it comes with its peaks`
+          `No peaks known for "${label}": make it a reagent of its own and add where it fluoresces (Suggest finds it)`
         )
       return ensureFluorophore(preset)
     },
     [ensureFluorophore]
   )
   return { search, create }
-}
-
-/**
- * Make (or find) the kind a database entry names, with the facts it brings: its
- * accession, its peaks, its structure. An existing kind gains the entry.
- */
-export const useEnsureFromCandidate = () => {
-  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['GetEntityKinds'] })
-  return useCallback(
-    async (candidate: KindCandidateFragment, category?: KindCategory) => {
-      const key = kindKeyOf(candidate.label)
-      if (!key) throw new Error(`No name to call it by: ${JSON.stringify(candidate.label)}`)
-      const { data } = await ensure({
-        variables: {
-          input: {
-            key,
-            label: candidate.label,
-            category,
-            identifiers: [{ source: candidate.source, accession: candidate.accession }],
-            behaviours: behavioursOf({ excitation: candidate.excitationPeak, emission: candidate.emissionPeak }),
-            smiles: candidate.smiles ?? undefined
-          }
-        }
-      })
-      if (!data) throw new Error(`${candidate.label} wasn't made`)
-      return data.ensureEntityKind.id
-    },
-    [ensure]
-  )
-}
-
-/** Under a kind field: find the thing in a public database, make its kind and pick it into `name`. */
-const PickFromDatabase = ({
-  name,
-  source,
-  children
-}: {
-  name: string
-  source: KindSource
-  children?: React.ReactNode
-}) => {
-  const form = useFormContext()
-  const ensureFromCandidate = useEnsureFromCandidate()
-  return (
-    <FindInDatabase
-      source={source}
-      onPick={async (candidate) => {
-        try {
-          form.setValue(name, await ensureFromCandidate(candidate), { shouldDirty: true })
-        } catch (error) {
-          reportError(error, `Couldn't take ${candidate.label} from ${SOURCE_LABEL[source]}`)
-        }
-      }}
-    >
-      {children}
-    </FindInDatabase>
-  )
 }
 
 export const FluorophoreField = ({
@@ -170,9 +107,6 @@ export const FluorophoreField = ({
         search={fluorophores.search}
         create={fluorophores.create}
       />
-      <PickFromDatabase name={name} source={KindSource.Fpbase}>
-        Not listed? Find it in FPbase
-      </PickFromDatabase>
     </div>
   )
 }
@@ -181,15 +115,12 @@ export const KindRefField = ({
   name,
   label,
   description,
-  placeholder,
-  database
+  placeholder
 }: {
   name: string
   label: string
   description?: string
   placeholder?: string
-  /** Given, the field offers to find the thing in that database. */
-  database?: KindSource
 }) => {
   const kinds = useKindPicker()
   return (
@@ -202,7 +133,6 @@ export const KindRefField = ({
         search={kinds.search}
         create={kinds.create}
       />
-      {database && <PickFromDatabase name={name} source={database} />}
     </div>
   )
 }
@@ -248,6 +178,16 @@ export const PeakFields = ({ description }: { description?: string }) => (
   <div className="grid grid-cols-2 gap-3">
     <StringField name="excitationPeak" label="Excited at" placeholder="358 nm" />
     <StringField name="emissionPeak" label="Fluoresces at" placeholder="461 nm" description={description} />
+  </div>
+)
+
+/** One vendor's offer: `vendor`, `catalogNumber`, `packSize`, `url` under `prefix`. */
+export const OfferFields = ({ prefix = '' }: { prefix?: string }) => (
+  <div className="grid gap-3 sm:grid-cols-2">
+    <StringField name={`${prefix}vendor`} label="Vendor" placeholder="Abcam" />
+    <StringField name={`${prefix}catalogNumber`} label="Catalogue number" placeholder="ab150169" />
+    <StringField name={`${prefix}packSize`} label="Pack size" placeholder="500 µg" />
+    <StringField name={`${prefix}url`} label="Shop page" placeholder="https://…" />
   </div>
 )
 
