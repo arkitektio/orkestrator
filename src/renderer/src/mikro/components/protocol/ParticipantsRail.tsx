@@ -16,7 +16,7 @@ const SIDES: readonly { direction: RoleDirection; title: string }[] = [
 
 /** "float (µl)", "one of WT · HET · KO", "date": what sort of value it is. */
 const sortOf = (parameter: Pick<ParameterFragment, "type" | "unit" | "choices">): string => {
-  if (parameter.choices?.length) return `one of ${parameter.choices.join(" · ")}`;
+  if (parameter.choices?.length) return `one of ${parameter.choices.map((c) => c.label?.trim() || c.value).join(" · ")}`;
   const word = parameter.type.toLowerCase();
   return parameter.unit ? `${word} (${formatUnit(parameter.unit) ?? parameter.unit})` : word;
 };

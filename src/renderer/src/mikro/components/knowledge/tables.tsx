@@ -260,7 +260,7 @@ export const ParameterTable = ({
         key: 'type',
         header: 'Type',
         cell: (row) =>
-          row.choices?.length ? row.choices.join(' · ') : row.type.toLowerCase()
+          row.choices?.length ? row.choices.map((c) => c.label?.trim() || c.value).join(' · ') : row.type.toLowerCase()
       },
       { key: 'unit', header: 'Unit', cell: (row) => row.unit ?? <None /> },
       {

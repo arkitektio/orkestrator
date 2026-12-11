@@ -7,6 +7,15 @@ fragment ListEntityKind on EntityKind {
   description
   category
   tags
+  symbol {
+    ...KindSymbolRef
+  }
+}
+
+# What a kind is drawn as, when it has a LOGO blok of its own: only the hash. The drawing is
+# kept under it, and its tree is fetched (KindSymbolTree) only for a first drawing.
+fragment KindSymbolRef on KindSymbol {
+  hash
 }
 
 fragment KindRef on EntityKind {
@@ -119,6 +128,9 @@ fragment ListEntity on Entity {
     key
     label
     category
+    symbol {
+      ...KindSymbolRef
+    }
   }
   partOf {
     id
@@ -215,15 +227,21 @@ fragment ListClassMention on ClassMention {
   }
 }
 
+# A column (an attribute a kind's entities record) or a protocol's parameter: how it reads
+# (label, description, unit) and what a value may be (choices, min and max).
 fragment Parameter on Parameter {
   key
   type
+  label
+  description
   unit
   choices {
     value
     label
     description
   }
+  min
+  max
 }
 
 fragment ProtocolRole on ProtocolRole {
@@ -323,6 +341,9 @@ fragment EventParticipant on Participant {
       key
       label
       category
+      symbol {
+        ...KindSymbolRef
+      }
     }
   }
 }

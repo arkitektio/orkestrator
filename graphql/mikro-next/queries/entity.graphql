@@ -27,6 +27,17 @@ query GetEntityKind($id: ID!) {
   }
 }
 
+# A kind's symbol, to draw it the first time: its tree and the hash the drawing is kept under.
+query KindSymbolTree($id: ID!) {
+  entityKind(id: $id) {
+    id
+    symbol {
+      hash
+      componentTree
+    }
+  }
+}
+
 # Search one public database for what a kind could be. Nothing is stored:
 # picking an entry fills the form it was searched from.
 query EntityKindOptions($search: String, $values: [ID!]) {

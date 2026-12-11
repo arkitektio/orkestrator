@@ -72,6 +72,9 @@ fragment StoragePlacement on Placement {
       key
       label
       category
+      symbol {
+        ...KindSymbolRef
+      }
     }
   }
   storage {

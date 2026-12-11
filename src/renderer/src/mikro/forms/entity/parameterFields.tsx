@@ -6,6 +6,8 @@ import { IntField } from "@arkitektio/bsx/ports/forms/IntField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { KindCategory, ParameterType, type ParameterFragment } from "../../api/graphql";
 import { KindListField } from "../../components/entity/ReagentFields";
+import { columnLabel } from "../../components/entity/parameterKeys";
+import { withUnit } from "@/core/util/units";
 
 export type RawValue = string | boolean | string[] | undefined;
 
@@ -37,7 +39,14 @@ export const stainOf = (text: string, key: string): { absorbance?: number; vecto
   return stain;
 };
 
-const labelOf = (spec: ParameterFragment) => (spec.unit ? `${spec.key} (${spec.unit})` : spec.key);
+const labelOf = (spec: ParameterFragment) => withUnit(columnLabel(spec), spec.unit);
+
+/** What it means, and for a number the range it may take: under the field. */
+const describe = (spec: ParameterFragment): string | undefined => {
+  const range =
+    spec.min != null && spec.max != null ? `From ${spec.min} to ${spec.max}.` : spec.min != null ? `At least ${spec.min}.` : spec.max != null ? `At most ${spec.max}.` : "";
+  return [spec.description?.trim(), range].filter(Boolean).join(" ") || undefined;
+};
 
 /**
  * One input per declared parameter, at `<name>.<index>`. `only` leaves some
@@ -51,22 +60,23 @@ export const ParameterFields = ({ name, specs, only }: { name: string; specs: re
       const field = `${name}.${index}`;
       switch (spec.type) {
         case ParameterType.Float:
-          return <FloatField key={spec.key} name={field} label={labelOf(spec)} />;
+          return <FloatField key={spec.key} name={field} label={labelOf(spec)} description={describe(spec)} />;
         case ParameterType.Int:
-          return <IntField key={spec.key} name={field} label={labelOf(spec)} />;
+          return <IntField key={spec.key} name={field} label={labelOf(spec)} description={describe(spec)} />;
         case ParameterType.Bool:
-          return <SwitchField key={spec.key} name={field} label={labelOf(spec)} />;
+          return <SwitchField key={spec.key} name={field} label={labelOf(spec)} description={describe(spec)} />;
         case ParameterType.Choice:
           return (
             <ChoicesField
               key={spec.key}
               name={field}
               label={labelOf(spec)}
-              options={(spec.choices ?? []).map((c) => ({ label: c.label ?? c.value, value: c.value }))}
+              description={describe(spec)}
+              options={(spec.choices ?? []).map((c) => ({ label: c.label?.trim() || c.value, value: c.value }))}
             />
           );
         case ParameterType.Date:
-          return <DateField key={spec.key} name={field} label={labelOf(spec)} placeholder="No date" />;
+          return <DateField key={spec.key} name={field} label={labelOf(spec)} description={describe(spec)} placeholder="No date" />;
         case ParameterType.Kinds:
           return (
             <div key={spec.key} className="col-span-2">
@@ -114,6 +124,8 @@ export const parameterValues = (specs: readonly ParameterFragment[], raw: readon
     if (Number.isNaN(number) || (spec.type === ParameterType.Int && !Number.isInteger(number))) {
       throw new Error(`${spec.key} is ${spec.type === ParameterType.Int ? "a whole number" : "a number"}, not ${JSON.stringify(value)}`);
     }
+    if (spec.min != null && number < spec.min) throw new Error(`${spec.key} is at least ${spec.min}, not ${number}`);
+    if (spec.max != null && number > spec.max) throw new Error(`${spec.key} is at most ${spec.max}, not ${number}`);
     values[spec.key] = number;
   });
   return values;

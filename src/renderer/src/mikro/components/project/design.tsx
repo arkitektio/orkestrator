@@ -263,7 +263,7 @@ const RuleFields = ({ name }: { name: string }) => {
         <ChoicesField
           name={`${name}.holds`}
           label="Equals"
-          options={(held.choices ?? []).map((c) => ({ label: c.label ?? c.value, value: c.value }))}
+          options={(held.choices ?? []).map((c) => ({ label: c.label?.trim() || c.value, value: c.value }))}
         />
       ) : (
         <StringField name={`${name}.holds`} label="Equals" placeholder="KO" />

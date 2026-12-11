@@ -7,7 +7,7 @@ import { BehaviourType, type DetailEntityKindFragment, type ParameterFragment, u
 import { withBehaviour } from "./behaviours";
 import { declarationRows, declarationsOf } from "../../forms/entity/ParameterDeclarations";
 import { Panel } from "../knowledge/parts";
-import { keyLabel } from "./parameterKeys";
+import { columnLabel, keyLabel } from "./parameterKeys";
 
 /** Who may delete an archived column for good: mikro's admins (lok `admin` passes too). */
 export const DELETE_COLUMN_ROLES = { anyOf: ["mikro_admin"] } as const;
@@ -86,9 +86,9 @@ export const ArchivedColumns = ({ kind }: { kind: DetailEntityKindFragment }) =>
       <ul className="grid gap-1">
         {kind.archivedAttributes.map((spec) => (
           <li key={spec.key} className="flex items-center gap-2 text-sm">
-            <span className="font-medium">{keyLabel(spec.key)}</span>
+            <span className="font-medium">{columnLabel(spec)}</span>
             <span className="text-muted-foreground">
-              {spec.choices?.length ? spec.choices.map((c) => c.label ?? c.value).join(" · ") : spec.type.toLowerCase()}
+              {spec.choices?.length ? spec.choices.map((c) => c.label?.trim() || c.value).join(" · ") : spec.type.toLowerCase()}
               {spec.unit && ` (${spec.unit})`}
             </span>
             <span className="ml-auto flex gap-1">

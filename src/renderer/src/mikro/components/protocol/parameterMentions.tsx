@@ -36,9 +36,13 @@ const SORT: Record<string, string> = {
 };
 
 /** "a number in °C", "one of WT, HET, KO". */
-export const parameterSentence = (spec: { type: ParameterType; unit?: string | null; choices?: readonly { value: string; label?: string | null }[] | string | null }): string => {
+export const parameterSentence = (spec: {
+  type: ParameterType;
+  unit?: string | null;
+  choices?: readonly { value: string; label?: string | null }[] | null;
+}): string => {
   if (spec.type === ParameterType.Choice) {
-    const choices = (typeof spec.choices === "string" ? spec.choices.split(",") : (spec.choices ?? []).map((c) => c.label ?? c.value)).map((c) => c.trim()).filter(Boolean);
+    const choices = (spec.choices ?? []).map((c) => c.label?.trim() || c.value.trim()).filter(Boolean);
     return choices.length ? `one of ${choices.join(", ")}` : "one of a few choices";
   }
   const sort = SORT[spec.type] ?? "a value";

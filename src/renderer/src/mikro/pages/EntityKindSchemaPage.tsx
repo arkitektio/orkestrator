@@ -1,3 +1,4 @@
+import { withUnit } from "@/core/util/units";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { MikroEntityKind } from "@/core/linkers";
 import { reportError } from "@/core/notify";
@@ -307,10 +308,10 @@ const Preview = ({ kind }: { kind: DetailEntityKindFragment }) => {
           },
           ...columns.map((spec) => ({
             key: `a:${spec.key}`,
-            header: spec.unit ? `${keyLabel(spec.key)} (${spec.unit})` : keyLabel(spec.key),
+            header: withUnit(spec.label || keyLabel(spec.key), spec.unit),
             cell: (row: (typeof rows)[number]) => {
-              const value = fakeValue({ type: spec.type, choices: spec.choices?.map((c) => c.value) }, row.i);
-              const text = attributeText({ type: spec.type, unit: null }, value);
+              const value = fakeValue({ type: spec.type, choices: spec.choices }, row.i);
+              const text = attributeText({ type: spec.type, unit: null, choices: spec.choices }, value);
               return spec.key === (ownDay && keyOf(ownDay)) ? (
                 <span className="flex flex-col leading-tight">
                   <span>{text}</span>

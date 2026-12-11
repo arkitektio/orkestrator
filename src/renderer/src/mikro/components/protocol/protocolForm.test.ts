@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KindCategory, ParameterType, RoleDirection } from "../../api/graphql";
-import { declarationsOf } from "../../forms/entity/ParameterDeclarations";
+import { blankDeclaration, type DeclarationRow, declarationsOf } from "../../forms/entity/ParameterDeclarations";
 import { blankRole, countOf, protocolValuesOf, rolesOf } from "./protocolForm";
 
 describe("protocol form", () => {
@@ -24,18 +24,39 @@ describe("protocol form", () => {
     ).toEqual([{ key: "slice", direction: RoleDirection.Out, kinds: [], categories: [KindCategory.Specimen], min: 1, max: undefined, parameters: [] }]);
   });
 
-  it("keeps a unit only on a number, and choices only on a choice", () => {
+  it("keeps a unit and bounds only on a number, and choices only on a choice", () => {
+    const row = (over: Partial<DeclarationRow>): DeclarationRow => ({ ...blankDeclaration(), ...over });
+    const wt = { value: "WT", label: "wild type", description: "" };
     expect(
       declarationsOf([
-        { key: "volume", type: ParameterType.Float, unit: "µl", choices: "a, b" },
-        { key: "note", type: ParameterType.String, unit: "µl", choices: "" },
-        { key: "genotype", type: ParameterType.Choice, unit: "", choices: "WT, KO" },
-        { key: "", type: ParameterType.Int, unit: "", choices: "" },
+        row({ key: "volume", type: ParameterType.Float, unit: "µl", min: "0", max: " 50 ", choices: [wt] }),
+        row({ key: "note", type: ParameterType.String, unit: "µl", min: "1", label: " Note ", description: "free text" }),
+        row({ key: "genotype", type: ParameterType.Choice, choices: [wt, { value: " KO ", label: "", description: "knock-out" }, { value: "", label: "x", description: "" }, wt] }),
+        row({ key: "", type: ParameterType.Int }),
       ]),
     ).toEqual([
-      { key: "volume", type: ParameterType.Float, unit: "µl", choices: undefined },
-      { key: "note", type: ParameterType.String, unit: undefined, choices: undefined },
-      { key: "genotype", type: ParameterType.Choice, unit: undefined, choices: [{ value: "WT" }, { value: "KO" }] },
+      { key: "volume", type: ParameterType.Float, label: undefined, description: undefined, unit: "µl", choices: undefined, min: 0, max: 50 },
+      { key: "note", type: ParameterType.String, label: "Note", description: "free text", unit: undefined, choices: undefined, min: undefined, max: undefined },
+      {
+        key: "genotype",
+        type: ParameterType.Choice,
+        label: undefined,
+        description: undefined,
+        unit: undefined,
+        // Blank values left out, each value once.
+        choices: [
+          { value: "WT", label: "wild type", description: undefined },
+          { value: "KO", label: undefined, description: "knock-out" },
+        ],
+        min: undefined,
+        max: undefined,
+      },
     ]);
+  });
+
+  it("refuses a bound that is not a number, or a range upside down", () => {
+    const row = (over: Partial<DeclarationRow>): DeclarationRow => ({ ...blankDeclaration(), key: "age", type: ParameterType.Int, ...over });
+    expect(() => declarationsOf([row({ min: "ten" })])).toThrow(/lowest value of age is a number/);
+    expect(() => declarationsOf([row({ min: "10", max: "2" })])).toThrow(/lowest value of age is above its highest/);
   });
 });

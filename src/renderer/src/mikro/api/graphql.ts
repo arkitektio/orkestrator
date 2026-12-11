@@ -20520,7 +20520,12 @@ type DerivedResident_TableLens_Fragment = { __typename: 'TableLens' };
 
 export type DerivedResidentFragment = DerivedResident_AnnotationCollection_Fragment | DerivedResident_AnnotationLens_Fragment | DerivedResident_ArrayDataset_Fragment | DerivedResident_ArrayLens_Fragment | DerivedResident_DataArray_Fragment | DerivedResident_Fixture_Fragment | DerivedResident_FixtureLens_Fragment | DerivedResident_MeshCollection_Fragment | DerivedResident_MeshLens_Fragment | DerivedResident_NetworkCollection_Fragment | DerivedResident_NetworkLens_Fragment | DerivedResident_ScalarDataset_Fragment | DerivedResident_SparseDataset_Fragment | DerivedResident_SparseLens_Fragment | DerivedResident_TableDataset_Fragment | DerivedResident_TableLens_Fragment;
 
-export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string> };
+export type ListEntityKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: (
+    { __typename?: 'KindSymbol' }
+    & KindSymbolRefFragment
+  ) | null };
+
+export type KindSymbolRefFragment = { __typename?: 'KindSymbol', hash: string };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
@@ -20569,7 +20574,10 @@ export type DetailEntityKindFragment = (
   & ListEntityKindFragment
 );
 
-export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
+export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
+      { __typename?: 'KindSymbol' }
+      & KindSymbolRefFragment
+    ) | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
 
 export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
 
@@ -20589,7 +20597,7 @@ export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string
     & MentionAnchorFragment
   ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
 
-export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null };
+export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null };
 
 export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
     { __typename?: 'EntityKind' }
@@ -20629,7 +20637,10 @@ export type DetailProtocolFragment = (
   & ListProtocolFragment
 );
 
-export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
+export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
+        { __typename?: 'KindSymbol' }
+        & KindSymbolRefFragment
+      ) | null } } };
 
 export type ListEventFragment = { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
       { __typename?: 'Parameter' }
@@ -22077,7 +22088,10 @@ export type ListStorageFragment = { __typename?: 'Storage', id: string, name: st
 export type StoragePlacementFragment = { __typename?: 'Placement', id: string, current: boolean, placedAt: any, removedAt?: any | null, note?: string | null, removalNote?: string | null, placedBy?: { __typename?: 'User', sub: string } | null, removedBy?: { __typename?: 'User', sub: string } | null, slot?: (
     { __typename?: 'Slot' }
     & StorageSlotFragment
-  ) | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
+  ) | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
+        { __typename?: 'KindSymbol' }
+        & KindSymbolRefFragment
+      ) | null } }, storage: { __typename?: 'Storage', id: string, name: string, path: Array<{ __typename?: 'Storage', id: string, name: string }> } };
 
 export type DetailStorageFragment = (
   { __typename?: 'Storage', createdAt: any, creator?: { __typename?: 'User', sub: string } | null, parent?: { __typename?: 'Storage', id: string, name: string, layout?: (
@@ -26467,6 +26481,13 @@ export type GetEntityKindQuery = { __typename?: 'Query', entityKind: (
     & DetailEntityKindFragment
   ) };
 
+export type KindSymbolTreeQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type KindSymbolTreeQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, symbol?: { __typename?: 'KindSymbol', hash: string, componentTree: any } | null } };
+
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
@@ -30749,6 +30770,11 @@ export const KindFeaturesFragmentDoc = gql`
 }
     ${KindRefFragmentDoc}
 ${KindFeatureFragmentDoc}`;
+export const KindSymbolRefFragmentDoc = gql`
+    fragment KindSymbolRef on KindSymbol {
+  hash
+}
+    `;
 export const ListEntityKindFragmentDoc = gql`
     fragment ListEntityKind on EntityKind {
   id
@@ -30757,8 +30783,11 @@ export const ListEntityKindFragmentDoc = gql`
   description
   category
   tags
+  symbol {
+    ...KindSymbolRef
+  }
 }
-    `;
+    ${KindSymbolRefFragmentDoc}`;
 export const ReadoutMeasureFragmentDoc = gql`
     fragment ReadoutMeasure on ReadoutMeasure {
   key
@@ -30800,12 +30829,16 @@ export const ParameterFragmentDoc = gql`
     fragment Parameter on Parameter {
   key
   type
+  label
+  description
   unit
   choices {
     value
     label
     description
   }
+  min
+  max
 }
     `;
 export const DetailEntityKindFragmentDoc = gql`
@@ -31031,10 +31064,13 @@ export const EventParticipantFragmentDoc = gql`
       key
       label
       category
+      symbol {
+        ...KindSymbolRef
+      }
     }
   }
 }
-    `;
+    ${KindSymbolRefFragmentDoc}`;
 export const ListInstanceMentionFragmentDoc = gql`
     fragment ListInstanceMention on InstanceMention {
   id
@@ -31205,13 +31241,16 @@ export const ListEntityFragmentDoc = gql`
     key
     label
     category
+    symbol {
+      ...KindSymbolRef
+    }
   }
   partOf {
     id
     name
   }
 }
-    `;
+    ${KindSymbolRefFragmentDoc}`;
 export const DetailEntityFragmentDoc = gql`
     fragment DetailEntity on Entity {
   ...ListEntity
@@ -33042,6 +33081,9 @@ export const StoragePlacementFragmentDoc = gql`
       key
       label
       category
+      symbol {
+        ...KindSymbolRef
+      }
     }
   }
   storage {
@@ -33053,7 +33095,8 @@ export const StoragePlacementFragmentDoc = gql`
     }
   }
 }
-    ${StorageSlotFragmentDoc}`;
+    ${StorageSlotFragmentDoc}
+${KindSymbolRefFragmentDoc}`;
 export const DetailStorageFragmentDoc = gql`
     fragment DetailStorage on Storage {
   ...ListStorage
@@ -43427,6 +43470,45 @@ export function useGetEntityKindLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type GetEntityKindQueryHookResult = ReturnType<typeof useGetEntityKindQuery>;
 export type GetEntityKindLazyQueryHookResult = ReturnType<typeof useGetEntityKindLazyQuery>;
 export type GetEntityKindQueryResult = Apollo.QueryResult<GetEntityKindQuery, GetEntityKindQueryVariables>;
+export const KindSymbolTreeDocument = gql`
+    query KindSymbolTree($id: ID!) {
+  entityKind(id: $id) {
+    id
+    symbol {
+      hash
+      componentTree
+    }
+  }
+}
+    `;
+
+/**
+ * __useKindSymbolTreeQuery__
+ *
+ * To run a query within a React component, call `useKindSymbolTreeQuery` and pass it any options that fit your needs.
+ * When your component renders, `useKindSymbolTreeQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useKindSymbolTreeQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useKindSymbolTreeQuery(baseOptions: ApolloReactHooks.QueryHookOptions<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>(KindSymbolTreeDocument, options);
+      }
+export function useKindSymbolTreeLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>(KindSymbolTreeDocument, options);
+        }
+export type KindSymbolTreeQueryHookResult = ReturnType<typeof useKindSymbolTreeQuery>;
+export type KindSymbolTreeLazyQueryHookResult = ReturnType<typeof useKindSymbolTreeLazyQuery>;
+export type KindSymbolTreeQueryResult = Apollo.QueryResult<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>;
 export const EntityKindOptionsDocument = gql`
     query EntityKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(

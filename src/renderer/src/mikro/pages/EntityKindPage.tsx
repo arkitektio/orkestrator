@@ -27,7 +27,8 @@ import { MIKRO_HELP } from "../help";
 import { fluorescencesOf, offerText, stainingsOf } from "../components/entity/behaviours";
 import { openInBrowser } from "@/core/util/openInBrowser";
 import { Expiry } from "../components/entity/Expiry";
-import { keyLabel, stainText } from "../components/entity/parameterKeys";
+import { columnLabel, keyLabel, stainText } from "../components/entity/parameterKeys";
+import { formatUnit } from "@/core/util/units";
 
 /** Channels that show the kind and shapes classified as one. */
 export const ShownIn = ({ kind }: { kind: string }) => {
@@ -132,11 +133,11 @@ export const KindAttributes = ({ kind }: { kind: DetailEntityKindFragment }) =>
   kind.attributes.length > 0 && (
     <ul className="flex flex-col gap-0.5">
       {kind.attributes.map((a) => (
-        <li key={a.key}>
-          <span className="font-mono">{a.key}</span>{" "}
+        <li key={a.key} title={a.description ?? undefined}>
+          <span className={a.label ? undefined : "font-mono"}>{columnLabel(a)}</span>{" "}
           <span className="text-muted-foreground">
-            {a.choices?.length ? a.choices.join(" · ") : a.type.toLowerCase()}
-            {a.unit && ` (${a.unit})`}
+            {a.choices?.length ? a.choices.map((c) => c.label?.trim() || c.value).join(" · ") : a.type.toLowerCase()}
+            {a.unit && ` (${formatUnit(a.unit) ?? a.unit})`}
           </span>
         </li>
       ))}

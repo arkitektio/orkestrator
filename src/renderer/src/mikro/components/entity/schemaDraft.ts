@@ -1,5 +1,5 @@
 import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType, type RelationTypeRefFragment } from "../../api/graphql";
-import { type DeclarationRow } from "../../forms/entity/ParameterDeclarations";
+import { blankDeclaration, type DeclarationRow } from "../../forms/entity/ParameterDeclarations";
 import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN } from "./behaviours";
 import { vectorOf } from "../../forms/entity/parameterFields";
 import { keyOf } from "./parameterKeys";
@@ -94,7 +94,7 @@ export const columnFor = (
   const keys = new Set(columns.map((c) => keyOf(c.key)));
   let key = fallback;
   for (let n = 2; keys.has(key); n++) key = `${fallback}_${n}`;
-  return { key, columns: [...columns, { key, type: sort, unit: "", choices: "" }] };
+  return { key, columns: [...columns, { ...blankDeclaration(), key, type: sort }] };
 };
 
 const WHAT: Record<BehaviourType, string> = {
@@ -153,7 +153,7 @@ const day = (offset: number) => {
 };
 
 /** A made-up value for row `i` of the preview, of the column's sort. */
-export const fakeValue = (column: { type: ParameterType; choices?: string[] | null }, i: number): unknown => {
+export const fakeValue = (column: { type: ParameterType; choices?: readonly { value: string }[] | null }, i: number): unknown => {
   switch (column.type) {
     case ParameterType.Float:
       return [12.5, 8.25, 31][i % 3];
@@ -162,7 +162,7 @@ export const fakeValue = (column: { type: ParameterType; choices?: string[] | nu
     case ParameterType.Bool:
       return i % 2 === 0;
     case ParameterType.Choice:
-      return column.choices?.length ? column.choices[i % column.choices.length] : "";
+      return column.choices?.length ? column.choices[i % column.choices.length].value : "";
     case ParameterType.Date:
       // Soon, later, far off: an expiry column shows all three hints.
       return day([12, 60, 400][i % 3]);

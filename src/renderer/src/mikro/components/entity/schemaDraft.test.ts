@@ -1,8 +1,9 @@
+import { blankDeclaration } from "../../forms/entity/ParameterDeclarations";
 import { describe, expect, it } from "vitest";
 import { BehaviourType, ParameterType } from "../../api/graphql";
 import { behaviourInputOf, blankBehaviour, columnFor, filledColumn } from "./schemaDraft";
 
-const col = (key: string, type: ParameterType) => ({ key, type, unit: "", choices: "" });
+const col = (key: string, type: ParameterType) => ({ ...blankDeclaration(), key, type });
 
 describe("columnFor", () => {
   it("uses the default column when the kind has it, of the right sort and free", () => {
