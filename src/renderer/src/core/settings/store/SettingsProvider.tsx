@@ -39,6 +39,12 @@ export const SettingsProvider: React.FC<SettingsProps> = ({
     };
   }, [store]);
 
+  const logoColours = settings?.logoColours ?? true;
+  useEffect(() => {
+    // index.css draws a logo's tints unless the root says they are off.
+    document.documentElement.dataset.logoTints = logoColours ? "on" : "off";
+  }, [logoColours]);
+
   if (!settings) {
     return <>Loading settings</>;
   }

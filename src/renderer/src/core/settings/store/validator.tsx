@@ -51,6 +51,11 @@ export const settingsValidator = zod.object({
    */
   railGlass: zod.boolean(),
   /**
+   * Draw the colours a logo tints its pens with (`fillTint`, ...). Off, every
+   * logo paints with the theme's pens alone (`html[data-logo-tints="off"]`).
+   */
+  logoColours: zod.boolean(),
+  /**
    * Only reach services over TLS: a service's plain-HTTP addresses are never
    * tried, another of its addresses is (`alias/transportPolicy.ts`).
    */
@@ -252,6 +257,7 @@ export const defaultSettings: Settings = {
   sceneScrollGesture: "auto",
   keepAnnotatingWhileDrawing: true,
   railGlass: false,
+  logoColours: true,
   requireTls: false,
   railGlassTransparency: 0.7,
   railBackdrop: "none",

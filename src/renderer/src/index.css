@@ -375,6 +375,17 @@
   --logo-spectrum-yellow: var(--spectrum-yellow);
   --logo-spectrum-orange: var(--spectrum-orange);
   --logo-spectrum-red: var(--spectrum-red);
+  /* The soft pens: the soft roles, for fills behind a stronger stroke. */
+  --logo-success-soft: var(--success-soft);
+  --logo-warning-soft: var(--warning-soft);
+  --logo-info-soft: var(--info-soft);
+  --logo-spectrum-violet-soft: var(--spectrum-violet-soft);
+  --logo-spectrum-blue-soft: var(--spectrum-blue-soft);
+  --logo-spectrum-cyan-soft: var(--spectrum-cyan-soft);
+  --logo-spectrum-green-soft: var(--spectrum-green-soft);
+  --logo-spectrum-yellow-soft: var(--spectrum-yellow-soft);
+  --logo-spectrum-orange-soft: var(--spectrum-orange-soft);
+  --logo-spectrum-red-soft: var(--spectrum-red-soft);
 }
 
 /* The brand defaults belong to the document, not to every `.dark`: the scene
@@ -480,6 +491,17 @@
   --logo-spectrum-yellow: var(--spectrum-yellow);
   --logo-spectrum-orange: var(--spectrum-orange);
   --logo-spectrum-red: var(--spectrum-red);
+  /* The soft pens: the soft roles, for fills behind a stronger stroke. */
+  --logo-success-soft: var(--success-soft);
+  --logo-warning-soft: var(--warning-soft);
+  --logo-info-soft: var(--info-soft);
+  --logo-spectrum-violet-soft: var(--spectrum-violet-soft);
+  --logo-spectrum-blue-soft: var(--spectrum-blue-soft);
+  --logo-spectrum-cyan-soft: var(--spectrum-cyan-soft);
+  --logo-spectrum-green-soft: var(--spectrum-green-soft);
+  --logo-spectrum-yellow-soft: var(--spectrum-yellow-soft);
+  --logo-spectrum-orange-soft: var(--spectrum-orange-soft);
+  --logo-spectrum-red-soft: var(--spectrum-red-soft);
 }
 
 /* The window surface under glass: the sidebar colour, at the share the
@@ -823,6 +845,15 @@ html[data-marquee-active] * {
 .dockview-theme-abyss .dv-vertical > .dv-sash-container > .dv-sash.dv-active-sash::after {
   background-color: var(--primary) !important;
   height: 2px !important;
+}
+
+/* Logo tints (bloks/logo `fillTint`, `strokeTint`, `stopTint`): a literal colour
+   drawn over its pen, unless the viewer turned logo colours off
+   (html[data-logo-tints="off"]) or forced colours are on; the pen remains. */
+@media not (forced-colors: active) {
+  :root:not([data-logo-tints="off"]) [data-tint-fill] { fill: var(--tint-fill); }
+  :root:not([data-logo-tints="off"]) [data-tint-stroke] { stroke: var(--tint-stroke); }
+  :root:not([data-logo-tints="off"]) [data-tint-stop] { stop-color: var(--tint-stop); }
 }
 
 /* Logo animations (bloks/logo `animate`). A shape is still until its logo is

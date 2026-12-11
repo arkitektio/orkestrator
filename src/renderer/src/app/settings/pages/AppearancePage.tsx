@@ -152,6 +152,11 @@ export const AppearancePage = () => (
         <CardContent className="space-y-6">
           <ColorModeField />
           <BrandFields />
+          <SwitchField
+            name="logoColours"
+            label="Logo colours"
+            description="Draw the colours apps give their logos; off, every logo uses the theme's colours"
+          />
         </CardContent>
       </Card>
 
