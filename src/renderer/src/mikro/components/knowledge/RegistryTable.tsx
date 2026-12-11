@@ -48,7 +48,13 @@ export const RegistryTable = <T,>({
         {rows.map((row) => (
           <TableRow key={rowKey(row)} className="border-border/60">
             {columns.map((column) => (
-              <TableCell key={column.key} className={cn("px-3 py-1.5 align-middle", column.className)}>
+              <TableCell
+                key={column.key}
+                // A cell's `X.Smart` is an `@container`, and size containment gives it no
+                // min-content width: the column would shrink to its header and the name run
+                // into the next one. In a table the content sizes the column.
+                className={cn("px-3 py-1.5 align-middle *:[container-type:normal]!", column.className)}
+              >
                 {column.cell(row)}
               </TableCell>
             ))}

@@ -354,8 +354,9 @@ query GetEntityAttributeHistory($id: ID!) {
 }
 
 # A kind's entities with what each records: the kind page's table.
-query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
-  entities(filters: { kind: $kind }, ordering: [{ createdAt: DESC }], pagination: $pagination) {
+# The filter always names the kind; the table adds what narrows (search, held values, tag, stored).
+query GetKindEntities($filters: EntityFilter!, $ordering: [EntityOrder!]! = [{ createdAt: DESC }], $pagination: OffsetPaginationInput) {
+  entities(filters: $filters, ordering: $ordering, pagination: $pagination) {
     ...ListEntity
     attributes
     withheldAttributes

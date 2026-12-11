@@ -271,7 +271,7 @@ export const MIKRO_HELP = {
       intro="One kind of thing: its entities, and the channels and shapes that show it."
       steps={[
         <><b>Entities</b> is a table: one row each, one column for everything the kind records. Press the pencil on a row to fill in its values, and <b>New</b> to make one of this kind.</>,
-        <>Press <b>Schema</b> (or <b>Edit columns</b> on the table) to change what its entities record and what the kind does.</>,
+        <>Press <b>Schema</b>, or <b>Edit</b> in a column's menu on the table, to change what its entities record and what the kind does.</>,
         <>Press <b>Data</b> to see the newest data measuring something of this kind.</>,
         <>Press <b>Edit</b> to rename it, or search a database under <b>Listed in</b> to link an entry.</>,
       ]}
@@ -313,7 +313,7 @@ export const MIKRO_HELP = {
       intro="One reagent: what it carries, what it binds, the species it was raised in, where it is excited and where it fluoresces, and its lots and preps."
       steps={[
         <>Under <b>What it does</b>, click what it binds or carries to open that kind.</>,
-        <>Press <b>New lot</b> beside <b>Lots and preps</b> to add the tube you actually have. <b>Edit columns</b> records something for every lot: a lot number, an expiry date, a dilution.</>,
+        <>Press <b>New lot</b> beside <b>Lots and preps</b> to add the tube you actually have. <b>Schema</b> records something for every lot: a lot number, an expiry date, a dilution.</>,
         <>Click a database chip under the title (such as <b>RRID:AB_…</b>) to open its entry in your browser.</>,
         <>Press <b>Edit</b> to rename it, change what it binds and carries, or search a database under <b>Listed in</b> to link an entry.</>,
       ]}
