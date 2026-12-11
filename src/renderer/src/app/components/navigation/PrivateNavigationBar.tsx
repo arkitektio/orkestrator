@@ -14,9 +14,11 @@ import {
   Settings,
 } from "lucide-react";
 import React from "react";
-import { useMatch } from "react-router-dom";
+import { useLocation, useMatch } from "react-router-dom";
+import { PiGraph } from "react-icons/pi";
 import { matchIcon } from "../../../core/modules/moduleIcons";
 import ModuleNavMenu, { NavCardMenu, useModuleHome } from "./ModuleNavMenu";
+import { useModuleNav } from "@/core/modules/hooks/useModuleNav";
 import { settingsNav } from "@/app/settings/sections";
 import RailTabs from "./RailTabs";
 import RailFooter from "./RailFooter";
@@ -251,15 +253,23 @@ const ModuleTile = ({
   home,
   label,
   className,
+  under,
+  except,
   children,
 }: {
   route: string;
   home: string;
   label: string;
   className?: string;
+  /** Active under these routes instead of under `route` (a tile that is a part of a module). */
+  under?: readonly string[];
+  /** Not active under these, though they are under `route`: another tile owns them. */
+  except?: readonly string[];
   children: React.ReactNode;
 }) => {
-  const isActive = useMatch({ path: route, end: false }) !== null;
+  const { pathname } = useLocation();
+  const matched = useMatch({ path: route, end: false }) !== null;
+  const isActive = (under ? isUnder(pathname, under) : matched) && !(except && isUnder(pathname, except));
   return (
     <DroppableNavLink to={home} className="block" aria-label={label}>
       <Tooltip>
@@ -271,6 +281,53 @@ const ModuleTile = ({
         <TooltipContent side="right">{label}</TooltipContent>
       </Tooltip>
     </DroppableNavLink>
+  );
+};
+
+/** Whether `pathname` is one of `routes`, or a page below one. */
+const isUnder = (pathname: string, routes: readonly string[]) =>
+  routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+
+/** mikro's nav group the Knowledge tile is made of, and where a click on it lands: the specimens, first of the Knowledge page's tabs. */
+const KNOWLEDGE_GROUP = "Knowledge";
+const KNOWLEDGE_HOME = "/mikro/specimens";
+
+/**
+ * mikro's Knowledge pages (Entities, Kinds, Specimens, Structures, Reagents, Protocols…), from
+ * its `navLinks`: what the Knowledge tile's card lists, and the routes it is active under (and
+ * mikro's own tile is not).
+ */
+const useKnowledgeNav = () => {
+  const nav = useModuleNav("mikro");
+  return React.useMemo(() => {
+    const links = nav.groups.find((group) => group.title === KNOWLEDGE_GROUP)?.links ?? [];
+    return {
+      nav: { home: links.find((link) => link.route === KNOWLEDGE_HOME), groups: links.length ? [{ title: KNOWLEDGE_GROUP, links }] : [] },
+      routes: links.map((link) => link.route),
+    };
+  }, [nav]);
+};
+
+/**
+ * The knowledge graph as a tile of its own: what things there are (specimens, structures,
+ * reagents), what was done to them and where they are kept. It replaces kraph's tile (kraph
+ * is deprecated) and leads into mikro, which now holds the knowledge: a click opens the
+ * Knowledge page on its Specimens tab, a right-click lists every Knowledge page. Shown wherever
+ * mikro is.
+ */
+const KnowledgeNavItem = () => {
+  const mikro = Arkitekt.useModuleState("mikro");
+  const { nav, routes } = useKnowledgeNav();
+  const ready = mikro?.status === "ready";
+  const shown = React.useMemo(() => (ready ? nav : { home: nav.home, groups: [] }), [ready, nav]);
+  if (!mikro || mikro.status === "hidden" || routes.length === 0) return null;
+  const icon = <PiGraph className="h-4 w-4" />;
+  return (
+    <NavCardMenu nav={shown} to={KNOWLEDGE_HOME} label="Knowledge" icon={icon}>
+      <ModuleTile route={KNOWLEDGE_HOME} home={KNOWLEDGE_HOME} label="Knowledge" under={routes}>
+        <div className={cn("flex items-center justify-center", mikro.status === "invalid" && "opacity-35 grayscale")}>{icon}</div>
+      </ModuleTile>
+    </NavCardMenu>
   );
 };
 
@@ -316,6 +373,8 @@ const SettingsNavItem = () => {
 const ModuleNavItem = ({ moduleKey }: { moduleKey: string }) => {
   const moduleState = Arkitekt.useModuleState(moduleKey);
   const home = useModuleHome(moduleKey, moduleState?.route ?? `/${moduleKey}`);
+  // mikro's Knowledge pages light the Knowledge tile, not mikro's.
+  const knowledge = useKnowledgeNav().routes;
 
   /**
    * Every module the rail shows is navigable, including a broken one.
@@ -352,6 +411,7 @@ const ModuleNavItem = ({ moduleKey }: { moduleKey: string }) => {
         home={home}
         label={label}
         className={cn(moduleState.status === "checking" && "opacity-80")}
+        except={moduleKey === "mikro" ? knowledge : undefined}
       >
         <div
           className={cn(
@@ -366,6 +426,12 @@ const ModuleNavItem = ({ moduleKey }: { moduleKey: string }) => {
   );
 };
 
+/**
+ * Modules installed and reachable by link, but without a tile: kraph is deprecated, and the
+ * Knowledge tile (into mikro) has its place.
+ */
+const RAIL_RETIRED: ReadonlySet<string> = new Set(["kraph"]);
+
 const PrivateNavigationBar: React.FC<INavigationBarProps> = () => {
   // Keys, not module objects: a string list compared
   // shallowly, so it holds its identity across a service health tick and the
@@ -374,7 +440,7 @@ const PrivateNavigationBar: React.FC<INavigationBarProps> = () => {
   // A module declaring `roles` has no tile for anyone without them.
   const { roles } = useRoles();
   const moduleOrder = Object.keys(moduleRegistry).filter(
-    (key) => availableKeys.includes(key) && isModuleAllowed(key, roles),
+    (key) => !RAIL_RETIRED.has(key) && availableKeys.includes(key) && isModuleAllowed(key, roles),
   );
 
   return (
@@ -414,7 +480,11 @@ const PrivateNavigationBar: React.FC<INavigationBarProps> = () => {
         </DroppableNavLink>
         <TeamNavItem />
         {moduleOrder.map((moduleKey) => (
-          <ModuleNavItem key={moduleKey} moduleKey={moduleKey} />
+          <React.Fragment key={moduleKey}>
+            <ModuleNavItem moduleKey={moduleKey} />
+            {/* The knowledge graph, right after the module that holds it. */}
+            {moduleKey === "mikro" && <KnowledgeNavItem />}
+          </React.Fragment>
         ))}
         {/* Last: about the app itself, after everything that is in it. */}
         <SettingsNavItem />
