@@ -4,7 +4,7 @@ import { SwitchField } from "@/core/forms/SwitchField";
 import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { IntField } from "@arkitektio/bsx/ports/forms/IntField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { ParameterType, type ParameterFragment } from "../../api/graphql";
+import { KindCategory, ParameterType, type ParameterFragment } from "../../api/graphql";
 import { KindListField } from "../../components/entity/ReagentFields";
 
 export type RawValue = string | boolean | string[] | undefined;
@@ -62,7 +62,7 @@ export const ParameterFields = ({ name, specs, only }: { name: string; specs: re
               key={spec.key}
               name={field}
               label={labelOf(spec)}
-              options={(spec.choices ?? []).map((c) => ({ label: c, value: c }))}
+              options={(spec.choices ?? []).map((c) => ({ label: c.label ?? c.value, value: c.value }))}
             />
           );
         case ParameterType.Date:
@@ -70,7 +70,7 @@ export const ParameterFields = ({ name, specs, only }: { name: string; specs: re
         case ParameterType.Kinds:
           return (
             <div key={spec.key} className="col-span-2">
-              <KindListField name={field} label={labelOf(spec)} description="Search the kinds, or type a new one." />
+              <KindListField name={field} label={labelOf(spec)} description="Search the kinds, or type a new one." category={KindCategory.Structure} />
             </div>
           );
         case ParameterType.Peaks:

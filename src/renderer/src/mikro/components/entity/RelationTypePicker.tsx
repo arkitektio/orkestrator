@@ -6,7 +6,7 @@ import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
-import { type RelationTypeRefFragment, useRelationTypesQuery } from "../../api/graphql";
+import { KindCategory, type RelationTypeRefFragment, useRelationTypesQuery } from "../../api/graphql";
 import { CURATOR_ROLES } from "./features";
 import { KindListField } from "./ReagentFields";
 
@@ -30,7 +30,7 @@ const NewRelationTypeFields = () => {
       {!symmetric && (
         <StringField name="relationType.inverseLabel" label="How the target reads it" placeholder="Receives synapses from" />
       )}
-      <KindListField name="relationType.targets" label="Points to" description="The kinds it may point to; none, any." />
+      <KindListField name="relationType.targets" label="Points to" description="The kinds it may point to; none, any." category={KindCategory.Structure} />
     </div>
   );
 };

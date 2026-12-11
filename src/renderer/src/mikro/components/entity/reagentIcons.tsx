@@ -87,7 +87,8 @@ export const IconChoices = <V extends string>({
   /** What is being chosen, for screen readers. */
   label: string;
   options: readonly IconChoice<V>[];
-  value: V;
+  /** None yet: nothing is picked. */
+  value: V | undefined;
   onChange: (value: V) => void;
   compact?: boolean;
 }) => (

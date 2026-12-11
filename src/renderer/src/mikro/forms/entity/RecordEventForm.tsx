@@ -25,6 +25,7 @@ import {
   type ProtocolVersionSpecFragment,
   type ParticipantInput,
   type ProtocolRoleFragment,
+  KindCategory,
   RoleDirection,
   useEntityOptionsLazyQuery,
   useGetProtocolEventQuery,
@@ -187,7 +188,7 @@ const ParticipantRow = ({
                   options={role.kinds.map((k) => ({ label: k.label, value: k.id }))}
                 />
               ) : (
-                <KindRefField name={`participants.${index}.kind`} label="Kind" placeholder="Slice" />
+                <KindRefField name={`participants.${index}.kind`} label="Kind" placeholder="Slice" category={role.categories.length === 1 ? role.categories[0]! : KindCategory.Specimen} />
               ))}
             <div className="flex-1">
               <GraphQLSearchField

@@ -6,7 +6,7 @@ import { blankRole, countOf, protocolValuesOf, rolesOf } from "./protocolForm";
 describe("protocol form", () => {
   it("starts a new protocol with one subject, admitting the kind it is written for", () => {
     expect(protocolValuesOf().roles).toEqual([blankRole({ key: "subject" })]);
-    const made = protocolValuesOf(null, { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Subject } });
+    const made = protocolValuesOf(null, { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Specimen } });
     expect(made.roles[0]!.kinds).toEqual([{ id: "7", key: "Mouse", label: "Mouse" }]);
     expect(rolesOf(made.roles)[0]!.kinds).toEqual(["7"]);
   });
@@ -35,7 +35,7 @@ describe("protocol form", () => {
     ).toEqual([
       { key: "volume", type: ParameterType.Float, unit: "µl", choices: undefined },
       { key: "note", type: ParameterType.String, unit: undefined, choices: undefined },
-      { key: "genotype", type: ParameterType.Choice, unit: undefined, choices: ["WT", "KO"] },
+      { key: "genotype", type: ParameterType.Choice, unit: undefined, choices: [{ value: "WT" }, { value: "KO" }] },
     ]);
   });
 });

@@ -33,7 +33,7 @@ export const useEnsureFluorophore = () => {
       let bound: string | undefined
       if (binds) {
         const { data } = await ensure({
-          variables: { input: { key: kindKeyOf(binds), label: binds } }
+          variables: { input: { key: kindKeyOf(binds), label: binds, category: KindCategory.Structure } }
         })
         bound = data?.ensureEntityKind.id
       }
@@ -42,8 +42,7 @@ export const useEnsureFluorophore = () => {
           input: {
             key,
             label,
-            // A dye that binds by itself (DAPI) is used in stains; a bare fluorophore (AF488) is borne.
-            category: binds ? KindCategory.Reagent : KindCategory.Other,
+            category: KindCategory.Reagent,
             behaviours: behavioursOf({
               binds: bound ? [bound] : [],
               excitation: excitation == null ? undefined : nm(excitation),
@@ -115,14 +114,17 @@ export const KindRefField = ({
   name,
   label,
   description,
-  placeholder
+  placeholder,
+  category
 }: {
   name: string
   label: string
   description?: string
   placeholder?: string
+  /** What a kind typed new here is made as. */
+  category: KindCategory
 }) => {
-  const kinds = useKindPicker()
+  const kinds = useKindPicker(category)
   return (
     <div className="grid gap-1">
       <CreateableSearchField
@@ -141,13 +143,16 @@ export const KindRefField = ({
 export const KindListField = ({
   name,
   label,
-  description
+  description,
+  category
 }: {
   name: string
   label: string
   description: string
+  /** What a kind typed new here is made as. */
+  category: KindCategory
 }) => {
-  const kinds = useKindPicker()
+  const kinds = useKindPicker(category)
   return (
     <CreatableListSearchField
       name={name}
@@ -162,7 +167,7 @@ export const KindListField = ({
 /** The IgG kind of a species ("Chicken" → "Chicken IgG"): what an antibody raised in it bears, and a secondary against it binds. */
 export const useIgGOf = () => {
   const [lookup] = useEntityKindOptionsLazyQuery()
-  const create = useKindPicker().create
+  const create = useKindPicker(KindCategory.Structure).create
   return useCallback(
     async (species: string) => {
       const { data } = await lookup({ variables: { values: [species] } })

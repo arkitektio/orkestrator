@@ -17,21 +17,21 @@ import {
   KindCategory,
   useEnsureEntityKindMutation,
   useEntityKindOptionsLazyQuery,
-  useSubjectKindOptionsLazyQuery,
+  useSpecimenKindOptionsLazyQuery,
   useUpdateAtlasMutation
 } from '../../api/graphql'
 import { kindKeyOf } from '../../components/entity/mentionTargets'
 
 type SearchArgs = { search?: string; values?: (string | number)[] }
 
-/** Subject kinds (Mouse, Human); typing a new one makes it a subject. */
+/** Specimen kinds (Mouse, Human); typing a new one makes it a specimen. */
 const useSpeciesPicker = () => {
-  const [searchKinds] = useSubjectKindOptionsLazyQuery()
+  const [searchKinds] = useSpecimenKindOptionsLazyQuery()
   const [lookupKinds] = useEntityKindOptionsLazyQuery()
   const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['GetEntityKinds'] })
   const search = useCallback(
     async ({ search, values }: SearchArgs) => {
-      // The current species shows whatever its category; only typed search is subjects-only.
+      // The current species shows whatever its category; only typed search is specimens-only.
       const run = values ? lookupKinds : searchKinds
       const { data, error } = await run({ variables: { search, values: values?.map(String) } })
       if (error) throw error
@@ -44,7 +44,7 @@ const useSpeciesPicker = () => {
       const key = kindKeyOf(label)
       if (!key) throw new Error(`Name the species with letters: ${JSON.stringify(label)}`)
       const { data } = await ensure({
-        variables: { input: { key, label, category: KindCategory.Subject } }
+        variables: { input: { key, label, category: KindCategory.Specimen } }
       })
       if (!data) throw new Error(`${label} wasn't made`)
       return data.ensureEntityKind.id

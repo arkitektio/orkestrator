@@ -5,7 +5,7 @@ import { KindCategory, type MarkingSamplesQuery } from "@/mikro/api/graphql";
  * the annotate tools' marking target and a shape's "What is this?" (`MarkingSearch`).
  */
 
-/** A place structures are in: a SPECIMEN or a SUBJECT. */
+/** A place structures are in: a SPECIMEN. */
 export type MarkingPlace = { id: string; name: string; kindLabel: string; category: KindCategory };
 
 /** A sample the data measures, with the wider places it is part of. */
@@ -21,7 +21,7 @@ const placeOf = (entity: Ref): MarkingPlace => ({
   category: entity.kind.category,
 });
 
-const MEASURED = new Set<KindCategory>([KindCategory.Specimen, KindCategory.Subject]);
+const MEASURED = new Set<KindCategory>([KindCategory.Specimen]);
 
 /**
  * The samples the data measures, as mikro picks one: the nearest depth only,

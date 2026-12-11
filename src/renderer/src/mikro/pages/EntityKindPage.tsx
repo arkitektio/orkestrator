@@ -7,7 +7,7 @@ import { Button } from "@/core/ui/button";
 import { Columns3, Database, Pencil } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { kindDataLink, kindSchemaLink, reagentLink } from "../components/entity/links";
-import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery, useGetInstanceMentionsQuery } from "../api/graphql";
+import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
 import { KindTags } from "../components/entity/KindTags";
 import { StructureView } from "../components/entity/KindStructure";
@@ -23,7 +23,6 @@ import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
-import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
 import { fluorescencesOf, offerText, stainingsOf } from "../components/entity/behaviours";
 import { openInBrowser } from "@/core/util/openInBrowser";
@@ -54,16 +53,6 @@ export const ShownIn = ({ kind }: { kind: string }) => {
           },
         ]}
       />
-    </Panel>
-  );
-};
-
-/** Data that measures this region of something. */
-const Measured = ({ region }: { region: string }) => {
-  const { data, loading } = useGetInstanceMentionsQuery({ variables: { filters: { region }, pagination: { limit: 500 } } });
-  return (
-    <Panel title="Measured in" count={data?.instanceMentions.length} flush>
-      <MentionTable loading={loading} rows={data?.instanceMentions} empty="No data names this region yet." />
     </Panel>
   );
 };
@@ -157,10 +146,9 @@ export const KindAttributes = ({ kind }: { kind: DetailEntityKindFragment }) =>
 export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) => {
   const kind = data.entityKind;
   const { openDialog } = useDialog();
-  const region = kind.category === KindCategory.Region;
   // A reagent has a page of its own; a link to it as a kind lands there.
   if (kind.category === KindCategory.Reagent) return <Navigate to={reagentLink(kind.id)} replace />;
-  // A kind of another category can still act as one (a bare fluorophore is "Other"): it gets the drawing too.
+  // A kind of another category can still act as one (an expressed GFP is a structure): it gets the drawing too.
   const type = reagentTypeOf(kind);
   const acts = type !== "other";
   return (
@@ -180,13 +168,11 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               <Columns3 className="mr-1 h-3 w-3" /> Schema
             </Link>
           </Button>
-          {!region && (
-            <Button asChild variant="outline" size="sm">
-              <Link to={kindDataLink(kind.id)}>
-                <Database className="mr-1 h-3 w-3" /> Data
-              </Link>
-            </Button>
-          )}
+          <Button asChild variant="outline" size="sm">
+            <Link to={kindDataLink(kind.id)}>
+              <Database className="mr-1 h-3 w-3" /> Data
+            </Link>
+          </Button>
           <PinKindButton kind={kind} />
           <MikroEntityKind.ObjectButton alwaysShow object={kind} />
         </>
@@ -227,7 +213,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
           {kind.description && <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{kind.description}</p>}
         </ObjectHeader>
         {acts && <ReagentOverview kind={kind} type={type} />}
-        {region ? <Measured region={kind.id} /> : <KindEntityTable kind={kind} />}
+        <KindEntityTable kind={kind} />
         {kind.smiles && (
           <Panel title="Structure">
             <StructureView smiles={kind.smiles} />

@@ -30,7 +30,7 @@ const COLUMN_TYPES: IconChoice<ParameterType>[] = [
 export const blankDeclaration = (): DeclarationRow => ({ key: "", type: ParameterType.Float, unit: "", choices: "" });
 
 export const declarationRows = (specs?: readonly ParameterFragment[] | null): DeclarationRow[] =>
-  (specs ?? []).map((p) => ({ key: p.key, type: p.type, unit: p.unit ?? "", choices: (p.choices ?? []).join(", ") }));
+  (specs ?? []).map((p) => ({ key: p.key, type: p.type, unit: p.unit ?? "", choices: (p.choices ?? []).map((c) => c.value).join(", ") }));
 
 export const declarationsOf = (rows: DeclarationRow[] = []) =>
   rows
@@ -46,6 +46,7 @@ export const declarationsOf = (rows: DeclarationRow[] = []) =>
               .split(",")
               .map((c) => c.trim())
               .filter(Boolean)
+              .map((value) => ({ value }))
           : undefined,
     }));
 

@@ -150,13 +150,6 @@ query ProjectOptions($search: String, $values: [ID!]) {
   }
 }
 
-query RegionKindOptions($search: String, $values: [ID!]) {
-  options: entityKinds(filters: { search: $search, ids: $values, category: [REGION] }, pagination: { limit: 10 }) {
-    value: id
-    label: label
-  }
-}
-
 query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
   measurementEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
     ...ListMeasurementEvent
@@ -290,8 +283,8 @@ query GetPlayableProtocols($entity: ID!) {
   }
 }
 
-query SubjectKindOptions($search: String, $values: [ID!]) {
-  options: entityKinds(filters: { search: $search, ids: $values, category: [SUBJECT] }, pagination: { limit: 10 }) {
+query SpecimenKindOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values, category: [SPECIMEN] }, pagination: { limit: 10 }) {
     value: id
     label: label
   }
@@ -457,7 +450,7 @@ query PinnedEntityKinds {
   }
 }
 
-# What a scene's data is of, for marking in it: the SUBJECTs and SPECIMENs its MEASURES
+# What a scene's data is of, for marking in it: the SPECIMENs its MEASURES
 # mentions name (through its lineage, nearest first), each with the sample and subject it
 # is part of. A structure that runs through serial sections is part of the animal, so the
 # annotate tools offer the animal as a wider place to mark in.

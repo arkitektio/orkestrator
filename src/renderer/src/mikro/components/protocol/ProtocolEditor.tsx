@@ -49,7 +49,7 @@ const RoleFields = ({ index }: { index: number }) => {
       </div>
       <div className="grid gap-1.5">
         <Label>Only these kinds</Label>
-        <KindPicker value={row.kinds} onChange={(next) => set("kinds", next)} tags={row.tags ?? []} onTagsChange={(next) => set("tags", next)} />
+        <KindPicker value={row.kinds} onChange={(next) => set("kinds", next)} tags={row.tags ?? []} onTagsChange={(next) => set("tags", next)} category={row.category === "ANY" ? undefined : row.category} />
       </div>
       <div className="grid gap-1.5">
         <Label>How many</Label>

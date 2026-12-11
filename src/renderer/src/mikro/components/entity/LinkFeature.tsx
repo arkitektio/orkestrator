@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type CreateInstanceMentionInput,
   InstanceVerb,
+  KindCategory,
   LineageNodeKind,
   useAddKindFeatureMutation,
   useAnnotationShapeKindQuery,
@@ -138,7 +139,7 @@ const DrillSearch = ({
   const [searchMatches] = useFeatureOptionsLazyQuery({ fetchPolicy: "network-only" });
   const { data: kindFeatures } = useKindFeaturesQuery({ variables: { id: kind?.id ?? "" }, skip: !kind });
   const { data: next } = useNextThingNameQuery({ variables: { kind: kind?.id ?? "" }, skip: !kind, fetchPolicy: "network-only" });
-  const kinds = useKindPicker();
+  const kinds = useKindPicker(KindCategory.Structure);
   const [addFeature] = useAddKindFeatureMutation({ refetchQueries: ["GetEntityKind", "EntityKindFeatures", "KindFeatures"] });
 
   const parts = useMemo(() => offeredFeatures(kindFeatures?.entityKind.features ?? [], place), [kindFeatures, place.identifier, place.annotationKind]);

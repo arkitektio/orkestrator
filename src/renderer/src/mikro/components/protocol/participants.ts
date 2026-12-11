@@ -5,19 +5,17 @@ import type { Glyph } from "../entity/reagentIcons";
 import { CATEGORY_ICON } from "../knowledge/icons";
 import { type KindRef, type RoleRow, countOf } from "./protocolForm";
 
-/** What can be added to a protocol: a reagent, a subject, a specimen, a structure, or kinds named outright. */
-export type ParticipantSort = KindCategory.Reagent | KindCategory.Subject | KindCategory.Specimen | KindCategory.Structure | "KINDS";
+/** What can be added to a protocol: a reagent, a specimen, a structure, or kinds named outright. */
+export type ParticipantSort = KindCategory | "KINDS";
 
 export const PARTICIPANT_SORTS: readonly { value: ParticipantSort; label: string; hint: string; made: string; icon: Glyph }[] = [
-  { value: KindCategory.Subject, label: "A subject", hint: "The animal, the patient, the plant", made: "A new animal: a pup, a clone", icon: CATEGORY_ICON[KindCategory.Subject] },
-  { value: KindCategory.Specimen, label: "A specimen", hint: "A slice, a culture, a biopsy", made: "A slice cut, a culture started", icon: CATEGORY_ICON[KindCategory.Specimen] },
+  { value: KindCategory.Specimen, label: "A specimen", hint: "An animal, a patient, a slice, a culture", made: "A pup born, a slice cut, a culture started", icon: CATEGORY_ICON[KindCategory.Specimen] },
   { value: KindCategory.Reagent, label: "A reagent", hint: "An antibody, a dye, a virus, a drug", made: "A mix, a dilution, a prep", icon: FlaskConical },
   { value: KindCategory.Structure, label: "A structure", hint: "A cell, a nucleus, a synapse", made: "A cell picked out, a spine found", icon: CATEGORY_ICON[KindCategory.Structure] },
   { value: "KINDS", label: "Something else", hint: "Name the kinds yourself", made: "Name the kinds yourself", icon: Boxes },
 ];
 
 const WORD: Record<ParticipantSort, string> = {
-  [KindCategory.Subject]: "subject",
   [KindCategory.Specimen]: "specimen",
   [KindCategory.Reagent]: "reagent",
   [KindCategory.Structure]: "structure",

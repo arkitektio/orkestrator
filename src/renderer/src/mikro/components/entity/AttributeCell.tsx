@@ -30,7 +30,7 @@ const CellEditor = ({ spec, value, onDone }: { spec: ParameterFragment; value: u
     event.stopPropagation();
   };
   if (spec.type === ParameterType.Bool || spec.type === ParameterType.Choice) {
-    const options = spec.type === ParameterType.Bool ? [["true", "yes"], ["false", "no"]] : (spec.choices ?? []).map((choice) => [choice, choice]);
+    const options = spec.type === ParameterType.Bool ? [["true", "yes"], ["false", "no"]] : (spec.choices ?? []).map((choice) => [choice.value, choice.label ?? choice.value]);
     return (
       <select
         autoFocus

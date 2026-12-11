@@ -38,10 +38,10 @@ const CATEGORY_CHOICES = Object.values(KindCategory).map((value) => ({
 /** What a new kind can be here. A reagent has a dialog of its own (`createreagent`). */
 const NEW_KIND_CHOICES = CATEGORY_CHOICES.filter((choice) => choice.value !== KindCategory.Reagent)
 
-type CreateValues = { label: string; key: string; category: KindCategory; description: string; attributes: DeclarationRow[] }
+type CreateValues = { label: string; key: string; category?: KindCategory; description: string; attributes: DeclarationRow[] }
 
 /**
- * A new kind of thing: what sort it is, by its picture, and its name. Nothing
+ * A new kind of thing: what sort it is (always asked), by its picture, and its name. Nothing
  * else: a reagent, with what it binds and how it fluoresces, is made in its own
  * dialog.
  */
@@ -52,7 +52,7 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
     defaultValues: {
       label: '',
       key: '',
-      category: category && category !== KindCategory.Reagent ? category : KindCategory.Subject,
+      category: category && category !== KindCategory.Reagent ? category : undefined,
       description: '',
       attributes: []
     }
@@ -61,24 +61,26 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
   return (
     <Form {...form}>
       <DialogForm
-        onSubmit={form.handleSubmit((v) =>
-          submit({
-            variables: {
-              input: {
-                key: v.key,
-                label: v.label,
-                category: v.category,
-                description: blank(v.description),
-                attributes: v.attributes.length ? declarationsOf(v.attributes) : undefined
+        onSubmit={form.handleSubmit(
+          ({ category, ...v }) =>
+            category &&
+            submit({
+              variables: {
+                input: {
+                  key: v.key,
+                  label: v.label,
+                  category,
+                  description: blank(v.description),
+                  attributes: v.attributes.length ? declarationsOf(v.attributes) : undefined
+                }
               }
-            }
-          })
+            })
         )}
       >
         <DialogHeader>
           <DialogTitle>New kind</DialogTitle>
           <DialogDescription>
-            A kind of thing: Animal, Slice, Cell, Hippocampus. A kind that exists already is kept as it is.
+            A kind of thing: Mouse, Slice, Cell, Hippocampus. A kind that exists already is kept as it is.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="gap-4">
@@ -93,7 +95,9 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
           <ParameterDeclarations name="attributes" title={ATTRIBUTES_TITLE} placeholder="genotype" columns />
         </DialogBody>
         <DialogFooter>
-          <Button type="submit">Create</Button>
+          <Button type="submit" disabled={!picked}>
+            Create
+          </Button>
         </DialogFooter>
       </DialogForm>
     </Form>
@@ -205,8 +209,8 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
           <StringField name="description" label="Notes" />
           {acts && (
             <>
-              <KindListField name="binds" label="Binds" description={BINDS_HINT} />
-              <KindListField name="bears" label="Carries" description={BEARS_HINT} />
+              <KindListField name="binds" label="Binds" description={BINDS_HINT} category={KindCategory.Structure} />
+              <KindListField name="bears" label="Carries" description={BEARS_HINT} category={KindCategory.Reagent} />
               <PeakFields description="Set, a channel can detect it." />
               <StringField name="smiles" label="Structure" placeholder="SMILES" />
             </>

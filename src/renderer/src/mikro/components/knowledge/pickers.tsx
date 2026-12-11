@@ -16,22 +16,22 @@ import { CATEGORY_LABEL } from "../entity/categories";
 
 type Pick = { value: string | null; set: (next: string | null) => void };
 
-export const SAMPLE_CATEGORIES = [KindCategory.Subject, KindCategory.Specimen, KindCategory.Structure, KindCategory.Other];
+export const SAMPLE_CATEGORIES = [KindCategory.Specimen, KindCategory.Structure];
 
-const THINGS = [KindCategory.Subject, KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent, KindCategory.Other];
+const THINGS = [KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent];
 
 /** A category from the URL, or none for a value that is not one. */
 export const categoryOf = (value: string | null): KindCategory | undefined =>
   Object.values(KindCategory).find((category) => category === value);
 
-export const CategoryPicker = ({ pick, regions = false, reagents = true, label = "Any category" }: { pick: Pick; regions?: boolean; reagents?: boolean; label?: string }) => (
+export const CategoryPicker = ({ pick, reagents = true, label = "Any category" }: { pick: Pick; reagents?: boolean; label?: string }) => (
   <FilterPicker
     icon={Shapes}
     label="Category"
     value={pick.value}
     onChange={pick.set}
     defaultLabel={label}
-    options={[...THINGS.filter((category) => reagents || category !== KindCategory.Reagent), ...(regions ? [KindCategory.Region] : [])].map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
+    options={THINGS.filter((category) => reagents || category !== KindCategory.Reagent).map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
   />
 );
 

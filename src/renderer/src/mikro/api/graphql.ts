@@ -1593,7 +1593,7 @@ export type Atlas = {
   name: Scalars['String']['output'];
   reference?: Maybe<Scalars['String']['output']>;
   source?: Maybe<Scalars['String']['output']>;
-  /** The kind of subject it maps (Mouse) */
+  /** The kind of specimen it maps (Mouse) */
   species?: Maybe<EntityKind>;
   /** One row per structure; its INDEX axis is the structure space */
   structureTable: TableDataset;
@@ -1728,6 +1728,12 @@ export type AttributeCondition = {
 export type AttributeConditionInput = {
   attribute: Scalars['String']['input'];
   equals: Scalars['JSON']['input'];
+};
+
+/** Order by the value each entity holds under one attribute */
+export type AttributeOrder = {
+  key: Scalars['String']['input'];
+  order: Ordering;
 };
 
 /** One executable answer to 'what is under this point?': map the point along `path` if the plan is not rooted where you probed, sample the field array, then run the hops -- the landing first, then every declared reference reachable from it, each bound from the one before. Plans are discovered across the fact component -- probe a source image and the plans of the instance mask derived from it are found through the derivation edge -- but never through a registration: which claims compose is a scene's say-so, and this query has no scene. A plan takes no coordinate -- it is the same plan for every point, so fetch it once, cache it, and execute per hover locally with zero round-trips. attributePlans returns instructions, never attributes: anything that wants values runs the plan */
@@ -2682,6 +2688,21 @@ export type ChildrenPaginationInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** One choice of a CHOICE: its value is what is stored, its label what is shown */
+export type Choice = {
+  __typename?: 'Choice';
+  description?: Maybe<Scalars['String']['output']>;
+  label?: Maybe<Scalars['String']['output']>;
+  value: Scalars['String']['output'];
+};
+
+/** One choice of a CHOICE: its value is what is stored, its label what is shown */
+export type ChoiceInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  value: Scalars['String']['input'];
+};
+
 /** State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas */
 export type ClaimAtlasStructureInput = {
   dataset: Scalars['ID']['input'];
@@ -3514,7 +3535,7 @@ export type CreateAtlasInput = {
   name: Scalars['String']['input'];
   reference?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
-  /** The kind of subject it maps (Mouse); an entity finds its atlas up its part_of chain */
+  /** The kind of specimen it maps (Mouse); an entity finds its atlas up its part_of chain */
   species?: InputMaybe<Scalars['ID']['input']>;
   /** A table dataset whose one coordinate is an INDEX column: the structure index */
   structureTable: Scalars['ID']['input'];
@@ -3610,7 +3631,9 @@ export type CreateEntityInput = {
   frame?: InputMaybe<Scalars['ID']['input']>;
   /** Its kind, by id */
   kind?: InputMaybe<Scalars['ID']['input']>;
-  /** Its kind, by key (made on first ask) */
+  /** What a kind new by `kindKey` is made as */
+  kindCategory?: InputMaybe<KindCategory>;
+  /** Its kind, by key (a new one made as `kindCategory`) */
   kindKey?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   /** The one thing it is part of */
@@ -3687,7 +3710,7 @@ export type CreateHeatmapGridLayerInput = {
   visible?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity` */
+/** Acquired data of a SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity` */
 export type CreateInstanceMentionInput = {
   /** The thing; or `newEntity` */
   entity?: InputMaybe<Scalars['ID']['input']>;
@@ -3697,10 +3720,6 @@ export type CreateInstanceMentionInput = {
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** A new thing, made with this mention; or `entity` */
   newEntity?: InputMaybe<NewEntityInput>;
-  /** (MEASURES from an anchor) Where in the entity: a REGION kind's id */
-  region?: InputMaybe<Scalars['ID']['input']>;
-  /** As `region`, by key (made as a REGION on first ask) */
-  regionKey?: InputMaybe<Scalars['String']['input']>;
   source: MentionSourceInput;
   verb: InstanceVerb;
 };
@@ -5326,8 +5345,8 @@ export type EnsureEntityKindInput = {
   attributes?: InputMaybe<Array<ParameterInput>>;
   /** What it does (fluoresces, stains, binds, bears, expires, carries); added to what it does */
   behaviours?: InputMaybe<Array<BehaviourInput>>;
-  /** What its entities are; an existing kind without one takes it */
-  category?: InputMaybe<KindCategory>;
+  /** What its entities are; an existing kind of another is refused */
+  category: KindCategory;
   description?: InputMaybe<Scalars['String']['input']>;
   /** Its entries in public databases (PubChem, UniProt, FPbase, Antibody Registry); added to what it has */
   identifiers?: InputMaybe<Array<KindIdentifierInput>>;
@@ -5395,7 +5414,7 @@ export type Entity = {
   sample?: Maybe<Entity>;
   /** Scalars about it: measuring it, or computed one hop from data that measures or marks it */
   scalars: Array<ScalarDataset>;
-  /** The nearest thing it is part of that is a SUBJECT: the animal a slice was cut from; null when none */
+  /** The outermost thing it is part of: the animal a slice was cut from; null when none */
   subject?: Maybe<Entity>;
   /** The attributes you are blind to: kept from you by a project it is in */
   withheldAttributes: Array<Scalars['String']['output']>;
@@ -5490,7 +5509,7 @@ export type EntityFilter = {
   bears?: InputMaybe<Scalars['ID']['input']>;
   /** Only entities carrying this kind (its id): of it, or bearing it through any chain of BEARS, as their kind does or each its own -- the lots that put Alexa 488 on a slice. A column you are blind to counts for nothing */
   carries?: InputMaybe<Scalars['ID']['input']>;
-  /** Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ... */
+  /** Only entities whose kind is of these categories */
   category?: InputMaybe<Array<KindCategory>>;
   /** Filter for items created after this datetime */
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
@@ -5507,7 +5526,7 @@ export type EntityFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only the subjects a project's group sorted in */
   inGroup?: InputMaybe<InGroupInput>;
-  /** True: only entities part of a SPECIMEN or SUBJECT, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of) */
+  /** True: only entities part of a SPECIMEN, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of) */
   inSample?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only entities of this kind (its id) */
   kind?: InputMaybe<Scalars['ID']['input']>;
@@ -5572,7 +5591,7 @@ export type EntityKind = {
   identifiers: Array<KindIdentifier>;
   key: Scalars['String']['output'];
   label: Scalars['String']['output'];
-  /** Whether data may MEASURE its entities: a SUBJECT or a SPECIMEN. Others are MARKED in their specimen's data */
+  /** Whether data may MEASURE its entities: a SPECIMEN. Others are MARKED in their specimen's data */
   measurable: Scalars['Boolean']['output'];
   /** Its default measures: what a project's readout of it starts from */
   measures: Array<ReadoutMeasure>;
@@ -5584,6 +5603,8 @@ export type EntityKind = {
   smiles?: Maybe<Scalars['String']['output']>;
   /** Whether it stains: a transmitted-light channel shows it */
   stains: Scalars['Boolean']['output'];
+  /** What it is drawn as; null: drawn by its name or category */
+  symbol?: Maybe<KindSymbol>;
   /** The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one */
   tags: Array<Scalars['String']['output']>;
 };
@@ -5638,11 +5659,16 @@ export type EntityKindOrder =
   |  { createdAt?: never; key?: never; label: Ordering; };
 
 export type EntityOrder =
-  { createdAt: Ordering; expiresOn?: never; id?: never; name?: never; }
+  /** By the value it holds under `key`, as its kind declares it: a number as a number, a DATE as a date, a CHOICE in the order of its choices, other text by collation. Unset, archived or withheld values sort as null */
+  { attribute: AttributeOrder; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt: Ordering; expiresOn?: never; id?: never; name?: never; partOf?: never; reference?: never; }
   |  /** When it expires: its own day, else its kind's */
-  { createdAt?: never; expiresOn: Ordering; id?: never; name?: never; }
-  |  { createdAt?: never; expiresOn?: never; id: Ordering; name?: never; }
-  |  { createdAt?: never; expiresOn?: never; id?: never; name: Ordering; };
+  { attribute?: never; createdAt?: never; expiresOn: Ordering; id?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id: Ordering; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name: Ordering; partOf?: never; reference?: never; }
+  |  /** By the name of what it is part of */
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf: Ordering; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf?: never; reference: Ordering; };
 
 /** Euler angles for 3D orientation */
 export type Euler = {
@@ -7447,8 +7473,6 @@ export type InstanceMention = {
   label?: Maybe<Scalars['Int']['output']>;
   /** (MEASURES) The measurement that acquired the data; null when never recorded */
   measurement?: Maybe<MeasurementEvent>;
-  /** (MEASURES) Where in the entity the data was taken: a REGION kind */
-  region?: Maybe<EntityKind>;
   scalar?: Maybe<ScalarDataset>;
   /** The anchor carrying the mask; `label` is the value */
   segmentation?: Maybe<CoordinateAnchor>;
@@ -7487,8 +7511,6 @@ export type InstanceMentionFilter = {
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions of a project's entities and their parts */
   project?: InputMaybe<Scalars['ID']['input']>;
-  /** Only data taken in this region (a REGION kind's id) */
-  region?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions from this scalar */
   scalar?: InputMaybe<Scalars['ID']['input']>;
   /** Only mentions from anchors of this sparse dataset */
@@ -7503,7 +7525,7 @@ export type InstanceMentionFilter = {
   within?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** What an instance mention says about its entity: MEASURES (acquired data of a SUBJECT or SPECIMEN, in a measurement), MARKS (where a thing is) */
+/** What an instance mention says about its entity: MEASURES (acquired data of a SPECIMEN, in a measurement), MARKS (where a thing is) */
 export enum InstanceVerb {
   Marks = 'MARKS',
   Measures = 'MEASURES'
@@ -7757,14 +7779,11 @@ export type KindCandidate = {
   url: Scalars['String']['output'];
 };
 
-/** What a kind's entities are: SUBJECT (studied whole), SPECIMEN (taken for measuring), STRUCTURE (found within), REGION (a place a measurement names), REAGENT (used in a protocol), OTHER */
+/** What a kind's entities are: SPECIMEN (measured), STRUCTURE (found in a specimen), REAGENT (applied to one) */
 export enum KindCategory {
-  Other = 'OTHER',
   Reagent = 'REAGENT',
-  Region = 'REGION',
   Specimen = 'SPECIMEN',
-  Structure = 'STRUCTURE',
-  Subject = 'SUBJECT'
+  Structure = 'STRUCTURE'
 }
 
 /** A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start` */
@@ -7832,6 +7851,17 @@ export enum KindSource {
   Pubchem = 'PUBCHEM',
   Uniprot = 'UNIPROT'
 }
+
+/** What a kind is drawn as: a LOGO blok */
+export type KindSymbol = {
+  __typename?: 'KindSymbol';
+  /** The blok parsed: a list of roots, as `Blok.componentTree` */
+  componentTree: Scalars['JSON']['output'];
+  /** `sha256:` of what it draws: keep a drawing under it */
+  hash: Scalars['String']['output'];
+  /** The blok in BSX */
+  source: Scalars['String']['output'];
+};
 
 /** A word kinds are filed under, and how many carry it */
 export type KindTag = {
@@ -9254,16 +9284,12 @@ export type MeasuredFromInput = {
   viaDerived?: Scalars['Boolean']['input'];
 };
 
-/** One piece of acquired data, of what, and where in it */
+/** One piece of acquired data, and of what */
 export type MeasuredInput = {
-  /** What it was taken of: a SUBJECT or a SPECIMEN */
+  /** What it was taken of: a SPECIMEN */
   entity: Scalars['ID']['input'];
   /** Which feature of it the data is about: `general` (the whole thing), `soma` */
   feature?: Scalars['String']['input'];
-  /** Where in it: a REGION kind's id */
-  region?: InputMaybe<Scalars['ID']['input']>;
-  /** As `region`, by key (made as a REGION on first ask) */
-  regionKey?: InputMaybe<Scalars['String']['input']>;
   /** The data: an anchor (a dataset, or a channel of it) or a scalar; acquired, never computed */
   source: MentionSourceInput;
 };
@@ -12115,7 +12141,7 @@ export type NetworkSample = SampleStep & {
 export type NewEntityInput = {
   /** Its kind, by id */
   kind?: InputMaybe<Scalars['ID']['input']>;
-  /** Its kind, by key, made on first ask; for a MARKS a STRUCTURE (a kind still OTHER becomes one) */
+  /** Its kind, by key; a new one is a STRUCTURE for a MARKS, a SPECIMEN for a MEASURES */
   kindKey?: InputMaybe<Scalars['String']['input']>;
   /** Its name; left out, its kind's next (`Neuron 8`), picked with the kind locked so two at once never share one */
   name?: InputMaybe<Scalars['String']['input']>;
@@ -12529,17 +12555,29 @@ export type OtherSourceElementInput = {
 /** A declared value: a protocol's or role's parameter, a kind's attribute */
 export type Parameter = {
   __typename?: 'Parameter';
-  /** A CHOICE's choices */
-  choices?: Maybe<Array<Scalars['String']['output']>>;
+  /** A CHOICE's choices, in order */
+  choices?: Maybe<Array<Choice>>;
+  /** What it means and how it is measured */
+  description?: Maybe<Scalars['String']['output']>;
   key: Scalars['String']['output'];
+  /** What a form shows; the key when null */
+  label?: Maybe<Scalars['String']['output']>;
+  /** A FLOAT's or INT's highest value */
+  max?: Maybe<Scalars['Float']['output']>;
+  /** A FLOAT's or INT's lowest value */
+  min?: Maybe<Scalars['Float']['output']>;
   type: ParameterType;
   unit?: Maybe<Scalars['String']['output']>;
 };
 
-/** A parameter or attribute: its key, type, unit (a number is in this unit) and, for a CHOICE, its choices */
+/** A parameter or attribute (a column): its key, type, how it reads, and what a value may be */
 export type ParameterInput = {
-  choices?: InputMaybe<Array<Scalars['String']['input']>>;
+  choices?: InputMaybe<Array<ChoiceInput>>;
+  description?: InputMaybe<Scalars['String']['input']>;
   key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  max?: InputMaybe<Scalars['Float']['input']>;
+  min?: InputMaybe<Scalars['Float']['input']>;
   type: ParameterType;
   unit?: InputMaybe<Scalars['String']['input']>;
 };
@@ -12721,7 +12759,7 @@ export type ParticipantInput = {
   entity?: InputMaybe<Scalars['ID']['input']>;
   /** (OUT) a new entity's kind (its id) */
   kind?: InputMaybe<Scalars['ID']['input']>;
-  /** (OUT) a new entity's kind by key, made on first ask: for apps; else `kind` */
+  /** (OUT) a new entity's kind by key, made on first ask of the role's one category: for apps; else `kind` */
   kindKey?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   parameters?: InputMaybe<Scalars['JSON']['input']>;
@@ -18488,7 +18526,7 @@ export type UpdateAtlasInput = {
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
-  /** The kind of subject it maps; null clears it */
+  /** The kind of specimen it maps; null clears it */
   species?: InputMaybe<Scalars['ID']['input']>;
   version?: InputMaybe<Scalars['String']['input']>;
 };
@@ -18568,6 +18606,8 @@ export type UpdateEntityKindInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears */
   smiles?: InputMaybe<Scalars['String']['input']>;
+  /** What it is drawn as: a LOGO blok in BSX (`<Blok kind="agent" context="logo">`); null clears */
+  symbol?: InputMaybe<Scalars['String']['input']>;
   /** Words it is filed under (`antibody`, `virus`); replaces the list */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
@@ -20515,7 +20555,7 @@ export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: 
   ) | null, segmentation?: (
     { __typename?: 'CoordinateAnchor' }
     & MentionAnchorFragment
-  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, region?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null };
+  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null };
 
 export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: (
     { __typename?: 'CoordinateAnchor' }
@@ -20525,7 +20565,7 @@ export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string
     & MentionAnchorFragment
   ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
 
-export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<string> | null };
+export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null };
 
 export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
     { __typename?: 'EntityKind' }
@@ -26610,14 +26650,6 @@ export type ProjectOptionsQueryVariables = Exact<{
 
 export type ProjectOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Project', value: string, label: string }> };
 
-export type RegionKindOptionsQueryVariables = Exact<{
-  search?: InputMaybe<Scalars['String']['input']>;
-  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
-}>;
-
-
-export type RegionKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
-
 export type GetMeasurementEventsQueryVariables = Exact<{
   filters?: InputMaybe<MeasurementEventFilter>;
   ordering?: InputMaybe<Array<MeasurementEventOrder> | MeasurementEventOrder>;
@@ -26714,13 +26746,13 @@ export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __type
       & ProtocolRoleFragment
     )> }> };
 
-export type SubjectKindOptionsQueryVariables = Exact<{
+export type SpecimenKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
 }>;
 
 
-export type SubjectKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+export type SpecimenKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
 
 export type PreviewProjectDesignQueryVariables = Exact<{
   input: DesignProjectInput;
@@ -30807,7 +30839,11 @@ export const ParameterFragmentDoc = gql`
   key
   type
   unit
-  choices
+  choices {
+    value
+    label
+    description
+  }
 }
     `;
 export const DetailEntityKindFragmentDoc = gql`
@@ -31196,11 +31232,6 @@ export const ListInstanceMentionFragmentDoc = gql`
     id
     name
     key
-  }
-  region {
-    id
-    key
-    label
   }
   measurement {
     id
@@ -44150,46 +44181,6 @@ export function useProjectOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type ProjectOptionsQueryHookResult = ReturnType<typeof useProjectOptionsQuery>;
 export type ProjectOptionsLazyQueryHookResult = ReturnType<typeof useProjectOptionsLazyQuery>;
 export type ProjectOptionsQueryResult = Apollo.QueryResult<ProjectOptionsQuery, ProjectOptionsQueryVariables>;
-export const RegionKindOptionsDocument = gql`
-    query RegionKindOptions($search: String, $values: [ID!]) {
-  options: entityKinds(
-    filters: {search: $search, ids: $values, category: [REGION]}
-    pagination: {limit: 10}
-  ) {
-    value: id
-    label: label
-  }
-}
-    `;
-
-/**
- * __useRegionKindOptionsQuery__
- *
- * To run a query within a React component, call `useRegionKindOptionsQuery` and pass it any options that fit your needs.
- * When your component renders, `useRegionKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useRegionKindOptionsQuery({
- *   variables: {
- *      search: // value for 'search'
- *      values: // value for 'values'
- *   },
- * });
- */
-export function useRegionKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>(RegionKindOptionsDocument, options);
-      }
-export function useRegionKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>(RegionKindOptionsDocument, options);
-        }
-export type RegionKindOptionsQueryHookResult = ReturnType<typeof useRegionKindOptionsQuery>;
-export type RegionKindOptionsLazyQueryHookResult = ReturnType<typeof useRegionKindOptionsLazyQuery>;
-export type RegionKindOptionsQueryResult = Apollo.QueryResult<RegionKindOptionsQuery, RegionKindOptionsQueryVariables>;
 export const GetMeasurementEventsDocument = gql`
     query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
   measurementEvents(
@@ -44595,10 +44586,10 @@ export function useGetPlayableProtocolsLazyQuery(baseOptions?: ApolloReactHooks.
 export type GetPlayableProtocolsQueryHookResult = ReturnType<typeof useGetPlayableProtocolsQuery>;
 export type GetPlayableProtocolsLazyQueryHookResult = ReturnType<typeof useGetPlayableProtocolsLazyQuery>;
 export type GetPlayableProtocolsQueryResult = Apollo.QueryResult<GetPlayableProtocolsQuery, GetPlayableProtocolsQueryVariables>;
-export const SubjectKindOptionsDocument = gql`
-    query SubjectKindOptions($search: String, $values: [ID!]) {
+export const SpecimenKindOptionsDocument = gql`
+    query SpecimenKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(
-    filters: {search: $search, ids: $values, category: [SUBJECT]}
+    filters: {search: $search, ids: $values, category: [SPECIMEN]}
     pagination: {limit: 10}
   ) {
     value: id
@@ -44608,33 +44599,33 @@ export const SubjectKindOptionsDocument = gql`
     `;
 
 /**
- * __useSubjectKindOptionsQuery__
+ * __useSpecimenKindOptionsQuery__
  *
- * To run a query within a React component, call `useSubjectKindOptionsQuery` and pass it any options that fit your needs.
- * When your component renders, `useSubjectKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useSpecimenKindOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSpecimenKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useSubjectKindOptionsQuery({
+ * const { data, loading, error } = useSpecimenKindOptionsQuery({
  *   variables: {
  *      search: // value for 'search'
  *      values: // value for 'values'
  *   },
  * });
  */
-export function useSubjectKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>) {
+export function useSpecimenKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SpecimenKindOptionsQuery, SpecimenKindOptionsQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>(SubjectKindOptionsDocument, options);
+        return ApolloReactHooks.useQuery<SpecimenKindOptionsQuery, SpecimenKindOptionsQueryVariables>(SpecimenKindOptionsDocument, options);
       }
-export function useSubjectKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>) {
+export function useSpecimenKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SpecimenKindOptionsQuery, SpecimenKindOptionsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>(SubjectKindOptionsDocument, options);
+          return ApolloReactHooks.useLazyQuery<SpecimenKindOptionsQuery, SpecimenKindOptionsQueryVariables>(SpecimenKindOptionsDocument, options);
         }
-export type SubjectKindOptionsQueryHookResult = ReturnType<typeof useSubjectKindOptionsQuery>;
-export type SubjectKindOptionsLazyQueryHookResult = ReturnType<typeof useSubjectKindOptionsLazyQuery>;
-export type SubjectKindOptionsQueryResult = Apollo.QueryResult<SubjectKindOptionsQuery, SubjectKindOptionsQueryVariables>;
+export type SpecimenKindOptionsQueryHookResult = ReturnType<typeof useSpecimenKindOptionsQuery>;
+export type SpecimenKindOptionsLazyQueryHookResult = ReturnType<typeof useSpecimenKindOptionsLazyQuery>;
+export type SpecimenKindOptionsQueryResult = Apollo.QueryResult<SpecimenKindOptionsQuery, SpecimenKindOptionsQueryVariables>;
 export const PreviewProjectDesignDocument = gql`
     query PreviewProjectDesign($input: DesignProjectInput!) {
   previewProjectDesign(input: $input) {

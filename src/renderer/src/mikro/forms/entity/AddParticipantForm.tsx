@@ -34,7 +34,7 @@ const TAKES_PART: IconChoice<RoleDirection>[] = [
 
 /** The sort a pick from "@" starts as: its kind's category, a tag's reagents, else kinds named outright. */
 const sortOfDraft = (draft: ParticipantDraft): ParticipantSort =>
-  draft.category && draft.category !== KindCategory.Region && draft.category !== KindCategory.Other ? draft.category : draft.tags?.length ? KindCategory.Reagent : "KINDS";
+  draft.category ?? (draft.tags?.length ? KindCategory.Reagent : "KINDS");
 
 /**
  * Add a participant to the protocol being written, in two steps: what sort of
@@ -65,10 +65,10 @@ export const AddParticipantForm = ({
   const [ensureKind, { loading: making }] = useEnsureEntityKindMutation({ refetchQueries: ["GetEntityKinds"] });
   /** A sort picked; for "@" with a new word, its kind is made of that sort first. */
   const pick = async (value: ParticipantSort) => {
-    if (draft?.newKind) {
+    if (draft?.newKind && value !== "KINDS") {
       try {
         const { data } = await ensureKind({
-          variables: { input: { key: kindKeyOf(draft.newKind), label: draft.newKind, category: value === "KINDS" ? undefined : value } },
+          variables: { input: { key: kindKeyOf(draft.newKind), label: draft.newKind, category: value } },
         });
         if (data) setKinds([{ id: data.ensureEntityKind.id, key: data.ensureEntityKind.key, label: data.ensureEntityKind.label }]);
       } catch (error) {
@@ -94,7 +94,8 @@ export const AddParticipantForm = ({
       {!choice || !sort ? (
         <DialogBody>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PARTICIPANT_SORTS.map(({ value, label, hint, made, icon: Icon }) => (
+            {/* A new word needs its category: "name the kinds yourself" makes none. */}
+            {PARTICIPANT_SORTS.filter(({ value }) => !(draft?.newKind && value === "KINDS")).map(({ value, label, hint, made, icon: Icon }) => (
               <button
                 key={value}
                 type="button"
@@ -123,7 +124,7 @@ export const AddParticipantForm = ({
             )}
             <div className="grid gap-1.5">
               <Label>{sort === "KINDS" ? "Which kinds" : "Any of them, or only these kinds"}</Label>
-              <KindPicker value={kinds} onChange={setKinds} tags={tags} onTagsChange={setTags} />
+              <KindPicker value={kinds} onChange={setKinds} tags={tags} onTagsChange={setTags} category={sort === "KINDS" || !sort ? undefined : sort} />
               {kinds.length === 0 && tags.length === 0 && (
                 <span className="text-xs text-muted-foreground">
                   {sort === "KINDS" ? "None named: anything can be it." : `None named: any ${choice.label.replace(/^An? /, "")} will do.`}

@@ -4,7 +4,7 @@ import { canPlay } from "../entity/roles";
 import { rolesOf } from "./protocolForm";
 import { PROTOCOL_TEMPLATES, templateValues } from "./templates";
 
-const mouse = { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Subject } };
+const mouse = { entity: "1", kind: { id: "7", key: "Mouse", label: "Mouse", category: KindCategory.Specimen } };
 const of = (id: string) => PROTOCOL_TEMPLATES.find((template) => template.id === id)!;
 
 describe("protocol templates", () => {

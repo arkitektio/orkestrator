@@ -2,10 +2,12 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Input } from "@/core/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { useDebounce } from "@uidotdev/usehooks";
-import { ChevronsUpDown, Hash, Plus, Tags } from "lucide-react";
+import { ChevronsUpDown, Hash, Tags } from "lucide-react";
 import { useState } from "react";
 import { reportError } from "@/core/notify";
-import { useEnsureEntityKindMutation, useRoleMentionOptionsQuery } from "../../api/graphql";
+import { KindCategory, useEnsureEntityKindMutation, useRoleMentionOptionsQuery } from "../../api/graphql";
+import { CATEGORY_LABEL } from "../entity/categories";
+import { CATEGORY_ICON } from "../knowledge/icons";
 import { kindKeyOf } from "../entity/mentionTargets";
 import { kindIcon } from "../entity/kindIcons";
 import { type IconChoice, IconChoices } from "../entity/reagentIcons";
@@ -23,16 +25,19 @@ export const Label = ({ children }: { children: string }) => <span className="te
 /**
  * The kinds a role names, as chips, held by id; a click opens a search to
  * pick several (and kind tags: "any antibody"). A kind not there yet is made
- * from the search ("New kind …"); a kind is never named by a typed key.
+ * from the search, of `category` or one picked there; a kind is never named by a typed key.
  */
 export const KindPicker = ({
   value,
   onChange,
   tags,
   onTagsChange,
+  category,
 }: {
   value: KindRef[];
   onChange: (next: KindRef[]) => void;
+  /** What a kind typed new is made as; none, each category is offered. */
+  category?: KindCategory;
   /** Kind tags admitted besides the kinds ("any antibody"); offered only with `onTagsChange`. */
   tags?: string[];
   onTagsChange?: (next: string[]) => void;
@@ -46,9 +51,9 @@ export const KindPicker = ({
   const chosen = new Set(value.map((kind) => kind.id));
   const toggle = (kind: KindRef) => onChange(chosen.has(kind.id) ? value.filter((other) => other.id !== kind.id) : [...value, kindRefOf(kind)]);
   const toggleTag = (tag: string) => onTagsChange?.(tagged.includes(tag) ? tagged.filter((other) => other !== tag) : [...tagged, tag]);
-  const make = async (label: string) => {
+  const make = async (label: string, as: KindCategory) => {
     try {
-      const { data: made } = await ensure({ variables: { input: { key: kindKeyOf(label), label } } });
+      const { data: made } = await ensure({ variables: { input: { key: kindKeyOf(label), label, category: as } } });
       if (made) onChange([...value, kindRefOf(made.ensureEntityKind)]);
       setText("");
     } catch (error) {
@@ -126,9 +131,14 @@ export const KindPicker = ({
             )}
             {isNew && (
               <CommandGroup>
-                <CommandItem value="new" disabled={making} onSelect={() => void make(typed)}>
-                  <Plus /> New kind “{typed}”
-                </CommandItem>
+                {(category ? [category] : Object.values(KindCategory)).map((as) => {
+                  const Icon = CATEGORY_ICON[as];
+                  return (
+                    <CommandItem key={as} value={`new:${as}`} disabled={making} onSelect={() => void make(typed, as)}>
+                      <Icon /> New {CATEGORY_LABEL[as].toLowerCase()} “{typed}”
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             )}
           </CommandList>

@@ -8,20 +8,23 @@ import { Input } from "@/core/ui/input";
 import { reportErrorAs } from "@/core/notify";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { useDebounce } from "@uidotdev/usehooks";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { KindCategory, type ListEntityKindFragment, useCreateEntityMutation, useEntityOptionsLazyQuery, useGetEntityKindQuery, useGetEntityKindsQuery } from "../../api/graphql";
 import { ParameterFields, parameterValues, type RawValue } from "./parameterFields";
-import { CATEGORY_LABEL } from "../../components/entity/categories";
+import { CATEGORY_HINT, CATEGORY_LABEL } from "../../components/entity/categories";
+import { CATEGORY_ICON } from "../../components/knowledge/icons";
 import { kindIcon, KindTile } from "../../components/entity/kindIcons";
 import { useKindPicker } from "../../components/entity/pickers";
 
 type Values = { name: string; partOf?: string; reference: string; description: string; values: RawValue[] };
 
+/** What a kind typed new here can be; a reagent is made in its own dialog. */
+const NEW_CATEGORIES = [KindCategory.Specimen, KindCategory.Structure];
+
 const TILE = "flex flex-col items-center gap-1.5 rounded-lg border border-border/60 p-3 text-center text-sm hover:bg-muted/40";
 
-/** Which kind of thing: each kind by its symbol, narrowed by typing; a name no kind has can be made one. */
+/** Which kind of thing: each kind by its symbol, narrowed by typing; a name no kind has can be made one, of a category picked. */
 const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => void }) => {
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 250);
@@ -30,11 +33,11 @@ const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => voi
     fetchPolicy: "cache-and-network",
   });
   const kinds = (data ?? previousData)?.entityKinds ?? [];
-  const { create } = useKindPicker();
+  const { create } = useKindPicker(KindCategory.Specimen);
   const known = kinds.some((kind) => kind.label.toLowerCase() === search.toLowerCase());
-  const make = () =>
-    create(search)
-      .then((id) => onPick({ __typename: "EntityKind", id, key: search, label: search, description: null, category: KindCategory.Other, tags: [] }))
+  const make = (category: KindCategory) =>
+    create(search, category)
+      .then((id) => onPick({ __typename: "EntityKind", id, key: search, label: search, description: null, category, tags: [] }))
       .catch(reportErrorAs("Couldn't make the kind"));
   return (
     <div className="grid gap-3">
@@ -50,12 +53,19 @@ const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => voi
             </button>
           );
         })}
-        {search && !known && (
-          <button type="button" className={`${TILE} border-dashed text-muted-foreground hover:text-foreground`} onClick={() => void make()}>
-            <Plus className="size-6" />
-            <span className="line-clamp-2">New kind “{search}”</span>
-          </button>
-        )}
+        {search &&
+          !known &&
+          NEW_CATEGORIES.map((category) => {
+            const Icon = CATEGORY_ICON[category];
+            return (
+              <button key={category} type="button" className={`${TILE} border-dashed text-muted-foreground hover:text-foreground`} onClick={() => void make(category)} title={CATEGORY_HINT[category]}>
+                <Icon className="size-6" />
+                <span className="line-clamp-2">
+                  New {CATEGORY_LABEL[category].toLowerCase()} “{search}”
+                </span>
+              </button>
+            );
+          })}
       </div>
       {data && kinds.length === 0 && !search && <p className="text-sm text-muted-foreground">No kinds yet: type one (Mouse, Slice) to make it.</p>}
     </div>

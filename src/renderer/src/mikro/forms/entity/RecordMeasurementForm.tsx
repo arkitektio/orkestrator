@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import {
   type DetailMeasurementEventFragment,
+  KindCategory,
   type MeasuredInput,
   useDatasetAcquisitionQuery,
   useGetMeasurementEventQuery,
@@ -80,7 +81,7 @@ export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets
   const pinned = old?.measurementEvent.protocol?.id === protocolId ? old?.measurementEvent.protocolVersion : undefined;
   const specs = (pinned ?? chosen?.protocol.version)?.parameters ?? [];
   const [searchProtocols] = useProtocolOptionsLazyQuery();
-  const kinds = useKindPicker();
+  const kinds = useKindPicker(KindCategory.Specimen);
   const entities = useEntityPicker(kind);
   const [record] = useRecordMeasurementMutation({
     refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],

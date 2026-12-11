@@ -11,7 +11,7 @@ import { MIKRO_HELP } from '../help'
 
 const NOT_REAGENTS = Object.values(KindCategory).filter((category) => category !== KindCategory.Reagent)
 
-/** Kinds of things (reagents apart, on their own list), and the regions measurements name: one category pill tells them apart. */
+/** Kinds of things, reagents apart on their own list: one category pill tells specimens from structures. */
 const Page = () => {
   const { openDialog } = useDialog()
   const category = useUrlPick('category')
@@ -46,7 +46,7 @@ const Page = () => {
       }
     >
       <div className="flex flex-col gap-3 p-3">
-        {bar(<CategoryPicker pick={category} regions reagents={false} />)}
+        {bar(<CategoryPicker pick={category} reagents={false} />)}
         <EntityKindList filters={filters} ordering={ordering as EntityKindOrder[]} />
       </div>
     </MikroEntityKind.ListPage>

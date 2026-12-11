@@ -85,12 +85,10 @@ const HIDES = [
 
 const CATEGORIES = [
   { label: 'only the kinds listed', value: 'ANY' },
-  ...Object.values(KindCategory)
-    .filter((category) => category !== KindCategory.Region)
-    .map((category) => ({
-      label: `or any ${CATEGORY_LABEL[category].toLowerCase()}`,
-      value: category
-    }))
+  ...Object.values(KindCategory).map((category) => ({
+    label: `or any ${CATEGORY_LABEL[category].toLowerCase()}`,
+    value: category
+  }))
 ]
 
 const blankRule = (): RuleRow => ({
@@ -265,7 +263,7 @@ const RuleFields = ({ name }: { name: string }) => {
         <ChoicesField
           name={`${name}.holds`}
           label="Equals"
-          options={(held.choices ?? []).map((c) => ({ label: c, value: c }))}
+          options={(held.choices ?? []).map((c) => ({ label: c.label ?? c.value, value: c.value }))}
         />
       ) : (
         <StringField name={`${name}.holds`} label="Equals" placeholder="KO" />

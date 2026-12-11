@@ -180,11 +180,6 @@ fragment ListInstanceMention on InstanceMention {
     name
     key
   }
-  region {
-    id
-    key
-    label
-  }
   measurement {
     id
     name
@@ -224,7 +219,11 @@ fragment Parameter on Parameter {
   key
   type
   unit
-  choices
+  choices {
+    value
+    label
+    description
+  }
 }
 
 fragment ProtocolRole on ProtocolRole {

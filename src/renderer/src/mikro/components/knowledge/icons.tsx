@@ -1,13 +1,10 @@
 import { cn } from "@/core/util/utils";
 import {
-  Box,
   Briefcase,
   CircleDot,
   ClipboardList,
   FlaskConical,
   type LucideIcon,
-  MapPin,
-  PawPrint,
   ScanLine,
   Syringe,
   TestTube,
@@ -15,12 +12,9 @@ import {
 import { KindCategory } from "../../api/graphql";
 
 export const CATEGORY_ICON: Record<KindCategory, LucideIcon> = {
-  [KindCategory.Subject]: PawPrint,
   [KindCategory.Specimen]: TestTube,
   [KindCategory.Structure]: CircleDot,
-  [KindCategory.Region]: MapPin,
   [KindCategory.Reagent]: FlaskConical,
-  [KindCategory.Other]: Box,
 };
 
 /** The icons of the knowledge objects that are not entities. */

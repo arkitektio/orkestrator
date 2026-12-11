@@ -7,7 +7,7 @@ import { Form } from "@/core/ui/form";
 import { useMikro } from "@/mikro/api/funcs";
 import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { ClassVerb, useCreateClassMentionMutation, useKindFeaturesQuery } from "../../api/graphql";
+import { ClassVerb, KindCategory, useCreateClassMentionMutation, useKindFeaturesQuery } from "../../api/graphql";
 import { GENERAL_FEATURE } from "../../components/entity/features";
 import { FeatureField } from "../../components/entity/FeatureField";
 import { classVerbOf, type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
@@ -23,7 +23,7 @@ export const ClassifyForm = ({ target }: { target: MentionTarget }) => {
   const kind = useWatch({ control: form.control, name: "kind" });
   const { data: picked } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !kind });
   useEffect(() => form.setValue("feature", GENERAL_FEATURE), [kind, form]);
-  const kinds = useKindPicker();
+  const kinds = useKindPicker(KindCategory.Structure);
   const [mention] = useCreateClassMentionMutation({ refetchQueries: ["GetClassMentions"] });
   const { submit, submitting } = useDialogSubmit(
     async ({ kind, channel, feature }: Values) => {

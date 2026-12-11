@@ -8,7 +8,7 @@ import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { CalendarClock, Copy, Droplet, Link2, Network, Refrigerator, ShoppingCart, Shuffle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindCategory, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
 import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, withBehaviour } from "../../components/entity/behaviours";
 import { type BehaviourSuggestion, BehaviourSuggestions } from "../../components/entity/BehaviourSuggestions";
@@ -178,10 +178,10 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           )}
           <IconChoices label="What it does" options={BEHAVIOUR_CHOICES} value={type} onChange={setType} />
           {scope === "kind" && type === BehaviourType.Binds && (
-            <KindRefField key="binds" name="target" label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} />
+            <KindRefField key="binds" name="target" label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} category={KindCategory.Structure} />
           )}
           {scope === "kind" && type === BehaviourType.Bears && (
-            <KindRefField key="bears" name="target" label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} />
+            <KindRefField key="bears" name="target" label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} category={KindCategory.Reagent} />
           )}
           {relates && <RelationTypePicker value={relation} onChange={setRelation} creating={creating} onCreating={setCreating} />}
           {relates && scope === "kind" && (
@@ -191,6 +191,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
               label={`Every ${kind.label} ${(relation?.label ?? "relates to").toLowerCase()}`}
               placeholder="Deep cerebellar nuclei"
               description="The kind every one relates to."
+              category={KindCategory.Structure}
             />
           )}
           {relates && scope === "each" && (

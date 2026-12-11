@@ -2088,7 +2088,7 @@ type Atlas {
   reference: String
   source: String
 
-  """The kind of subject it maps (Mouse)"""
+  """The kind of specimen it maps (Mouse)"""
   species: EntityKind
 
   """One row per structure; its INDEX axis is the structure space"""
@@ -2230,6 +2230,12 @@ type AttributeCondition {
 input AttributeConditionInput {
   attribute: String!
   equals: JSON!
+}
+
+"""Order by the value each entity holds under one attribute"""
+input AttributeOrder {
+  key: String!
+  order: Ordering!
 }
 
 """
@@ -3471,6 +3477,24 @@ input ChildrenPaginationInput {
 }
 
 """
+One choice of a CHOICE: its value is what is stored, its label what is shown
+"""
+type Choice {
+  description: String
+  label: String
+  value: String!
+}
+
+"""
+One choice of a CHOICE: its value is what is stored, its label what is shown
+"""
+input ChoiceInput {
+  description: String = null
+  label: String = null
+  value: String!
+}
+
+"""
 State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas
 """
 input ClaimAtlasStructureInput {
@@ -4622,7 +4646,7 @@ input CreateAtlasInput {
   source: String = null
 
   """
-  The kind of subject it maps (Mouse); an entity finds its atlas up its part_of chain
+  The kind of specimen it maps (Mouse); an entity finds its atlas up its part_of chain
   """
   species: ID = null
 
@@ -4741,7 +4765,10 @@ input CreateEntityInput {
   """Its kind, by id"""
   kind: ID = null
 
-  """Its kind, by key (made on first ask)"""
+  """What a kind new by `kindKey` is made as"""
+  kindCategory: KindCategory = null
+
+  """Its kind, by key (a new one made as `kindCategory`)"""
   kindKey: String = null
   name: String!
 
@@ -4842,7 +4869,7 @@ input CreateHeatmapGridLayerInput {
 }
 
 """
-Acquired data of a SUBJECT or SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity`
+Acquired data of a SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity`
 """
 input CreateInstanceMentionInput {
   """The thing; or `newEntity`"""
@@ -4860,12 +4887,6 @@ input CreateInstanceMentionInput {
 
   """A new thing, made with this mention; or `entity`"""
   newEntity: NewEntityInput = null
-
-  """(MEASURES from an anchor) Where in the entity: a REGION kind's id"""
-  region: ID = null
-
-  """As `region`, by key (made as a REGION on first ask)"""
-  regionKey: String = null
   source: MentionSourceInput!
   verb: InstanceVerb!
 }
@@ -6971,8 +6992,8 @@ input EnsureEntityKindInput {
   """
   behaviours: [BehaviourInput!]
 
-  """What its entities are; an existing kind without one takes it"""
-  category: KindCategory = null
+  """What its entities are; an existing kind of another is refused"""
+  category: KindCategory!
   description: String = null
 
   """
@@ -7097,7 +7118,7 @@ type Entity {
   scalars(key: String = null): [ScalarDataset!]!
 
   """
-  The nearest thing it is part of that is a SUBJECT: the animal a slice was cut from; null when none
+  The outermost thing it is part of: the animal a slice was cut from; null when none
   """
   subject: Entity
 
@@ -7167,9 +7188,7 @@ input EntityFilter {
   """
   carries: ID
 
-  """
-  Only entities whose kind is of these categories: SUBJECT, SPECIMEN, ...
-  """
+  """Only entities whose kind is of these categories"""
   category: [KindCategory!]
 
   """Filter for items created after this datetime"""
@@ -7199,7 +7218,7 @@ input EntityFilter {
   inGroup: InGroupInput
 
   """
-  True: only entities part of a SPECIMEN or SUBJECT, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of)
+  True: only entities part of a SPECIMEN, at any depth; false: only those part of none (with `category: [STRUCTURE]`, the structures nobody said a sample of)
   """
   inSample: Boolean
 
@@ -7320,7 +7339,7 @@ type EntityKind {
   label: String!
 
   """
-  Whether data may MEASURE its entities: a SUBJECT or a SPECIMEN. Others are MARKED in their specimen's data
+  Whether data may MEASURE its entities: a SPECIMEN. Others are MARKED in their specimen's data
   """
   measurable: Boolean!
 
@@ -7342,6 +7361,9 @@ type EntityKind {
 
   """Whether it stains: a transmitted-light channel shows it"""
   stains: Boolean!
+
+  """What it is drawn as; null: drawn by its name or category"""
+  symbol: KindSymbol
 
   """
   The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one
@@ -7419,12 +7441,20 @@ input EntityKindOrder @oneOf {
 }
 
 input EntityOrder @oneOf {
+  """
+  By the value it holds under `key`, as its kind declares it: a number as a number, a DATE as a date, a CHOICE in the order of its choices, other text by collation. Unset, archived or withheld values sort as null
+  """
+  attribute: AttributeOrder
   createdAt: Ordering
 
   """When it expires: its own day, else its kind's"""
   expiresOn: Ordering
   id: Ordering
   name: Ordering
+
+  """By the name of what it is part of"""
+  partOf: Ordering
+  reference: Ordering
 }
 
 """Euler angles for 3D orientation"""
@@ -9742,9 +9772,6 @@ type InstanceMention {
   (MEASURES) The measurement that acquired the data; null when never recorded
   """
   measurement: MeasurementEvent
-
-  """(MEASURES) Where in the entity the data was taken: a REGION kind"""
-  region: EntityKind
   scalar: ScalarDataset
 
   """The anchor carrying the mask; `label` is the value"""
@@ -9789,9 +9816,6 @@ input InstanceMentionFilter {
   """Only mentions of a project's entities and their parts"""
   project: ID
 
-  """Only data taken in this region (a REGION kind's id)"""
-  region: ID
-
   """Only mentions from this scalar"""
   scalar: ID
 
@@ -9814,7 +9838,7 @@ input InstanceMentionFilter {
 }
 
 """
-What an instance mention says about its entity: MEASURES (acquired data of a SUBJECT or SPECIMEN, in a measurement), MARKS (where a thing is)
+What an instance mention says about its entity: MEASURES (acquired data of a SPECIMEN, in a measurement), MARKS (where a thing is)
 """
 enum InstanceVerb {
   MARKS
@@ -10135,15 +10159,12 @@ type KindCandidate {
 }
 
 """
-What a kind's entities are: SUBJECT (studied whole), SPECIMEN (taken for measuring), STRUCTURE (found within), REGION (a place a measurement names), REAGENT (used in a protocol), OTHER
+What a kind's entities are: SPECIMEN (measured), STRUCTURE (found in a specimen), REAGENT (applied to one)
 """
 enum KindCategory {
-  OTHER
   REAGENT
-  REGION
   SPECIMEN
   STRUCTURE
-  SUBJECT
 }
 
 """
@@ -10231,6 +10252,18 @@ enum KindSource {
   FPBASE
   PUBCHEM
   UNIPROT
+}
+
+"""What a kind is drawn as: a LOGO blok"""
+type KindSymbol {
+  """The blok parsed: a list of roots, as `Blok.componentTree`"""
+  componentTree: JSON!
+
+  """`sha256:` of what it draws: keep a drawing under it"""
+  hash: String!
+
+  """The blok in BSX"""
+  source: String!
 }
 
 """A word kinds are filed under, and how many carry it"""
@@ -12269,21 +12302,15 @@ input MeasuredFromInput {
   viaDerived: Boolean! = true
 }
 
-"""One piece of acquired data, of what, and where in it"""
+"""One piece of acquired data, and of what"""
 input MeasuredInput {
-  """What it was taken of: a SUBJECT or a SPECIMEN"""
+  """What it was taken of: a SPECIMEN"""
   entity: ID!
 
   """
   Which feature of it the data is about: `general` (the whole thing), `soma`
   """
   feature: String! = "general"
-
-  """Where in it: a REGION kind's id"""
-  region: ID = null
-
-  """As `region`, by key (made as a REGION on first ask)"""
-  regionKey: String = null
 
   """
   The data: an anchor (a dataset, or a channel of it) or a scalar; acquired, never computed
@@ -14890,7 +14917,7 @@ input NewEntityInput {
   kind: ID = null
 
   """
-  Its kind, by key, made on first ask; for a MARKS a STRUCTURE (a kind still OTHER becomes one)
+  Its kind, by key; a new one is a STRUCTURE for a MARKS, a SPECIMEN for a MEASURES
   """
   kindKey: String = null
 
@@ -15453,19 +15480,35 @@ input OtherSourceElementInput {
 
 """A declared value: a protocol's or role's parameter, a kind's attribute"""
 type Parameter {
-  """A CHOICE's choices"""
-  choices: [String!]
+  """A CHOICE's choices, in order"""
+  choices: [Choice!]
+
+  """What it means and how it is measured"""
+  description: String
   key: String!
+
+  """What a form shows; the key when null"""
+  label: String
+
+  """A FLOAT's or INT's highest value"""
+  max: Float
+
+  """A FLOAT's or INT's lowest value"""
+  min: Float
   type: ParameterType!
   unit: String
 }
 
 """
-A parameter or attribute: its key, type, unit (a number is in this unit) and, for a CHOICE, its choices
+A parameter or attribute (a column): its key, type, how it reads, and what a value may be
 """
 input ParameterInput {
-  choices: [String!] = null
+  choices: [ChoiceInput!] = null
+  description: String = null
   key: String!
+  label: String = null
+  max: Float = null
+  min: Float = null
   type: ParameterType!
   unit: String = null
 }
@@ -15702,7 +15745,7 @@ input ParticipantInput {
   kind: ID = null
 
   """
-  (OUT) a new entity's kind by key, made on first ask: for apps; else `kind`
+  (OUT) a new entity's kind by key, made on first ask of the role's one category: for apps; else `kind`
   """
   kindKey: String = null
   name: String = null
@@ -22381,7 +22424,7 @@ input UpdateAtlasInput {
   name: String = null
   source: String = null
 
-  """The kind of subject it maps; null clears it"""
+  """The kind of specimen it maps; null clears it"""
   species: ID
   version: String = null
 }
@@ -22482,6 +22525,11 @@ input UpdateEntityKindInput {
   Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears
   """
   smiles: String
+
+  """
+  What it is drawn as: a LOGO blok in BSX (`<Blok kind="agent" context="logo">`); null clears
+  """
+  symbol: String
 
   """Words it is filed under (`antibody`, `virus`); replaces the list"""
   tags: [String!] = null

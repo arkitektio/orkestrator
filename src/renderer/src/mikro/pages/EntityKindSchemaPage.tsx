@@ -206,15 +206,16 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
           name={field("target")}
           label={`Every ${kind.label} ${(d.relation?.label ?? "relates to").toLowerCase()}`}
           placeholder="Deep cerebellar nuclei"
+          category={KindCategory.Structure}
         />
       )}
       {relates && d.each && <p className="text-xs text-muted-foreground">Each {kind.label} names its own, on its page.</p>}
       {fillsColumn(d.type) && d.each && <ColumnPick index={index} type={d.type} />}
       {!d.each && d.type === BehaviourType.Binds && (
-        <KindRefField name={field("target")} label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} />
+        <KindRefField name={field("target")} label="Binds" placeholder="MAP2, Chicken IgG, DNA…" description={BINDS_HINT} category={KindCategory.Structure} />
       )}
       {!d.each && d.type === BehaviourType.Bears && (
-        <KindRefField name={field("target")} label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} />
+        <KindRefField name={field("target")} label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} category={KindCategory.Reagent} />
       )}
       {!d.each && d.type === BehaviourType.Fluoresces && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -308,7 +309,7 @@ const Preview = ({ kind }: { kind: DetailEntityKindFragment }) => {
             key: `a:${spec.key}`,
             header: spec.unit ? `${keyLabel(spec.key)} (${spec.unit})` : keyLabel(spec.key),
             cell: (row: (typeof rows)[number]) => {
-              const value = fakeValue({ type: spec.type, choices: spec.choices }, row.i);
+              const value = fakeValue({ type: spec.type, choices: spec.choices?.map((c) => c.value) }, row.i);
               const text = attributeText({ type: spec.type, unit: null }, value);
               return spec.key === (ownDay && keyOf(ownDay)) ? (
                 <span className="flex flex-col leading-tight">

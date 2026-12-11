@@ -158,11 +158,11 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
           {antibody && (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <KindRefField name="host" label="Raised in" placeholder="A species" />
+                <KindRefField name="host" label="Raised in" placeholder="A species" category={KindCategory.Specimen} />
                 {secondary ? (
-                  <KindRefField name="targets" label="Against" placeholder="A species" />
+                  <KindRefField name="targets" label="Against" placeholder="A species" category={KindCategory.Specimen} />
                 ) : (
-                  <KindRefField name="targets" label="Against" placeholder="A protein" />
+                  <KindRefField name="targets" label="Against" placeholder="A protein" category={KindCategory.Structure} />
                 )}
               </div>
               <FluorophoreField />
@@ -171,7 +171,7 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
           {type === 'dye' && (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <KindRefField name="targets" label="Stains" placeholder="DNA, F-actin…" />
+                <KindRefField name="targets" label="Stains" placeholder="DNA, F-actin…" category={KindCategory.Structure} />
                 <FluorophoreField description="If it fluoresces through a dye it carries." />
               </div>
               <PeakFields description="If it fluoresces itself." />
@@ -180,7 +180,7 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
           {type === 'protein' && <PeakFields />}
           {type === 'molecule' && (
             <>
-              <KindRefField name="targets" label="Acts on" placeholder="Nothing in particular" />
+              <KindRefField name="targets" label="Acts on" placeholder="Nothing in particular" category={KindCategory.Structure} />
               <StringField name="smiles" label="Structure" placeholder="SMILES" />
             </>
           )}

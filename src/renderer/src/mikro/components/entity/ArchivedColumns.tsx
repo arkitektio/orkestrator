@@ -88,7 +88,7 @@ export const ArchivedColumns = ({ kind }: { kind: DetailEntityKindFragment }) =>
           <li key={spec.key} className="flex items-center gap-2 text-sm">
             <span className="font-medium">{keyLabel(spec.key)}</span>
             <span className="text-muted-foreground">
-              {spec.choices?.length ? spec.choices.join(" · ") : spec.type.toLowerCase()}
+              {spec.choices?.length ? spec.choices.map((c) => c.label ?? c.value).join(" · ") : spec.type.toLowerCase()}
               {spec.unit && ` (${spec.unit})`}
             </span>
             <span className="ml-auto flex gap-1">

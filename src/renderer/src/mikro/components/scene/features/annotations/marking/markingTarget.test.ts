@@ -9,7 +9,7 @@ const ref = ({ id, name, category }: Ref) => ({
   __typename: "Entity" as const,
   id,
   name,
-  kind: { __typename: "EntityKind" as const, id: `kind-${category}`, label: category === KindCategory.Subject ? "Mouse" : "Slice", category },
+  kind: { __typename: "EntityKind" as const, id: `kind-${category}`, label: id === "mouse" ? "Mouse" : "Slice", category },
 });
 
 const subject = (depth: number, entity: Ref, wider: { sample?: Ref; subject?: Ref } = {}): Subject =>
@@ -27,7 +27,7 @@ const subject = (depth: number, entity: Ref, wider: { sample?: Ref; subject?: Re
     },
   }) as Subject;
 
-const mouse = { id: "mouse", name: "Mouse 12", category: KindCategory.Subject };
+const mouse = { id: "mouse", name: "Mouse 12", category: KindCategory.Specimen };
 const slice = { id: "slice", name: "Slice 3", category: KindCategory.Specimen };
 const other = { id: "slice-4", name: "Slice 4", category: KindCategory.Specimen };
 

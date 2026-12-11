@@ -5,14 +5,13 @@ import {
   useEnsureEntityKindMutation,
   useEntityKindOptionsLazyQuery,
   useEntityOptionsLazyQuery,
-  useRegionKindOptionsLazyQuery,
 } from "../../api/graphql";
 import { kindKeyOf } from "./mentionTargets";
 
 type SearchArgs = { search?: string; values?: (string | number)[] };
 
-/** Search kinds; typing a new one makes it (its key from the label). */
-export const useKindPicker = () => {
+/** Search kinds; typing a new one makes it of `category` (its key from the label). */
+export const useKindPicker = (category: KindCategory) => {
   const [searchKinds] = useEntityKindOptionsLazyQuery();
   const [ensureKind] = useEnsureEntityKindMutation({ refetchQueries: ["GetEntityKinds"] });
   const search = useCallback(
@@ -24,14 +23,14 @@ export const useKindPicker = () => {
     [searchKinds],
   );
   const create = useCallback(
-    async (label: string) => {
+    async (label: string, as: KindCategory = category) => {
       const key = kindKeyOf(label);
       if (!key) throw new Error(`Name the kind with letters: ${JSON.stringify(label)}`);
-      const { data } = await ensureKind({ variables: { input: { key, label } } });
+      const { data } = await ensureKind({ variables: { input: { key, label, category: as } } });
       if (!data) throw new Error(`The kind ${key} wasn't made`);
       return data.ensureEntityKind.id;
     },
-    [ensureKind],
+    [ensureKind, category],
   );
   return { search, create };
 };
@@ -68,31 +67,6 @@ export const useEntityPicker = (kind?: string | null, kindKey?: string | null, c
       return data.createEntity.id;
     },
     [createEntity, kind, kindKey],
-  );
-  return { search, create };
-};
-
-/** Search REGION kinds; typing a new one makes it a REGION. */
-export const useRegionPicker = () => {
-  const [searchRegions] = useRegionKindOptionsLazyQuery();
-  const [ensureKind] = useEnsureEntityKindMutation({ refetchQueries: ["GetEntityKinds"] });
-  const search = useCallback(
-    async ({ search, values }: SearchArgs) => {
-      const { data, error } = await searchRegions({ variables: { search, values: values?.map(String) } });
-      if (error) throw error;
-      return data?.options ?? [];
-    },
-    [searchRegions],
-  );
-  const create = useCallback(
-    async (label: string) => {
-      const key = kindKeyOf(label);
-      if (!key) throw new Error(`Name the region with letters: ${JSON.stringify(label)}`);
-      const { data } = await ensureKind({ variables: { input: { key, label, category: KindCategory.Region } } });
-      if (!data) throw new Error(`The region ${key} wasn't made`);
-      return data.ensureEntityKind.id;
-    },
-    [ensureKind],
   );
   return { search, create };
 };
