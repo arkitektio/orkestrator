@@ -10,12 +10,13 @@ import { kindDataLink, kindSchemaLink, reagentLink } from "../components/entity/
 import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetClassMentionsQuery, useGetEntityKindQuery } from "../api/graphql";
 import { CATEGORY_HINT, CATEGORY_LABEL } from "../components/entity/categories";
 import { KindTags } from "../components/entity/KindTags";
-import { StructureView } from "../components/entity/KindStructure";
 import { MentionSource } from "../components/entity/MentionSource";
-import { ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
+import { KindStructureInfo, ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
 import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
+import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
+import { KindContainsPanel } from "../components/entity/KindContainsPanel";
 import { PinKindButton } from "../components/entity/PinKindButton";
 import { featureTag } from "../components/entity/features";
 import { KindTile } from "../components/entity/kindIcons";
@@ -74,6 +75,9 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Storable]: "Stored",
   [BehaviourType.Orderable]: "Ordered",
 };
+
+/** The `reagentRows` the "What it does" drawing (`ReagentOverview`) already shows. */
+export const DRAWN_ROWS: ReadonlySet<string> = new Set(["Binds", "Carries", "Fluoresces"]);
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
 export const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
@@ -183,12 +187,18 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
           <InfoRail
             title={kind.label}
             description={kind.description}
+            lead={
+              <>
+                {acts && <ReagentOverview kind={kind} type={type} />}
+                <KindStructureInfo smiles={kind.smiles} />
+              </>
+            }
             rows={[
               ["Key", <span key="key" className="font-mono">{kind.key}</span>],
               ["Category", `${CATEGORY_LABEL[kind.category]}: ${CATEGORY_HINT[kind.category]}`],
-              ...reagentRows(kind),
+              // What the drawing above shows is not repeated as text.
+              ...reagentRows(kind).filter(([label]) => !(acts && DRAWN_ROWS.has(label))),
               ["Attributes", <KindAttributes key="attributes" kind={kind} />],
-              ["Structure", kind.smiles && <span key="smiles" className="break-all font-mono">{kind.smiles}</span>],
               ["Listed in", kind.identifiers.length > 0 && <span key="listed" className="flex flex-wrap gap-1"><ListedIn identifiers={kind.identifiers} /></span>],
               ["Made", <When key="made" at={kind.createdAt} />],
             ]}
@@ -210,16 +220,12 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               <KindTags kind={kind} />
             </>
           }
-        >
-          {kind.description && <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">{kind.description}</p>}
-        </ObjectHeader>
-        {acts && <ReagentOverview kind={kind} type={type} />}
+        />
+        {/* What a shape can mark on one: its features, by the tools that may draw them. */}
+        {kind.category === KindCategory.Structure && <KindFeaturesPanel kind={kind} quiet />}
+        {/* What its things hold: the structures whose features are offered where one is imaged. */}
+        <KindContainsPanel kind={kind} />
         <KindEntityTable kind={kind} />
-        {kind.smiles && (
-          <Panel title="Structure">
-            <StructureView smiles={kind.smiles} />
-          </Panel>
-        )}
       </PageBody>
     </MikroEntityKind.ModelPage>
   );

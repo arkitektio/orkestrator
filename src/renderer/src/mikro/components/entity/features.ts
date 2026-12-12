@@ -150,3 +150,24 @@ export const linkablesOf = (presets: readonly ShapePreset[], identifiers: readon
     ...kept,
   ];
 };
+
+type FeatureWhen = NonNullable<KindFeatureFragment["when"]>;
+type FeatureCondition = FeatureWhen["conditions"][number];
+
+/** One condition in words: "after Immunostaining with anti-AnkG or anti-βIV-spectrin", "after any procedure". */
+export const conditionText = (condition: FeatureCondition): string => {
+  const after = condition.protocol ? `after ${condition.protocol.name}` : "after any procedure";
+  const kinds = condition.appliedKinds.map((kind) => kind.label);
+  return kinds.length ? `${after} with ${kinds.join(" or ")}` : after;
+};
+
+/**
+ * Where a feature is offered, in words: null when everywhere. "Offered first
+ * after Immunostaining with anti-AnkG" (SUGGESTION), "Only after …" (RULE:
+ * marking it elsewhere is refused).
+ */
+export const whenText = (when: KindFeatureFragment["when"]): string | null => {
+  if (!when || when.conditions.length === 0) return null;
+  const conditions = when.conditions.map(conditionText).join("; or ");
+  return when.mode === "RULE" ? `Only ${conditions}` : `Offered first ${conditions}`;
+};

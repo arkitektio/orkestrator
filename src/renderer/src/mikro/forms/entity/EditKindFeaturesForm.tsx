@@ -5,12 +5,33 @@ import { Form } from "@/core/ui/form";
 import { Input } from "@/core/ui/input";
 import { Textarea } from "@/core/ui/textarea";
 import { cn } from "@/core/util/utils";
-import { Plus, X } from "lucide-react";
+import { type LucideIcon, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useFormContext, useWatch } from "react-hook-form";
-import { type DetailEntityKindFragment, FeatureCardinality, useSetKindFeaturesMutation } from "../../api/graphql";
+import {
+  type AnnotationKind,
+  type DetailEntityKindFragment,
+  FeatureCardinality,
+  type FeatureConditionInput,
+  type FeatureWhenInput,
+  KindCategory,
+  type KindFeatureFragment,
+  RuleMode,
+  useCategoryKindOptionsLazyQuery,
+  useProtocolOptionsLazyQuery,
+  useSetKindFeaturesMutation,
+} from "../../api/graphql";
+import { GraphQLListSearchField } from "@/core/forms/GraphQLListSearchField";
+import { GraphQLSearchField } from "@/core/forms/GraphQLSearchField";
 import { GENERAL_FEATURE, type LinkableInput, linkablesOf, presetsOf, SHAPE_PRESETS, type ShapePreset } from "../../components/entity/features";
+import { MASK_LABEL_ICON, SHAPE_ICON } from "../../components/entity/shapeIcons";
 import { MeasureRows } from "../../components/entity/MeasureRows";
 import { filledRows, inputOf, type MeasureRow, rowOf } from "../../components/entity/readouts";
+
+/** Each shape preset with the tool symbols of its shapes (a region: polygon, rectangle, ellipse). */
+const PRESET_OPTIONS = SHAPE_PRESETS.map((preset) => ({
+  ...preset,
+  icons: preset.kinds ? [...new Set(preset.kinds.map((kind) => SHAPE_ICON[kind as AnnotationKind]))] : [MASK_LABEL_ICON],
+}));
 
 type Row = {
   key: string;
@@ -22,11 +43,55 @@ type Row = {
   identifiers: string;
   /** Linkables no preset says, kept as declared. */
   kept: LinkableInput[];
+  /** What it is drawn as: a LOGO blok in BSX. Carried through a save, which replaces each feature whole. */
+  symbol: string;
+  /** Where it is offered: everywhere, first under its condition, or only there. */
+  whenMode: Offered;
+  /** The condition edited here: after which procedure, with which reagents. */
+  whenProtocol: string;
+  whenKinds: string[];
+  /** Conditions past the first, kept as declared. */
+  whenKept: FeatureConditionInput[];
 };
+
+type Offered = "EVERYWHERE" | RuleMode;
+
+const OFFERED: { value: Offered; label: string }[] = [
+  { value: "EVERYWHERE", label: "Everywhere" },
+  { value: RuleMode.Suggestion, label: "First where" },
+  { value: RuleMode.Rule, label: "Only where" },
+];
+
+const REAGENTS = { category: [KindCategory.Reagent] };
+
+const conditionInputOf = (condition: NonNullable<KindFeatureFragment["when"]>["conditions"][number]): FeatureConditionInput => ({
+  protocol: condition.protocol?.id,
+  appliedKinds: condition.appliedKinds.length ? condition.appliedKinds.map((kind) => kind.id) : undefined,
+});
+
+/** A feature's `when` as the form keeps it. */
+const whenRowOf = (when: KindFeatureFragment["when"]): Pick<Row, "whenMode" | "whenProtocol" | "whenKinds" | "whenKept"> => {
+  const [first, ...rest] = when?.conditions ?? [];
+  return {
+    whenMode: when ? when.mode : "EVERYWHERE",
+    whenProtocol: first?.protocol?.id ?? "",
+    whenKinds: first?.appliedKinds.map((kind) => kind.id) ?? [],
+    whenKept: rest.map(conditionInputOf),
+  };
+};
+
+/** The form's `when` as the server takes it; undefined: everywhere. */
+const whenInputOf = (row: Row): FeatureWhenInput | undefined =>
+  row.whenMode === "EVERYWHERE"
+    ? undefined
+    : {
+        mode: row.whenMode,
+        conditions: [{ protocol: row.whenProtocol || undefined, appliedKinds: row.whenKinds.length ? row.whenKinds : undefined }, ...row.whenKept],
+      };
 
 type Values = { rows: Row[]; measures: MeasureRow[] };
 
-const blank = (): Row => ({ key: "", label: "", description: "", cardinality: FeatureCardinality.Many, presets: [], identifiers: "", kept: [] });
+const blank = (): Row => ({ key: "", label: "", description: "", cardinality: FeatureCardinality.Many, presets: [], identifiers: "", kept: [], symbol: "", ...whenRowOf(null) });
 
 const rowsOf = (kind: DetailEntityKindFragment): Row[] =>
   kind.features
@@ -41,6 +106,8 @@ const rowsOf = (kind: DetailEntityKindFragment): Row[] =>
         presets,
         identifiers: identifiers.join(", "),
         kept,
+        symbol: feature.symbol?.source ?? "",
+        ...whenRowOf(feature.when),
       };
     });
 
@@ -52,7 +119,15 @@ const keyOf = (typed: string) =>
     .replace(/[^a-z0-9_.]+/g, "_")
     .replace(/^[_.]+|[_.]+$/g, "");
 
-const Pills = <T extends string>({ options, chosen, onToggle }: { options: { value: T; label: string }[]; chosen: readonly T[]; onToggle: (value: T) => void }) => (
+const Pills = <T extends string>({
+  options,
+  chosen,
+  onToggle,
+}: {
+  options: { value: T; label: string; icons?: LucideIcon[] }[];
+  chosen: readonly T[];
+  onToggle: (value: T) => void;
+}) => (
   <div className="flex flex-wrap gap-1">
     {options.map((option) => (
       <Button
@@ -60,10 +135,11 @@ const Pills = <T extends string>({ options, chosen, onToggle }: { options: { val
         type="button"
         size="sm"
         variant={chosen.includes(option.value) ? "default" : "outline"}
-        className="h-7 px-2 text-xs"
+        className="h-7 gap-1 px-2 text-xs"
         aria-pressed={chosen.includes(option.value)}
         onClick={() => onToggle(option.value)}
       >
+        {option.icons?.map((Icon, index) => <Icon key={index} className="h-3.5 w-3.5" />)}
         {option.label}
       </Button>
     ))}
@@ -73,7 +149,11 @@ const Pills = <T extends string>({ options, chosen, onToggle }: { options: { val
 const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () => void; focus?: boolean }) => {
   const { register, setValue } = useFormContext<Values>();
   const name = `rows.${index}` as const;
-  const [presets, cardinality, kept] = useWatch<Values>({ name: [`${name}.presets`, `${name}.cardinality`, `${name}.kept`] }) as [ShapePreset[], FeatureCardinality, LinkableInput[]];
+  const [presets, cardinality, kept, whenMode, whenKept] = useWatch<Values>({
+    name: [`${name}.presets`, `${name}.cardinality`, `${name}.kept`, `${name}.whenMode`, `${name}.whenKept`],
+  }) as [ShapePreset[], FeatureCardinality, LinkableInput[], Offered, FeatureConditionInput[]];
+  const [searchProtocols] = useProtocolOptionsLazyQuery();
+  const [searchKinds] = useCategoryKindOptionsLazyQuery();
   const toggle = (preset: ShapePreset) =>
     setValue(`${name}.presets`, presets.includes(preset) ? presets.filter((p) => p !== preset) : [...presets, preset], { shouldDirty: true });
 
@@ -97,7 +177,7 @@ const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () =>
       <Textarea rows={2} placeholder="What it is, for whoever links something to it: where AnkG first rises above half its maximum" aria-label="Description" {...register(`${name}.description`)} />
       <div className="grid gap-1">
         <span className="text-xs text-muted-foreground">Can be {presets.length === 0 && !kept.length ? "(nothing picked: any shape or data)" : ""}</span>
-        <Pills options={SHAPE_PRESETS} chosen={presets} onToggle={toggle} />
+        <Pills options={PRESET_OPTIONS} chosen={presets} onToggle={toggle} />
         <Input className="h-8" placeholder="Other models, comma-separated: @mikro/meshcollection, @elektro/trace" aria-label="Other models" {...register(`${name}.identifiers`)} />
         {kept.length > 0 && (
           <span className="text-xs text-muted-foreground">
@@ -105,6 +185,34 @@ const FeatureRow = ({ index, onRemove, focus }: { index: number; onRemove: () =>
           </span>
         )}
       </div>
+      <div className="grid gap-1.5">
+        <span className="text-xs text-muted-foreground">Offered</span>
+        <Pills options={OFFERED} chosen={[whenMode]} onToggle={(value) => setValue(`${name}.whenMode`, value, { shouldDirty: true })} />
+        {whenMode !== "EVERYWHERE" && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <GraphQLSearchField name={`${name}.whenProtocol`} label="After" description="The procedure; none: any" searchQuery={searchProtocols} />
+            <GraphQLListSearchField
+              name={`${name}.whenKinds`}
+              label="With"
+              description="Reagents it applied, any of them (anti-AnkG)"
+              searchQuery={searchKinds}
+              additionalVariables={REAGENTS}
+            />
+          </div>
+        )}
+        {whenMode !== "EVERYWHERE" && whenKept.length > 0 && (
+          <span className="text-xs text-muted-foreground">
+            And {whenKept.length} more condition{whenKept.length === 1 ? "" : "s"}, kept as declared.
+          </span>
+        )}
+      </div>
+      <Textarea
+        rows={2}
+        className="font-mono text-xs"
+        placeholder={'Its symbol, a logo blok in BSX: <Blok context="logo">…</Blok>. Empty: drawn by its name'}
+        aria-label="Symbol"
+        {...register(`${name}.symbol`)}
+      />
     </div>
   );
 };
@@ -123,9 +231,19 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
     ...rows.filter((row) => keyOf(row.key)).map((row) => ({ key: keyOf(row.key), label: row.label.trim() || null })),
   ];
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "rows" });
-  // A narrowed `general` is kept as it is: this form leaves it alone.
+  // A narrowed or drawn `general` is kept as it is: this form leaves it alone.
   const general = kind.features.find((feature) => feature.general);
-  const keptGeneral = general && general.linkables.length > 0 ? [{ key: GENERAL_FEATURE, linkables: general.linkables.map(({ identifier, requires }) => ({ identifier, requires: requires.map(({ key, operator, value }) => ({ key, operator, value })) })) }] : [];
+  const keptGeneral =
+    general && (general.linkables.length > 0 || general.symbol || general.when)
+      ? [
+          {
+            key: GENERAL_FEATURE,
+            linkables: general.linkables.map(({ identifier, requires }) => ({ identifier, requires: requires.map(({ key, operator, value }) => ({ key, operator, value })) })),
+            symbol: general.symbol?.source,
+            when: general.when ? { mode: general.when.mode, conditions: general.when.conditions.map(conditionInputOf) } : undefined,
+          },
+        ]
+      : [];
   // The input is built inside the submit, so a measure's range that is no number is reported in the dialog.
   const { submit } = useDialogSubmit(
     ({ rows, measures }: Values) =>
@@ -143,6 +261,8 @@ export const EditKindFeaturesForm = ({ kind, adding = false }: { kind: DetailEnt
                   description: row.description.trim() || undefined,
                   cardinality: row.cardinality,
                   linkables: linkablesOf(row.presets, row.identifiers.split(","), row.kept),
+                  symbol: row.symbol.trim() || undefined,
+                  when: whenInputOf(row),
                 })),
             ],
             measures: filledRows(measures).map(inputOf),

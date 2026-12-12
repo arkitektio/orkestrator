@@ -277,6 +277,16 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  kindFeature: (
+    <PageHelp
+      intro="One feature of a kind: a part a shape, a mask label or data can say it is (a soma, an AIS start), with every place that marks it and the data about it, across all of the kind's entities."
+      steps={[
+        <>The symbols say which shapes may mark it: the same as the annotate tools'.</>,
+        <>Click a row's data to open it, or its entity to see that one thing.</>,
+        <>A curator changes the features (and their symbols) with <b>Edit features</b>.</>,
+      ]}
+    />
+  ),
   entityKindData: (
     <PageHelp
       intro="The data measuring something of this kind, newest first: uploads and data that came on its own. What was computed from it is reached from its card."
