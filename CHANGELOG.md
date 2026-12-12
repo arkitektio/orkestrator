@@ -1,3 +1,10 @@
+# [8.61.0](https://github.com/arkitektio/orkestrator/compare/v8.60.0...v8.61.0) (2026-12-12)
+
+
+### Features
+
+* **mikro:** ⌘K finds entities and kinds by name ([a84c6fe](https://github.com/arkitektio/orkestrator/commit/a84c6fe4a8e273427fffd93933dc760a23c0a8a1))
+
 # [8.60.0](https://github.com/arkitektio/orkestrator/compare/v8.59.0...v8.60.0) (2026-12-12)
 
 
