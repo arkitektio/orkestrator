@@ -37,6 +37,15 @@ export const KUVERT_HELP = {
       ]}
     />
   ),
+  trash: (
+    <PageHelp
+      intro="Categories, task lists and tasks you deleted (and, for admins, providers), each with what went along with it. Deleted mail is not here: it goes to the mailbox’s own Trash folder."
+      steps={[
+        <>Press <b>Restore</b> to bring it back as it was.</>,
+        <>Admins can <b>Purge</b> it: deleted for good. A category's keyword leaves the mail on the server only then, if you asked for that when deleting.</>,
+      ]}
+    />
+  ),
   accounts: (
     <PageHelp
       intro="Your mailboxes: the mail accounts linked here, whose mail you read and send from this app."
@@ -50,6 +59,7 @@ export const KUVERT_HELP = {
       tips={[
         <>A red warning triangle on a mailbox means it needs attention, usually a new sign-in. Open it to see what is wrong.</>,
         <>A new mailbox is private until you share it. Removing one only drops the mail stored here; the mail on the server is untouched.</>,
+        <>To keep a mailbox you no longer use, <b>Retire</b> it from its page instead: its mail stays here, read-only. Turn on <b>Retired</b> to see retired mailboxes.</>,
         <>If the dialog says your organization has no provider set up, an admin has to add one under <b>Providers</b> first.</>,
       ]}
     />

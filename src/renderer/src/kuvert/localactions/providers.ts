@@ -81,7 +81,8 @@ export const PROVIDER_ACTIONS: Record<string, Action> = {
     ...buildDeleteAction({
       title: "Delete provider",
       identifier: PROVIDER,
-      description: "Remove the provider; only one no mailbox goes through can go",
+      description: "Move the provider to Recently deleted (restorable); only one no mailbox goes through can go",
+      verb: { present: "Delete", past: "Deleted", reversible: true },
       service: "kuvert",
       typename: "MailProvider",
       mutation: DeleteProviderDocument,

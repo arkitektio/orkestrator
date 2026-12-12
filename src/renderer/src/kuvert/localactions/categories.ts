@@ -107,7 +107,7 @@ export const CATEGORY_ACTIONS: Record<string, Action> = {
   },
   "kuvert-delete-category": {
     title: "Delete category",
-    description: "Delete the category; its mail stays where it is. Hold Shift to also take its keyword off the mail on the server",
+    description: "Move the category to Recently deleted (restorable); its mail stays where it is. Hold Shift to also take its keyword off the mail on the server once purged",
     icon: Trash2,
     conditions: [{ type: "identifier", identifier: CATEGORY }, { type: "nopartner" }],
     execute: async ({ services, state, confirm, modifiers, onProgress }) => {
@@ -121,11 +121,13 @@ export const CATEGORY_ACTIONS: Record<string, Action> = {
       const what = categories.length === 1 ? categories[0].name : `${categories.length} categories`;
       const ok = await confirm({
         title: `Delete ${what}?`,
-        description: removeKeywords
-          ? `The mail stays; its keyword${keywords.length === 1 ? ` ${keywords[0].keyword} is` : "s are"} also taken off the mail on the server.`
-          : keywords.length > 0
-            ? "The mail stays, and keeps its keyword on the server (other mail clients still see it). Hold Shift to also remove the keyword."
-            : "The mail stays where it is; only the category goes.",
+        description:
+          (removeKeywords
+            ? `The mail stays; its keyword${keywords.length === 1 ? ` ${keywords[0].keyword} is` : "s are"} taken off the mail on the server once purged.`
+            : keywords.length > 0
+              ? "The mail stays, and keeps its keyword on the server (other mail clients still see it). Hold Shift to also remove the keyword once purged."
+              : "The mail stays where it is; only the category goes.") +
+          " It can be restored from Recently deleted until purged.",
         confirmLabel: "Delete",
         destructive: true,
       });

@@ -51,6 +51,8 @@ export type Attachment = {
   contentId?: Maybe<Scalars['String']['output']>;
   /** The MIME type. */
   contentType: Scalars['String']['output'];
+  /** The other attachments of this organization holding the same bytes: the same stored file, or one whose `digest` and size are this one's (the same document sent in several mails). Empty while the digest is owed; read only */
+  duplicates: Array<Attachment>;
   /** The file name, as the sender gave it. */
   filename: Scalars['String']['output'];
   id: Scalars['ID']['output'];
@@ -144,6 +146,10 @@ export type BigFileStore = {
   bucket: Scalars['String']['output'];
   /** The client-provided content type for the uploaded file. */
   contentType?: Maybe<Scalars['String']['output']>;
+  /** What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed */
+  digest?: Maybe<Scalars['String']['output']>;
+  /** How `digest` was computed: `sha256-composite` */
+  digestAlgorithm?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   /** The object key/path within the datalayer bucket. */
   key: Scalars['String']['output'];
@@ -153,8 +159,16 @@ export type BigFileStore = {
   originalFileName?: Maybe<Scalars['String']['output']>;
   /** The object-store URI of the file */
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
+  /** A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof */
+  sample?: Maybe<Scalars['String']['output']>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a big file. */
@@ -162,10 +176,12 @@ export type BigFileUploadGrant = {
   __typename?: 'BigFileUploadGrant';
   accessKey: Scalars['String']['output'];
   bucket: Scalars['String']['output'];
+  checksumAlgorithm: Scalars['String']['output'];
   expiresIn: Scalars['Int']['output'];
   key: Scalars['String']['output'];
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
+  partSize: Scalars['ByteCount']['output'];
   path: Scalars['String']['output'];
   region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
@@ -536,6 +552,8 @@ export type MailAccount = {
   pushMoves: Scalars['Boolean']['output'];
   /** Read/unread is pushed to the server (else kept here). */
   pushSeen: Scalars['Boolean']['output'];
+  /** Set while the mailbox is retired (read-only, never synced); null while in use. */
+  retirement?: Maybe<Retirement>;
   /** Append sent mail to the Sent folder (off for Gmail and Microsoft, which keep a copy themselves). */
   saveSentCopy: Scalars['Boolean']['output'];
   /** Whether folders, moves and flags live on the server (IMAP). On POP3 flags are local and moves are refused. */
@@ -577,6 +595,9 @@ export type MailAccountFoldersArgs = {
 /**
  * One linked mailbox: where it lives, how to log in, and how far it is synced.
  *
+ * A mailbox no longer used is retired (archived): read-only, out of lists, never synced or
+ * pushed, its stored mail kept, until it is reinstated.
+ *
  * ``secret`` holds the password (PASSWORD) or the refresh token (XOAUTH2), and
  * ``access_token`` the current OAuth access token -- both Fernet-encrypted
  * (:mod:`mail.crypto`), never exposed and never written to history rows.
@@ -589,6 +610,7 @@ export type MailAccountFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   mine?: InputMaybe<Scalars['Boolean']['input']>;
   provider?: InputMaybe<Scalars['ID']['input']>;
+  retired?: InputMaybe<Scalars['Boolean']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   status?: InputMaybe<MailAccountStatus>;
 };
@@ -1026,7 +1048,7 @@ export type Mutation = {
   createTask: Task;
   /** Create a task list. */
   createTaskList: TaskList;
-  /** Delete a category. */
+  /** Trash a category. */
   deleteCategory: Scalars['ID']['output'];
   /** Take everything kuvert holds in a collaboration (by its key) out of it: its guests read none of it here any more. lok's collaboration and its grants stay. */
   deleteCollaboration: Scalars['ID']['output'];
@@ -1034,11 +1056,11 @@ export type Mutation = {
   deleteMailAccount: Scalars['ID']['output'];
   /** Delete messages (into Trash, or for good). */
   deleteMessages: DeleteResult;
-  /** Admins: remove a provider no mailbox goes through. */
+  /** Admins: trash a provider no mailbox goes through. */
   deleteProvider: Scalars['ID']['output'];
-  /** Delete a task. */
+  /** Trash a task. */
   deleteTask: Scalars['ID']['output'];
-  /** Delete a task list; its tasks stay, on no list. */
+  /** Trash a task list; its tasks show on no list. */
   deleteTaskList: Scalars['ID']['output'];
   /** Finalize the caller's file upload after the client has written the object. */
   finishBigfileUpload: BigFileStore;
@@ -1048,18 +1070,26 @@ export type Mutation = {
   markMessagesRead: Array<Message>;
   /** Move messages to another folder of their mailbox. */
   moveMessages: Array<Message>;
+  /** Admins: delete what was trashed for good (a KEYWORD category's keyword leaves the server if its trashing asked). */
+  purgeTrash: Scalars['ID']['output'];
   /** Push the due changes of several mailboxes now: these, or every visible one with pending changes. */
   pushAllMailChanges: Array<PushResult>;
   /** Push a mailbox's due changes now. */
   pushMailChanges: PushResult;
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
   refreshBigfileUpload: BigFileUploadGrant;
+  /** Bring a retired mailbox back into use (owner only). */
+  reinstateMailAccount: MailAccount;
   /** Take mail out of a collaboration, with what it brought that nothing else there needs. */
   removeFromCollaboration: Collaboration;
   /** Request temporary S3 credentials to upload one file (an attachment to send). */
   requestBigfileUpload: BigFileUploadGrant;
+  /** Bring back what was trashed together; who may delete it may restore it. */
+  restoreTrash: Scalars['ID']['output'];
   /** The same login again (a fresh openUrl if the old one cannot be reused). */
   resumeAuth: AuthSession;
+  /** Retire a mailbox no longer used (owner only): read-only, out of lists, never synced. Not the mail Archive folder. */
+  retireMailAccount: MailAccount;
   /** Queue failed changes again: these, or every failed change of a mailbox. */
   retryMailChanges: Array<MailChange>;
   /** Drop local-only and queued flag changes of messages: back to what the server has. */
@@ -1218,6 +1248,11 @@ export type MutationMoveMessagesArgs = {
 };
 
 
+export type MutationPurgeTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationPushAllMailChangesArgs = {
   accounts?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
@@ -1233,6 +1268,11 @@ export type MutationRefreshBigfileUploadArgs = {
 };
 
 
+export type MutationReinstateMailAccountArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationRemoveFromCollaborationArgs = {
   input: CollaborationObjectInput;
 };
@@ -1243,8 +1283,19 @@ export type MutationRequestBigfileUploadArgs = {
 };
 
 
+export type MutationRestoreTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationResumeAuthArgs = {
   state: Scalars['String']['input'];
+};
+
+
+export type MutationRetireMailAccountArgs = {
+  id: Scalars['ID']['input'];
+  reason?: Scalars['String']['input'];
 };
 
 
@@ -1529,7 +1580,7 @@ export type Query = {
   collaborationsStats: CollaborationStats;
   /** A mailbox by id. */
   mailAccount: MailAccount;
-  /** The mailboxes the caller sees: their own, shared with them, and the organization's. */
+  /** The mailboxes the caller sees: their own, shared with them, and the organization's. Retired ones only when the filters ask (`retired`, `ids`). */
   mailAccounts: Array<MailAccount>;
   /** Changes made here that have not reached the server yet (pending or failed), oldest first. */
   mailChanges: Array<MailChange>;
@@ -1547,7 +1598,7 @@ export type Query = {
   mailProviders: Array<MailProvider>;
   /** A message by id. */
   message: Message;
-  /** Messages of the visible mailboxes (paginated, filterable — `search` also matches by meaning — and orderable). */
+  /** Messages of the visible mailboxes (paginated, filterable — `search` also matches by meaning — and orderable). A retired mailbox's only when the filters name it, a folder or a conversation. */
   messages: Array<Message>;
   /** How many messages match the filters. */
   messagesCount: Scalars['Int']['output'];
@@ -1569,10 +1620,12 @@ export type Query = {
   tasksCount: Scalars['Int']['output'];
   /** A conversation by id. */
   thread: Thread;
-  /** Conversations of the visible mailboxes (paginated, filterable, orderable). */
+  /** Conversations of the visible mailboxes (paginated, filterable, orderable). A retired mailbox's only when the filters name it, a folder or a conversation. */
   threads: Array<Thread>;
   /** How many conversations match the filters (for a list header). */
   threadsCount: Scalars['Int']['output'];
+  /** Categories, task lists, tasks and (admins) providers in the trash that the caller may restore, newest first. */
+  trash: Array<Trash>;
 };
 
 
@@ -1752,6 +1805,18 @@ export type RequestBigFileUploadInput = {
   originalFileName: Scalars['String']['input'];
 };
 
+/** A mailbox's retirement: read-only and out of lists until reinstated. */
+export type Retirement = {
+  __typename?: 'Retirement';
+  /** When it was retired. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** Why it was retired. */
+  reason: Scalars['String']['output'];
+  /** Who retired it. */
+  user?: Maybe<User>;
+};
+
 /** Transport security of a connection. TLS: Implicit TLS (IMAPS 993, POP3S 995, SMTPS 465); STARTTLS: Plain connection upgraded with STARTTLS (IMAP 143, POP3 110, SMTP 587); NONE: No encryption (only when the deployment allows it). */
 export enum Security {
   None = 'NONE',
@@ -1867,6 +1932,14 @@ export type StartOAuthLinkInput = {
   redirectUrl?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** How hot a store's bytes are kept. */
+export enum StorageTier {
+  Archive = 'ARCHIVE',
+  Auto = 'AUTO',
+  Cool = 'COOL',
+  Hot = 'HOT'
+}
+
 export type Subscription = {
   __typename?: 'Subscription';
   /** A login as it is now, then whenever it changes, until it is no longer PENDING. Only its starter may watch it. */
@@ -1929,7 +2002,7 @@ export type Task = {
   latestMessage?: Maybe<Message>;
   /** The task's conversations with who put them there; only those in mailboxes the caller can still see. */
   links: Array<TaskThread>;
-  /** The list it is on, if any. */
+  /** The list the task is on; null: none, or one in the trash. */
   list?: Maybe<TaskList>;
   /** Free notes. */
   notes: Scalars['String']['output'];
@@ -2138,6 +2211,22 @@ export type ThreadOrder =
   { lastMessageAt: Ordering; messageCount?: never; }
   |  { lastMessageAt?: never; messageCount: Ordering; };
 
+/** Rows trashed together: restorable until purged. */
+export type Trash = {
+  __typename?: 'Trash';
+  /** How many rows of each model went with it: {'app.Model': 3}. */
+  contents: Scalars['JSON']['output'];
+  /** When they were trashed. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** The id of the row that was trashed. */
+  rootId: Scalars['ID']['output'];
+  /** What was trashed: `mail.Category`, `mail.TaskList`, `mail.Task` or `mail.MailProvider`. */
+  rootModel: Scalars['String']['output'];
+  /** Who trashed them. */
+  user?: Maybe<User>;
+};
+
 /** Take back changes that have not reached the server: by change, or every one of some messages. */
 export type UndoMailChangesInput = {
   changes?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -2294,7 +2383,7 @@ export type WorkflowShare = {
   unknown: Array<Scalars['String']['output']>;
 };
 
-export type _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Task | TaskList | TaskThread | Thread | User;
+export type _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User;
 
 export type _Service = {
   __typename?: '_Service';
@@ -2304,7 +2393,7 @@ export type _Service = {
 export type ListMailAccountFragment = { __typename?: 'MailAccount', id: string, name: string, emailAddress: string, displayName: string, provider: Provider, status: MailAccountStatus, protocol: Protocol, visibility: Visibility, authMethod: AuthMethod, lastSyncedAt?: string | null, lastError?: string | null, lastErrorCode?: MailErrorCode | null, syncing: boolean, canSend: boolean, isOwner: boolean, unreadCount: number, pendingChanges: number, failedChanges: number, mailProvider?: (
     { __typename?: 'MailProvider' }
     & MailProviderRefFragment
-  ) | null };
+  ) | null, retirement?: { __typename?: 'Retirement', id: string } | null };
 
 export type MailAccountFragment = (
   { __typename?: 'MailAccount', incomingHost: string, incomingPort: number, incomingSecurity: Security, smtpHost?: string | null, smtpPort?: number | null, smtpSecurity: Security, username: string, saveSentCopy: boolean, popLeaveOnServer: boolean, pushSeen: boolean, pushFlagged: boolean, pushMoves: boolean, pushDeletes: boolean, pushKeywords: boolean, capabilities: Array<string>, backfillDone: boolean, serverSideFolders: boolean, createdAt: string, creator?: { __typename?: 'User', id: string, sub: string, preferredUsername: string } | null, sharedWith: Array<{ __typename?: 'User', id: string, sub: string, preferredUsername: string }>, folders: Array<(
@@ -2313,7 +2402,10 @@ export type MailAccountFragment = (
   )>, categories: Array<(
     { __typename?: 'Category' }
     & CategoryFragment
-  )> }
+  )>, retirement?: (
+    { __typename?: 'Retirement' }
+    & RetirementFragment
+  ) | null }
   & ListMailAccountFragment
 );
 
@@ -2345,6 +2437,10 @@ export type DetailMailFolderFragment = (
   ) }
   & MailFolderFragment
 );
+
+export type KuvertTrashFragment = { __typename?: 'Trash', id: string, rootId: string, rootModel: string, contents: any, createdAt: string, user?: { __typename?: 'User', id: string, sub: string } | null };
+
+export type RetirementFragment = { __typename?: 'Retirement', id: string, reason: string, createdAt: string, user?: { __typename?: 'User', id: string, sub: string } | null };
 
 export type AddressFragment = { __typename?: 'Address', name: string, address: string };
 
@@ -2662,6 +2758,41 @@ export type FinishBigfileUploadMutationVariables = Exact<{
 
 
 export type FinishBigfileUploadMutation = { __typename?: 'Mutation', finishBigfileUpload: { __typename?: 'BigFileStore', id: string, originalFileName?: string | null, sizeBytes?: number | null } };
+
+export type RestoreKuvertTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RestoreKuvertTrashMutation = { __typename?: 'Mutation', restoreTrash: string };
+
+export type PurgeKuvertTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PurgeKuvertTrashMutation = { __typename?: 'Mutation', purgeTrash: string };
+
+export type RetireMailAccountMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  reason?: Scalars['String']['input'];
+}>;
+
+
+export type RetireMailAccountMutation = { __typename?: 'Mutation', retireMailAccount: (
+    { __typename?: 'MailAccount' }
+    & MailAccountFragment
+  ) };
+
+export type ReinstateMailAccountMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ReinstateMailAccountMutation = { __typename?: 'Mutation', reinstateMailAccount: (
+    { __typename?: 'MailAccount' }
+    & MailAccountFragment
+  ) };
 
 export type MessageStateFragment = { __typename?: 'Message', id: string, flags: Array<string>, isRead: boolean, isFlagged: boolean, isAnswered: boolean, syncState: SyncState, categories: Array<(
     { __typename?: 'Category' }
@@ -3056,6 +3187,14 @@ export type GetMailFolderQuery = { __typename?: 'Query', mailFolder: (
     & DetailMailFolderFragment
   ) };
 
+export type ListKuvertTrashQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ListKuvertTrashQuery = { __typename?: 'Query', trash: Array<(
+    { __typename?: 'Trash' }
+    & KuvertTrashFragment
+  )> };
+
 export type ListMessagesQueryVariables = Exact<{
   filters?: InputMaybe<MessageFilter>;
   ordering?: Array<MessageOrder> | MessageOrder;
@@ -3322,6 +3461,9 @@ export const ListMailAccountFragmentDoc = gql`
   mailProvider {
     ...MailProviderRef
   }
+  retirement {
+    id
+  }
 }
     ${MailProviderRefFragmentDoc}`;
 export const MailFolderFragmentDoc = gql`
@@ -3362,6 +3504,17 @@ export const CategoryFragmentDoc = gql`
   }
 }
     ${CategoryChipFragmentDoc}`;
+export const RetirementFragmentDoc = gql`
+    fragment Retirement on Retirement {
+  id
+  reason
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+    `;
 export const MailAccountFragmentDoc = gql`
     fragment MailAccount on MailAccount {
   ...ListMailAccount
@@ -3399,10 +3552,14 @@ export const MailAccountFragmentDoc = gql`
   categories {
     ...Category
   }
+  retirement {
+    ...Retirement
+  }
 }
     ${ListMailAccountFragmentDoc}
 ${MailFolderFragmentDoc}
-${CategoryFragmentDoc}`;
+${CategoryFragmentDoc}
+${RetirementFragmentDoc}`;
 export const AuthSessionFragmentDoc = gql`
     fragment AuthSession on AuthSession {
   state
@@ -3459,6 +3616,19 @@ export const DetailMailFolderFragmentDoc = gql`
 }
     ${MailFolderFragmentDoc}
 ${ListMailAccountFragmentDoc}`;
+export const KuvertTrashFragmentDoc = gql`
+    fragment KuvertTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+    `;
 export const ListMessageFragmentDoc = gql`
     fragment ListMessage on Message {
   id
@@ -4526,6 +4696,135 @@ export function useFinishBigfileUploadMutation(baseOptions?: ApolloReactHooks.Mu
 export type FinishBigfileUploadMutationHookResult = ReturnType<typeof useFinishBigfileUploadMutation>;
 export type FinishBigfileUploadMutationResult = Apollo.MutationResult<FinishBigfileUploadMutation>;
 export type FinishBigfileUploadMutationOptions = Apollo.BaseMutationOptions<FinishBigfileUploadMutation, FinishBigfileUploadMutationVariables>;
+export const RestoreKuvertTrashDocument = gql`
+    mutation RestoreKuvertTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+    `;
+export type RestoreKuvertTrashMutationFn = Apollo.MutationFunction<RestoreKuvertTrashMutation, RestoreKuvertTrashMutationVariables>;
+
+/**
+ * __useRestoreKuvertTrashMutation__
+ *
+ * To run a mutation, you first call `useRestoreKuvertTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRestoreKuvertTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [restoreKuvertTrashMutation, { data, loading, error }] = useRestoreKuvertTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useRestoreKuvertTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RestoreKuvertTrashMutation, RestoreKuvertTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RestoreKuvertTrashMutation, RestoreKuvertTrashMutationVariables>(RestoreKuvertTrashDocument, options);
+      }
+export type RestoreKuvertTrashMutationHookResult = ReturnType<typeof useRestoreKuvertTrashMutation>;
+export type RestoreKuvertTrashMutationResult = Apollo.MutationResult<RestoreKuvertTrashMutation>;
+export type RestoreKuvertTrashMutationOptions = Apollo.BaseMutationOptions<RestoreKuvertTrashMutation, RestoreKuvertTrashMutationVariables>;
+export const PurgeKuvertTrashDocument = gql`
+    mutation PurgeKuvertTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+    `;
+export type PurgeKuvertTrashMutationFn = Apollo.MutationFunction<PurgeKuvertTrashMutation, PurgeKuvertTrashMutationVariables>;
+
+/**
+ * __usePurgeKuvertTrashMutation__
+ *
+ * To run a mutation, you first call `usePurgeKuvertTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePurgeKuvertTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [purgeKuvertTrashMutation, { data, loading, error }] = usePurgeKuvertTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePurgeKuvertTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PurgeKuvertTrashMutation, PurgeKuvertTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<PurgeKuvertTrashMutation, PurgeKuvertTrashMutationVariables>(PurgeKuvertTrashDocument, options);
+      }
+export type PurgeKuvertTrashMutationHookResult = ReturnType<typeof usePurgeKuvertTrashMutation>;
+export type PurgeKuvertTrashMutationResult = Apollo.MutationResult<PurgeKuvertTrashMutation>;
+export type PurgeKuvertTrashMutationOptions = Apollo.BaseMutationOptions<PurgeKuvertTrashMutation, PurgeKuvertTrashMutationVariables>;
+export const RetireMailAccountDocument = gql`
+    mutation RetireMailAccount($id: ID!, $reason: String! = "") {
+  retireMailAccount(id: $id, reason: $reason) {
+    ...MailAccount
+  }
+}
+    ${MailAccountFragmentDoc}`;
+export type RetireMailAccountMutationFn = Apollo.MutationFunction<RetireMailAccountMutation, RetireMailAccountMutationVariables>;
+
+/**
+ * __useRetireMailAccountMutation__
+ *
+ * To run a mutation, you first call `useRetireMailAccountMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRetireMailAccountMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [retireMailAccountMutation, { data, loading, error }] = useRetireMailAccountMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      reason: // value for 'reason'
+ *   },
+ * });
+ */
+export function useRetireMailAccountMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RetireMailAccountMutation, RetireMailAccountMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RetireMailAccountMutation, RetireMailAccountMutationVariables>(RetireMailAccountDocument, options);
+      }
+export type RetireMailAccountMutationHookResult = ReturnType<typeof useRetireMailAccountMutation>;
+export type RetireMailAccountMutationResult = Apollo.MutationResult<RetireMailAccountMutation>;
+export type RetireMailAccountMutationOptions = Apollo.BaseMutationOptions<RetireMailAccountMutation, RetireMailAccountMutationVariables>;
+export const ReinstateMailAccountDocument = gql`
+    mutation ReinstateMailAccount($id: ID!) {
+  reinstateMailAccount(id: $id) {
+    ...MailAccount
+  }
+}
+    ${MailAccountFragmentDoc}`;
+export type ReinstateMailAccountMutationFn = Apollo.MutationFunction<ReinstateMailAccountMutation, ReinstateMailAccountMutationVariables>;
+
+/**
+ * __useReinstateMailAccountMutation__
+ *
+ * To run a mutation, you first call `useReinstateMailAccountMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useReinstateMailAccountMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [reinstateMailAccountMutation, { data, loading, error }] = useReinstateMailAccountMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useReinstateMailAccountMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ReinstateMailAccountMutation, ReinstateMailAccountMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ReinstateMailAccountMutation, ReinstateMailAccountMutationVariables>(ReinstateMailAccountDocument, options);
+      }
+export type ReinstateMailAccountMutationHookResult = ReturnType<typeof useReinstateMailAccountMutation>;
+export type ReinstateMailAccountMutationResult = Apollo.MutationResult<ReinstateMailAccountMutation>;
+export type ReinstateMailAccountMutationOptions = Apollo.BaseMutationOptions<ReinstateMailAccountMutation, ReinstateMailAccountMutationVariables>;
 export const SetMessageFlagsDocument = gql`
     mutation SetMessageFlags($input: SetMessageFlagsInput!) {
   setMessageFlags(input: $input) {
@@ -5907,6 +6206,40 @@ export function useGetMailFolderLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type GetMailFolderQueryHookResult = ReturnType<typeof useGetMailFolderQuery>;
 export type GetMailFolderLazyQueryHookResult = ReturnType<typeof useGetMailFolderLazyQuery>;
 export type GetMailFolderQueryResult = Apollo.QueryResult<GetMailFolderQuery, GetMailFolderQueryVariables>;
+export const ListKuvertTrashDocument = gql`
+    query ListKuvertTrash {
+  trash {
+    ...KuvertTrash
+  }
+}
+    ${KuvertTrashFragmentDoc}`;
+
+/**
+ * __useListKuvertTrashQuery__
+ *
+ * To run a query within a React component, call `useListKuvertTrashQuery` and pass it any options that fit your needs.
+ * When your component renders, `useListKuvertTrashQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useListKuvertTrashQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useListKuvertTrashQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ListKuvertTrashQuery, ListKuvertTrashQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ListKuvertTrashQuery, ListKuvertTrashQueryVariables>(ListKuvertTrashDocument, options);
+      }
+export function useListKuvertTrashLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ListKuvertTrashQuery, ListKuvertTrashQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ListKuvertTrashQuery, ListKuvertTrashQueryVariables>(ListKuvertTrashDocument, options);
+        }
+export type ListKuvertTrashQueryHookResult = ReturnType<typeof useListKuvertTrashQuery>;
+export type ListKuvertTrashLazyQueryHookResult = ReturnType<typeof useListKuvertTrashLazyQuery>;
+export type ListKuvertTrashQueryResult = Apollo.QueryResult<ListKuvertTrashQuery, ListKuvertTrashQueryVariables>;
 export const ListMessagesDocument = gql`
     query ListMessages($filters: MessageFilter, $ordering: [MessageOrder!]! = [], $pagination: OffsetPaginationInput) {
   messages(filters: $filters, ordering: $ordering, pagination: $pagination) {

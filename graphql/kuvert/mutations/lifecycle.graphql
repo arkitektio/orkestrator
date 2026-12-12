@@ -1,0 +1,19 @@
+mutation RestoreKuvertTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+
+mutation PurgeKuvertTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+
+mutation RetireMailAccount($id: ID!, $reason: String! = "") {
+  retireMailAccount(id: $id, reason: $reason) {
+    ...MailAccount
+  }
+}
+
+mutation ReinstateMailAccount($id: ID!) {
+  reinstateMailAccount(id: $id) {
+    ...MailAccount
+  }
+}

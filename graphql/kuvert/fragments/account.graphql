@@ -20,6 +20,9 @@ fragment ListMailAccount on MailAccount {
   mailProvider {
     ...MailProviderRef
   }
+  retirement {
+    id
+  }
 }
 
 fragment MailAccount on MailAccount {
@@ -57,6 +60,9 @@ fragment MailAccount on MailAccount {
   }
   categories {
     ...Category
+  }
+  retirement {
+    ...Retirement
   }
 }
 

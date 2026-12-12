@@ -7,6 +7,7 @@ import { ComposeForm } from "./forms/ComposeForm";
 import { LinkMailboxForm } from "./forms/LinkMailboxForm";
 import { CreateProviderForm, EditProviderForm } from "./forms/ProviderForm";
 import { MoveMessagesForm } from "./forms/MoveMessagesForm";
+import { RetireMailboxForm } from "./forms/RetireMailboxForm";
 import { ShareMailAccountForm } from "./forms/ShareMailAccountForm";
 import { SnoozeTaskForm } from "./forms/SnoozeTaskForm";
 import { TaskForm } from "./forms/TaskForm";
@@ -30,4 +31,5 @@ export const KUVERT_DIALOGS = {
   kuvertaddtotask: AddToTaskForm,
   kuverttasklist: TaskListForm,
   kuvertsnooze: SnoozeTaskForm,
+  kuvertretireaccount: RetireMailboxForm,
 };

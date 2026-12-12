@@ -1,0 +1,21 @@
+fragment KuvertTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+
+fragment Retirement on Retirement {
+  id
+  reason
+  createdAt
+  user {
+    id
+    sub
+  }
+}

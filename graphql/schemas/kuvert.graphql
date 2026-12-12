@@ -33,6 +33,11 @@ type Attachment {
   """The MIME type."""
   contentType: String!
 
+  """
+  The other attachments of this organization holding the same bytes: the same stored file, or one whose `digest` and size are this one's (the same document sent in several mails). Empty while the digest is owed; read only
+  """
+  duplicates: [Attachment!]!
+
   """The file name, as the sender gave it."""
   filename: String!
   id: ID!
@@ -151,6 +156,14 @@ type BigFileStore {
 
   """The client-provided content type for the uploaded file."""
   contentType: String
+
+  """
+  What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed
+  """
+  digest: String
+
+  """How `digest` was computed: `sha256-composite`"""
+  digestAlgorithm: String
   id: ID!
 
   """The object key/path within the datalayer bucket."""
@@ -168,19 +181,37 @@ type BigFileStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
+  A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof
+  """
+  sample: String
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a big file."""
 type BigFileUploadGrant {
   accessKey: String!
   bucket: String!
+  checksumAlgorithm: String!
   expiresIn: Int!
   key: String!
   maxBytes: ByteCount!
   originalFileName: String
+  partSize: ByteCount!
   path: String!
   region: String!
   secretKey: String!
@@ -714,6 +745,11 @@ type MailAccount {
   pushSeen: Boolean!
 
   """
+  Set while the mailbox is retired (read-only, never synced); null while in use.
+  """
+  retirement: Retirement
+
+  """
   Append sent mail to the Sent folder (off for Gmail and Microsoft, which keep a copy themselves).
   """
   saveSentCopy: Boolean!
@@ -754,6 +790,9 @@ type MailAccount {
 """
 One linked mailbox: where it lives, how to log in, and how far it is synced.
 
+A mailbox no longer used is retired (archived): read-only, out of lists, never synced or
+pushed, its stored mail kept, until it is reinstated.
+
 ``secret`` holds the password (PASSWORD) or the refresh token (XOAUTH2), and
 ``access_token`` the current OAuth access token -- both Fernet-encrypted
 (:mod:`mail.crypto`), never exposed and never written to history rows.
@@ -766,6 +805,7 @@ input MailAccountFilter {
   ids: [ID!]
   mine: Boolean
   provider: ID
+  retired: Boolean
   search: String
   status: MailAccountStatus
 }
@@ -1358,7 +1398,7 @@ type Mutation {
   """Create a task list."""
   createTaskList(input: CreateTaskListInput!): TaskList!
 
-  """Delete a category."""
+  """Trash a category."""
   deleteCategory(id: ID!, removeKeywords: Boolean! = false): ID!
 
   """
@@ -1372,13 +1412,13 @@ type Mutation {
   """Delete messages (into Trash, or for good)."""
   deleteMessages(input: DeleteMessagesInput!): DeleteResult!
 
-  """Admins: remove a provider no mailbox goes through."""
+  """Admins: trash a provider no mailbox goes through."""
   deleteProvider(id: ID!): ID!
 
-  """Delete a task."""
+  """Trash a task."""
   deleteTask(id: ID!): ID!
 
-  """Delete a task list; its tasks stay, on no list."""
+  """Trash a task list; its tasks show on no list."""
   deleteTaskList(id: ID!): ID!
 
   """
@@ -1396,6 +1436,11 @@ type Mutation {
   moveMessages(input: MoveMessagesInput!): [Message!]!
 
   """
+  Admins: delete what was trashed for good (a KEYWORD category's keyword leaves the server if its trashing asked).
+  """
+  purgeTrash(id: ID!): ID!
+
+  """
   Push the due changes of several mailboxes now: these, or every visible one with pending changes.
   """
   pushAllMailChanges(accounts: [ID!] = null): [PushResult!]!
@@ -1408,6 +1453,9 @@ type Mutation {
   """
   refreshBigfileUpload(input: RefreshUploadInput!): BigFileUploadGrant!
 
+  """Bring a retired mailbox back into use (owner only)."""
+  reinstateMailAccount(id: ID!): MailAccount!
+
   """
   Take mail out of a collaboration, with what it brought that nothing else there needs.
   """
@@ -1419,9 +1467,19 @@ type Mutation {
   requestBigfileUpload(input: RequestBigFileUploadInput!): BigFileUploadGrant!
 
   """
+  Bring back what was trashed together; who may delete it may restore it.
+  """
+  restoreTrash(id: ID!): ID!
+
+  """
   The same login again (a fresh openUrl if the old one cannot be reused).
   """
   resumeAuth(state: String!): AuthSession!
+
+  """
+  Retire a mailbox no longer used (owner only): read-only, out of lists, never synced. Not the mail Archive folder.
+  """
+  retireMailAccount(id: ID!, reason: String! = ""): MailAccount!
 
   """
   Queue failed changes again: these, or every failed change of a mailbox.
@@ -1740,7 +1798,7 @@ type Query {
   mailAccount(id: ID!): MailAccount!
 
   """
-  The mailboxes the caller sees: their own, shared with them, and the organization's.
+  The mailboxes the caller sees: their own, shared with them, and the organization's. Retired ones only when the filters ask (`retired`, `ids`).
   """
   mailAccounts(filters: MailAccountFilter, pagination: OffsetPaginationInput): [MailAccount!]!
 
@@ -1777,7 +1835,7 @@ type Query {
   message(id: ID!): Message!
 
   """
-  Messages of the visible mailboxes (paginated, filterable — `search` also matches by meaning — and orderable).
+  Messages of the visible mailboxes (paginated, filterable — `search` also matches by meaning — and orderable). A retired mailbox's only when the filters name it, a folder or a conversation.
   """
   messages(filters: MessageFilter, ordering: [MessageOrder!]! = [], pagination: OffsetPaginationInput): [Message!]!
 
@@ -1814,12 +1872,17 @@ type Query {
   thread(id: ID!): Thread!
 
   """
-  Conversations of the visible mailboxes (paginated, filterable, orderable).
+  Conversations of the visible mailboxes (paginated, filterable, orderable). A retired mailbox's only when the filters name it, a folder or a conversation.
   """
   threads(filters: ThreadFilter, ordering: [ThreadOrder!]! = [], pagination: OffsetPaginationInput): [Thread!]!
 
   """How many conversations match the filters (for a list header)."""
   threadsCount(filters: ThreadFilter = null): Int!
+
+  """
+  Categories, task lists, tasks and (admins) providers in the trash that the caller may restore, newest first.
+  """
+  trash: [Trash!]!
 }
 
 """A recipient."""
@@ -1843,6 +1906,19 @@ input RequestBigFileUploadInput {
   contentType: String = null
   fileSize: ByteCount!
   originalFileName: String!
+}
+
+"""A mailbox's retirement: read-only and out of lists until reinstated."""
+type Retirement {
+  """When it was retired."""
+  createdAt: DateTime!
+  id: ID!
+
+  """Why it was retired."""
+  reason: String!
+
+  """Who retired it."""
+  user: User
 }
 
 """
@@ -1997,6 +2073,14 @@ input StartOAuthLinkInput {
   redirectUrl: String = null
 }
 
+"""How hot a store's bytes are kept."""
+enum StorageTier {
+  ARCHIVE
+  AUTO
+  COOL
+  HOT
+}
+
 type Subscription {
   """
   A login as it is now, then whenever it changes, until it is no longer PENDING. Only its starter may watch it.
@@ -2074,7 +2158,7 @@ type Task {
   """
   links: [TaskThread!]!
 
-  """The list it is on, if any."""
+  """The list the task is on; null: none, or one in the trash."""
   list: TaskList
 
   """Free notes."""
@@ -2326,6 +2410,27 @@ input ThreadOrder @oneOf {
   messageCount: Ordering
 }
 
+"""Rows trashed together: restorable until purged."""
+type Trash {
+  """How many rows of each model went with it: {'app.Model': 3}."""
+  contents: JSON!
+
+  """When they were trashed."""
+  createdAt: DateTime!
+  id: ID!
+
+  """The id of the row that was trashed."""
+  rootId: ID!
+
+  """
+  What was trashed: `mail.Category`, `mail.TaskList`, `mail.Task` or `mail.MailProvider`.
+  """
+  rootModel: String!
+
+  """Who trashed them."""
+  user: User
+}
+
 """
 Take back changes that have not reached the server: by change, or every one of some messages.
 """
@@ -2529,7 +2634,7 @@ type WorkflowShare {
 
 scalar _Any
 
-union _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Task | TaskList | TaskThread | Thread | User
+union _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User
 
 type _Service {
   sdl: String!

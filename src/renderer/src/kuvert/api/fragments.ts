@@ -17,10 +17,12 @@
       "Message",
       "Organization",
       "OutgoingMessage",
+      "Retirement",
       "Task",
       "TaskList",
       "TaskThread",
       "Thread",
+      "Trash",
       "User"
     ]
   }

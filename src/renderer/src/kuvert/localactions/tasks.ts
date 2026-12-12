@@ -171,7 +171,8 @@ export const TASK_ACTIONS: Record<string, Action> = {
   "kuvert-task-delete": buildDeleteAction({
     title: "Delete task",
     identifier: TASK,
-    description: "Delete the task; its conversations and mail stay",
+    description: "Move the task to Recently deleted (restorable); its conversations and mail stay",
+    verb: { present: "Delete", past: "Deleted", reversible: true },
     service: "kuvert",
     typename: "Task",
     mutation: DeleteTaskDocument,
@@ -201,7 +202,8 @@ export const TASK_ACTIONS: Record<string, Action> = {
   "kuvert-tasklist-delete": buildDeleteAction({
     title: "Delete list",
     identifier: TASKLIST,
-    description: "Delete the list; its tasks stay, on no list",
+    description: "Move the list to Recently deleted (restorable); its tasks stay, on no list until it is restored",
+    verb: { present: "Delete", past: "Deleted", reversible: true },
     service: "kuvert",
     typename: "TaskList",
     mutation: DeleteTaskListDocument,

@@ -22,6 +22,7 @@ import TaskListPage from "./pages/TaskListPage";
 import TaskPage from "./pages/TaskPage";
 import TasksPage from "./pages/TasksPage";
 import ThreadPage from "./pages/ThreadPage";
+import TrashPage from "./pages/TrashPage";
 import { SMART_MAILBOXES } from "./smartMailboxes";
 import CategoriesPage from "./pages/CategoriesPage";
 import TaskListsPage from "./pages/TaskListsPage";
@@ -56,6 +57,7 @@ export const KuvertModule: React.FC = () => (
         )}
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="tasklists" element={<TaskListsPage />} />
+        <Route path="deleted" element={<TrashPage />} />
         {/* Folders are an account's; threads and messages are read in the mailboxes. */}
         <Route path="folders" element={<Navigate to="../accounts" relative="path" replace />} />
         <Route path="threads" element={<Navigate to=".." relative="path" replace />} />

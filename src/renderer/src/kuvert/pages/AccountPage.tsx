@@ -4,10 +4,16 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { PageAction } from "@/core/ui/page-action";
 import Timestamp from "@/core/ui/timestamp";
-import { PenSquare, RefreshCw } from "lucide-react";
+import { ArchivedBanner } from "@/core/lifecycle/ArchivedBanner";
+import { Archive, ArchiveRestore, PenSquare, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "@/core/notify";
-import { useGetMailAccountQuery, useSyncMailAccountMutation } from "../api/graphql";
+import {
+  ListMailAccountsDocument,
+  useGetMailAccountQuery,
+  useReinstateMailAccountMutation,
+  useSyncMailAccountMutation,
+} from "../api/graphql";
 import { AccountChanges, changesRoute } from "../components/changes/AccountChanges";
 import { InfoList } from "../components/InfoList";
 import { ProblemBanner } from "../components/ProblemBanner";
@@ -19,7 +25,12 @@ import { MailAccount } from "../linkers";
 /** A mailbox: what is wrong with it (if anything), and its settings: names, what goes to the server, folders, categories, sign-in. */
 const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch }) => {
   const account = data.mailAccount;
-  const { openSheet } = useDialog();
+  const { openSheet, openDialog } = useDialog();
+  const retired = account.retirement;
+  const [reinstate, { loading: reinstating }] = useReinstateMailAccountMutation({
+    variables: { id: account.id },
+    refetchQueries: [ListMailAccountsDocument],
+  });
   const [sync, { loading: syncing }] = useSyncMailAccountMutation({ variables: { id: account.id } });
   const server = (host?: string | null, port?: number | null, security?: string) =>
     host ? `${host}:${port ?? ""} (${security?.toLowerCase()})` : null;
@@ -35,7 +46,8 @@ const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch 
             size="sm"
             collapse="icon"
             icon={<RefreshCw className={"h-4 w-4" + (syncing || account.syncing ? " animate-spin" : "")} />}
-            disabled={syncing || account.syncing}
+            disabled={syncing || account.syncing || !!retired}
+            title={retired ? "A retired mailbox is not synced" : undefined}
             onClick={() =>
               sync()
                 .then((r) => {
@@ -52,7 +64,7 @@ const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch 
           >
             Sync now
           </PageAction>
-          {account.canSend && (
+          {account.canSend && !retired && (
             <PageAction
               size="sm"
               collapse="icon"
@@ -62,6 +74,31 @@ const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch 
               Compose
             </PageAction>
           )}
+          {account.isOwner &&
+            (retired ? (
+              <PageAction
+                size="sm"
+                collapse="icon"
+                icon={<ArchiveRestore className="h-4 w-4" />}
+                disabled={reinstating}
+                onClick={() =>
+                  reinstate()
+                    .then(() => toast.success("Mailbox reinstated"))
+                    .catch(reportKuvertErrorAs("Couldn't reinstate the mailbox"))
+                }
+              >
+                Reinstate
+              </PageAction>
+            ) : (
+              <PageAction
+                size="sm"
+                collapse="icon"
+                icon={<Archive className="h-4 w-4" />}
+                onClick={() => openDialog("kuvertretireaccount", { id: account.id }, { size: "small" })}
+              >
+                Retire
+              </PageAction>
+            ))}
           <MailAccount.ObjectButton alwaysShow object={account} />
         </>
       }
@@ -88,6 +125,8 @@ const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch 
               ["Last synced", account.lastSyncedAt && <Timestamp date={account.lastSyncedAt} relative />],
               ["Backfill", account.backfillDone ? "complete" : "in progress"],
               ["Linked", <Timestamp date={account.createdAt} relative />],
+              ["Retired", retired && <Timestamp date={retired.createdAt} relative />],
+              ["Why", retired?.reason],
               [
                 "Linked by",
                 account.creator && <StructureDisplay identifier="@lok/user" id={account.creator.sub} variant="chip" />,
@@ -108,6 +147,11 @@ const AccountPage = asDetailQueryRoute(useGetMailAccountQuery, ({ data, refetch 
       }
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3">
+        {retired && (
+          <ArchivedBanner label="Retired" archive={retired}>
+            Read-only: never synced or sent from.
+          </ArchivedBanner>
+        )}
         <ProblemBanner account={account} />
         <AccountChanges account={account} />
         <AccountSettings account={account} />

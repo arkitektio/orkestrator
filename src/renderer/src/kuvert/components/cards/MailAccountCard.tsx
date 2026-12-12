@@ -1,3 +1,4 @@
+import { Badge } from "@/core/ui/badge";
 import { Card } from "@/core/ui/card";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { ListMailAccountFragment, MailAccountStatus } from "../../api/graphql";
@@ -15,6 +16,11 @@ const MailAccountCard = ({ item }: { item: ListMailAccountFragment }) => {
             {item.name || item.emailAddress}
           </MailAccount.DetailLink>
           <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {item.retirement && (
+              <Badge variant="secondary" className="text-[10px]">
+                Retired
+              </Badge>
+            )}
             {item.syncing && <RefreshCw className="h-3 w-3 animate-spin" aria-label="Syncing" />}
             {trouble && <TriangleAlert className="h-3 w-3 text-destructive" aria-label="Needs attention" />}
             {item.unreadCount > 0 && <span>{item.unreadCount} unread</span>}

@@ -393,7 +393,7 @@ export const KUVERT_ACTIONS: Record<string, Action> = {
   "kuvert-delete-account": buildDeleteAction({
     title: "Remove mailbox",
     identifier: ACCOUNT,
-    description: "Unlink the mailbox and drop its synced mail here; mail on the server is untouched",
+    description: "Unlink the mailbox and drop its synced mail here for good; mail on the server is untouched (Retire keeps it, read-only)",
     service: "kuvert",
     typename: "MailAccount",
     mutation: DeleteMailAccountDocument,
