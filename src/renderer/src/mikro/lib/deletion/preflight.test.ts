@@ -29,6 +29,29 @@ describe("summarizePreflights", () => {
     expect(summary.casualtyKeys).toEqual(["dataset:4"]);
   });
 
+  it("never skips a target its own preflight lists, and follows the server on cascade", () => {
+    // A kind's preflight names the kind itself among what goes, and its things.
+    const summary = summarizePreflights(
+      [
+        {
+          id: "5",
+          preflight: preflight(
+            "entitykind:5",
+            [
+              { key: "entitykind:5", kind: LineageNodeKind.EntityKind, name: "Neuron" },
+              { key: "entity:9", kind: LineageNodeKind.Entity, name: "Neuron 9" },
+            ],
+          ) as never,
+        },
+      ],
+      5,
+      "trash",
+    );
+    expect(summary.skipIds).toEqual([]);
+    expect(summary.casualtyCount).toBe(1);
+    expect(summary.needsCascade).toBe(true);
+  });
+
   it("carries blockers and the other cascades", () => {
     const summary = summarizePreflights([
       {

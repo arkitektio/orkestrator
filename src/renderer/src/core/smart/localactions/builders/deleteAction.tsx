@@ -4,6 +4,7 @@ import {
   NormalizedCache,
   TypedDocumentNode,
 } from "@apollo/client";
+import { describeError } from "@/core/notify";
 import { Trash2 } from "lucide-react";
 import { Action, ResolveActionServices } from "../LocalActionProvider";
 import type { Service } from "@/core/connection/arkitekt/types";
@@ -38,6 +39,8 @@ export type DeletePreflightSummary = {
   skipIds: string[];
   /** The service's keys of what would go along (mikro: `<kind>:<id>`), for cache upkeep. */
   casualtyKeys: string[];
+  /** The service says a plain delete would be refused: send `cascade`, whatever was counted. */
+  needsCascade?: boolean;
 };
 
 /** One structure, or several that the action deletes alike (the kinds of one model). */
@@ -134,7 +137,7 @@ export const buildDeleteAction = <
           : `Cannot ${verb.present.toLowerCase()}: ${summary.blockers.join(" ")}`,
       );
     }
-    const cascade = (summary?.casualtyCount ?? 0) > 0;
+    const cascade = !!summary?.needsCascade || (summary?.casualtyCount ?? 0) > 0;
 
     if (cascade && summary) {
       const confirmed = await confirm({
@@ -203,9 +206,12 @@ export const buildDeleteAction = <
     service.cache.gc();
 
     if (failures.length > 0) {
+      // One target: its own reason, as the server gave it. Several: how many,
+      // and the first reason (the console has each).
+      if (targets.length === 1) throw failures[0].error;
       const succeeded = targets.length - failures.length;
       throw new Error(
-        `${verb.past} ${succeeded} of ${targets.length} — ${failures.length} failed.`,
+        `${verb.past} ${succeeded} of ${targets.length} — ${failures.length} failed: ${describeError(failures[0].error).message}`,
       );
     }
 

@@ -101,7 +101,13 @@ export function summarizePreflights(
     for (const { label, count } of preflight.cascadeCounts) counts.set(label, (counts.get(label) ?? 0) + count);
   }
   const outside = [...casualties.values()].filter((casualty) => !targetKeys.has(casualty.key));
-  const skipIds = entries.filter((entry) => casualties.has(keyOf(entry.preflight))).map((entry) => entry.id);
+  // Skipped only when ANOTHER target's cascade takes it: a preflight that lists
+  // its own target (a kind's does) must not keep that target from being deleted.
+  const skipIds = entries
+    .filter((entry) =>
+      entries.some((other) => other !== entry && other.preflight.casualties.some((casualty) => casualty.key === keyOf(entry.preflight))),
+    )
+    .map((entry) => entry.id);
 
   const named = outside.slice(0, shown).map((casualty) => `${casualty.name || casualty.id} (${KIND_LABEL[casualty.kind].toLowerCase()})`);
   const more = outside.length > shown ? ` and ${outside.length - shown} more` : "";
@@ -132,6 +138,7 @@ export function summarizePreflights(
     truncated,
     skipIds,
     casualtyKeys: outside.map((casualty) => casualty.key),
+    needsCascade: entries.some((entry) => entry.preflight.needsCascade),
   };
 }
 
