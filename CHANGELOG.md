@@ -1,3 +1,18 @@
+# [8.62.0](https://github.com/arkitektio/orkestrator/compare/v8.61.0...v8.62.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **mikro:** an event's filled-in participants and values keep their brand pill ([89cbebf](https://github.com/arkitektio/orkestrator/commit/89cbebf0954dcb61164ada3b99f8de8b2618380a))
+* **mikro:** an event's time and which steps it shows live in the Info sidebar ([7a0fd81](https://github.com/arkitektio/orkestrator/commit/7a0fd81db79de66c9950e4a8215833368cea30e1))
+
+
+### Features
+
+* **mikro:** a recorded event reads as its protocol's text, filled in ([8ccdc05](https://github.com/arkitektio/orkestrator/commit/8ccdc05db499546519ab7465c70b02cf5a68e1e7))
+* **mikro:** a Shape filter on home, built from axes with a little schematic ([b296a64](https://github.com/arkitektio/orkestrator/commit/b296a64bcd4cb7d78b461f5ed75e6d71f595848b))
+* **mikro:** an event's participants apart by in, through and out ([9aaa39b](https://github.com/arkitektio/orkestrator/commit/9aaa39b75f52870f47eb4182f75d8280dd1fbfef))
+
 # [8.61.0](https://github.com/arkitektio/orkestrator/compare/v8.60.0...v8.61.0) (2026-12-12)
 
 
