@@ -145,6 +145,8 @@ export const ProcedureEventPage = ({
                 'Version followed',
                 `v${version.number}${version.number !== protocol.version.number ? ` (now v${protocol.version.number})` : ''}`
               ],
+              // The text shown is the current one when the version followed had no steps written.
+              ['Steps shown', written !== version && `as written in v${written.number}: v${version.number} had none`],
               ['Start', <When key="start" at={event.start} time />],
               ['End', event.end && <When key="end" at={event.end} time />],
               ['Took', duration(event.start, event.end)],
@@ -201,20 +203,7 @@ export const ProcedureEventPage = ({
     >
       <PageBody>
         {/* Drawn as the protocol is: its name the title, the steps it followed under it, read as what happened (the entities in place of the roles). */}
-        <ProtocolSheet
-          meta={
-            <>
-              Done <When at={event.start} time />
-              {event.end && (
-                <>
-                  {' '}
-                  to <When at={event.end} time />
-                </>
-              )}
-              {written !== version && <> · steps as written in v{written.number}: v{version.number} had none</>}
-            </>
-          }
-        >
+        <ProtocolSheet>
           <ProcedureView
             value={steps}
             media={written.media}
