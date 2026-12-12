@@ -57,7 +57,6 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
   const protocol = data.protocol;
   const { openDialog } = useDialog();
   const latest = protocol.versions[0];
-  const declared = protocol.roles.filter((role) => !role.implicit).length;
   const navigate = useNavigate();
   const edit = () => navigate(editProtocolLink(protocol.id));
 
@@ -123,16 +122,7 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
     >
       <PageBody>
         {/* The steps are the protocol: its name is their title (their first block), who takes part and what is noted are named in them, and listed at the side. */}
-        <ProtocolSheet
-          head={
-            <>
-              <Chip>v{protocol.version.number}</Chip>
-              <Chip>
-                {declared} {declared === 1 ? "role" : "roles"}
-              </Chip>
-            </>
-          }
-        >
+        <ProtocolSheet>
           <ProtocolDocument protocol={protocol} />
         </ProtocolSheet>
         <Runs protocol={protocol.id} />
