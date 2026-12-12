@@ -1,0 +1,6 @@
+# What was deleted and can still come back: the trash page.
+query ListMikroTrashes {
+  trashes {
+    ...MikroTrash
+  }
+}

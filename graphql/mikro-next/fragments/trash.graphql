@@ -1,0 +1,13 @@
+# One trashing: what went (its root, as `app.Model` and id), how many of each model went
+# with it, who and when. Restorable until purged (or the trash empties itself).
+fragment MikroTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}

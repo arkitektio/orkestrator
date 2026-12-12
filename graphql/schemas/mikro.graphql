@@ -4156,6 +4156,44 @@ input ColumnSummaryInput {
 }
 
 """
+A remark on an object; a thread is the comments on one object, replies under what they answer.
+"""
+type Comment {
+  """The subject of who wrote it"""
+  author: String
+  createdAt: DateTime!
+
+  """The body: paragraphs and quotes of text, links and mentions"""
+  descendants: JSON!
+  editedAt: DateTime
+  id: ID!
+
+  """The structure of the object it is on: @mikro/entity"""
+  identifier: String
+
+  """The subjects of whom it mentions"""
+  mentions: [String!]!
+
+  """The id of the object it is on"""
+  object: ID!
+
+  """The comment it answers"""
+  parent: ID
+
+  """The comments answering it, oldest first"""
+  replies: [Comment!]!
+
+  """When it was resolved; null while it is open"""
+  resolvedAt: DateTime
+
+  """The subject of who resolved it"""
+  resolvedBy: String
+
+  """The body as plain text"""
+  text: String!
+}
+
+"""
 A discrete coordinate an annotation is pinned to, e.g. a timepoint or a channel
 """
 type Coordinate {
@@ -4755,6 +4793,21 @@ input CreateClassMentionInput {
   kindKey: String = null
   source: MentionSourceInput!
   verb: ClassVerb!
+}
+
+"""A comment on an object, or a reply to one on it"""
+input CreateCommentInput {
+  """The body: paragraphs and quotes of text, links and mentions"""
+  descendants: JSON!
+
+  """The structure of the object: @mikro/entity"""
+  identifier: String!
+
+  """The object's id"""
+  object: ID!
+
+  """The comment it answers, on the same object"""
+  parent: ID = null
 }
 
 """
@@ -5970,15 +6023,18 @@ input DeleteDerivedInput {
 }
 
 """
-Delete by id; `cascade` also takes its parts, mentions, participations and relations
+Trash by id; `cascade` takes its parts, mentions, participations and relations into the same trash
 """
 input DeleteEntityInput {
   cascade: Boolean! = false
   id: ID!
 }
 
-"""Delete a kind nothing is of and nothing mentions"""
+"""
+Trash a kind; `cascade` takes its things (with their parts) and the class mentions of it into the same trash
+"""
 input DeleteEntityKindInput {
+  cascade: Boolean! = false
   id: ID!
 }
 
@@ -7353,6 +7409,16 @@ type EntityKind {
   """
   binds: [EntityKind!]!
   category: KindCategory!
+
+  """
+  The structure kinds its things may hold, as declared (walked through them when offering features)
+  """
+  contains: [EntityKind!]!
+
+  """
+  SUGGESTION: what it contains is offered first. RULE: nothing else may be part of its things
+  """
+  containsMode: RuleMode!
   createdAt: DateTime!
   description: String
 
@@ -7853,6 +7919,30 @@ enum FeatureCardinality {
 }
 
 """
+One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds
+"""
+type FeatureCondition {
+  """Reagent kinds the event applied, any of them; empty, any"""
+  appliedKinds: [EntityKind!]!
+
+  """The protocol; null, any procedure"""
+  protocol: Protocol
+}
+
+"""
+One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds
+"""
+input FeatureConditionInput {
+  """
+  Reagent kinds the event applied, any of them (anti-AnkG, anti-βIV-spectrin); left out, any
+  """
+  appliedKinds: [ID!] = null
+
+  """The protocol; left out, any procedure"""
+  protocol: ID = null
+}
+
+"""
 What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say
 """
 type FeatureLinkable {
@@ -7901,6 +7991,28 @@ type FeatureRequirement {
   key: String!
   operator: DescriptorOperator!
   value: JSON
+}
+
+"""When a feature is offered: its conditions, OR'd"""
+type FeatureWhen {
+  conditions: [FeatureCondition!]!
+
+  """
+  SUGGESTION: offered first where it holds. RULE: only there, and refused elsewhere
+  """
+  mode: RuleMode!
+}
+
+"""
+When a feature is offered: its conditions, OR'd, as a suggestion or a rule
+"""
+input FeatureWhenInput {
+  conditions: [FeatureConditionInput!]!
+
+  """
+  SUGGESTION: offered first where it holds. RULE: offered only there, and marking it elsewhere is refused
+  """
+  mode: RuleMode! = SUGGESTION
 }
 
 """
@@ -10375,6 +10487,17 @@ type KindFeature {
 
   """The feature it is part of, by key"""
   parent: String
+
+  """In `kindFeatures(markableIn:)`: its `when` holds for the sample there"""
+  suggested: Boolean!
+
+  """What it is drawn as; null: drawn by its name"""
+  symbol: KindSymbol
+
+  """
+  Where it is offered: its conditions, as a suggestion or a rule; null, everywhere
+  """
+  when: FeatureWhen
 }
 
 """Which kinds' features to list"""
@@ -10410,6 +10533,16 @@ input KindFeatureInput {
 
   """What may be it; none takes anything"""
   linkables: [FeatureLinkableInput!] = null
+
+  """
+  What it is drawn as: a logo blok in BSX (`<Blok context="logo">`), as a kind's symbol. Left out, it has none
+  """
+  symbol: String = null
+
+  """
+  Where it is offered (the AIS: on things immunostained for AnkG); left out, everywhere
+  """
+  when: FeatureWhenInput = null
 }
 
 """A kind's entry in a public database"""
@@ -12037,12 +12170,14 @@ type LineageNode {
 }
 
 """
-What a lineage node is: one of the containers, a file, or a shape. A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection
+What a lineage node is: one of the containers, a file, or a shape (a thing or a kind only in a delete's preflight). A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection
 """
 enum LineageNodeKind {
   ANNOTATION
   ANNOTATION_COLLECTION
   DATASET
+  ENTITY
+  ENTITY_KIND
   FILE
   FIXTURE
   MESH_COLLECTION
@@ -12325,6 +12460,9 @@ type MarkingOption {
 
   """How many shapes and mask labels mark this feature of it"""
   marks: Int!
+
+  """The feature's `when` holds for the thing: offered first"""
+  suggested: Boolean!
 
   """
   The feature is ONE and already marked: another mark is refused until that one is unlinked
@@ -13394,6 +13532,26 @@ type ModelChange {
   oldValueJson: JSON
 }
 
+"""Re-point a class mention: its id and who made it stay"""
+input MoveClassMentionInput {
+  """The feature of it; left out, the same"""
+  feature: String = null
+  id: ID!
+
+  """The kind it now shows; left out, the same"""
+  kind: ID = null
+}
+
+"""Re-point an instance mention: its id and who made it stay"""
+input MoveInstanceMentionInput {
+  """The thing it now is or is about; left out, the same"""
+  entity: ID = null
+
+  """The feature of it; left out, the same"""
+  feature: String = null
+  id: ID!
+}
+
 """
 Move a storage into another (a box to another rack), at a slot when that one has a layout; no parent, to the top of the tree
 """
@@ -13635,6 +13793,11 @@ type Mutation {
 
   """Say data shows a kind (LABELS) or one of it (CLASSIFIES)"""
   createClassMention(input: CreateClassMentionInput!): ClassMention!
+
+  """
+  Comment on an object, or answer a comment on it: paragraphs and quotes of text, links, and mentions of people and objects
+  """
+  createComment(input: CreateCommentInput!): Comment!
 
   """
   Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
@@ -13915,6 +14078,11 @@ type Mutation {
   deleteCollaboration(key: ID!): ID!
 
   """
+  Trash a comment with its replies: its author's (curators and admins: anyone's); restorable until purged
+  """
+  deleteComment(id: ID!): ID!
+
+  """
   Delete an unused shared coordinate system. Refused while any scene is rooted in it or any transformation edge touches it. This is the only door a shared space leaves through -- deleting a scene never deletes one. Other system kinds cascade with their owner and cannot be deleted directly
   """
   deleteCoordinateSystem(input: DeleteCoordinateSystemInput!): ID!
@@ -13925,11 +14093,13 @@ type Mutation {
   deleteDerived(input: DeleteDerivedInput!): [ID!]!
 
   """
-  Delete an entity; refused while it has parts, mentions, participations or relations unless `cascade`
+  Trash a thing; refused while it has parts, mentions, participations or relations unless `cascade`, which takes them along (see `preflightDeleteEntity`). Restorable until purged
   """
   deleteEntity(input: DeleteEntityInput!): ID!
 
-  """Delete a kind nothing is of and nothing mentions"""
+  """
+  Trash a kind; refused while anything is of it or labelled as it unless `cascade`, which takes those along (see `preflightDeleteEntityKind`). Restorable until purged
+  """
   deleteEntityKind(input: DeleteEntityKindInput!): ID!
 
   """
@@ -14109,6 +14279,16 @@ type Mutation {
   mergeSetups(input: MergeSetupsInput!): Setup!
 
   """
+  Re-point a class mention to another kind or feature (curators), checked as if made there; its id and provenance stay
+  """
+  moveClassMention(input: MoveClassMentionInput!): ClassMention!
+
+  """
+  Re-point an instance mention to another thing or feature (curators), checked as if made there; its id and provenance stay
+  """
+  moveInstanceMention(input: MoveInstanceMentionInput!): InstanceMention!
+
+  """
   Move a storage into another, at a slot (a box to another rack), or to the top of the tree
   """
   moveStorage(input: MoveStorageInput!): Storage!
@@ -14129,6 +14309,9 @@ type Mutation {
   Put an entity in a storage, at a slot; where it was is closed, so a move is one call
   """
   placeEntity(input: PlaceEntityInput!): Placement!
+
+  """Admins: delete a trashing for good, before the trash empties itself"""
+  purgeTrash(id: ID!): ID!
 
   """File annotation collections in a folder"""
   putAnnotationCollectionsInFolder(input: AssociateInput!): Folder!
@@ -14343,6 +14526,14 @@ type Mutation {
   """Request an upload grant for a Zarr store"""
   requestZarrUpload(input: RequestZarrUploadInput!): ZarrUploadGrant!
 
+  """Resolve a comment, or reopen it (`resolved: false`)"""
+  resolveComment(input: ResolveCommentInput!): Comment!
+
+  """
+  Bring back everything one trashing took; refused while a live row took one of its keys, or what it points at is in another trash
+  """
+  restoreTrash(id: ID!): ID!
+
   """Revert folder to a previous version"""
   revertFolder(input: RevertInput!): Folder!
 
@@ -14360,6 +14551,11 @@ type Mutation {
   Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays
   """
   setInstrumentSetup(input: SetInstrumentSetupInput!): Instrument!
+
+  """
+  Declare which structure kinds a kind's things may hold (curators), as a suggestion (offered first) or a rule (nothing else may be part of them)
+  """
+  setKindContains(input: SetKindContainsInput!): EntityKind!
 
   """
   Declare a kind's features (curators): the parts links name, what may be each, and how many
@@ -14440,6 +14636,9 @@ type Mutation {
   Restyle a chart layer of any kind: name, visibility, order, opacity, colour and its look
   """
   updateChartLayer(input: UpdateChartLayerInput!): ChartLayer!
+
+  """Change a comment's body: its author's (curators and admins: anyone's)"""
+  updateComment(input: UpdateCommentInput!): Comment!
 
   """
   Rename a shared coordinate system or anchor its clock. Shared spaces only -- an owned system's name is its container's business, and where data sits is an edge (updateTransformation), not a property of the space
@@ -17477,6 +17676,11 @@ type Query {
   colorByOptions(filters: ColumnOptionFilter = null, maxJoinDepth: Int! = 1, meshCollection: ID!, pagination: OffsetPaginationInput = null): [ColorByOption!]!
 
   """
+  The threads on an object (an entity, kind, event, protocol, project, dataset, annotation or collection), oldest first: comments answering none, each with its replies. `resolved` keeps open (false) or resolved (true) ones
+  """
+  commentsFor(identifier: String!, object: ID!, pagination: OffsetPaginationInput = null, resolved: Boolean = null): [Comment!]!
+
+  """
   List coordinate anchors (the hubs pinning metadata spokes to coordinates of an array, table or sparse dataset)
   """
   coordinateAnchors(filters: CoordinateAnchorFilter, pagination: OffsetPaginationInput): [CoordinateAnchor!]!
@@ -17727,6 +17931,9 @@ type Query {
   """List the memberships of the current organization (excluding bots)"""
   members: [Membership!]!
 
+  """The comments mentioning the caller, newest first"""
+  mentioningMe(pagination: OffsetPaginationInput = null, resolved: Boolean = null): [Comment!]!
+
   """Get a single mesh collection by ID"""
   meshCollection(id: ID!): MeshCollection!
 
@@ -17816,6 +18023,16 @@ type Query {
     """Only what the calling app made from it, as `deleteDerived`'s `ownOnly`"""
     ownOnly: Boolean! = false
   ): DeletePreflight!
+
+  """
+  What deleting this thing would take into the trash, without deleting it: its parts (transitively, nearest first), the mentions, participations, relations and placements of any of them, and what stops it. A plain delete is refused while it would take a part, mention, participation or relation along
+  """
+  preflightDeleteEntity(id: ID!): DeletePreflight!
+
+  """
+  What deleting this kind would take into the trash, without deleting it: its things with their parts, the class mentions of it, its behaviours and identifiers, and what stops it (a kind that names it, an atlas of it). A plain delete is refused while anything is of it or labelled as it
+  """
+  preflightDeleteEntityKind(id: ID!): DeletePreflight!
 
   """
   What deleting this file (the series converted out of it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it
@@ -18026,6 +18243,11 @@ type Query {
   List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations
   """
   transformations(filters: TransformationFilter, ordering: [TransformationOrder!]! = [], pagination: OffsetPaginationInput): [Transformation!]!
+
+  """
+  What the organization trashed (things and kinds, with what went along), newest first
+  """
+  trashes: [Trash!]!
 
   """
   Every space a lens could be shown in -- its own first, then the spaces it is registered into, nearest first -- with what it would be shown as in each (a chart, a grid, a scene) or why nothing can be, and which one `autoVisualize` takes when given the lens alone. Makes nothing
@@ -18528,6 +18750,12 @@ A piece of data living in a coordinate system. Data belongs to a space; the spac
 """
 union Resident = AnnotationCollection | AnnotationLens | ArrayDataset | ArrayLens | DataArray | Fixture | FixtureLens | MeshCollection | MeshLens | NetworkCollection | NetworkLens | ScalarDataset | SparseDataset | SparseLens | TableDataset | TableLens
 
+"""Resolve a comment, or reopen it"""
+input ResolveCommentInput {
+  id: ID!
+  resolved: Boolean! = true
+}
+
 """Input for reverting a folder to a previous history revision"""
 input RevertInput {
   """The ID of the provenance history entry to revert the folder to"""
@@ -18877,6 +19105,12 @@ type RuleCondition {
 input RuleConditionInput {
   equals: JSON!
   parameter: String!
+}
+
+"""Whether a curator's declaration suggests or rules"""
+enum RuleMode {
+  RULE
+  SUGGESTION
 }
 
 """The sample"""
@@ -19839,6 +20073,20 @@ Input for putting an instrument in a setup, moving it, or taking it out
 input SetInstrumentSetupInput {
   instrument: ID!
   setup: ID = null
+}
+
+"""What a kind's things may hold, and whether that suggests or rules"""
+input SetKindContainsInput {
+  """
+  Structure kinds; walked through them, so a Hippocampus listed here brings what it holds
+  """
+  contains: [ID!]!
+  kind: ID!
+
+  """
+  SUGGESTION: their features are offered first. RULE: nothing else may be part of its things
+  """
+  mode: RuleMode! = SUGGESTION
 }
 
 """
@@ -22302,6 +22550,31 @@ type TranslationTransformation implements Transformation {
   version: Int!
 }
 
+"""Rows trashed together: restorable as one until purged."""
+type Trash {
+  """The app it was trashed with."""
+  client: Client
+
+  """How many rows of each model went with it: {'entity.Entity': 3}."""
+  contents: JSON!
+
+  """When it was trashed."""
+  createdAt: DateTime!
+  id: ID!
+
+  """The id of the row that was trashed."""
+  rootId: ID!
+
+  """The model of the row that was trashed, as `app.Model`."""
+  rootModel: String!
+
+  """The task it was trashed under, if any."""
+  task: Task
+
+  """Who trashed it."""
+  user: User
+}
+
 """Unarchive a project: writable and listed again"""
 input UnarchiveProjectInput {
   id: ID!
@@ -22570,6 +22843,12 @@ input UpdateChartLayerInput {
   valueMax: Float = null
   valueMin: Float = null
   visible: Boolean = null
+}
+
+"""A new body for one's own comment"""
+input UpdateCommentInput {
+  descendants: JSON!
+  id: ID!
 }
 
 """

@@ -38,10 +38,34 @@ query KindSymbolTree($id: ID!) {
   }
 }
 
+# A kind's features' symbols, to draw one the first time (a feature has no id of its own:
+# it is its kind's, by key).
+query FeatureSymbolTree($kind: ID!) {
+  entityKind(id: $kind) {
+    id
+    features {
+      key
+      symbol {
+        hash
+        componentTree
+      }
+    }
+  }
+}
+
 # Search one public database for what a kind could be. Nothing is stored:
 # picking an entry fills the form it was searched from.
 query EntityKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
+    value: id
+    label: label
+  }
+}
+
+# Kinds of some categories, for a picker: the structure kinds a kind contains, the reagents a
+# feature's condition applied.
+query CategoryKindOptions($search: String, $values: [ID!], $category: [KindCategory!]) {
+  options: entityKinds(filters: { search: $search, ids: $values, category: $category }, pagination: { limit: 10 }) {
     value: id
     label: label
   }
@@ -488,9 +512,14 @@ query MarkingOptions($start: LineageRootInput!, $within: ID, $annotationKind: An
   }
 }
 
-# The kinds a new structure can be, with their features: the annotate tools' "New …" rows.
-query StructureKinds($search: String, $limit: Int! = 20) {
-  entityKinds(filters: { category: [STRUCTURE], search: $search }, ordering: [{ label: ASC }], pagination: { limit: $limit }) {
-    ...KindFeatures
+# The features a shape about to be drawn can be made a new structure's ("soma of a new
+# Neuron"): of the structure kinds inside the specimen where it is drawn, declared for its
+# shape. Without `annotationKind`, every feature of those kinds: which kinds are there.
+query MarkableFeatures($annotationKind: AnnotationKind, $markableIn: MarkableInInput!, $search: String) {
+  features: kindFeatures(filters: { annotationKind: $annotationKind, markableIn: $markableIn, search: $search }) {
+    ...KindFeature
+    kind {
+      ...KindRef
+    }
   }
 }

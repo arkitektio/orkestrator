@@ -4,8 +4,16 @@ mutation EnsureEntityKind($input: EnsureEntityKindInput!) {
   }
 }
 
-mutation DeleteEntityKind($id: ID!) {
-  deleteEntityKind(input: { id: $id })
+# The structure kinds a kind's things may hold, and whether only those (RULE).
+mutation SetKindContains($input: SetKindContainsInput!) {
+  setKindContains(input: $input) {
+    ...DetailEntityKind
+  }
+}
+
+# Into the trash: with `cascade`, its things (with their parts) and the labels of it go along.
+mutation DeleteEntityKind($id: ID!, $cascade: Boolean! = false) {
+  deleteEntityKind(input: { id: $id, cascade: $cascade })
 }
 
 mutation CreateEntity($input: CreateEntityInput!) {

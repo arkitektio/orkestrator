@@ -1,0 +1,9 @@
+# Bring back everything one trashing took.
+mutation RestoreMikroTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+
+# Admins: delete a trashing for good.
+mutation PurgeMikroTrash($id: ID!) {
+  purgeTrash(id: $id)
+}

@@ -32,6 +32,27 @@ fragment KindFeature on KindFeature {
   cardinality
   parent
   general
+  # What it is drawn as (a LOGO blok): the hash a drawing is kept under, and the BSX the
+  # features editor hands back, since setting a kind's features replaces each one whole.
+  symbol {
+    hash
+    source
+  }
+  # Where it is offered: after which procedure, with which reagents; a suggestion or a rule.
+  when {
+    mode
+    conditions {
+      protocol {
+        id
+        name
+      }
+      appliedKinds {
+        ...KindRef
+      }
+    }
+  }
+  # In `kindFeatures(markableIn:)`: its `when` holds for the sample there.
+  suggested
   linkables {
     identifier
     requires {
@@ -112,6 +133,12 @@ fragment DetailEntityKind on EntityKind {
   }
   features {
     ...KindFeature
+  }
+  # The structure kinds its things may hold: their features are offered (first, or only) where
+  # one of its things is imaged.
+  containsMode
+  contains {
+    ...ListEntityKind
   }
 }
 

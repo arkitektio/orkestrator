@@ -1,0 +1,14 @@
+# The threads on one object (an entity, kind, event, protocol, project, dataset, annotation
+# or collection), oldest first, open and resolved.
+query MikroCommentsFor($identifier: String!, $object: ID!) {
+  commentsFor(identifier: $identifier, object: $object) {
+    ...MikroComment
+  }
+}
+
+# The open comments mentioning the caller, newest first: home's "Needs you".
+query MikroMentions($limit: Int = 20) {
+  mentioningMe(resolved: false, pagination: { limit: $limit }) {
+    ...MikroMention
+  }
+}

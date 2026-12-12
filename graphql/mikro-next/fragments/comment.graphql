@@ -1,0 +1,30 @@
+# One comment, as the thread draws it. `descendants` is the Plate value it was written as
+# (core/comments/body.ts); `text` is the server's plain rendering of it.
+fragment MikroReply on Comment {
+  id
+  descendants
+  text
+  createdAt
+  editedAt
+  resolvedAt
+  author
+  resolvedBy
+  parent
+}
+
+# A thread: a comment answering none, with its replies (oldest first). Replies read one level.
+fragment MikroComment on Comment {
+  ...MikroReply
+  identifier
+  object
+  replies {
+    ...MikroReply
+  }
+}
+
+# A comment that mentions the caller: what it was on, so the row opens that.
+fragment MikroMention on Comment {
+  ...MikroReply
+  identifier
+  object
+}

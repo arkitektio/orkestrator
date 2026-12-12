@@ -1,0 +1,25 @@
+# A new thread on an object, or a reply (`parent`) on it.
+mutation CreateMikroComment($input: CreateCommentInput!) {
+  createComment(input: $input) {
+    ...MikroComment
+  }
+}
+
+# A new body for one's own comment (curators: anyone's).
+mutation UpdateMikroComment($input: UpdateCommentInput!) {
+  updateComment(input: $input) {
+    ...MikroComment
+  }
+}
+
+# Resolve a thread, or reopen it.
+mutation ResolveMikroComment($input: ResolveCommentInput!) {
+  resolveComment(input: $input) {
+    ...MikroComment
+  }
+}
+
+# Into the trash with its replies; restorable from mikro's trash.
+mutation DeleteMikroComment($id: ID!) {
+  deleteComment(id: $id)
+}

@@ -3136,6 +3136,34 @@ export type ColumnSummaryInput = {
   histogram?: Array<Scalars['Float']['input']>;
 };
 
+/** A remark on an object; a thread is the comments on one object, replies under what they answer. */
+export type Comment = {
+  __typename?: 'Comment';
+  /** The subject of who wrote it */
+  author?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** The body: paragraphs and quotes of text, links and mentions */
+  descendants: Scalars['JSON']['output'];
+  editedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['ID']['output'];
+  /** The structure of the object it is on: @mikro/entity */
+  identifier?: Maybe<Scalars['String']['output']>;
+  /** The subjects of whom it mentions */
+  mentions: Array<Scalars['String']['output']>;
+  /** The id of the object it is on */
+  object: Scalars['ID']['output'];
+  /** The comment it answers */
+  parent?: Maybe<Scalars['ID']['output']>;
+  /** The comments answering it, oldest first */
+  replies: Array<Comment>;
+  /** When it was resolved; null while it is open */
+  resolvedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The subject of who resolved it */
+  resolvedBy?: Maybe<Scalars['String']['output']>;
+  /** The body as plain text */
+  text: Scalars['String']['output'];
+};
+
 /** A discrete coordinate an annotation is pinned to, e.g. a timepoint or a channel */
 export type Coordinate = {
   __typename?: 'Coordinate';
@@ -3603,6 +3631,18 @@ export type CreateClassMentionInput = {
   kindKey?: InputMaybe<Scalars['String']['input']>;
   source: MentionSourceInput;
   verb: ClassVerb;
+};
+
+/** A comment on an object, or a reply to one on it */
+export type CreateCommentInput = {
+  /** The body: paragraphs and quotes of text, links and mentions */
+  descendants: Scalars['JSON']['input'];
+  /** The structure of the object: @mikro/entity */
+  identifier: Scalars['String']['input'];
+  /** The object's id */
+  object: Scalars['ID']['input'];
+  /** The comment it answers, on the same object */
+  parent?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Attach metadata spokes to an array, table or sparse dataset after ingest. Exactly one of `dataset`, `table` and `sparse` names the container; `anchor` carries the coordinates and the spokes. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
@@ -4554,14 +4594,15 @@ export type DeleteDerivedInput = {
   ownOnly?: Scalars['Boolean']['input'];
 };
 
-/** Delete by id; `cascade` also takes its parts, mentions, participations and relations */
+/** Trash by id; `cascade` takes its parts, mentions, participations and relations into the same trash */
 export type DeleteEntityInput = {
   cascade?: Scalars['Boolean']['input'];
   id: Scalars['ID']['input'];
 };
 
-/** Delete a kind nothing is of and nothing mentions */
+/** Trash a kind; `cascade` takes its things (with their parts) and the class mentions of it into the same trash */
 export type DeleteEntityKindInput = {
+  cascade?: Scalars['Boolean']['input'];
   id: Scalars['ID']['input'];
 };
 
@@ -5586,6 +5627,10 @@ export type EntityKind = {
   /** What it binds by affinity (its BINDS behaviours): an antigen, a species' IgG, DNA */
   binds: Array<EntityKind>;
   category: KindCategory;
+  /** The structure kinds its things may hold, as declared (walked through them when offering features) */
+  contains: Array<EntityKind>;
+  /** SUGGESTION: what it contains is offered first. RULE: nothing else may be part of its things */
+  containsMode: RuleMode;
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -5920,6 +5965,23 @@ export enum FeatureCardinality {
   One = 'ONE'
 }
 
+/** One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds */
+export type FeatureCondition = {
+  __typename?: 'FeatureCondition';
+  /** Reagent kinds the event applied, any of them; empty, any */
+  appliedKinds: Array<EntityKind>;
+  /** The protocol; null, any procedure */
+  protocol?: Maybe<Protocol>;
+};
+
+/** One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds */
+export type FeatureConditionInput = {
+  /** Reagent kinds the event applied, any of them (anti-AnkG, anti-βIV-spectrin); left out, any */
+  appliedKinds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The protocol; left out, any procedure */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say */
 export type FeatureLinkable = {
   __typename?: 'FeatureLinkable';
@@ -5956,6 +6018,21 @@ export type FeatureRequirement = {
   key: Scalars['String']['output'];
   operator: DescriptorOperator;
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** When a feature is offered: its conditions, OR'd */
+export type FeatureWhen = {
+  __typename?: 'FeatureWhen';
+  conditions: Array<FeatureCondition>;
+  /** SUGGESTION: offered first where it holds. RULE: only there, and refused elsewhere */
+  mode: RuleMode;
+};
+
+/** When a feature is offered: its conditions, OR'd, as a suggestion or a rule */
+export type FeatureWhenInput = {
+  conditions: Array<FeatureConditionInput>;
+  /** SUGGESTION: offered first where it holds. RULE: offered only there, and marking it elsewhere is refused */
+  mode?: RuleMode;
 };
 
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
@@ -7895,6 +7972,12 @@ export type KindFeature = {
   linkables: Array<FeatureLinkable>;
   /** The feature it is part of, by key */
   parent?: Maybe<Scalars['String']['output']>;
+  /** In `kindFeatures(markableIn:)`: its `when` holds for the sample there */
+  suggested: Scalars['Boolean']['output'];
+  /** What it is drawn as; null: drawn by its name */
+  symbol?: Maybe<KindSymbol>;
+  /** Where it is offered: its conditions, as a suggestion or a rule; null, everywhere */
+  when?: Maybe<FeatureWhen>;
 };
 
 /** Which kinds' features to list */
@@ -7920,6 +8003,10 @@ export type KindFeatureInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** What may be it; none takes anything */
   linkables?: InputMaybe<Array<FeatureLinkableInput>>;
+  /** What it is drawn as: a logo blok in BSX (`<Blok context="logo">`), as a kind's symbol. Left out, it has none */
+  symbol?: InputMaybe<Scalars['String']['input']>;
+  /** Where it is offered (the AIS: on things immunostained for AnkG); left out, everywhere */
+  when?: InputMaybe<FeatureWhenInput>;
 };
 
 /** A kind's entry in a public database */
@@ -9110,11 +9197,13 @@ export type LineageNode = {
   taskId?: Maybe<Scalars['ID']['output']>;
 };
 
-/** What a lineage node is: one of the containers, a file, or a shape. A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection */
+/** What a lineage node is: one of the containers, a file, or a shape (a thing or a kind only in a delete's preflight). A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection */
 export enum LineageNodeKind {
   Annotation = 'ANNOTATION',
   AnnotationCollection = 'ANNOTATION_COLLECTION',
   Dataset = 'DATASET',
+  Entity = 'ENTITY',
+  EntityKind = 'ENTITY_KIND',
   File = 'FILE',
   Fixture = 'FIXTURE',
   MeshCollection = 'MESH_COLLECTION',
@@ -9305,6 +9394,8 @@ export type MarkingOption = {
   label: Scalars['String']['output'];
   /** How many shapes and mask labels mark this feature of it */
   marks: Scalars['Int']['output'];
+  /** The feature's `when` holds for the thing: offered first */
+  suggested: Scalars['Boolean']['output'];
   /** The feature is ONE and already marked: another mark is refused until that one is unlinked */
   taken: Scalars['Boolean']['output'];
   /** `<entity id>:<feature key>`, as `featureOptions(values:)` takes it back */
@@ -10023,6 +10114,24 @@ export type ModelChange = {
   oldValueJson?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Re-point a class mention: its id and who made it stay */
+export type MoveClassMentionInput = {
+  /** The feature of it; left out, the same */
+  feature?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  /** The kind it now shows; left out, the same */
+  kind?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Re-point an instance mention: its id and who made it stay */
+export type MoveInstanceMentionInput = {
+  /** The thing it now is or is about; left out, the same */
+  entity?: InputMaybe<Scalars['ID']['input']>;
+  /** The feature of it; left out, the same */
+  feature?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+};
+
 /** Move a storage into another (a box to another rack), at a slot when that one has a layout; no parent, to the top of the tree */
 export type MoveStorageInput = {
   id: Scalars['ID']['input'];
@@ -10183,6 +10292,8 @@ export type Mutation = {
   createChartFromCoordinateSystem: Chart;
   /** Say data shows a kind (LABELS) or one of it (CLASSIFIES) */
   createClassMention: ClassMention;
+  /** Comment on an object, or answer a comment on it: paragraphs and quotes of text, links, and mentions of people and objects */
+  createComment: Comment;
   /** Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
   createCoordinateAnchor: CoordinateAnchor;
   /** Create a SHARED coordinate system (an ownerless space) and, in one call, author the edges registering any number of sources (datasets, table datasets, mesh collections, coordinate systems) into it */
@@ -10307,13 +10418,15 @@ export type Mutation = {
   deleteClassMention: Scalars['ID']['output'];
   /** Take everything mikro holds in a collaboration (by its key) out of it: whoever was granted it sees nothing of it here any more. lok's collaboration and its grants stay */
   deleteCollaboration: Scalars['ID']['output'];
+  /** Trash a comment with its replies: its author's (curators and admins: anyone's); restorable until purged */
+  deleteComment: Scalars['ID']['output'];
   /** Delete an unused shared coordinate system. Refused while any scene is rooted in it or any transformation edge touches it. This is the only door a shared space leaves through -- deleting a scene never deletes one. Other system kinds cascade with their owner and cannot be deleted directly */
   deleteCoordinateSystem: Scalars['ID']['output'];
   /** Delete everything made from one object -- derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset, transitively -- and keep the object. Every row is held to its own owner and delete guards before anything goes; one refusal deletes nothing. Answers the `<kind>:<id>` keys deleted; nothing made from it deletes nothing (`preflightDeleteDerived` lists what it takes) */
   deleteDerived: Array<Scalars['ID']['output']>;
-  /** Delete an entity; refused while it has parts, mentions, participations or relations unless `cascade` */
+  /** Trash a thing; refused while it has parts, mentions, participations or relations unless `cascade`, which takes them along (see `preflightDeleteEntity`). Restorable until purged */
   deleteEntity: Scalars['ID']['output'];
-  /** Delete a kind nothing is of and nothing mentions */
+  /** Trash a kind; refused while anything is of it or labelled as it unless `cascade`, which takes those along (see `preflightDeleteEntityKind`). Restorable until purged */
   deleteEntityKind: Scalars['ID']['output'];
   /** Delete an event, its participations and the mentions filing data under it; its history keeps them */
   deleteEvent: Scalars['ID']['output'];
@@ -10407,6 +10520,10 @@ export type Mutation = {
   mergeParts: Part;
   /** Merge setups: every revision moves into one, the emptied setups are deleted */
   mergeSetups: Setup;
+  /** Re-point a class mention to another kind or feature (curators), checked as if made there; its id and provenance stay */
+  moveClassMention: ClassMention;
+  /** Re-point an instance mention to another thing or feature (curators), checked as if made there; its id and provenance stay */
+  moveInstanceMention: InstanceMention;
   /** Move a storage into another, at a slot (a box to another rack), or to the top of the tree */
   moveStorage: Storage;
   /** Pin a kind to your home, or unpin it */
@@ -10419,6 +10536,8 @@ export type Mutation = {
   pinSceneSnapshot: SceneSnapshot;
   /** Put an entity in a storage, at a slot; where it was is closed, so a move is one call */
   placeEntity: Placement;
+  /** Admins: delete a trashing for good, before the trash empties itself */
+  purgeTrash: Scalars['ID']['output'];
   /** File annotation collections in a folder */
   putAnnotationCollectionsInFolder: Folder;
   /** File array datasets in a folder */
@@ -10521,6 +10640,10 @@ export type Mutation = {
   requestZarrAccess: ZarrAccessGrant;
   /** Request an upload grant for a Zarr store */
   requestZarrUpload: ZarrUploadGrant;
+  /** Resolve a comment, or reopen it (`resolved: false`) */
+  resolveComment: Comment;
+  /** Bring back everything one trashing took; refused while a live row took one of its keys, or what it points at is in another trash */
+  restoreTrash: Scalars['ID']['output'];
   /** Revert folder to a previous version */
   revertFolder: Folder;
   /** Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it */
@@ -10529,6 +10652,8 @@ export type Mutation = {
   setDefaultScene: ArrayDataset;
   /** Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays */
   setInstrumentSetup: Instrument;
+  /** Declare which structure kinds a kind's things may hold (curators), as a suggestion (offered first) or a rule (nothing else may be part of them) */
+  setKindContains: EntityKind;
   /** Declare a kind's features (curators): the parts links name, what may be each, and how many */
   setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
@@ -10565,6 +10690,8 @@ export type Mutation = {
   updateChart: Chart;
   /** Restyle a chart layer of any kind: name, visibility, order, opacity, colour and its look */
   updateChartLayer: ChartLayer;
+  /** Change a comment's body: its author's (curators and admins: anyone's) */
+  updateComment: Comment;
   /** Rename a shared coordinate system or anchor its clock. Shared spaces only -- an owned system's name is its container's business, and where data sits is an edge (updateTransformation), not a property of the space */
   updateCoordinateSystem: CoordinateSystem;
   /** Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it */
@@ -10758,6 +10885,11 @@ export type MutationCreateChartFromCoordinateSystemArgs = {
 
 export type MutationCreateClassMentionArgs = {
   input: CreateClassMentionInput;
+};
+
+
+export type MutationCreateCommentArgs = {
+  input: CreateCommentInput;
 };
 
 
@@ -11071,6 +11203,11 @@ export type MutationDeleteCollaborationArgs = {
 };
 
 
+export type MutationDeleteCommentArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteCoordinateSystemArgs = {
   input: DeleteCoordinateSystemInput;
 };
@@ -11316,6 +11453,16 @@ export type MutationMergeSetupsArgs = {
 };
 
 
+export type MutationMoveClassMentionArgs = {
+  input: MoveClassMentionInput;
+};
+
+
+export type MutationMoveInstanceMentionArgs = {
+  input: MoveInstanceMentionInput;
+};
+
+
 export type MutationMoveStorageArgs = {
   input: MoveStorageInput;
 };
@@ -11343,6 +11490,11 @@ export type MutationPinSceneSnapshotArgs = {
 
 export type MutationPlaceEntityArgs = {
   input: PlaceEntityInput;
+};
+
+
+export type MutationPurgeTrashArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -11586,6 +11738,16 @@ export type MutationRequestZarrUploadArgs = {
 };
 
 
+export type MutationResolveCommentArgs = {
+  input: ResolveCommentInput;
+};
+
+
+export type MutationRestoreTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationRevertFolderArgs = {
   input: RevertInput;
 };
@@ -11603,6 +11765,11 @@ export type MutationSetDefaultSceneArgs = {
 
 export type MutationSetInstrumentSetupArgs = {
   input: SetInstrumentSetupInput;
+};
+
+
+export type MutationSetKindContainsArgs = {
+  input: SetKindContainsInput;
 };
 
 
@@ -11693,6 +11860,11 @@ export type MutationUpdateChartArgs = {
 
 export type MutationUpdateChartLayerArgs = {
   input: UpdateChartLayerInput;
+};
+
+
+export type MutationUpdateCommentArgs = {
+  input: UpdateCommentInput;
 };
 
 
@@ -13988,6 +14160,8 @@ export type Query = {
   collaborationsStats: CollaborationStats;
   /** Every column a mesh collection's objects can be coloured or filtered by: one entry per (joinPath, table, column), with the control its declared role admits. **The set this returns is exactly the set `createMeshLayer(colorBys:)` and `filterBys` accept** -- same reachability walk, same measure-vs-categorical rule -- which is what makes it an options query rather than a suggestion. Distinct from `attributePlans`, which answers a different question (how to execute a lookup per hover) over a different set: it walks the whole fact component and returns plans rooted at a source mask that mesh ids cannot execute, drops tables the write path accepts, and fails outright on a storeless array. Both pickers read these same options, because both branch on the same split. `joinPath` follows `references` from table to table -- pass an option's path back verbatim to select it. The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for */
   colorByOptions: Array<ColorByOption>;
+  /** The threads on an object (an entity, kind, event, protocol, project, dataset, annotation or collection), oldest first: comments answering none, each with its replies. `resolved` keeps open (false) or resolved (true) ones */
+  commentsFor: Array<Comment>;
   /** List coordinate anchors (the hubs pinning metadata spokes to coordinates of an array, table or sparse dataset) */
   coordinateAnchors: Array<CoordinateAnchor>;
   /** Walk the coordinate graph out from one system: every coordinate system it reaches and every edge between them. Reachability is undirected (an edge pointing into the system relates to it as much as one pointing out), the edges keep their true direction, and nothing is composed -- what the list queries cannot answer is 'which edges relate to *this* one', because relatedness is transitive and a filter is not */
@@ -14102,6 +14276,8 @@ export type Query = {
   measuredRoots: Array<RootNode>;
   /** List the memberships of the current organization (excluding bots) */
   members: Array<Membership>;
+  /** The comments mentioning the caller, newest first */
+  mentioningMe: Array<Comment>;
   /** Get a single mesh collection by ID */
   meshCollection: MeshCollection;
   /** List mesh collections (immutable Parquet-backed mesh sets, each in a coordinate system of its own) */
@@ -14142,6 +14318,10 @@ export type Query = {
   preflightDeleteArrayDataset: DeletePreflight;
   /** What `deleteDerived` would delete: everything made from this object, transitively, nearest first, with what would stop it and what else cascades. The object itself stays, so it is neither listed nor checked; `needsCascade` says whether anything was made from it at all */
   preflightDeleteDerived: DeletePreflight;
+  /** What deleting this thing would take into the trash, without deleting it: its parts (transitively, nearest first), the mentions, participations, relations and placements of any of them, and what stops it. A plain delete is refused while it would take a part, mention, participation or relation along */
+  preflightDeleteEntity: DeletePreflight;
+  /** What deleting this kind would take into the trash, without deleting it: its things with their parts, the class mentions of it, its behaviours and identifiers, and what stops it (a kind that names it, an atlas of it). A plain delete is refused while anything is of it or labelled as it */
+  preflightDeleteEntityKind: DeletePreflight;
   /** What deleting this file (the series converted out of it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
   preflightDeleteFile: DeletePreflight;
   /** What deleting this fixture would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
@@ -14236,6 +14416,8 @@ export type Query = {
   transformation: Transformation;
   /** List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations */
   transformations: Array<Transformation>;
+  /** What the organization trashed (things and kinds, with what went along), newest first */
+  trashes: Array<Trash>;
   /** Every space a lens could be shown in -- its own first, then the spaces it is registered into, nearest first -- with what it would be shown as in each (a chart, a grid, a scene) or why nothing can be, and which one `autoVisualize` takes when given the lens alone. Makes nothing */
   visualizationOptions: Array<VisualizationOption>;
 };
@@ -14418,6 +14600,14 @@ export type QueryColorByOptionsArgs = {
   maxJoinDepth?: Scalars['Int']['input'];
   meshCollection: Scalars['ID']['input'];
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryCommentsForArgs = {
+  identifier: Scalars['String']['input'];
+  object: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -14770,6 +14960,12 @@ export type QueryMeasuredRootsArgs = {
 };
 
 
+export type QueryMentioningMeArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
 export type QueryMeshCollectionArgs = {
   id: Scalars['ID']['input'];
 };
@@ -14889,6 +15085,16 @@ export type QueryPreflightDeleteDerivedArgs = {
   id: Scalars['ID']['input'];
   kind: LineageNodeKind;
   ownOnly?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryPreflightDeleteEntityArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryPreflightDeleteEntityKindArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -15564,6 +15770,12 @@ export type RequestZarrUploadInput = {
 /** A piece of data living in a coordinate system. Data belongs to a space; the space belongs to nobody */
 export type Resident = AnnotationCollection | AnnotationLens | ArrayDataset | ArrayLens | DataArray | Fixture | FixtureLens | MeshCollection | MeshLens | NetworkCollection | NetworkLens | ScalarDataset | SparseDataset | SparseLens | TableDataset | TableLens;
 
+/** Resolve a comment, or reopen it */
+export type ResolveCommentInput = {
+  id: Scalars['ID']['input'];
+  resolved?: Scalars['Boolean']['input'];
+};
+
 /** Input for reverting a folder to a previous history revision */
 export type RevertInput = {
   /** The ID of the provenance history entry to revert the folder to */
@@ -15819,6 +16031,12 @@ export type RuleConditionInput = {
   equals: Scalars['JSON']['input'];
   parameter: Scalars['String']['input'];
 };
+
+/** Whether a curator's declaration suggests or rules */
+export enum RuleMode {
+  Rule = 'RULE',
+  Suggestion = 'SUGGESTION'
+}
 
 /** The sample */
 export type SampleElement = OpticalElement & {
@@ -16531,6 +16749,15 @@ export type SetDefaultSceneInput = {
 export type SetInstrumentSetupInput = {
   instrument: Scalars['ID']['input'];
   setup?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** What a kind's things may hold, and whether that suggests or rules */
+export type SetKindContainsInput = {
+  /** Structure kinds; walked through them, so a Hippocampus listed here brings what it holds */
+  contains: Array<Scalars['ID']['input']>;
+  kind: Scalars['ID']['input'];
+  /** SUGGESTION: their features are offered first. RULE: nothing else may be part of its things */
+  mode?: RuleMode;
 };
 
 /** Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it */
@@ -18379,6 +18606,26 @@ export type TranslationTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Rows trashed together: restorable as one until purged. */
+export type Trash = {
+  __typename?: 'Trash';
+  /** The app it was trashed with. */
+  client?: Maybe<Client>;
+  /** How many rows of each model went with it: {'entity.Entity': 3}. */
+  contents: Scalars['JSON']['output'];
+  /** When it was trashed. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** The id of the row that was trashed. */
+  rootId: Scalars['ID']['output'];
+  /** The model of the row that was trashed, as `app.Model`. */
+  rootModel: Scalars['String']['output'];
+  /** The task it was trashed under, if any. */
+  task?: Maybe<Task>;
+  /** Who trashed it. */
+  user?: Maybe<User>;
+};
+
 /** Unarchive a project: writable and listed again */
 export type UnarchiveProjectInput = {
   id: Scalars['ID']['input'];
@@ -18569,6 +18816,12 @@ export type UpdateChartLayerInput = {
   valueMax?: InputMaybe<Scalars['Float']['input']>;
   valueMin?: InputMaybe<Scalars['Float']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** A new body for one's own comment */
+export type UpdateCommentInput = {
+  descendants: Scalars['JSON']['input'];
+  id: Scalars['ID']['input'];
 };
 
 /** Input for renaming a shared coordinate system, anchoring its clock or giving it a reference. Shared spaces only: every other system is named by the container that owns it */
@@ -19668,6 +19921,12 @@ export type CollaborationItemFragment = { __typename?: 'CollaborationItem', id: 
 
 export type CollaborationFragment = { __typename?: 'Collaboration', name: string, description?: string | null, createdAt: any, put: number, broughtCount: number, id: string };
 
+export type MikroReplyFragment = { __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null };
+
+export type MikroCommentFragment = { __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null, replies: Array<{ __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> };
+
+export type MikroMentionFragment = { __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null };
+
 export type AxisFragment = { __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null };
 
 export type ListCoordinateSystemFragment = { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset' } | { __typename: 'ArrayLens' } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> };
@@ -19824,11 +20083,11 @@ export type KindSymbolRefFragment = { __typename?: 'KindSymbol', hash: string };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
-export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
+export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
 
-export type KindFeaturesFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
+export type KindFeaturesFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
-export type DetailEntityKindFragment = { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null };
+export type DetailEntityKindFragment = { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null };
 
 export type ListEntityFragment = { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: { __typename?: 'KindSymbol', hash: string } | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null };
 
@@ -20289,6 +20548,8 @@ export type TableDatasetFragment = { __typename?: 'TableDataset', id: string, na
 
 export type SceneTableDatasetFragment = { __typename?: 'TableDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, rowCount?: any | null, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null }, columns: Array<{ __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null }>, coordinateSystem: { __typename?: 'CoordinateSystem', id: string, name: string, epoch?: any | null, reference?: string | null, axes: Array<{ __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null }> } };
 
+export type MikroTrashFragment = { __typename?: 'Trash', id: string, rootId: string, rootModel: string, contents: any, createdAt: any, user?: { __typename?: 'User', id: string, sub: string } | null };
+
 export type CreateAnimationMutationVariables = Exact<{
   scene: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -20543,6 +20804,34 @@ export type AddManyToCollaborationMutationVariables = Exact<{
 
 export type AddManyToCollaborationMutation = { __typename?: 'Mutation', addManyToCollaboration: { __typename?: 'Collaboration', name: string, description?: string | null, createdAt: any, put: number, broughtCount: number, id: string } };
 
+export type CreateMikroCommentMutationVariables = Exact<{
+  input: CreateCommentInput;
+}>;
+
+
+export type CreateMikroCommentMutation = { __typename?: 'Mutation', createComment: { __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null, replies: Array<{ __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> } };
+
+export type UpdateMikroCommentMutationVariables = Exact<{
+  input: UpdateCommentInput;
+}>;
+
+
+export type UpdateMikroCommentMutation = { __typename?: 'Mutation', updateComment: { __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null, replies: Array<{ __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> } };
+
+export type ResolveMikroCommentMutationVariables = Exact<{
+  input: ResolveCommentInput;
+}>;
+
+
+export type ResolveMikroCommentMutation = { __typename?: 'Mutation', resolveComment: { __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null, replies: Array<{ __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> } };
+
+export type DeleteMikroCommentMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteMikroCommentMutation = { __typename?: 'Mutation', deleteComment: string };
+
 export type CreateCoordinateSystemMutationVariables = Exact<{
   input: CreateCoordinateSystemInput;
 }>;
@@ -20721,10 +21010,18 @@ export type EnsureEntityKindMutationVariables = Exact<{
 }>;
 
 
-export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+
+export type SetKindContainsMutationVariables = Exact<{
+  input: SetKindContainsInput;
+}>;
+
+
+export type SetKindContainsMutation = { __typename?: 'Mutation', setKindContains: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
+  cascade?: Scalars['Boolean']['input'];
 }>;
 
 
@@ -20750,7 +21047,7 @@ export type DeleteKindAttributeMutationVariables = Exact<{
 }>;
 
 
-export type DeleteKindAttributeMutation = { __typename?: 'Mutation', deleteKindAttribute: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type DeleteKindAttributeMutation = { __typename?: 'Mutation', deleteKindAttribute: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type DeleteEntityMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -20870,21 +21167,21 @@ export type AddKindFeatureMutationVariables = Exact<{
 }>;
 
 
-export type AddKindFeatureMutation = { __typename?: 'Mutation', addKindFeature: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type AddKindFeatureMutation = { __typename?: 'Mutation', addKindFeature: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type SetKindFeaturesMutationVariables = Exact<{
   input: SetKindFeaturesInput;
 }>;
 
 
-export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type SetKindFeaturesMutation = { __typename?: 'Mutation', setKindFeatures: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type UpdateEntityKindMutationVariables = Exact<{
   input: UpdateEntityKindInput;
 }>;
 
 
-export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type UpdateEntityKindMutation = { __typename?: 'Mutation', updateEntityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type UpdateProtocolMutationVariables = Exact<{
   input: UpdateProtocolInput;
@@ -21478,7 +21775,7 @@ export type DeleteKindRelationsMutationVariables = Exact<{
 }>;
 
 
-export type DeleteKindRelationsMutation = { __typename?: 'Mutation', deleteKindRelations: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type DeleteKindRelationsMutation = { __typename?: 'Mutation', deleteKindRelations: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type DeleteScalarDatasetMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -21642,6 +21939,20 @@ export type DeleteTransformationMutationVariables = Exact<{
 
 
 export type DeleteTransformationMutation = { __typename?: 'Mutation', deleteTransformation: string };
+
+export type RestoreMikroTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RestoreMikroTrashMutation = { __typename?: 'Mutation', restoreTrash: string };
+
+export type PurgeMikroTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PurgeMikroTrashMutation = { __typename?: 'Mutation', purgeTrash: string };
 
 export type AddLayerReachableQueryVariables = Exact<{
   scene: Scalars['ID']['input'];
@@ -22136,6 +22447,21 @@ export type AnnotationColorByOptionsQueryVariables = Exact<{
 
 export type AnnotationColorByOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'ColorByOption', control: ColumnControl, axes: Array<string>, graphAttribute?: string | null, target?: GraphTarget | null, sparseDataset?: { __typename?: 'SparseDataset', id: string, name: string, axisNames: Array<string>, indexableAxes: Array<string>, shape: Array<number>, arrays: Array<{ __typename?: 'SparseArray', id: string, indexedAxis: number, indexedAxisName?: string | null, path: string, store: { __typename?: 'SparseStore', id: string, key: string, bucket: string, path: string, shape?: Array<number> | null, spec?: string | null, layouts: Array<{ __typename?: 'SparseLayout', path: string, indexedAxis: number, indexOrder: Array<number>, nnz: number, dtype: string, chunks?: any | null, rangeReadable: boolean }> } }>, axisReferences: Array<{ __typename?: 'SparseAxisReference', axis: string, references: { __typename?: 'TableDataset', id: string, name: string, axisNames: Array<string>, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null }, columns: Array<{ __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null }> } }> } | null, table?: { __typename?: 'TableDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null }, columns: Array<{ __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null }> } | null, column?: { __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null } | null, joinPath: Array<{ __typename?: 'ColumnOptionJoinStep', table: { __typename?: 'TableDataset', id: string, name: string, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null } }, column: { __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null } }> }> };
 
+export type MikroCommentsForQueryVariables = Exact<{
+  identifier: Scalars['String']['input'];
+  object: Scalars['ID']['input'];
+}>;
+
+
+export type MikroCommentsForQuery = { __typename?: 'Query', commentsFor: Array<{ __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null, replies: Array<{ __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> }> };
+
+export type MikroMentionsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type MikroMentionsQuery = { __typename?: 'Query', mentioningMe: Array<{ __typename?: 'Comment', identifier?: string | null, object: string, id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null }> };
+
 export type GetCoordinateSystemQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -22299,6 +22625,20 @@ export type PreflightDeleteDerivedQueryVariables = Exact<{
 
 export type PreflightDeleteDerivedQuery = { __typename?: 'Query', preflightDeleteDerived: { __typename?: 'DeletePreflight', target: string, truncated: boolean, needsCascade: boolean, deletable: boolean, casualties: Array<{ __typename?: 'DeleteCasualty', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, parent: string }>, blockers: Array<{ __typename?: 'DeleteBlocker', key: string, kind: LineageNodeKind, id: string, reason: string }>, cascadeCounts: Array<{ __typename?: 'CascadeCount', label: string, count: number }> } };
 
+export type PreflightDeleteEntityQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteEntityQuery = { __typename?: 'Query', preflightDeleteEntity: { __typename?: 'DeletePreflight', target: string, truncated: boolean, needsCascade: boolean, deletable: boolean, casualties: Array<{ __typename?: 'DeleteCasualty', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, parent: string }>, blockers: Array<{ __typename?: 'DeleteBlocker', key: string, kind: LineageNodeKind, id: string, reason: string }>, cascadeCounts: Array<{ __typename?: 'CascadeCount', label: string, count: number }> } };
+
+export type PreflightDeleteEntityKindQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteEntityKindQuery = { __typename?: 'Query', preflightDeleteEntityKind: { __typename?: 'DeletePreflight', target: string, truncated: boolean, needsCascade: boolean, deletable: boolean, casualties: Array<{ __typename?: 'DeleteCasualty', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, parent: string }>, blockers: Array<{ __typename?: 'DeleteBlocker', key: string, kind: LineageNodeKind, id: string, reason: string }>, cascadeCounts: Array<{ __typename?: 'CascadeCount', label: string, count: number }> } };
+
 export type GetEntityKindsQueryVariables = Exact<{
   filters?: InputMaybe<EntityKindFilter>;
   ordering?: InputMaybe<Array<EntityKindOrder> | EntityKindOrder>;
@@ -22313,21 +22653,21 @@ export type KindFeaturesQueryVariables = Exact<{
 }>;
 
 
-export type KindFeaturesQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
+export type KindFeaturesQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } };
 
 export type EntityKindFeaturesQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type EntityKindFeaturesQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } } };
+export type EntityKindFeaturesQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> } } };
 
 export type GetEntityKindQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
+export type GetEntityKindQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, binds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, bears: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: any | null, emission?: any | null, absorbance?: any | null, stainVector?: Array<number> | null, target?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedAttributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, archivedRelations: Array<{ __typename?: 'ArchivedRelation', count: number, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } }>, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, contains: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, description?: string | null, category: KindCategory, tags: Array<string>, symbol?: { __typename?: 'KindSymbol', hash: string } | null }>, symbol?: { __typename?: 'KindSymbol', hash: string } | null } };
 
 export type KindSymbolTreeQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -22336,6 +22676,13 @@ export type KindSymbolTreeQueryVariables = Exact<{
 
 export type KindSymbolTreeQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, symbol?: { __typename?: 'KindSymbol', hash: string, componentTree: any } | null } };
 
+export type FeatureSymbolTreeQueryVariables = Exact<{
+  kind: Scalars['ID']['input'];
+}>;
+
+
+export type FeatureSymbolTreeQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, features: Array<{ __typename?: 'KindFeature', key: string, symbol?: { __typename?: 'KindSymbol', hash: string, componentTree: any } | null }> } };
+
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
@@ -22343,6 +22690,15 @@ export type EntityKindOptionsQueryVariables = Exact<{
 
 
 export type EntityKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type CategoryKindOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  category?: InputMaybe<Array<KindCategory> | KindCategory>;
+}>;
+
+
+export type CategoryKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
 
 export type GetEntitiesQueryVariables = Exact<{
   filters?: InputMaybe<EntityFilter>;
@@ -22652,13 +23008,14 @@ export type MarkingOptionsQueryVariables = Exact<{
 
 export type MarkingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'MarkingOption', value: string, entity: string, feature: string, label: string, group: string, description?: string | null, marks: number, taken: boolean }> };
 
-export type StructureKindsQueryVariables = Exact<{
+export type MarkableFeaturesQueryVariables = Exact<{
+  annotationKind?: InputMaybe<AnnotationKind>;
+  markableIn: MarkableInInput;
   search?: InputMaybe<Scalars['String']['input']>;
-  limit?: Scalars['Int']['input'];
 }>;
 
 
-export type StructureKindsQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> }> };
+export type MarkableFeaturesQuery = { __typename?: 'Query', features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, kind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }> };
 
 export type GetFileQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -23158,7 +23515,7 @@ export type EntityRelationsQueryVariables = Exact<{
 }>;
 
 
-export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'Event', id: string } | null }> } };
+export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'Event', id: string } | null }> } };
 
 export type RelationTargetOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -23358,6 +23715,11 @@ export type GetListTableDatasetQueryVariables = Exact<{
 
 
 export type GetListTableDatasetQuery = { __typename?: 'Query', tableDataset: { __typename?: 'TableDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, columns: Array<{ __typename?: 'Column', id: string, name: string }> } };
+
+export type ListMikroTrashesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ListMikroTrashesQuery = { __typename?: 'Query', trashes: Array<{ __typename?: 'Trash', id: string, rootId: string, rootModel: string, contents: any, createdAt: any, user?: { __typename?: 'User', id: string, sub: string } | null }> };
 
 export type GetVisualizationOptionsQueryVariables = Exact<{
   lens: Scalars['ID']['input'];
@@ -25494,6 +25856,36 @@ export const CollaborationFragmentDoc = gql`
   broughtCount: itemCount(brought: true)
 }
     ${ListCollaborationFragmentDoc}`;
+export const MikroReplyFragmentDoc = gql`
+    fragment MikroReply on Comment {
+  id
+  descendants
+  text
+  createdAt
+  editedAt
+  resolvedAt
+  author
+  resolvedBy
+  parent
+}
+    `;
+export const MikroCommentFragmentDoc = gql`
+    fragment MikroComment on Comment {
+  ...MikroReply
+  identifier
+  object
+  replies {
+    ...MikroReply
+  }
+}
+    ${MikroReplyFragmentDoc}`;
+export const MikroMentionFragmentDoc = gql`
+    fragment MikroMention on Comment {
+  ...MikroReply
+  identifier
+  object
+}
+    ${MikroReplyFragmentDoc}`;
 export const BigFileUploadGrantFragmentDoc = gql`
     fragment BigFileUploadGrant on BigFileUploadGrant {
   accessKey
@@ -25724,6 +26116,23 @@ export const KindFeatureFragmentDoc = gql`
   cardinality
   parent
   general
+  symbol {
+    hash
+    source
+  }
+  when {
+    mode
+    conditions {
+      protocol {
+        id
+        name
+      }
+      appliedKinds {
+        ...KindRef
+      }
+    }
+  }
+  suggested
   linkables {
     identifier
     requires {
@@ -25733,7 +26142,7 @@ export const KindFeatureFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${KindRefFragmentDoc}`;
 export const KindFeaturesFragmentDoc = gql`
     fragment KindFeatures on EntityKind {
   ...KindRef
@@ -25876,6 +26285,10 @@ export const DetailEntityKindFragmentDoc = gql`
   }
   features {
     ...KindFeature
+  }
+  containsMode
+  contains {
+    ...ListEntityKind
   }
 }
     ${ListEntityKindFragmentDoc}
@@ -28175,6 +28588,19 @@ export const TableDatasetFragmentDoc = gql`
     ${ParquetStoreFragmentDoc}
 ${TableDatasetColumnFragmentDoc}
 ${CoordinateSystemFragmentDoc}`;
+export const MikroTrashFragmentDoc = gql`
+    fragment MikroTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+    `;
 export const AnnotationActionDescriptorsFragmentDoc = gql`
     fragment AnnotationActionDescriptors on Annotation {
   id
@@ -28667,6 +29093,32 @@ export const AddManyToCollaborationDocument = gql`
   }
 }
     ${CollaborationFragmentDoc}`;
+export const CreateMikroCommentDocument = gql`
+    mutation CreateMikroComment($input: CreateCommentInput!) {
+  createComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export const UpdateMikroCommentDocument = gql`
+    mutation UpdateMikroComment($input: UpdateCommentInput!) {
+  updateComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export const ResolveMikroCommentDocument = gql`
+    mutation ResolveMikroComment($input: ResolveCommentInput!) {
+  resolveComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export const DeleteMikroCommentDocument = gql`
+    mutation DeleteMikroComment($id: ID!) {
+  deleteComment(id: $id)
+}
+    `;
 export const CreateCoordinateSystemDocument = gql`
     mutation CreateCoordinateSystem($input: CreateCoordinateSystemInput!) {
   createCoordinateSystem(input: $input) {
@@ -28860,9 +29312,16 @@ export const EnsureEntityKindDocument = gql`
   }
 }
     ${DetailEntityKindFragmentDoc}`;
+export const SetKindContainsDocument = gql`
+    mutation SetKindContains($input: SetKindContainsInput!) {
+  setKindContains(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
 export const DeleteEntityKindDocument = gql`
-    mutation DeleteEntityKind($id: ID!) {
-  deleteEntityKind(input: {id: $id})
+    mutation DeleteEntityKind($id: ID!, $cascade: Boolean! = false) {
+  deleteEntityKind(input: {id: $id, cascade: $cascade})
 }
     `;
 export const CreateEntityDocument = gql`
@@ -29783,6 +30242,16 @@ export const UpdateTransformationDocument = gql`
 export const DeleteTransformationDocument = gql`
     mutation DeleteTransformation($input: DeleteTransformationInput!) {
   deleteTransformation(input: $input)
+}
+    `;
+export const RestoreMikroTrashDocument = gql`
+    mutation RestoreMikroTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+    `;
+export const PurgeMikroTrashDocument = gql`
+    mutation PurgeMikroTrash($id: ID!) {
+  purgeTrash(id: $id)
 }
     `;
 export const AddLayerReachableDocument = gql`
@@ -30745,6 +31214,20 @@ export const AnnotationColorByOptionsDocument = gql`
   }
 }
     ${ColorByOptionFragmentDoc}`;
+export const MikroCommentsForDocument = gql`
+    query MikroCommentsFor($identifier: String!, $object: ID!) {
+  commentsFor(identifier: $identifier, object: $object) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export const MikroMentionsDocument = gql`
+    query MikroMentions($limit: Int = 20) {
+  mentioningMe(resolved: false, pagination: {limit: $limit}) {
+    ...MikroMention
+  }
+}
+    ${MikroMentionFragmentDoc}`;
 export const GetCoordinateSystemDocument = gql`
     query GetCoordinateSystem($id: ID!) {
   coordinateSystem(id: $id) {
@@ -31017,6 +31500,20 @@ export const PreflightDeleteDerivedDocument = gql`
   }
 }
     ${DeletePreflightFragmentDoc}`;
+export const PreflightDeleteEntityDocument = gql`
+    query PreflightDeleteEntity($id: ID!) {
+  preflightDeleteEntity(id: $id) {
+    ...DeletePreflight
+  }
+}
+    ${DeletePreflightFragmentDoc}`;
+export const PreflightDeleteEntityKindDocument = gql`
+    query PreflightDeleteEntityKind($id: ID!) {
+  preflightDeleteEntityKind(id: $id) {
+    ...DeletePreflight
+  }
+}
+    ${DeletePreflightFragmentDoc}`;
 export const GetEntityKindsDocument = gql`
     query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
   entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
@@ -31060,10 +31557,35 @@ export const KindSymbolTreeDocument = gql`
   }
 }
     `;
+export const FeatureSymbolTreeDocument = gql`
+    query FeatureSymbolTree($kind: ID!) {
+  entityKind(id: $kind) {
+    id
+    features {
+      key
+      symbol {
+        hash
+        componentTree
+      }
+    }
+  }
+}
+    `;
 export const EntityKindOptionsDocument = gql`
     query EntityKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(
     filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+export const CategoryKindOptionsDocument = gql`
+    query CategoryKindOptions($search: String, $values: [ID!], $category: [KindCategory!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values, category: $category}
     pagination: {limit: 10}
   ) {
     value: id
@@ -31563,17 +32085,19 @@ export const MarkingOptionsDocument = gql`
   }
 }
     `;
-export const StructureKindsDocument = gql`
-    query StructureKinds($search: String, $limit: Int! = 20) {
-  entityKinds(
-    filters: {category: [STRUCTURE], search: $search}
-    ordering: [{label: ASC}]
-    pagination: {limit: $limit}
+export const MarkableFeaturesDocument = gql`
+    query MarkableFeatures($annotationKind: AnnotationKind, $markableIn: MarkableInInput!, $search: String) {
+  features: kindFeatures(
+    filters: {annotationKind: $annotationKind, markableIn: $markableIn, search: $search}
   ) {
-    ...KindFeatures
+    ...KindFeature
+    kind {
+      ...KindRef
+    }
   }
 }
-    ${KindFeaturesFragmentDoc}`;
+    ${KindFeatureFragmentDoc}
+${KindRefFragmentDoc}`;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -32747,6 +33271,13 @@ export const GetListTableDatasetDocument = gql`
   }
 }
     ${ListTableDatasetFragmentDoc}`;
+export const ListMikroTrashesDocument = gql`
+    query ListMikroTrashes {
+  trashes {
+    ...MikroTrash
+  }
+}
+    ${MikroTrashFragmentDoc}`;
 export const GetVisualizationOptionsDocument = gql`
     query GetVisualizationOptions($lens: ID!) {
   visualizationOptions(lens: $lens) {
@@ -32920,6 +33451,18 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     AddManyToCollaboration(variables: AddManyToCollaborationMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AddManyToCollaborationMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<AddManyToCollaborationMutation>({ document: AddManyToCollaborationDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AddManyToCollaboration', 'mutation', variables);
     },
+    CreateMikroComment(variables: CreateMikroCommentMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateMikroCommentMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateMikroCommentMutation>({ document: CreateMikroCommentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateMikroComment', 'mutation', variables);
+    },
+    UpdateMikroComment(variables: UpdateMikroCommentMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateMikroCommentMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateMikroCommentMutation>({ document: UpdateMikroCommentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateMikroComment', 'mutation', variables);
+    },
+    ResolveMikroComment(variables: ResolveMikroCommentMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ResolveMikroCommentMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<ResolveMikroCommentMutation>({ document: ResolveMikroCommentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ResolveMikroComment', 'mutation', variables);
+    },
+    DeleteMikroComment(variables: DeleteMikroCommentMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteMikroCommentMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<DeleteMikroCommentMutation>({ document: DeleteMikroCommentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteMikroComment', 'mutation', variables);
+    },
     CreateCoordinateSystem(variables: CreateCoordinateSystemMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateCoordinateSystemMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateCoordinateSystemMutation>({ document: CreateCoordinateSystemDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateCoordinateSystem', 'mutation', variables);
     },
@@ -32997,6 +33540,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     EnsureEntityKind(variables: EnsureEntityKindMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EnsureEntityKindMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<EnsureEntityKindMutation>({ document: EnsureEntityKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EnsureEntityKind', 'mutation', variables);
+    },
+    SetKindContains(variables: SetKindContainsMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SetKindContainsMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SetKindContainsMutation>({ document: SetKindContainsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SetKindContains', 'mutation', variables);
     },
     DeleteEntityKind(variables: DeleteEntityKindMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteEntityKindMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteEntityKindMutation>({ document: DeleteEntityKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteEntityKind', 'mutation', variables);
@@ -33379,6 +33925,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     DeleteTransformation(variables: DeleteTransformationMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteTransformationMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteTransformationMutation>({ document: DeleteTransformationDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteTransformation', 'mutation', variables);
     },
+    RestoreMikroTrash(variables: RestoreMikroTrashMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RestoreMikroTrashMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<RestoreMikroTrashMutation>({ document: RestoreMikroTrashDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RestoreMikroTrash', 'mutation', variables);
+    },
+    PurgeMikroTrash(variables: PurgeMikroTrashMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PurgeMikroTrashMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<PurgeMikroTrashMutation>({ document: PurgeMikroTrashDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PurgeMikroTrash', 'mutation', variables);
+    },
     AddLayerReachable(variables: AddLayerReachableQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AddLayerReachableQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<AddLayerReachableQuery>({ document: AddLayerReachableDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AddLayerReachable', 'query', variables);
     },
@@ -33553,6 +34105,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     AnnotationColorByOptions(variables: AnnotationColorByOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AnnotationColorByOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<AnnotationColorByOptionsQuery>({ document: AnnotationColorByOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AnnotationColorByOptions', 'query', variables);
     },
+    MikroCommentsFor(variables: MikroCommentsForQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MikroCommentsForQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MikroCommentsForQuery>({ document: MikroCommentsForDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MikroCommentsFor', 'query', variables);
+    },
+    MikroMentions(variables?: MikroMentionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MikroMentionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MikroMentionsQuery>({ document: MikroMentionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MikroMentions', 'query', variables);
+    },
     GetCoordinateSystem(variables: GetCoordinateSystemQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetCoordinateSystemQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetCoordinateSystemQuery>({ document: GetCoordinateSystemDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetCoordinateSystem', 'query', variables);
     },
@@ -33619,6 +34177,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     PreflightDeleteDerived(variables: PreflightDeleteDerivedQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PreflightDeleteDerivedQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<PreflightDeleteDerivedQuery>({ document: PreflightDeleteDerivedDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PreflightDeleteDerived', 'query', variables);
     },
+    PreflightDeleteEntity(variables: PreflightDeleteEntityQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PreflightDeleteEntityQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<PreflightDeleteEntityQuery>({ document: PreflightDeleteEntityDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PreflightDeleteEntity', 'query', variables);
+    },
+    PreflightDeleteEntityKind(variables: PreflightDeleteEntityKindQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PreflightDeleteEntityKindQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<PreflightDeleteEntityKindQuery>({ document: PreflightDeleteEntityKindDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PreflightDeleteEntityKind', 'query', variables);
+    },
     GetEntityKinds(variables?: GetEntityKindsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEntityKindsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetEntityKindsQuery>({ document: GetEntityKindsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEntityKinds', 'query', variables);
     },
@@ -33634,8 +34198,14 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     KindSymbolTree(variables: KindSymbolTreeQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<KindSymbolTreeQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<KindSymbolTreeQuery>({ document: KindSymbolTreeDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'KindSymbolTree', 'query', variables);
     },
+    FeatureSymbolTree(variables: FeatureSymbolTreeQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<FeatureSymbolTreeQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<FeatureSymbolTreeQuery>({ document: FeatureSymbolTreeDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'FeatureSymbolTree', 'query', variables);
+    },
     EntityKindOptions(variables?: EntityKindOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EntityKindOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<EntityKindOptionsQuery>({ document: EntityKindOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EntityKindOptions', 'query', variables);
+    },
+    CategoryKindOptions(variables?: CategoryKindOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CategoryKindOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CategoryKindOptionsQuery>({ document: CategoryKindOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CategoryKindOptions', 'query', variables);
     },
     GetEntities(variables?: GetEntitiesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEntitiesQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetEntitiesQuery>({ document: GetEntitiesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEntities', 'query', variables);
@@ -33754,8 +34324,8 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     MarkingOptions(variables: MarkingOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MarkingOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MarkingOptionsQuery>({ document: MarkingOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MarkingOptions', 'query', variables);
     },
-    StructureKinds(variables?: StructureKindsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<StructureKindsQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<StructureKindsQuery>({ document: StructureKindsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'StructureKinds', 'query', variables);
+    MarkableFeatures(variables: MarkableFeaturesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MarkableFeaturesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<MarkableFeaturesQuery>({ document: MarkableFeaturesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MarkableFeatures', 'query', variables);
     },
     GetFile(variables: GetFileQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetFileQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetFileQuery>({ document: GetFileDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetFile', 'query', variables);
@@ -34020,6 +34590,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     GetListTableDataset(variables: GetListTableDatasetQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetListTableDatasetQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetListTableDatasetQuery>({ document: GetListTableDatasetDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetListTableDataset', 'query', variables);
+    },
+    ListMikroTrashes(variables?: ListMikroTrashesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ListMikroTrashesQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<ListMikroTrashesQuery>({ document: ListMikroTrashesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ListMikroTrashes', 'query', variables);
     },
     GetVisualizationOptions(variables: GetVisualizationOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetVisualizationOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetVisualizationOptionsQuery>({ document: GetVisualizationOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetVisualizationOptions', 'query', variables);

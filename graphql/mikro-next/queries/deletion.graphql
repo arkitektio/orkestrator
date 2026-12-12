@@ -94,3 +94,18 @@ query PreflightDeleteDerived($kind: LineageNodeKind!, $id: ID!) {
     ...DeletePreflight
   }
 }
+
+# What trashing a thing would take along: its parts, and the mentions, participations,
+# relations and placements of any of them.
+query PreflightDeleteEntity($id: ID!) {
+  preflightDeleteEntity(id: $id) {
+    ...DeletePreflight
+  }
+}
+
+# What trashing a kind would take along: its things with their parts, and the labels of it.
+query PreflightDeleteEntityKind($id: ID!) {
+  preflightDeleteEntityKind(id: $id) {
+    ...DeletePreflight
+  }
+}

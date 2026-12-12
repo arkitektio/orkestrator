@@ -3150,6 +3150,34 @@ export type ColumnSummaryInput = {
   histogram?: Array<Scalars['Float']['input']>;
 };
 
+/** A remark on an object; a thread is the comments on one object, replies under what they answer. */
+export type Comment = {
+  __typename?: 'Comment';
+  /** The subject of who wrote it */
+  author?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** The body: paragraphs and quotes of text, links and mentions */
+  descendants: Scalars['JSON']['output'];
+  editedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['ID']['output'];
+  /** The structure of the object it is on: @mikro/entity */
+  identifier?: Maybe<Scalars['String']['output']>;
+  /** The subjects of whom it mentions */
+  mentions: Array<Scalars['String']['output']>;
+  /** The id of the object it is on */
+  object: Scalars['ID']['output'];
+  /** The comment it answers */
+  parent?: Maybe<Scalars['ID']['output']>;
+  /** The comments answering it, oldest first */
+  replies: Array<Comment>;
+  /** When it was resolved; null while it is open */
+  resolvedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The subject of who resolved it */
+  resolvedBy?: Maybe<Scalars['String']['output']>;
+  /** The body as plain text */
+  text: Scalars['String']['output'];
+};
+
 /** A discrete coordinate an annotation is pinned to, e.g. a timepoint or a channel */
 export type Coordinate = {
   __typename?: 'Coordinate';
@@ -3617,6 +3645,18 @@ export type CreateClassMentionInput = {
   kindKey?: InputMaybe<Scalars['String']['input']>;
   source: MentionSourceInput;
   verb: ClassVerb;
+};
+
+/** A comment on an object, or a reply to one on it */
+export type CreateCommentInput = {
+  /** The body: paragraphs and quotes of text, links and mentions */
+  descendants: Scalars['JSON']['input'];
+  /** The structure of the object: @mikro/entity */
+  identifier: Scalars['String']['input'];
+  /** The object's id */
+  object: Scalars['ID']['input'];
+  /** The comment it answers, on the same object */
+  parent?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Attach metadata spokes to an array, table or sparse dataset after ingest. Exactly one of `dataset`, `table` and `sparse` names the container; `anchor` carries the coordinates and the spokes. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
@@ -4568,14 +4608,15 @@ export type DeleteDerivedInput = {
   ownOnly?: Scalars['Boolean']['input'];
 };
 
-/** Delete by id; `cascade` also takes its parts, mentions, participations and relations */
+/** Trash by id; `cascade` takes its parts, mentions, participations and relations into the same trash */
 export type DeleteEntityInput = {
   cascade?: Scalars['Boolean']['input'];
   id: Scalars['ID']['input'];
 };
 
-/** Delete a kind nothing is of and nothing mentions */
+/** Trash a kind; `cascade` takes its things (with their parts) and the class mentions of it into the same trash */
 export type DeleteEntityKindInput = {
+  cascade?: Scalars['Boolean']['input'];
   id: Scalars['ID']['input'];
 };
 
@@ -5600,6 +5641,10 @@ export type EntityKind = {
   /** What it binds by affinity (its BINDS behaviours): an antigen, a species' IgG, DNA */
   binds: Array<EntityKind>;
   category: KindCategory;
+  /** The structure kinds its things may hold, as declared (walked through them when offering features) */
+  contains: Array<EntityKind>;
+  /** SUGGESTION: what it contains is offered first. RULE: nothing else may be part of its things */
+  containsMode: RuleMode;
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -5934,6 +5979,23 @@ export enum FeatureCardinality {
   One = 'ONE'
 }
 
+/** One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds */
+export type FeatureCondition = {
+  __typename?: 'FeatureCondition';
+  /** Reagent kinds the event applied, any of them; empty, any */
+  appliedKinds: Array<EntityKind>;
+  /** The protocol; null, any procedure */
+  protocol?: Maybe<Protocol>;
+};
+
+/** One condition: the thing underwent the protocol (any version), or is part of one that did, in an event applying one of the kinds */
+export type FeatureConditionInput = {
+  /** Reagent kinds the event applied, any of them (anti-AnkG, anti-βIV-spectrin); left out, any */
+  appliedKinds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The protocol; left out, any procedure */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** What may be a feature: a structure (`@mikro/annotation`), and what its descriptors must say */
 export type FeatureLinkable = {
   __typename?: 'FeatureLinkable';
@@ -5970,6 +6032,21 @@ export type FeatureRequirement = {
   key: Scalars['String']['output'];
   operator: DescriptorOperator;
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** When a feature is offered: its conditions, OR'd */
+export type FeatureWhen = {
+  __typename?: 'FeatureWhen';
+  conditions: Array<FeatureCondition>;
+  /** SUGGESTION: offered first where it holds. RULE: only there, and refused elsewhere */
+  mode: RuleMode;
+};
+
+/** When a feature is offered: its conditions, OR'd, as a suggestion or a rule */
+export type FeatureWhenInput = {
+  conditions: Array<FeatureConditionInput>;
+  /** SUGGESTION: offered first where it holds. RULE: offered only there, and marking it elsewhere is refused */
+  mode?: RuleMode;
 };
 
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
@@ -7909,6 +7986,12 @@ export type KindFeature = {
   linkables: Array<FeatureLinkable>;
   /** The feature it is part of, by key */
   parent?: Maybe<Scalars['String']['output']>;
+  /** In `kindFeatures(markableIn:)`: its `when` holds for the sample there */
+  suggested: Scalars['Boolean']['output'];
+  /** What it is drawn as; null: drawn by its name */
+  symbol?: Maybe<KindSymbol>;
+  /** Where it is offered: its conditions, as a suggestion or a rule; null, everywhere */
+  when?: Maybe<FeatureWhen>;
 };
 
 /** Which kinds' features to list */
@@ -7934,6 +8017,10 @@ export type KindFeatureInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** What may be it; none takes anything */
   linkables?: InputMaybe<Array<FeatureLinkableInput>>;
+  /** What it is drawn as: a logo blok in BSX (`<Blok context="logo">`), as a kind's symbol. Left out, it has none */
+  symbol?: InputMaybe<Scalars['String']['input']>;
+  /** Where it is offered (the AIS: on things immunostained for AnkG); left out, everywhere */
+  when?: InputMaybe<FeatureWhenInput>;
 };
 
 /** A kind's entry in a public database */
@@ -9124,11 +9211,13 @@ export type LineageNode = {
   taskId?: Maybe<Scalars['ID']['output']>;
 };
 
-/** What a lineage node is: one of the containers, a file, or a shape. A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection */
+/** What a lineage node is: one of the containers, a file, or a shape (a thing or a kind only in a delete's preflight). A shape is reached only by walking from one -- rooted at it, or from a shape made from it -- never fanned out to from its collection */
 export enum LineageNodeKind {
   Annotation = 'ANNOTATION',
   AnnotationCollection = 'ANNOTATION_COLLECTION',
   Dataset = 'DATASET',
+  Entity = 'ENTITY',
+  EntityKind = 'ENTITY_KIND',
   File = 'FILE',
   Fixture = 'FIXTURE',
   MeshCollection = 'MESH_COLLECTION',
@@ -9319,6 +9408,8 @@ export type MarkingOption = {
   label: Scalars['String']['output'];
   /** How many shapes and mask labels mark this feature of it */
   marks: Scalars['Int']['output'];
+  /** The feature's `when` holds for the thing: offered first */
+  suggested: Scalars['Boolean']['output'];
   /** The feature is ONE and already marked: another mark is refused until that one is unlinked */
   taken: Scalars['Boolean']['output'];
   /** `<entity id>:<feature key>`, as `featureOptions(values:)` takes it back */
@@ -10037,6 +10128,24 @@ export type ModelChange = {
   oldValueJson?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Re-point a class mention: its id and who made it stay */
+export type MoveClassMentionInput = {
+  /** The feature of it; left out, the same */
+  feature?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  /** The kind it now shows; left out, the same */
+  kind?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Re-point an instance mention: its id and who made it stay */
+export type MoveInstanceMentionInput = {
+  /** The thing it now is or is about; left out, the same */
+  entity?: InputMaybe<Scalars['ID']['input']>;
+  /** The feature of it; left out, the same */
+  feature?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+};
+
 /** Move a storage into another (a box to another rack), at a slot when that one has a layout; no parent, to the top of the tree */
 export type MoveStorageInput = {
   id: Scalars['ID']['input'];
@@ -10197,6 +10306,8 @@ export type Mutation = {
   createChartFromCoordinateSystem: Chart;
   /** Say data shows a kind (LABELS) or one of it (CLASSIFIES) */
   createClassMention: ClassMention;
+  /** Comment on an object, or answer a comment on it: paragraphs and quotes of text, links, and mentions of people and objects */
+  createComment: Comment;
   /** Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced */
   createCoordinateAnchor: CoordinateAnchor;
   /** Create a SHARED coordinate system (an ownerless space) and, in one call, author the edges registering any number of sources (datasets, table datasets, mesh collections, coordinate systems) into it */
@@ -10321,13 +10432,15 @@ export type Mutation = {
   deleteClassMention: Scalars['ID']['output'];
   /** Take everything mikro holds in a collaboration (by its key) out of it: whoever was granted it sees nothing of it here any more. lok's collaboration and its grants stay */
   deleteCollaboration: Scalars['ID']['output'];
+  /** Trash a comment with its replies: its author's (curators and admins: anyone's); restorable until purged */
+  deleteComment: Scalars['ID']['output'];
   /** Delete an unused shared coordinate system. Refused while any scene is rooted in it or any transformation edge touches it. This is the only door a shared space leaves through -- deleting a scene never deletes one. Other system kinds cascade with their owner and cannot be deleted directly */
   deleteCoordinateSystem: Scalars['ID']['output'];
   /** Delete everything made from one object -- derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset, transitively -- and keep the object. Every row is held to its own owner and delete guards before anything goes; one refusal deletes nothing. Answers the `<kind>:<id>` keys deleted; nothing made from it deletes nothing (`preflightDeleteDerived` lists what it takes) */
   deleteDerived: Array<Scalars['ID']['output']>;
-  /** Delete an entity; refused while it has parts, mentions, participations or relations unless `cascade` */
+  /** Trash a thing; refused while it has parts, mentions, participations or relations unless `cascade`, which takes them along (see `preflightDeleteEntity`). Restorable until purged */
   deleteEntity: Scalars['ID']['output'];
-  /** Delete a kind nothing is of and nothing mentions */
+  /** Trash a kind; refused while anything is of it or labelled as it unless `cascade`, which takes those along (see `preflightDeleteEntityKind`). Restorable until purged */
   deleteEntityKind: Scalars['ID']['output'];
   /** Delete an event, its participations and the mentions filing data under it; its history keeps them */
   deleteEvent: Scalars['ID']['output'];
@@ -10421,6 +10534,10 @@ export type Mutation = {
   mergeParts: Part;
   /** Merge setups: every revision moves into one, the emptied setups are deleted */
   mergeSetups: Setup;
+  /** Re-point a class mention to another kind or feature (curators), checked as if made there; its id and provenance stay */
+  moveClassMention: ClassMention;
+  /** Re-point an instance mention to another thing or feature (curators), checked as if made there; its id and provenance stay */
+  moveInstanceMention: InstanceMention;
   /** Move a storage into another, at a slot (a box to another rack), or to the top of the tree */
   moveStorage: Storage;
   /** Pin a kind to your home, or unpin it */
@@ -10433,6 +10550,8 @@ export type Mutation = {
   pinSceneSnapshot: SceneSnapshot;
   /** Put an entity in a storage, at a slot; where it was is closed, so a move is one call */
   placeEntity: Placement;
+  /** Admins: delete a trashing for good, before the trash empties itself */
+  purgeTrash: Scalars['ID']['output'];
   /** File annotation collections in a folder */
   putAnnotationCollectionsInFolder: Folder;
   /** File array datasets in a folder */
@@ -10535,6 +10654,10 @@ export type Mutation = {
   requestZarrAccess: ZarrAccessGrant;
   /** Request an upload grant for a Zarr store */
   requestZarrUpload: ZarrUploadGrant;
+  /** Resolve a comment, or reopen it (`resolved: false`) */
+  resolveComment: Comment;
+  /** Bring back everything one trashing took; refused while a live row took one of its keys, or what it points at is in another trash */
+  restoreTrash: Scalars['ID']['output'];
   /** Revert folder to a previous version */
   revertFolder: Folder;
   /** Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it */
@@ -10543,6 +10666,8 @@ export type Mutation = {
   setDefaultScene: ArrayDataset;
   /** Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays */
   setInstrumentSetup: Instrument;
+  /** Declare which structure kinds a kind's things may hold (curators), as a suggestion (offered first) or a rule (nothing else may be part of them) */
+  setKindContains: EntityKind;
   /** Declare a kind's features (curators): the parts links name, what may be each, and how many */
   setKindFeatures: EntityKind;
   /** Nominate the scene to open for a lens, and take its thumbnail from. Null clears it. On an unsliced lens this writes its dataset's nomination: the lens is the dataset, looked at whole */
@@ -10579,6 +10704,8 @@ export type Mutation = {
   updateChart: Chart;
   /** Restyle a chart layer of any kind: name, visibility, order, opacity, colour and its look */
   updateChartLayer: ChartLayer;
+  /** Change a comment's body: its author's (curators and admins: anyone's) */
+  updateComment: Comment;
   /** Rename a shared coordinate system or anchor its clock. Shared spaces only -- an owned system's name is its container's business, and where data sits is an edge (updateTransformation), not a property of the space */
   updateCoordinateSystem: CoordinateSystem;
   /** Retune a distribution: summarise another column, regroup or rebin it, switch between histogram and box, or restyle it */
@@ -10772,6 +10899,11 @@ export type MutationCreateChartFromCoordinateSystemArgs = {
 
 export type MutationCreateClassMentionArgs = {
   input: CreateClassMentionInput;
+};
+
+
+export type MutationCreateCommentArgs = {
+  input: CreateCommentInput;
 };
 
 
@@ -11085,6 +11217,11 @@ export type MutationDeleteCollaborationArgs = {
 };
 
 
+export type MutationDeleteCommentArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteCoordinateSystemArgs = {
   input: DeleteCoordinateSystemInput;
 };
@@ -11330,6 +11467,16 @@ export type MutationMergeSetupsArgs = {
 };
 
 
+export type MutationMoveClassMentionArgs = {
+  input: MoveClassMentionInput;
+};
+
+
+export type MutationMoveInstanceMentionArgs = {
+  input: MoveInstanceMentionInput;
+};
+
+
 export type MutationMoveStorageArgs = {
   input: MoveStorageInput;
 };
@@ -11357,6 +11504,11 @@ export type MutationPinSceneSnapshotArgs = {
 
 export type MutationPlaceEntityArgs = {
   input: PlaceEntityInput;
+};
+
+
+export type MutationPurgeTrashArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -11600,6 +11752,16 @@ export type MutationRequestZarrUploadArgs = {
 };
 
 
+export type MutationResolveCommentArgs = {
+  input: ResolveCommentInput;
+};
+
+
+export type MutationRestoreTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationRevertFolderArgs = {
   input: RevertInput;
 };
@@ -11617,6 +11779,11 @@ export type MutationSetDefaultSceneArgs = {
 
 export type MutationSetInstrumentSetupArgs = {
   input: SetInstrumentSetupInput;
+};
+
+
+export type MutationSetKindContainsArgs = {
+  input: SetKindContainsInput;
 };
 
 
@@ -11707,6 +11874,11 @@ export type MutationUpdateChartArgs = {
 
 export type MutationUpdateChartLayerArgs = {
   input: UpdateChartLayerInput;
+};
+
+
+export type MutationUpdateCommentArgs = {
+  input: UpdateCommentInput;
 };
 
 
@@ -14002,6 +14174,8 @@ export type Query = {
   collaborationsStats: CollaborationStats;
   /** Every column a mesh collection's objects can be coloured or filtered by: one entry per (joinPath, table, column), with the control its declared role admits. **The set this returns is exactly the set `createMeshLayer(colorBys:)` and `filterBys` accept** -- same reachability walk, same measure-vs-categorical rule -- which is what makes it an options query rather than a suggestion. Distinct from `attributePlans`, which answers a different question (how to execute a lookup per hover) over a different set: it walks the whole fact component and returns plans rooted at a source mask that mesh ids cannot execute, drops tables the write path accepts, and fails outright on a storeless array. Both pickers read these same options, because both branch on the same split. `joinPath` follows `references` from table to table -- pass an option's path back verbatim to select it. The columns' *values* are not here: a picker wanting a class list or a numeric range reads them from the parquet it already has an `accessGrant` for */
   colorByOptions: Array<ColorByOption>;
+  /** The threads on an object (an entity, kind, event, protocol, project, dataset, annotation or collection), oldest first: comments answering none, each with its replies. `resolved` keeps open (false) or resolved (true) ones */
+  commentsFor: Array<Comment>;
   /** List coordinate anchors (the hubs pinning metadata spokes to coordinates of an array, table or sparse dataset) */
   coordinateAnchors: Array<CoordinateAnchor>;
   /** Walk the coordinate graph out from one system: every coordinate system it reaches and every edge between them. Reachability is undirected (an edge pointing into the system relates to it as much as one pointing out), the edges keep their true direction, and nothing is composed -- what the list queries cannot answer is 'which edges relate to *this* one', because relatedness is transitive and a filter is not */
@@ -14116,6 +14290,8 @@ export type Query = {
   measuredRoots: Array<RootNode>;
   /** List the memberships of the current organization (excluding bots) */
   members: Array<Membership>;
+  /** The comments mentioning the caller, newest first */
+  mentioningMe: Array<Comment>;
   /** Get a single mesh collection by ID */
   meshCollection: MeshCollection;
   /** List mesh collections (immutable Parquet-backed mesh sets, each in a coordinate system of its own) */
@@ -14156,6 +14332,10 @@ export type Query = {
   preflightDeleteArrayDataset: DeletePreflight;
   /** What `deleteDerived` would delete: everything made from this object, transitively, nearest first, with what would stop it and what else cascades. The object itself stays, so it is neither listed nor checked; `needsCascade` says whether anything was made from it at all */
   preflightDeleteDerived: DeletePreflight;
+  /** What deleting this thing would take into the trash, without deleting it: its parts (transitively, nearest first), the mentions, participations, relations and placements of any of them, and what stops it. A plain delete is refused while it would take a part, mention, participation or relation along */
+  preflightDeleteEntity: DeletePreflight;
+  /** What deleting this kind would take into the trash, without deleting it: its things with their parts, the class mentions of it, its behaviours and identifiers, and what stops it (a kind that names it, an atlas of it). A plain delete is refused while anything is of it or labelled as it */
+  preflightDeleteEntityKind: DeletePreflight;
   /** What deleting this file (the series converted out of it count) would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
   preflightDeleteFile: DeletePreflight;
   /** What deleting this fixture would cost, without deleting it: everything made from it (a plain delete is refused over it; `cascade: true` takes it along), what stops the delete, and what else goes with it */
@@ -14250,6 +14430,8 @@ export type Query = {
   transformation: Transformation;
   /** List transformations (the directed edges of the coordinate graph). Compose them client-side; the server never resolves a path to world, because the same dataset can sit in two scenes under two registrations */
   transformations: Array<Transformation>;
+  /** What the organization trashed (things and kinds, with what went along), newest first */
+  trashes: Array<Trash>;
   /** Every space a lens could be shown in -- its own first, then the spaces it is registered into, nearest first -- with what it would be shown as in each (a chart, a grid, a scene) or why nothing can be, and which one `autoVisualize` takes when given the lens alone. Makes nothing */
   visualizationOptions: Array<VisualizationOption>;
 };
@@ -14432,6 +14614,14 @@ export type QueryColorByOptionsArgs = {
   maxJoinDepth?: Scalars['Int']['input'];
   meshCollection: Scalars['ID']['input'];
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryCommentsForArgs = {
+  identifier: Scalars['String']['input'];
+  object: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -14784,6 +14974,12 @@ export type QueryMeasuredRootsArgs = {
 };
 
 
+export type QueryMentioningMeArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
 export type QueryMeshCollectionArgs = {
   id: Scalars['ID']['input'];
 };
@@ -14903,6 +15099,16 @@ export type QueryPreflightDeleteDerivedArgs = {
   id: Scalars['ID']['input'];
   kind: LineageNodeKind;
   ownOnly?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryPreflightDeleteEntityArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryPreflightDeleteEntityKindArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -15578,6 +15784,12 @@ export type RequestZarrUploadInput = {
 /** A piece of data living in a coordinate system. Data belongs to a space; the space belongs to nobody */
 export type Resident = AnnotationCollection | AnnotationLens | ArrayDataset | ArrayLens | DataArray | Fixture | FixtureLens | MeshCollection | MeshLens | NetworkCollection | NetworkLens | ScalarDataset | SparseDataset | SparseLens | TableDataset | TableLens;
 
+/** Resolve a comment, or reopen it */
+export type ResolveCommentInput = {
+  id: Scalars['ID']['input'];
+  resolved?: Scalars['Boolean']['input'];
+};
+
 /** Input for reverting a folder to a previous history revision */
 export type RevertInput = {
   /** The ID of the provenance history entry to revert the folder to */
@@ -15833,6 +16045,12 @@ export type RuleConditionInput = {
   equals: Scalars['JSON']['input'];
   parameter: Scalars['String']['input'];
 };
+
+/** Whether a curator's declaration suggests or rules */
+export enum RuleMode {
+  Rule = 'RULE',
+  Suggestion = 'SUGGESTION'
+}
 
 /** The sample */
 export type SampleElement = OpticalElement & {
@@ -16545,6 +16763,15 @@ export type SetDefaultSceneInput = {
 export type SetInstrumentSetupInput = {
   instrument: Scalars['ID']['input'];
   setup?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** What a kind's things may hold, and whether that suggests or rules */
+export type SetKindContainsInput = {
+  /** Structure kinds; walked through them, so a Hippocampus listed here brings what it holds */
+  contains: Array<Scalars['ID']['input']>;
+  kind: Scalars['ID']['input'];
+  /** SUGGESTION: their features are offered first. RULE: nothing else may be part of its things */
+  mode?: RuleMode;
 };
 
 /** Declare a kind's features, replacing the list. A feature links name stays; the links it holds keep fitting it */
@@ -18393,6 +18620,26 @@ export type TranslationTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Rows trashed together: restorable as one until purged. */
+export type Trash = {
+  __typename?: 'Trash';
+  /** The app it was trashed with. */
+  client?: Maybe<Client>;
+  /** How many rows of each model went with it: {'entity.Entity': 3}. */
+  contents: Scalars['JSON']['output'];
+  /** When it was trashed. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** The id of the row that was trashed. */
+  rootId: Scalars['ID']['output'];
+  /** The model of the row that was trashed, as `app.Model`. */
+  rootModel: Scalars['String']['output'];
+  /** The task it was trashed under, if any. */
+  task?: Maybe<Task>;
+  /** Who trashed it. */
+  user?: Maybe<User>;
+};
+
 /** Unarchive a project: writable and listed again */
 export type UnarchiveProjectInput = {
   id: Scalars['ID']['input'];
@@ -18583,6 +18830,12 @@ export type UpdateChartLayerInput = {
   valueMax?: InputMaybe<Scalars['Float']['input']>;
   valueMin?: InputMaybe<Scalars['Float']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** A new body for one's own comment */
+export type UpdateCommentInput = {
+  descendants: Scalars['JSON']['input'];
+  id: Scalars['ID']['input'];
 };
 
 /** Input for renaming a shared coordinate system, anchoring its clock or giving it a reference. Shared spaces only: every other system is named by the container that owns it */
@@ -20238,6 +20491,21 @@ export type CollaborationFragment = (
   & ListCollaborationFragment
 );
 
+export type MikroReplyFragment = { __typename?: 'Comment', id: string, descendants: any, text: string, createdAt: any, editedAt?: any | null, resolvedAt?: any | null, author?: string | null, resolvedBy?: string | null, parent?: string | null };
+
+export type MikroCommentFragment = (
+  { __typename?: 'Comment', identifier?: string | null, object: string, replies: Array<(
+    { __typename?: 'Comment' }
+    & MikroReplyFragment
+  )> }
+  & MikroReplyFragment
+);
+
+export type MikroMentionFragment = (
+  { __typename?: 'Comment', identifier?: string | null, object: string }
+  & MikroReplyFragment
+);
+
 export type AxisFragment = { __typename?: 'Axis', id: string, order: number, name: string, type: AxisType, unit?: any | null, longName?: string | null };
 
 export type ListCoordinateSystemFragment = { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset' } | { __typename: 'ArrayLens' } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> };
@@ -20529,7 +20797,10 @@ export type KindSymbolRefFragment = { __typename?: 'KindSymbol', hash: string };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
-export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
+export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<(
+        { __typename?: 'EntityKind' }
+        & KindRefFragment
+      )> }> } | null, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> };
 
 export type KindFeaturesFragment = (
   { __typename?: 'EntityKind', features: Array<(
@@ -20540,7 +20811,7 @@ export type KindFeaturesFragment = (
 );
 
 export type DetailEntityKindFragment = (
-  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, measures: Array<(
+  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
   )>, binds: Array<(
@@ -20570,6 +20841,9 @@ export type DetailEntityKindFragment = (
     ) }>, features: Array<(
     { __typename?: 'KindFeature' }
     & KindFeatureFragment
+  )>, contains: Array<(
+    { __typename?: 'EntityKind' }
+    & ListEntityKindFragment
   )> }
   & ListEntityKindFragment
 );
@@ -22163,6 +22437,8 @@ export type SceneTableDatasetFragment = { __typename?: 'TableDataset', id: strin
     & SpaceAxesFragment
   ) };
 
+export type MikroTrashFragment = { __typename?: 'Trash', id: string, rootId: string, rootModel: string, contents: any, createdAt: any, user?: { __typename?: 'User', id: string, sub: string } | null };
+
 export type CreateAnimationMutationVariables = Exact<{
   scene: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -22478,6 +22754,43 @@ export type AddManyToCollaborationMutation = { __typename?: 'Mutation', addManyT
     & CollaborationFragment
   ) };
 
+export type CreateMikroCommentMutationVariables = Exact<{
+  input: CreateCommentInput;
+}>;
+
+
+export type CreateMikroCommentMutation = { __typename?: 'Mutation', createComment: (
+    { __typename?: 'Comment' }
+    & MikroCommentFragment
+  ) };
+
+export type UpdateMikroCommentMutationVariables = Exact<{
+  input: UpdateCommentInput;
+}>;
+
+
+export type UpdateMikroCommentMutation = { __typename?: 'Mutation', updateComment: (
+    { __typename?: 'Comment' }
+    & MikroCommentFragment
+  ) };
+
+export type ResolveMikroCommentMutationVariables = Exact<{
+  input: ResolveCommentInput;
+}>;
+
+
+export type ResolveMikroCommentMutation = { __typename?: 'Mutation', resolveComment: (
+    { __typename?: 'Comment' }
+    & MikroCommentFragment
+  ) };
+
+export type DeleteMikroCommentMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteMikroCommentMutation = { __typename?: 'Mutation', deleteComment: string };
+
 export type CreateCoordinateSystemMutationVariables = Exact<{
   input: CreateCoordinateSystemInput;
 }>;
@@ -22739,8 +23052,19 @@ export type EnsureEntityKindMutation = { __typename?: 'Mutation', ensureEntityKi
     & DetailEntityKindFragment
   ) };
 
+export type SetKindContainsMutationVariables = Exact<{
+  input: SetKindContainsInput;
+}>;
+
+
+export type SetKindContainsMutation = { __typename?: 'Mutation', setKindContains: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
+
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
+  cascade?: Scalars['Boolean']['input'];
 }>;
 
 
@@ -24024,6 +24348,20 @@ export type DeleteTransformationMutationVariables = Exact<{
 
 
 export type DeleteTransformationMutation = { __typename?: 'Mutation', deleteTransformation: string };
+
+export type RestoreMikroTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RestoreMikroTrashMutation = { __typename?: 'Mutation', restoreTrash: string };
+
+export type PurgeMikroTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PurgeMikroTrashMutation = { __typename?: 'Mutation', purgeTrash: string };
 
 export type AddLayerReachableQueryVariables = Exact<{
   scene: Scalars['ID']['input'];
@@ -26093,6 +26431,27 @@ export type AnnotationColorByOptionsQuery = { __typename?: 'Query', options: Arr
     & ColorByOptionFragment
   )> };
 
+export type MikroCommentsForQueryVariables = Exact<{
+  identifier: Scalars['String']['input'];
+  object: Scalars['ID']['input'];
+}>;
+
+
+export type MikroCommentsForQuery = { __typename?: 'Query', commentsFor: Array<(
+    { __typename?: 'Comment' }
+    & MikroCommentFragment
+  )> };
+
+export type MikroMentionsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type MikroMentionsQuery = { __typename?: 'Query', mentioningMe: Array<(
+    { __typename?: 'Comment' }
+    & MikroMentionFragment
+  )> };
+
 export type GetCoordinateSystemQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -26439,6 +26798,26 @@ export type PreflightDeleteDerivedQuery = { __typename?: 'Query', preflightDelet
     & DeletePreflightFragment
   ) };
 
+export type PreflightDeleteEntityQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteEntityQuery = { __typename?: 'Query', preflightDeleteEntity: (
+    { __typename?: 'DeletePreflight' }
+    & DeletePreflightFragment
+  ) };
+
+export type PreflightDeleteEntityKindQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteEntityKindQuery = { __typename?: 'Query', preflightDeleteEntityKind: (
+    { __typename?: 'DeletePreflight' }
+    & DeletePreflightFragment
+  ) };
+
 export type GetEntityKindsQueryVariables = Exact<{
   filters?: InputMaybe<EntityKindFilter>;
   ordering?: InputMaybe<Array<EntityKindOrder> | EntityKindOrder>;
@@ -26488,6 +26867,13 @@ export type KindSymbolTreeQueryVariables = Exact<{
 
 export type KindSymbolTreeQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, symbol?: { __typename?: 'KindSymbol', hash: string, componentTree: any } | null } };
 
+export type FeatureSymbolTreeQueryVariables = Exact<{
+  kind: Scalars['ID']['input'];
+}>;
+
+
+export type FeatureSymbolTreeQuery = { __typename?: 'Query', entityKind: { __typename?: 'EntityKind', id: string, features: Array<{ __typename?: 'KindFeature', key: string, symbol?: { __typename?: 'KindSymbol', hash: string, componentTree: any } | null }> } };
+
 export type EntityKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
@@ -26495,6 +26881,15 @@ export type EntityKindOptionsQueryVariables = Exact<{
 
 
 export type EntityKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
+
+export type CategoryKindOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  category?: InputMaybe<Array<KindCategory> | KindCategory>;
+}>;
+
+
+export type CategoryKindOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
 
 export type GetEntitiesQueryVariables = Exact<{
   filters?: InputMaybe<EntityFilter>;
@@ -26906,15 +27301,19 @@ export type MarkingOptionsQueryVariables = Exact<{
 
 export type MarkingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'MarkingOption', value: string, entity: string, feature: string, label: string, group: string, description?: string | null, marks: number, taken: boolean }> };
 
-export type StructureKindsQueryVariables = Exact<{
+export type MarkableFeaturesQueryVariables = Exact<{
+  annotationKind?: InputMaybe<AnnotationKind>;
+  markableIn: MarkableInInput;
   search?: InputMaybe<Scalars['String']['input']>;
-  limit?: Scalars['Int']['input'];
 }>;
 
 
-export type StructureKindsQuery = { __typename?: 'Query', entityKinds: Array<(
-    { __typename?: 'EntityKind' }
-    & KindFeaturesFragment
+export type MarkableFeaturesQuery = { __typename?: 'Query', features: Array<(
+    { __typename?: 'KindFeature', kind?: (
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    ) | null }
+    & KindFeatureFragment
   )> };
 
 export type GetFileQueryVariables = Exact<{
@@ -28263,6 +28662,14 @@ export type GetListTableDatasetQuery = { __typename?: 'Query', tableDataset: (
     { __typename?: 'TableDataset', columns: Array<{ __typename?: 'Column', id: string, name: string }> }
     & ListTableDatasetFragment
   ) };
+
+export type ListMikroTrashesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ListMikroTrashesQuery = { __typename?: 'Query', trashes: Array<(
+    { __typename?: 'Trash' }
+    & MikroTrashFragment
+  )> };
 
 export type GetVisualizationOptionsQueryVariables = Exact<{
   lens: Scalars['ID']['input'];
@@ -30522,6 +30929,36 @@ export const CollaborationFragmentDoc = gql`
   broughtCount: itemCount(brought: true)
 }
     ${ListCollaborationFragmentDoc}`;
+export const MikroReplyFragmentDoc = gql`
+    fragment MikroReply on Comment {
+  id
+  descendants
+  text
+  createdAt
+  editedAt
+  resolvedAt
+  author
+  resolvedBy
+  parent
+}
+    `;
+export const MikroCommentFragmentDoc = gql`
+    fragment MikroComment on Comment {
+  ...MikroReply
+  identifier
+  object
+  replies {
+    ...MikroReply
+  }
+}
+    ${MikroReplyFragmentDoc}`;
+export const MikroMentionFragmentDoc = gql`
+    fragment MikroMention on Comment {
+  ...MikroReply
+  identifier
+  object
+}
+    ${MikroReplyFragmentDoc}`;
 export const BigFileUploadGrantFragmentDoc = gql`
     fragment BigFileUploadGrant on BigFileUploadGrant {
   accessKey
@@ -30752,6 +31189,23 @@ export const KindFeatureFragmentDoc = gql`
   cardinality
   parent
   general
+  symbol {
+    hash
+    source
+  }
+  when {
+    mode
+    conditions {
+      protocol {
+        id
+        name
+      }
+      appliedKinds {
+        ...KindRef
+      }
+    }
+  }
+  suggested
   linkables {
     identifier
     requires {
@@ -30761,7 +31215,7 @@ export const KindFeatureFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${KindRefFragmentDoc}`;
 export const KindFeaturesFragmentDoc = gql`
     fragment KindFeatures on EntityKind {
   ...KindRef
@@ -30904,6 +31358,10 @@ export const DetailEntityKindFragmentDoc = gql`
   }
   features {
     ...KindFeature
+  }
+  containsMode
+  contains {
+    ...ListEntityKind
   }
 }
     ${ListEntityKindFragmentDoc}
@@ -33203,6 +33661,19 @@ export const TableDatasetFragmentDoc = gql`
     ${ParquetStoreFragmentDoc}
 ${TableDatasetColumnFragmentDoc}
 ${CoordinateSystemFragmentDoc}`;
+export const MikroTrashFragmentDoc = gql`
+    fragment MikroTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+    `;
 export const AnnotationActionDescriptorsFragmentDoc = gql`
     fragment AnnotationActionDescriptors on Annotation {
   id
@@ -34642,6 +35113,136 @@ export function useAddManyToCollaborationMutation(baseOptions?: ApolloReactHooks
 export type AddManyToCollaborationMutationHookResult = ReturnType<typeof useAddManyToCollaborationMutation>;
 export type AddManyToCollaborationMutationResult = Apollo.MutationResult<AddManyToCollaborationMutation>;
 export type AddManyToCollaborationMutationOptions = Apollo.BaseMutationOptions<AddManyToCollaborationMutation, AddManyToCollaborationMutationVariables>;
+export const CreateMikroCommentDocument = gql`
+    mutation CreateMikroComment($input: CreateCommentInput!) {
+  createComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export type CreateMikroCommentMutationFn = Apollo.MutationFunction<CreateMikroCommentMutation, CreateMikroCommentMutationVariables>;
+
+/**
+ * __useCreateMikroCommentMutation__
+ *
+ * To run a mutation, you first call `useCreateMikroCommentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateMikroCommentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createMikroCommentMutation, { data, loading, error }] = useCreateMikroCommentMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateMikroCommentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateMikroCommentMutation, CreateMikroCommentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateMikroCommentMutation, CreateMikroCommentMutationVariables>(CreateMikroCommentDocument, options);
+      }
+export type CreateMikroCommentMutationHookResult = ReturnType<typeof useCreateMikroCommentMutation>;
+export type CreateMikroCommentMutationResult = Apollo.MutationResult<CreateMikroCommentMutation>;
+export type CreateMikroCommentMutationOptions = Apollo.BaseMutationOptions<CreateMikroCommentMutation, CreateMikroCommentMutationVariables>;
+export const UpdateMikroCommentDocument = gql`
+    mutation UpdateMikroComment($input: UpdateCommentInput!) {
+  updateComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export type UpdateMikroCommentMutationFn = Apollo.MutationFunction<UpdateMikroCommentMutation, UpdateMikroCommentMutationVariables>;
+
+/**
+ * __useUpdateMikroCommentMutation__
+ *
+ * To run a mutation, you first call `useUpdateMikroCommentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateMikroCommentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateMikroCommentMutation, { data, loading, error }] = useUpdateMikroCommentMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateMikroCommentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateMikroCommentMutation, UpdateMikroCommentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateMikroCommentMutation, UpdateMikroCommentMutationVariables>(UpdateMikroCommentDocument, options);
+      }
+export type UpdateMikroCommentMutationHookResult = ReturnType<typeof useUpdateMikroCommentMutation>;
+export type UpdateMikroCommentMutationResult = Apollo.MutationResult<UpdateMikroCommentMutation>;
+export type UpdateMikroCommentMutationOptions = Apollo.BaseMutationOptions<UpdateMikroCommentMutation, UpdateMikroCommentMutationVariables>;
+export const ResolveMikroCommentDocument = gql`
+    mutation ResolveMikroComment($input: ResolveCommentInput!) {
+  resolveComment(input: $input) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+export type ResolveMikroCommentMutationFn = Apollo.MutationFunction<ResolveMikroCommentMutation, ResolveMikroCommentMutationVariables>;
+
+/**
+ * __useResolveMikroCommentMutation__
+ *
+ * To run a mutation, you first call `useResolveMikroCommentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useResolveMikroCommentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [resolveMikroCommentMutation, { data, loading, error }] = useResolveMikroCommentMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useResolveMikroCommentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ResolveMikroCommentMutation, ResolveMikroCommentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ResolveMikroCommentMutation, ResolveMikroCommentMutationVariables>(ResolveMikroCommentDocument, options);
+      }
+export type ResolveMikroCommentMutationHookResult = ReturnType<typeof useResolveMikroCommentMutation>;
+export type ResolveMikroCommentMutationResult = Apollo.MutationResult<ResolveMikroCommentMutation>;
+export type ResolveMikroCommentMutationOptions = Apollo.BaseMutationOptions<ResolveMikroCommentMutation, ResolveMikroCommentMutationVariables>;
+export const DeleteMikroCommentDocument = gql`
+    mutation DeleteMikroComment($id: ID!) {
+  deleteComment(id: $id)
+}
+    `;
+export type DeleteMikroCommentMutationFn = Apollo.MutationFunction<DeleteMikroCommentMutation, DeleteMikroCommentMutationVariables>;
+
+/**
+ * __useDeleteMikroCommentMutation__
+ *
+ * To run a mutation, you first call `useDeleteMikroCommentMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteMikroCommentMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteMikroCommentMutation, { data, loading, error }] = useDeleteMikroCommentMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteMikroCommentMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteMikroCommentMutation, DeleteMikroCommentMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteMikroCommentMutation, DeleteMikroCommentMutationVariables>(DeleteMikroCommentDocument, options);
+      }
+export type DeleteMikroCommentMutationHookResult = ReturnType<typeof useDeleteMikroCommentMutation>;
+export type DeleteMikroCommentMutationResult = Apollo.MutationResult<DeleteMikroCommentMutation>;
+export type DeleteMikroCommentMutationOptions = Apollo.BaseMutationOptions<DeleteMikroCommentMutation, DeleteMikroCommentMutationVariables>;
 export const CreateCoordinateSystemDocument = gql`
     mutation CreateCoordinateSystem($input: CreateCoordinateSystemInput!) {
   createCoordinateSystem(input: $input) {
@@ -35510,9 +36111,42 @@ export function useEnsureEntityKindMutation(baseOptions?: ApolloReactHooks.Mutat
 export type EnsureEntityKindMutationHookResult = ReturnType<typeof useEnsureEntityKindMutation>;
 export type EnsureEntityKindMutationResult = Apollo.MutationResult<EnsureEntityKindMutation>;
 export type EnsureEntityKindMutationOptions = Apollo.BaseMutationOptions<EnsureEntityKindMutation, EnsureEntityKindMutationVariables>;
+export const SetKindContainsDocument = gql`
+    mutation SetKindContains($input: SetKindContainsInput!) {
+  setKindContains(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type SetKindContainsMutationFn = Apollo.MutationFunction<SetKindContainsMutation, SetKindContainsMutationVariables>;
+
+/**
+ * __useSetKindContainsMutation__
+ *
+ * To run a mutation, you first call `useSetKindContainsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetKindContainsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setKindContainsMutation, { data, loading, error }] = useSetKindContainsMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetKindContainsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetKindContainsMutation, SetKindContainsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetKindContainsMutation, SetKindContainsMutationVariables>(SetKindContainsDocument, options);
+      }
+export type SetKindContainsMutationHookResult = ReturnType<typeof useSetKindContainsMutation>;
+export type SetKindContainsMutationResult = Apollo.MutationResult<SetKindContainsMutation>;
+export type SetKindContainsMutationOptions = Apollo.BaseMutationOptions<SetKindContainsMutation, SetKindContainsMutationVariables>;
 export const DeleteEntityKindDocument = gql`
-    mutation DeleteEntityKind($id: ID!) {
-  deleteEntityKind(input: {id: $id})
+    mutation DeleteEntityKind($id: ID!, $cascade: Boolean! = false) {
+  deleteEntityKind(input: {id: $id, cascade: $cascade})
 }
     `;
 export type DeleteEntityKindMutationFn = Apollo.MutationFunction<DeleteEntityKindMutation, DeleteEntityKindMutationVariables>;
@@ -35531,6 +36165,7 @@ export type DeleteEntityKindMutationFn = Apollo.MutationFunction<DeleteEntityKin
  * const [deleteEntityKindMutation, { data, loading, error }] = useDeleteEntityKindMutation({
  *   variables: {
  *      id: // value for 'id'
+ *      cascade: // value for 'cascade'
  *   },
  * });
  */
@@ -39768,6 +40403,68 @@ export function useDeleteTransformationMutation(baseOptions?: ApolloReactHooks.M
 export type DeleteTransformationMutationHookResult = ReturnType<typeof useDeleteTransformationMutation>;
 export type DeleteTransformationMutationResult = Apollo.MutationResult<DeleteTransformationMutation>;
 export type DeleteTransformationMutationOptions = Apollo.BaseMutationOptions<DeleteTransformationMutation, DeleteTransformationMutationVariables>;
+export const RestoreMikroTrashDocument = gql`
+    mutation RestoreMikroTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+    `;
+export type RestoreMikroTrashMutationFn = Apollo.MutationFunction<RestoreMikroTrashMutation, RestoreMikroTrashMutationVariables>;
+
+/**
+ * __useRestoreMikroTrashMutation__
+ *
+ * To run a mutation, you first call `useRestoreMikroTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRestoreMikroTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [restoreMikroTrashMutation, { data, loading, error }] = useRestoreMikroTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useRestoreMikroTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RestoreMikroTrashMutation, RestoreMikroTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RestoreMikroTrashMutation, RestoreMikroTrashMutationVariables>(RestoreMikroTrashDocument, options);
+      }
+export type RestoreMikroTrashMutationHookResult = ReturnType<typeof useRestoreMikroTrashMutation>;
+export type RestoreMikroTrashMutationResult = Apollo.MutationResult<RestoreMikroTrashMutation>;
+export type RestoreMikroTrashMutationOptions = Apollo.BaseMutationOptions<RestoreMikroTrashMutation, RestoreMikroTrashMutationVariables>;
+export const PurgeMikroTrashDocument = gql`
+    mutation PurgeMikroTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+    `;
+export type PurgeMikroTrashMutationFn = Apollo.MutationFunction<PurgeMikroTrashMutation, PurgeMikroTrashMutationVariables>;
+
+/**
+ * __usePurgeMikroTrashMutation__
+ *
+ * To run a mutation, you first call `usePurgeMikroTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePurgeMikroTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [purgeMikroTrashMutation, { data, loading, error }] = usePurgeMikroTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePurgeMikroTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PurgeMikroTrashMutation, PurgeMikroTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<PurgeMikroTrashMutation, PurgeMikroTrashMutationVariables>(PurgeMikroTrashDocument, options);
+      }
+export type PurgeMikroTrashMutationHookResult = ReturnType<typeof usePurgeMikroTrashMutation>;
+export type PurgeMikroTrashMutationResult = Apollo.MutationResult<PurgeMikroTrashMutation>;
+export type PurgeMikroTrashMutationOptions = Apollo.BaseMutationOptions<PurgeMikroTrashMutation, PurgeMikroTrashMutationVariables>;
 export const AddLayerReachableDocument = gql`
     query AddLayerReachable($scene: ID!) {
   scene(id: $scene) {
@@ -42430,6 +43127,77 @@ export function useAnnotationColorByOptionsLazyQuery(baseOptions?: ApolloReactHo
 export type AnnotationColorByOptionsQueryHookResult = ReturnType<typeof useAnnotationColorByOptionsQuery>;
 export type AnnotationColorByOptionsLazyQueryHookResult = ReturnType<typeof useAnnotationColorByOptionsLazyQuery>;
 export type AnnotationColorByOptionsQueryResult = Apollo.QueryResult<AnnotationColorByOptionsQuery, AnnotationColorByOptionsQueryVariables>;
+export const MikroCommentsForDocument = gql`
+    query MikroCommentsFor($identifier: String!, $object: ID!) {
+  commentsFor(identifier: $identifier, object: $object) {
+    ...MikroComment
+  }
+}
+    ${MikroCommentFragmentDoc}`;
+
+/**
+ * __useMikroCommentsForQuery__
+ *
+ * To run a query within a React component, call `useMikroCommentsForQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMikroCommentsForQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMikroCommentsForQuery({
+ *   variables: {
+ *      identifier: // value for 'identifier'
+ *      object: // value for 'object'
+ *   },
+ * });
+ */
+export function useMikroCommentsForQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MikroCommentsForQuery, MikroCommentsForQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MikroCommentsForQuery, MikroCommentsForQueryVariables>(MikroCommentsForDocument, options);
+      }
+export function useMikroCommentsForLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MikroCommentsForQuery, MikroCommentsForQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MikroCommentsForQuery, MikroCommentsForQueryVariables>(MikroCommentsForDocument, options);
+        }
+export type MikroCommentsForQueryHookResult = ReturnType<typeof useMikroCommentsForQuery>;
+export type MikroCommentsForLazyQueryHookResult = ReturnType<typeof useMikroCommentsForLazyQuery>;
+export type MikroCommentsForQueryResult = Apollo.QueryResult<MikroCommentsForQuery, MikroCommentsForQueryVariables>;
+export const MikroMentionsDocument = gql`
+    query MikroMentions($limit: Int = 20) {
+  mentioningMe(resolved: false, pagination: {limit: $limit}) {
+    ...MikroMention
+  }
+}
+    ${MikroMentionFragmentDoc}`;
+
+/**
+ * __useMikroMentionsQuery__
+ *
+ * To run a query within a React component, call `useMikroMentionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMikroMentionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMikroMentionsQuery({
+ *   variables: {
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useMikroMentionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<MikroMentionsQuery, MikroMentionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MikroMentionsQuery, MikroMentionsQueryVariables>(MikroMentionsDocument, options);
+      }
+export function useMikroMentionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MikroMentionsQuery, MikroMentionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MikroMentionsQuery, MikroMentionsQueryVariables>(MikroMentionsDocument, options);
+        }
+export type MikroMentionsQueryHookResult = ReturnType<typeof useMikroMentionsQuery>;
+export type MikroMentionsLazyQueryHookResult = ReturnType<typeof useMikroMentionsLazyQuery>;
+export type MikroMentionsQueryResult = Apollo.QueryResult<MikroMentionsQuery, MikroMentionsQueryVariables>;
 export const GetCoordinateSystemDocument = gql`
     query GetCoordinateSystem($id: ID!) {
   coordinateSystem(id: $id) {
@@ -43325,6 +44093,76 @@ export function usePreflightDeleteDerivedLazyQuery(baseOptions?: ApolloReactHook
 export type PreflightDeleteDerivedQueryHookResult = ReturnType<typeof usePreflightDeleteDerivedQuery>;
 export type PreflightDeleteDerivedLazyQueryHookResult = ReturnType<typeof usePreflightDeleteDerivedLazyQuery>;
 export type PreflightDeleteDerivedQueryResult = Apollo.QueryResult<PreflightDeleteDerivedQuery, PreflightDeleteDerivedQueryVariables>;
+export const PreflightDeleteEntityDocument = gql`
+    query PreflightDeleteEntity($id: ID!) {
+  preflightDeleteEntity(id: $id) {
+    ...DeletePreflight
+  }
+}
+    ${DeletePreflightFragmentDoc}`;
+
+/**
+ * __usePreflightDeleteEntityQuery__
+ *
+ * To run a query within a React component, call `usePreflightDeleteEntityQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreflightDeleteEntityQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreflightDeleteEntityQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePreflightDeleteEntityQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreflightDeleteEntityQuery, PreflightDeleteEntityQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreflightDeleteEntityQuery, PreflightDeleteEntityQueryVariables>(PreflightDeleteEntityDocument, options);
+      }
+export function usePreflightDeleteEntityLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreflightDeleteEntityQuery, PreflightDeleteEntityQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreflightDeleteEntityQuery, PreflightDeleteEntityQueryVariables>(PreflightDeleteEntityDocument, options);
+        }
+export type PreflightDeleteEntityQueryHookResult = ReturnType<typeof usePreflightDeleteEntityQuery>;
+export type PreflightDeleteEntityLazyQueryHookResult = ReturnType<typeof usePreflightDeleteEntityLazyQuery>;
+export type PreflightDeleteEntityQueryResult = Apollo.QueryResult<PreflightDeleteEntityQuery, PreflightDeleteEntityQueryVariables>;
+export const PreflightDeleteEntityKindDocument = gql`
+    query PreflightDeleteEntityKind($id: ID!) {
+  preflightDeleteEntityKind(id: $id) {
+    ...DeletePreflight
+  }
+}
+    ${DeletePreflightFragmentDoc}`;
+
+/**
+ * __usePreflightDeleteEntityKindQuery__
+ *
+ * To run a query within a React component, call `usePreflightDeleteEntityKindQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreflightDeleteEntityKindQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreflightDeleteEntityKindQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePreflightDeleteEntityKindQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreflightDeleteEntityKindQuery, PreflightDeleteEntityKindQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreflightDeleteEntityKindQuery, PreflightDeleteEntityKindQueryVariables>(PreflightDeleteEntityKindDocument, options);
+      }
+export function usePreflightDeleteEntityKindLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreflightDeleteEntityKindQuery, PreflightDeleteEntityKindQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreflightDeleteEntityKindQuery, PreflightDeleteEntityKindQueryVariables>(PreflightDeleteEntityKindDocument, options);
+        }
+export type PreflightDeleteEntityKindQueryHookResult = ReturnType<typeof usePreflightDeleteEntityKindQuery>;
+export type PreflightDeleteEntityKindLazyQueryHookResult = ReturnType<typeof usePreflightDeleteEntityKindLazyQuery>;
+export type PreflightDeleteEntityKindQueryResult = Apollo.QueryResult<PreflightDeleteEntityKindQuery, PreflightDeleteEntityKindQueryVariables>;
 export const GetEntityKindsDocument = gql`
     query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
   entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
@@ -43510,6 +44348,48 @@ export function useKindSymbolTreeLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type KindSymbolTreeQueryHookResult = ReturnType<typeof useKindSymbolTreeQuery>;
 export type KindSymbolTreeLazyQueryHookResult = ReturnType<typeof useKindSymbolTreeLazyQuery>;
 export type KindSymbolTreeQueryResult = Apollo.QueryResult<KindSymbolTreeQuery, KindSymbolTreeQueryVariables>;
+export const FeatureSymbolTreeDocument = gql`
+    query FeatureSymbolTree($kind: ID!) {
+  entityKind(id: $kind) {
+    id
+    features {
+      key
+      symbol {
+        hash
+        componentTree
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useFeatureSymbolTreeQuery__
+ *
+ * To run a query within a React component, call `useFeatureSymbolTreeQuery` and pass it any options that fit your needs.
+ * When your component renders, `useFeatureSymbolTreeQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useFeatureSymbolTreeQuery({
+ *   variables: {
+ *      kind: // value for 'kind'
+ *   },
+ * });
+ */
+export function useFeatureSymbolTreeQuery(baseOptions: ApolloReactHooks.QueryHookOptions<FeatureSymbolTreeQuery, FeatureSymbolTreeQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<FeatureSymbolTreeQuery, FeatureSymbolTreeQueryVariables>(FeatureSymbolTreeDocument, options);
+      }
+export function useFeatureSymbolTreeLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<FeatureSymbolTreeQuery, FeatureSymbolTreeQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<FeatureSymbolTreeQuery, FeatureSymbolTreeQueryVariables>(FeatureSymbolTreeDocument, options);
+        }
+export type FeatureSymbolTreeQueryHookResult = ReturnType<typeof useFeatureSymbolTreeQuery>;
+export type FeatureSymbolTreeLazyQueryHookResult = ReturnType<typeof useFeatureSymbolTreeLazyQuery>;
+export type FeatureSymbolTreeQueryResult = Apollo.QueryResult<FeatureSymbolTreeQuery, FeatureSymbolTreeQueryVariables>;
 export const EntityKindOptionsDocument = gql`
     query EntityKindOptions($search: String, $values: [ID!]) {
   options: entityKinds(
@@ -43550,6 +44430,47 @@ export function useEntityKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type EntityKindOptionsQueryHookResult = ReturnType<typeof useEntityKindOptionsQuery>;
 export type EntityKindOptionsLazyQueryHookResult = ReturnType<typeof useEntityKindOptionsLazyQuery>;
 export type EntityKindOptionsQueryResult = Apollo.QueryResult<EntityKindOptionsQuery, EntityKindOptionsQueryVariables>;
+export const CategoryKindOptionsDocument = gql`
+    query CategoryKindOptions($search: String, $values: [ID!], $category: [KindCategory!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values, category: $category}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: label
+  }
+}
+    `;
+
+/**
+ * __useCategoryKindOptionsQuery__
+ *
+ * To run a query within a React component, call `useCategoryKindOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCategoryKindOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCategoryKindOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *      category: // value for 'category'
+ *   },
+ * });
+ */
+export function useCategoryKindOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<CategoryKindOptionsQuery, CategoryKindOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CategoryKindOptionsQuery, CategoryKindOptionsQueryVariables>(CategoryKindOptionsDocument, options);
+      }
+export function useCategoryKindOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CategoryKindOptionsQuery, CategoryKindOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CategoryKindOptionsQuery, CategoryKindOptionsQueryVariables>(CategoryKindOptionsDocument, options);
+        }
+export type CategoryKindOptionsQueryHookResult = ReturnType<typeof useCategoryKindOptionsQuery>;
+export type CategoryKindOptionsLazyQueryHookResult = ReturnType<typeof useCategoryKindOptionsLazyQuery>;
+export type CategoryKindOptionsQueryResult = Apollo.QueryResult<CategoryKindOptionsQuery, CategoryKindOptionsQueryVariables>;
 export const GetEntitiesDocument = gql`
     query GetEntities($filters: EntityFilter, $ordering: [EntityOrder!], $pagination: OffsetPaginationInput) {
   entities(filters: $filters, ordering: $ordering, pagination: $pagination) {
@@ -45171,46 +46092,49 @@ export function useMarkingOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type MarkingOptionsQueryHookResult = ReturnType<typeof useMarkingOptionsQuery>;
 export type MarkingOptionsLazyQueryHookResult = ReturnType<typeof useMarkingOptionsLazyQuery>;
 export type MarkingOptionsQueryResult = Apollo.QueryResult<MarkingOptionsQuery, MarkingOptionsQueryVariables>;
-export const StructureKindsDocument = gql`
-    query StructureKinds($search: String, $limit: Int! = 20) {
-  entityKinds(
-    filters: {category: [STRUCTURE], search: $search}
-    ordering: [{label: ASC}]
-    pagination: {limit: $limit}
+export const MarkableFeaturesDocument = gql`
+    query MarkableFeatures($annotationKind: AnnotationKind, $markableIn: MarkableInInput!, $search: String) {
+  features: kindFeatures(
+    filters: {annotationKind: $annotationKind, markableIn: $markableIn, search: $search}
   ) {
-    ...KindFeatures
+    ...KindFeature
+    kind {
+      ...KindRef
+    }
   }
 }
-    ${KindFeaturesFragmentDoc}`;
+    ${KindFeatureFragmentDoc}
+${KindRefFragmentDoc}`;
 
 /**
- * __useStructureKindsQuery__
+ * __useMarkableFeaturesQuery__
  *
- * To run a query within a React component, call `useStructureKindsQuery` and pass it any options that fit your needs.
- * When your component renders, `useStructureKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useMarkableFeaturesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMarkableFeaturesQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useStructureKindsQuery({
+ * const { data, loading, error } = useMarkableFeaturesQuery({
  *   variables: {
+ *      annotationKind: // value for 'annotationKind'
+ *      markableIn: // value for 'markableIn'
  *      search: // value for 'search'
- *      limit: // value for 'limit'
  *   },
  * });
  */
-export function useStructureKindsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<StructureKindsQuery, StructureKindsQueryVariables>) {
+export function useMarkableFeaturesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<StructureKindsQuery, StructureKindsQueryVariables>(StructureKindsDocument, options);
+        return ApolloReactHooks.useQuery<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>(MarkableFeaturesDocument, options);
       }
-export function useStructureKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StructureKindsQuery, StructureKindsQueryVariables>) {
+export function useMarkableFeaturesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<StructureKindsQuery, StructureKindsQueryVariables>(StructureKindsDocument, options);
+          return ApolloReactHooks.useLazyQuery<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>(MarkableFeaturesDocument, options);
         }
-export type StructureKindsQueryHookResult = ReturnType<typeof useStructureKindsQuery>;
-export type StructureKindsLazyQueryHookResult = ReturnType<typeof useStructureKindsLazyQuery>;
-export type StructureKindsQueryResult = Apollo.QueryResult<StructureKindsQuery, StructureKindsQueryVariables>;
+export type MarkableFeaturesQueryHookResult = ReturnType<typeof useMarkableFeaturesQuery>;
+export type MarkableFeaturesLazyQueryHookResult = ReturnType<typeof useMarkableFeaturesLazyQuery>;
+export type MarkableFeaturesQueryResult = Apollo.QueryResult<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>;
 export const GetFileDocument = gql`
     query GetFile($id: ID!) {
   file(id: $id) {
@@ -48915,6 +49839,40 @@ export function useGetListTableDatasetLazyQuery(baseOptions?: ApolloReactHooks.L
 export type GetListTableDatasetQueryHookResult = ReturnType<typeof useGetListTableDatasetQuery>;
 export type GetListTableDatasetLazyQueryHookResult = ReturnType<typeof useGetListTableDatasetLazyQuery>;
 export type GetListTableDatasetQueryResult = Apollo.QueryResult<GetListTableDatasetQuery, GetListTableDatasetQueryVariables>;
+export const ListMikroTrashesDocument = gql`
+    query ListMikroTrashes {
+  trashes {
+    ...MikroTrash
+  }
+}
+    ${MikroTrashFragmentDoc}`;
+
+/**
+ * __useListMikroTrashesQuery__
+ *
+ * To run a query within a React component, call `useListMikroTrashesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useListMikroTrashesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useListMikroTrashesQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useListMikroTrashesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ListMikroTrashesQuery, ListMikroTrashesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ListMikroTrashesQuery, ListMikroTrashesQueryVariables>(ListMikroTrashesDocument, options);
+      }
+export function useListMikroTrashesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ListMikroTrashesQuery, ListMikroTrashesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ListMikroTrashesQuery, ListMikroTrashesQueryVariables>(ListMikroTrashesDocument, options);
+        }
+export type ListMikroTrashesQueryHookResult = ReturnType<typeof useListMikroTrashesQuery>;
+export type ListMikroTrashesLazyQueryHookResult = ReturnType<typeof useListMikroTrashesLazyQuery>;
+export type ListMikroTrashesQueryResult = Apollo.QueryResult<ListMikroTrashesQuery, ListMikroTrashesQueryVariables>;
 export const GetVisualizationOptionsDocument = gql`
     query GetVisualizationOptions($lens: ID!) {
   visualizationOptions(lens: $lens) {
