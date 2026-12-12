@@ -302,6 +302,7 @@ query GetPlayableProtocols($entity: ID!) {
       key
       label
       category
+      tags
     }
   }
   protocols(filters: { playableBy: $entity }, ordering: [{ name: ASC }], pagination: { limit: 200 }) {

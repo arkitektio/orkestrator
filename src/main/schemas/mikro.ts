@@ -23554,7 +23554,7 @@ export type GetPlayableProtocolsQueryVariables = Exact<{
 }>;
 
 
-export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string, description?: string | null, version: { __typename?: 'ProtocolVersion', number: number }, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }> };
+export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, tags: Array<string> } }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string, description?: string | null, version: { __typename?: 'ProtocolVersion', number: number }, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }> };
 
 export type SpecimenKindOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -32661,6 +32661,7 @@ export const GetPlayableProtocolsDocument = gql`
       key
       label
       category
+      tags
     }
   }
   protocols(

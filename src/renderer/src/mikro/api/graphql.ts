@@ -27832,7 +27832,7 @@ export type GetPlayableProtocolsQueryVariables = Exact<{
 }>;
 
 
-export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string, description?: string | null, version: { __typename?: 'ProtocolVersion', number: number }, roles: Array<(
+export type GetPlayableProtocolsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, tags: Array<string> } }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string, description?: string | null, version: { __typename?: 'ProtocolVersion', number: number }, roles: Array<(
       { __typename?: 'ProtocolRole' }
       & ProtocolRoleFragment
     )> }> };
@@ -46233,6 +46233,7 @@ export const GetPlayableProtocolsDocument = gql`
       key
       label
       category
+      tags
     }
   }
   protocols(

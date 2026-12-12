@@ -1,17 +1,29 @@
 import { FlaskConical, PackagePlus, Users } from "lucide-react";
-import { type KindCategory, type ProtocolRoleFragment, RoleDirection } from "../../api/graphql";
+import { KindCategory, type ProtocolRoleFragment, RoleDirection } from "../../api/graphql";
 import { CATEGORY_ICON } from "../knowledge/icons";
 import type { Glyph } from "./reagentIcons";
 
 /** A protocol's roles as a person meets them: who can fill one, how many it wants, and the picture it goes by. */
 
-/** Whether an entity of this kind can fill the role: one naming no kinds and no categories takes anything. */
+/**
+ * Whether an entity of this kind can fill the role. What the event makes is no
+ * one's to fill; the implicit "reagent used" only a reagent's; a role naming
+ * kinds, categories or tags takes those, and one naming none takes anything.
+ */
 export const canPlay = (
-  role: Pick<ProtocolRoleFragment, "direction" | "kinds" | "categories">,
-  kind: { id: string; category: KindCategory },
-) =>
-  role.direction !== RoleDirection.Out &&
-  ((!role.kinds.length && !role.categories.length) || role.kinds.some((admitted) => admitted.id === kind.id) || role.categories.includes(kind.category));
+  role: Pick<ProtocolRoleFragment, "direction" | "kinds" | "categories"> & { tags?: readonly string[]; implicit?: boolean },
+  kind: { id: string; category: KindCategory; tags?: readonly string[] },
+) => {
+  if (role.direction === RoleDirection.Out) return false;
+  if (role.implicit) return kind.category === KindCategory.Reagent;
+  const tags = role.tags ?? [];
+  if (!role.kinds.length && !role.categories.length && !tags.length) return true;
+  return (
+    role.kinds.some((admitted) => admitted.id === kind.id) ||
+    role.categories.includes(kind.category) ||
+    tags.some((tag) => kind.tags?.includes(tag))
+  );
+};
 
 /** "reagent used", or the role's own word. */
 export const roleName = (role: Pick<ProtocolRoleFragment, "key" | "implicit">) => (role.implicit ? "reagent used" : role.key);

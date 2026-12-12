@@ -16,6 +16,16 @@ describe("roles", () => {
     expect(canPlay({ direction: RoleDirection.Out, kinds: [Mouse], categories: [] }, mouse)).toBe(false);
   });
 
+  it("leaves reagent roles to reagents: the implicit one, and one asking for a tag", () => {
+    const pfa = { id: "9", category: KindCategory.Reagent, tags: ["fixative"] };
+    const used = { direction: RoleDirection.In, kinds: [], categories: [], implicit: true };
+    expect(canPlay(used, mouse)).toBe(false);
+    expect(canPlay(used, pfa)).toBe(true);
+    const fixative = { direction: RoleDirection.In, kinds: [], categories: [], tags: ["fixative"] };
+    expect(canPlay(fixative, mouse)).toBe(false);
+    expect(canPlay(fixative, pfa)).toBe(true);
+  });
+
   it("says how many a role wants in words", () => {
     expect(roleCount({ min: 1, max: 1 })).toBe("one");
     expect(roleCount({ min: 2, max: null })).toBe("at least 2");
