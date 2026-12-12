@@ -1,3 +1,10 @@
+# [8.60.0](https://github.com/arkitektio/orkestrator/compare/v8.59.0...v8.60.0) (2026-12-12)
+
+
+### Features
+
+* **mikro:** a channel's derived target says which staining put it there ([6ea0eed](https://github.com/arkitektio/orkestrator/commit/6ea0eed5c8d166d1290f786d4b003d5ca08a7238))
+
 # [8.59.0](https://github.com/arkitektio/orkestrator/compare/v8.58.0...v8.59.0) (2026-12-12)
 
 
