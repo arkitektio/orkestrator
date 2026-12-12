@@ -6,11 +6,11 @@ import {
   needsImmediateReadout,
 } from "../../platform/probe/probeReadout";
 import { readInfoLayers } from "../../platform/probe/infoReadings";
-import { readableLayerIds } from "../../platform/probe/probeTargeting";
 import type { ProbeResult } from "../../platform/probe/probeTypes";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { useBrickStoreApi } from "../bricks/store/brickSlice";
+import { infoReadContext } from "./probePinning";
 
 /**
  * A placement probe is the 3D annotation cursor, not a measurement, so it
@@ -45,17 +45,7 @@ export function ProbeReadoutSettler() {
 
   useEffect(() => {
     const publishInfo = (probe: ProbeResult | null) => {
-      const viewer = viewerStore.getState();
-      const bricks = brickStore.getState();
-      const layers = sceneStore.getState().layers;
-      viewer.setProbeInfo(
-        readInfoLayers(probe, {
-          layers,
-          layerIds: readableLayerIds(layers),
-          sampler: bricks.brickSystem,
-          nodePlans: bricks.nodePlans,
-        }),
-      );
+      viewerStore.getState().setProbeInfo(readInfoLayers(probe, infoReadContext({ sceneStore, brickStore })));
     };
     const publish = (probe: ProbeResult | null) => {
       viewerStore.getState().setProbeReadout(probe);

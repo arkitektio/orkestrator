@@ -18,7 +18,8 @@ const scratchCrop = new THREE.Box3();
  * World-space bounding boxes of every VISIBLE layer trackable, written into
  * the pooled `out` array (grown once, reused per gather — the array is
  * truncated to the live count; entries are overwritten in place). Shared by
- * `PanScaleSync` (settle/gesture retarget) and the double-click recenter —
+ * `PanScaleSync` (settle/gesture retarget) and the probe menu's point
+ * fallback (`platform/camera/recenterAt.ts` `contentPointAlongRay`) —
  * both need "where is the content" against the same box walk that
  * `platform/visibility/visibility.ts` already does per rAF, so this runs strictly less
  * often than that.

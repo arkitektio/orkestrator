@@ -3,7 +3,7 @@ import { DatabaseIcon, EyeIcon, ImageIcon, InfoIcon, LayersIcon, Link2Icon, PinI
 
 import { useWhatItIs, WhatItIs } from "@/mikro/components/entity/EntitiesSection";
 
-import { FloatMenu, type FloatMenuEntry } from "../../../platform/float/FloatMenu";
+import { FloatMenu, type FloatMenuEntry, type PaneEntry } from "../../../platform/float/FloatMenu";
 import { layerDisplayLabel } from "../../../platform/layerui/layerIdentity";
 import { formatAnnotationKind } from "../../../platform/model/selectionFormat";
 import { effectiveDataLayerId } from "../../../platform/probe/probeTargeting";
@@ -53,12 +53,21 @@ export const AnnotationFloatMenu = ({
   pane,
   onPaneChange,
   autoFocus,
+  nested = false,
+  initialEntry,
 }: {
   roi: SelectedRoi;
   staging: FloatStaging;
   pane: string | null;
   onPaneChange: (pane: string | null) => void;
   autoFocus: boolean;
+  /**
+   * In a pane of the probe menu (`features/probe/menu/ProbeFloat`), which
+   * lists what is staged at its own root: no second "In the scene" row.
+   */
+  nested?: boolean;
+  /** What was typed on the menu above, handed on to the pane it opens. */
+  initialEntry?: PaneEntry;
 }) => {
   const { data, error, refetch } = useAnnotationInfo(roi.id);
   const info = data?.annotation;
@@ -76,7 +85,7 @@ export const AnnotationFloatMenu = ({
       label: "In the scene",
       icon: EyeIcon,
       accent: true,
-      hidden: staged === 0,
+      hidden: nested || staged === 0,
       hint: `${staged} not saved`,
       content: () => <StagedPane staging={staging} />,
     },
@@ -164,6 +173,7 @@ export const AnnotationFloatMenu = ({
       onPaneChange={onPaneChange}
       typeTo={everything ? "run-everything" : "run-shape"}
       autoFocus={autoFocus}
+      initialEntry={initialEntry}
       summary={<AnnotationContext roi={roi} info={info} />}
     />
   );

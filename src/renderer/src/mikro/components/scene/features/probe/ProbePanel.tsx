@@ -31,7 +31,7 @@ const smallButton =
 /** One layer's reading: its name when there are several, its channel
  * values, and the attribute-plan rows for that pixel's object
  * (AttributeProbeTracker fills the store). */
-const ReadingBlock = ({ reading, named }: { reading: ProbeResult; named: boolean }) => {
+export const ReadingBlock = ({ reading, named }: { reading: ProbeResult; named: boolean }) => {
   const layer = useProbedLayer(reading.layerId);
   return (
     <div className="space-y-1.5">

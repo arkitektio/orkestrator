@@ -33,7 +33,7 @@ import { createViewerStore } from "../platform/stores/viewerStore";
 import { createBrickSlice } from "../features/bricks/store/brickSlice";
 import { createMeshSlice } from "../features/meshes/store/meshSlice";
 import { createNetworkSlice } from "../features/network/store/networkSlice";
-import { createLayerRunSlice } from "../features/layerRun/layerRunSlice";
+import { createProbeMenuSlice } from "../features/probe/menu/probeMenuSlice";
 import { coldOpenTimeline } from "../platform/perf/coldOpenTimeline";
 
 /**
@@ -202,7 +202,7 @@ export async function buildSceneScope(args: {
       createBrickSlice,
       createMeshSlice,
       createNetworkSlice,
-      createLayerRunSlice,
+      createProbeMenuSlice,
     ]),
     selectionStore: createSelectionStore(),
     sceneStore,

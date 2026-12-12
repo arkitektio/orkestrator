@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import type { SliceSet } from "./sliceTypes";
 import { probeAfterPinChange } from "../../probe/probeTargeting";
 import { applyExactValues } from "../../probe/probeTypes";
@@ -194,126 +195,152 @@ export interface ProbeSlice {
   setHopEnabled: (hopKey: string, enabled: boolean) => void;
   setHopColumns: (hopKey: string, columns: readonly string[] | null) => void;
   setSparseLimit: (limit: number) => void;
+  /**
+   * Each 3D volume layer's probe, callable on demand: what the layer holds
+   * where `ray` meets it, as a readout (never a placement), or null. The
+   * probe menu asks it at a double-click or right-click
+   * (`features/probe/menu/probeAtPixel.ts`) in any mode — the layers' own
+   * pointer handlers are not armed outside PROBE (P20,
+   * `platform/probe/probeGating.ts`), and a function in a map costs the
+   * raycast nothing. Mutated in place, never `set`: nothing renders on it.
+   */
+  rayProbes: ReadonlyMap<string, RayProbe>;
+  /** Register `layerId`'s probe; returns its unregister. */
+  registerRayProbe: (layerId: string, probe: RayProbe) => () => void;
 }
+
+/** A layer's on-demand probe (`ProbeSlice.rayProbes`). Quiet: data still
+ * loading reads as no hit, with no "loading" chip at the pointer. */
+export type RayProbe = (ray: THREE.Ray) => ProbeResult | null;
 
 const NO_READINGS: readonly ProbeResult[] = [];
 const NO_ATTRIBUTES: Readonly<Record<string, ProbedAttributes<SceneAttributeKey>>> = {};
 
 export const createProbeSlice = (
   set: SliceSet<ProbeSlice>,
-): ProbeSlice => ({
-  probedCoordinate: null,
-  setProbedCoordinate: (coordinate) =>
-    set({ probedCoordinate: coordinate, probeCursorWorld: coordinate?.worldPos ?? null }),
-  probeCursorWorld: null,
-  setProbeCursorWorld: (world) =>
-    set((state) => {
-      const current = state.probeCursorWorld;
-      // Only ever refines a live probe, and never publishes a point that did not move.
-      if (!state.probedCoordinate) return state;
-      if (current && current[0] === world[0] && current[1] === world[1] && current[2] === world[2]) {
-        return state;
-      }
-      return { probeCursorWorld: world };
-    }),
-  loadingClick: null,
-  noteLoadingClick: (x, y) => set({ loadingClick: { x, y, at: performance.now() } }),
-  clearLoadingClick: () =>
-    set((state) => (state.loadingClick === null ? state : { loadingClick: null })),
-  probeReadout: null,
-  setProbeReadout: (coordinate) =>
-    set((state) =>
-      state.probeReadout === coordinate ? state : { probeReadout: coordinate },
-    ),
-  probeInfo: NO_READINGS,
-  setProbeInfo: (readings) =>
-    set((state) =>
-      sameReadings(state.probeInfo, readings)
-        ? state
-        : { probeInfo: readings.length === 0 ? NO_READINGS : readings },
-    ),
-  probeThreshold: 0.01,
-  setProbeThreshold: (threshold) => set({ probeThreshold: threshold }),
-  probeMode: "auto",
-  setProbeMode: (mode) => set({ probeMode: mode }),
-  dataLayerId: null,
-  setDataLayerId: (layerId) => set({ dataLayerId: layerId }),
-  pickLayerId: null,
-  setPickLayerId: (layerId) => set({ pickLayerId: layerId }),
-  probeLayerId: null,
-  setProbeLayerId: (layerId) =>
-    set((state) => {
-      const probedCoordinate = probeAfterPinChange(state.probedCoordinate, layerId);
-      return {
-        probeLayerId: layerId,
-        probedCoordinate,
-        probeCursorWorld: probedCoordinate ? state.probeCursorWorld : null,
+): ProbeSlice => {
+  const rayProbes = new Map<string, RayProbe>();
+  return {
+    rayProbes,
+    registerRayProbe: (layerId, probe) => {
+      rayProbes.set(layerId, probe);
+      return () => {
+        if (rayProbes.get(layerId) === probe) rayProbes.delete(layerId);
       };
-    }),
-  mergeExactProbeValues: (key, values) =>
-    set((state) => applyExactValues(state, key, values) ?? state),
-  probePoints: [],
-  probePointSerial: 0,
-  pinProbePoint: (probe, lookup, flatZ = null, coords = null, readings) =>
-    set((state) => pinProbePoint(state, probe, lookup, flatZ, coords, readings)),
-  refreshProbePoint: (probe, lookup, readings) =>
-    set((state) => refreshProbePoint(state, probe, lookup, readings)),
-  removeProbePoint: (id) =>
-    set((state) => ({ probePoints: state.probePoints.filter((point) => point.id !== id) })),
-  clearProbePoints: () =>
-    set((state) => (state.probePoints.length === 0 ? state : { probePoints: [] })),
-  probedAttributes: NO_ATTRIBUTES,
-  beginProbedAttributes: (key, hops) =>
-    set((state) => ({
-      probedAttributes: {
-        ...state.probedAttributes,
-        [key.layerId]: {
-          key,
-          byPlan: Object.fromEntries(
-            hops.map((hop) => [hop.hopKey, { status: "pending", rows: [] } as PlanRowsState]),
-          ),
-          planMeta: Object.fromEntries(hops.map((hop) => [hop.hopKey, hop])),
+    },
+    probedCoordinate: null,
+    setProbedCoordinate: (coordinate) =>
+      set({ probedCoordinate: coordinate, probeCursorWorld: coordinate?.worldPos ?? null }),
+    probeCursorWorld: null,
+    setProbeCursorWorld: (world) =>
+      set((state) => {
+        const current = state.probeCursorWorld;
+        // Only ever refines a live probe, and never publishes a point that did not move.
+        if (!state.probedCoordinate) return state;
+        if (current && current[0] === world[0] && current[1] === world[1] && current[2] === world[2]) {
+          return state;
+        }
+        return { probeCursorWorld: world };
+      }),
+    loadingClick: null,
+    noteLoadingClick: (x, y) => set({ loadingClick: { x, y, at: performance.now() } }),
+    clearLoadingClick: () =>
+      set((state) => (state.loadingClick === null ? state : { loadingClick: null })),
+    probeReadout: null,
+    setProbeReadout: (coordinate) =>
+      set((state) =>
+        state.probeReadout === coordinate ? state : { probeReadout: coordinate },
+      ),
+    probeInfo: NO_READINGS,
+    setProbeInfo: (readings) =>
+      set((state) =>
+        sameReadings(state.probeInfo, readings)
+          ? state
+          : { probeInfo: readings.length === 0 ? NO_READINGS : readings },
+      ),
+    probeThreshold: 0.01,
+    setProbeThreshold: (threshold) => set({ probeThreshold: threshold }),
+    probeMode: "auto",
+    setProbeMode: (mode) => set({ probeMode: mode }),
+    dataLayerId: null,
+    setDataLayerId: (layerId) => set({ dataLayerId: layerId }),
+    pickLayerId: null,
+    setPickLayerId: (layerId) => set({ pickLayerId: layerId }),
+    probeLayerId: null,
+    setProbeLayerId: (layerId) =>
+      set((state) => {
+        const probedCoordinate = probeAfterPinChange(state.probedCoordinate, layerId);
+        return {
+          probeLayerId: layerId,
+          probedCoordinate,
+          probeCursorWorld: probedCoordinate ? state.probeCursorWorld : null,
+        };
+      }),
+    mergeExactProbeValues: (key, values) =>
+      set((state) => applyExactValues(state, key, values) ?? state),
+    probePoints: [],
+    probePointSerial: 0,
+    pinProbePoint: (probe, lookup, flatZ = null, coords = null, readings) =>
+      set((state) => pinProbePoint(state, probe, lookup, flatZ, coords, readings)),
+    refreshProbePoint: (probe, lookup, readings) =>
+      set((state) => refreshProbePoint(state, probe, lookup, readings)),
+    removeProbePoint: (id) =>
+      set((state) => ({ probePoints: state.probePoints.filter((point) => point.id !== id) })),
+    clearProbePoints: () =>
+      set((state) => (state.probePoints.length === 0 ? state : { probePoints: [] })),
+    probedAttributes: NO_ATTRIBUTES,
+    beginProbedAttributes: (key, hops) =>
+      set((state) => ({
+        probedAttributes: {
+          ...state.probedAttributes,
+          [key.layerId]: {
+            key,
+            byPlan: Object.fromEntries(
+              hops.map((hop) => [hop.hopKey, { status: "pending", rows: [] } as PlanRowsState]),
+            ),
+            planMeta: Object.fromEntries(hops.map((hop) => [hop.hopKey, hop])),
+          },
         },
-      },
-    })),
-  mergeAttributeRows: (key, planKey, planState) =>
-    set((state) => {
-      const current = state.probedAttributes[key.layerId] ?? null;
-      const next = applyAttributeRows(current, key, planKey, planState);
-      return next ? { probedAttributes: { ...state.probedAttributes, [key.layerId]: next } } : state;
-    }),
-  commitProbedAttributes: (key, planMeta, states) =>
-    set((state) => {
-      const current = state.probedAttributes[key.layerId] ?? null;
-      const next = buildProbedAttributes(current, key, planMeta, states);
-      return next ? { probedAttributes: { ...state.probedAttributes, [key.layerId]: next } } : state;
-    }),
-  clearProbedAttributes: (keep = []) =>
-    set((state) => {
-      const ids = Object.keys(state.probedAttributes);
-      const kept = ids.filter((id) => keep.includes(id));
-      if (kept.length === ids.length) return state;
-      return {
-        probedAttributes:
-          kept.length === 0
-            ? NO_ATTRIBUTES
-            : Object.fromEntries(kept.map((id) => [id, state.probedAttributes[id]])),
-      };
-    }),
-  followAttributeReference: null,
-  registerFollowAttributeReference: (fn) => set({ followAttributeReference: fn }),
-  meshSelection: null,
-  setMeshSelection: (selection) => set({ meshSelection: selection }),
-  markProbedInstances: false,
-  setMarkProbedInstances: (mark) => set({ markProbedInstances: mark }),
-  attributeSelection: loadSelection(),
-  setHopEnabled: (hopKey, enabled) =>
-    set((state) => persisted(withHopEnabled(state.attributeSelection, hopKey, enabled))),
-  setHopColumns: (hopKey, columns) =>
-    set((state) => persisted(withHopColumns(state.attributeSelection, hopKey, columns))),
-  setSparseLimit: (limit) =>
-    set((state) => persisted(withSparseLimit(state.attributeSelection, limit))),
-});
+      })),
+    mergeAttributeRows: (key, planKey, planState) =>
+      set((state) => {
+        const current = state.probedAttributes[key.layerId] ?? null;
+        const next = applyAttributeRows(current, key, planKey, planState);
+        return next ? { probedAttributes: { ...state.probedAttributes, [key.layerId]: next } } : state;
+      }),
+    commitProbedAttributes: (key, planMeta, states) =>
+      set((state) => {
+        const current = state.probedAttributes[key.layerId] ?? null;
+        const next = buildProbedAttributes(current, key, planMeta, states);
+        return next ? { probedAttributes: { ...state.probedAttributes, [key.layerId]: next } } : state;
+      }),
+    clearProbedAttributes: (keep = []) =>
+      set((state) => {
+        const ids = Object.keys(state.probedAttributes);
+        const kept = ids.filter((id) => keep.includes(id));
+        if (kept.length === ids.length) return state;
+        return {
+          probedAttributes:
+            kept.length === 0
+              ? NO_ATTRIBUTES
+              : Object.fromEntries(kept.map((id) => [id, state.probedAttributes[id]])),
+        };
+      }),
+    followAttributeReference: null,
+    registerFollowAttributeReference: (fn) => set({ followAttributeReference: fn }),
+    meshSelection: null,
+    setMeshSelection: (selection) => set({ meshSelection: selection }),
+    markProbedInstances: false,
+    setMarkProbedInstances: (mark) => set({ markProbedInstances: mark }),
+    attributeSelection: loadSelection(),
+    setHopEnabled: (hopKey, enabled) =>
+      set((state) => persisted(withHopEnabled(state.attributeSelection, hopKey, enabled))),
+    setHopColumns: (hopKey, columns) =>
+      set((state) => persisted(withHopColumns(state.attributeSelection, hopKey, columns))),
+    setSparseLimit: (limit) =>
+      set((state) => persisted(withSparseLimit(state.attributeSelection, limit))),
+  };
+};
 
 /**
  * The live probe's world point: the sub-voxel cursor when there is one, else

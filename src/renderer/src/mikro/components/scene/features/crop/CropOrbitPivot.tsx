@@ -21,7 +21,7 @@ type PivotControls = {
  * crop (`cropOrbitCenter`) becomes the orbit pivot and snaps to the screen
  * center, view direction and distance unchanged (`repivotPreservingView`),
  * so rotating turns the cropped region around itself. A jump, like the
- * double-click recenter. `PanScaleSync` gathers crop-clipped boxes, so its
+ * probe menu's "Center view here". `PanScaleSync` gathers crop-clipped boxes, so its
  * retargets keep the pivot there.
  *
  * In 2D there is no rotation: the commit just pans the crop to the middle of
@@ -70,7 +70,7 @@ export const CropOrbitPivot = () => {
       if (!repivotPreservingView({ camera, controls: ctrl }, center)) return;
 
       // The user took the wheel: arm InitialCameraFit's latch, paired so
-      // `cameraInteraction` does not stick (as DoubleClickRecenter does).
+      // `cameraInteraction` does not stick (as `recenterAt` does).
       ctrl.dispatchEvent?.({ type: "start" });
       ctrl.dispatchEvent?.({ type: "end" });
       invalidate(); // frameloop="demand"

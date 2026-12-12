@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   BoxIcon,
   CropIcon,
   DatabaseIcon,
-  EyeIcon,
   GitForkIcon,
   InfoIcon,
   LayersIcon,
   PinIcon,
   SquareIcon,
   TriangleAlert,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,7 +18,6 @@ import { RetryButton } from "@/core/layout/fallbacks/statusActions";
 import type { SmartSectionSelection } from "@/core/smart/extensions/section";
 import type { SmartContextProps } from "@/core/smart/extensions/types";
 import { structure } from "@/core/smart/structure";
-import { Button } from "@/core/ui/button";
 import { useMikro } from "@/mikro/api/funcs";
 import {
   LineageNodeKind,
@@ -31,21 +28,14 @@ import {
 import { detailIds, nodeKey, type ChildDetail } from "@/mikro/forms/addLayer/derived";
 import { lensRegistry } from "@/mikro/lib/lenses/lensRegistry";
 
-import { FloatMenu, type FloatMenuEntry } from "../../platform/float/FloatMenu";
+import { FloatMenu, type FloatMenuEntry, type PaneEntry } from "../../platform/float/FloatMenu";
 import { FloatRunMenu } from "../../platform/float/FloatRunMenu";
-import { projectToScreen } from "../../platform/float/projectScreenRect";
-import { SceneFloat, type FloatView } from "../../platform/float/SceneFloat";
-import { useOptionalSceneFloatStoreApi } from "../../platform/float/floatStore";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
 import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
-import { useRoiSelectionStoreApi } from "../annotations/roiSelectionStore";
-import { StagedPane, useFloatStaging, type FloatStaging } from "../staging/FloatStaging";
 import { DerivedGroup } from "../staging/DerivedItem";
 import { ResidentItem } from "../staging/DerivedResidents";
-import { FloatStagingScope } from "../staging/StageToggle";
 import { LAYER_DERIVED_DOWN, layerDerived, layerDerivedCount, type LayerDerived } from "./layerDerived";
-import { useLayerRunStore, useLayerRunStoreApi, type LayerRunMenuRequest } from "./layerRunSlice";
-import { scopedSelectionAt } from "./layerRunSnapshot";
+import { scopedSelectionAt, type LayerRunSnapshot } from "./layerRunSnapshot";
 import {
   ARRAY_LENS_IDENTIFIER,
   cutSize,
@@ -85,61 +75,32 @@ const KIND_ICON: Record<RunKind, LucideIcon> = {
   everything: DatabaseIcon,
 };
 
-/** Up-right of the click, clear of the cursor: as a shape's card sits. */
-const BUTTON_POINTER_OFFSET_PX = 12;
-
-/**
- * The float of a right-click on the image (`SceneContextMenu` opens it): the
- * annotation card's twin (`platform/float/SceneFloat`), pinned to the world
- * point clicked so it follows the camera.
- *
- * What it is about is a lens of what was on screen, not made yet — "this
- * slice" in 2D, "this selection" in 3D (the volume, or the crop box). Its body
- * is the same short menu as a shape's card:
- *
- * - **In the scene**: what a run from here staged, to keep or discard.
- * - **Run**: the actions that take that lens, as tiles, with a "Run on" picker
- *   for another shown layer at the same place and frame. mikro says what the
- *   lens would provide (`ArrayDataset.descriptorsSliced`), so a port's
- *   `Requires` narrows the list as on a real lens; the lens is made when an
- *   action runs (`materialize`), as "On the crop to this shape" makes its crop.
- * - **Derived**: what was made from the layer's dataset (a mask, a
- *   projection, its measurements, its surfaces), each stageable, as a shape's
- *   card lists what was made from the shape.
- * - **Details**: what the cut keeps along every axis.
- *
- * One float at a time: a shape's card or a mesh's replaces it, and it closes
- * like theirs (×, Escape, a press outside), discarding what nobody kept.
- */
-export const LayerRunFloat = () => {
-  const request = useLayerRunStore((s) => s.layerRunMenu);
-  if (!request) return null;
-  return <OpenLayerRunFloat key={request.serial} request={request} />;
-};
+/** What a scope's cut is called, as a row or a title ("This slice"). */
+export const layerRunTitle = (kind: RunKind): string => KIND_TITLE[kind];
+export const layerRunIcon = (kind: RunKind): LucideIcon => KIND_ICON[kind];
 
 type ScopedSelections = Record<RunScope, LayerRunSelection | null>;
 
-const OpenLayerRunFloat = ({ request }: { request: LayerRunMenuRequest }) => {
-  const runApi = useLayerRunStoreApi();
-  const close = useCallback(() => {
-    const state = runApi.getState();
-    if (state.layerRunMenu?.serial === request.serial) state.closeLayerRunMenu();
-  }, [runApi, request.serial]);
+/** One layer's cuts at a snapshot, and what to call them. */
+export type LayerRunCut = {
+  selections: ScopedSelections;
+  /** The view's cut: what the menu is about, its summary and Details. */
+  view: LayerRunSelection;
+  layerName: string;
+  datasetName: string | null;
+};
 
-  const { layerId } = request;
-  const { snapshot } = request;
-  // Every scope's cut at once, as a STRING subscription: a layer edit (a
-  // contrast drag) replaces the layer object per tick, but rarely changes a
-  // cut — this re-renders only then.
+/**
+ * `layerId` cut at `snapshot` in every scope at once, or null when it shows
+ * nothing there (or left the scene). A STRING subscription: a layer edit (a
+ * contrast drag) replaces the layer object per tick, but rarely changes a
+ * cut — this re-renders only then.
+ */
+export const useLayerRunCut = (layerId: string, snapshot: LayerRunSnapshot): LayerRunCut | null => {
   const selectionsKey = useSceneStore((s) => {
     const layer = s.layers.find((candidate) => candidate.id === layerId);
     return layer ? JSON.stringify(RUN_SCOPES.map((scope) => scopedSelectionAt(layer, snapshot, scope))) : null;
   });
-  const selections = useMemo<ScopedSelections | null>(() => {
-    if (!selectionsKey) return null;
-    const [view, channel, everything] = JSON.parse(selectionsKey) as (LayerRunSelection | null)[];
-    return { view, channel, everything };
-  }, [selectionsKey]);
   const layerName = useSceneStore((s) => {
     const layer = s.layers.find((candidate) => candidate.id === layerId);
     return layer ? layerDisplayLabel(layer) : null;
@@ -147,98 +108,55 @@ const OpenLayerRunFloat = ({ request }: { request: LayerRunMenuRequest }) => {
   const datasetName = useSceneStore(
     (s) => s.layers.find((candidate) => candidate.id === layerId)?.lens.dataset.name ?? null,
   );
-  const view = selections?.view ?? null;
+  return useMemo(() => {
+    if (!selectionsKey || !layerName) return null;
+    const [view, channel, everything] = JSON.parse(selectionsKey) as (LayerRunSelection | null)[];
+    if (!view) return null;
+    return { selections: { view, channel, everything }, view, layerName, datasetName };
+  }, [selectionsKey, layerName, datasetName]);
+};
 
-  // Gone (the layer was removed): so is the float.
-  useEffect(() => {
-    if (!view) close();
-  }, [view, close]);
-  // Another float opened (a shape's card, a mesh's): this one goes.
-  const selectionApi = useRoiSelectionStoreApi();
-  const floatApi = useOptionalSceneFloatStoreApi();
-  useEffect(() => {
-    const offShape = selectionApi.subscribe((state) => {
-      if (state.menuRoi) close();
-    });
-    const offMesh = floatApi?.subscribe((state) => {
-      if (state.target) close();
-    });
-    return () => {
-      offShape();
-      offMesh?.();
-    };
-  }, [selectionApi, floatApi, close]);
-
-  const owner = `layer-run:${request.serial}`;
-  const staging = useFloatStaging(owner);
-  const [pane, setPane] = useState<string | null>(null);
-
-  const anchor = useCallback(
-    ({ viewProjection, viewport }: FloatView) => {
-      const at = request.anchor;
-      const point =
-        at.kind === "world"
-          ? projectToScreen(at.point[0], at.point[1], at.point[2], viewProjection, viewport)
-          : at.point;
-      return point
-        ? {
-            kind: "point" as const,
-            point: { x: point.x + BUTTON_POINTER_OFFSET_PX, y: point.y - BUTTON_POINTER_OFFSET_PX },
-          }
-        : null;
-    },
-    [request.anchor],
-  );
-
-  if (!selections || !view || !layerName) return null;
-  // The float is about what was clicked: the view's cut.
-  const Icon = KIND_ICON[view.kind];
-  const title = KIND_TITLE[view.kind];
-
+/**
+ * What runs on what was on screen at a click (the probe menu's layer row,
+ * `features/probe/menu/ProbeFloat`): a lens of the layer, not made yet —
+ * "this slice" in 2D, "this selection" in 3D (the volume, or the crop box).
+ * A short menu, nested in the probe menu's pane:
+ *
+ * - **Run on this slice / channel / everything**: the actions that take that
+ *   lens, as tiles. mikro says what the lens would provide
+ *   (`ArrayDataset.descriptorsSliced`), so a port's `Requires` narrows the
+ *   list as on a real lens; the lens is made when an action runs
+ *   (`materialize`), as "On the crop to this shape" makes its crop.
+ * - **Derived**: what was made from the layer's dataset (a mask, a
+ *   projection, its measurements, its surfaces), each stageable, as a shape's
+ *   menu lists what was made from the shape.
+ * - **Details**: what the cut keeps along every axis.
+ *
+ * What a run returns is staged under the float that holds this (its
+ * `FloatStagingScope`), and listed at that float's root.
+ */
+export const LayerRunMenu = ({
+  layerId,
+  cut,
+  typed,
+}: {
+  layerId: string;
+  cut: LayerRunCut;
+  /** What was typed on the menu above: opens the view's Run with it. */
+  typed?: string;
+}) => {
+  const [pane, setPane] = useState<string | null>(typed ? runPaneId("view") : null);
   return (
-    // Around the whole float: whatever an action run from here returns is
-    // staged under it, and closing it discards what nobody kept.
-    <FloatStagingScope owner={owner}>
-      <SceneFloat
-        anchor={anchor}
-        expanded
-        dismissable
-        onDismiss={close}
-        // A right-click elsewhere re-opens it there: that is the answer.
-        sceneClaim={() => runApi.getState().layerRunMenu}
-        button={
-          <span
-            // -1px: the surface's border is inside the 24px the avatar fills.
-            className="-m-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground"
-            aria-label={title}
-          >
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        }
-        header={
-          <>
-            <span className="min-w-0 flex-1 truncate text-xs">
-              <span className="font-medium">{title}</span>
-              <span className="text-muted-foreground">{` of ${layerName}`}</span>
-            </span>
-            <Button variant="ghost" size="icon-xs" className="mr-0.5" aria-label="Close" onClick={close}>
-              <XIcon />
-            </Button>
-          </>
-        }
-      >
-        <LayerRunFloatMenu
-          layerId={layerId}
-          layerName={layerName}
-          datasetName={datasetName}
-          selections={selections}
-          view={view}
-          staging={staging}
-          pane={pane}
-          onPaneChange={setPane}
-        />
-      </SceneFloat>
-    </FloatStagingScope>
+    <LayerRunFloatMenu
+      layerId={layerId}
+      layerName={cut.layerName}
+      datasetName={cut.datasetName}
+      selections={cut.selections}
+      view={cut.view}
+      pane={pane}
+      onPaneChange={setPane}
+      initialEntry={typed ? { typed } : undefined}
+    />
   );
 };
 
@@ -251,9 +169,9 @@ const LayerRunFloatMenu = ({
   datasetName,
   selections,
   view,
-  staging,
   pane,
   onPaneChange,
+  initialEntry,
 }: {
   layerId: string;
   layerName: string;
@@ -261,9 +179,9 @@ const LayerRunFloatMenu = ({
   selections: ScopedSelections;
   /** The view's cut: what the float is about, its summary and Details. */
   view: LayerRunSelection;
-  staging: FloatStaging;
   pane: string | null;
   onPaneChange: (pane: string | null) => void;
+  initialEntry?: PaneEntry;
 }) => {
   const sceneApi = useSceneStoreApi();
   const spatialKey = useSceneStore((s) => {
@@ -277,7 +195,6 @@ const LayerRunFloatMenu = ({
     return layer ? keptAxes(view, layer.lens.dataset) : [];
   }, [sceneApi, layerId, view]);
   const size = cutSize(kept, spatial);
-  const staged = staging.entries.length;
   // Asked here, once, so the row can say how much its pane holds.
   const datasetId = useSceneStore(
     (s) => s.layers.find((candidate) => candidate.id === layerId)?.lens.dataset.id ?? null,
@@ -313,15 +230,6 @@ const LayerRunFloatMenu = ({
   });
 
   const entries: FloatMenuEntry[] = [
-    {
-      id: "staged",
-      label: "In the scene",
-      icon: EyeIcon,
-      accent: true,
-      hidden: staged === 0,
-      hint: `${staged} not saved`,
-      content: () => <StagedPane staging={staging} />,
-    },
     ...runRows,
     {
       id: "derived",
@@ -352,8 +260,9 @@ const LayerRunFloatMenu = ({
       onPaneChange={onPaneChange}
       // Typing on the root searches what runs on the view's cut.
       typeTo={runPaneId("view")}
-      // A right-click: the keyboard is the float's.
+      // Opened from the probe menu's row: the keyboard is this menu's.
       autoFocus
+      initialEntry={initialEntry}
       summary={
         facts.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

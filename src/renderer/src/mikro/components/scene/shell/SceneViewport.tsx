@@ -29,7 +29,7 @@ import { AnimationPlayer } from "../features/animation/AnimationPlayer";
 import { CameraController } from "../platform/camera/CameraController";
 import { CanvasSync } from "../platform/camera/CanvasSync";
 import { LinePickTuning } from "../platform/draw/LinePickTuning";
-import { SceneContextMenu } from "./SceneContextMenu";
+import { SceneProbeMenu } from "./SceneProbeMenu";
 import { InitialCameraFit } from "../platform/camera/InitialCameraFit";
 import { QualityAdapter } from "../platform/quality/QualityAdapter";
 import { KeyboardLayerVisibility } from "./keyboard/KeyboardLayerVisibility";
@@ -72,7 +72,7 @@ import { PressLedgerDriver } from "./pointer/PressLedgerDriver";
 import { usePressLedger } from "../platform/input/sceneInput";
 import { CropChip } from "../features/crop/CropChip";
 import { LoadingClickChip } from "../features/probe/LoadingClickChip";
-import { LayerRunFloat } from "../features/layerRun/LayerRunFloat";
+import { ProbeFloat } from "../features/probe/menu/ProbeFloat";
 import { useSceneLayout, useSetSceneLayout } from "../platform/stores/sceneLayout";
 import { QuadSceneFrame, type QuadPanelViewport } from "./quad/QuadSceneFrame";
 import { QuadPrimaryGuides, QuadPrimaryMaskDraft } from "./quad/QuadPrimaryLink";
@@ -528,8 +528,8 @@ const SceneViewportBody = (
           <TabVisibilitySync />
           {/* Annotation outlines are hairline-thin to pick without this. */}
           <LinePickTuning />
-          {/* Right-click a shape or a mesh for its actions and workflows. */}
-          {full && <SceneContextMenu />}
+          {/* Double-click or right-click anywhere: what is at that pixel. */}
+          {full && <SceneProbeMenu />}
           {full && <SceneScreenshot />}
           {/* Feeds SceneBrandTheme the majority hue of the rendered pixels. */}
           {full && <CanvasHueProbe />}
@@ -582,18 +582,18 @@ const SceneViewportBody = (
           {full && <RoiDeleteKeybinding />}
           {/* The button on the hovered annotation and the card it unfolds
               into — what is known about the shape and what runs on it with
-              the image; a click on a shape opens the same card. The one
-              overlay that follows a shape rather than a corner. */}
+              the image. The one overlay that follows a shape rather than a
+              corner. */}
           {/* The floats draw a staged layer with its ordinary card; the
               cards are the shell's, so they are handed in here. */}
           {full && (
           <LayerCardSlotContext.Provider value={SingleLayerCard}>
             {props.annotationCards !== false && <AnnotationHoverCard />}
             {props.annotationCards !== false && <MeshFloat />}
-            {/* A right-click on the image (`SceneContextMenu`): what runs on
-                the slice (2D) or the selection (3D) on screen, made when it
-                runs. Always: `SceneContextMenu` is. */}
-            <LayerRunFloat />
+            {/* A double-click or right-click (`SceneProbeMenu`): the values,
+                the shapes, the mesh and what runs on the layer at that pixel.
+                Always: `SceneProbeMenu` is. */}
+            <ProbeFloat />
           </LayerCardSlotContext.Provider>
           )}
           <AttributeProbeTracker />

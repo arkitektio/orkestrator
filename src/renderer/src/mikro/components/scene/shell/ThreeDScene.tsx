@@ -1,7 +1,6 @@
 import { SceneVolume } from "./SceneVolume";
 import { BrushStrokeSession } from "../features/annotations/enhancers/paths/brushSkeleton/BrushStrokeSession";
 import { MeshDesignSession } from "../features/meshDesign/ui/MeshDesignSession";
-import { DoubleClickRecenter } from "../features/probe/DoubleClickRecenter";
 import { ProbeAxisGuides } from "../features/probe/ProbeAxisGuides";
 import { RoiDrawer } from "../features/annotations/RoiDrawer";
 import { VolumeCompositor } from "../features/volume/VolumeCompositor";
@@ -15,9 +14,6 @@ export const ThreeDScene = () => {
           under R3F's feet. The flag is gone (OCTREE_RENDERER.md §6.9); the
           compositor is simply always mounted in 3D. */}
       <VolumeCompositor />
-      {/* NAVIGATE double-click → recenter on the clicked content (3D-only by
-          construction: this component tree only mounts in 3D). */}
-      <DoubleClickRecenter />
       <SceneVolume />
       {/* Axis guides through the probed point — probing and 3D annotating are
           both probe-driven, so the guides serve as the anchor preview too. */}

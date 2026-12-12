@@ -155,7 +155,6 @@ const AnnotationCollectionGroup = ({
   const selectedRois = useRoiSelectionStore((s) => s.selectedRois);
   const selectOnlyRoi = useRoiSelectionStore((s) => s.selectOnlyRoi);
   const toggleSelectedRoi = useRoiSelectionStore((s) => s.toggleSelectedRoi);
-  const openRoiMenu = useRoiSelectionStore((s) => s.openRoiMenu);
   const removeSelectedRoi = useRoiSelectionStore((s) => s.removeSelectedRoi);
   const setVisibleLayerRois = useRoiSelectionStore((s) => s.setVisibleLayerRois);
   const clearVisibleLayerRois = useRoiSelectionStore((s) => s.clearVisibleLayerRois);
@@ -368,9 +367,11 @@ const AnnotationCollectionGroup = ({
     lastShownRef.current = shown;
     setVisibleLayerRois(
       layerId,
-      shown.map((entry) => ({ ...entry.roi, bounds: entry.bounds, zSpan: entry.zSpan })),
+      shown.map((entry) => ({ ...entry.roi, bounds: entry.bounds, zSpan: entry.zSpan, toWorld: affineMatrix })),
     );
-  }, [layerId, setVisibleLayerRois, shown]);
+    // `shown` is placed with `affineMatrix`: a new matrix re-places every
+    // entry, so `shown` changes with it and nothing is written twice.
+  }, [layerId, setVisibleLayerRois, shown, affineMatrix]);
   useEffect(
     () => () => {
       clearVisibleLayerRois(layerId);
@@ -385,7 +386,10 @@ const AnnotationCollectionGroup = ({
   // click was taken; the pick surfaces stop propagation only when it was, so a
   // declined click reaches the drawer behind the shape.
   const onSelectRoi = useCallback(
-    (roi: SelectedRoi, appendSelection: boolean, point?: HoverPoint): boolean => {
+    // The click's point is unused: a click only selects. What is at a point
+    // (this shape, the ones under it, the values) is the probe menu's, on a
+    // double-click or right-click (`shell/SceneProbeMenu`).
+    (roi: SelectedRoi, appendSelection: boolean, _point?: HoverPoint): boolean => {
       // Under a shape tool (or the brush) a single click is the camera's
       // (`navigationBindings.leftPressOwner`) and picks the shape it lands
       // on, as in NAVIGATE; a press that is the TOOL's — the second of the
@@ -402,10 +406,6 @@ const AnnotationCollectionGroup = ({
           return;
         }
         selectOnlyRoi(roi);
-        // A plain click also opens the shape's card where it landed. Not a
-        // shift-click (building a selection), and not a drag that ended here
-        // (no point).
-        if (point) openRoiMenu(roi, point);
       };
       // Under a shape tool this click may be the double-click's first half,
       // so the pick waits out the window; the arbiter cancels it when a shape
@@ -414,7 +414,7 @@ const AnnotationCollectionGroup = ({
       else pick();
       return true;
     },
-    [selectOnlyRoi, toggleSelectedRoi, openRoiMenu, modeStoreApi, ledger, roiDrawingApi, roiSelectionApi],
+    [selectOnlyRoi, toggleSelectedRoi, modeStoreApi, ledger, roiDrawingApi, roiSelectionApi],
   );
 
   // Called per pointer move over a shape; the store dedupes by id, so the

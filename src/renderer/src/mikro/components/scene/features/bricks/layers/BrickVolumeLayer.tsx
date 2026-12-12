@@ -831,6 +831,16 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   // this layer going away, ends the wait.
   const probeFromRayRef = useRef(probeFromRay);
   probeFromRayRef.current = probeFromRay;
+  // The probe menu asks this layer on demand (`rayProbes`), in any mode: a
+  // readout, quiet while the bricks are still landing (the menu says so).
+  useEffect(
+    () =>
+      viewerStoreApi.getState().registerRayProbe(layerId, (ray) => {
+        const probe = probeFromRayRef.current(ray, "click", true);
+        return probe && { ...probe, purpose: "readout" };
+      }),
+    [viewerStoreApi, layerId],
+  );
   const updateProbeRef = useRef(updateProbe);
   updateProbeRef.current = updateProbe;
   const waitRef = useRef<ReturnType<typeof setInterval> | null>(null);

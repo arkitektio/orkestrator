@@ -17,8 +17,14 @@ export interface FloatMenuEntry {
   accent?: boolean;
   /** Left out of the root entirely. */
   hidden?: boolean;
-  /** The pane, rendered only while open. */
+  /** The pane, rendered only while open. Unused by an `action` row. */
   content: (entry: PaneEntry) => ReactNode;
+  /**
+   * A row that DOES something instead of opening a pane ("Center view
+   * here"): it runs this and the menu stays at its root. Drawn without the
+   * chevron, so it reads as a command, not a way in.
+   */
+  action?: () => void;
 }
 
 const SLIDE = { type: "spring", bounce: 0, duration: 0.25 } as const;
@@ -46,6 +52,7 @@ export const FloatMenu = ({
   summary,
   typeTo,
   autoFocus,
+  initialEntry,
 }: {
   entries: FloatMenuEntry[];
   pane: string | null;
@@ -55,10 +62,13 @@ export const FloatMenu = ({
   typeTo?: string;
   /** Focus the first row (a click opened the float: the keyboard is meant for it). */
   autoFocus?: boolean;
+  /** How the pane `pane` starts in was entered: a menu nested in another's
+   * pane, opened by typing there, hands the character on. */
+  initialEntry?: PaneEntry;
 }) => {
-  const [entered, setEntered] = useState<PaneEntry>({});
+  const [entered, setEntered] = useState<PaneEntry>(initialEntry ?? {});
   const shown = entries.filter((entry) => !entry.hidden);
-  const open = pane ? shown.find((entry) => entry.id === pane) : undefined;
+  const open = pane ? shown.find((entry) => entry.id === pane && !entry.action) : undefined;
   const rootRef = useRef<HTMLDivElement>(null);
 
   // A pane whose entry went away (staged layers all kept) falls back to the root.
@@ -161,7 +171,7 @@ export const FloatMenu = ({
                         "group flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-xs outline-none hover:bg-muted focus-visible:bg-muted",
                         entry.accent && "text-primary",
                       )}
-                      onClick={() => go(entry.id)}
+                      onClick={() => (entry.action ? entry.action() : go(entry.id))}
                     >
                       <entry.icon className={cn("h-3.5 w-3.5 shrink-0", !entry.accent && "text-muted-foreground")} />
                       <span className="min-w-0 flex-1 truncate font-medium">{entry.label}</span>
@@ -170,7 +180,9 @@ export const FloatMenu = ({
                           {entry.hint}
                         </span>
                       )}
-                      <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5" />
+                      {!entry.action && (
+                        <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5" />
+                      )}
                     </button>
                   </li>
                 ))}

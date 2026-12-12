@@ -5,7 +5,7 @@ import type { NamedResident } from "../staging/DerivedResidents";
 
 /**
  * What was made from a layer's dataset, for the "Derived" row of the layer's
- * float (`LayerRunFloat`): the server's lineage walk from the dataset, shaped
+ * menu (`LayerRunMenu`): the server's lineage walk from the dataset, shaped
  * into the same residents a shape's card lists (`DerivedResident`), so both
  * floats draw them with one row (`ResidentItem`) — a dataset or a surface
  * shows itself in the scene, everything else opens its page.

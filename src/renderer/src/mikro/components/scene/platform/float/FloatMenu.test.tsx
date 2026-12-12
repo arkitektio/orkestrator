@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InfoIcon, PlayIcon } from "lucide-react";
 
 import { FloatMenu, type FloatMenuEntry } from "./FloatMenu";
@@ -50,5 +50,21 @@ describe("FloatMenu", () => {
     render(<Menu list={entries()} />);
     fireEvent.keyDown(screen.getByRole("button", { name: /Run/ }), { key: "c" });
     expect(await screen.findByText("run pane c")).toBeTruthy();
+  });
+
+  it("runs an action row in place, opening no pane", () => {
+    const action = vi.fn();
+    render(
+      <Menu
+        list={[
+          ...entries(),
+          { id: "center", label: "Center view here", icon: PlayIcon, action, content: () => <p>never</p> },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Center view here/ }));
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("never")).toBeNull();
+    expect(screen.getByRole("button", { name: /Details/ })).toBeTruthy();
   });
 });

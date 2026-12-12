@@ -35,8 +35,9 @@ export const PEEK_GRACE_MS = 250;
  * computed from it
  * (`AnnotationInfoCard`) — and what can be run on it with the image under it
  * (`AnnotationPairActions`). The header's ellipsis is the shape's full menu
- * (the sidebar row's button and the viewport's right-click,
- * `shell/SceneContextMenu`).
+ * (the sidebar row's button). The same body is a row of the probe menu a
+ * double-click or right-click opens (`features/probe/menu/ProbeFloat`), for
+ * this shape and every other one at that point.
  *
  * Two ways in, one card:
  * - HOVER (the `experimentAnnotationHover` experiment, Settings → Experiments):
@@ -45,9 +46,8 @@ export const PEEK_GRACE_MS = 250;
  *   box corner, which for a long path can be half a screen from the stroke.
  *   Resting on it unfolds the card (a PEEK, folded again once the pointer
  *   leaves it); a click on it pins the card open.
- * - A CLICK on the shape (`roiSelectionStore.openRoiMenu`), or a shape just
- *   drawn, opens it pinned, whatever the experiment says — with the
- *   experiment off, this is the only way the card appears. It opens BESIDE
+ * - A shape just drawn (`roiSelectionStore.openRoiMenu`) opens it pinned,
+ *   whatever the experiment says. (A click on a shape only selects it.) It opens BESIDE
  *   the shape (right of its visible right edge, else left: never over it),
  *   and stays there while it is open. Pinning a peek (a click on its avatar)
  *   leaves the card where it is, under the pointer.
@@ -147,7 +147,7 @@ const AttachedCard = ({ roi }: { roi: VisibleRoi }) => {
   // and spell out `name` — the store's may be `undefined`, which JSON has no
   // word for. Memoised: the action list re-plans its sections on a new one.
   const object = useMemo(() => {
-    const { bounds: _bounds, zSpan: _zSpan, ...selected } = roi;
+    const { bounds: _bounds, zSpan: _zSpan, toWorld: _toWorld, ...selected } = roi;
     return { ...selected, name: selected.name ?? null };
   }, [roi]);
   // Who drew a shape does not change: asked once, not on every hover.

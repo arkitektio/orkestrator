@@ -244,6 +244,17 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
       sliceSignature: pool.sliceSignature,
     };
   };
+  // The probe menu asks this layer on demand (`rayProbes`), in any mode.
+  const probeFromRayRef = useRef(probeFromRay);
+  probeFromRayRef.current = probeFromRay;
+  useEffect(
+    () =>
+      viewerStoreApi.getState().registerRayProbe(layerId, (ray) => {
+        const probe = probeFromRayRef.current(ray, "click");
+        return probe && { ...probe, purpose: "readout" };
+      }),
+    [viewerStoreApi, layerId],
+  );
 
   const answersProbe = () =>
     layerAnswersProbe(

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createBrickSlice } from "../features/bricks/store/brickSlice";
 import { createMeshSlice } from "../features/meshes/store/meshSlice";
-import { createLayerRunSlice } from "../features/layerRun/layerRunSlice";
+import { createProbeMenuSlice } from "../features/probe/menu/probeMenuSlice";
 import { createViewerStore } from "../platform/stores/viewerStore";
 
 /** Exactly what SceneProvider composes — that is what makes this a real check. */
 const build = () =>
-  createViewerStore(new Map(), [createBrickSlice, createMeshSlice, createLayerRunSlice]);
+  createViewerStore(new Map(), [createBrickSlice, createMeshSlice, createProbeMenuSlice]);
 
 /**
  * The composed viewer store's shape, pinned.
@@ -61,7 +61,8 @@ const EXPECTED_KEYS = [
   "cropNotice", "refuseCrop", "clearCropNotice",
   // click on data not loaded yet (probe slice)
   "loadingClick", "noteLoadingClick", "clearLoadingClick",
-  "layerRunMenu", "openLayerRunMenu", "closeLayerRunMenu",] as const;
+  // the probe menu (double-click / right-click) and the probes it asks
+  "probeMenu", "openProbeMenu", "closeProbeMenu", "rayProbes", "registerRayProbe",] as const;
 
 describe("viewerStore shape", () => {
   it("exposes exactly the expected members", () => {

@@ -94,7 +94,7 @@ export const CropBoxGesture = () => {
 
   // The gesture's clicks can land within a double-click's window; the
   // synthesized dblclick arrives AFTER the gesture has gone idle and would
-  // recenter the camera (`DoubleClickRecenter`).
+  // open the probe menu (`shell/SceneProbeMenu`).
   useEffect(() => {
     const onDoubleClick = (event: MouseEvent) => {
       if (performance.now() - lastClickRef.current < 600) event.stopPropagation();
@@ -164,7 +164,7 @@ export const CropBoxGesture = () => {
         anchorZ = viewer.currentZ;
       } else {
         // The content under the cursor, resolved geometrically like the
-        // double-click recenter: the probe does not run in NAVIGATE, so
+        // probe menu's fallback: the probe does not run in NAVIGATE, so
         // `probedCoordinate` is stale there. No content under the cursor →
         // the plane through what the camera orbits.
         const depth = nearestChordMidpointAlongRay(ray.origin, ray.direction, boxes, Number.NaN);

@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import { createStore } from "zustand/vanilla";
 import { immer } from "zustand/middleware/immer";
 import { AnnotationKind } from "@/mikro/api/graphql";
@@ -38,6 +39,13 @@ export interface VisibleRoi extends SelectedRoi {
   bounds: RoiBounds;
   /** World z extent — with `bounds`, the box the hover card is pinned to. */
   zSpan: ZSpan;
+  /**
+   * The layer's collection space → world (one shared matrix per layer, never
+   * a copy): what turns `vectors` into the outline a point is tested against
+   * (`roisAtPoint`). Absent where no layer placed it (fixtures): the box alone
+   * answers then.
+   */
+  toWorld?: THREE.Matrix4;
 }
 
 /**
@@ -48,7 +56,7 @@ export interface VisibleRoi extends SelectedRoi {
  */
 export const HOVER_GRACE_MS = 350;
 
-interface RoiSelectionState {
+export interface RoiSelectionState {
   selectedRois: SelectedRoi[];
   /**
    * What each layer shows now, by layer id then shape id: rewritten whole per

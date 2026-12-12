@@ -178,7 +178,7 @@ export function orbitDepthAlongRay(
 }
 
 /**
- * The OLD nearest-box rule, kept for cursor picking (double-click recenter):
+ * The OLD nearest-box rule, kept for cursor picking (`contentPointAlongRay`):
  * midpoint of the visible chord through the NEAREST box along the ray — the
  * box the user pointed at beats the union midpoint between it and a box far
  * behind it. No hit → `fallback`.
