@@ -1,16 +1,15 @@
 import { DisplayWidgetProps } from "@/core/smart/display/registry";
-import { MikroEntity, MikroEntityKind, MikroProject, MikroMeasurementEvent, MikroProtocol, MikroProtocolEvent, MikroScalarDataset } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind, MikroEvent, MikroProject, MikroProtocol, MikroScalarDataset } from "@/core/linkers";
 import type { ReactNode } from "react";
 import {
   useGetEntitiesQuery,
   useGetEntityKindsQuery,
   useGetProjectsQuery,
-  useGetProtocolEventQuery,
-  useGetMeasurementEventQuery,
+  useGetEventQuery,
   useGetProtocolsQuery,
   useGetScalarDatasetQuery,
 } from "@/mikro/api/graphql";
-import { measurementName } from "../components/entity/Measurements";
+import { eventName } from "../components/entity/Measurements";
 import { dayLabel } from "@/mikro/components/entity/entityFacts";
 import { scalarValue } from "@/mikro/components/entity/scalarFacts";
 
@@ -56,25 +55,16 @@ export const ProtocolDisplay = ({ id }: DisplayWidgetProps) => {
   );
 };
 
-export const ProtocolEventDisplay = ({ id }: DisplayWidgetProps) => {
-  const { data } = useGetProtocolEventQuery({ variables: { id } });
-  const event = data?.protocolEvent;
+export const EventDisplay = ({ id }: DisplayWidgetProps) => {
+  const { data } = useGetEventQuery({ variables: { id } });
+  const event = data?.event;
   if (!event) return <Missing what="Event" />;
+  // Who took part, or (a measurement) what its data is of.
+  const of = [...event.participants.map((p) => p.entity.name), ...event.measured.map((m) => m.entity.name)];
   return (
-    <MikroProtocolEvent.DetailLink object={event}>
-      <Line title={event.protocol.name} detail={`${dayLabel(event.start)} · ${event.participants.map((p) => p.entity.name).join(", ")}`} />
-    </MikroProtocolEvent.DetailLink>
-  );
-};
-
-export const MeasurementEventDisplay = ({ id }: DisplayWidgetProps) => {
-  const { data } = useGetMeasurementEventQuery({ variables: { id } });
-  const measurement = data?.measurementEvent;
-  if (!measurement) return <Missing what="Measurement" />;
-  return (
-    <MikroMeasurementEvent.DetailLink object={measurement}>
-      <Line title={measurementName(measurement)} detail={`${dayLabel(measurement.start)} · ${measurement.measured.map((m) => m.entity.name).join(", ")}`} />
-    </MikroMeasurementEvent.DetailLink>
+    <MikroEvent.DetailLink object={event}>
+      <Line title={eventName(event)} detail={[dayLabel(event.start), ...of].join(" · ")} />
+    </MikroEvent.DetailLink>
   );
 };
 

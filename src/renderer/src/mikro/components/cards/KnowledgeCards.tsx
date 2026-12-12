@@ -1,4 +1,4 @@
-import { MikroEntity, MikroEntityKind, MikroMeasurementEvent, MikroProject, MikroProtocol, MikroScalarDataset } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind, MikroEvent, MikroProject, MikroProtocol, MikroScalarDataset } from "@/core/linkers";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { CARD_FRAME_SIZE, type CardFact, CardFrame } from "@/core/ui/card-frame";
 import { Name } from "@/core/ui/name";
@@ -6,16 +6,17 @@ import Timestamp from "@/core/ui/timestamp";
 import { BsPinFill } from "react-icons/bs";
 import { Boxes, Clock, FlaskConical, GitBranch, Hash, Key, ListChecks, Tag, Users } from "lucide-react";
 import React from "react";
-import type {
-  ListEntityFragment,
-  ListEntityKindFragment,
-  ListMeasurementEventFragment,
-  ListProjectFragment,
-  ListProtocolFragment,
-  ListScalarDatasetFragment,
+import {
+  EventCategory,
+  type ListEntityFragment,
+  type ListEntityKindFragment,
+  type ListEventFragment,
+  type ListProjectFragment,
+  type ListProtocolFragment,
+  type ListScalarDatasetFragment,
 } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
-import { measurementName } from "../entity/Measurements";
+import { eventName } from "../entity/Measurements";
 import { scalarValue } from "../entity/scalarFacts";
 import { kindIcon } from "../entity/kindIcons";
 import { CATEGORY_ICON, OBJECT_ICON } from "../knowledge/icons";
@@ -104,25 +105,33 @@ export const ProtocolCard = React.memo(({ item }: { item: ListProtocolFragment }
   </MikroProtocol.Smart>
 ));
 
-export const MeasurementEventCard = React.memo(({ item }: { item: ListMeasurementEventFragment }) => {
-  const of = [...new Map(item.measured.map((mention) => [mention.entity.id, mention.entity.name])).values()];
+/** A measurement: what its data is of. A procedure or an occurrence: who took part. */
+export const EventCard = React.memo(({ item }: { item: ListEventFragment }) => {
+  const measurement = item.category === EventCategory.Measurement;
+  const of = [
+    ...new Map(
+      [...item.measured.map((mention) => mention.entity), ...item.participants.map((p) => p.entity)].map((entity) => [entity.id, entity.name]),
+    ).values(),
+  ];
   return (
-    <MikroMeasurementEvent.Smart object={item} menuButton="top" className={SQUARE}>
+    <MikroEvent.Smart object={item} menuButton="top" className={SQUARE}>
       <CardFrame
         tone="image"
-        icon={OBJECT_ICON.measurement}
+        icon={measurement ? OBJECT_ICON.measurement : OBJECT_ICON.event}
         title={
-          <MikroMeasurementEvent.DetailLink object={item} className="block min-w-0 hover:underline">
-            <Name>{measurementName(item)}</Name>
-          </MikroMeasurementEvent.DetailLink>
+          <MikroEvent.DetailLink object={item} className="block min-w-0 hover:underline">
+            <Name>{eventName(item)}</Name>
+          </MikroEvent.DetailLink>
         }
         facts={[
-          ...(of.length ? [{ icon: FlaskConical, content: of.join(", "), title: "Of" }] : []),
-          { icon: Boxes, content: `${item.measured.length} ${item.measured.length === 1 ? "dataset" : "datasets"}`, title: "Data" },
+          ...(of.length ? [{ icon: FlaskConical, content: of.join(", "), title: measurement ? "Of" : "Who" }] : []),
+          ...(measurement
+            ? [{ icon: Boxes, content: `${item.measured.length} ${item.measured.length === 1 ? "dataset" : "datasets"}`, title: "Data" }]
+            : []),
           ...(item.protocol ? [{ icon: OBJECT_ICON.protocol, content: item.protocol.name, title: "Protocol" }] : []),
           {
             icon: Clock,
-            title: "Acquired",
+            title: measurement ? "Acquired" : "Happened",
             at: "end" as const,
             content: (
               <span className="flex min-w-0 items-center gap-1.5">
@@ -135,7 +144,7 @@ export const MeasurementEventCard = React.memo(({ item }: { item: ListMeasuremen
         stacked
         menu
       />
-    </MikroMeasurementEvent.Smart>
+    </MikroEvent.Smart>
   );
 });
 

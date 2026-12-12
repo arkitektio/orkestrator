@@ -2773,6 +2773,7 @@ export type Client = {
   app?: Maybe<Scalars['String']['output']>;
   clientId: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** Its name; its client id when it was given none */
   name: Scalars['String']['output'];
   /** The version of the app's release it logged in with */
   version?: Maybe<Scalars['String']['output']>;
@@ -4529,6 +4530,11 @@ export type DeleteEntityKindInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Delete an event, its participations and the mentions filing data under it; its history keeps it */
+export type DeleteEventInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Input for deleting a file by ID */
 export type DeleteFileInput = {
   /** Also delete everything made from it -- the closure `preflightDelete<Model>` lists: derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset. Without it, a delete of something anything was made from is refused, naming what */
@@ -4587,11 +4593,6 @@ export type DeleteLensInput = {
   id: Scalars['ID']['input'];
 };
 
-/** Delete a measurement and the mentions filing data under it; its history keeps it */
-export type DeleteMeasurementInput = {
-  id: Scalars['ID']['input'];
-};
-
 /** Delete a mention by id */
 export type DeleteMentionInput = {
   id: Scalars['ID']['input'];
@@ -4634,11 +4635,6 @@ export type DeletePreflight = {
 
 /** Delete a project; its entities stay */
 export type DeleteProjectInput = {
-  id: Scalars['ID']['input'];
-};
-
-/** Delete an event; its history keeps it */
-export type DeleteProtocolEventInput = {
   id: Scalars['ID']['input'];
 };
 
@@ -5358,8 +5354,6 @@ export type Entity = {
   createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
   creatorClient?: Maybe<Client>;
-  /** Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none */
-  daysSince?: Maybe<Scalars['Float']['output']>;
   /** Withheld while blind */
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -5370,14 +5364,14 @@ export type Entity = {
   features: Array<EntityFeature>;
   /** The thing's own frame, if it has one */
   frame?: Maybe<CoordinateSystem>;
-  /** Its protocol events in time order, current versions only; `inherited` adds those of what it is part of */
+  /** Its participations in procedures and occurrences, in time order; `inherited` adds those of what it is part of */
   history: Array<Participant>;
   id: Scalars['ID']['output'];
   kind: EntityKind;
   /** What was measured from the data pointing at it (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count */
   measured: Array<MeasuredNode>;
   /** Its measurements in time order, current records only; `inherited` adds those of what it is part of, `parts` those of what it is made of */
-  measurements: Array<MeasurementEvent>;
+  measurements: Array<Event>;
   /** The data mentioning it: MEASURES (about it) and MARKS (where it is) */
   mentions: Array<InstanceMention>;
   /** Its name; its code (S-07) for a user blind to a project it is in */
@@ -5404,13 +5398,6 @@ export type Entity = {
   subject?: Maybe<Entity>;
   /** The attributes you are blind to: kept from you by a project it is in */
   withheldAttributes: Array<Scalars['String']['output']>;
-};
-
-
-/** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
-export type EntityDaysSinceArgs = {
-  at?: InputMaybe<Scalars['DateTime']['input']>;
-  protocol: Scalars['ID']['input'];
 };
 
 
@@ -5670,6 +5657,87 @@ export type EulerInput = {
   ry?: InputMaybe<Scalars['Float']['input']>;
   rz?: InputMaybe<Scalars['Float']['input']>;
 };
+
+/** One thing that happened: a protocol done (PROCEDURE, with its participants), data acquired (MEASUREMENT, its `measured` data), or something no one did (OCCURRENCE: a birth, a death). Edited in place: `versions` and `participantChanges` keep what it was */
+export type Event = {
+  __typename?: 'Event';
+  category: EventCategory;
+  createdAt: Scalars['DateTime']['output'];
+  createdThrough?: Maybe<Task>;
+  creator?: Maybe<User>;
+  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
+  descriptors: Scalars['JSON']['output'];
+  end?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['ID']['output'];
+  /** (MEASUREMENT) The data it acquired, of what and where: its MEASURES mentions */
+  measured: Array<InstanceMention>;
+  /** What it was: Head CT, Death; null, its protocol's name */
+  name?: Maybe<Scalars['String']['output']>;
+  note?: Maybe<Scalars['String']['output']>;
+  /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
+  parameters: Scalars['JSON']['output'];
+  /** Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them */
+  participantChanges: Array<ParticipantChange>;
+  /** Who took part, in which role (never in a measurement); APPLIED roles withheld from a user blind to what was used */
+  participants: Array<Participant>;
+  /** The recipe it followed: a procedure always has one, an occurrence never */
+  protocol?: Maybe<Protocol>;
+  /** The version of its protocol it followed, pinned when it was recorded */
+  protocolVersion?: Maybe<ProtocolVersion>;
+  /** One up per edit: send it with an edit, which is refused if it moved */
+  revision: Scalars['Int']['output'];
+  /** When it began; null when no one knows */
+  start?: Maybe<Scalars['DateTime']['output']>;
+  /** Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used */
+  versions: Array<EventVersion>;
+  /** Whether you see it without what was used: you are blind to its protocol in a project */
+  withheld: Scalars['Boolean']['output'];
+};
+
+/** What an event is: a PROCEDURE (a protocol done), a MEASUREMENT (data acquired), an OCCURRENCE (it happened) */
+export enum EventCategory {
+  Measurement = 'MEASUREMENT',
+  Occurrence = 'OCCURRENCE',
+  Procedure = 'PROCEDURE'
+}
+
+export type EventFilter = {
+  AND?: InputMaybe<EventFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<EventFilter>;
+  OR?: InputMaybe<EventFilter>;
+  /** Only events that started at or after this */
+  after?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events that started at or before this */
+  before?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events of these categories */
+  category?: InputMaybe<Array<EventCategory>>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events this entity took part in, and measurements of it or anything it is made of */
+  entity?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events of a project's entities, their parts, and what its members are part of; and measurements of its entities and their parts */
+  project?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events of this protocol, whichever version they followed */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events that followed this version (a `ProtocolVersion` id) */
+  protocolVersion?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+  /** Search its name and its protocol's (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type EventOrder =
+  { createdAt: Ordering; start?: never; }
+  |  { createdAt?: never; start: Ordering; };
 
 /** Whom a rule picks: who took part in a protocol's events (in a role, with a value, alongside a kind or an entity, in a time window), and who holds `has` */
 export type EventRule = {
@@ -7450,25 +7518,17 @@ export type InstanceMention = {
   anchor?: Maybe<CoordinateAnchor>;
   annotation?: Maybe<Annotation>;
   createdAt: Scalars['DateTime']['output'];
-  /** Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown */
-  daysSince?: Maybe<Scalars['Float']['output']>;
   entity: Entity;
   /** Which feature of the entity: `general` (the whole thing), `soma`, `ais.start` */
   feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
   /** (MEASURES) The measurement that acquired the data; null when never recorded */
-  measurement?: Maybe<MeasurementEvent>;
+  measurement?: Maybe<Event>;
   scalar?: Maybe<ScalarDataset>;
   /** The anchor carrying the mask; `label` is the value */
   segmentation?: Maybe<CoordinateAnchor>;
   verb: InstanceVerb;
-};
-
-
-/** Data pointing at one thing: MEASURES (an anchor or a scalar is about it) or MARKS (a shape or an instance-mask label shows where it is) */
-export type InstanceMentionDaysSinceArgs = {
-  protocol: Scalars['ID']['input'];
 };
 
 export type InstanceMentionFilter = {
@@ -9325,67 +9385,6 @@ export type MeasuredRootFilter = {
   spec?: InputMaybe<Array<ArrayDatasetSpec>>;
 };
 
-/** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Edited in place: `versions` keeps what it was */
-export type MeasurementEvent = {
-  __typename?: 'MeasurementEvent';
-  createdAt: Scalars['DateTime']['output'];
-  createdThrough?: Maybe<Task>;
-  creator?: Maybe<User>;
-  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
-  descriptors: Scalars['JSON']['output'];
-  end?: Maybe<Scalars['DateTime']['output']>;
-  id: Scalars['ID']['output'];
-  /** The data it acquired, of what and where: its MEASURES mentions */
-  measured: Array<InstanceMention>;
-  name?: Maybe<Scalars['String']['output']>;
-  note?: Maybe<Scalars['String']['output']>;
-  /** Its parameter values, keyed as its protocol declares them */
-  parameters: Scalars['JSON']['output'];
-  protocol?: Maybe<Protocol>;
-  /** The version of its protocol it followed, pinned when it was recorded */
-  protocolVersion?: Maybe<ProtocolVersion>;
-  /** One up per edit: send it with an edit, which is refused if it moved */
-  revision: Scalars['Int']['output'];
-  /** When it began; null when no one knows */
-  start?: Maybe<Scalars['DateTime']['output']>;
-  /** Every version, oldest first: who saved what, when */
-  versions: Array<EventVersion>;
-};
-
-export type MeasurementEventFilter = {
-  AND?: InputMaybe<MeasurementEventFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<MeasurementEventFilter>;
-  OR?: InputMaybe<MeasurementEventFilter>;
-  /** Only measurements that started at or after this */
-  after?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only measurements that started at or before this */
-  before?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created after this datetime */
-  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created before this datetime */
-  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only current measurements of this entity or anything it is made of */
-  entity?: InputMaybe<Scalars['ID']['input']>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by list of IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Filter by the creator's subject ID */
-  owner?: InputMaybe<Scalars['ID']['input']>;
-  /** Only current measurements of a project's entities and their parts */
-  project?: InputMaybe<Scalars['ID']['input']>;
-  /** Only measurements following this protocol, whichever version */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
-  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
-  /** Search by name (case-insensitive substring) */
-  search?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type MeasurementEventOrder =
-  { createdAt: Ordering; start?: never; }
-  |  { createdAt?: never; start: Ordering; };
-
 /** Temporary S3 credentials for reading a media object. */
 export type MediaAccessGrant = {
   __typename?: 'MediaAccessGrant';
@@ -10229,6 +10228,8 @@ export type Mutation = {
   deleteEntity: Scalars['ID']['output'];
   /** Delete a kind nothing is of and nothing mentions */
   deleteEntityKind: Scalars['ID']['output'];
+  /** Delete an event, its participations and the mentions filing data under it; its history keeps them */
+  deleteEvent: Scalars['ID']['output'];
   /** Delete an existing file */
   deleteFile: Scalars['ID']['output'];
   /** Delete an existing fixture */
@@ -10249,8 +10250,6 @@ export type Mutation = {
   deleteLayer: Scalars['ID']['output'];
   /** Delete a lens of any kind. Refused while a layer draws through it, and for a container's whole lens */
   deleteLens: Scalars['ID']['output'];
-  /** Delete a measurement and the mentions filing data under it */
-  deleteMeasurement: Scalars['ID']['output'];
   /** Delete an existing mesh collection */
   deleteMeshCollection: Scalars['ID']['output'];
   /** Delete an existing network collection */
@@ -10261,8 +10260,6 @@ export type Mutation = {
   deleteProject: Scalars['ID']['output'];
   /** Delete a protocol no event cites */
   deleteProtocol: Scalars['ID']['output'];
-  /** Delete an event and its participations; its history keeps them */
-  deleteProtocolEvent: Scalars['ID']['output'];
   /** Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched */
   deleteRegistration: Array<Scalars['ID']['output']>;
   /** Delete a relation */
@@ -10349,10 +10346,8 @@ export type Mutation = {
   putMeshCollectionsInFolder: Folder;
   /** File table datasets in a folder */
   putTableDatasetsInFolder: Folder;
-  /** Record one time data was acquired, and of what and where each piece of it was taken */
-  recordMeasurement: MeasurementEvent;
-  /** Record one time a protocol was done, its participants, and the entities it brought out */
-  recordProtocolEvent: ProtocolEvent;
+  /** Record a procedure (its participants and the entities it brought out), a measurement (the data it acquired, and of what) or an occurrence */
+  recordEvent: Event;
   /** Say a table is what a project's readout read (its version, how many members): what an export does once it has written the table. Refused to anyone blind to the project */
   recordReadoutExport: ReadoutExport;
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -10489,6 +10484,8 @@ export type Mutation = {
   updateEntity: Entity;
   /** Relabel, redescribe or recategorize a kind */
   updateEntityKind: EntityKind;
+  /** Edit an event in place; its history keeps what it was */
+  updateEvent: Event;
   /** Rename a file. Only the record changes: the stored bytes keep their key */
   updateFile: File;
   /** Retune how a fixture layer is drawn: its material override, wireframe and compositing. A patch -- an omitted field keeps its value */
@@ -10507,8 +10504,6 @@ export type Mutation = {
   updateLabelLayer: LabelLayer;
   /** Update a general image layer's lens, scene, compositing settings and render graph. Refuses every other kind, naming the mutation that does write its settings -- a layer's kind is fixed for the life of the row */
   updateLayer: ImageLayer;
-  /** Edit a measurement in place; its history keeps what it was */
-  updateMeasurement: MeasurementEvent;
   /** Retune how a mesh layer is drawn: its material, wireframe, compositing, and which table column colours its objects. A patch -- an omitted field keeps its value */
   updateMeshLayer: MeshLayer;
   /** Retune how a network layer is drawn: its colour, its widths, whether direction and nodes are drawn, and the compositing it takes part in. A patch -- an omitted field keeps its value */
@@ -10523,8 +10518,6 @@ export type Mutation = {
   updateProject: Project;
   /** Edit a protocol; the save is its next version, and recorded events keep theirs */
   updateProtocol: Protocol;
-  /** Edit an event in place; its history keeps what it was */
-  updateProtocolEvent: ProtocolEvent;
   /** Relabel a relation type or change the kinds it may point to (curators) */
   updateRelationType: RelationType;
   /** Update an RGB layer's channel indices, contrast limits and compositing settings. A patch: what is not sent keeps its current value */
@@ -11004,6 +10997,11 @@ export type MutationDeleteEntityKindArgs = {
 };
 
 
+export type MutationDeleteEventArgs = {
+  input: DeleteEventInput;
+};
+
+
 export type MutationDeleteFileArgs = {
   input: DeleteFileInput;
 };
@@ -11054,11 +11052,6 @@ export type MutationDeleteLensArgs = {
 };
 
 
-export type MutationDeleteMeasurementArgs = {
-  input: DeleteMeasurementInput;
-};
-
-
 export type MutationDeleteMeshCollectionArgs = {
   input: DeleteMeshCollectionInput;
 };
@@ -11076,11 +11069,6 @@ export type MutationDeleteProjectArgs = {
 
 export type MutationDeleteProtocolArgs = {
   input: DeleteProtocolInput;
-};
-
-
-export type MutationDeleteProtocolEventArgs = {
-  input: DeleteProtocolEventInput;
 };
 
 
@@ -11299,13 +11287,8 @@ export type MutationPutTableDatasetsInFolderArgs = {
 };
 
 
-export type MutationRecordMeasurementArgs = {
-  input: RecordMeasurementInput;
-};
-
-
-export type MutationRecordProtocolEventArgs = {
-  input: RecordProtocolEventInput;
+export type MutationRecordEventArgs = {
+  input: RecordEventInput;
 };
 
 
@@ -11634,6 +11617,11 @@ export type MutationUpdateEntityKindArgs = {
 };
 
 
+export type MutationUpdateEventArgs = {
+  input: UpdateEventInput;
+};
+
+
 export type MutationUpdateFileArgs = {
   input: UpdateFileInput;
 };
@@ -11679,11 +11667,6 @@ export type MutationUpdateLayerArgs = {
 };
 
 
-export type MutationUpdateMeasurementArgs = {
-  input: UpdateMeasurementInput;
-};
-
-
 export type MutationUpdateMeshLayerArgs = {
   input: UpdateMeshLayerInput;
 };
@@ -11716,11 +11699,6 @@ export type MutationUpdateProjectArgs = {
 
 export type MutationUpdateProtocolArgs = {
   input: UpdateProtocolInput;
-};
-
-
-export type MutationUpdateProtocolEventArgs = {
-  input: UpdateProtocolEventInput;
 };
 
 
@@ -12718,8 +12696,10 @@ export type PartOrder =
 /** An entity in a role of an event */
 export type Participant = {
   __typename?: 'Participant';
+  /** How it took part: ACTED_ON, APPLIED or OUT (brought out by the event) */
+  direction?: Maybe<RoleDirection>;
   entity: Entity;
-  event: ProtocolEvent;
+  event: Event;
   id: Scalars['ID']['output'];
   /** Its own parameter values (a reagent's volume); empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
@@ -13097,16 +13077,16 @@ export type Placement = {
   /** Whether it is there now */
   current: Scalars['Boolean']['output'];
   entity: Entity;
-  /** The protocol event that put it there, if it was part of one */
-  event?: Maybe<ProtocolEvent>;
+  /** The event that put it there, if it was part of one */
+  event?: Maybe<Event>;
   id: Scalars['ID']['output'];
   /** Said when it was put there */
   note?: Maybe<Scalars['String']['output']>;
   placedAt: Scalars['DateTime']['output'];
   /** Who put it there */
   placedBy?: Maybe<User>;
-  /** The protocol event that took it out or moved it on, if any */
-  removalEvent?: Maybe<ProtocolEvent>;
+  /** The event that took it out or moved it on, if any */
+  removalEvent?: Maybe<Event>;
   /** Said when it was taken out: used up, thrown away */
   removalNote?: Maybe<Scalars['String']['output']>;
   /** When it was taken out or moved on; null while it is there */
@@ -13714,8 +13694,8 @@ export type Protocol = {
   descriptors: Scalars['JSON']['output'];
   /** The written procedure: a rich-text document (Plate nodes); `description` holds its text */
   document?: Maybe<Scalars['JSON']['output']>;
-  /** Its events, every version followed */
-  events: Array<ProtocolEvent>;
+  /** Its events (procedures and measurements), every version followed */
+  events: Array<Event>;
   id: Scalars['ID']['output'];
   /** Every picture any of its versions showed: kept while the protocol is */
   media: Array<MediaStore>;
@@ -13733,74 +13713,10 @@ export type Protocol = {
 
 /** A procedure: the roles its events fill, the parameters they carry, its written steps. Edited in place: every save is a version, and each event pins the version it followed */
 export type ProtocolEventsArgs = {
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: Array<ProtocolEventOrder>;
+  filters?: InputMaybe<EventFilter>;
+  ordering?: Array<EventOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
-
-/** One time a protocol was done. Edited in place: `versions` and `participantChanges` keep what it was */
-export type ProtocolEvent = {
-  __typename?: 'ProtocolEvent';
-  createdAt: Scalars['DateTime']['output'];
-  createdThrough?: Maybe<Task>;
-  creator?: Maybe<User>;
-  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
-  descriptors: Scalars['JSON']['output'];
-  end?: Maybe<Scalars['DateTime']['output']>;
-  id: Scalars['ID']['output'];
-  note?: Maybe<Scalars['String']['output']>;
-  /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
-  parameters: Scalars['JSON']['output'];
-  /** Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them */
-  participantChanges: Array<ParticipantChange>;
-  /** Who took part, in which role; APPLIED roles withheld from a user blind to what was used */
-  participants: Array<Participant>;
-  protocol: Protocol;
-  /** The version of its protocol it followed, pinned when it was recorded */
-  protocolVersion: ProtocolVersion;
-  /** One up per edit: send it with an edit, which is refused if it moved */
-  revision: Scalars['Int']['output'];
-  /** When it began; null when no one knows */
-  start?: Maybe<Scalars['DateTime']['output']>;
-  /** Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used */
-  versions: Array<EventVersion>;
-  /** Whether you see it without what was used: you are blind to its protocol in a project */
-  withheld: Scalars['Boolean']['output'];
-};
-
-export type ProtocolEventFilter = {
-  AND?: InputMaybe<ProtocolEventFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<ProtocolEventFilter>;
-  OR?: InputMaybe<ProtocolEventFilter>;
-  /** Only events that started at or after this */
-  after?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only events that started at or before this */
-  before?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created after this datetime */
-  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created before this datetime */
-  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only events this entity took part in */
-  entity?: InputMaybe<Scalars['ID']['input']>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by list of IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Filter by the creator's subject ID */
-  owner?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events of a project's entities, their parts, and what its members are part of */
-  project?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events of this protocol, whichever version they followed */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events that followed this version (a `ProtocolVersion` id) */
-  protocolVersion?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
-  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
-};
-
-export type ProtocolEventOrder =
-  { createdAt: Ordering; start?: never; }
-  |  { createdAt?: never; start: Ordering; };
 
 export type ProtocolFilter = {
   AND?: InputMaybe<ProtocolFilter>;
@@ -13995,6 +13911,10 @@ export type Query = {
   entityKind: EntityKind;
   /** List the kinds of things (Animal, Cell, MAP2) */
   entityKinds: Array<EntityKind>;
+  /** Get an event by ID */
+  event: Event;
+  /** List events: procedures done, measurements taken, and what happened on its own */
+  events: Array<Event>;
   /** The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed */
   featureOptions: Array<FeatureOption>;
   /** Get a single file by ID */
@@ -14069,10 +13989,6 @@ export type Query = {
   measuredArrayDatasets: Array<ArrayDataset>;
   /** `roots`, narrowed also by what the data is about: `filters.about` takes an entity filter (what the sample underwent, what was applied to it, where it is stored), `filters.channel` what a channel shows or detects. Only array data answers either -- a file by the series converted out of it -- so other kinds drop out while one is set */
   measuredRoots: Array<RootNode>;
-  /** Get a measurement by ID */
-  measurementEvent: MeasurementEvent;
-  /** List measurements: each time data was acquired, of what and where */
-  measurementEvents: Array<MeasurementEvent>;
   /** List the memberships of the current organization (excluding bots) */
   members: Array<Membership>;
   /** Get a single mesh collection by ID */
@@ -14143,10 +14059,6 @@ export type Query = {
   projects: Array<Project>;
   /** Get a protocol by ID */
   protocol: Protocol;
-  /** Get a protocol event by ID */
-  protocolEvent: ProtocolEvent;
-  /** List protocol events */
-  protocolEvents: Array<ProtocolEvent>;
   /** List protocols */
   protocols: Array<Protocol>;
   /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id */
@@ -14499,6 +14411,18 @@ export type QueryEntityKindsArgs = {
 };
 
 
+export type QueryEventArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryEventsArgs = {
+  filters?: InputMaybe<EventFilter>;
+  ordering?: Array<EventOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryFeatureOptionsArgs = {
   id: Scalars['ID']['input'];
   identifier: Scalars['String']['input'];
@@ -14730,18 +14654,6 @@ export type QueryMeasuredRootsArgs = {
 };
 
 
-export type QueryMeasurementEventArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryMeasurementEventsArgs = {
-  filters?: InputMaybe<MeasurementEventFilter>;
-  ordering?: Array<MeasurementEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
 export type QueryMeshCollectionArgs = {
   id: Scalars['ID']['input'];
 };
@@ -14934,18 +14846,6 @@ export type QueryProjectsArgs = {
 
 export type QueryProtocolArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type QueryProtocolEventArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryProtocolEventsArgs = {
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: Array<ProtocolEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -15288,28 +15188,22 @@ export enum ReadoutWithin {
   Self = 'SELF'
 }
 
-/** One time data was acquired */
-export type RecordMeasurementInput = {
+/** One thing that happened: a procedure (`protocol`, `participants`), a measurement (`measured`), or an occurrence (`name`, `participants`) */
+export type RecordEventInput = {
+  /** PROCEDURE (default), MEASUREMENT or OCCURRENCE */
+  category?: EventCategory;
   end?: InputMaybe<Scalars['DateTime']['input']>;
+  /** (MEASUREMENT) The data it acquired, and of what */
   measured?: InputMaybe<Array<MeasuredInput>>;
-  /** What it was: Head CT, Confocal (default: its protocol's name) */
+  /** What it was: Head CT, Death (required for an occurrence; else its protocol's name) */
   name?: InputMaybe<Scalars['String']['input']>;
   note?: InputMaybe<Scalars['String']['input']>;
   parameters?: InputMaybe<Scalars['JSON']['input']>;
-  /** The recipe it followed; `parameters` are checked against it */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** When it began (default: its data's acquisition window; else unknown) */
-  start?: InputMaybe<Scalars['DateTime']['input']>;
-};
-
-/** One time a protocol was done */
-export type RecordProtocolEventInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  /** Who took part (never in a measurement). An occurrence's participants name their own roles: OUT when new (a litter), else ACTED_ON */
   participants?: InputMaybe<Array<ParticipantInput>>;
-  protocol: Scalars['ID']['input'];
-  /** When it began; left out, unknown */
+  /** The recipe it followed: required for a procedure, refused for an occurrence; `parameters` are checked against it */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** When it began; left out, a measurement spans its data's acquisition windows, anything else is unknown */
   start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
@@ -15352,8 +15246,8 @@ export type Relation = {
   __typename?: 'Relation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
-  /** The protocol event that shows it; null, it is asserted */
-  event?: Maybe<ProtocolEvent>;
+  /** The event that shows it; null, it is asserted */
+  event?: Maybe<Event>;
   id: Scalars['ID']['output'];
   source: Entity;
   /** The source's feature it starts at; null, the whole thing */
@@ -16656,7 +16550,7 @@ export type ShownKind = {
   /** A stored LABELS says so too (redundant when DERIVED) */
   asserted: Scalars['Boolean']['output'];
   /** The events that put it there, oldest first */
-  events: Array<ProtocolEvent>;
+  events: Array<Event>;
   kind: EntityKind;
   /** From the fluorophore or stain to the kind: it, then each reagent in the chain */
   path: Array<EntityKind>;
@@ -18598,6 +18492,21 @@ export type UpdateEntityKindInput = {
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+/** Edit an event: what it leaves out stays, null clears; `participants` replaces the list; a measurement's data stays filed under it */
+export type UpdateEventInput = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  note?: InputMaybe<Scalars['String']['input']>;
+  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  participants?: InputMaybe<Array<ParticipantInput>>;
+  /** (MEASUREMENT) another recipe, followed as it is today; null, none */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** The revision you read: refused if someone edited it since */
+  revision?: InputMaybe<Scalars['Int']['input']>;
+  start?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 /** Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload */
 export type UpdateFileInput = {
   /** The ID of the file to rename */
@@ -18684,20 +18593,6 @@ export type UpdateLayerInput = {
   renderGraph?: InputMaybe<LayerRenderGraphInput>;
   scene?: InputMaybe<Scalars['ID']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
-};
-
-/** Edit a measurement: what it leaves out stays, null clears; its data stays filed under it */
-export type UpdateMeasurementInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  id: Scalars['ID']['input'];
-  name?: InputMaybe<Scalars['String']['input']>;
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
-  /** Another recipe, followed as it is today; null, none */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** The revision you read: refused if someone edited it since */
-  revision?: InputMaybe<Scalars['Int']['input']>;
-  start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 /** Retune how a mesh layer is drawn. A patch: an OMITTED field keeps its current value, so switching the colouring cannot silently drop the material or the wireframe -- while an explicit `null` CLEARS the fields whose null means something. The collection and the scene are not editable -- a layer renders what it was created to render */
@@ -18821,18 +18716,6 @@ export type UpdateProjectInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** Edit an event: what it leaves out stays, null clears; `participants` replaces the list */
-export type UpdateProtocolEventInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  id: Scalars['ID']['input'];
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
-  participants?: InputMaybe<Array<ParticipantInput>>;
-  /** The revision you read: refused if someone edited it since */
-  revision?: InputMaybe<Scalars['Int']['input']>;
-  start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 /** Edit a protocol: the save is its next version; recorded events keep the version they followed */
@@ -19347,7 +19230,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -19808,7 +19691,7 @@ export type ListEntityFragment = { __typename?: 'Entity', id: string, name: stri
 
 export type MentionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null };
 
-export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null };
+export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null };
 
 export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null };
 
@@ -19822,25 +19705,21 @@ export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: 
 
 export type DetailProtocolFragment = { __typename?: 'Protocol', document?: any | null, action?: string | null, id: string, name: string, description?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, version: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, versions: Array<{ __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> };
 
-export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
+export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
 
-export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> };
+export type ListEventFragment = { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> };
 
 export type EventVersionFragment = { __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null };
 
-export type DetailProtocolEventFragment = { __typename?: 'ProtocolEvent', createdAt: any, id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> };
+export type DetailEventFragment = { __typename?: 'Event', createdAt: any, id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> };
 
-export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
+export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> } };
 
-export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> }> };
+export type DetailEntityFragment = { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> }> };
 
 export type ListProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, creator?: { __typename?: 'User', sub: string } | null };
 
 export type DetailProjectFragment = { __typename?: 'Project', id: string, name: string, description?: string | null, createdAt: any, entityCount: number, pinned: boolean, blinded: boolean, owned: boolean, codeNames: boolean, members: number, entities: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, creator?: { __typename?: 'User', sub: string } | null, blindTo: Array<{ __typename?: 'BlindTo', hide: BlindHide, roles: Array<string>, protocol: { __typename?: 'Protocol', id: string, name: string } }>, blindAttributes: Array<{ __typename?: 'BlindAttributes', attributes: Array<string>, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, categories: Array<KindCategory>, min: number, max?: number | null, included: Array<string>, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, include?: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null } | null, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, groups: Array<{ __typename?: 'ProjectGroup', key: string, label?: string | null, slot?: string | null, rule: { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null }, members: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> }>, allocation: Array<{ __typename?: 'GroupAllocation', groups: Array<string>, status: AllocationStatus, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null } }>, blindings: Array<{ __typename?: 'ProjectBlinding', id: string, sub: string, blindedAt: any, unblindedAt?: any | null, blindedBy?: { __typename?: 'User', sub: string } | null, unblindedBy?: { __typename?: 'User', sub: string } | null }> };
-
-export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> };
-
-export type DetailMeasurementEventFragment = { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> };
 
 export type EventRuleFragment = { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null };
 
@@ -20200,7 +20079,7 @@ export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number,
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> };
 
-export type ListRelationFragment = { __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'ProtocolEvent', id: string } | null };
+export type ListRelationFragment = { __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'Event', id: string } | null };
 
 export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
 
@@ -20750,7 +20629,7 @@ export type CreateInstanceMentionMutationVariables = Exact<{
 }>;
 
 
-export type CreateInstanceMentionMutation = { __typename?: 'Mutation', createInstanceMention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null } };
+export type CreateInstanceMentionMutation = { __typename?: 'Mutation', createInstanceMention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null } };
 
 export type CreateClassMentionMutationVariables = Exact<{
   input: CreateClassMentionInput;
@@ -20787,26 +20666,26 @@ export type DeleteProtocolMutationVariables = Exact<{
 
 export type DeleteProtocolMutation = { __typename?: 'Mutation', deleteProtocol: string };
 
-export type RecordProtocolEventMutationVariables = Exact<{
-  input: RecordProtocolEventInput;
+export type RecordEventMutationVariables = Exact<{
+  input: RecordEventInput;
 }>;
 
 
-export type RecordProtocolEventMutation = { __typename?: 'Mutation', recordProtocolEvent: { __typename?: 'ProtocolEvent', createdAt: any, id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
+export type RecordEventMutation = { __typename?: 'Mutation', recordEvent: { __typename?: 'Event', createdAt: any, id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> } };
 
-export type UpdateProtocolEventMutationVariables = Exact<{
-  input: UpdateProtocolEventInput;
+export type UpdateEventMutationVariables = Exact<{
+  input: UpdateEventInput;
 }>;
 
 
-export type UpdateProtocolEventMutation = { __typename?: 'Mutation', updateProtocolEvent: { __typename?: 'ProtocolEvent', createdAt: any, id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
+export type UpdateEventMutation = { __typename?: 'Mutation', updateEvent: { __typename?: 'Event', createdAt: any, id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> } };
 
-export type DeleteProtocolEventMutationVariables = Exact<{
+export type DeleteEventMutationVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type DeleteProtocolEventMutation = { __typename?: 'Mutation', deleteProtocolEvent: string };
+export type DeleteEventMutation = { __typename?: 'Mutation', deleteEvent: string };
 
 export type CreateProjectMutationVariables = Exact<{
   input: CreateProjectInput;
@@ -20870,27 +20749,6 @@ export type UpdateProtocolMutationVariables = Exact<{
 
 
 export type UpdateProtocolMutation = { __typename?: 'Mutation', updateProtocol: { __typename?: 'Protocol', document?: any | null, action?: string | null, id: string, name: string, description?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, version: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, versions: Array<{ __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } };
-
-export type RecordMeasurementMutationVariables = Exact<{
-  input: RecordMeasurementInput;
-}>;
-
-
-export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasurement: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> } };
-
-export type UpdateMeasurementMutationVariables = Exact<{
-  input: UpdateMeasurementInput;
-}>;
-
-
-export type UpdateMeasurementMutation = { __typename?: 'Mutation', updateMeasurement: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> } };
-
-export type DeleteMeasurementMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type DeleteMeasurementMutation = { __typename?: 'Mutation', deleteMeasurement: string };
 
 export type PinProjectMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -21462,7 +21320,7 @@ export type CreateRelationMutationVariables = Exact<{
 }>;
 
 
-export type CreateRelationMutation = { __typename?: 'Mutation', createRelation: { __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'ProtocolEvent', id: string } | null } };
+export type CreateRelationMutation = { __typename?: 'Mutation', createRelation: { __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'Event', id: string } | null } };
 
 export type DeleteRelationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -22351,7 +22209,7 @@ export type GetEntityQueryVariables = Exact<{
 }>;
 
 
-export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> }> } };
+export type GetEntityQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', description?: string | null, attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, id: string, name: string, reference?: string | null, createdAt: any, history: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> } }>, scalars: Array<{ __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null }>, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: { __typename?: 'StorageConditions', temperature?: number | null, note?: string | null } | null }> }, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }>, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } | null } | null } | null } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }>, measurements: Array<{ __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> }> } };
 
 export type EntityOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -22371,7 +22229,7 @@ export type GetInstanceMentionsQueryVariables = Exact<{
 }>;
 
 
-export type GetInstanceMentionsQuery = { __typename?: 'Query', instanceMentions: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> };
+export type GetInstanceMentionsQuery = { __typename?: 'Query', instanceMentions: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> };
 
 export type DataSubjectsQueryVariables = Exact<{
   start: LineageRootInput;
@@ -22379,7 +22237,7 @@ export type DataSubjectsQueryVariables = Exact<{
 }>;
 
 
-export type DataSubjectsQuery = { __typename?: 'Query', subjects: Array<{ __typename?: 'Subject', depth: number, via?: { __typename?: 'LineageRef', key: string, kind: LineageNodeKind, id: string, name: string } | null, mention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null } }> };
+export type DataSubjectsQuery = { __typename?: 'Query', subjects: Array<{ __typename?: 'Subject', depth: number, via?: { __typename?: 'LineageRef', key: string, kind: LineageNodeKind, id: string, name: string } | null, mention: { __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null } }> };
 
 export type GetClassMentionsQueryVariables = Exact<{
   filters?: InputMaybe<ClassMentionFilter>;
@@ -22413,21 +22271,21 @@ export type ProtocolOptionsQueryVariables = Exact<{
 
 export type ProtocolOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Protocol', value: string, label: string }> };
 
-export type GetProtocolEventsQueryVariables = Exact<{
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: InputMaybe<Array<ProtocolEventOrder> | ProtocolEventOrder>;
+export type GetEventsQueryVariables = Exact<{
+  filters?: InputMaybe<EventFilter>;
+  ordering?: InputMaybe<Array<EventOrder> | EventOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 }>;
 
 
-export type GetProtocolEventsQuery = { __typename?: 'Query', protocolEvents: Array<{ __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> }> };
+export type GetEventsQuery = { __typename?: 'Query', events: Array<{ __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> }> };
 
-export type GetProtocolEventQueryVariables = Exact<{
+export type GetEventQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetProtocolEventQuery = { __typename?: 'Query', protocolEvent: { __typename?: 'ProtocolEvent', createdAt: any, id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }, participants: Array<{ __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }> } };
+export type GetEventQuery = { __typename?: 'Query', event: { __typename?: 'Event', createdAt: any, id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } }>, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null }> } };
 
 export type GetProjectsQueryVariables = Exact<{
   filters?: InputMaybe<ProjectFilter>;
@@ -22452,22 +22310,6 @@ export type ProjectOptionsQueryVariables = Exact<{
 
 
 export type ProjectOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Project', value: string, label: string }> };
-
-export type GetMeasurementEventsQueryVariables = Exact<{
-  filters?: InputMaybe<MeasurementEventFilter>;
-  ordering?: InputMaybe<Array<MeasurementEventOrder> | MeasurementEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-}>;
-
-
-export type GetMeasurementEventsQuery = { __typename?: 'Query', measurementEvents: Array<{ __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> }> };
-
-export type GetMeasurementEventQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetMeasurementEventQuery = { __typename?: 'Query', measurementEvent: { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<{ __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, date: any, change?: string | null, name: string, document?: any | null, action?: string | null, media: Array<{ __typename?: 'MediaStore', id: string, key: string, bucket: string }>, roles: Array<{ __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> }>, parameters: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null }> } | null, measured: Array<{ __typename?: 'InstanceMention', id: string, verb: InstanceVerb, feature: string, label?: number | null, createdAt: any, acquiredAt?: any | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, anchor?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, segmentation?: { __typename?: 'CoordinateAnchor', id: string, coordinates: any, dataset?: { __typename?: 'ArrayDataset', id: string, name: string } | null, table?: { __typename?: 'TableDataset', id: string, name: string } | null, sparse?: { __typename?: 'SparseDataset', id: string, name: string } | null } | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null }> } };
 
 export type DatasetAcquisitionQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -22510,7 +22352,7 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'ProtocolEvent', id: string, start?: any | null, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -23165,7 +23007,7 @@ export type EntityRelationsQueryVariables = Exact<{
 }>;
 
 
-export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'ProtocolEvent', id: string } | null }> } };
+export type EntityRelationsQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, linkables: Array<{ __typename?: 'FeatureLinkable', identifier: string, requires: Array<{ __typename?: 'FeatureRequirement', key: string, operator: DescriptorOperator, value?: any | null }> }> }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, relation?: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> } | null }> }, partOf?: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } } | null, sample?: { __typename?: 'Entity', id: string, name: string } | null, subject?: { __typename?: 'Entity', id: string, name: string } | null, parts: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, relations: Array<{ __typename?: 'Relation', id: string, sourceFeature?: string | null, targetFeature?: string | null, createdAt: any, type: { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> }, source: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, target: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }, event?: { __typename?: 'Event', id: string } | null }> } };
 
 export type RelationTargetOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -26022,6 +25864,7 @@ export const EventParticipantFragmentDoc = gql`
     fragment EventParticipant on Participant {
   id
   role
+  direction
   parameters
   entity {
     id
@@ -26032,130 +25875,6 @@ export const EventParticipantFragmentDoc = gql`
       label
       category
     }
-  }
-}
-    `;
-export const ListProtocolEventFragmentDoc = gql`
-    fragment ListProtocolEvent on ProtocolEvent {
-  id
-  withheld
-  start
-  end
-  note
-  revision
-  parameters
-  protocol {
-    id
-    name
-  }
-  protocolVersion {
-    id
-    number
-    parameters {
-      ...Parameter
-    }
-    roles {
-      ...ProtocolRole
-    }
-  }
-  participants {
-    ...EventParticipant
-  }
-}
-    ${ParameterFragmentDoc}
-${ProtocolRoleFragmentDoc}
-${EventParticipantFragmentDoc}`;
-export const EventVersionFragmentDoc = gql`
-    fragment EventVersion on EventVersion {
-  date
-  change
-  user {
-    sub
-    preferredUsername
-  }
-  client {
-    id
-    name
-  }
-  revision
-  start
-  end
-  note
-  parameters
-}
-    `;
-export const DetailProtocolEventFragmentDoc = gql`
-    fragment DetailProtocolEvent on ProtocolEvent {
-  ...ListProtocolEvent
-  createdAt
-  creator {
-    sub
-    preferredUsername
-  }
-  versions {
-    ...EventVersion
-  }
-  participantChanges {
-    date
-    change
-    user {
-      sub
-      preferredUsername
-    }
-    role
-    entity {
-      id
-      name
-    }
-    parameters
-  }
-  protocol {
-    id
-    name
-    version {
-      id
-      number
-    }
-  }
-  protocolVersion {
-    ...ProtocolVersionSpec
-  }
-}
-    ${ListProtocolEventFragmentDoc}
-${EventVersionFragmentDoc}
-${ProtocolVersionSpecFragmentDoc}`;
-export const HistoryEntryFragmentDoc = gql`
-    fragment HistoryEntry on Participant {
-  id
-  role
-  parameters
-  entity {
-    id
-    name
-  }
-  event {
-    ...ListProtocolEvent
-  }
-}
-    ${ListProtocolEventFragmentDoc}`;
-export const ListEntityFragmentDoc = gql`
-    fragment ListEntity on Entity {
-  id
-  name
-  reference
-  createdAt
-  creator {
-    sub
-  }
-  kind {
-    id
-    key
-    label
-    category
-  }
-  partOf {
-    id
-    name
   }
 }
     `;
@@ -26203,10 +25922,12 @@ export const ListInstanceMentionFragmentDoc = gql`
   }
 }
     ${MentionAnchorFragmentDoc}`;
-export const ListMeasurementEventFragmentDoc = gql`
-    fragment ListMeasurementEvent on MeasurementEvent {
+export const ListEventFragmentDoc = gql`
+    fragment ListEvent on Event {
   id
+  category
   name
+  withheld
   creator {
     sub
   }
@@ -26214,15 +25935,126 @@ export const ListMeasurementEventFragmentDoc = gql`
   end
   note
   revision
+  parameters
   protocol {
     id
     name
+  }
+  protocolVersion {
+    id
+    number
+    parameters {
+      ...Parameter
+    }
+    roles {
+      ...ProtocolRole
+    }
+  }
+  participants {
+    ...EventParticipant
   }
   measured {
     ...ListInstanceMention
   }
 }
-    ${ListInstanceMentionFragmentDoc}`;
+    ${ParameterFragmentDoc}
+${ProtocolRoleFragmentDoc}
+${EventParticipantFragmentDoc}
+${ListInstanceMentionFragmentDoc}`;
+export const EventVersionFragmentDoc = gql`
+    fragment EventVersion on EventVersion {
+  date
+  change
+  user {
+    sub
+    preferredUsername
+  }
+  client {
+    id
+    name
+  }
+  revision
+  start
+  end
+  note
+  parameters
+}
+    `;
+export const DetailEventFragmentDoc = gql`
+    fragment DetailEvent on Event {
+  ...ListEvent
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  versions {
+    ...EventVersion
+  }
+  participantChanges {
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+    role
+    entity {
+      id
+      name
+    }
+    parameters
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+    ${ListEventFragmentDoc}
+${EventVersionFragmentDoc}
+${ProtocolVersionSpecFragmentDoc}`;
+export const HistoryEntryFragmentDoc = gql`
+    fragment HistoryEntry on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+  }
+  event {
+    ...ListEvent
+  }
+}
+    ${ListEventFragmentDoc}`;
+export const ListEntityFragmentDoc = gql`
+    fragment ListEntity on Entity {
+  id
+  name
+  reference
+  createdAt
+  creator {
+    sub
+  }
+  kind {
+    id
+    key
+    label
+    category
+  }
+  partOf {
+    id
+    name
+  }
+}
+    `;
 export const DetailEntityFragmentDoc = gql`
     fragment DetailEntity on Entity {
   ...ListEntity
@@ -26283,13 +26115,13 @@ export const DetailEntityFragmentDoc = gql`
     ...ListEntity
   }
   measurements(inherited: true, parts: true) {
-    ...ListMeasurementEvent
+    ...ListEvent
   }
 }
     ${ListEntityFragmentDoc}
 ${ParameterFragmentDoc}
 ${StorageConditionsFragmentDoc}
-${ListMeasurementEventFragmentDoc}`;
+${ListEventFragmentDoc}`;
 export const ListProjectFragmentDoc = gql`
     fragment ListProject on Project {
   id
@@ -26425,33 +26257,6 @@ export const DetailProjectFragmentDoc = gql`
     ${ListProjectFragmentDoc}
 ${ListEntityFragmentDoc}
 ${ProjectDesignFragmentDoc}`;
-export const DetailMeasurementEventFragmentDoc = gql`
-    fragment DetailMeasurementEvent on MeasurementEvent {
-  ...ListMeasurementEvent
-  parameters
-  createdAt
-  creator {
-    sub
-    preferredUsername
-  }
-  versions {
-    ...EventVersion
-  }
-  protocol {
-    id
-    name
-    version {
-      id
-      number
-    }
-  }
-  protocolVersion {
-    ...ProtocolVersionSpec
-  }
-}
-    ${ListMeasurementEventFragmentDoc}
-${EventVersionFragmentDoc}
-${ProtocolVersionSpecFragmentDoc}`;
 export const MarkingContainerFragmentDoc = gql`
     fragment MarkingContainer on Entity {
   id
@@ -28961,23 +28766,23 @@ export const DeleteProtocolDocument = gql`
   deleteProtocol(input: {id: $id})
 }
     `;
-export const RecordProtocolEventDocument = gql`
-    mutation RecordProtocolEvent($input: RecordProtocolEventInput!) {
-  recordProtocolEvent(input: $input) {
-    ...DetailProtocolEvent
+export const RecordEventDocument = gql`
+    mutation RecordEvent($input: RecordEventInput!) {
+  recordEvent(input: $input) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
-export const UpdateProtocolEventDocument = gql`
-    mutation UpdateProtocolEvent($input: UpdateProtocolEventInput!) {
-  updateProtocolEvent(input: $input) {
-    ...DetailProtocolEvent
+    ${DetailEventFragmentDoc}`;
+export const UpdateEventDocument = gql`
+    mutation UpdateEvent($input: UpdateEventInput!) {
+  updateEvent(input: $input) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
-export const DeleteProtocolEventDocument = gql`
-    mutation DeleteProtocolEvent($id: ID!) {
-  deleteProtocolEvent(input: {id: $id})
+    ${DetailEventFragmentDoc}`;
+export const DeleteEventDocument = gql`
+    mutation DeleteEvent($id: ID!) {
+  deleteEvent(input: {id: $id})
 }
     `;
 export const CreateProjectDocument = gql`
@@ -29041,25 +28846,6 @@ export const UpdateProtocolDocument = gql`
   }
 }
     ${DetailProtocolFragmentDoc}`;
-export const RecordMeasurementDocument = gql`
-    mutation RecordMeasurement($input: RecordMeasurementInput!) {
-  recordMeasurement(input: $input) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
-export const UpdateMeasurementDocument = gql`
-    mutation UpdateMeasurement($input: UpdateMeasurementInput!) {
-  updateMeasurement(input: $input) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
-export const DeleteMeasurementDocument = gql`
-    mutation DeleteMeasurement($id: ID!) {
-  deleteMeasurement(input: {id: $id})
-}
-    `;
 export const PinProjectDocument = gql`
     mutation PinProject($id: ID!, $pin: Boolean!) {
   pinProject(input: {id: $id, pin: $pin}) {
@@ -31189,20 +30975,20 @@ export const ProtocolOptionsDocument = gql`
   }
 }
     `;
-export const GetProtocolEventsDocument = gql`
-    query GetProtocolEvents($filters: ProtocolEventFilter, $ordering: [ProtocolEventOrder!], $pagination: OffsetPaginationInput) {
-  protocolEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
-    ...ListProtocolEvent
+export const GetEventsDocument = gql`
+    query GetEvents($filters: EventFilter, $ordering: [EventOrder!], $pagination: OffsetPaginationInput) {
+  events(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEvent
   }
 }
-    ${ListProtocolEventFragmentDoc}`;
-export const GetProtocolEventDocument = gql`
-    query GetProtocolEvent($id: ID!) {
-  protocolEvent(id: $id) {
-    ...DetailProtocolEvent
+    ${ListEventFragmentDoc}`;
+export const GetEventDocument = gql`
+    query GetEvent($id: ID!) {
+  event(id: $id) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
+    ${DetailEventFragmentDoc}`;
 export const GetProjectsDocument = gql`
     query GetProjects($filters: ProjectFilter, $ordering: [ProjectOrder!], $pagination: OffsetPaginationInput) {
   projects(filters: $filters, ordering: $ordering, pagination: $pagination) {
@@ -31232,24 +31018,6 @@ export const ProjectOptionsDocument = gql`
   }
 }
     `;
-export const GetMeasurementEventsDocument = gql`
-    query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
-  measurementEvents(
-    filters: $filters
-    ordering: $ordering
-    pagination: $pagination
-  ) {
-    ...ListMeasurementEvent
-  }
-}
-    ${ListMeasurementEventFragmentDoc}`;
-export const GetMeasurementEventDocument = gql`
-    query GetMeasurementEvent($id: ID!) {
-  measurementEvent(id: $id) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
 export const DatasetAcquisitionDocument = gql`
     query DatasetAcquisition($id: ID!) {
   arrayDataset(id: $id) {
@@ -33086,14 +32854,14 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     DeleteProtocol(variables: DeleteProtocolMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteProtocolMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteProtocolMutation>({ document: DeleteProtocolDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteProtocol', 'mutation', variables);
     },
-    RecordProtocolEvent(variables: RecordProtocolEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RecordProtocolEventMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<RecordProtocolEventMutation>({ document: RecordProtocolEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RecordProtocolEvent', 'mutation', variables);
+    RecordEvent(variables: RecordEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RecordEventMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<RecordEventMutation>({ document: RecordEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RecordEvent', 'mutation', variables);
     },
-    UpdateProtocolEvent(variables: UpdateProtocolEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateProtocolEventMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<UpdateProtocolEventMutation>({ document: UpdateProtocolEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateProtocolEvent', 'mutation', variables);
+    UpdateEvent(variables: UpdateEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateEventMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<UpdateEventMutation>({ document: UpdateEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateEvent', 'mutation', variables);
     },
-    DeleteProtocolEvent(variables: DeleteProtocolEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteProtocolEventMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<DeleteProtocolEventMutation>({ document: DeleteProtocolEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteProtocolEvent', 'mutation', variables);
+    DeleteEvent(variables: DeleteEventMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteEventMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<DeleteEventMutation>({ document: DeleteEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteEvent', 'mutation', variables);
     },
     CreateProject(variables: CreateProjectMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateProjectMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateProjectMutation>({ document: CreateProjectDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateProject', 'mutation', variables);
@@ -33121,15 +32889,6 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     UpdateProtocol(variables: UpdateProtocolMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateProtocolMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<UpdateProtocolMutation>({ document: UpdateProtocolDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateProtocol', 'mutation', variables);
-    },
-    RecordMeasurement(variables: RecordMeasurementMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RecordMeasurementMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<RecordMeasurementMutation>({ document: RecordMeasurementDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RecordMeasurement', 'mutation', variables);
-    },
-    UpdateMeasurement(variables: UpdateMeasurementMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateMeasurementMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<UpdateMeasurementMutation>({ document: UpdateMeasurementDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateMeasurement', 'mutation', variables);
-    },
-    DeleteMeasurement(variables: DeleteMeasurementMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteMeasurementMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<DeleteMeasurementMutation>({ document: DeleteMeasurementDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteMeasurement', 'mutation', variables);
     },
     PinProject(variables: PinProjectMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PinProjectMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<PinProjectMutation>({ document: PinProjectDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PinProject', 'mutation', variables);
@@ -33722,11 +33481,11 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     ProtocolOptions(variables?: ProtocolOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ProtocolOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ProtocolOptionsQuery>({ document: ProtocolOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ProtocolOptions', 'query', variables);
     },
-    GetProtocolEvents(variables?: GetProtocolEventsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetProtocolEventsQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetProtocolEventsQuery>({ document: GetProtocolEventsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetProtocolEvents', 'query', variables);
+    GetEvents(variables?: GetEventsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEventsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetEventsQuery>({ document: GetEventsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEvents', 'query', variables);
     },
-    GetProtocolEvent(variables: GetProtocolEventQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetProtocolEventQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetProtocolEventQuery>({ document: GetProtocolEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetProtocolEvent', 'query', variables);
+    GetEvent(variables: GetEventQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetEventQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetEventQuery>({ document: GetEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetEvent', 'query', variables);
     },
     GetProjects(variables?: GetProjectsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetProjectsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetProjectsQuery>({ document: GetProjectsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetProjects', 'query', variables);
@@ -33736,12 +33495,6 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     ProjectOptions(variables?: ProjectOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ProjectOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ProjectOptionsQuery>({ document: ProjectOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ProjectOptions', 'query', variables);
-    },
-    GetMeasurementEvents(variables?: GetMeasurementEventsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetMeasurementEventsQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetMeasurementEventsQuery>({ document: GetMeasurementEventsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetMeasurementEvents', 'query', variables);
-    },
-    GetMeasurementEvent(variables: GetMeasurementEventQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetMeasurementEventQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetMeasurementEventQuery>({ document: GetMeasurementEventDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetMeasurementEvent', 'query', variables);
     },
     DatasetAcquisition(variables: DatasetAcquisitionQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DatasetAcquisitionQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<DatasetAcquisitionQuery>({ document: DatasetAcquisitionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DatasetAcquisition', 'query', variables);

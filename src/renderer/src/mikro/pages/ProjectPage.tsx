@@ -14,9 +14,9 @@ import { useNavigate } from 'react-router-dom'
 import {
   useGetEntitiesQuery,
   useGetInstanceMentionsQuery,
-  useGetMeasurementEventsQuery,
+  EventCategory,
+  useGetEventsQuery,
   useGetProjectQuery,
-  useGetProtocolEventsQuery,
   usePinProjectMutation,
   useUnblindProjectMutation,
   AllocationStatus,
@@ -24,7 +24,7 @@ import {
   type DetailProjectFragment,
   useRemoveFromProjectMutation
 } from '../api/graphql'
-import { EntityCard, MeasurementEventCard } from '../components/cards/KnowledgeCards'
+import { EntityCard, EventCard } from '../components/cards/KnowledgeCards'
 import { ScalarTable } from '../components/entity/ScalarTable'
 import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
 import { InfoRail } from '../components/knowledge/InfoRail'
@@ -293,19 +293,24 @@ const Groups = ({ project }: { project: DetailProjectFragment }) => {
 }
 
 const Runs = ({ project }: { project: string }) => {
-  const events = useGetProtocolEventsQuery({
-    variables: { filters: { project }, pagination: { limit: 500 } }
+  // What was done or happened in a table, what was measured as cards.
+  const events = useGetEventsQuery({
+    variables: {
+      filters: { project, category: [EventCategory.Procedure, EventCategory.Occurrence] },
+      pagination: { limit: 500 }
+    }
   })
-  const measurements = useGetMeasurementEventsQuery({
-    variables: { filters: { project }, pagination: { limit: 200 } }
+  const measurements = useGetEventsQuery({
+    variables: { filters: { project, category: [EventCategory.Measurement] }, pagination: { limit: 200 } }
   })
-  const shown = measurements.data?.measurementEvents ?? []
+  const done = events.data?.events
+  const shown = measurements.data?.events ?? []
   return (
     <>
-      <Panel title="Events" count={events.data?.protocolEvents.length} flush>
+      <Panel title="Events" count={done?.length} flush>
         <EventTable
           loading={events.loading}
-          rows={events.data?.protocolEvents}
+          rows={done}
           showProtocol
           empty="No events on its samples yet."
         />
@@ -314,7 +319,7 @@ const Runs = ({ project }: { project: string }) => {
         <Panel title="Measurements" count={shown.length}>
           <div className={CARD_FRAME_GRID}>
             {shown.map((measurement) => (
-              <MeasurementEventCard key={measurement.id} item={measurement} />
+              <EventCard key={measurement.id} item={measurement} />
             ))}
           </div>
         </Panel>

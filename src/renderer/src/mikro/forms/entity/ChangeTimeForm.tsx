@@ -4,7 +4,7 @@ import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle 
 import { Form } from "@/core/ui/form";
 import { DateTimeField } from "@arkitektio/bsx/ports/forms/DateTimeField";
 import { useForm } from "react-hook-form";
-import { useUpdateMeasurementMutation, useUpdateProtocolEventMutation } from "../../api/graphql";
+import { useUpdateEventMutation } from "../../api/graphql";
 
 type Values = { start?: Date | string; end?: Date | string };
 
@@ -50,22 +50,12 @@ const valuesOf = (start?: string | null, end?: string | null): Values => ({
   end: end ? new Date(end) : undefined,
 });
 
-/** Move a protocol event (an immunostaining, an injection) in time. */
+/** Move an event in time; a measurement's data reads the new time. */
 export const ChangeEventTimeForm = ({ event, revision, start, end }: { event: string; revision?: number; start?: string | null; end?: string | null }) => {
-  const [update] = useUpdateProtocolEventMutation({ refetchQueries: ["GetProtocolEvents", "GetEntity", "GetProtocolEvent"] });
+  const [update] = useUpdateEventMutation({ refetchQueries: ["GetEvents", "GetEvent", "GetEntity", "GetInstanceMentions"] });
   const { submit, submitting } = useDialogSubmit(
     (values: Values) => update({ variables: { input: { id: event, revision, start: iso(values.start), end: iso(values.end) } } }),
     { errorTitle: "Couldn't change the time" },
   );
   return <TimeFields title="Change time" values={valuesOf(start, end)} submit={submit} submitting={submitting} startRequired={false} />;
-};
-
-/** Move a measurement in time; its data reads the new time. */
-export const ChangeMeasurementTimeForm = ({ measurement, revision, start, end }: { measurement: string; revision?: number; start?: string | null; end?: string | null }) => {
-  const [update] = useUpdateMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"] });
-  const { submit, submitting } = useDialogSubmit(
-    (values: Values) => update({ variables: { input: { id: measurement, revision, start: iso(values.start), end: iso(values.end) } } }),
-    { errorTitle: "Couldn't change the time" },
-  );
-  return <TimeFields title="Change measurement time" values={valuesOf(start, end)} submit={submit} submitting={submitting} startRequired={false} />;
 };

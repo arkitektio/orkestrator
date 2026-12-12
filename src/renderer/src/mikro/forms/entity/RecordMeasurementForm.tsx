@@ -1,7 +1,6 @@
 import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
 import { CreateableSearchField } from "@/core/forms/CreateableSearchField";
 import { GraphQLSearchField } from "@/core/forms/GraphQLSearchField";
-import { useGraphQLDialog } from "@/core/dialogs/useGraphQLDialog";
 import { Button } from "@/core/ui/button";
 import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { Form } from "@/core/ui/form";
@@ -11,16 +10,16 @@ import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import {
-  type DetailMeasurementEventFragment,
+  type DetailEventFragment,
+  EventCategory,
   KindCategory,
   type MeasuredInput,
   useDatasetAcquisitionQuery,
-  useGetMeasurementEventQuery,
+  useGetEventQuery,
   useGetProtocolQuery,
   useProtocolOptionsLazyQuery,
-  useDeleteMeasurementMutation,
-  useRecordMeasurementMutation,
-  useUpdateMeasurementMutation,
+  useRecordEventMutation,
+  useUpdateEventMutation,
 } from "../../api/graphql";
 import { type MentionTarget, resolveSource } from "../../components/entity/mentionTargets";
 import { EntityFeatureField } from "../../components/entity/FeatureField";
@@ -42,7 +41,7 @@ type Values = {
   rows: Row[];
 };
 
-const valuesOf = (old?: DetailMeasurementEventFragment | null, targets: readonly MentionTarget[] = []): Values => ({
+const valuesOf = (old?: DetailEventFragment | null, targets: readonly MentionTarget[] = []): Values => ({
   name: old?.name ?? "",
   protocol: old?.protocol?.id,
   parameters: old?.protocolVersion ? rawValues(old.protocolVersion.parameters, old.parameters) : [],
@@ -60,12 +59,12 @@ const targetLabel = (target: MentionTarget) => `${target.kind} ${target.id}`;
 /** One acquisition and its data: each dataset of what, and where. With `measurement`, an edit of when and how. */
 export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets?: MentionTarget[]; measurement?: string }) => {
   const client = useMikro();
-  const { data: old } = useGetMeasurementEventQuery({ variables: { id: measurement ?? "" }, skip: !measurement });
+  const { data: old } = useGetEventQuery({ variables: { id: measurement ?? "" }, skip: !measurement });
   const first = targets.find((target) => target.kind === "dataset");
   const { data: acquisition } = useDatasetAcquisitionQuery({ variables: { id: first?.id ?? "" }, skip: !first || !!measurement });
   const form = useForm<Values>({ defaultValues: valuesOf(undefined, targets) });
   useEffect(() => {
-    if (old?.measurementEvent) form.reset(valuesOf(old.measurementEvent, targets));
+    if (old?.event) form.reset(valuesOf(old.event, targets));
   }, [old, form, targets]);
   useEffect(() => {
     const at = acquisition?.arrayDataset;
@@ -78,16 +77,16 @@ export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets
   const [protocolId, kind, entity, rows] = useWatch({ control: form.control, name: ["protocol", "kind", "entity", "rows"] });
   const { data: chosen } = useGetProtocolQuery({ variables: { id: protocolId ?? "" }, skip: !protocolId });
   // An edit keeps the version the measurement followed; another protocol, its current one.
-  const pinned = old?.measurementEvent.protocol?.id === protocolId ? old?.measurementEvent.protocolVersion : undefined;
+  const pinned = old?.event.protocol?.id === protocolId ? old?.event.protocolVersion : undefined;
   const specs = (pinned ?? chosen?.protocol.version)?.parameters ?? [];
   const [searchProtocols] = useProtocolOptionsLazyQuery();
   const kinds = useKindPicker(KindCategory.Specimen);
   const entities = useEntityPicker(kind);
-  const [record] = useRecordMeasurementMutation({
-    refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
+  const [record] = useRecordEventMutation({
+    refetchQueries: ["GetEvents", "GetEvent", "GetEntity", "GetInstanceMentions"],
   });
-  const [update] = useUpdateMeasurementMutation({
-    refetchQueries: ["GetMeasurementEvents", "GetMeasurementEvent", "GetEntity", "GetInstanceMentions"],
+  const [update] = useUpdateEventMutation({
+    refetchQueries: ["GetEvents", "GetEvent", "GetEntity", "GetInstanceMentions"],
   });
 
   const { submit, submitting } = useDialogSubmit(
@@ -100,7 +99,7 @@ export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets
         end: values.end ? new Date(values.end).toISOString() : null,
         note: values.note || null,
       };
-      const editing = old?.measurementEvent;
+      const editing = old?.event;
       if (editing) {
         return update({ variables: { input: { id: editing.id, revision: editing.revision, protocol: values.protocol || null, ...fields } } });
       }
@@ -116,7 +115,7 @@ export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets
       }
       return record({
         variables: {
-          input: { ...fields, protocol: values.protocol || undefined, measured },
+          input: { ...fields, category: EventCategory.Measurement, protocol: values.protocol || undefined, measured },
         },
       });
     },
@@ -183,24 +182,5 @@ export const RecordMeasurementForm = ({ targets = NONE, measurement }: { targets
         </DialogFooter>
       </form>
     </Form>
-  );
-};
-
-/** Delete a measurement and the links saying what its data is of; the datasets stay, its history keeps it. */
-export const DeleteMeasurementForm = ({ measurement }: { measurement: string }) => {
-  const [remove] = useDeleteMeasurementMutation({ refetchQueries: ["GetMeasurementEvents", "GetEntity", "GetInstanceMentions"] });
-  const submit = useGraphQLDialog(remove, { errorTitle: "Couldn't delete the measurement" });
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Delete measurement</DialogTitle>
-        <DialogDescription>It drops out of every timeline, with the links saying what its data is of. The datasets stay; its history keeps it.</DialogDescription>
-      </DialogHeader>
-      <DialogFooter>
-        <Button variant="destructive" onClick={() => submit({ variables: { id: measurement } })}>
-          Delete
-        </Button>
-      </DialogFooter>
-    </>
   );
 };

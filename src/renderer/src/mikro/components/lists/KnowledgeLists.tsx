@@ -1,10 +1,10 @@
 import { createList } from "@/core/layout/createList";
-import { MikroEntity, MikroEntityKind, MikroMeasurementEvent, MikroProject, MikroProtocol, MikroScalarDataset } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind, MikroEvent, MikroProject, MikroProtocol, MikroScalarDataset } from "@/core/linkers";
 import { CARD_FRAME_MIN_WIDTH } from "@/core/ui/card-frame";
 import {
   useGetEntitiesQuery,
   useGetEntityKindsQuery,
-  useGetMeasurementEventsQuery,
+  useGetEventsQuery,
   useGetProjectsQuery,
   useGetProtocolsQuery,
   useGetScalarDatasetsQuery,
@@ -12,7 +12,7 @@ import {
 import {
   EntityCard,
   EntityKindCard,
-  MeasurementEventCard,
+  EventCard,
   ProjectCard,
   ProtocolCard,
   ScalarDatasetCard,
@@ -51,14 +51,14 @@ export const ProtocolList = createList({
   emptyDescription: "Nothing matches these filters.",
 });
 
-export const MeasurementEventList = createList({
+export const EventList = createList({
   ...GRID,
-  useHook: useGetMeasurementEventsQuery,
-  dataKey: "measurementEvents",
-  ItemComponent: MeasurementEventCard,
-  smart: MikroMeasurementEvent,
-  emptyTitle: "No measurements found",
-  emptyDescription: "Record one by selecting datasets and choosing Record Measurement….",
+  useHook: useGetEventsQuery,
+  dataKey: "events",
+  ItemComponent: EventCard,
+  smart: MikroEvent,
+  emptyTitle: "No events found",
+  emptyDescription: "Record a procedure on an entity, or a measurement by selecting datasets and choosing Record Measurement….",
 });
 
 export const ProjectList = createList({

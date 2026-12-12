@@ -82,7 +82,7 @@ export const HumanTaskPanel = ({ task }: { task: PostmanTaskFragment }) => {
           onRecorded: (event: string) =>
             complete({
               variables: {
-                input: { task: task.id, returns: { event: { __identifier: "@mikro/protocolevent", object: event } } },
+                input: { task: task.id, returns: { event: { __identifier: "@mikro/event", object: event } } },
               },
             }),
         },

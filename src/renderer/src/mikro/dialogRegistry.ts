@@ -36,10 +36,11 @@ import { CreateReagentForm } from "./forms/entity/CreateReagentForm";
 import { MentionEntityForm } from "./forms/entity/MentionEntityForm";
 import { RecordEventForm } from "./forms/entity/RecordEventForm";
 import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityForm";
-import { DeleteMeasurementForm, RecordMeasurementForm } from "./forms/entity/RecordMeasurementForm";
+import { RecordMeasurementForm } from "./forms/entity/RecordMeasurementForm";
+import { RecordOccurrenceForm } from "./forms/entity/RecordOccurrenceForm";
 import { EditEntityKindForm } from "./forms/entity/CreateEntityKindForm";
 import { EditEntityAttributesForm } from "./forms/entity/EditEntityAttributesForm";
-import { ChangeEventTimeForm, ChangeMeasurementTimeForm } from "./forms/entity/ChangeTimeForm";
+import { ChangeEventTimeForm } from "./forms/entity/ChangeTimeForm";
 import { DeleteEventForm } from "./forms/entity/DeleteEventForm";
 import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
 import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
@@ -94,8 +95,7 @@ export const MIKRO_DIALOGS = {
   deleteevent: prefersSize("small", DeleteEventForm),
   changeeventtime: prefersSize("small", ChangeEventTimeForm),
   recordmeasurement: RecordMeasurementForm,
-  deletemeasurement: prefersSize("small", DeleteMeasurementForm),
-  changemeasurementtime: prefersSize("small", ChangeMeasurementTimeForm),
+  recordoccurrence: prefersSize("large", RecordOccurrenceForm),
   editentitykind: EditEntityKindForm,
   // the parts links name (soma, ais.start): curators only, mikro refuses anyone else too
   editkindfeatures: needsRoles(CURATOR_ROLES, EditKindFeaturesForm),

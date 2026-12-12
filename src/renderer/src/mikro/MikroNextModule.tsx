@@ -46,9 +46,8 @@ import StoragesPage from "./pages/StoragesPage";
 import StoragePage from "./pages/StoragePage";
 import ProtocolsPage from "./pages/ProtocolsPage";
 import ProtocolPage from "./pages/ProtocolPage";
-import ProtocolEventPage from "./pages/ProtocolEventPage";
-import MeasurementEventPage from "./pages/MeasurementEventPage";
-import MeasurementEventsPage from "./pages/MeasurementEventsPage";
+import EventPage from "./pages/EventPage";
+import EventsPage from "./pages/EventsPage";
 import ScalarDatasetsPage from "./pages/ScalarDatasetsPage";
 import ScalarDatasetPage from "./pages/ScalarDatasetPage";
 import ProjectsPage from "./pages/ProjectsPage";
@@ -134,15 +133,13 @@ export const MikroNextModule = () => {
         <Route path="protocols/new" element={<NewProtocolPage />} />
         <Route path="protocols/:id" element={<ProtocolPage />} />
         <Route path="protocols/:id/edit" element={<EditProtocolPage />} />
-        <Route path="protocolevents/:id" element={<ProtocolEventPage />} />
-        <Route path="measurementevents" element={<MeasurementEventsPage />} />
-        <Route path="measurementevents/:id" element={<MeasurementEventPage />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="events/:id" element={<EventPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:id" element={<ProjectPage />} />
         <Route path="projects/:id/design" element={<ProjectDesignPage />} />
         <Route path="scalardatasets" element={<ScalarDatasetsPage />} />
         <Route path="scalardatasets/:id" element={<ScalarDatasetPage />} />
-        <Route path="protocolevents" element={<Navigate to="../protocols" relative="path" replace />} />
         {/* A mesh object lives in its collection; a peer's home and a lineage need their id. */}
         <Route path="meshobjects" element={<Navigate to="../meshcollections" relative="path" replace />} />
         <Route path="peerhome" element={<Navigate to=".." relative="path" replace />} />

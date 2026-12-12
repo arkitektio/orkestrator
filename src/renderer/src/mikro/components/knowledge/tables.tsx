@@ -1,22 +1,21 @@
 import {
   MikroEntity,
   MikroEntityKind,
-  MikroMeasurementEvent,
-  MikroProtocol,
-  MikroProtocolEvent
+  MikroEvent,
+  MikroProtocol
 } from '@/core/linkers'
 import type { ReactNode } from 'react'
 import {
   type KindCategory,
   type ListInstanceMentionFragment,
-  type ListProtocolEventFragment,
+  type ListEventFragment,
   type ParameterFragment,
   type ProtocolRoleFragment
 } from '../../api/graphql'
 import { CATEGORY_LABEL } from '../entity/categories'
 import { DIRECTION_WORD } from '../entity/roles'
 import { formatParameters } from '../entity/entityFacts'
-import { measurementName } from '../entity/Measurements'
+import { eventName } from '../entity/Measurements'
 import { MentionSource } from '../entity/MentionSource'
 import { Chip, None, When } from './parts'
 import { RegistryTable } from './RegistryTable'
@@ -43,7 +42,7 @@ export const EventTable = ({
   showProtocol = false
 }: {
   loading?: boolean
-  rows: readonly ListProtocolEventFragment[] | undefined
+  rows: readonly ListEventFragment[] | undefined
   empty?: ReactNode
   showProtocol?: boolean
 }) => (
@@ -58,11 +57,11 @@ export const EventTable = ({
         header: 'When',
         className: 'w-28',
         cell: (row) => (
-          <MikroProtocolEvent.Smart object={row}>
-            <MikroProtocolEvent.DetailLink object={row} className="hover:underline">
+          <MikroEvent.Smart object={row}>
+            <MikroEvent.DetailLink object={row} className="hover:underline">
               <When at={row.start} />
-            </MikroProtocolEvent.DetailLink>
-          </MikroProtocolEvent.Smart>
+            </MikroEvent.DetailLink>
+          </MikroEvent.Smart>
         )
       },
       ...(showProtocol
@@ -70,14 +69,17 @@ export const EventTable = ({
             {
               key: 'protocol',
               header: 'Protocol',
-              cell: (row: ListProtocolEventFragment) => (
-                <MikroProtocol.DetailLink
-                  object={row.protocol}
-                  className="font-medium hover:underline"
-                >
-                  {row.protocol.name}
-                </MikroProtocol.DetailLink>
-              )
+              cell: (row: ListEventFragment) =>
+                row.protocol ? (
+                  <MikroProtocol.DetailLink
+                    object={row.protocol}
+                    className="font-medium hover:underline"
+                  >
+                    {row.protocol.name}
+                  </MikroProtocol.DetailLink>
+                ) : (
+                  <span className="font-medium">{eventName(row)}</span>
+                )
             }
           ]
         : []),
@@ -106,14 +108,14 @@ export const EventTable = ({
               withheld, you are blind to what was used
             </span>
           ) : (
-            formatParameters(row.parameters, row.protocolVersion.parameters) || <None />
+            formatParameters(row.parameters, row.protocolVersion?.parameters ?? []) || <None />
           )
       },
       {
         key: 'version',
         header: 'Version',
         className: 'w-20',
-        cell: (row) => <Chip>v{row.protocolVersion.number}</Chip>
+        cell: (row) => (row.protocolVersion ? <Chip>v{row.protocolVersion.number}</Chip> : <None />)
       }
     ]}
   />
@@ -175,12 +177,12 @@ export const MentionTable = ({
               header: 'Measurement',
               cell: (row: ListInstanceMentionFragment) =>
                 row.measurement ? (
-                  <MikroMeasurementEvent.DetailLink
+                  <MikroEvent.DetailLink
                     object={row.measurement}
                     className="hover:underline"
                   >
-                    {measurementName(row.measurement)}
-                  </MikroMeasurementEvent.DetailLink>
+                    {eventName(row.measurement)}
+                  </MikroEvent.DetailLink>
                 ) : (
                   <None />
                 )

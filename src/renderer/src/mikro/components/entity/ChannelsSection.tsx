@@ -131,7 +131,7 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
             title={[
               [...shown.path.map((k) => k.label), shown.kind.label].join(' → '),
               ...shown.events.map(
-                (e) => `${e.protocol.name} · ${e.start ? new Date(e.start).toLocaleDateString() : 'unknown date'}`
+                (e) => `${e.protocol?.name ?? 'Event'} · ${e.start ? new Date(e.start).toLocaleDateString() : 'unknown date'}`
               )
             ].join('\n')}
           >

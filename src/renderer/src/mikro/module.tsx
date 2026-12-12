@@ -17,7 +17,7 @@ import { LensDisplay } from "./displays/LensDisplay";
 import { SceneDisplay } from "./displays/SceneDisplay";
 import { SparseDatasetDisplay } from "./displays/SparseDatasetDisplay";
 import { TableDatasetDisplay } from "./displays/TableDatasetDisplay";
-import { EntityDisplay, EntityKindDisplay, ProjectDisplay, ProtocolDisplay, ProtocolEventDisplay, MeasurementEventDisplay, ScalarDatasetDisplay } from "./displays/EntityDisplays";
+import { EntityDisplay, EntityKindDisplay, EventDisplay, ProjectDisplay, ProtocolDisplay, ScalarDatasetDisplay } from "./displays/EntityDisplays";
 import { ChannelsSection } from "./components/entity/ChannelsSection";
 import { KnowledgeSection } from "./components/entity/KnowledgeSection";
 import { AtlasDisplay, AtlasStructureDisplay } from "./displays/AtlasDisplays";
@@ -68,8 +68,7 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/entitykind": EntityKindDisplay,
       "@mikro/project": ProjectDisplay,
       "@mikro/protocol": ProtocolDisplay,
-      "@mikro/protocolevent": ProtocolEventDisplay,
-      "@mikro/measurementevent": MeasurementEventDisplay,
+      "@mikro/event": EventDisplay,
       "@mikro/scalardataset": ScalarDatasetDisplay,
       "@mikro/atlas": AtlasDisplay,
       "@mikro/atlasstructure": AtlasStructureDisplay,

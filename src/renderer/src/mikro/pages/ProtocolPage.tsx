@@ -8,8 +8,8 @@ import { Button } from "@/core/ui/button";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { PageAction } from "@/core/ui/page-action";
 import { Pencil, PlusIcon } from "lucide-react";
-import { useGetMeasurementEventsQuery, useGetProtocolEventsQuery, useGetProtocolQuery } from "../api/graphql";
-import { MeasurementEventCard } from "../components/cards/KnowledgeCards";
+import { EventCategory, useGetEventsQuery, useGetProtocolQuery } from "../api/graphql";
+import { EventCard } from "../components/cards/KnowledgeCards";
 import { ProtocolDocument, ProtocolSheet } from "../components/entity/ProtocolDocument";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { PageBody } from "../components/knowledge/ObjectHeader";
@@ -21,14 +21,16 @@ import { MIKRO_HELP } from "../help";
 
 const Runs = ({ protocol }: { protocol: string }) => {
   const { openDialog } = useDialog();
-  const events = useGetProtocolEventsQuery({ variables: { filters: { protocol }, pagination: { limit: 500 } } });
-  const measurements = useGetMeasurementEventsQuery({ variables: { filters: { protocol }, pagination: { limit: 200 } } });
-  const shown = measurements.data?.measurementEvents ?? [];
+  // Done by it in a table; measurements that followed it as cards.
+  const events = useGetEventsQuery({ variables: { filters: { protocol, category: [EventCategory.Procedure] }, pagination: { limit: 500 } } });
+  const measurements = useGetEventsQuery({ variables: { filters: { protocol, category: [EventCategory.Measurement] }, pagination: { limit: 200 } } });
+  const done = events.data?.events;
+  const shown = measurements.data?.events ?? [];
   return (
     <>
       <Panel
         title="Events"
-        count={events.data?.protocolEvents.length}
+        count={done?.length}
         flush
         actions={
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => openDialog("recordevent", { protocol }, { size: "large" })}>
@@ -36,13 +38,13 @@ const Runs = ({ protocol }: { protocol: string }) => {
           </Button>
         }
       >
-        <EventTable loading={events.loading} rows={events.data?.protocolEvents} />
+        <EventTable loading={events.loading} rows={done} />
       </Panel>
       {shown.length > 0 && (
         <Panel title="Measurements" count={shown.length}>
           <div className={CARD_FRAME_GRID}>
             {shown.map((measurement) => (
-              <MeasurementEventCard key={measurement.id} item={measurement} />
+              <EventCard key={measurement.id} item={measurement} />
             ))}
           </div>
         </Panel>

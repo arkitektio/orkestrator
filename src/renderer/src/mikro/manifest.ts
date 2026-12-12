@@ -22,8 +22,7 @@ export const manifest: ModuleManifest = {
     // entity is in one through its placement.
     { identifier: "@mikro/storage", name: "Storage", datum: false, path: "storages/:id", description: "Where things are kept: a room, a freezer, a rack, a box. One with a layout has slots, like C4, and shows what sits in each." },
     { identifier: "@mikro/project", name: "Project", datum: false, path: "projects/:id", description: "One piece of work, such as a study: the entities added to it, and everything they are made of." },
-    { identifier: "@mikro/protocolevent", name: "Protocol Event", datum: false, path: "protocolevents/:id", description: "One time a protocol was done: when, to which entities, with which parameters." },
-    { identifier: "@mikro/measurementevent", name: "Measurement", datum: false, path: "measurementevents/:id", description: "One time data was acquired, such as a Head CT or a confocal session: when, following which protocol, of which specimens." },
+    { identifier: "@mikro/event", name: "Event", datum: false, path: "events/:id", description: "One thing that happened: a protocol done to entities, data acquired of specimens (a measurement), or something no one did, such as a birth or a death." },
     // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
     { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
     { identifier: "@mikro/atlasstructure", name: "Atlas Structure", datum: false, path: "atlasstructures/:id", description: "One structure of an atlas, such as CA1: a node of its tree and a label of its annotation volume. Datasets are registered within it." },

@@ -2787,6 +2787,7 @@ export type Client = {
   app?: Maybe<Scalars['String']['output']>;
   clientId: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** Its name; its client id when it was given none */
   name: Scalars['String']['output'];
   /** The version of the app's release it logged in with */
   version?: Maybe<Scalars['String']['output']>;
@@ -4543,6 +4544,11 @@ export type DeleteEntityKindInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Delete an event, its participations and the mentions filing data under it; its history keeps it */
+export type DeleteEventInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Input for deleting a file by ID */
 export type DeleteFileInput = {
   /** Also delete everything made from it -- the closure `preflightDelete<Model>` lists: derived data, data computed within a shape, shapes refined or converted from it, series converted out of a file, files exported from a dataset. Without it, a delete of something anything was made from is refused, naming what */
@@ -4601,11 +4607,6 @@ export type DeleteLensInput = {
   id: Scalars['ID']['input'];
 };
 
-/** Delete a measurement and the mentions filing data under it; its history keeps it */
-export type DeleteMeasurementInput = {
-  id: Scalars['ID']['input'];
-};
-
 /** Delete a mention by id */
 export type DeleteMentionInput = {
   id: Scalars['ID']['input'];
@@ -4648,11 +4649,6 @@ export type DeletePreflight = {
 
 /** Delete a project; its entities stay */
 export type DeleteProjectInput = {
-  id: Scalars['ID']['input'];
-};
-
-/** Delete an event; its history keeps it */
-export type DeleteProtocolEventInput = {
   id: Scalars['ID']['input'];
 };
 
@@ -5372,8 +5368,6 @@ export type Entity = {
   createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
   creatorClient?: Maybe<Client>;
-  /** Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none */
-  daysSince?: Maybe<Scalars['Float']['output']>;
   /** Withheld while blind */
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
@@ -5384,14 +5378,14 @@ export type Entity = {
   features: Array<EntityFeature>;
   /** The thing's own frame, if it has one */
   frame?: Maybe<CoordinateSystem>;
-  /** Its protocol events in time order, current versions only; `inherited` adds those of what it is part of */
+  /** Its participations in procedures and occurrences, in time order; `inherited` adds those of what it is part of */
   history: Array<Participant>;
   id: Scalars['ID']['output'];
   kind: EntityKind;
   /** What was measured from the data pointing at it (MEASURED derivation edges), and from what was made from that data. Walked on every read, nothing stored; the first 100 pieces of data count */
   measured: Array<MeasuredNode>;
   /** Its measurements in time order, current records only; `inherited` adds those of what it is part of, `parts` those of what it is made of */
-  measurements: Array<MeasurementEvent>;
+  measurements: Array<Event>;
   /** The data mentioning it: MEASURES (about it) and MARKS (where it is) */
   mentions: Array<InstanceMention>;
   /** Its name; its code (S-07) for a user blind to a project it is in */
@@ -5418,13 +5412,6 @@ export type Entity = {
   subject?: Maybe<Entity>;
   /** The attributes you are blind to: kept from you by a project it is in */
   withheldAttributes: Array<Scalars['String']['output']>;
-};
-
-
-/** One thing in the world: an animal, a slice, a cell, a reagent lot. Data mentions it; protocol events happen to it */
-export type EntityDaysSinceArgs = {
-  at?: InputMaybe<Scalars['DateTime']['input']>;
-  protocol: Scalars['ID']['input'];
 };
 
 
@@ -5684,6 +5671,87 @@ export type EulerInput = {
   ry?: InputMaybe<Scalars['Float']['input']>;
   rz?: InputMaybe<Scalars['Float']['input']>;
 };
+
+/** One thing that happened: a protocol done (PROCEDURE, with its participants), data acquired (MEASUREMENT, its `measured` data), or something no one did (OCCURRENCE: a birth, a death). Edited in place: `versions` and `participantChanges` keep what it was */
+export type Event = {
+  __typename?: 'Event';
+  category: EventCategory;
+  createdAt: Scalars['DateTime']['output'];
+  createdThrough?: Maybe<Task>;
+  creator?: Maybe<User>;
+  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
+  descriptors: Scalars['JSON']['output'];
+  end?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['ID']['output'];
+  /** (MEASUREMENT) The data it acquired, of what and where: its MEASURES mentions */
+  measured: Array<InstanceMention>;
+  /** What it was: Head CT, Death; null, its protocol's name */
+  name?: Maybe<Scalars['String']['output']>;
+  note?: Maybe<Scalars['String']['output']>;
+  /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
+  parameters: Scalars['JSON']['output'];
+  /** Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them */
+  participantChanges: Array<ParticipantChange>;
+  /** Who took part, in which role (never in a measurement); APPLIED roles withheld from a user blind to what was used */
+  participants: Array<Participant>;
+  /** The recipe it followed: a procedure always has one, an occurrence never */
+  protocol?: Maybe<Protocol>;
+  /** The version of its protocol it followed, pinned when it was recorded */
+  protocolVersion?: Maybe<ProtocolVersion>;
+  /** One up per edit: send it with an edit, which is refused if it moved */
+  revision: Scalars['Int']['output'];
+  /** When it began; null when no one knows */
+  start?: Maybe<Scalars['DateTime']['output']>;
+  /** Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used */
+  versions: Array<EventVersion>;
+  /** Whether you see it without what was used: you are blind to its protocol in a project */
+  withheld: Scalars['Boolean']['output'];
+};
+
+/** What an event is: a PROCEDURE (a protocol done), a MEASUREMENT (data acquired), an OCCURRENCE (it happened) */
+export enum EventCategory {
+  Measurement = 'MEASUREMENT',
+  Occurrence = 'OCCURRENCE',
+  Procedure = 'PROCEDURE'
+}
+
+export type EventFilter = {
+  AND?: InputMaybe<EventFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<EventFilter>;
+  OR?: InputMaybe<EventFilter>;
+  /** Only events that started at or after this */
+  after?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events that started at or before this */
+  before?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events of these categories */
+  category?: InputMaybe<Array<EventCategory>>;
+  /** Filter for items created after this datetime */
+  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Filter for items created before this datetime */
+  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only events this entity took part in, and measurements of it or anything it is made of */
+  entity?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter by list of IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by the creator's subject ID */
+  owner?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events of a project's entities, their parts, and what its members are part of; and measurements of its entities and their parts */
+  project?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events of this protocol, whichever version they followed */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** Only events that followed this version (a `ProtocolVersion` id) */
+  protocolVersion?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+  /** Search its name and its protocol's (case-insensitive substring) */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type EventOrder =
+  { createdAt: Ordering; start?: never; }
+  |  { createdAt?: never; start: Ordering; };
 
 /** Whom a rule picks: who took part in a protocol's events (in a role, with a value, alongside a kind or an entity, in a time window), and who holds `has` */
 export type EventRule = {
@@ -7464,25 +7532,17 @@ export type InstanceMention = {
   anchor?: Maybe<CoordinateAnchor>;
   annotation?: Maybe<Annotation>;
   createdAt: Scalars['DateTime']['output'];
-  /** Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown */
-  daysSince?: Maybe<Scalars['Float']['output']>;
   entity: Entity;
   /** Which feature of the entity: `general` (the whole thing), `soma`, `ais.start` */
   feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
   /** (MEASURES) The measurement that acquired the data; null when never recorded */
-  measurement?: Maybe<MeasurementEvent>;
+  measurement?: Maybe<Event>;
   scalar?: Maybe<ScalarDataset>;
   /** The anchor carrying the mask; `label` is the value */
   segmentation?: Maybe<CoordinateAnchor>;
   verb: InstanceVerb;
-};
-
-
-/** Data pointing at one thing: MEASURES (an anchor or a scalar is about it) or MARKS (a shape or an instance-mask label shows where it is) */
-export type InstanceMentionDaysSinceArgs = {
-  protocol: Scalars['ID']['input'];
 };
 
 export type InstanceMentionFilter = {
@@ -9339,67 +9399,6 @@ export type MeasuredRootFilter = {
   spec?: InputMaybe<Array<ArrayDatasetSpec>>;
 };
 
-/** One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Edited in place: `versions` keeps what it was */
-export type MeasurementEvent = {
-  __typename?: 'MeasurementEvent';
-  createdAt: Scalars['DateTime']['output'];
-  createdThrough?: Maybe<Task>;
-  creator?: Maybe<User>;
-  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
-  descriptors: Scalars['JSON']['output'];
-  end?: Maybe<Scalars['DateTime']['output']>;
-  id: Scalars['ID']['output'];
-  /** The data it acquired, of what and where: its MEASURES mentions */
-  measured: Array<InstanceMention>;
-  name?: Maybe<Scalars['String']['output']>;
-  note?: Maybe<Scalars['String']['output']>;
-  /** Its parameter values, keyed as its protocol declares them */
-  parameters: Scalars['JSON']['output'];
-  protocol?: Maybe<Protocol>;
-  /** The version of its protocol it followed, pinned when it was recorded */
-  protocolVersion?: Maybe<ProtocolVersion>;
-  /** One up per edit: send it with an edit, which is refused if it moved */
-  revision: Scalars['Int']['output'];
-  /** When it began; null when no one knows */
-  start?: Maybe<Scalars['DateTime']['output']>;
-  /** Every version, oldest first: who saved what, when */
-  versions: Array<EventVersion>;
-};
-
-export type MeasurementEventFilter = {
-  AND?: InputMaybe<MeasurementEventFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<MeasurementEventFilter>;
-  OR?: InputMaybe<MeasurementEventFilter>;
-  /** Only measurements that started at or after this */
-  after?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only measurements that started at or before this */
-  before?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created after this datetime */
-  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created before this datetime */
-  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only current measurements of this entity or anything it is made of */
-  entity?: InputMaybe<Scalars['ID']['input']>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by list of IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Filter by the creator's subject ID */
-  owner?: InputMaybe<Scalars['ID']['input']>;
-  /** Only current measurements of a project's entities and their parts */
-  project?: InputMaybe<Scalars['ID']['input']>;
-  /** Only measurements following this protocol, whichever version */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
-  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
-  /** Search by name (case-insensitive substring) */
-  search?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type MeasurementEventOrder =
-  { createdAt: Ordering; start?: never; }
-  |  { createdAt?: never; start: Ordering; };
-
 /** Temporary S3 credentials for reading a media object. */
 export type MediaAccessGrant = {
   __typename?: 'MediaAccessGrant';
@@ -10243,6 +10242,8 @@ export type Mutation = {
   deleteEntity: Scalars['ID']['output'];
   /** Delete a kind nothing is of and nothing mentions */
   deleteEntityKind: Scalars['ID']['output'];
+  /** Delete an event, its participations and the mentions filing data under it; its history keeps them */
+  deleteEvent: Scalars['ID']['output'];
   /** Delete an existing file */
   deleteFile: Scalars['ID']['output'];
   /** Delete an existing fixture */
@@ -10263,8 +10264,6 @@ export type Mutation = {
   deleteLayer: Scalars['ID']['output'];
   /** Delete a lens of any kind. Refused while a layer draws through it, and for a container's whole lens */
   deleteLens: Scalars['ID']['output'];
-  /** Delete a measurement and the mentions filing data under it */
-  deleteMeasurement: Scalars['ID']['output'];
   /** Delete an existing mesh collection */
   deleteMeshCollection: Scalars['ID']['output'];
   /** Delete an existing network collection */
@@ -10275,8 +10274,6 @@ export type Mutation = {
   deleteProject: Scalars['ID']['output'];
   /** Delete a protocol no event cites */
   deleteProtocol: Scalars['ID']['output'];
-  /** Delete an event and its participations; its history keeps them */
-  deleteProtocolEvent: Scalars['ID']['output'];
   /** Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched */
   deleteRegistration: Array<Scalars['ID']['output']>;
   /** Delete a relation */
@@ -10363,10 +10360,8 @@ export type Mutation = {
   putMeshCollectionsInFolder: Folder;
   /** File table datasets in a folder */
   putTableDatasetsInFolder: Folder;
-  /** Record one time data was acquired, and of what and where each piece of it was taken */
-  recordMeasurement: MeasurementEvent;
-  /** Record one time a protocol was done, its participants, and the entities it brought out */
-  recordProtocolEvent: ProtocolEvent;
+  /** Record a procedure (its participants and the entities it brought out), a measurement (the data it acquired, and of what) or an occurrence */
+  recordEvent: Event;
   /** Say a table is what a project's readout read (its version, how many members): what an export does once it has written the table. Refused to anyone blind to the project */
   recordReadoutExport: ReadoutExport;
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -10503,6 +10498,8 @@ export type Mutation = {
   updateEntity: Entity;
   /** Relabel, redescribe or recategorize a kind */
   updateEntityKind: EntityKind;
+  /** Edit an event in place; its history keeps what it was */
+  updateEvent: Event;
   /** Rename a file. Only the record changes: the stored bytes keep their key */
   updateFile: File;
   /** Retune how a fixture layer is drawn: its material override, wireframe and compositing. A patch -- an omitted field keeps its value */
@@ -10521,8 +10518,6 @@ export type Mutation = {
   updateLabelLayer: LabelLayer;
   /** Update a general image layer's lens, scene, compositing settings and render graph. Refuses every other kind, naming the mutation that does write its settings -- a layer's kind is fixed for the life of the row */
   updateLayer: ImageLayer;
-  /** Edit a measurement in place; its history keeps what it was */
-  updateMeasurement: MeasurementEvent;
   /** Retune how a mesh layer is drawn: its material, wireframe, compositing, and which table column colours its objects. A patch -- an omitted field keeps its value */
   updateMeshLayer: MeshLayer;
   /** Retune how a network layer is drawn: its colour, its widths, whether direction and nodes are drawn, and the compositing it takes part in. A patch -- an omitted field keeps its value */
@@ -10537,8 +10532,6 @@ export type Mutation = {
   updateProject: Project;
   /** Edit a protocol; the save is its next version, and recorded events keep theirs */
   updateProtocol: Protocol;
-  /** Edit an event in place; its history keeps what it was */
-  updateProtocolEvent: ProtocolEvent;
   /** Relabel a relation type or change the kinds it may point to (curators) */
   updateRelationType: RelationType;
   /** Update an RGB layer's channel indices, contrast limits and compositing settings. A patch: what is not sent keeps its current value */
@@ -11018,6 +11011,11 @@ export type MutationDeleteEntityKindArgs = {
 };
 
 
+export type MutationDeleteEventArgs = {
+  input: DeleteEventInput;
+};
+
+
 export type MutationDeleteFileArgs = {
   input: DeleteFileInput;
 };
@@ -11068,11 +11066,6 @@ export type MutationDeleteLensArgs = {
 };
 
 
-export type MutationDeleteMeasurementArgs = {
-  input: DeleteMeasurementInput;
-};
-
-
 export type MutationDeleteMeshCollectionArgs = {
   input: DeleteMeshCollectionInput;
 };
@@ -11090,11 +11083,6 @@ export type MutationDeleteProjectArgs = {
 
 export type MutationDeleteProtocolArgs = {
   input: DeleteProtocolInput;
-};
-
-
-export type MutationDeleteProtocolEventArgs = {
-  input: DeleteProtocolEventInput;
 };
 
 
@@ -11313,13 +11301,8 @@ export type MutationPutTableDatasetsInFolderArgs = {
 };
 
 
-export type MutationRecordMeasurementArgs = {
-  input: RecordMeasurementInput;
-};
-
-
-export type MutationRecordProtocolEventArgs = {
-  input: RecordProtocolEventInput;
+export type MutationRecordEventArgs = {
+  input: RecordEventInput;
 };
 
 
@@ -11648,6 +11631,11 @@ export type MutationUpdateEntityKindArgs = {
 };
 
 
+export type MutationUpdateEventArgs = {
+  input: UpdateEventInput;
+};
+
+
 export type MutationUpdateFileArgs = {
   input: UpdateFileInput;
 };
@@ -11693,11 +11681,6 @@ export type MutationUpdateLayerArgs = {
 };
 
 
-export type MutationUpdateMeasurementArgs = {
-  input: UpdateMeasurementInput;
-};
-
-
 export type MutationUpdateMeshLayerArgs = {
   input: UpdateMeshLayerInput;
 };
@@ -11730,11 +11713,6 @@ export type MutationUpdateProjectArgs = {
 
 export type MutationUpdateProtocolArgs = {
   input: UpdateProtocolInput;
-};
-
-
-export type MutationUpdateProtocolEventArgs = {
-  input: UpdateProtocolEventInput;
 };
 
 
@@ -12732,8 +12710,10 @@ export type PartOrder =
 /** An entity in a role of an event */
 export type Participant = {
   __typename?: 'Participant';
+  /** How it took part: ACTED_ON, APPLIED or OUT (brought out by the event) */
+  direction?: Maybe<RoleDirection>;
   entity: Entity;
-  event: ProtocolEvent;
+  event: Event;
   id: Scalars['ID']['output'];
   /** Its own parameter values (a reagent's volume); empty for a user blind to what was used */
   parameters: Scalars['JSON']['output'];
@@ -13111,16 +13091,16 @@ export type Placement = {
   /** Whether it is there now */
   current: Scalars['Boolean']['output'];
   entity: Entity;
-  /** The protocol event that put it there, if it was part of one */
-  event?: Maybe<ProtocolEvent>;
+  /** The event that put it there, if it was part of one */
+  event?: Maybe<Event>;
   id: Scalars['ID']['output'];
   /** Said when it was put there */
   note?: Maybe<Scalars['String']['output']>;
   placedAt: Scalars['DateTime']['output'];
   /** Who put it there */
   placedBy?: Maybe<User>;
-  /** The protocol event that took it out or moved it on, if any */
-  removalEvent?: Maybe<ProtocolEvent>;
+  /** The event that took it out or moved it on, if any */
+  removalEvent?: Maybe<Event>;
   /** Said when it was taken out: used up, thrown away */
   removalNote?: Maybe<Scalars['String']['output']>;
   /** When it was taken out or moved on; null while it is there */
@@ -13728,8 +13708,8 @@ export type Protocol = {
   descriptors: Scalars['JSON']['output'];
   /** The written procedure: a rich-text document (Plate nodes); `description` holds its text */
   document?: Maybe<Scalars['JSON']['output']>;
-  /** Its events, every version followed */
-  events: Array<ProtocolEvent>;
+  /** Its events (procedures and measurements), every version followed */
+  events: Array<Event>;
   id: Scalars['ID']['output'];
   /** Every picture any of its versions showed: kept while the protocol is */
   media: Array<MediaStore>;
@@ -13747,74 +13727,10 @@ export type Protocol = {
 
 /** A procedure: the roles its events fill, the parameters they carry, its written steps. Edited in place: every save is a version, and each event pins the version it followed */
 export type ProtocolEventsArgs = {
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: Array<ProtocolEventOrder>;
+  filters?: InputMaybe<EventFilter>;
+  ordering?: Array<EventOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
-
-/** One time a protocol was done. Edited in place: `versions` and `participantChanges` keep what it was */
-export type ProtocolEvent = {
-  __typename?: 'ProtocolEvent';
-  createdAt: Scalars['DateTime']['output'];
-  createdThrough?: Maybe<Task>;
-  creator?: Maybe<User>;
-  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
-  descriptors: Scalars['JSON']['output'];
-  end?: Maybe<Scalars['DateTime']['output']>;
-  id: Scalars['ID']['output'];
-  note?: Maybe<Scalars['String']['output']>;
-  /** Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used */
-  parameters: Scalars['JSON']['output'];
-  /** Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them */
-  participantChanges: Array<ParticipantChange>;
-  /** Who took part, in which role; APPLIED roles withheld from a user blind to what was used */
-  participants: Array<Participant>;
-  protocol: Protocol;
-  /** The version of its protocol it followed, pinned when it was recorded */
-  protocolVersion: ProtocolVersion;
-  /** One up per edit: send it with an edit, which is refused if it moved */
-  revision: Scalars['Int']['output'];
-  /** When it began; null when no one knows */
-  start?: Maybe<Scalars['DateTime']['output']>;
-  /** Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used */
-  versions: Array<EventVersion>;
-  /** Whether you see it without what was used: you are blind to its protocol in a project */
-  withheld: Scalars['Boolean']['output'];
-};
-
-export type ProtocolEventFilter = {
-  AND?: InputMaybe<ProtocolEventFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<ProtocolEventFilter>;
-  OR?: InputMaybe<ProtocolEventFilter>;
-  /** Only events that started at or after this */
-  after?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only events that started at or before this */
-  before?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created after this datetime */
-  createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Filter for items created before this datetime */
-  createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** Only events this entity took part in */
-  entity?: InputMaybe<Scalars['ID']['input']>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by list of IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Filter by the creator's subject ID */
-  owner?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events of a project's entities, their parts, and what its members are part of */
-  project?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events of this protocol, whichever version they followed */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** Only events that followed this version (a `ProtocolVersion` id) */
-  protocolVersion?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
-  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
-};
-
-export type ProtocolEventOrder =
-  { createdAt: Ordering; start?: never; }
-  |  { createdAt?: never; start: Ordering; };
 
 export type ProtocolFilter = {
   AND?: InputMaybe<ProtocolFilter>;
@@ -14009,6 +13925,10 @@ export type Query = {
   entityKind: EntityKind;
   /** List the kinds of things (Animal, Cell, MAP2) */
   entityKinds: Array<EntityKind>;
+  /** Get an event by ID */
+  event: Event;
+  /** List events: procedures done, measurements taken, and what happened on its own */
+  events: Array<Event>;
   /** The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed */
   featureOptions: Array<FeatureOption>;
   /** Get a single file by ID */
@@ -14083,10 +14003,6 @@ export type Query = {
   measuredArrayDatasets: Array<ArrayDataset>;
   /** `roots`, narrowed also by what the data is about: `filters.about` takes an entity filter (what the sample underwent, what was applied to it, where it is stored), `filters.channel` what a channel shows or detects. Only array data answers either -- a file by the series converted out of it -- so other kinds drop out while one is set */
   measuredRoots: Array<RootNode>;
-  /** Get a measurement by ID */
-  measurementEvent: MeasurementEvent;
-  /** List measurements: each time data was acquired, of what and where */
-  measurementEvents: Array<MeasurementEvent>;
   /** List the memberships of the current organization (excluding bots) */
   members: Array<Membership>;
   /** Get a single mesh collection by ID */
@@ -14157,10 +14073,6 @@ export type Query = {
   projects: Array<Project>;
   /** Get a protocol by ID */
   protocol: Protocol;
-  /** Get a protocol event by ID */
-  protocolEvent: ProtocolEvent;
-  /** List protocol events */
-  protocolEvents: Array<ProtocolEvent>;
   /** List protocols */
   protocols: Array<Protocol>;
   /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id */
@@ -14513,6 +14425,18 @@ export type QueryEntityKindsArgs = {
 };
 
 
+export type QueryEventArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryEventsArgs = {
+  filters?: InputMaybe<EventFilter>;
+  ordering?: Array<EventOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryFeatureOptionsArgs = {
   id: Scalars['ID']['input'];
   identifier: Scalars['String']['input'];
@@ -14744,18 +14668,6 @@ export type QueryMeasuredRootsArgs = {
 };
 
 
-export type QueryMeasurementEventArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryMeasurementEventsArgs = {
-  filters?: InputMaybe<MeasurementEventFilter>;
-  ordering?: Array<MeasurementEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
 export type QueryMeshCollectionArgs = {
   id: Scalars['ID']['input'];
 };
@@ -14948,18 +14860,6 @@ export type QueryProjectsArgs = {
 
 export type QueryProtocolArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type QueryProtocolEventArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryProtocolEventsArgs = {
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: Array<ProtocolEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -15302,28 +15202,22 @@ export enum ReadoutWithin {
   Self = 'SELF'
 }
 
-/** One time data was acquired */
-export type RecordMeasurementInput = {
+/** One thing that happened: a procedure (`protocol`, `participants`), a measurement (`measured`), or an occurrence (`name`, `participants`) */
+export type RecordEventInput = {
+  /** PROCEDURE (default), MEASUREMENT or OCCURRENCE */
+  category?: EventCategory;
   end?: InputMaybe<Scalars['DateTime']['input']>;
+  /** (MEASUREMENT) The data it acquired, and of what */
   measured?: InputMaybe<Array<MeasuredInput>>;
-  /** What it was: Head CT, Confocal (default: its protocol's name) */
+  /** What it was: Head CT, Death (required for an occurrence; else its protocol's name) */
   name?: InputMaybe<Scalars['String']['input']>;
   note?: InputMaybe<Scalars['String']['input']>;
   parameters?: InputMaybe<Scalars['JSON']['input']>;
-  /** The recipe it followed; `parameters` are checked against it */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** When it began (default: its data's acquisition window; else unknown) */
-  start?: InputMaybe<Scalars['DateTime']['input']>;
-};
-
-/** One time a protocol was done */
-export type RecordProtocolEventInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  /** Who took part (never in a measurement). An occurrence's participants name their own roles: OUT when new (a litter), else ACTED_ON */
   participants?: InputMaybe<Array<ParticipantInput>>;
-  protocol: Scalars['ID']['input'];
-  /** When it began; left out, unknown */
+  /** The recipe it followed: required for a procedure, refused for an occurrence; `parameters` are checked against it */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** When it began; left out, a measurement spans its data's acquisition windows, anything else is unknown */
   start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
@@ -15366,8 +15260,8 @@ export type Relation = {
   __typename?: 'Relation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
-  /** The protocol event that shows it; null, it is asserted */
-  event?: Maybe<ProtocolEvent>;
+  /** The event that shows it; null, it is asserted */
+  event?: Maybe<Event>;
   id: Scalars['ID']['output'];
   source: Entity;
   /** The source's feature it starts at; null, the whole thing */
@@ -16670,7 +16564,7 @@ export type ShownKind = {
   /** A stored LABELS says so too (redundant when DERIVED) */
   asserted: Scalars['Boolean']['output'];
   /** The events that put it there, oldest first */
-  events: Array<ProtocolEvent>;
+  events: Array<Event>;
   kind: EntityKind;
   /** From the fluorophore or stain to the kind: it, then each reagent in the chain */
   path: Array<EntityKind>;
@@ -18612,6 +18506,21 @@ export type UpdateEntityKindInput = {
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+/** Edit an event: what it leaves out stays, null clears; `participants` replaces the list; a measurement's data stays filed under it */
+export type UpdateEventInput = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  note?: InputMaybe<Scalars['String']['input']>;
+  parameters?: InputMaybe<Scalars['JSON']['input']>;
+  participants?: InputMaybe<Array<ParticipantInput>>;
+  /** (MEASUREMENT) another recipe, followed as it is today; null, none */
+  protocol?: InputMaybe<Scalars['ID']['input']>;
+  /** The revision you read: refused if someone edited it since */
+  revision?: InputMaybe<Scalars['Int']['input']>;
+  start?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 /** Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload */
 export type UpdateFileInput = {
   /** The ID of the file to rename */
@@ -18698,20 +18607,6 @@ export type UpdateLayerInput = {
   renderGraph?: InputMaybe<LayerRenderGraphInput>;
   scene?: InputMaybe<Scalars['ID']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
-};
-
-/** Edit a measurement: what it leaves out stays, null clears; its data stays filed under it */
-export type UpdateMeasurementInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  id: Scalars['ID']['input'];
-  name?: InputMaybe<Scalars['String']['input']>;
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
-  /** Another recipe, followed as it is today; null, none */
-  protocol?: InputMaybe<Scalars['ID']['input']>;
-  /** The revision you read: refused if someone edited it since */
-  revision?: InputMaybe<Scalars['Int']['input']>;
-  start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 /** Retune how a mesh layer is drawn. A patch: an OMITTED field keeps its current value, so switching the colouring cannot silently drop the material or the wireframe -- while an explicit `null` CLEARS the fields whose null means something. The collection and the scene are not editable -- a layer renders what it was created to render */
@@ -18835,18 +18730,6 @@ export type UpdateProjectInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** Edit an event: what it leaves out stays, null clears; `participants` replaces the list */
-export type UpdateProtocolEventInput = {
-  end?: InputMaybe<Scalars['DateTime']['input']>;
-  id: Scalars['ID']['input'];
-  note?: InputMaybe<Scalars['String']['input']>;
-  parameters?: InputMaybe<Scalars['JSON']['input']>;
-  participants?: InputMaybe<Array<ParticipantInput>>;
-  /** The revision you read: refused if someone edited it since */
-  revision?: InputMaybe<Scalars['Int']['input']>;
-  start?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 /** Edit a protocol: the save is its next version; recorded events keep the version they followed */
@@ -19361,7 +19244,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -20555,7 +20438,7 @@ export type ListInstanceMentionFragment = { __typename?: 'InstanceMention', id: 
   ) | null, segmentation?: (
     { __typename?: 'CoordinateAnchor' }
     & MentionAnchorFragment
-  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null } | null };
+  ) | null, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, collection: { __typename?: 'AnnotationCollection', id: string, name: string } } | null, scalar?: { __typename?: 'ScalarDataset', id: string, name: string, key: string } | null, measurement?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null };
 
 export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string, verb: ClassVerb, feature: string, label?: number | null, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, anchor?: (
     { __typename?: 'CoordinateAnchor' }
@@ -20605,35 +20488,38 @@ export type DetailProtocolFragment = (
   & ListProtocolFragment
 );
 
-export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
+export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory } } };
 
-export type ListProtocolEventFragment = { __typename?: 'ProtocolEvent', id: string, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, protocol: { __typename?: 'Protocol', id: string, name: string }, protocolVersion: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
+export type ListEventFragment = { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, protocolVersion?: { __typename?: 'ProtocolVersion', id: string, number: number, parameters: Array<(
       { __typename?: 'Parameter' }
       & ParameterFragment
     )>, roles: Array<(
       { __typename?: 'ProtocolRole' }
       & ProtocolRoleFragment
-    )> }, participants: Array<(
+    )> } | null, participants: Array<(
     { __typename?: 'Participant' }
     & EventParticipantFragment
+  )>, measured: Array<(
+    { __typename?: 'InstanceMention' }
+    & ListInstanceMentionFragment
   )> };
 
 export type EventVersionFragment = { __typename?: 'EventVersion', date: any, change: ChangeKind, revision: number, start?: any | null, end?: any | null, note?: string | null, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, client?: { __typename?: 'Client', id: string, name: string } | null };
 
-export type DetailProtocolEventFragment = (
-  { __typename?: 'ProtocolEvent', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
+export type DetailEventFragment = (
+  { __typename?: 'Event', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
     { __typename?: 'EventVersion' }
     & EventVersionFragment
-  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } }, protocolVersion: (
+  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
-  ) }
-  & ListProtocolEventFragment
+  ) | null }
+  & ListEventFragment
 );
 
 export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: (
-    { __typename?: 'ProtocolEvent' }
-    & ListProtocolEventFragment
+    { __typename?: 'Event' }
+    & ListEventFragment
   ) };
 
 export type DetailEntityFragment = (
@@ -20647,8 +20533,8 @@ export type DetailEntityFragment = (
     { __typename?: 'Entity' }
     & ListEntityFragment
   )>, measurements: Array<(
-    { __typename?: 'MeasurementEvent' }
-    & ListMeasurementEventFragment
+    { __typename?: 'Event' }
+    & ListEventFragment
   )> }
   & ListEntityFragment
 );
@@ -20662,22 +20548,6 @@ export type DetailProjectFragment = (
   )> }
   & ListProjectFragment
   & ProjectDesignFragment
-);
-
-export type ListMeasurementEventFragment = { __typename?: 'MeasurementEvent', id: string, name?: string | null, start?: any | null, end?: any | null, note?: string | null, revision: number, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, measured: Array<(
-    { __typename?: 'InstanceMention' }
-    & ListInstanceMentionFragment
-  )> };
-
-export type DetailMeasurementEventFragment = (
-  { __typename?: 'MeasurementEvent', parameters: any, createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
-    { __typename?: 'EventVersion' }
-    & EventVersionFragment
-  )>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
-    { __typename?: 'ProtocolVersion' }
-    & ProtocolVersionSpecFragment
-  ) | null }
-  & ListMeasurementEventFragment
 );
 
 export type EventRuleFragment = { __typename?: 'EventRule', protocol?: string | null, role?: string | null, withEntity?: string | null, after?: any | null, before?: any | null, where: Array<{ __typename?: 'RuleCondition', parameter: string, equals: any }>, has: Array<{ __typename?: 'AttributeCondition', attribute: string, equals: any }>, withKind?: (
@@ -21942,7 +21812,7 @@ export type ListRelationFragment = { __typename?: 'Relation', id: string, source
     ) }, target: { __typename?: 'Entity', id: string, name: string, kind: (
       { __typename?: 'EntityKind' }
       & KindRefFragment
-    ) }, event?: { __typename?: 'ProtocolEvent', id: string } | null };
+    ) }, event?: { __typename?: 'Event', id: string } | null };
 
 export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
 
@@ -22818,32 +22688,32 @@ export type DeleteProtocolMutationVariables = Exact<{
 
 export type DeleteProtocolMutation = { __typename?: 'Mutation', deleteProtocol: string };
 
-export type RecordProtocolEventMutationVariables = Exact<{
-  input: RecordProtocolEventInput;
+export type RecordEventMutationVariables = Exact<{
+  input: RecordEventInput;
 }>;
 
 
-export type RecordProtocolEventMutation = { __typename?: 'Mutation', recordProtocolEvent: (
-    { __typename?: 'ProtocolEvent' }
-    & DetailProtocolEventFragment
+export type RecordEventMutation = { __typename?: 'Mutation', recordEvent: (
+    { __typename?: 'Event' }
+    & DetailEventFragment
   ) };
 
-export type UpdateProtocolEventMutationVariables = Exact<{
-  input: UpdateProtocolEventInput;
+export type UpdateEventMutationVariables = Exact<{
+  input: UpdateEventInput;
 }>;
 
 
-export type UpdateProtocolEventMutation = { __typename?: 'Mutation', updateProtocolEvent: (
-    { __typename?: 'ProtocolEvent' }
-    & DetailProtocolEventFragment
+export type UpdateEventMutation = { __typename?: 'Mutation', updateEvent: (
+    { __typename?: 'Event' }
+    & DetailEventFragment
   ) };
 
-export type DeleteProtocolEventMutationVariables = Exact<{
+export type DeleteEventMutationVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type DeleteProtocolEventMutation = { __typename?: 'Mutation', deleteProtocolEvent: string };
+export type DeleteEventMutation = { __typename?: 'Mutation', deleteEvent: string };
 
 export type CreateProjectMutationVariables = Exact<{
   input: CreateProjectInput;
@@ -22931,33 +22801,6 @@ export type UpdateProtocolMutation = { __typename?: 'Mutation', updateProtocol: 
     { __typename?: 'Protocol' }
     & DetailProtocolFragment
   ) };
-
-export type RecordMeasurementMutationVariables = Exact<{
-  input: RecordMeasurementInput;
-}>;
-
-
-export type RecordMeasurementMutation = { __typename?: 'Mutation', recordMeasurement: (
-    { __typename?: 'MeasurementEvent' }
-    & DetailMeasurementEventFragment
-  ) };
-
-export type UpdateMeasurementMutationVariables = Exact<{
-  input: UpdateMeasurementInput;
-}>;
-
-
-export type UpdateMeasurementMutation = { __typename?: 'Mutation', updateMeasurement: (
-    { __typename?: 'MeasurementEvent' }
-    & DetailMeasurementEventFragment
-  ) };
-
-export type DeleteMeasurementMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type DeleteMeasurementMutation = { __typename?: 'Mutation', deleteMeasurement: string };
 
 export type PinProjectMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -26595,26 +26438,26 @@ export type ProtocolOptionsQueryVariables = Exact<{
 
 export type ProtocolOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Protocol', value: string, label: string }> };
 
-export type GetProtocolEventsQueryVariables = Exact<{
-  filters?: InputMaybe<ProtocolEventFilter>;
-  ordering?: InputMaybe<Array<ProtocolEventOrder> | ProtocolEventOrder>;
+export type GetEventsQueryVariables = Exact<{
+  filters?: InputMaybe<EventFilter>;
+  ordering?: InputMaybe<Array<EventOrder> | EventOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 }>;
 
 
-export type GetProtocolEventsQuery = { __typename?: 'Query', protocolEvents: Array<(
-    { __typename?: 'ProtocolEvent' }
-    & ListProtocolEventFragment
+export type GetEventsQuery = { __typename?: 'Query', events: Array<(
+    { __typename?: 'Event' }
+    & ListEventFragment
   )> };
 
-export type GetProtocolEventQueryVariables = Exact<{
+export type GetEventQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetProtocolEventQuery = { __typename?: 'Query', protocolEvent: (
-    { __typename?: 'ProtocolEvent' }
-    & DetailProtocolEventFragment
+export type GetEventQuery = { __typename?: 'Query', event: (
+    { __typename?: 'Event' }
+    & DetailEventFragment
   ) };
 
 export type GetProjectsQueryVariables = Exact<{
@@ -26649,28 +26492,6 @@ export type ProjectOptionsQueryVariables = Exact<{
 
 
 export type ProjectOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Project', value: string, label: string }> };
-
-export type GetMeasurementEventsQueryVariables = Exact<{
-  filters?: InputMaybe<MeasurementEventFilter>;
-  ordering?: InputMaybe<Array<MeasurementEventOrder> | MeasurementEventOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-}>;
-
-
-export type GetMeasurementEventsQuery = { __typename?: 'Query', measurementEvents: Array<(
-    { __typename?: 'MeasurementEvent' }
-    & ListMeasurementEventFragment
-  )> };
-
-export type GetMeasurementEventQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetMeasurementEventQuery = { __typename?: 'Query', measurementEvent: (
-    { __typename?: 'MeasurementEvent' }
-    & DetailMeasurementEventFragment
-  ) };
 
 export type DatasetAcquisitionQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -26734,7 +26555,7 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
         ) | null, path: Array<(
           { __typename?: 'EntityKind' }
           & KindRefFragment
-        )>, events: Array<{ __typename?: 'ProtocolEvent', id: string, start?: any | null, protocol: { __typename?: 'Protocol', id: string, name: string } }> }> }> } };
+        )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -31059,6 +30880,7 @@ export const EventParticipantFragmentDoc = gql`
     fragment EventParticipant on Participant {
   id
   role
+  direction
   parameters
   entity {
     id
@@ -31069,130 +30891,6 @@ export const EventParticipantFragmentDoc = gql`
       label
       category
     }
-  }
-}
-    `;
-export const ListProtocolEventFragmentDoc = gql`
-    fragment ListProtocolEvent on ProtocolEvent {
-  id
-  withheld
-  start
-  end
-  note
-  revision
-  parameters
-  protocol {
-    id
-    name
-  }
-  protocolVersion {
-    id
-    number
-    parameters {
-      ...Parameter
-    }
-    roles {
-      ...ProtocolRole
-    }
-  }
-  participants {
-    ...EventParticipant
-  }
-}
-    ${ParameterFragmentDoc}
-${ProtocolRoleFragmentDoc}
-${EventParticipantFragmentDoc}`;
-export const EventVersionFragmentDoc = gql`
-    fragment EventVersion on EventVersion {
-  date
-  change
-  user {
-    sub
-    preferredUsername
-  }
-  client {
-    id
-    name
-  }
-  revision
-  start
-  end
-  note
-  parameters
-}
-    `;
-export const DetailProtocolEventFragmentDoc = gql`
-    fragment DetailProtocolEvent on ProtocolEvent {
-  ...ListProtocolEvent
-  createdAt
-  creator {
-    sub
-    preferredUsername
-  }
-  versions {
-    ...EventVersion
-  }
-  participantChanges {
-    date
-    change
-    user {
-      sub
-      preferredUsername
-    }
-    role
-    entity {
-      id
-      name
-    }
-    parameters
-  }
-  protocol {
-    id
-    name
-    version {
-      id
-      number
-    }
-  }
-  protocolVersion {
-    ...ProtocolVersionSpec
-  }
-}
-    ${ListProtocolEventFragmentDoc}
-${EventVersionFragmentDoc}
-${ProtocolVersionSpecFragmentDoc}`;
-export const HistoryEntryFragmentDoc = gql`
-    fragment HistoryEntry on Participant {
-  id
-  role
-  parameters
-  entity {
-    id
-    name
-  }
-  event {
-    ...ListProtocolEvent
-  }
-}
-    ${ListProtocolEventFragmentDoc}`;
-export const ListEntityFragmentDoc = gql`
-    fragment ListEntity on Entity {
-  id
-  name
-  reference
-  createdAt
-  creator {
-    sub
-  }
-  kind {
-    id
-    key
-    label
-    category
-  }
-  partOf {
-    id
-    name
   }
 }
     `;
@@ -31240,10 +30938,12 @@ export const ListInstanceMentionFragmentDoc = gql`
   }
 }
     ${MentionAnchorFragmentDoc}`;
-export const ListMeasurementEventFragmentDoc = gql`
-    fragment ListMeasurementEvent on MeasurementEvent {
+export const ListEventFragmentDoc = gql`
+    fragment ListEvent on Event {
   id
+  category
   name
+  withheld
   creator {
     sub
   }
@@ -31251,15 +30951,126 @@ export const ListMeasurementEventFragmentDoc = gql`
   end
   note
   revision
+  parameters
   protocol {
     id
     name
+  }
+  protocolVersion {
+    id
+    number
+    parameters {
+      ...Parameter
+    }
+    roles {
+      ...ProtocolRole
+    }
+  }
+  participants {
+    ...EventParticipant
   }
   measured {
     ...ListInstanceMention
   }
 }
-    ${ListInstanceMentionFragmentDoc}`;
+    ${ParameterFragmentDoc}
+${ProtocolRoleFragmentDoc}
+${EventParticipantFragmentDoc}
+${ListInstanceMentionFragmentDoc}`;
+export const EventVersionFragmentDoc = gql`
+    fragment EventVersion on EventVersion {
+  date
+  change
+  user {
+    sub
+    preferredUsername
+  }
+  client {
+    id
+    name
+  }
+  revision
+  start
+  end
+  note
+  parameters
+}
+    `;
+export const DetailEventFragmentDoc = gql`
+    fragment DetailEvent on Event {
+  ...ListEvent
+  createdAt
+  creator {
+    sub
+    preferredUsername
+  }
+  versions {
+    ...EventVersion
+  }
+  participantChanges {
+    date
+    change
+    user {
+      sub
+      preferredUsername
+    }
+    role
+    entity {
+      id
+      name
+    }
+    parameters
+  }
+  protocol {
+    id
+    name
+    version {
+      id
+      number
+    }
+  }
+  protocolVersion {
+    ...ProtocolVersionSpec
+  }
+}
+    ${ListEventFragmentDoc}
+${EventVersionFragmentDoc}
+${ProtocolVersionSpecFragmentDoc}`;
+export const HistoryEntryFragmentDoc = gql`
+    fragment HistoryEntry on Participant {
+  id
+  role
+  parameters
+  entity {
+    id
+    name
+  }
+  event {
+    ...ListEvent
+  }
+}
+    ${ListEventFragmentDoc}`;
+export const ListEntityFragmentDoc = gql`
+    fragment ListEntity on Entity {
+  id
+  name
+  reference
+  createdAt
+  creator {
+    sub
+  }
+  kind {
+    id
+    key
+    label
+    category
+  }
+  partOf {
+    id
+    name
+  }
+}
+    `;
 export const DetailEntityFragmentDoc = gql`
     fragment DetailEntity on Entity {
   ...ListEntity
@@ -31320,13 +31131,13 @@ export const DetailEntityFragmentDoc = gql`
     ...ListEntity
   }
   measurements(inherited: true, parts: true) {
-    ...ListMeasurementEvent
+    ...ListEvent
   }
 }
     ${ListEntityFragmentDoc}
 ${ParameterFragmentDoc}
 ${StorageConditionsFragmentDoc}
-${ListMeasurementEventFragmentDoc}`;
+${ListEventFragmentDoc}`;
 export const ListProjectFragmentDoc = gql`
     fragment ListProject on Project {
   id
@@ -31462,33 +31273,6 @@ export const DetailProjectFragmentDoc = gql`
     ${ListProjectFragmentDoc}
 ${ListEntityFragmentDoc}
 ${ProjectDesignFragmentDoc}`;
-export const DetailMeasurementEventFragmentDoc = gql`
-    fragment DetailMeasurementEvent on MeasurementEvent {
-  ...ListMeasurementEvent
-  parameters
-  createdAt
-  creator {
-    sub
-    preferredUsername
-  }
-  versions {
-    ...EventVersion
-  }
-  protocol {
-    id
-    name
-    version {
-      id
-      number
-    }
-  }
-  protocolVersion {
-    ...ProtocolVersionSpec
-  }
-}
-    ${ListMeasurementEventFragmentDoc}
-${EventVersionFragmentDoc}
-${ProtocolVersionSpecFragmentDoc}`;
 export const MarkingContainerFragmentDoc = gql`
     fragment MarkingContainer on Entity {
   id
@@ -35934,103 +35718,103 @@ export function useDeleteProtocolMutation(baseOptions?: ApolloReactHooks.Mutatio
 export type DeleteProtocolMutationHookResult = ReturnType<typeof useDeleteProtocolMutation>;
 export type DeleteProtocolMutationResult = Apollo.MutationResult<DeleteProtocolMutation>;
 export type DeleteProtocolMutationOptions = Apollo.BaseMutationOptions<DeleteProtocolMutation, DeleteProtocolMutationVariables>;
-export const RecordProtocolEventDocument = gql`
-    mutation RecordProtocolEvent($input: RecordProtocolEventInput!) {
-  recordProtocolEvent(input: $input) {
-    ...DetailProtocolEvent
+export const RecordEventDocument = gql`
+    mutation RecordEvent($input: RecordEventInput!) {
+  recordEvent(input: $input) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
-export type RecordProtocolEventMutationFn = Apollo.MutationFunction<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>;
+    ${DetailEventFragmentDoc}`;
+export type RecordEventMutationFn = Apollo.MutationFunction<RecordEventMutation, RecordEventMutationVariables>;
 
 /**
- * __useRecordProtocolEventMutation__
+ * __useRecordEventMutation__
  *
- * To run a mutation, you first call `useRecordProtocolEventMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useRecordProtocolEventMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useRecordEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRecordEventMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [recordProtocolEventMutation, { data, loading, error }] = useRecordProtocolEventMutation({
+ * const [recordEventMutation, { data, loading, error }] = useRecordEventMutation({
  *   variables: {
  *      input: // value for 'input'
  *   },
  * });
  */
-export function useRecordProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>) {
+export function useRecordEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordEventMutation, RecordEventMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>(RecordProtocolEventDocument, options);
+        return ApolloReactHooks.useMutation<RecordEventMutation, RecordEventMutationVariables>(RecordEventDocument, options);
       }
-export type RecordProtocolEventMutationHookResult = ReturnType<typeof useRecordProtocolEventMutation>;
-export type RecordProtocolEventMutationResult = Apollo.MutationResult<RecordProtocolEventMutation>;
-export type RecordProtocolEventMutationOptions = Apollo.BaseMutationOptions<RecordProtocolEventMutation, RecordProtocolEventMutationVariables>;
-export const UpdateProtocolEventDocument = gql`
-    mutation UpdateProtocolEvent($input: UpdateProtocolEventInput!) {
-  updateProtocolEvent(input: $input) {
-    ...DetailProtocolEvent
+export type RecordEventMutationHookResult = ReturnType<typeof useRecordEventMutation>;
+export type RecordEventMutationResult = Apollo.MutationResult<RecordEventMutation>;
+export type RecordEventMutationOptions = Apollo.BaseMutationOptions<RecordEventMutation, RecordEventMutationVariables>;
+export const UpdateEventDocument = gql`
+    mutation UpdateEvent($input: UpdateEventInput!) {
+  updateEvent(input: $input) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
-export type UpdateProtocolEventMutationFn = Apollo.MutationFunction<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>;
+    ${DetailEventFragmentDoc}`;
+export type UpdateEventMutationFn = Apollo.MutationFunction<UpdateEventMutation, UpdateEventMutationVariables>;
 
 /**
- * __useUpdateProtocolEventMutation__
+ * __useUpdateEventMutation__
  *
- * To run a mutation, you first call `useUpdateProtocolEventMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useUpdateProtocolEventMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useUpdateEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateEventMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [updateProtocolEventMutation, { data, loading, error }] = useUpdateProtocolEventMutation({
+ * const [updateEventMutation, { data, loading, error }] = useUpdateEventMutation({
  *   variables: {
  *      input: // value for 'input'
  *   },
  * });
  */
-export function useUpdateProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>) {
+export function useUpdateEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateEventMutation, UpdateEventMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>(UpdateProtocolEventDocument, options);
+        return ApolloReactHooks.useMutation<UpdateEventMutation, UpdateEventMutationVariables>(UpdateEventDocument, options);
       }
-export type UpdateProtocolEventMutationHookResult = ReturnType<typeof useUpdateProtocolEventMutation>;
-export type UpdateProtocolEventMutationResult = Apollo.MutationResult<UpdateProtocolEventMutation>;
-export type UpdateProtocolEventMutationOptions = Apollo.BaseMutationOptions<UpdateProtocolEventMutation, UpdateProtocolEventMutationVariables>;
-export const DeleteProtocolEventDocument = gql`
-    mutation DeleteProtocolEvent($id: ID!) {
-  deleteProtocolEvent(input: {id: $id})
+export type UpdateEventMutationHookResult = ReturnType<typeof useUpdateEventMutation>;
+export type UpdateEventMutationResult = Apollo.MutationResult<UpdateEventMutation>;
+export type UpdateEventMutationOptions = Apollo.BaseMutationOptions<UpdateEventMutation, UpdateEventMutationVariables>;
+export const DeleteEventDocument = gql`
+    mutation DeleteEvent($id: ID!) {
+  deleteEvent(input: {id: $id})
 }
     `;
-export type DeleteProtocolEventMutationFn = Apollo.MutationFunction<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>;
+export type DeleteEventMutationFn = Apollo.MutationFunction<DeleteEventMutation, DeleteEventMutationVariables>;
 
 /**
- * __useDeleteProtocolEventMutation__
+ * __useDeleteEventMutation__
  *
- * To run a mutation, you first call `useDeleteProtocolEventMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useDeleteProtocolEventMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useDeleteEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteEventMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [deleteProtocolEventMutation, { data, loading, error }] = useDeleteProtocolEventMutation({
+ * const [deleteEventMutation, { data, loading, error }] = useDeleteEventMutation({
  *   variables: {
  *      id: // value for 'id'
  *   },
  * });
  */
-export function useDeleteProtocolEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>) {
+export function useDeleteEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteEventMutation, DeleteEventMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>(DeleteProtocolEventDocument, options);
+        return ApolloReactHooks.useMutation<DeleteEventMutation, DeleteEventMutationVariables>(DeleteEventDocument, options);
       }
-export type DeleteProtocolEventMutationHookResult = ReturnType<typeof useDeleteProtocolEventMutation>;
-export type DeleteProtocolEventMutationResult = Apollo.MutationResult<DeleteProtocolEventMutation>;
-export type DeleteProtocolEventMutationOptions = Apollo.BaseMutationOptions<DeleteProtocolEventMutation, DeleteProtocolEventMutationVariables>;
+export type DeleteEventMutationHookResult = ReturnType<typeof useDeleteEventMutation>;
+export type DeleteEventMutationResult = Apollo.MutationResult<DeleteEventMutation>;
+export type DeleteEventMutationOptions = Apollo.BaseMutationOptions<DeleteEventMutation, DeleteEventMutationVariables>;
 export const CreateProjectDocument = gql`
     mutation CreateProject($input: CreateProjectInput!) {
   createProject(input: $input) {
@@ -36326,103 +36110,6 @@ export function useUpdateProtocolMutation(baseOptions?: ApolloReactHooks.Mutatio
 export type UpdateProtocolMutationHookResult = ReturnType<typeof useUpdateProtocolMutation>;
 export type UpdateProtocolMutationResult = Apollo.MutationResult<UpdateProtocolMutation>;
 export type UpdateProtocolMutationOptions = Apollo.BaseMutationOptions<UpdateProtocolMutation, UpdateProtocolMutationVariables>;
-export const RecordMeasurementDocument = gql`
-    mutation RecordMeasurement($input: RecordMeasurementInput!) {
-  recordMeasurement(input: $input) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
-export type RecordMeasurementMutationFn = Apollo.MutationFunction<RecordMeasurementMutation, RecordMeasurementMutationVariables>;
-
-/**
- * __useRecordMeasurementMutation__
- *
- * To run a mutation, you first call `useRecordMeasurementMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useRecordMeasurementMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [recordMeasurementMutation, { data, loading, error }] = useRecordMeasurementMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useRecordMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RecordMeasurementMutation, RecordMeasurementMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<RecordMeasurementMutation, RecordMeasurementMutationVariables>(RecordMeasurementDocument, options);
-      }
-export type RecordMeasurementMutationHookResult = ReturnType<typeof useRecordMeasurementMutation>;
-export type RecordMeasurementMutationResult = Apollo.MutationResult<RecordMeasurementMutation>;
-export type RecordMeasurementMutationOptions = Apollo.BaseMutationOptions<RecordMeasurementMutation, RecordMeasurementMutationVariables>;
-export const UpdateMeasurementDocument = gql`
-    mutation UpdateMeasurement($input: UpdateMeasurementInput!) {
-  updateMeasurement(input: $input) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
-export type UpdateMeasurementMutationFn = Apollo.MutationFunction<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>;
-
-/**
- * __useUpdateMeasurementMutation__
- *
- * To run a mutation, you first call `useUpdateMeasurementMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useUpdateMeasurementMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [updateMeasurementMutation, { data, loading, error }] = useUpdateMeasurementMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useUpdateMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>(UpdateMeasurementDocument, options);
-      }
-export type UpdateMeasurementMutationHookResult = ReturnType<typeof useUpdateMeasurementMutation>;
-export type UpdateMeasurementMutationResult = Apollo.MutationResult<UpdateMeasurementMutation>;
-export type UpdateMeasurementMutationOptions = Apollo.BaseMutationOptions<UpdateMeasurementMutation, UpdateMeasurementMutationVariables>;
-export const DeleteMeasurementDocument = gql`
-    mutation DeleteMeasurement($id: ID!) {
-  deleteMeasurement(input: {id: $id})
-}
-    `;
-export type DeleteMeasurementMutationFn = Apollo.MutationFunction<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>;
-
-/**
- * __useDeleteMeasurementMutation__
- *
- * To run a mutation, you first call `useDeleteMeasurementMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useDeleteMeasurementMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [deleteMeasurementMutation, { data, loading, error }] = useDeleteMeasurementMutation({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useDeleteMeasurementMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>(DeleteMeasurementDocument, options);
-      }
-export type DeleteMeasurementMutationHookResult = ReturnType<typeof useDeleteMeasurementMutation>;
-export type DeleteMeasurementMutationResult = Apollo.MutationResult<DeleteMeasurementMutation>;
-export type DeleteMeasurementMutationOptions = Apollo.BaseMutationOptions<DeleteMeasurementMutation, DeleteMeasurementMutationVariables>;
 export const PinProjectDocument = gql`
     mutation PinProject($id: ID!, $pin: Boolean!) {
   pinProject(input: {id: $id, pin: $pin}) {
@@ -43993,25 +43680,25 @@ export function useProtocolOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type ProtocolOptionsQueryHookResult = ReturnType<typeof useProtocolOptionsQuery>;
 export type ProtocolOptionsLazyQueryHookResult = ReturnType<typeof useProtocolOptionsLazyQuery>;
 export type ProtocolOptionsQueryResult = Apollo.QueryResult<ProtocolOptionsQuery, ProtocolOptionsQueryVariables>;
-export const GetProtocolEventsDocument = gql`
-    query GetProtocolEvents($filters: ProtocolEventFilter, $ordering: [ProtocolEventOrder!], $pagination: OffsetPaginationInput) {
-  protocolEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
-    ...ListProtocolEvent
+export const GetEventsDocument = gql`
+    query GetEvents($filters: EventFilter, $ordering: [EventOrder!], $pagination: OffsetPaginationInput) {
+  events(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEvent
   }
 }
-    ${ListProtocolEventFragmentDoc}`;
+    ${ListEventFragmentDoc}`;
 
 /**
- * __useGetProtocolEventsQuery__
+ * __useGetEventsQuery__
  *
- * To run a query within a React component, call `useGetProtocolEventsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetProtocolEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGetEventsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetProtocolEventsQuery({
+ * const { data, loading, error } = useGetEventsQuery({
  *   variables: {
  *      filters: // value for 'filters'
  *      ordering: // value for 'ordering'
@@ -44019,52 +43706,52 @@ export const GetProtocolEventsDocument = gql`
  *   },
  * });
  */
-export function useGetProtocolEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>) {
+export function useGetEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetEventsQuery, GetEventsQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>(GetProtocolEventsDocument, options);
+        return ApolloReactHooks.useQuery<GetEventsQuery, GetEventsQueryVariables>(GetEventsDocument, options);
       }
-export function useGetProtocolEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>) {
+export function useGetEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEventsQuery, GetEventsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>(GetProtocolEventsDocument, options);
+          return ApolloReactHooks.useLazyQuery<GetEventsQuery, GetEventsQueryVariables>(GetEventsDocument, options);
         }
-export type GetProtocolEventsQueryHookResult = ReturnType<typeof useGetProtocolEventsQuery>;
-export type GetProtocolEventsLazyQueryHookResult = ReturnType<typeof useGetProtocolEventsLazyQuery>;
-export type GetProtocolEventsQueryResult = Apollo.QueryResult<GetProtocolEventsQuery, GetProtocolEventsQueryVariables>;
-export const GetProtocolEventDocument = gql`
-    query GetProtocolEvent($id: ID!) {
-  protocolEvent(id: $id) {
-    ...DetailProtocolEvent
+export type GetEventsQueryHookResult = ReturnType<typeof useGetEventsQuery>;
+export type GetEventsLazyQueryHookResult = ReturnType<typeof useGetEventsLazyQuery>;
+export type GetEventsQueryResult = Apollo.QueryResult<GetEventsQuery, GetEventsQueryVariables>;
+export const GetEventDocument = gql`
+    query GetEvent($id: ID!) {
+  event(id: $id) {
+    ...DetailEvent
   }
 }
-    ${DetailProtocolEventFragmentDoc}`;
+    ${DetailEventFragmentDoc}`;
 
 /**
- * __useGetProtocolEventQuery__
+ * __useGetEventQuery__
  *
- * To run a query within a React component, call `useGetProtocolEventQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetProtocolEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGetEventQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetProtocolEventQuery({
+ * const { data, loading, error } = useGetEventQuery({
  *   variables: {
  *      id: // value for 'id'
  *   },
  * });
  */
-export function useGetProtocolEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetProtocolEventQuery, GetProtocolEventQueryVariables>) {
+export function useGetEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetEventQuery, GetEventQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetProtocolEventQuery, GetProtocolEventQueryVariables>(GetProtocolEventDocument, options);
+        return ApolloReactHooks.useQuery<GetEventQuery, GetEventQueryVariables>(GetEventDocument, options);
       }
-export function useGetProtocolEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetProtocolEventQuery, GetProtocolEventQueryVariables>) {
+export function useGetEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetEventQuery, GetEventQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetProtocolEventQuery, GetProtocolEventQueryVariables>(GetProtocolEventDocument, options);
+          return ApolloReactHooks.useLazyQuery<GetEventQuery, GetEventQueryVariables>(GetEventDocument, options);
         }
-export type GetProtocolEventQueryHookResult = ReturnType<typeof useGetProtocolEventQuery>;
-export type GetProtocolEventLazyQueryHookResult = ReturnType<typeof useGetProtocolEventLazyQuery>;
-export type GetProtocolEventQueryResult = Apollo.QueryResult<GetProtocolEventQuery, GetProtocolEventQueryVariables>;
+export type GetEventQueryHookResult = ReturnType<typeof useGetEventQuery>;
+export type GetEventLazyQueryHookResult = ReturnType<typeof useGetEventLazyQuery>;
+export type GetEventQueryResult = Apollo.QueryResult<GetEventQuery, GetEventQueryVariables>;
 export const GetProjectsDocument = gql`
     query GetProjects($filters: ProjectFilter, $ordering: [ProjectOrder!], $pagination: OffsetPaginationInput) {
   projects(filters: $filters, ordering: $ordering, pagination: $pagination) {
@@ -44181,82 +43868,6 @@ export function useProjectOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type ProjectOptionsQueryHookResult = ReturnType<typeof useProjectOptionsQuery>;
 export type ProjectOptionsLazyQueryHookResult = ReturnType<typeof useProjectOptionsLazyQuery>;
 export type ProjectOptionsQueryResult = Apollo.QueryResult<ProjectOptionsQuery, ProjectOptionsQueryVariables>;
-export const GetMeasurementEventsDocument = gql`
-    query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
-  measurementEvents(
-    filters: $filters
-    ordering: $ordering
-    pagination: $pagination
-  ) {
-    ...ListMeasurementEvent
-  }
-}
-    ${ListMeasurementEventFragmentDoc}`;
-
-/**
- * __useGetMeasurementEventsQuery__
- *
- * To run a query within a React component, call `useGetMeasurementEventsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetMeasurementEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetMeasurementEventsQuery({
- *   variables: {
- *      filters: // value for 'filters'
- *      ordering: // value for 'ordering'
- *      pagination: // value for 'pagination'
- *   },
- * });
- */
-export function useGetMeasurementEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>(GetMeasurementEventsDocument, options);
-      }
-export function useGetMeasurementEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>(GetMeasurementEventsDocument, options);
-        }
-export type GetMeasurementEventsQueryHookResult = ReturnType<typeof useGetMeasurementEventsQuery>;
-export type GetMeasurementEventsLazyQueryHookResult = ReturnType<typeof useGetMeasurementEventsLazyQuery>;
-export type GetMeasurementEventsQueryResult = Apollo.QueryResult<GetMeasurementEventsQuery, GetMeasurementEventsQueryVariables>;
-export const GetMeasurementEventDocument = gql`
-    query GetMeasurementEvent($id: ID!) {
-  measurementEvent(id: $id) {
-    ...DetailMeasurementEvent
-  }
-}
-    ${DetailMeasurementEventFragmentDoc}`;
-
-/**
- * __useGetMeasurementEventQuery__
- *
- * To run a query within a React component, call `useGetMeasurementEventQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetMeasurementEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetMeasurementEventQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetMeasurementEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>(GetMeasurementEventDocument, options);
-      }
-export function useGetMeasurementEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>(GetMeasurementEventDocument, options);
-        }
-export type GetMeasurementEventQueryHookResult = ReturnType<typeof useGetMeasurementEventQuery>;
-export type GetMeasurementEventLazyQueryHookResult = ReturnType<typeof useGetMeasurementEventLazyQuery>;
-export type GetMeasurementEventQueryResult = Apollo.QueryResult<GetMeasurementEventQuery, GetMeasurementEventQueryVariables>;
 export const DatasetAcquisitionDocument = gql`
     query DatasetAcquisition($id: ID!) {
   arrayDataset(id: $id) {

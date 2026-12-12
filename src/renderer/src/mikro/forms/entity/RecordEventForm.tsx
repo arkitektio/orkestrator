@@ -21,17 +21,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { askedOf } from '../../components/protocol/asked'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import {
-  type DetailProtocolEventFragment,
+  type DetailEventFragment,
   type ProtocolVersionSpecFragment,
   type ParticipantInput,
   type ProtocolRoleFragment,
   KindCategory,
   RoleDirection,
   useEntityOptionsLazyQuery,
-  useGetProtocolEventQuery,
+  useGetEventQuery,
   useGetProtocolQuery,
-  useRecordProtocolEventMutation,
-  useUpdateProtocolEventMutation
+  useRecordEventMutation,
+  useUpdateEventMutation
 } from '../../api/graphql'
 import { useEntityPicker } from '../../components/entity/pickers'
 import { KindRefField } from '../../components/entity/ReagentFields'
@@ -90,7 +90,7 @@ const freshRows = (protocol: ProtocolVersionSpecFragment, prefill: readonly Pref
 
 const valuesOf = (
   protocol: ProtocolVersionSpecFragment,
-  event?: DetailProtocolEventFragment | null,
+  event?: DetailEventFragment | null,
   prefill?: readonly Prefill[],
   note?: string
 ): Values => {
@@ -255,7 +255,7 @@ const EventForm = ({
 }: {
   protocolId: string
   protocol: ProtocolVersionSpecFragment
-  editing?: DetailProtocolEventFragment | null
+  editing?: DetailEventFragment | null
   prefill?: readonly Prefill[]
   note?: string
   task?: RecordForTask
@@ -273,11 +273,11 @@ const EventForm = ({
     [protocol, editing, prefillKey, note, form]
   )
 
-  const [record] = useRecordProtocolEventMutation({
-    refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
+  const [record] = useRecordEventMutation({
+    refetchQueries: ['GetEvents', 'GetEntity', 'GetEvent']
   })
-  const [update] = useUpdateProtocolEventMutation({
-    refetchQueries: ['GetProtocolEvents', 'GetEntity', 'GetProtocolEvent']
+  const [update] = useUpdateEventMutation({
+    refetchQueries: ['GetEvents', 'GetEntity', 'GetEvent']
   })
   // Recorded for a task whose finishing failed: a retry finishes it, never records twice.
   const recorded = useRef<string | undefined>(undefined)
@@ -305,7 +305,7 @@ const EventForm = ({
         toast.warning('Recorded without linking it to the task: mikro did not accept its token')
         return record({ variables })
       })
-      const event = result.data?.recordProtocolEvent.id
+      const event = result.data?.recordEvent.id
       if (task && event) {
         recorded.current = event
         await task.onRecorded(event)
@@ -422,7 +422,7 @@ export const RecordEventForm = ({
   task?: RecordForTask
 }) => {
   const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })
-  const eventQuery = useGetProtocolEventQuery({
+  const eventQuery = useGetEventQuery({
     variables: { id: event ?? '' },
     skip: !event
   })
@@ -449,9 +449,9 @@ export const RecordEventForm = ({
     <EventForm
       protocolId={protocol}
       protocol={
-        eventQuery.data?.protocolEvent.protocolVersion ?? protocolQuery.data.protocol.version
+        eventQuery.data?.event.protocolVersion ?? protocolQuery.data.protocol.version
       }
-      editing={eventQuery.data?.protocolEvent}
+      editing={eventQuery.data?.event}
       prefill={[...(entity && role ? [{ entity, role }] : []), ...(participants ?? [])]}
       note={note}
       task={task}

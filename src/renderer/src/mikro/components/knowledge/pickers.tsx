@@ -5,6 +5,7 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { Archive, Briefcase, Check, ClipboardList, Fingerprint, type LucideIcon, Shapes, Tag } from "lucide-react";
 import { useState } from "react";
 import {
+  EventCategory,
   KindCategory,
   useGetEntityKindsQuery,
   useGetProjectsQuery,
@@ -32,6 +33,27 @@ export const CategoryPicker = ({ pick, reagents = true, label = "Any category" }
     onChange={pick.set}
     defaultLabel={label}
     options={THINGS.filter((category) => reagents || category !== KindCategory.Reagent).map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
+  />
+);
+
+const EVENT_CATEGORY_LABEL: Record<EventCategory, string> = {
+  [EventCategory.Procedure]: "Procedures",
+  [EventCategory.Measurement]: "Measurements",
+  [EventCategory.Occurrence]: "Occurrences",
+};
+
+/** An event category from the URL, or none for a value that is not one. */
+export const eventCategoryOf = (value: string | null): EventCategory | undefined =>
+  Object.values(EventCategory).find((category) => category === value);
+
+export const EventCategoryPicker = ({ pick }: { pick: Pick }) => (
+  <FilterPicker
+    icon={Shapes}
+    label="What"
+    value={pick.value}
+    onChange={pick.set}
+    defaultLabel="Every event"
+    options={Object.values(EventCategory).map((category) => ({ value: category, label: EVENT_CATEGORY_LABEL[category] }))}
   />
 );
 

@@ -1,20 +1,20 @@
-import { MikroEntity, MikroMeasurementEvent, MikroProtocol, MikroProtocolEvent } from "@/core/linkers";
+import { MikroEntity, MikroEvent, MikroProtocol } from "@/core/linkers";
 import { ScanLine, Syringe } from "lucide-react";
 import type React from "react";
 import { createContext, useContext, useState } from "react";
 import { cn } from "@/core/util/utils";
 import { Chip, When } from "../knowledge/parts";
-import type { HistoryEntryFragment, ListMeasurementEventFragment } from "../../api/graphql";
+import type { HistoryEntryFragment, ListEventFragment } from "../../api/graphql";
 import { formatParameters } from "./entityFacts";
 import { featureTag } from "./features";
-import { measurementName } from "./Measurements";
+import { eventName } from "./Measurements";
 import { MentionSource } from "./MentionSource";
 import { relativeDayLabel } from "./relativeDays";
 
 /** `start` is null when no one knows when it was (a measurement may say so; an event always has a day). */
 type Entry =
   | { kind: "event"; start: string; key: string; entry: HistoryEntryFragment }
-  | { kind: "measurement"; start: string | null; key: string; measurement: ListMeasurementEventFragment };
+  | { kind: "measurement"; start: string | null; key: string; measurement: ListEventFragment };
 
 /**
  * What the rows' day distances are counted from: null is today, else the day of the row
@@ -107,18 +107,19 @@ const Row = ({
 const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: HistoryEntryFragment; compact: boolean }) => {
   const { event } = entry;
   const inherited = entry.entity.id !== entityId;
+  // An occurrence follows no protocol: nothing declares parameters.
   const parameters = [
-    formatParameters(event.parameters, event.protocolVersion.parameters),
-    formatParameters(entry.parameters, event.protocolVersion.roles.find((r) => r.key === entry.role)?.parameters ?? []),
+    formatParameters(event.parameters, event.protocolVersion?.parameters ?? []),
+    formatParameters(entry.parameters, event.protocolVersion?.roles.find((r) => r.key === entry.role)?.parameters ?? []),
   ].filter(Boolean);
   return (
     <Row
       start={event.start}
       compact={compact}
       date={(children) => (
-        <MikroProtocolEvent.DetailLink object={{ id: event.id }} className="hover:underline" title="Open this event">
+        <MikroEvent.DetailLink object={{ id: event.id }} className="hover:underline" title="Open this event">
           {children}
-        </MikroProtocolEvent.DetailLink>
+        </MikroEvent.DetailLink>
       )}
       marker={
         <span
@@ -129,9 +130,15 @@ const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: Hist
       }
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <MikroProtocol.DetailLink object={event.protocol} className="font-medium hover:underline" title="Open the protocol">
-          {event.protocol.name}
-        </MikroProtocol.DetailLink>
+        {event.protocol ? (
+          <MikroProtocol.DetailLink object={event.protocol} className="font-medium hover:underline" title="Open the protocol">
+            {event.protocol.name}
+          </MikroProtocol.DetailLink>
+        ) : (
+          <MikroEvent.DetailLink object={{ id: event.id }} className="font-medium hover:underline" title="Open this event">
+            {eventName(event)}
+          </MikroEvent.DetailLink>
+        )}
         <Chip>{entry.role}</Chip>
         {inherited && (
           <span className="text-xs text-muted-foreground">
@@ -172,7 +179,7 @@ const MeasurementItem = ({
   compact: boolean;
   entityId: string;
   ancestors: ReadonlySet<string>;
-  measurement: ListMeasurementEventFragment;
+  measurement: ListEventFragment;
   related: (entity: string) => boolean;
 }) => {
   const measured = measurement.measured.filter((mention) => related(mention.entity.id));
@@ -181,9 +188,9 @@ const MeasurementItem = ({
       start={measurement.start}
       compact={compact}
       date={(children) => (
-        <MikroMeasurementEvent.DetailLink object={measurement} className="hover:underline" title="Open this measurement">
+        <MikroEvent.DetailLink object={measurement} className="hover:underline" title="Open this measurement">
           {children}
-        </MikroMeasurementEvent.DetailLink>
+        </MikroEvent.DetailLink>
       )}
       marker={
         <span className="flex h-5 w-5 items-center justify-center rounded-md border border-border bg-muted text-foreground">
@@ -192,9 +199,9 @@ const MeasurementItem = ({
       }
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <MikroMeasurementEvent.DetailLink object={measurement} className="font-medium hover:underline">
-          {measurementName(measurement)}
-        </MikroMeasurementEvent.DetailLink>
+        <MikroEvent.DetailLink object={measurement} className="font-medium hover:underline">
+          {eventName(measurement)}
+        </MikroEvent.DetailLink>
         <Chip>measured</Chip>
         {measurement.protocol && (
           <MikroProtocol.DetailLink object={measurement.protocol} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
@@ -245,7 +252,7 @@ export const EntityTimeline = ({
 }: {
   entityId: string;
   history: readonly HistoryEntryFragment[];
-  measurements: readonly ListMeasurementEventFragment[];
+  measurements: readonly ListEventFragment[];
   ancestors: ReadonlySet<string>;
   parts: ReadonlySet<string>;
   inherited: boolean;

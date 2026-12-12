@@ -401,30 +401,21 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
-  protocolEvent: (
+  event: (
     <PageHelp
-      intro="One time a protocol was done. Edit it in place; its history keeps every version, and who saved it."
+      intro="One thing that happened: a procedure done, data acquired (a measurement), or something no one did, such as a birth. Edit it in place; its history keeps every version, and who saved it."
       steps={[
         <>Press <b>Edit</b> to fix what happened, <b>Change time</b> to move it.</>,
-        <>Press <b>Delete</b> to remove it; it drops out of every timeline.</>,
+        <>Press <b>Delete</b> to remove it; it drops out of every timeline. The datasets of a measurement stay.</>,
       ]}
     />
   ),
-  measurementEvent: (
+  events: (
     <PageHelp
-      intro="One time data was acquired. Its data says of what and where; its history keeps every version."
-      steps={[
-        <>Press <b>Edit</b> to fix when or how, <b>Change time</b> to move it.</>,
-        <>Press <b>Delete</b> to remove it; its datasets stay.</>,
-      ]}
-    />
-  ),
-  measurementEvents: (
-    <PageHelp
-      intro="Measurements are the times data was acquired: a Head CT, a confocal session."
+      intro="Everything that happened: procedures done to entities, measurements (a Head CT, a confocal session), and occurrences such as a birth or a death."
       steps={[
         <>Select datasets and choose <b>Record Measurement…</b> to record one with its data.</>,
-        <>On one dataset, <b>Mention Entity…</b> can file it under a measurement.</>,
+        <>On an entity, record a procedure it underwent, or <b>Record Occurrence…</b> for what happened to it.</>,
       ]}
     />
   ),

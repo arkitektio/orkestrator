@@ -1,7 +1,7 @@
 import { useDialog } from '@/core/dialogs/registry'
 import { DialogBody, DialogDescription, DialogHeader, DialogTitle } from '@/core/ui/dialog'
 import { ErrorNote } from '@/core/ui/error-note'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useGetPlayableProtocolsQuery } from '../../api/graphql'
 import { GlyphTile } from '../../components/entity/reagentIcons'
@@ -31,7 +31,7 @@ export const RecordEventForEntityForm = ({ entity }: { entity: string }) => {
       <DialogHeader>
         <DialogTitle>Record event{data && ` for ${data.entity.name}`}</DialogTitle>
         <DialogDescription>
-          {kind ? `What was done to this ${kind.label}?` : 'What was done?'}
+          {kind ? `What was done to this ${kind.label}, or happened to it?` : 'What was done?'}
         </DialogDescription>
       </DialogHeader>
       <DialogBody className="gap-2">
@@ -61,6 +61,19 @@ export const RecordEventForEntityForm = ({ entity }: { entity: string }) => {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         ))}
+        {/* Done by no one: a birth, a death. */}
+        <button
+          type="button"
+          className="flex items-center gap-3 rounded-lg border border-dashed border-border p-2.5 text-left text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+          onClick={() => openDialog('recordoccurrence', { entity }, { size: 'large' })}
+        >
+          <GlyphTile icon={Sparkles} size="lg" className="border-dashed bg-transparent" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="font-medium text-foreground">Something happened…</span>
+            <span className="text-xs">Done by no one: a birth, a death, a seizure.</span>
+          </div>
+          <ChevronRight className="h-4 w-4" />
+        </button>
         {/* Always there: the protocol that was done may not be written down yet. */}
         {kind && (
           <button

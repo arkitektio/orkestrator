@@ -116,15 +116,15 @@ query ProtocolOptions($search: String, $values: [ID!]) {
   }
 }
 
-query GetProtocolEvents($filters: ProtocolEventFilter, $ordering: [ProtocolEventOrder!], $pagination: OffsetPaginationInput) {
-  protocolEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
-    ...ListProtocolEvent
+query GetEvents($filters: EventFilter, $ordering: [EventOrder!], $pagination: OffsetPaginationInput) {
+  events(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEvent
   }
 }
 
-query GetProtocolEvent($id: ID!) {
-  protocolEvent(id: $id) {
-    ...DetailProtocolEvent
+query GetEvent($id: ID!) {
+  event(id: $id) {
+    ...DetailEvent
   }
 }
 
@@ -147,18 +147,6 @@ query ProjectOptions($search: String, $values: [ID!]) {
   options: projects(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
     value: id
     label: name
-  }
-}
-
-query GetMeasurementEvents($filters: MeasurementEventFilter, $ordering: [MeasurementEventOrder!], $pagination: OffsetPaginationInput) {
-  measurementEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
-    ...ListMeasurementEvent
-  }
-}
-
-query GetMeasurementEvent($id: ID!) {
-  measurementEvent(id: $id) {
-    ...DetailMeasurementEvent
   }
 }
 

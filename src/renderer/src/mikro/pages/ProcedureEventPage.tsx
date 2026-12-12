@@ -1,13 +1,12 @@
 import { useDialog } from '@/core/dialogs/registry'
-import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
-import { MikroEntity, MikroProtocol, MikroProtocolEvent } from '@/core/linkers'
+import { MikroEntity, MikroProtocol, MikroEvent } from '@/core/linkers'
 import { Button } from '@/core/ui/button'
 import { useMemo } from 'react'
-import {
-  type EventParticipantFragment,
-  type ParameterFragment,
-  useGetProtocolEventQuery
+import type {
+  DetailEventFragment,
+  EventParticipantFragment,
+  ParameterFragment
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
 import { EventHistory } from '../components/entity/EventHistory'
@@ -91,10 +90,19 @@ const ParticipantTable = ({
   />
 )
 
-export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({ data }) => {
-  const event = data.protocolEvent
+type Followed = NonNullable<DetailEventFragment['protocolVersion']>
+
+/** A procedure: drawn as its protocol is, read as what happened (the entities in place of the roles). */
+export const ProcedureEventPage = ({
+  event,
+  protocol,
+  version
+}: {
+  event: DetailEventFragment
+  protocol: NonNullable<DetailEventFragment['protocol']>
+  version: Followed
+}) => {
   const { openDialog } = useDialog()
-  const { protocol, protocolVersion: version } = event
   // Titled with what it was called then; a version from before titles gets today's name.
   const steps = useMemo(() => documentOf(version, { name: protocol.name }), [version, protocol.name])
   const mentioned = useMemo(() => mentionedFromProtocol(version.roles, event.participants), [version.roles, event.participants])
@@ -102,13 +110,13 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
   const title = `${protocol.name}, ${dayLabel(event.start)}`
 
   return (
-    <MikroProtocolEvent.ModelPage
+    <MikroEvent.ModelPage
       object={{ ...event, name: title }}
       title={title}
-      help={MIKRO_HELP.protocolEvent}
+      help={MIKRO_HELP.event}
       crumbs={{ [event.id]: title }}
       trail={[{ to: MikroProtocol.linkBuilder(protocol.id), label: protocol.name }]}
-      actions={<MikroProtocolEvent.Actions object={event} />}
+      actions={<MikroEvent.Actions object={event} />}
       additionalSidebars={
         <Sidebars.Tab label="Info">
           <InfoRail
@@ -145,7 +153,7 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
         </Sidebars.Tab>
       }
       defaultSidebar="Info"
-      sidebarKey="ProtocolEventDetail"
+      sidebarKey="EventDetail"
       pageActions={
         // Blind to what it used: an edit could not keep what this user cannot see.
         event.withheld ? undefined : (
@@ -237,8 +245,8 @@ export const ProtocolEventPage = asDetailQueryRoute(useGetProtocolEventQuery, ({
           <EventHistory versions={event.versions} participants={event.participantChanges} />
         </ProtocolSheet>
       </PageBody>
-    </MikroProtocolEvent.ModelPage>
+    </MikroEvent.ModelPage>
   )
-})
+}
 
-export default ProtocolEventPage
+export { ParticipantTable }

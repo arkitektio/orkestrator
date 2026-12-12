@@ -3604,6 +3604,8 @@ type Client {
   app: String
   clientId: String!
   id: ID!
+
+  """Its name; its client id when it was given none"""
   name: String!
 
   """The version of the app's release it logged in with"""
@@ -5933,6 +5935,13 @@ input DeleteEntityKindInput {
   id: ID!
 }
 
+"""
+Delete an event, its participations and the mentions filing data under it; its history keeps it
+"""
+input DeleteEventInput {
+  id: ID!
+}
+
 """Input for deleting a file by ID"""
 input DeleteFileInput {
   """
@@ -6005,13 +6014,6 @@ input DeleteLensInput {
   id: ID!
 }
 
-"""
-Delete a measurement and the mentions filing data under it; its history keeps it
-"""
-input DeleteMeasurementInput {
-  id: ID!
-}
-
 """Delete a mention by id"""
 input DeleteMentionInput {
   id: ID!
@@ -6079,11 +6081,6 @@ type DeletePreflight {
 
 """Delete a project; its entities stay"""
 input DeleteProjectInput {
-  id: ID!
-}
-
-"""Delete an event; its history keeps it"""
-input DeleteProtocolEventInput {
   id: ID!
 }
 
@@ -7031,11 +7028,6 @@ type Entity {
   creator: User
   creatorClient: Client
 
-  """
-  Days from the latest event of this protocol (any version) it or what it is part of underwent, to `at` (default now). Null if none
-  """
-  daysSince(at: DateTime = null, protocol: ID!): Float
-
   """Withheld while blind"""
   description: String
 
@@ -7058,7 +7050,7 @@ type Entity {
   frame: CoordinateSystem
 
   """
-  Its protocol events in time order, current versions only; `inherited` adds those of what it is part of
+  Its participations in procedures and occurrences, in time order; `inherited` adds those of what it is part of
   """
   history(inherited: Boolean! = true): [Participant!]!
   id: ID!
@@ -7072,7 +7064,7 @@ type Entity {
   """
   Its measurements in time order, current records only; `inherited` adds those of what it is part of, `parts` those of what it is made of
   """
-  measurements(inherited: Boolean! = true, parts: Boolean! = false): [MeasurementEvent!]!
+  measurements(inherited: Boolean! = true, parts: Boolean! = false): [Event!]!
 
   """The data mentioning it: MEASURES (about it) and MARKS (where it is)"""
   mentions(feature: String = null, verb: InstanceVerb = null): [InstanceMention!]!
@@ -7469,6 +7461,138 @@ input EulerInput {
   rx: Float = null
   ry: Float = null
   rz: Float = null
+}
+
+"""
+One thing that happened: a protocol done (PROCEDURE, with its participants), data acquired (MEASUREMENT, its `measured` data), or something no one did (OCCURRENCE: a birth, a death). Edited in place: `versions` and `participantChanges` keep what it was
+"""
+type Event {
+  category: EventCategory!
+  createdAt: DateTime!
+  createdThrough: Task
+  creator: User
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+  end: DateTime
+  id: ID!
+
+  """
+  (MEASUREMENT) The data it acquired, of what and where: its MEASURES mentions
+  """
+  measured: [InstanceMention!]!
+
+  """What it was: Head CT, Death; null, its protocol's name"""
+  name: String
+  note: String
+
+  """
+  Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used
+  """
+  parameters: JSON!
+
+  """
+  Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them
+  """
+  participantChanges: [ParticipantChange!]!
+
+  """
+  Who took part, in which role (never in a measurement); APPLIED roles withheld from a user blind to what was used
+  """
+  participants: [Participant!]!
+
+  """
+  The recipe it followed: a procedure always has one, an occurrence never
+  """
+  protocol: Protocol
+
+  """The version of its protocol it followed, pinned when it was recorded"""
+  protocolVersion: ProtocolVersion
+
+  """One up per edit: send it with an edit, which is refused if it moved"""
+  revision: Int!
+
+  """When it began; null when no one knows"""
+  start: DateTime
+
+  """
+  Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used
+  """
+  versions: [EventVersion!]!
+
+  """
+  Whether you see it without what was used: you are blind to its protocol in a project
+  """
+  withheld: Boolean!
+}
+
+"""
+What an event is: a PROCEDURE (a protocol done), a MEASUREMENT (data acquired), an OCCURRENCE (it happened)
+"""
+enum EventCategory {
+  MEASUREMENT
+  OCCURRENCE
+  PROCEDURE
+}
+
+input EventFilter {
+  AND: EventFilter
+  DISTINCT: Boolean
+  NOT: EventFilter
+  OR: EventFilter
+
+  """Only events that started at or after this"""
+  after: DateTime
+
+  """Only events that started at or before this"""
+  before: DateTime
+
+  """Only events of these categories"""
+  category: [EventCategory!]
+
+  """Filter for items created after this datetime"""
+  createdAfter: DateTime
+
+  """Filter for items created before this datetime"""
+  createdBefore: DateTime
+
+  """
+  Only events this entity took part in, and measurements of it or anything it is made of
+  """
+  entity: ID
+  id: ID
+
+  """Filter by list of IDs"""
+  ids: [ID!]
+
+  """Filter by the creator's subject ID"""
+  owner: ID
+
+  """
+  Only events of a project's entities, their parts, and what its members are part of; and measurements of its entities and their parts
+  """
+  project: ID
+
+  """Only events of this protocol, whichever version they followed"""
+  protocol: ID
+
+  """Only events that followed this version (a `ProtocolVersion` id)"""
+  protocolVersion: ID
+
+  """
+  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
+  """
+  requires: [DescriptorConstraintInput!]
+
+  """Search its name and its protocol's (case-insensitive substring)"""
+  search: String
+}
+
+input EventOrder @oneOf {
+  createdAt: Ordering
+  start: Ordering
 }
 
 """
@@ -9754,11 +9878,6 @@ type InstanceMention {
   anchor: CoordinateAnchor
   annotation: Annotation
   createdAt: DateTime!
-
-  """
-  Days from the latest event of this protocol its entity (or what it is part of) underwent, to when this data was taken. Null if either is unknown
-  """
-  daysSince(protocol: ID!): Float
   entity: Entity!
 
   """
@@ -9771,7 +9890,7 @@ type InstanceMention {
   """
   (MEASURES) The measurement that acquired the data; null when never recorded
   """
-  measurement: MeasurementEvent
+  measurement: Event
   scalar: ScalarDataset
 
   """The anchor carrying the mask; `label` is the value"""
@@ -12404,91 +12523,6 @@ input MeasuredRootFilter {
   spec: [ArrayDatasetSpec!] = null
 }
 
-"""
-One time data was acquired: when, following which protocol. Its MEASURES mentions say of what and where. Edited in place: `versions` keeps what it was
-"""
-type MeasurementEvent {
-  createdAt: DateTime!
-  createdThrough: Task
-  creator: User
-
-  """
-  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
-  """
-  descriptors: JSON!
-  end: DateTime
-  id: ID!
-
-  """The data it acquired, of what and where: its MEASURES mentions"""
-  measured: [InstanceMention!]!
-  name: String
-  note: String
-
-  """Its parameter values, keyed as its protocol declares them"""
-  parameters: JSON!
-  protocol: Protocol
-
-  """The version of its protocol it followed, pinned when it was recorded"""
-  protocolVersion: ProtocolVersion
-
-  """One up per edit: send it with an edit, which is refused if it moved"""
-  revision: Int!
-
-  """When it began; null when no one knows"""
-  start: DateTime
-
-  """Every version, oldest first: who saved what, when"""
-  versions: [EventVersion!]!
-}
-
-input MeasurementEventFilter {
-  AND: MeasurementEventFilter
-  DISTINCT: Boolean
-  NOT: MeasurementEventFilter
-  OR: MeasurementEventFilter
-
-  """Only measurements that started at or after this"""
-  after: DateTime
-
-  """Only measurements that started at or before this"""
-  before: DateTime
-
-  """Filter for items created after this datetime"""
-  createdAfter: DateTime
-
-  """Filter for items created before this datetime"""
-  createdBefore: DateTime
-
-  """Only current measurements of this entity or anything it is made of"""
-  entity: ID
-  id: ID
-
-  """Filter by list of IDs"""
-  ids: [ID!]
-
-  """Filter by the creator's subject ID"""
-  owner: ID
-
-  """Only current measurements of a project's entities and their parts"""
-  project: ID
-
-  """Only measurements following this protocol, whichever version"""
-  protocol: ID
-
-  """
-  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
-  """
-  requires: [DescriptorConstraintInput!]
-
-  """Search by name (case-insensitive substring)"""
-  search: String
-}
-
-input MeasurementEventOrder @oneOf {
-  createdAt: Ordering
-  start: Ordering
-}
-
 """Temporary S3 credentials for reading a media object."""
 type MediaAccessGrant {
   accessKey: String!
@@ -13767,6 +13801,11 @@ type Mutation {
   """Delete a kind nothing is of and nothing mentions"""
   deleteEntityKind(input: DeleteEntityKindInput!): ID!
 
+  """
+  Delete an event, its participations and the mentions filing data under it; its history keeps them
+  """
+  deleteEvent(input: DeleteEventInput!): ID!
+
   """Delete an existing file"""
   deleteFile(input: DeleteFileInput!): ID!
 
@@ -13805,9 +13844,6 @@ type Mutation {
   """
   deleteLens(input: DeleteLensInput!): ID!
 
-  """Delete a measurement and the mentions filing data under it"""
-  deleteMeasurement(input: DeleteMeasurementInput!): ID!
-
   """Delete an existing mesh collection"""
   deleteMeshCollection(input: DeleteMeshCollectionInput!): ID!
 
@@ -13824,9 +13860,6 @@ type Mutation {
 
   """Delete a protocol no event cites"""
   deleteProtocol(input: DeleteProtocolInput!): ID!
-
-  """Delete an event and its participations; its history keeps them"""
-  deleteProtocolEvent(input: DeleteProtocolEventInput!): ID!
 
   """
   Un-register a source from a space by naming the source and the space rather than the edge. Deletes every edge from the source's space into that one -- rivals are allowed, so there is no single edge to mean -- and returns their ids. An UNMAPPABLE declaration is not a placement and is never matched
@@ -13988,14 +14021,9 @@ type Mutation {
   putTableDatasetsInFolder(input: AssociateInput!): Folder!
 
   """
-  Record one time data was acquired, and of what and where each piece of it was taken
+  Record a procedure (its participants and the entities it brought out), a measurement (the data it acquired, and of what) or an occurrence
   """
-  recordMeasurement(input: RecordMeasurementInput!): MeasurementEvent!
-
-  """
-  Record one time a protocol was done, its participants, and the entities it brought out
-  """
-  recordProtocolEvent(input: RecordProtocolEventInput!): ProtocolEvent!
+  recordEvent(input: RecordEventInput!): Event!
 
   """
   Say a table is what a project's readout read (its version, how many members): what an export does once it has written the table. Refused to anyone blind to the project
@@ -14293,6 +14321,9 @@ type Mutation {
   """Relabel, redescribe or recategorize a kind"""
   updateEntityKind(input: UpdateEntityKindInput!): EntityKind!
 
+  """Edit an event in place; its history keeps what it was"""
+  updateEvent(input: UpdateEventInput!): Event!
+
   """
   Rename a file. Only the record changes: the stored bytes keep their key
   """
@@ -14332,9 +14363,6 @@ type Mutation {
   """
   updateLayer(input: UpdateLayerInput!): ImageLayer!
 
-  """Edit a measurement in place; its history keeps what it was"""
-  updateMeasurement(input: UpdateMeasurementInput!): MeasurementEvent!
-
   """
   Retune how a mesh layer is drawn: its material, wireframe, compositing, and which table column colours its objects. A patch -- an omitted field keeps its value
   """
@@ -14367,9 +14395,6 @@ type Mutation {
   Edit a protocol; the save is its next version, and recorded events keep theirs
   """
   updateProtocol(input: UpdateProtocolInput!): Protocol!
-
-  """Edit an event in place; its history keeps what it was"""
-  updateProtocolEvent(input: UpdateProtocolEventInput!): ProtocolEvent!
 
   """Relabel a relation type or change the kinds it may point to (curators)"""
   updateRelationType(input: UpdateRelationTypeInput!): RelationType!
@@ -15710,8 +15735,10 @@ input PartOrder @oneOf {
 
 """An entity in a role of an event"""
 type Participant {
+  """How it took part: ACTED_ON, APPLIED or OUT (brought out by the event)"""
+  direction: RoleDirection
   entity: Entity!
-  event: ProtocolEvent!
+  event: Event!
   id: ID!
 
   """
@@ -16181,8 +16208,8 @@ type Placement {
   current: Boolean!
   entity: Entity!
 
-  """The protocol event that put it there, if it was part of one"""
-  event: ProtocolEvent
+  """The event that put it there, if it was part of one"""
+  event: Event
   id: ID!
 
   """Said when it was put there"""
@@ -16192,8 +16219,8 @@ type Placement {
   """Who put it there"""
   placedBy: User
 
-  """The protocol event that took it out or moved it on, if any"""
-  removalEvent: ProtocolEvent
+  """The event that took it out or moved it on, if any"""
+  removalEvent: Event
 
   """Said when it was taken out: used up, thrown away"""
   removalNote: String
@@ -17013,8 +17040,8 @@ type Protocol {
   """
   document: JSON
 
-  """Its events, every version followed"""
-  events(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
+  """Its events (procedures and measurements), every version followed"""
+  events(filters: EventFilter, ordering: [EventOrder!]! = [], pagination: OffsetPaginationInput): [Event!]!
   id: ID!
 
   """Every picture any of its versions showed: kept while the protocol is"""
@@ -17032,108 +17059,6 @@ type Protocol {
 
   """Every version, newest first: who changed what, when"""
   versions: [ProtocolVersion!]!
-}
-
-"""
-One time a protocol was done. Edited in place: `versions` and `participantChanges` keep what it was
-"""
-type ProtocolEvent {
-  createdAt: DateTime!
-  createdThrough: Task
-  creator: User
-
-  """
-  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
-  """
-  descriptors: JSON!
-  end: DateTime
-  id: ID!
-  note: String
-
-  """
-  Its parameter values, keyed as the protocol declares them; empty for a user blind to what was used
-  """
-  parameters: JSON!
-
-  """
-  Each participant added, changed or taken off, oldest first; withheld roles left out for a user blind to them
-  """
-  participantChanges: [ParticipantChange!]!
-
-  """
-  Who took part, in which role; APPLIED roles withheld from a user blind to what was used
-  """
-  participants: [Participant!]!
-  protocol: Protocol!
-
-  """The version of its protocol it followed, pinned when it was recorded"""
-  protocolVersion: ProtocolVersion!
-
-  """One up per edit: send it with an edit, which is refused if it moved"""
-  revision: Int!
-
-  """When it began; null when no one knows"""
-  start: DateTime
-
-  """
-  Every version, oldest first: who saved what, when; parameters empty for a user blind to what was used
-  """
-  versions: [EventVersion!]!
-
-  """
-  Whether you see it without what was used: you are blind to its protocol in a project
-  """
-  withheld: Boolean!
-}
-
-input ProtocolEventFilter {
-  AND: ProtocolEventFilter
-  DISTINCT: Boolean
-  NOT: ProtocolEventFilter
-  OR: ProtocolEventFilter
-
-  """Only events that started at or after this"""
-  after: DateTime
-
-  """Only events that started at or before this"""
-  before: DateTime
-
-  """Filter for items created after this datetime"""
-  createdAfter: DateTime
-
-  """Filter for items created before this datetime"""
-  createdBefore: DateTime
-
-  """Only events this entity took part in"""
-  entity: ID
-  id: ID
-
-  """Filter by list of IDs"""
-  ids: [ID!]
-
-  """Filter by the creator's subject ID"""
-  owner: ID
-
-  """
-  Only events of a project's entities, their parts, and what its members are part of
-  """
-  project: ID
-
-  """Only events of this protocol, whichever version they followed"""
-  protocol: ID
-
-  """Only events that followed this version (a `ProtocolVersion` id)"""
-  protocolVersion: ID
-
-  """
-  Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
-  """
-  requires: [DescriptorConstraintInput!]
-}
-
-input ProtocolEventOrder @oneOf {
-  createdAt: Ordering
-  start: Ordering
 }
 
 input ProtocolFilter {
@@ -17462,6 +17387,14 @@ type Query {
   """List the kinds of things (Animal, Cell, MAP2)"""
   entityKinds(filters: EntityKindFilter, ordering: [EntityKindOrder!]! = [], pagination: OffsetPaginationInput): [EntityKind!]!
 
+  """Get an event by ID"""
+  event(id: ID!): Event!
+
+  """
+  List events: procedures done, measurements taken, and what happened on its own
+  """
+  events(filters: EventFilter, ordering: [EventOrder!]! = [], pagination: OffsetPaginationInput): [Event!]!
+
   """
   The features of things a place (a dataset, a shape: its identifier and id) may link to, as `soma of Neuron 7`, matching every word typed
   """
@@ -17629,12 +17562,6 @@ type Query {
   """
   measuredRoots(filters: MeasuredRootFilter = null, kinds: [LineageNodeKind!] = null, pagination: OffsetPaginationInput = null): [RootNode!]!
 
-  """Get a measurement by ID"""
-  measurementEvent(id: ID!): MeasurementEvent!
-
-  """List measurements: each time data was acquired, of what and where"""
-  measurementEvents(filters: MeasurementEventFilter, ordering: [MeasurementEventOrder!]! = [], pagination: OffsetPaginationInput): [MeasurementEvent!]!
-
   """List the memberships of the current organization (excluding bots)"""
   members: [Membership!]!
 
@@ -17791,12 +17718,6 @@ type Query {
 
   """Get a protocol by ID"""
   protocol(id: ID!): Protocol!
-
-  """Get a protocol event by ID"""
-  protocolEvent(id: ID!): ProtocolEvent!
-
-  """List protocol events"""
-  protocolEvents(filters: ProtocolEventFilter, ordering: [ProtocolEventOrder!]! = [], pagination: OffsetPaginationInput): [ProtocolEvent!]!
 
   """List protocols"""
   protocols(filters: ProtocolFilter, ordering: [ProtocolOrder!]! = [], pagination: OffsetPaginationInput): [Protocol!]!
@@ -18127,32 +18048,37 @@ enum ReadoutWithin {
   SELF
 }
 
-"""One time data was acquired"""
-input RecordMeasurementInput {
+"""
+One thing that happened: a procedure (`protocol`, `participants`), a measurement (`measured`), or an occurrence (`name`, `participants`)
+"""
+input RecordEventInput {
+  """PROCEDURE (default), MEASUREMENT or OCCURRENCE"""
+  category: EventCategory! = PROCEDURE
   end: DateTime
+
+  """(MEASUREMENT) The data it acquired, and of what"""
   measured: [MeasuredInput!] = null
 
-  """What it was: Head CT, Confocal (default: its protocol's name)"""
+  """
+  What it was: Head CT, Death (required for an occurrence; else its protocol's name)
+  """
   name: String = null
   note: String = null
   parameters: JSON = null
 
-  """The recipe it followed; `parameters` are checked against it"""
+  """
+  Who took part (never in a measurement). An occurrence's participants name their own roles: OUT when new (a litter), else ACTED_ON
+  """
+  participants: [ParticipantInput!] = null
+
+  """
+  The recipe it followed: required for a procedure, refused for an occurrence; `parameters` are checked against it
+  """
   protocol: ID = null
 
-  """When it began (default: its data's acquisition window; else unknown)"""
-  start: DateTime = null
-}
-
-"""One time a protocol was done"""
-input RecordProtocolEventInput {
-  end: DateTime = null
-  note: String = null
-  parameters: JSON = null
-  participants: [ParticipantInput!] = null
-  protocol: ID!
-
-  """When it began; left out, unknown"""
+  """
+  When it began; left out, a measurement spans its data's acquisition windows, anything else is unknown
+  """
   start: DateTime = null
 }
 
@@ -18206,8 +18132,8 @@ type Relation {
   createdAt: DateTime!
   creator: User
 
-  """The protocol event that shows it; null, it is asserted"""
-  event: ProtocolEvent
+  """The event that shows it; null, it is asserted"""
+  event: Event
   id: ID!
   source: Entity!
 
@@ -19913,7 +19839,7 @@ type ShownKind {
   asserted: Boolean!
 
   """The events that put it there, oldest first"""
-  events: [ProtocolEvent!]!
+  events: [Event!]!
   kind: EntityKind!
 
   """
@@ -22536,6 +22462,25 @@ input UpdateEntityKindInput {
 }
 
 """
+Edit an event: what it leaves out stays, null clears; `participants` replaces the list; a measurement's data stays filed under it
+"""
+input UpdateEventInput {
+  end: DateTime
+  id: ID!
+  name: String
+  note: String
+  parameters: JSON
+  participants: [ParticipantInput!]
+
+  """(MEASUREMENT) another recipe, followed as it is today; null, none"""
+  protocol: ID
+
+  """The revision you read: refused if someone edited it since"""
+  revision: Int = null
+  start: DateTime
+}
+
+"""
 Input for renaming a file. The name is the whole of what is editable: the bytes are the store's, and a different file is a new upload
 """
 input UpdateFileInput {
@@ -22646,24 +22591,6 @@ input UpdateLayerInput {
   renderGraph: LayerRenderGraphInput = null
   scene: ID = null
   visible: Boolean = null
-}
-
-"""
-Edit a measurement: what it leaves out stays, null clears; its data stays filed under it
-"""
-input UpdateMeasurementInput {
-  end: DateTime
-  id: ID!
-  name: String
-  note: String
-  parameters: JSON
-
-  """Another recipe, followed as it is today; null, none"""
-  protocol: ID
-
-  """The revision you read: refused if someone edited it since"""
-  revision: Int = null
-  start: DateTime
 }
 
 """
@@ -22854,21 +22781,6 @@ input UpdateProjectInput {
   description: String = null
   id: ID!
   name: String = null
-}
-
-"""
-Edit an event: what it leaves out stays, null clears; `participants` replaces the list
-"""
-input UpdateProtocolEventInput {
-  end: DateTime
-  id: ID!
-  note: String
-  parameters: JSON
-  participants: [ParticipantInput!]
-
-  """The revision you read: refused if someone edited it since"""
-  revision: Int = null
-  start: DateTime
 }
 
 """
@@ -23515,7 +23427,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MeasurementEvent | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ProtocolEvent | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

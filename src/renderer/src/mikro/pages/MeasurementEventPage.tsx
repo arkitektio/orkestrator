@@ -1,13 +1,12 @@
 import { useDialog } from "@/core/dialogs/registry";
-import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { MikroMeasurementEvent, MikroProtocol } from "@/core/linkers";
+import { MikroEvent, MikroProtocol } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { useMemo } from "react";
-import { useGetMeasurementEventQuery } from "../api/graphql";
+import type { DetailEventFragment } from "../api/graphql";
 import { dayLabel, formatParameters } from "../components/entity/entityFacts";
 import { EventHistory } from "../components/entity/EventHistory";
-import { measurementName } from "../components/entity/Measurements";
+import { eventName } from "../components/entity/Measurements";
 import { documentOf, ProcedureView, VersionNote } from "../components/entity/ProtocolDocument";
 import { mentionedFromProtocol } from "../components/protocol/roleMentions";
 import { mentionedFromParameters } from "../components/protocol/parameterMentions";
@@ -18,24 +17,24 @@ import { Panel, When, who } from "../components/knowledge/parts";
 import { MentionTable } from "../components/knowledge/tables";
 import { MIKRO_HELP } from "../help";
 
-export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQuery, ({ data }) => {
-  const measurement = data.measurementEvent;
+/** A measurement: the data it acquired, of what, and the steps it followed. */
+export const MeasurementEventPage = ({ event: measurement }: { event: DetailEventFragment }) => {
   const { openDialog } = useDialog();
   const { protocol, protocolVersion: version } = measurement;
-  const name = measurementName(measurement);
+  const name = eventName(measurement);
   const title = `${name}, ${dayLabel(measurement.start)}`;
   const steps = useMemo(() => documentOf(version), [version]);
   const mentioned = useMemo(() => mentionedFromProtocol(version?.roles ?? []), [version]);
   const noted = useMemo(() => mentionedFromParameters(version?.parameters ?? [], measurement.parameters), [version, measurement.parameters]);
 
   return (
-    <MikroMeasurementEvent.ModelPage
+    <MikroEvent.ModelPage
       object={{ ...measurement, name: title }}
       title={title}
-      help={MIKRO_HELP.measurementEvent}
+      help={MIKRO_HELP.event}
       crumbs={{ [measurement.id]: title }}
       trail={protocol ? [{ to: MikroProtocol.linkBuilder(protocol.id), label: protocol.name }] : []}
-      actions={<MikroMeasurementEvent.Actions object={measurement} />}
+      actions={<MikroEvent.Actions object={measurement} />}
       pageActions={
         <>
           <Button variant="outline" size="sm" onClick={() => openDialog("recordmeasurement", { measurement: measurement.id }, { size: "large" })}>
@@ -46,15 +45,15 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
             size="sm"
             onClick={() =>
               openDialog(
-                "changemeasurementtime",
-                { measurement: measurement.id, revision: measurement.revision, start: measurement.start, end: measurement.end },
+                "changeeventtime",
+                { event: measurement.id, revision: measurement.revision, start: measurement.start, end: measurement.end },
                 { size: "small" },
               )
             }
           >
             Change time
           </Button>
-          <Button variant="outline" size="sm" onClick={() => openDialog("deletemeasurement", { measurement: measurement.id }, { size: "small" })}>
+          <Button variant="outline" size="sm" onClick={() => openDialog("deleteevent", { event: measurement.id }, { size: "small" })}>
             Delete
           </Button>
         </>
@@ -77,7 +76,7 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
         </Sidebars.Tab>
       }
       defaultSidebar="Info"
-      sidebarKey="MeasurementEventDetail"
+      sidebarKey="EventDetail"
     >
       <PageBody>
         <ObjectHeader
@@ -104,8 +103,6 @@ export const MeasurementEventPage = asDetailQueryRoute(useGetMeasurementEventQue
         )}
         <EventHistory versions={measurement.versions} />
       </PageBody>
-    </MikroMeasurementEvent.ModelPage>
+    </MikroEvent.ModelPage>
   );
-});
-
-export default MeasurementEventPage;
+};
