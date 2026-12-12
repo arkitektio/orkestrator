@@ -7,7 +7,12 @@
       const result: PossibleTypesResultData = {
   "possibleTypes": {
     "_Entity": [
-      "MediaStore"
+      "App",
+      "Client",
+      "MediaStore",
+      "Organization",
+      "Release",
+      "User"
     ]
   }
 };

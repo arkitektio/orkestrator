@@ -1,0 +1,19 @@
+mutation RestoreDokumentsTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+
+mutation PurgeDokumentsTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+
+mutation ArchiveFile($id: ID!, $reason: String) {
+  archiveFile(input: { id: $id, reason: $reason }) {
+    ...File
+  }
+}
+
+mutation UnarchiveFile($id: ID!) {
+  unarchiveFile(input: { id: $id }) {
+    ...File
+  }
+}

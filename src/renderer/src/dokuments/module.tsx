@@ -1,6 +1,7 @@
 import { defineModule } from "@/core/modules/host/define";
 import { shareWorkflowOperation } from "@/core/collaborations/shareWorkflow";
 import { ShareWorkflowDocument } from "./api/graphql";
+import { DOKUMENTS_DIALOGS } from "./dialogRegistry";
 import { DocumentDisplay } from "./displays/DocumentDisplay";
 import { FileDisplay } from "./displays/FileDisplay";
 import { PageDisplay } from "./displays/PageDisplay";
@@ -16,6 +17,7 @@ export const DOKUMENTS_MODULE = defineModule({
     operations: { "dokuments.shareWorkflow": shareWorkflowOperation(service.key, ShareWorkflowDocument) },
     page: () => import("./DokumentsModule"),
     navLinks: DOKUMENTS_NAV_LINKS,
+    dialogs: DOKUMENTS_DIALOGS,
     displays: {
       "@dokuments/file": FileDisplay,
       "@dokuments/document": DocumentDisplay,

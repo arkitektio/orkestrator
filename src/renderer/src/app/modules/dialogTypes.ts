@@ -1,5 +1,6 @@
 import type { ALPAKA_DIALOGS } from "@/alpaka/dialogRegistry";
 import type { BANK_DIALOGS } from "@/bank/dialogRegistry";
+import type { DOKUMENTS_DIALOGS } from "@/dokuments/dialogRegistry";
 import type { ELEKTRO_DIALOGS } from "@/elektro/dialogRegistry";
 import type { FLUSS_DIALOGS } from "@/fluss/dialogRegistry";
 import type { KABINET_DIALOGS } from "@/kabinet/dialogRegistry";
@@ -20,6 +21,7 @@ import type { HostDialogs } from "@/core/dialogs/host";
  */
 export type ModuleDialogs = typeof ALPAKA_DIALOGS &
   typeof BANK_DIALOGS &
+  typeof DOKUMENTS_DIALOGS &
   typeof ELEKTRO_DIALOGS &
   typeof FLUSS_DIALOGS &
   typeof KABINET_DIALOGS &

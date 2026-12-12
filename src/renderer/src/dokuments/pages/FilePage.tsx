@@ -6,7 +6,12 @@ import { Button } from "@/core/ui/button";
 import { PageAction } from "@/core/ui/page-action";
 import { Card } from "@/core/ui/card";
 import { DokumentsDocument, DokumentsFile, LovekitStream } from "@/core/linkers";
+import { useDialog } from "@/core/dialogs/registry";
+import { ArchivedBanner } from "@/core/lifecycle/ArchivedBanner";
+import { reportErrorAs, toast } from "@/core/notify";
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   DatabaseIcon,
   DownloadIcon,
   FileIcon,
@@ -14,7 +19,7 @@ import {
 } from "lucide-react";
 import { Arkitekt, useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useDokuments } from "../api/funcs";
-import { useGetFileQuery } from "../api/graphql";
+import { ListFilesDocument, useGetFileQuery, useUnarchiveFileMutation } from "../api/graphql";
 import { getDokumentsMediaUrl } from "../datalayer/dokumentsAccess";
 import { DOKUMENTS_HELP } from "../help";
 import { Separator } from "@/core/ui/separator";
@@ -51,6 +56,9 @@ export const FilePage = asDetailQueryRoute(
     const client = useDokuments();
     const datalayer = useDatalayerEndpoint();
     const profileId = Arkitekt.useActiveProfileId();
+    const { openDialog } = useDialog();
+    const archived = file?.archive;
+    const [unarchive, { loading: unarchiving }] = useUnarchiveFileMutation({ refetchQueries: [ListFilesDocument] });
 
     const handleDownload = async () => {
       if (file?.store && datalayer) {
@@ -82,6 +90,31 @@ export const FilePage = asDetailQueryRoute(
             >
               Download
             </PageAction>
+            {file &&
+              (archived ? (
+                <PageAction
+                  collapse="icon"
+                  icon={<ArchiveRestoreIcon className="w-4 h-4" />}
+                  size="sm"
+                  disabled={unarchiving}
+                  onClick={() =>
+                    unarchive({ variables: { id: file.id } })
+                      .then(() => toast.success("File unarchived"))
+                      .catch(reportErrorAs("Couldn't unarchive the file"))
+                  }
+                >
+                  Unarchive
+                </PageAction>
+              ) : (
+                <PageAction
+                  collapse="icon"
+                  icon={<ArchiveIcon className="w-4 h-4" />}
+                  size="sm"
+                  onClick={() => openDialog("dokumentsarchivefile", { id: file.id }, { size: "small" })}
+                >
+                  Archive
+                </PageAction>
+              ))}
             <DokumentsFile.ObjectButton alwaysShow object={file} />
           </>
         }
@@ -93,6 +126,11 @@ export const FilePage = asDetailQueryRoute(
           </Sidebars>
         }
       >
+        {archived && (
+          <div className="mb-4">
+            <ArchivedBanner archive={archived}>Read-only, with its documents and pages; kept in archive storage.</ArchivedBanner>
+          </div>
+        )}
         {/* Enhanced File Header / Title Area */}
         <div className="mb-6">
           <div className="flex items-center gap-4">

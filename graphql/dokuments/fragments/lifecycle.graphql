@@ -1,0 +1,21 @@
+fragment DokumentsTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+
+fragment DokumentsArchive on Archive {
+  id
+  reason
+  createdAt
+  user {
+    id
+    sub
+  }
+}

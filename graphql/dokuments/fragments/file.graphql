@@ -7,9 +7,15 @@ fragment File on File {
   store {
     ...MediaStore
   }
+  archive {
+    ...DokumentsArchive
+  }
 }
 
 fragment ListFile on File {
   id
   name
+  archive {
+    id
+  }
 }

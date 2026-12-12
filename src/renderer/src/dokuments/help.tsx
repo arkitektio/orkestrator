@@ -27,6 +27,16 @@ export const DOKUMENTS_HELP = {
       tips={[
         <>“No documents created yet” means the file has not been processed into a document so far.</>,
         <>Bucket, Storage Key and Storage Path say where the file lies in storage; you rarely need them.</>,
+        <>Press <b>Archive</b> for a file you no longer work with: it and its documents become read-only and leave the lists. Turn on <b>Archived</b> on the Files page to find it again.</>,
+      ]}
+    />
+  ),
+  trash: (
+    <PageHelp
+      intro="Deleted files, each with the documents and pages that went with it."
+      steps={[
+        <>Press <b>Restore</b> to bring the file back with its documents and pages.</>,
+        <>Admins can <b>Purge</b> it: deleted for good, its bytes are removed after a grace period.</>,
       ]}
     />
   ),

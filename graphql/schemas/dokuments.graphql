@@ -16,10 +16,68 @@ input AddManyToCollaborationInput {
   objects: [CollaborationObjectRef!]!
 }
 
+type App {
+  id: ID!
+  identifier: String!
+}
+
+"""Rows archived together: read-only until unarchived."""
+type Archive {
+  """The app they were archived with."""
+  client: Client
+
+  """How many rows of each model went with it: {'app.Model': 3}."""
+  contents: JSON!
+
+  """When they were archived."""
+  createdAt: DateTime!
+  id: ID!
+
+  """Why they were archived."""
+  reason: String!
+
+  """The id of the row that was archived."""
+  rootId: ID!
+
+  """The model of the row that was archived, as `app.Model`."""
+  rootModel: String!
+
+  """The task they were archived under, if any."""
+  task: Task
+
+  """When they were unarchived; null while archived."""
+  unarchivedAt: DateTime
+
+  """Who unarchived them."""
+  unarchivedBy: User
+
+  """The app they were unarchived with."""
+  unarchivedClient: Client
+
+  """Who archived them."""
+  user: User
+}
+
+"""
+Archive a file: read-only and out of lists until unarchived; its bytes go cold
+"""
+input ArchiveFileInput {
+  id: ID!
+
+  """Why: the paperwork is done, kept for the record, ..."""
+  reason: String = null
+}
+
 """
 A number of bytes. 64-bit, unlike Int: serialized as a JSON number, and accepted as a number or a numeric string.
 """
 scalar ByteCount
+
+type Client {
+  clientId: String!
+  id: ID!
+  release: Release
+}
 
 """
 What a guest granted it sees of the organization: the objects put in it, and what is part of them.
@@ -141,6 +199,11 @@ input DocumentFilter {
   NOT: DocumentFilter
   OR: DocumentFilter
 
+  """
+  Archived rows (true) or active ones (false). Lists leave archived rows out unless asked
+  """
+  archived: Boolean = null
+
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
   id: ID
@@ -154,6 +217,11 @@ input DocumentFilter {
 }
 
 type File {
+  """
+  The archiving holding it: who archived it, when and why. Null while it is active
+  """
+  archive: Archive
+
   """The documents that reference this file"""
   documents(filters: DocumentFilter, pagination: OffsetPaginationInput): [Document!]!
   id: ID!
@@ -173,6 +241,11 @@ input FileFilter {
   DISTINCT: Boolean
   NOT: FileFilter
   OR: FileFilter
+
+  """
+  Archived rows (true) or active ones (false). Lists leave archived rows out unless asked
+  """
+  archived: Boolean = null
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
@@ -215,6 +288,11 @@ type GeneralMediaAccessGrant {
   status: String!
 }
 
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+
 """Temporary S3 credentials for reading a media object."""
 type MediaAccessGrant {
   accessKey: String!
@@ -245,9 +323,20 @@ type MediaStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a media object."""
@@ -279,6 +368,11 @@ type Mutation {
   """
   addToCollaboration(input: CollaborationObjectInput!): Collaboration!
 
+  """
+  Archive a file with its documents and pages: read-only and out of lists until unarchived; its bytes move to the archive tier
+  """
+  archiveFile(input: ArchiveFileInput!): File!
+
   """Create a new document"""
   createDocument(input: CreateDocumentInput!): Document!
 
@@ -290,7 +384,9 @@ type Mutation {
   """
   deleteCollaboration(key: ID!): ID!
 
-  """Delete an existing file"""
+  """
+  Move a file, its documents and their pages to the trash: restorable until purged
+  """
   deleteFile(input: DeleteFileInput!): ID!
 
   """Finalize an upload after the client has written the object."""
@@ -298,6 +394,11 @@ type Mutation {
 
   """Create a file from file-like data"""
   fromFileLike(input: FromFileLike!): File!
+
+  """
+  Delete a trashing's rows for good; their bytes are collected after the grace period. Admins only
+  """
+  purgeTrash(id: ID!): ID!
 
   """
   Reissue upload credentials for a media upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit
@@ -322,10 +423,18 @@ type Mutation {
   """
   requestMediaUpload(input: RequestMediaUploadInput!): MediaUploadGrant!
 
+  """Bring back everything a trashing took"""
+  restoreTrash(id: ID!): ID!
+
   """
   Put what a workflow (its root task) created in dokuments in a collaboration, as it is now: what it makes later is not. A document or page made in the workflow for a file made before it, and not shared, is left out and reported; `dryRun` only says what would be put in
   """
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
+
+  """
+  Unarchive a file: writable and listed again, its bytes back in the hot tier; the archive keeps who did it
+  """
+  unarchiveFile(input: UnarchiveFileInput!): File!
 }
 
 type OCRPageResult {
@@ -358,6 +467,13 @@ input OffsetPaginationInput {
   offset: Int! = 0
 }
 
+type Organization {
+  id: ID!
+
+  """The organization across issuers and services: `<issuer>#<org>`"""
+  identifier: String!
+}
+
 type Page {
   """
   The content of the page as a flat string. Null when no text was recognised on it.
@@ -376,6 +492,11 @@ input PageFilter {
   NOT: PageFilter
   OR: PageFilter
 
+  """
+  Archived rows (true) or active ones (false). Lists leave archived rows out unless asked
+  """
+  archived: Boolean = null
+
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
   id: ID
@@ -391,6 +512,11 @@ input PageFilter {
 type Query {
   _entities(representations: [_Any!]!): [_Entity]!
   _service: _Service!
+
+  """
+  The organization's archivings, newest first; ended ones carry who unarchived them
+  """
+  archives: [Archive!]!
 
   """Get a single collaboration by its key (lok's): what was put in it here"""
   collaboration(key: ID!): Collaboration!
@@ -419,10 +545,21 @@ type Query {
     id: ID!
   ): Page!
   pages(filters: PageFilter, pagination: OffsetPaginationInput): [Page!]!
+
+  """
+  The organization's trashed files and datasets, newest first: restorable until purged
+  """
+  trashes: [Trash!]!
 }
 
 input RefreshUploadInput {
   storeId: String!
+}
+
+type Release {
+  app: App!
+  id: ID!
+  version: String!
 }
 
 input RequestGeneralMediaAccessInput {
@@ -484,6 +621,14 @@ type SkippedObject {
   wholeIdentifier: String
 }
 
+"""How hot a store's bytes are kept."""
+enum StorageTier {
+  ARCHIVE
+  AUTO
+  COOL
+  HOT
+}
+
 input StrFilterLookup {
   contains: String
   endsWith: String
@@ -507,6 +652,108 @@ input StrFilterLookup {
 type Subscription {
   """Subscribe to real-time file updates"""
   files(dataset: ID = null): FileEvent!
+}
+
+"""A verified provenance task under which changes were made."""
+type Task {
+  """The executing agent client id."""
+  agentClientId: String!
+
+  """The executing agent user sub."""
+  agentSub: String!
+
+  """The SHA-256 of the canonicalized args."""
+  argsHash: String!
+
+  """The args canonicalization algorithm/version."""
+  argsHashAlgorithm: String!
+
+  """The root human causer."""
+  assigner: User
+
+  """The raw root human causer sub."""
+  assignerSub: String!
+
+  """The immediate causer of this hop."""
+  callerSub: String!
+  createdAt: DateTime!
+  id: ID!
+
+  """The provenance issuer id."""
+  issuer: String!
+
+  """The organization the task ran in."""
+  organization: Organization!
+
+  """The immediate parent task id, if any."""
+  parentTaskId: String
+
+  """The root task id of the whole causal tree."""
+  rootTaskId: String!
+
+  """This task id."""
+  taskId: String!
+
+  """The unique single-use token id."""
+  tokenId: String!
+}
+
+"""Rows trashed together: restorable until purged."""
+type Trash {
+  """The app they were trashed with."""
+  client: Client
+
+  """How many rows of each model went with it: {'app.Model': 3}."""
+  contents: JSON!
+
+  """When they were trashed."""
+  createdAt: DateTime!
+  id: ID!
+
+  """The id of the row that was trashed."""
+  rootId: ID!
+
+  """The model of the row that was trashed, as `app.Model`."""
+  rootModel: String!
+
+  """The task they were trashed under, if any."""
+  task: Task
+
+  """Who trashed them."""
+  user: User
+}
+
+"""Unarchive a file: writable and listed again"""
+input UnarchiveFileInput {
+  id: ID!
+}
+
+type User {
+  activeOrganization: Organization
+
+  """The family name, if the issuer sends one."""
+  familyName: String
+
+  """The given name, if the issuer sends one."""
+  givenName: String
+  id: ID!
+
+  """The user's locale (BCP47), if the issuer sends one."""
+  locale: String
+
+  """The full name, if the issuer sends one."""
+  name: String
+
+  """A casual name, if the issuer sends one."""
+  nickname: String
+
+  """URL of the profile picture, if the issuer sends one."""
+  picture: String
+  preferredUsername: String!
+  sub: String!
+
+  """The user's IANA time zone, if the issuer sends one."""
+  zoneinfo: String
 }
 
 """
@@ -538,7 +785,7 @@ type WorkflowShare {
 
 scalar _Any
 
-union _Entity = MediaStore
+union _Entity = App | Client | MediaStore | Organization | Release | User
 
 type _Service {
   sdl: String!

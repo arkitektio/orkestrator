@@ -8,6 +8,7 @@ import PagePage from "./pages/PagePage";
 import { NotFound } from "@/core/layout/fallbacks/NotFound";
 import DocumentsPage from "./pages/DocumentsPage";
 import FilesPage from "./pages/FilesPage";
+import TrashPage from "./pages/TrashPage";
 interface Props { }
 
 export const Module: React.FC<Props> = (_props) => {
@@ -20,6 +21,7 @@ export const Module: React.FC<Props> = (_props) => {
         <Route index element={<HomePage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="files" element={<FilesPage />} />
+        <Route path="trash" element={<TrashPage />} />
         {/* Pages belong to a document. */}
         <Route path="pages" element={<Navigate to="../documents" relative="path" replace />} />
         <Route path="*" element={<NotFound />} />
