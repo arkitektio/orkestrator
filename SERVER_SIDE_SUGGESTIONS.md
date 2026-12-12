@@ -15,6 +15,25 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### Channel labelling: only stains applied to what was measured (from 2026-12-12)
+
+`channelLabelling(dataset)` labels dataset 587 ("Synpo CFP G CA1 neu.lif",
+which measures F2 demo3-3 S4) wrongly. Its c0, "Leica/ECFP", reads
+"detects antiRBAlexa468 (NAME)" and "shows rbB4Spec (DERIVED)". The sample's
+only staining on record is Immunostaining GFP: chicken anti-GFP, then goat
+anti-chicken Alexa 488. Nothing applied antiRBAlexa468 to it.
+
+- **DERIVED:** draw a shown kind only from stains applied to a measured
+  entity (or something it is part of / was made from) before `acquiredAt`.
+  The reagent catalogue (what bears what, what binds what) should not count
+  on its own. `ShownKind.events` should then never be empty for DERIVED.
+- **NAME:** match a channel's label against the fluorophores the sample's
+  stains carry first. "ECFP" should not land on an Alexa 468 conjugate.
+  Say which label or alias matched (`DetectedFluorophore.matched: String`).
+- Until then the channel card lists each DERIVED claim's staining events with
+  whom they were done to. A claim with none is flagged "No staining on record
+  applied this".
+
 ### What an event leaves out, by role (from 2026-12-12)
 
 The lineage graph (`mikro/components/entitygraph`, the Lineage view of

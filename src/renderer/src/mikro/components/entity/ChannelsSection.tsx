@@ -1,4 +1,4 @@
-import { MikroEntityKind } from '@/core/linkers'
+import { MikroEntity, MikroEntityKind, MikroEvent } from '@/core/linkers'
 import { reportError } from '@/core/notify'
 import type { Object } from '@/core/types'
 import { Button } from '@/core/ui/button'
@@ -8,6 +8,7 @@ import { Fragment } from 'react'
 import {
   ChannelEvidence,
   type ChannelLabellingQuery,
+  RoleDirection,
   ClassVerb,
   type KindRefFragment,
   useChannelLabellingQuery,
@@ -37,11 +38,56 @@ const Evidence = ({ source }: { source: ChannelEvidence }) => (
 
 type Shown = Reading['shows'][number]
 
+/**
+ * Where a derived claim comes from: each staining event on record, when, and
+ * what it was done to; so a stain of a neighbour (another section on the same
+ * slide) is seen for what it is. None on record is said outright.
+ */
+const StainEvents = ({ shown }: { shown: Shown }) => {
+  if (shown.events.length === 0) {
+    return (
+      <p className="flex items-start gap-1 text-xs text-amber-600 dark:text-amber-400">
+        <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+        No staining on record applied this: it follows from the fluorophore alone.
+      </p>
+    )
+  }
+  return (
+    <ul className="grid gap-0.5 pl-1 text-xs text-muted-foreground">
+      {shown.events.map((event) => {
+        const doneTo = event.participants.filter((p) => p.direction === RoleDirection.Through)
+        return (
+          <li key={event.id} className="min-w-0">
+            <MikroEvent.DetailLink object={{ id: event.id }} className="text-foreground hover:underline">
+              {event.protocol?.name ?? 'Event'}
+            </MikroEvent.DetailLink>
+            {event.start && <span> · {new Date(event.start).toLocaleDateString('sv-SE')}</span>}
+            {doneTo.length > 0 && (
+              <span>
+                {' · on '}
+                {doneTo.map((p, i) => (
+                  <Fragment key={p.id}>
+                    {i > 0 && ', '}
+                    <MikroEntity.DetailLink object={{ id: p.entity.id }} className="text-foreground hover:underline">
+                      {p.entity.name}
+                    </MikroEntity.DetailLink>
+                  </Fragment>
+                ))}
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /** The bonds a shown kind was reached by: ★ fluorophore · the reagent bearing it › what that binds › … › the kind. */
 const BondChain = ({ shown }: { shown: Shown }) => {
   const [fluorophore, ...reagents] = shown.path
   if (!fluorophore) return null
   return (
+    <div className="grid gap-1">
     <div className="flex flex-wrap items-center gap-1 text-xs">
       <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5">
         <Sparkle className="size-3 text-primary" />
@@ -61,6 +107,8 @@ const BondChain = ({ shown }: { shown: Shown }) => {
       <span className="rounded-full bg-muted px-1.5 py-0.5">
         <Kind kind={shown.kind} />
       </span>
+    </div>
+    <StainEvents shown={shown} />
     </div>
   )
 }

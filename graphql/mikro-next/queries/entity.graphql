@@ -285,6 +285,15 @@ query ChannelLabelling($dataset: ID!) {
             id
             name
           }
+          participants {
+            id
+            role
+            direction
+            entity {
+              id
+              name
+            }
+          }
         }
       }
       conflict

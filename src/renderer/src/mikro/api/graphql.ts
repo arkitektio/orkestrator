@@ -27825,7 +27825,7 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
         ) | null, path: Array<(
           { __typename?: 'EntityKind' }
           & KindRefFragment
-        )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null }> }> }> } };
+        )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -46187,6 +46187,15 @@ export const ChannelLabellingDocument = gql`
           protocol {
             id
             name
+          }
+          participants {
+            id
+            role
+            direction
+            entity {
+              id
+              name
+            }
           }
         }
       }

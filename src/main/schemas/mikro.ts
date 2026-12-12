@@ -23547,7 +23547,7 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null }> }> }> } };
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -32643,6 +32643,15 @@ export const ChannelLabellingDocument = gql`
           protocol {
             id
             name
+          }
+          participants {
+            id
+            role
+            direction
+            entity {
+              id
+              name
+            }
           }
         }
       }
