@@ -5,25 +5,17 @@ import {
   activeTraceOn,
   isEnhanceableTool,
   useRoiDrawingStore,
+  useRoiDrawingStoreApi,
   type AnnotateTool,
 } from "./roiDrawingStore";
 import { isAnnotateToolAvailable } from "./modeCompat";
-import { MarkingPicker } from "./marking/MarkingPicker";
-import {
-  Square,
-  Circle,
-  CircleDot,
-  Box,
-  Brush,
-  Crosshair,
-  Minus,
-  MousePointer2,
-  Pentagon,
-  Pencil,
-  Sparkles,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
+import { asksMarking, MarkingChip, ToolMarkingContent, useMarkingStart } from "./marking/ToolMarking";
+import { annotationKindOfTool, marksDrawn } from "./marking/markingTarget";
+import { Brush, MousePointer2, Sparkles } from "lucide-react";
+import { AnnotationKind } from "@/mikro/api/graphql";
+import { SHAPE_ICON } from "@/mikro/components/entity/shapeIcons";
+import { useEffect, useRef, useState } from "react";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { BarTooltip } from "../../platform/layerui/BarTooltip";
 import {
   applicableEnhancers,
@@ -41,16 +33,17 @@ const TOOLS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { tool: "SELECT", label: "Select", icon: MousePointer2 },
-  { tool: "RECTANGLE", label: "Rect", icon: Square },
-  { tool: "ELLIPSE", label: "Ellipse", icon: Circle },
-  { tool: "POLYGON", label: "Polygon", icon: Pentagon },
+  // Shape tools draw with the symbols features name their shapes by (`SHAPE_ICON`).
+  { tool: "RECTANGLE", label: "Rect", icon: SHAPE_ICON[AnnotationKind.Rectangle] },
+  { tool: "ELLIPSE", label: "Ellipse", icon: SHAPE_ICON[AnnotationKind.Ellipse] },
+  { tool: "POLYGON", label: "Polygon", icon: SHAPE_ICON[AnnotationKind.Polygon] },
   // Volumetric (3D-only): a probe click anchors the center, a second click
   // sets the radius.
-  { tool: "SPHERE", label: "Sphere", icon: CircleDot },
-  { tool: "CUBE", label: "Cube", icon: Box },
-  { tool: "POINT", label: "Point", icon: Crosshair },
-  { tool: "LINE", label: "Line", icon: Minus },
-  { tool: "PATH", label: "Path", icon: Pencil },
+  { tool: "SPHERE", label: "Sphere", icon: SHAPE_ICON[AnnotationKind.Sphere] },
+  { tool: "CUBE", label: "Cube", icon: SHAPE_ICON[AnnotationKind.Cube] },
+  { tool: "POINT", label: "Point", icon: SHAPE_ICON[AnnotationKind.Point] },
+  { tool: "LINE", label: "Line", icon: SHAPE_ICON[AnnotationKind.Line] },
+  { tool: "PATH", label: "Path", icon: SHAPE_ICON[AnnotationKind.Path] },
   // The skeleton brush (3D-only): paint a stroke over a bright structure,
   // the extracted centerline becomes a PATH annotation.
   { tool: "BRUSH", label: "Brush", icon: Brush },
@@ -139,8 +132,32 @@ export const AnnotationToolbar = () => {
   const traceOn = useRoiDrawingStore(activeTraceOn);
   const enhancerMessage = useRoiDrawingStore((s) => s.enhancerMessage);
   const shapeInProgress = useRoiDrawingStore((s) => s.shapeInProgress);
+  const drawingApi = useRoiDrawingStoreApi();
+  const markingStart = useMarkingStart(interactionMode === "ANNOTATE");
+  // The tool whose "what does it mark?" popover is open, over its button.
+  const [markingFor, setMarkingFor] = useState<AnnotateTool | null>(null);
+  const markingAnchor = useRef<HTMLButtonElement>(null);
 
   if (interactionMode !== "ANNOTATE") return null;
+
+  /**
+   * Picking a shape tool asks what its shapes mark, when the image is of a
+   * sample; picking it again toggles the question. A target picked for
+   * another shape does not carry over: the new shape is asked about afresh.
+   */
+  const pickTool = (tool: AnnotateTool) => {
+    const asks = !!markingStart && asksMarking(tool);
+    if (tool === activeTool) {
+      setMarkingFor(asks && markingFor !== tool ? tool : null);
+      return;
+    }
+    setActiveTool(tool);
+    const { markingTarget, setMarkingTarget } = drawingApi.getState();
+    const kind = annotationKindOfTool(tool);
+    if (markingTarget && kind && !marksDrawn(markingTarget, kind)) setMarkingTarget(null);
+    setMarkingFor(asks ? tool : null);
+  };
+  const markingTool = markingFor === activeTool ? markingFor : null;
 
   const tools = TOOLS.filter(({ tool }) =>
     isAnnotateToolAvailable(tool, { displayMode }),
@@ -188,23 +205,46 @@ export const AnnotationToolbar = () => {
           )}
         </span>
       </div>
-      <ButtonGroup>
-        {tools.map(({ tool, label, icon: Icon }) => {
-          const active = activeTool === tool;
-          return (
-            <BarTooltip key={tool} label={label}>
+      <Popover open={!!markingTool && !!markingStart} onOpenChange={(open) => !open && setMarkingFor(null)}>
+        <ButtonGroup>
+          {tools.map(({ tool, label, icon: Icon }) => {
+            const active = activeTool === tool;
+            const button = (
               <Button
+                ref={tool === markingTool ? markingAnchor : undefined}
                 variant={active ? "default" : "outline"}
                 size="xs"
                 className={active ? "h-7 w-8 p-0" : "h-7 w-8 bg-background p-0"}
-                onClick={() => setActiveTool(tool)}
+                onClick={() => pickTool(tool)}
               >
                 <Icon className="h-3.5 w-3.5" />
               </Button>
-            </BarTooltip>
-          );
-        })}
-      </ButtonGroup>
+            );
+            return (
+              <BarTooltip key={tool} label={label}>
+                {tool === markingTool ? <PopoverAnchor asChild>{button}</PopoverAnchor> : button}
+              </BarTooltip>
+            );
+          })}
+        </ButtonGroup>
+        {markingTool && markingStart && (
+          <PopoverContent
+            key={markingTool}
+            side="top"
+            align="center"
+            sideOffset={8}
+            className="w-80 gap-0 p-0"
+            // A click on the tool's own button toggles; it is not "outside".
+            onPointerDownOutside={(event) => {
+              if (markingAnchor.current?.contains(event.target as Node)) event.preventDefault();
+            }}
+            // Back to the scene, so Esc and Backspace reach the drawing session.
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <ToolMarkingContent start={markingStart} tool={markingTool} onDone={() => setMarkingFor(null)} />
+          </PopoverContent>
+        )}
+      </Popover>
       {enhancers.length > 0 && (
         <EnhancersButton
           key={enhancers.map((e) => e.id).join()}
@@ -212,7 +252,9 @@ export const AnnotationToolbar = () => {
         />
       )}
       {/* What each shape is said to be: a structure of the sample. */}
-      <MarkingPicker />
+      <MarkingChip
+        onOpen={markingStart && asksMarking(activeTool) ? () => setMarkingFor(markingTool ? null : activeTool) : null}
+      />
     </div>
   );
 };

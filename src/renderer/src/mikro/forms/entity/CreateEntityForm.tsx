@@ -24,12 +24,18 @@ const NEW_CATEGORIES = [KindCategory.Specimen, KindCategory.Structure];
 
 const TILE = "flex flex-col items-center gap-1.5 rounded-lg border border-border/60 p-3 text-center text-sm hover:bg-muted/40";
 
-/** Which kind of thing: each kind by its symbol, narrowed by typing; a name no kind has can be made one, of a category picked. */
-const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => void }) => {
+/**
+ * Which kind of thing: each kind by its symbol, narrowed by typing; a name no kind has can be made one, of a category picked.
+ * With `category`, only kinds of it, and a new one is made as it.
+ */
+const KindChoices = ({ onPick, category: only }: { onPick: (kind: ListEntityKindFragment) => void; category?: KindCategory }) => {
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 250);
   const { data, previousData, error } = useGetEntityKindsQuery({
-    variables: { filters: search ? { search } : undefined, pagination: { limit: 11 } },
+    variables: {
+      filters: search || only ? { search: search || undefined, category: only ? [only] : undefined } : undefined,
+      pagination: { limit: 11 },
+    },
     fetchPolicy: "cache-and-network",
   });
   const kinds = (data ?? previousData)?.entityKinds ?? [];
@@ -55,7 +61,7 @@ const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => voi
         })}
         {search &&
           !known &&
-          NEW_CATEGORIES.map((category) => {
+          (only ? [only] : NEW_CATEGORIES).map((category) => {
             const Icon = CATEGORY_ICON[category];
             return (
               <button key={category} type="button" className={`${TILE} border-dashed text-muted-foreground hover:text-foreground`} onClick={() => void make(category)} title={CATEGORY_HINT[category]}>
@@ -75,10 +81,11 @@ const KindChoices = ({ onPick }: { onPick: (kind: ListEntityKindFragment) => voi
 /**
  * A new thing, in two looks at most: which kind (by its symbol), then its
  * name. `kind` and `partOf` prefill from where it was asked for, and then the
- * kind is not asked again.
+ * kind is not asked again; `category` narrows the kinds offered (a structure
+ * added to a specimen from the annotate tools).
  */
-export const CreateEntityForm = ({ kind, partOf }: { kind?: string; partOf?: string }) => {
-  const [create] = useCreateEntityMutation({ refetchQueries: ["GetEntities", "GetEntity", "GetKindEntities"] });
+export const CreateEntityForm = ({ kind, partOf, category }: { kind?: string; partOf?: string; category?: KindCategory }) => {
+  const [create] = useCreateEntityMutation({ refetchQueries: ["GetEntities", "GetEntity", "GetKindEntities", "MarkingOptions", "MarkableFeatures"] });
   const submit = useGraphQLDialog(create, { errorTitle: "Couldn't make the entity" });
   const [searchEntities] = useEntityOptionsLazyQuery();
   const [picked, setPicked] = useState<ListEntityKindFragment | null>(null);
@@ -118,7 +125,7 @@ export const CreateEntityForm = ({ kind, partOf }: { kind?: string; partOf?: str
         </DialogHeader>
         <DialogBody className="gap-4">
           {choosing ? (
-            <KindChoices onPick={setPicked} />
+            <KindChoices onPick={setPicked} category={category} />
           ) : (
             <>
               {chosen && (

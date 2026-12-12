@@ -1,25 +1,31 @@
 import { useDebounce } from "@uidotdev/usehooks";
-import { Plus } from "lucide-react";
+import { PackagePlus, Plus, Tag } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/core/ui/button";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
+import { useHasRoles } from "@/core/connection/roles";
+import { useDialog } from "@/core/dialogs/registry";
 import { ErrorNote } from "@/core/ui/error-note";
 import {
   type AnnotationKind,
-  type KindFeaturesFragment,
+  KindCategory,
+  LineageNodeKind,
   type LineageRootInput,
+  type MarkableFeaturesQuery,
+  type MarkableInInput,
   type MarkingOptionsQuery,
+  useAddKindFeatureMutation,
+  useGetEntitiesQuery,
+  useMarkableFeaturesQuery,
   useMarkingOptionsQuery,
   useMarkingSamplesQuery,
-  useStructureKindsQuery,
 } from "../../api/graphql";
-import { featureLabel, offeredFeatures } from "./features";
+import { CURATOR_ROLES, featureKeyOf, featureLabel, linkableOf } from "./features";
+import { FeatureSymbol } from "./FeatureSymbol";
 import { type MarkingSample, markingLabel, samplesOf, scopesOf } from "./markingSamples";
 
 /** How far up its lineage the data looks for the sample it shows: a mask answers with its image's. */
 const SAMPLES_UP = 4;
-/** "New …" rows before anything is typed. */
-const NEW_ROWS = 6;
 
 export type MarkingOption = MarkingOptionsQuery["options"][number];
 
@@ -35,7 +41,26 @@ export type NewMarking = {
   within: string;
 };
 
-type NewRow = { key: string; kind: KindFeaturesFragment; feature: KindFeaturesFragment["features"][number] };
+/** `a point`, `an ellipse`, `a multi point`; `a shape` when any kind is asked about. */
+const shapeOf = (kind: AnnotationKind | null): string => {
+  if (!kind) return "a shape";
+  const word = kind.toLowerCase().replace(/_/g, " ");
+  return `${/^[aeiou]/.test(word) ? "an" : "a"} ${word}`;
+};
+
+type MarkableFeature = MarkableFeaturesQuery["features"][number];
+type FeatureKind = NonNullable<MarkableFeature["kind"]>;
+type NewRow = { key: string; kind: FeatureKind; feature: MarkableFeature };
+
+/** Where the structure kinds are looked for: the place picked, and the data the shape is drawn on. */
+const markableInOf = (start: LineageRootInput, within: string): MarkableInInput => ({
+  specimen: within,
+  dataset: start.kind === LineageNodeKind.Dataset ? start.id : undefined,
+  collection: start.kind === LineageNodeKind.AnnotationCollection ? start.id : undefined,
+});
+
+/** What refreshes once a kind has a new feature. */
+const AFTER_FEATURE = ["MarkableFeatures", "MarkingOptions", "GetEntityKind", "KindFeatures", "EntityKindFeatures"];
 
 /**
  * What a shape (drawn, or about to be) can be marked as: the features of the STRUCTUREs
@@ -54,6 +79,7 @@ export const MarkingSearch = ({
   onNew,
   footer,
   busy,
+  onLeave,
 }: {
   start: LineageRootInput;
   /** The shape's kind: only features a shape like it may be are offered. Null, any. */
@@ -65,6 +91,8 @@ export const MarkingSearch = ({
   onNew: (marking: NewMarking) => void;
   footer?: ReactNode;
   busy?: boolean;
+  /** Called before a dialog opens over the list (adding a structure): a popover closes. */
+  onLeave?: () => void;
 }) => {
   const [own, setOwn] = useState<string | null>(null);
   const picked = chosen === undefined ? own : chosen;
@@ -98,6 +126,7 @@ export const MarkingSearch = ({
       onNew={onNew}
       footer={footer}
       busy={busy}
+      onLeave={onLeave}
     />
   );
 };
@@ -127,6 +156,7 @@ const MarkingList = ({
   onNew,
   footer,
   busy,
+  onLeave,
 }: {
   start: LineageRootInput;
   sample: MarkingSample;
@@ -137,7 +167,9 @@ const MarkingList = ({
   onNew: (marking: NewMarking) => void;
   footer?: ReactNode;
   busy?: boolean;
+  onLeave?: () => void;
 }) => {
+  const { openDialog } = useDialog();
   const [typed, setTyped] = useState("");
   const search = useDebounce(typed.trim(), 200) || null;
   const scopes = scopesOf(sample);
@@ -147,24 +179,68 @@ const MarkingList = ({
     variables: { start, within, annotationKind, search },
     fetchPolicy: "cache-and-network",
   });
-  const kinds = useStructureKindsQuery({ variables: { search }, fetchPolicy: "cache-and-network" });
+  const markableIn = useMemo(() => markableInOf(start, within), [start, within]);
+  // New ones: the features the structure kinds inside the place DECLARE for a shape like
+  // this ("soma of a new Neuron"), as mikro answers: a feature taking anything is not offered.
+  const declared = useMarkableFeaturesQuery({
+    variables: { annotationKind, markableIn, search },
+    fetchPolicy: "cache-and-network",
+  });
+  // Whether anything is said to be in the place at all. With nothing, nothing in it can be
+  // marked or made more of: a structure is added to it first.
+  const inPlace = useGetEntitiesQuery({
+    variables: { filters: { category: [KindCategory.Structure], withinEntities: [within] }, pagination: { limit: 1 } },
+    fetchPolicy: "cache-and-network",
+  });
+  const bare = inPlace.data?.entities.length === 0;
   const rows = options.data?.options ?? options.previousData?.options ?? [];
-  const kindList = kinds.data?.entityKinds ?? kinds.previousData?.entityKinds;
 
-  // New ones: the features of a structure kind a shape like this may be, the
-  // kinds already in this sample first.
-  const newRows = useMemo(() => {
-    const present = new Set(rows.map((row) => row.group));
-    const all = [...(kindList ?? [])].sort((a, b) => Number(present.has(b.label)) - Number(present.has(a.label)));
-    const made: NewRow[] = all.flatMap((structureKind) =>
-      offeredFeatures(structureKind.features, { identifier: "@mikro/annotation", annotationKind }).map((feature) => ({
-        key: `${structureKind.id}:${feature.key}`,
-        kind: structureKind,
-        feature,
-      })),
-    );
-    return search ? made : made.slice(0, NEW_ROWS);
-  }, [rows, kindList, annotationKind, search]);
+  const newRows = useMemo<NewRow[]>(
+    () =>
+      bare
+        ? []
+        : (declared.data ?? declared.previousData)?.features.flatMap((feature) =>
+            feature.kind ? [{ key: `${feature.kind.id}:${feature.key}`, kind: feature.kind, feature }] : [],
+          ) ?? [],
+    [declared.data, declared.previousData, bare],
+  );
+
+  // A curator names a feature the shape can mark, on a kind already in the place: every
+  // feature of those kinds says which kinds they are (and which keys they have taken).
+  const curator = useHasRoles(CURATOR_ROLES);
+  const present = useMarkableFeaturesQuery({ variables: { markableIn }, skip: !curator, fetchPolicy: "cache-and-network" });
+  const [addKindFeature, { loading: adding }] = useAddKindFeatureMutation({ refetchQueries: AFTER_FEATURE });
+  const [addError, setAddError] = useState<unknown>(null);
+  const typedKey = curator && !bare ? featureKeyOf(typed) : null;
+  // Only once the search found nothing: a name being looked for is not one to add.
+  const nothingFound = rows.length === 0 && newRows.length === 0 && !options.loading && !declared.loading;
+  const addRows = useMemo(() => {
+    if (!typedKey || !nothingFound) return [];
+    const kinds = new Map<string, { kind: FeatureKind; keys: Set<string> }>();
+    for (const feature of present.data?.features ?? []) {
+      if (!feature.kind) continue;
+      const entry = kinds.get(feature.kind.id) ?? { kind: feature.kind, keys: new Set<string>() };
+      entry.keys.add(feature.key);
+      kinds.set(feature.kind.id, entry);
+    }
+    return [...kinds.values()]
+      .filter(({ keys }) => !keys.has(typedKey.key))
+      .map(({ kind }) => ({ kind, key: typedKey.key, label: typedKey.label }));
+  }, [present.data, typedKey?.key, typedKey?.label, nothingFound]);
+  const addFeature = (kind: FeatureKind, key: string, label: string | null) => {
+    setAddError(null);
+    addKindFeature({
+      variables: {
+        input: { kind: kind.id, feature: { key, label, linkables: [linkableOf({ identifier: "@mikro/annotation", annotationKind })] } },
+      },
+    }).catch(setAddError);
+  };
+
+  const addStructure = () => {
+    onLeave?.();
+    openDialog("createmikroentity", { partOf: within, category: KindCategory.Structure });
+  };
+  const shape = shapeOf(annotationKind);
 
   const newLabel = ({ kind, feature }: NewRow) => markingLabel(feature.general ? null : featureLabel(feature), `a new ${kind.label}`);
 
@@ -222,17 +298,59 @@ const MarkingList = ({
                     })
                   }
                 >
-                  <Plus className="mr-2 h-4 w-4 shrink-0" />
+                  {row.feature.symbol ? (
+                    <span className="mr-2 size-4 shrink-0">
+                      <FeatureSymbol kind={row.kind.id} feature={row.feature} className="size-full" />
+                    </span>
+                  ) : (
+                    <Plus className="mr-2 h-4 w-4 shrink-0" />
+                  )}
                   <span className="truncate">{row.feature.general ? `A new ${row.kind.label}` : newLabel(row)}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
           )}
-          <CommandEmpty>{busy ? "Marking…" : options.loading || kinds.loading ? "Looking…" : `Nothing in ${place.name} fits.`}</CommandEmpty>
+          {bare && !search && (
+            <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">
+              Nothing has been said to be in {place.name} yet. Add what you are marking first (a neuron, a nucleus): then its
+              features are offered here.
+            </p>
+          )}
+          {!bare && rows.length === 0 && newRows.length === 0 && !search && inPlace.data && options.data && declared.data && (
+            <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">
+              No structure in {place.name} has a feature {shape} can mark.{" "}
+              {curator ? "Type its name (soma, nucleus) to add it to a kind here." : "A curator adds one on its kind."}
+            </p>
+          )}
+          {addRows.length > 0 && (
+            <CommandGroup heading={`Add to a kind in ${place.name}, for ${shape.replace(/^an? /, "")}s`}>
+              {addRows.map(({ kind, key, label }) => (
+                <CommandItem key={`add:${kind.id}`} value={`add:${kind.id}`} disabled={busy || adding} onSelect={() => addFeature(kind, key, label)}>
+                  <Tag className="mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    “{label ?? key}” of {kind.label}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {inPlace.data && (
+            <CommandGroup heading={bare ? undefined : "Something else"}>
+              <CommandItem value="add-structure" disabled={busy} onSelect={addStructure}>
+                <PackagePlus className="mr-2 h-4 w-4 shrink-0" />
+                <span className="truncate">{bare ? `Add a structure to ${place.name}…` : `Another structure in ${place.name}…`}</span>
+              </CommandItem>
+            </CommandGroup>
+          )}
+          {rows.length === 0 && newRows.length === 0 && addRows.length === 0 && (busy || search || !inPlace.data) && (
+            <p className="px-3 py-3 text-center text-xs text-muted-foreground">
+              {busy ? "Marking…" : options.loading || declared.loading || inPlace.loading ? "Looking…" : `Nothing in ${place.name} fits.`}
+            </p>
+          )}
         </CommandList>
       </Command>
       {footer}
-      <ErrorNote error={options.error ?? kinds.error} className="px-3 pb-2" />
+      <ErrorNote error={addError ?? options.error ?? declared.error ?? inPlace.error} className="px-3 pb-2" />
     </div>
   );
 };
