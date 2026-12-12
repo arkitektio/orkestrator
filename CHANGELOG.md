@@ -1,3 +1,10 @@
+## [8.57.1](https://github.com/arkitektio/orkestrator/compare/v8.57.0...v8.57.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* archive and retire dialogs name their own DialogTitle; soft spectrum roles are logo pens ([54990f7](https://github.com/arkitektio/orkestrator/commit/54990f76a4b52057df98ae5c21c86d8896d30a4e))
+
 # [8.57.0](https://github.com/arkitektio/orkestrator/compare/v8.56.0...v8.57.0) (2026-12-12)
 
 
