@@ -6,6 +6,8 @@ query GlobalSearch(
   $noFiles: Boolean!
   $noFolders: Boolean!
   $noLenses: Boolean!
+  $noEntities: Boolean! = false
+  $noEntityKinds: Boolean! = false
   $pagination: OffsetPaginationInput
 ) {
   arrayDatasets: arrayDatasets(
@@ -30,6 +32,27 @@ query GlobalSearch(
   ) @skip(if: $noFolders){
     id
     name
+  }
+
+  # Things in the world (a mouse, a slice), by name, with their kind.
+  entities: entities(
+    filters: { search: $search }
+    pagination: $pagination
+  ) @skip(if: $noEntities) {
+    id
+    name
+    kind {
+      id
+      label
+    }
+  }
+
+  entityKinds: entityKinds(
+    filters: { search: $search }
+    pagination: $pagination
+  ) @skip(if: $noEntityKinds) {
+    id
+    label
   }
 
   # Only lenses that select something: a whole lens is its container, which is

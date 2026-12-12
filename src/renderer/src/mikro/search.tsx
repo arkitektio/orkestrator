@@ -36,6 +36,16 @@ export const MikroEntitySearch = ({ term, onDone }: { term: string; onDone?: () 
       id: d.id,
       label: d.name,
     })),
+    ...(data?.entities ?? []).map((e) => ({
+      identifier: "@mikro/entity",
+      id: e.id,
+      label: `${e.name} · ${e.kind.label}`,
+    })),
+    ...(data?.entityKinds ?? []).map((k) => ({
+      identifier: "@mikro/entitykind",
+      id: k.id,
+      label: k.label,
+    })),
     ...(data?.files ?? []).map((f) => ({
       identifier: "@mikro/file",
       id: f.id,

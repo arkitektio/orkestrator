@@ -28225,11 +28225,13 @@ export type GlobalSearchQueryVariables = Exact<{
   noFiles: Scalars['Boolean']['input'];
   noFolders: Scalars['Boolean']['input'];
   noLenses: Scalars['Boolean']['input'];
+  noEntities?: Scalars['Boolean']['input'];
+  noEntityKinds?: Scalars['Boolean']['input'];
   pagination?: InputMaybe<OffsetPaginationInput>;
 }>;
 
 
-export type GlobalSearchQuery = { __typename?: 'Query', arrayDatasets?: Array<{ __typename?: 'ArrayDataset', id: string, name: string }>, files?: Array<{ __typename?: 'File', id: string, name: string }>, folders?: Array<{ __typename?: 'Folder', id: string, name: string }>, lenses?: Array<(
+export type GlobalSearchQuery = { __typename?: 'Query', arrayDatasets?: Array<{ __typename?: 'ArrayDataset', id: string, name: string }>, files?: Array<{ __typename?: 'File', id: string, name: string }>, folders?: Array<{ __typename?: 'Folder', id: string, name: string }>, entities?: Array<{ __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string } }>, entityKinds?: Array<{ __typename?: 'EntityKind', id: string, label: string }>, lenses?: Array<(
     { __typename?: 'AnnotationLens' }
     & ListLens_AnnotationLens_Fragment
   ) | (
@@ -47724,7 +47726,7 @@ export type GetFolderPinsQueryHookResult = ReturnType<typeof useGetFolderPinsQue
 export type GetFolderPinsLazyQueryHookResult = ReturnType<typeof useGetFolderPinsLazyQuery>;
 export type GetFolderPinsQueryResult = Apollo.QueryResult<GetFolderPinsQuery, GetFolderPinsQueryVariables>;
 export const GlobalSearchDocument = gql`
-    query GlobalSearch($search: String, $noArrayDatasets: Boolean!, $noFiles: Boolean!, $noFolders: Boolean!, $noLenses: Boolean!, $pagination: OffsetPaginationInput) {
+    query GlobalSearch($search: String, $noArrayDatasets: Boolean!, $noFiles: Boolean!, $noFolders: Boolean!, $noLenses: Boolean!, $noEntities: Boolean! = false, $noEntityKinds: Boolean! = false, $pagination: OffsetPaginationInput) {
   arrayDatasets: arrayDatasets(
     filters: {search: $search}
     pagination: $pagination
@@ -47739,6 +47741,18 @@ export const GlobalSearchDocument = gql`
   folders: folders(filters: {search: $search}, pagination: $pagination) @skip(if: $noFolders) {
     id
     name
+  }
+  entities: entities(filters: {search: $search}, pagination: $pagination) @skip(if: $noEntities) {
+    id
+    name
+    kind {
+      id
+      label
+    }
+  }
+  entityKinds: entityKinds(filters: {search: $search}, pagination: $pagination) @skip(if: $noEntityKinds) {
+    id
+    label
   }
   lenses: lenses(
     filters: {search: $search, sliced: true}
@@ -47766,6 +47780,8 @@ export const GlobalSearchDocument = gql`
  *      noFiles: // value for 'noFiles'
  *      noFolders: // value for 'noFolders'
  *      noLenses: // value for 'noLenses'
+ *      noEntities: // value for 'noEntities'
+ *      noEntityKinds: // value for 'noEntityKinds'
  *      pagination: // value for 'pagination'
  *   },
  * });
