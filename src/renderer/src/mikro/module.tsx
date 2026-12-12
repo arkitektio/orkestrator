@@ -6,6 +6,8 @@ import { ShareWorkflowDocument } from "./api/graphql";
 import { MIKRO_ACTIONS } from "./actions";
 import { HomeDatasets } from "./dashboard/HomeDatasets";
 import { ExpiringNotifications } from "./dashboard/ExpiringNotifications";
+import { MentionNotifications } from "./dashboard/MentionNotifications";
+import { COMMENT_IDENTIFIERS, MikroComments } from "./components/comments/MikroComments";
 import { AnnotationDisplay } from "./displays/AnnotationDisplay";
 import { ArrayDatasetDisplay } from "./displays/ArrayDatasetDisplay";
 import { ChartDisplay } from "./displays/ChartDisplay";
@@ -111,6 +113,24 @@ export const MIKRO_MODULE = defineModule({
         priority: 22,
         match: { identifiers: ["@mikro/arraydataset"] },
         Component: ChannelsSection,
+      },
+      {
+        // The threads on the object, kept by mikro: the page's Comments tab.
+        id: "mikro.comments",
+        title: "Comments",
+        placement: "sidebar",
+        slot: "comments",
+        match: { identifiers: COMMENT_IDENTIFIERS },
+        Component: MikroComments,
+      },
+      {
+        // Open comments mentioning the member, under "Needs you" on the home page.
+        id: "mikro.mentions",
+        title: "Mentions",
+        placement: "main",
+        slot: "notifications",
+        match: { identifiers: ["@lok/user"] },
+        Component: MentionNotifications,
       },
       {
         // What expires within thirty days, under "Needs you" on the home page.

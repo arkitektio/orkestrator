@@ -32,7 +32,7 @@ import {
   Unlink,
   type LucideIcon,
 } from "lucide-react";
-import { KEYS, type TElement, type Value } from "platejs";
+import { type AnyPluginConfig, KEYS, type TElement, type Value } from "platejs";
 import {
   Plate,
   PlateContent,
@@ -114,10 +114,13 @@ const PLUGINS = [
 
 const VIEW_PLUGINS = [...PLUGINS.slice(0, -1), LinkPlugin.withComponent(OpenLinkElement)];
 
-/** An editor starting from `initial` (a document or plain text). */
-export const useRichTextEditor = (initial?: RichNode[] | string, autoSelect?: "start" | "end") =>
+/**
+ * An editor starting from `initial` (a document or plain text). `plugins` adds
+ * inline nodes of the caller's (a comment's mentions); pass a stable array.
+ */
+export const useRichTextEditor = (initial?: RichNode[] | string, autoSelect?: "start" | "end", plugins?: readonly AnyPluginConfig[]) =>
   usePlateEditor({
-    plugins: PLUGINS,
+    plugins: plugins ? [...PLUGINS, ...plugins] : PLUGINS,
     autoSelect,
     value: (typeof initial === "string" || !initial ? fromText(initial ?? "") : initial) as Value,
   });
@@ -285,9 +288,17 @@ export const RichTextToolbar = ({ className }: { className?: string }) => (
   </div>
 );
 
-/** A document, read only; links open in the browser. */
-export const RichTextView = ({ value, className }: { value: readonly RichNode[]; className?: string }) => {
-  const editor = usePlateEditor({ plugins: VIEW_PLUGINS, value: value as Value }, [value]);
+/** A document, read only; links open in the browser. `plugins` draws the caller's inline nodes (stable array). */
+export const RichTextView = ({
+  value,
+  className,
+  plugins,
+}: {
+  value: readonly RichNode[];
+  className?: string;
+  plugins?: readonly AnyPluginConfig[];
+}) => {
+  const editor = usePlateEditor({ plugins: plugins ? [...VIEW_PLUGINS, ...plugins] : VIEW_PLUGINS, value: value as Value }, [value]);
   return (
     <Plate editor={editor} readOnly>
       <PlateContent readOnly className={cn(PROSE, className)} />

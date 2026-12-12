@@ -14,17 +14,19 @@ import {
 } from "react";
 import { flattenChildren, Sidebars } from "./Sidebars";
 import { PageLayout } from "./PageLayout";
-import { SlotSections } from "./PageSections";
+import { SlotSections, useHasSlotSections } from "./PageSections";
 import { smartRegistry } from "@/core/smart/registry";
 
 /** Label of the rail tab holding this structure's conversations. */
 const CHAT_TAB_LABEL = "Chat";
 
+/** Label of the rail tab holding the threads on this structure, where its service keeps comments. */
+const COMMENTS_TAB_LABEL = "Comments";
+
 /**
- * Label of the rail tab holding everything kraph records about this structure —
- * the claims made about it AND the discussion. One tab, because a comment is a
- * claim in the same evidence log; two tabs asked the reader to know which kind
- * of remark they were about to make before they made it.
+ * Label of the rail tab holding what is known about this structure: the
+ * claims made about it (a datum's affair). Comments are no longer here: each
+ * service keeps its own, in the "comments" slot's tab.
  */
 const KNOWLEDGE_TAB_LABEL = "Knowledge";
 
@@ -165,10 +167,22 @@ export const ModelPageLayout = ({
     </Sidebars.Tab>
   );
 
+  // The threads on the object, on any model page whose service keeps comments
+  // (the module owning it fills the "comments" slot); no tab where none does.
+  const hasComments = useHasSlotSections(identifier, "comments");
+  const commentsTab = hasComments ? (
+    <Sidebars.Tab label={COMMENTS_TAB_LABEL} key={COMMENTS_TAB_LABEL}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <SlotSections slot="comments" identifier={identifier} object={object} />
+      </div>
+    </Sidebars.Tab>
+  ) : null;
+  const hostTabs = [commentsTab, chat ? chatTab : null];
+
   return (
     <PageLayout
       title={title}
-      sidebars={sidebars ? withChatTab(sidebars, chat ? chatTab : null, sidebarKey ?? "DetailModel", datum) : (
+      sidebars={sidebars ? withChatTab(sidebars, hostTabs, sidebarKey ?? "DetailModel", datum) : (
         <Sidebars
           sidebarKey={sidebarKey ?? "DetailModel"}
           defaultTab={defaultSidebar}
@@ -177,7 +191,7 @@ export const ModelPageLayout = ({
             <Sidebars.Tab label={KNOWLEDGE_TAB_LABEL}>{knowledgeSidebar}</Sidebars.Tab>
           )}
           {additionalSidebars}
-          {chat && chatTab}
+          {hostTabs}
         </Sidebars>
       )}
       help={help}

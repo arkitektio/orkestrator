@@ -262,10 +262,14 @@ Rules:
     module's object; the owner registers it in `displays`.
   - **Page sections:** a module adds to another model's page with a
     `pageSections` builtin (`placement: sidebar | main | actions`, matched by
-    identifier or `datum`), or a host slot (`knowledge`, `chat`, `pagebar`,
+    identifier or `datum`), or a host slot (`knowledge`, `comments`, `chat`, `pagebar`,
     `home`, `notifications`). The page names the place with
     `<PageSections placement=… identifier object />`; the host-drawn Knowledge
-    and Chat sidebars are the `knowledge` / `chat` slots (`<SlotSections>`),
+    and Chat sidebars are the `knowledge` / `chat` slots (`<SlotSections>`);
+    `comments` is a "Comments" tab on any model page a module fills it for:
+    comments are stored ON each service (arkitekt-service's `commentsFor`,
+    `createComment`, …), so the owning module binds its own queries to
+    `core/comments`' `CommentThread` (bodies are Plate values, `core/comments/body.ts`),
     and `pagebar` is every model page's top bar (`ModelPageLayout`: small
     buttons right after the breadcrumbs, `PageLayout`'s `besideTitle`).
     The app's home page (`app/pages/HomePage.tsx`) is made of two slots on

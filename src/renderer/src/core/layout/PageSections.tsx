@@ -37,7 +37,7 @@ export const PageSections = ({
   );
 };
 
-/** The contents of a host-drawn sidebar ("knowledge", "chat") for one model. */
+/** The contents of a host-drawn sidebar ("knowledge", "comments", "chat") for one model. */
 export const SlotSections = ({
   identifier,
   object,

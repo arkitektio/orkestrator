@@ -76,15 +76,16 @@ export type PageSection = {
   title: string;
   placement: SectionPlacement;
   /**
-   * Host-owned places: the "knowledge" (claims, comments) and "chat"
-   * (conversations) sidebars of every page, the "pagebar" (small buttons in
+   * Host-owned places: the "knowledge" (claims), "comments" (the threads on
+   * the object, kept by the service that owns it) and "chat" (conversations)
+   * sidebars of every page, the "pagebar" (small buttons in
    * every model page's top bar, right after its breadcrumbs), and the two
    * places of the app's home page (both matched on `@lok/user`, the member):
    * "notifications" (what is waiting for them: compact rows under "Needs
    * you") and "home" (a titled block of the page: what is running, what is
    * new). A section with nothing to show renders nothing.
    */
-  slot?: "knowledge" | "chat" | "pagebar" | "home" | "notifications";
+  slot?: "knowledge" | "comments" | "chat" | "pagebar" | "home" | "notifications";
   /**
    * Where it stands among the sections of its place: lower first, module
    * order within a tie. Default 100.
