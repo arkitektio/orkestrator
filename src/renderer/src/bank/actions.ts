@@ -65,6 +65,9 @@ const RULE = "@bank/rule";
 const BUDGET = "@bank/budget";
 const RECURRING = "@bank/recurring";
 
+/** Deletes that trash (koherent): restorable from the Trash page until purged. */
+const TRASH = { present: "Delete", past: "Deleted", reversible: true };
+
 // Same cast as `buildDeleteAction`: the deferred service type does not resolve
 // here, but every concrete service carries a `.client`.
 const bankClient = (services: ActionParams["services"]) => {
@@ -446,7 +449,7 @@ export const BANK_ACTIONS: Record<string, Action> = {
   },
   "bank-delete-category": {
     title: "Delete category",
-    description: "Delete the category, after showing what goes with it",
+    description: "Move the category to the trash, after showing what goes with it",
     icon: Trash2,
     conditions: [{ type: "identifier", identifier: CATEGORY }, { type: "nopartner" }],
     execute: async ({ dialog, state }) => {
@@ -509,7 +512,8 @@ export const BANK_ACTIONS: Record<string, Action> = {
   "bank-delete-place": buildDeleteAction({
     title: "Delete place",
     identifier: PLACE,
-    description: "Delete the place; its transactions keep their merchant",
+    description: "Move the place to the trash (restorable); its transactions keep their merchant",
+    verb: TRASH,
     service: "bank",
     typename: "MerchantLocation",
     mutation: DeleteMerchantLocationDocument,
@@ -517,7 +521,8 @@ export const BANK_ACTIONS: Record<string, Action> = {
   "bank-delete-merchant": buildDeleteAction({
     title: "Delete merchant",
     identifier: MERCHANT,
-    description: "Delete the merchant and its places; its transactions stay",
+    description: "Move the merchant and its places to the trash (restorable); its transactions are unlinked only when purged",
+    verb: TRASH,
     service: "bank",
     typename: "Merchant",
     mutation: DeleteMerchantDocument,
@@ -525,7 +530,8 @@ export const BANK_ACTIONS: Record<string, Action> = {
   "bank-delete-rule": buildDeleteAction({
     title: "Delete rule",
     identifier: RULE,
-    description: "Delete the rule; transactions it sorted are re-categorized",
+    description: "Move the rule to the trash (restorable); transactions it sorted are re-categorized when purged",
+    verb: TRASH,
     service: "bank",
     typename: "CategoryRule",
     mutation: DeleteCategoryRuleDocument,
@@ -533,7 +539,8 @@ export const BANK_ACTIONS: Record<string, Action> = {
   "bank-delete-budget": buildDeleteAction({
     title: "Delete budget",
     identifier: BUDGET,
-    description: "Delete the budget",
+    description: "Move the budget to the trash (restorable)",
+    verb: TRASH,
     service: "bank",
     typename: "Budget",
     mutation: DeleteBudgetDocument,

@@ -113,6 +113,26 @@ export type ApplyStatementImportInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Rows archived together: kept, read-only, until unarchived. */
+export type Archive = {
+  __typename?: 'Archive';
+  /** How many rows of each model went with it. */
+  contents: Scalars['JSON']['output'];
+  /** When they were archived. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** Why they were archived. */
+  reason: Scalars['String']['output'];
+  /** The id of the row that was archived. */
+  rootId: Scalars['ID']['output'];
+  /** When they were unarchived; null while archived. */
+  unarchivedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Who unarchived them. */
+  unarchivedBy?: Maybe<User>;
+  /** Who archived them. */
+  user?: Maybe<User>;
+};
+
 /** A map area: a circle (`near`) or a viewport (`within`) — give one. */
 export type AreaInput = {
   near?: InputMaybe<NearInput>;
@@ -240,6 +260,8 @@ export type BalanceTotal = {
 /** An account. Keeps its history across relinks; fed by its syncers and by imports. */
 export type BankAccount = {
   __typename?: 'BankAccount';
+  /** The archiving that closed it (read-only, not synced); null while active. */
+  archive?: Maybe<Archive>;
   /** Every balance the bank reported, one per day and type. */
   balances: Array<BalanceSnapshot>;
   /** The connection of the account's live syncer (else of its newest one); null for an account fed only by imports. */
@@ -308,6 +330,7 @@ export type BankAccountFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<BankAccountFilter>;
   OR?: InputMaybe<BankAccountFilter>;
+  archived?: InputMaybe<Scalars['Boolean']['input']>;
   connection?: InputMaybe<Scalars['ID']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
@@ -502,6 +525,10 @@ export type BigFileStore = {
   bucket: Scalars['String']['output'];
   /** The client-provided content type for the uploaded file. */
   contentType?: Maybe<Scalars['String']['output']>;
+  /** What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed */
+  digest?: Maybe<Scalars['String']['output']>;
+  /** How `digest` was computed: `sha256-composite` */
+  digestAlgorithm?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   /** The object key/path within the datalayer bucket. */
   key: Scalars['String']['output'];
@@ -511,8 +538,16 @@ export type BigFileStore = {
   originalFileName?: Maybe<Scalars['String']['output']>;
   /** The object-store URI of the file */
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
+  /** A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof */
+  sample?: Maybe<Scalars['String']['output']>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a big file. */
@@ -520,10 +555,12 @@ export type BigFileUploadGrant = {
   __typename?: 'BigFileUploadGrant';
   accessKey: Scalars['String']['output'];
   bucket: Scalars['String']['output'];
+  checksumAlgorithm: Scalars['String']['output'];
   expiresIn: Scalars['Int']['output'];
   key: Scalars['String']['output'];
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
+  partSize: Scalars['ByteCount']['output'];
   path: Scalars['String']['output'];
   region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
@@ -650,6 +687,8 @@ export type Category = {
   rules: Array<CategoryRule>;
   /** The phrases this category is recognized by: its name and each phrase of its description. */
   terms: Array<Scalars['String']['output']>;
+  /** The trashing that holds it (its transactions still point at it); null while live. */
+  trash?: Maybe<Trash>;
 };
 
 
@@ -683,18 +722,18 @@ export type CategoryCommitment = {
   monthly: Scalars['Decimal']['output'];
 };
 
-/** What deleting a category does (or did): counted over the category and its children. */
+/** What deleting (trashing) a category does (or did): counted over the category and its children. */
 export type CategoryDeletion = {
   __typename?: 'CategoryDeletion';
-  /** Budgets on them (deleted with them). */
+  /** Budgets on them (trashed with them). */
   budgets: Scalars['Int']['output'];
   /** The category and its descendants. */
   categories: Scalars['Int']['output'];
   /** Base categories among them; they are not re-added by syncBaseCategories until restored. */
   dismissedBaseKeys: Array<Scalars['String']['output']>;
-  /** Rules assigning them (deleted with them). */
+  /** Rules assigning them (trashed with them). */
   rules: Scalars['Int']['output'];
-  /** Transactions in them: reassigned, or handed back to rules and suggestions. */
+  /** Transactions in them: reassigned now, or handed back to rules and suggestions when the trash is purged. */
   transactions: Scalars['Int']['output'];
 };
 
@@ -1408,6 +1447,8 @@ export type Merchant = {
   transactionCount: Scalars['Int']['output'];
   /** Its transactions. */
   transactions: Array<Transaction>;
+  /** The trashing that holds it (its transactions still point at it); null while live. */
+  trash?: Maybe<Trash>;
   /** The merchant's website. */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -1783,6 +1824,8 @@ export type Mutation = {
   addToCollaboration: Collaboration;
   /** Write a previewed import into the accounts (idempotent). */
   applyStatementImport: StatementImport;
+  /** Archive a closed account: read-only, out of lists, never synced. */
+  archiveBankAccount: BankAccount;
   /** Link many transactions to a merchant (by id or key) and place (by id or store number), by hand; null hands them back to matching. */
   assignMerchant: Array<Transaction>;
   /** Drop a login that will not be finished. Idempotent. */
@@ -1811,19 +1854,19 @@ export type Mutation = {
   createMerchantRule: MerchantRule;
   /** Admins: let the organization link Scalable Capital. */
   createScalableProvider: BankProvider;
-  /** Delete a budget. */
+  /** Trash a budget. */
   deleteBudget: Scalars['ID']['output'];
-  /** Delete a category (reassigning its transactions, or handing them back to rules and suggestions); `dryRun` reports what would happen. */
+  /** Trash a category (reassigning its transactions now, or handing them back to rules and suggestions when purged); `dryRun` reports what would happen. */
   deleteCategory: CategoryDeletion;
-  /** Delete a categorization rule. */
+  /** Trash a categorization rule. */
   deleteCategoryRule: Scalars['ID']['output'];
   /** Take everything bank holds in a collaboration (by its key) out of it: its guests read none of it here any more. lok's collaboration and its grants stay. */
   deleteCollaboration: Scalars['ID']['output'];
-  /** Delete a merchant; its transactions are categorized again. */
+  /** Trash a merchant; its transactions keep it until purged, then are categorized again. */
   deleteMerchant: Scalars['ID']['output'];
-  /** Delete a merchant place. */
+  /** Trash a merchant place. */
   deleteMerchantLocation: Scalars['ID']['output'];
-  /** Delete a merchant rule. */
+  /** Trash a merchant rule. */
   deleteMerchantRule: Scalars['ID']['output'];
   /** Admins: remove a provider that has no active or pending connections. */
   deleteProvider: Scalars['ID']['output'];
@@ -1841,6 +1884,8 @@ export type Mutation = {
   mergeMerchants: Merchant;
   /** Choose the symbol an ISIN is priced by, for one source. */
   pinSecurityListing: SecurityListing;
+  /** Admins: delete a trashing for good, before the trash empties itself. */
+  purgeTrash: Scalars['ID']['output'];
   /** Run the rules over existing transactions. */
   reapplyRules: Scalars['Int']['output'];
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -1849,7 +1894,7 @@ export type Mutation = {
   refreshSecurityPrices: Array<PriceRefresh>;
   /** Take an account or a category out of a collaboration, with what it brought that nothing else there needs. */
   removeFromCollaboration: Collaboration;
-  /** Forget a merchant spelling. */
+  /** Trash a merchant spelling. */
   removeMerchantAlias: Scalars['ID']['output'];
   /** Request temporary S3 read credentials for an uploaded file. */
   requestBigfileAccess: BigFileAccessGrant;
@@ -1859,6 +1904,8 @@ export type Mutation = {
   resolveSecurityListings: Array<SecurityListing>;
   /** Bring back a deleted base category. */
   restoreBaseCategory: Array<Category>;
+  /** Bring a trashing back (refused if a live row took one of its keys meanwhile). */
+  restoreTrash: Scalars['ID']['output'];
   /** The same login again (a fresh openUrl if the old one cannot be reused). */
   resumeAuth: AuthSession;
   /** Withdraw a bank consent; data is kept. */
@@ -1883,6 +1930,8 @@ export type Mutation = {
   syncBaseCategories: Array<Category>;
   /** Pull every account of a connection now. */
   syncConnection: Array<SyncResult>;
+  /** Make an archived account active again. */
+  unarchiveBankAccount: BankAccount;
   /** Change a budget. */
   updateBudget: Budget;
   /** Change a category. */
@@ -1922,6 +1971,12 @@ export type MutationAddToCollaborationArgs = {
 
 export type MutationApplyStatementImportArgs = {
   input: ApplyStatementImportInput;
+};
+
+
+export type MutationArchiveBankAccountArgs = {
+  id: Scalars['ID']['input'];
+  reason?: Scalars['String']['input'];
 };
 
 
@@ -2078,6 +2133,11 @@ export type MutationPinSecurityListingArgs = {
 };
 
 
+export type MutationPurgeTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationReapplyRulesArgs = {
   accounts?: InputMaybe<Array<Scalars['ID']['input']>>;
   semanticAssign?: Scalars['Boolean']['input'];
@@ -2128,6 +2188,11 @@ export type MutationRestoreBaseCategoryArgs = {
 };
 
 
+export type MutationRestoreTrashArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationResumeAuthArgs = {
   state: Scalars['String']['input'];
 };
@@ -2175,6 +2240,11 @@ export type MutationSyncAccountArgs = {
 
 
 export type MutationSyncConnectionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUnarchiveBankAccountArgs = {
   id: Scalars['ID']['input'];
 };
 
@@ -2426,7 +2496,7 @@ export type Query = {
   balanceTotals: Array<BalanceTotal>;
   /** A bank account by id. */
   bankAccount: BankAccount;
-  /** The organization's bank accounts. */
+  /** The organization's bank accounts (archived ones only through the `archived` filter). */
   bankAccounts: Array<BankAccount>;
   /** A bank connection by id. */
   bankConnection: BankConnection;
@@ -2530,6 +2600,8 @@ export type Query = {
   transactions: Array<Transaction>;
   /** How many transactions match the filters. */
   transactionsCount: Scalars['Int']['output'];
+  /** What the organization trashed (categories, rules, budgets, merchants), newest first. */
+  trashes: Array<Trash>;
 };
 
 
@@ -3158,6 +3230,8 @@ export type StatementImport = {
   creator?: Maybe<User>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@bank/kind`). The keys are the ones bank declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** Earlier or later imports of the very same file: the same stored file, or one with its `digest` and size. Empty while the digest is owed. Read only -- an import of a file already applied is harmless (applying is idempotent), but usually a mistake worth saying */
+  duplicates: Array<StatementImport>;
   /** FAILED only: why the file could not be read. */
   error?: Maybe<Scalars['String']['output']>;
   /** The file's name as uploaded. */
@@ -3210,6 +3284,14 @@ export type StatsWindowInput = {
   /** Count transfers between own accounts (and investing) as spending/income. */
   includeTransfers?: Scalars['Boolean']['input'];
 };
+
+/** How hot a store's bytes are kept. */
+export enum StorageTier {
+  Archive = 'ARCHIVE',
+  Auto = 'AUTO',
+  Cool = 'COOL',
+  Hot = 'HOT'
+}
 
 export type Subscription = {
   __typename?: 'Subscription';
@@ -3438,6 +3520,22 @@ export enum TransactionStatus {
   Pending = 'PENDING'
 }
 
+/** Rows trashed together; restored or purged as one. */
+export type Trash = {
+  __typename?: 'Trash';
+  /** How many rows of each model went with it: {'finance.Category': 3}. */
+  contents: Scalars['JSON']['output'];
+  /** When they were trashed. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** The id of the row that was trashed. */
+  rootId: Scalars['ID']['output'];
+  /** The model of the row that was trashed, as `app.Model`. */
+  rootModel: Scalars['String']['output'];
+  /** Who trashed them. */
+  user?: Maybe<User>;
+};
+
 /** An imported category pair no category is mapped to (yet): its rows stay uncategorized, for rules and suggestions. */
 export type UnmappedImportCategory = {
   __typename?: 'UnmappedImportCategory';
@@ -3641,7 +3739,7 @@ export type WorkflowShare = {
   unknown: Array<Scalars['String']['output']>;
 };
 
-export type _Entity = AccountSyncer | BalanceSnapshot | BankAccount | BankConnection | BankProvider | BigFileStore | Budget | Category | CategoryRule | HoldingSnapshot | ImportCategoryMapping | Merchant | MerchantAlias | MerchantLocation | MerchantRule | Organization | RecurringPayment | SecurityListing | StatementImport | Transaction | User;
+export type _Entity = AccountSyncer | Archive | BalanceSnapshot | BankAccount | BankConnection | BankProvider | BigFileStore | Budget | Category | CategoryRule | HoldingSnapshot | ImportCategoryMapping | Merchant | MerchantAlias | MerchantLocation | MerchantRule | Organization | RecurringPayment | SecurityListing | StatementImport | Transaction | Trash | User;
 
 export type _Service = {
   __typename?: '_Service';
@@ -3653,12 +3751,15 @@ export type BalanceFragment = { __typename?: 'BalanceSnapshot', id: string, date
 export type ListBankAccountFragment = { __typename?: 'BankAccount', id: string, iban?: string | null, name?: string | null, kind: AccountKind, currency: string, product?: string | null, lastError?: string | null, isSyncing: boolean, latestBalance?: (
     { __typename?: 'BalanceSnapshot' }
     & BalanceFragment
-  ) | null, connection?: { __typename?: 'BankConnection', id: string, aspspName: string, aspspCountry: string, provider: Provider, status: ConnectionStatus, needsReauth: boolean, bankProvider?: { __typename?: 'BankProvider', id: string } | null } | null };
+  ) | null, connection?: { __typename?: 'BankConnection', id: string, aspspName: string, aspspCountry: string, provider: Provider, status: ConnectionStatus, needsReauth: boolean, bankProvider?: { __typename?: 'BankProvider', id: string } | null } | null, archive?: { __typename?: 'Archive', id: string } | null };
 
 export type AccountSyncStateFragment = { __typename?: 'BankAccount', lastSyncedAt?: string | null, lastErrorCode?: BankErrorCode | null, nextSyncAllowedAt?: string | null, syncsRemainingToday?: number | null };
 
 export type BankAccountFragment = (
-  { __typename?: 'BankAccount', createdAt: string }
+  { __typename?: 'BankAccount', createdAt: string, archive?: (
+    { __typename?: 'Archive' }
+    & BankArchiveFragment
+  ) | null }
   & ListBankAccountFragment
   & AccountSyncStateFragment
 );
@@ -3908,6 +4009,10 @@ export type RecurringInsightsFragment = { __typename?: 'RecurringInsights', mont
     ) }> };
 
 export type PortfolioInsightsFragment = { __typename?: 'PortfolioInsights', valuation: Array<{ __typename?: 'CurrencyTotal', amount: string, currency: string }>, costBasis: Array<{ __typename?: 'CurrencyTotal', amount: string, currency: string }>, unrealizedGain: Array<{ __typename?: 'CurrencyTotal', amount: string, currency: string }>, valuationHistory: Array<{ __typename?: 'ValuationPoint', date: string, currency: string, valuation: string, invested: string, gain: string }>, allocation: Array<{ __typename?: 'Allocation', securityType: string, currency: string, valuation: string, share: number }>, income: Array<{ __typename?: 'InvestmentIncome', year: number, kind: TransactionKind, currency: string, amount: string, count: number }> };
+
+export type BankTrashFragment = { __typename?: 'Trash', id: string, rootId: string, rootModel: string, contents: any, createdAt: string, user?: { __typename?: 'User', id: string, sub: string } | null };
+
+export type BankArchiveFragment = { __typename?: 'Archive', id: string, reason: string, createdAt: string, user?: { __typename?: 'User', id: string, sub: string } | null };
 
 export type ListMerchantFragment = { __typename?: 'Merchant', id: string, name: string, key: string, online: boolean, logoUrl?: string | null, website?: string | null, transactionCount: number, net: Array<{ __typename?: 'CurrencyTotal', amount: string, currency: string }>, category?: (
     { __typename?: 'Category' }
@@ -4176,6 +4281,41 @@ export type CancelAuthMutationVariables = Exact<{
 export type CancelAuthMutation = { __typename?: 'Mutation', cancelAuth: (
     { __typename?: 'AuthSession' }
     & AuthSessionFragment
+  ) };
+
+export type RestoreBankTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RestoreBankTrashMutation = { __typename?: 'Mutation', restoreTrash: string };
+
+export type PurgeBankTrashMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PurgeBankTrashMutation = { __typename?: 'Mutation', purgeTrash: string };
+
+export type ArchiveBankAccountMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  reason?: Scalars['String']['input'];
+}>;
+
+
+export type ArchiveBankAccountMutation = { __typename?: 'Mutation', archiveBankAccount: (
+    { __typename?: 'BankAccount' }
+    & BankAccountFragment
+  ) };
+
+export type UnarchiveBankAccountMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type UnarchiveBankAccountMutation = { __typename?: 'Mutation', unarchiveBankAccount: (
+    { __typename?: 'BankAccount' }
+    & BankAccountFragment
   ) };
 
 export type UpdateMerchantMutationVariables = Exact<{
@@ -4758,6 +4898,14 @@ export type PortfolioInsightsQuery = { __typename?: 'Query', portfolioInsights: 
     & PortfolioInsightsFragment
   ) };
 
+export type ListBankTrashesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ListBankTrashesQuery = { __typename?: 'Query', trashes: Array<(
+    { __typename?: 'Trash' }
+    & BankTrashFragment
+  )> };
+
 export type ListMerchantsQueryVariables = Exact<{
   filters?: InputMaybe<MerchantFilter>;
   ordering?: Array<MerchantOrder> | MerchantOrder;
@@ -5071,6 +5219,9 @@ export const ListBankAccountFragmentDoc = gql`
     status
     needsReauth
   }
+  archive {
+    id
+  }
 }
     ${BalanceFragmentDoc}`;
 export const AccountSyncStateFragmentDoc = gql`
@@ -5081,14 +5232,29 @@ export const AccountSyncStateFragmentDoc = gql`
   syncsRemainingToday
 }
     `;
+export const BankArchiveFragmentDoc = gql`
+    fragment BankArchive on Archive {
+  id
+  reason
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+    `;
 export const BankAccountFragmentDoc = gql`
     fragment BankAccount on BankAccount {
   ...ListBankAccount
   ...AccountSyncState
   createdAt
+  archive {
+    ...BankArchive
+  }
 }
     ${ListBankAccountFragmentDoc}
-${AccountSyncStateFragmentDoc}`;
+${AccountSyncStateFragmentDoc}
+${BankArchiveFragmentDoc}`;
 export const AuthSessionFragmentDoc = gql`
     fragment AuthSession on AuthSession {
   state
@@ -5766,6 +5932,19 @@ export const PortfolioInsightsFragmentDoc = gql`
     currency
     amount
     count
+  }
+}
+    `;
+export const BankTrashFragmentDoc = gql`
+    fragment BankTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
   }
 }
     `;
@@ -6661,6 +6840,135 @@ export function useCancelAuthMutation(baseOptions?: ApolloReactHooks.MutationHoo
 export type CancelAuthMutationHookResult = ReturnType<typeof useCancelAuthMutation>;
 export type CancelAuthMutationResult = Apollo.MutationResult<CancelAuthMutation>;
 export type CancelAuthMutationOptions = Apollo.BaseMutationOptions<CancelAuthMutation, CancelAuthMutationVariables>;
+export const RestoreBankTrashDocument = gql`
+    mutation RestoreBankTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+    `;
+export type RestoreBankTrashMutationFn = Apollo.MutationFunction<RestoreBankTrashMutation, RestoreBankTrashMutationVariables>;
+
+/**
+ * __useRestoreBankTrashMutation__
+ *
+ * To run a mutation, you first call `useRestoreBankTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useRestoreBankTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [restoreBankTrashMutation, { data, loading, error }] = useRestoreBankTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useRestoreBankTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<RestoreBankTrashMutation, RestoreBankTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<RestoreBankTrashMutation, RestoreBankTrashMutationVariables>(RestoreBankTrashDocument, options);
+      }
+export type RestoreBankTrashMutationHookResult = ReturnType<typeof useRestoreBankTrashMutation>;
+export type RestoreBankTrashMutationResult = Apollo.MutationResult<RestoreBankTrashMutation>;
+export type RestoreBankTrashMutationOptions = Apollo.BaseMutationOptions<RestoreBankTrashMutation, RestoreBankTrashMutationVariables>;
+export const PurgeBankTrashDocument = gql`
+    mutation PurgeBankTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+    `;
+export type PurgeBankTrashMutationFn = Apollo.MutationFunction<PurgeBankTrashMutation, PurgeBankTrashMutationVariables>;
+
+/**
+ * __usePurgeBankTrashMutation__
+ *
+ * To run a mutation, you first call `usePurgeBankTrashMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `usePurgeBankTrashMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [purgeBankTrashMutation, { data, loading, error }] = usePurgeBankTrashMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePurgeBankTrashMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PurgeBankTrashMutation, PurgeBankTrashMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<PurgeBankTrashMutation, PurgeBankTrashMutationVariables>(PurgeBankTrashDocument, options);
+      }
+export type PurgeBankTrashMutationHookResult = ReturnType<typeof usePurgeBankTrashMutation>;
+export type PurgeBankTrashMutationResult = Apollo.MutationResult<PurgeBankTrashMutation>;
+export type PurgeBankTrashMutationOptions = Apollo.BaseMutationOptions<PurgeBankTrashMutation, PurgeBankTrashMutationVariables>;
+export const ArchiveBankAccountDocument = gql`
+    mutation ArchiveBankAccount($id: ID!, $reason: String! = "") {
+  archiveBankAccount(id: $id, reason: $reason) {
+    ...BankAccount
+  }
+}
+    ${BankAccountFragmentDoc}`;
+export type ArchiveBankAccountMutationFn = Apollo.MutationFunction<ArchiveBankAccountMutation, ArchiveBankAccountMutationVariables>;
+
+/**
+ * __useArchiveBankAccountMutation__
+ *
+ * To run a mutation, you first call `useArchiveBankAccountMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useArchiveBankAccountMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [archiveBankAccountMutation, { data, loading, error }] = useArchiveBankAccountMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *      reason: // value for 'reason'
+ *   },
+ * });
+ */
+export function useArchiveBankAccountMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ArchiveBankAccountMutation, ArchiveBankAccountMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ArchiveBankAccountMutation, ArchiveBankAccountMutationVariables>(ArchiveBankAccountDocument, options);
+      }
+export type ArchiveBankAccountMutationHookResult = ReturnType<typeof useArchiveBankAccountMutation>;
+export type ArchiveBankAccountMutationResult = Apollo.MutationResult<ArchiveBankAccountMutation>;
+export type ArchiveBankAccountMutationOptions = Apollo.BaseMutationOptions<ArchiveBankAccountMutation, ArchiveBankAccountMutationVariables>;
+export const UnarchiveBankAccountDocument = gql`
+    mutation UnarchiveBankAccount($id: ID!) {
+  unarchiveBankAccount(id: $id) {
+    ...BankAccount
+  }
+}
+    ${BankAccountFragmentDoc}`;
+export type UnarchiveBankAccountMutationFn = Apollo.MutationFunction<UnarchiveBankAccountMutation, UnarchiveBankAccountMutationVariables>;
+
+/**
+ * __useUnarchiveBankAccountMutation__
+ *
+ * To run a mutation, you first call `useUnarchiveBankAccountMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUnarchiveBankAccountMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [unarchiveBankAccountMutation, { data, loading, error }] = useUnarchiveBankAccountMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useUnarchiveBankAccountMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UnarchiveBankAccountMutation, UnarchiveBankAccountMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UnarchiveBankAccountMutation, UnarchiveBankAccountMutationVariables>(UnarchiveBankAccountDocument, options);
+      }
+export type UnarchiveBankAccountMutationHookResult = ReturnType<typeof useUnarchiveBankAccountMutation>;
+export type UnarchiveBankAccountMutationResult = Apollo.MutationResult<UnarchiveBankAccountMutation>;
+export type UnarchiveBankAccountMutationOptions = Apollo.BaseMutationOptions<UnarchiveBankAccountMutation, UnarchiveBankAccountMutationVariables>;
 export const UpdateMerchantDocument = gql`
     mutation UpdateMerchant($input: UpdateMerchantInput!) {
   updateMerchant(input: $input) {
@@ -8748,6 +9056,40 @@ export function usePortfolioInsightsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type PortfolioInsightsQueryHookResult = ReturnType<typeof usePortfolioInsightsQuery>;
 export type PortfolioInsightsLazyQueryHookResult = ReturnType<typeof usePortfolioInsightsLazyQuery>;
 export type PortfolioInsightsQueryResult = Apollo.QueryResult<PortfolioInsightsQuery, PortfolioInsightsQueryVariables>;
+export const ListBankTrashesDocument = gql`
+    query ListBankTrashes {
+  trashes {
+    ...BankTrash
+  }
+}
+    ${BankTrashFragmentDoc}`;
+
+/**
+ * __useListBankTrashesQuery__
+ *
+ * To run a query within a React component, call `useListBankTrashesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useListBankTrashesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useListBankTrashesQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useListBankTrashesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ListBankTrashesQuery, ListBankTrashesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ListBankTrashesQuery, ListBankTrashesQueryVariables>(ListBankTrashesDocument, options);
+      }
+export function useListBankTrashesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ListBankTrashesQuery, ListBankTrashesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ListBankTrashesQuery, ListBankTrashesQueryVariables>(ListBankTrashesDocument, options);
+        }
+export type ListBankTrashesQueryHookResult = ReturnType<typeof useListBankTrashesQuery>;
+export type ListBankTrashesLazyQueryHookResult = ReturnType<typeof useListBankTrashesLazyQuery>;
+export type ListBankTrashesQueryResult = Apollo.QueryResult<ListBankTrashesQuery, ListBankTrashesQueryVariables>;
 export const ListMerchantsDocument = gql`
     query ListMerchants($filters: MerchantFilter, $ordering: [MerchantOrder!]! = [{name: ASC}], $pagination: OffsetPaginationInput) {
   merchants(filters: $filters, ordering: $ordering, pagination: $pagination) {

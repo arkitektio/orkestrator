@@ -1,5 +1,6 @@
 import { ADMIN_ROLE } from "@/core/connection/roles";
 import { needsRoles } from "@/core/modules/host/dialogNeeds";
+import { ArchiveAccountForm } from "./forms/ArchiveAccountForm";
 import { AssignMerchantForm } from "./forms/AssignMerchantForm";
 import { CategorizeForm } from "./forms/CategorizeForm";
 import { CreateBudgetForm } from "./forms/CreateBudgetForm";
@@ -34,4 +35,5 @@ export const BANK_DIALOGS = {
   bankcreaterule: CreateRuleForm,
   bankcreatebudget: CreateBudgetForm,
   bankcategorize: CategorizeForm,
+  bankarchiveaccount: ArchiveAccountForm,
 };

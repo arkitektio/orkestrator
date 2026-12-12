@@ -13,6 +13,7 @@ import {
   Repeat,
   Sparkles,
   Tags,
+  Trash2,
   Trophy,
   Wallet,
 } from "lucide-react";
@@ -36,6 +37,7 @@ export const BANK_NAV_LINKS: NavLinkDecl[] = [
   { label: "Categories", route: "/bank/categories", keywords: ["tags"], group: "Organize", icon: Tags, description: "How bookings are sorted" },
   { label: "Rules", route: "/bank/rules", keywords: ["categorize", "automatic"], group: "Organize", icon: ListChecks, description: "Automatic categorizing" },
   { label: "Recurring", route: "/bank/recurring", keywords: ["subscriptions", "rent", "salary"], group: "Organize", icon: Repeat, description: "Subscriptions and salary" },
+  { label: "Trash", route: "/bank/trash", keywords: ["deleted", "restore", "undo", "bin"], group: "Organize", icon: Trash2, description: "Deleted, restorable until purged" },
   { label: "Connections", route: "/bank/connections", keywords: ["link", "consent", "banks"], group: "Organize", icon: Landmark, description: "Linked banks" },
   { label: "Providers", route: "/bank/providers", keywords: ["enable banking", "scalable", "setup", "credentials", "psd2"], group: "Admin", icon: Plug, description: "How banks are reached", roles: ADMIN_ROLE },
 ];

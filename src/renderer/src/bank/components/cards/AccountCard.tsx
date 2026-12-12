@@ -1,6 +1,7 @@
 import { Card } from "@/core/ui/card";
 import { cn } from "@/core/util/utils";
 import { BankAccount } from "@/bank/linkers";
+import { Badge } from "@/core/ui/badge";
 import { AlertTriangle, RefreshCw, Wallet } from "lucide-react";
 import React from "react";
 import { ListBankAccountFragment } from "../../api/graphql";
@@ -29,7 +30,11 @@ const AccountCard = ({ item }: { item: ListBankAccountFragment }) => {
               </div>
             </div>
           </div>
-          {item.isSyncing ? (
+          {item.archive ? (
+            <Badge variant="secondary" className="shrink-0 text-[10px]">
+              Archived
+            </Badge>
+          ) : item.isSyncing ? (
             <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
           ) : trouble ? (
             <AlertTriangle

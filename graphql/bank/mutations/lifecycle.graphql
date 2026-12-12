@@ -1,0 +1,19 @@
+mutation RestoreBankTrash($id: ID!) {
+  restoreTrash(id: $id)
+}
+
+mutation PurgeBankTrash($id: ID!) {
+  purgeTrash(id: $id)
+}
+
+mutation ArchiveBankAccount($id: ID!, $reason: String! = "") {
+  archiveBankAccount(id: $id, reason: $reason) {
+    ...BankAccount
+  }
+}
+
+mutation UnarchiveBankAccount($id: ID!) {
+  unarchiveBankAccount(id: $id) {
+    ...BankAccount
+  }
+}

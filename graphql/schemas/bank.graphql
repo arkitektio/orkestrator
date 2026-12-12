@@ -103,6 +103,31 @@ input ApplyStatementImportInput {
   id: ID!
 }
 
+"""Rows archived together: kept, read-only, until unarchived."""
+type Archive {
+  """How many rows of each model went with it."""
+  contents: JSON!
+
+  """When they were archived."""
+  createdAt: DateTime!
+  id: ID!
+
+  """Why they were archived."""
+  reason: String!
+
+  """The id of the row that was archived."""
+  rootId: ID!
+
+  """When they were unarchived; null while archived."""
+  unarchivedAt: DateTime
+
+  """Who unarchived them."""
+  unarchivedBy: User
+
+  """Who archived them."""
+  user: User
+}
+
 """A map area: a circle (`near`) or a viewport (`within`) — give one."""
 input AreaInput {
   near: NearInput = null
@@ -260,6 +285,11 @@ type BalanceTotal {
 An account. Keeps its history across relinks; fed by its syncers and by imports.
 """
 type BankAccount {
+  """
+  The archiving that closed it (read-only, not synced); null while active.
+  """
+  archive: Archive
+
   """Every balance the bank reported, one per day and type."""
   balances: [BalanceSnapshot!]!
 
@@ -353,6 +383,7 @@ input BankAccountFilter {
   DISTINCT: Boolean
   NOT: BankAccountFilter
   OR: BankAccountFilter
+  archived: Boolean
   connection: ID
 
   """Only what the workflow (its root task id) created"""
@@ -621,6 +652,14 @@ type BigFileStore {
 
   """The client-provided content type for the uploaded file."""
   contentType: String
+
+  """
+  What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed
+  """
+  digest: String
+
+  """How `digest` was computed: `sha256-composite`"""
+  digestAlgorithm: String
   id: ID!
 
   """The object key/path within the datalayer bucket."""
@@ -638,19 +677,37 @@ type BigFileStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
+  A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof
+  """
+  sample: String
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a big file."""
 type BigFileUploadGrant {
   accessKey: String!
   bucket: String!
+  checksumAlgorithm: String!
   expiresIn: Int!
   key: String!
   maxBytes: ByteCount!
   originalFileName: String
+  partSize: ByteCount!
   path: String!
   region: String!
   secretKey: String!
@@ -832,6 +889,11 @@ type Category {
   The phrases this category is recognized by: its name and each phrase of its description.
   """
   terms: [String!]!
+
+  """
+  The trashing that holds it (its transactions still point at it); null while live.
+  """
+  trash: Trash
 }
 
 """What a category commits per month in recurring payments."""
@@ -845,10 +907,10 @@ type CategoryCommitment {
 }
 
 """
-What deleting a category does (or did): counted over the category and its children.
+What deleting (trashing) a category does (or did): counted over the category and its children.
 """
 type CategoryDeletion {
-  """Budgets on them (deleted with them)."""
+  """Budgets on them (trashed with them)."""
   budgets: Int!
 
   """The category and its descendants."""
@@ -859,11 +921,11 @@ type CategoryDeletion {
   """
   dismissedBaseKeys: [String!]!
 
-  """Rules assigning them (deleted with them)."""
+  """Rules assigning them (trashed with them)."""
   rules: Int!
 
   """
-  Transactions in them: reassigned, or handed back to rules and suggestions.
+  Transactions in them: reassigned now, or handed back to rules and suggestions when the trash is purged.
   """
   transactions: Int!
 }
@@ -1792,6 +1854,11 @@ type Merchant {
   """Its transactions."""
   transactions(filters: TransactionFilter, ordering: [TransactionOrder!]! = [], pagination: OffsetPaginationInput): [Transaction!]!
 
+  """
+  The trashing that holds it (its transactions still point at it); null while live.
+  """
+  trash: Trash
+
   """The merchant's website."""
   website: String
 }
@@ -2226,6 +2293,9 @@ type Mutation {
   """Write a previewed import into the accounts (idempotent)."""
   applyStatementImport(input: ApplyStatementImportInput!): StatementImport!
 
+  """Archive a closed account: read-only, out of lists, never synced."""
+  archiveBankAccount(id: ID!, reason: String! = ""): BankAccount!
+
   """
   Link many transactions to a merchant (by id or key) and place (by id or store number), by hand; null hands them back to matching.
   """
@@ -2278,15 +2348,15 @@ type Mutation {
   """Admins: let the organization link Scalable Capital."""
   createScalableProvider(input: CreateScalableProviderInput!): BankProvider!
 
-  """Delete a budget."""
+  """Trash a budget."""
   deleteBudget(id: ID!): ID!
 
   """
-  Delete a category (reassigning its transactions, or handing them back to rules and suggestions); `dryRun` reports what would happen.
+  Trash a category (reassigning its transactions now, or handing them back to rules and suggestions when purged); `dryRun` reports what would happen.
   """
   deleteCategory(dryRun: Boolean! = false, id: ID!, reassignTo: ID = null): CategoryDeletion!
 
-  """Delete a categorization rule."""
+  """Trash a categorization rule."""
   deleteCategoryRule(apply: Boolean! = true, id: ID!): ID!
 
   """
@@ -2294,13 +2364,15 @@ type Mutation {
   """
   deleteCollaboration(key: ID!): ID!
 
-  """Delete a merchant; its transactions are categorized again."""
+  """
+  Trash a merchant; its transactions keep it until purged, then are categorized again.
+  """
   deleteMerchant(id: ID!): ID!
 
-  """Delete a merchant place."""
+  """Trash a merchant place."""
   deleteMerchantLocation(id: ID!): ID!
 
-  """Delete a merchant rule."""
+  """Trash a merchant rule."""
   deleteMerchantRule(apply: Boolean! = true, id: ID!): ID!
 
   """Admins: remove a provider that has no active or pending connections."""
@@ -2329,6 +2401,9 @@ type Mutation {
   """Choose the symbol an ISIN is priced by, for one source."""
   pinSecurityListing(input: PinSecurityListingInput!): SecurityListing!
 
+  """Admins: delete a trashing for good, before the trash empties itself."""
+  purgeTrash(id: ID!): ID!
+
   """Run the rules over existing transactions."""
   reapplyRules(accounts: [ID!] = null, semanticAssign: Boolean! = true): Int!
 
@@ -2345,7 +2420,7 @@ type Mutation {
   """
   removeFromCollaboration(input: CollaborationObjectInput!): Collaboration!
 
-  """Forget a merchant spelling."""
+  """Trash a merchant spelling."""
   removeMerchantAlias(id: ID!): ID!
 
   """Request temporary S3 read credentials for an uploaded file."""
@@ -2361,6 +2436,11 @@ type Mutation {
 
   """Bring back a deleted base category."""
   restoreBaseCategory(key: String!): [Category!]!
+
+  """
+  Bring a trashing back (refused if a live row took one of its keys meanwhile).
+  """
+  restoreTrash(id: ID!): ID!
 
   """
   The same login again (a fresh openUrl if the old one cannot be reused).
@@ -2405,6 +2485,9 @@ type Mutation {
 
   """Pull every account of a connection now."""
   syncConnection(id: ID!): [SyncResult!]!
+
+  """Make an archived account active again."""
+  unarchiveBankAccount(id: ID!): BankAccount!
 
   """Change a budget."""
   updateBudget(input: UpdateBudgetInput!): Budget!
@@ -2687,7 +2770,9 @@ type Query {
   """A bank account by id."""
   bankAccount(id: ID!): BankAccount!
 
-  """The organization's bank accounts."""
+  """
+  The organization's bank accounts (archived ones only through the `archived` filter).
+  """
   bankAccounts(filters: BankAccountFilter, ordering: [BankAccountOrder!]! = [], pagination: OffsetPaginationInput): [BankAccount!]!
 
   """A bank connection by id."""
@@ -2862,6 +2947,11 @@ type Query {
 
   """How many transactions match the filters."""
   transactionsCount(filters: TransactionFilter = null): Int!
+
+  """
+  What the organization trashed (categories, rules, budgets, merchants), newest first.
+  """
+  trashes: [Trash!]!
 }
 
 """
@@ -3200,6 +3290,11 @@ type StatementImport {
   """
   descriptors: JSON!
 
+  """
+  Earlier or later imports of the very same file: the same stored file, or one with its `digest` and size. Empty while the digest is owed. Read only -- an import of a file already applied is harmless (applying is idempotent), but usually a mistake worth saying
+  """
+  duplicates: [StatementImport!]!
+
   """FAILED only: why the file could not be read."""
   error: String
 
@@ -3278,6 +3373,14 @@ input StatsWindowInput {
   Count transfers between own accounts (and investing) as spending/income.
   """
   includeTransfers: Boolean! = false
+}
+
+"""How hot a store's bytes are kept."""
+enum StorageTier {
+  ARCHIVE
+  AUTO
+  COOL
+  HOT
 }
 
 type Subscription {
@@ -3550,6 +3653,25 @@ enum TransactionStatus {
   PENDING
 }
 
+"""Rows trashed together; restored or purged as one."""
+type Trash {
+  """How many rows of each model went with it: {'finance.Category': 3}."""
+  contents: JSON!
+
+  """When they were trashed."""
+  createdAt: DateTime!
+  id: ID!
+
+  """The id of the row that was trashed."""
+  rootId: ID!
+
+  """The model of the row that was trashed, as `app.Model`."""
+  rootModel: String!
+
+  """Who trashed them."""
+  user: User
+}
+
 """
 An imported category pair no category is mapped to (yet): its rows stay uncategorized, for rules and suggestions.
 """
@@ -3788,7 +3910,7 @@ type WorkflowShare {
 
 scalar _Any
 
-union _Entity = AccountSyncer | BalanceSnapshot | BankAccount | BankConnection | BankProvider | BigFileStore | Budget | Category | CategoryRule | HoldingSnapshot | ImportCategoryMapping | Merchant | MerchantAlias | MerchantLocation | MerchantRule | Organization | RecurringPayment | SecurityListing | StatementImport | Transaction | User
+union _Entity = AccountSyncer | Archive | BalanceSnapshot | BankAccount | BankConnection | BankProvider | BigFileStore | Budget | Category | CategoryRule | HoldingSnapshot | ImportCategoryMapping | Merchant | MerchantAlias | MerchantLocation | MerchantRule | Organization | RecurringPayment | SecurityListing | StatementImport | Transaction | Trash | User
 
 type _Service {
   sdl: String!

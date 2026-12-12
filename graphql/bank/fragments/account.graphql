@@ -29,6 +29,9 @@ fragment ListBankAccount on BankAccount {
     status
     needsReauth
   }
+  archive {
+    id
+  }
 }
 
 # What the account page reads besides the row: its sync budget (each field
@@ -44,4 +47,7 @@ fragment BankAccount on BankAccount {
   ...ListBankAccount
   ...AccountSyncState
   createdAt
+  archive {
+    ...BankArchive
+  }
 }

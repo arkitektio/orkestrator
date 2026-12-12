@@ -4,7 +4,10 @@ import { PageAction } from "@/core/ui/page-action";
 import Timestamp from "@/core/ui/timestamp";
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group";
 import { BankAccount, BankConnection } from "@/bank/linkers";
-import { RefreshCw } from "lucide-react";
+import { useDialog } from "@/core/dialogs/registry";
+import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
+import { ArchivedBanner } from "@/core/lifecycle/ArchivedBanner";
+import { Archive, ArchiveRestore, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "@/core/notify";
 import {
@@ -16,6 +19,8 @@ import {
   useGetBankAccountQuery,
   useMergedPositionsQuery,
   useSyncAccountMutation,
+  useUnarchiveBankAccountMutation,
+  ListBankAccountsDocument,
 } from "../api/graphql";
 import { useBank } from "../api/funcs";
 import { ProblemBanner } from "../components/ProblemBanner";
@@ -53,6 +58,12 @@ const AccountPage = asDetailQueryRoute(useGetBankAccountQuery, ({ data, refetch 
     skip: !showForecast,
   });
 
+  const { openDialog } = useDialog();
+  const archived = account.archive;
+  const [unarchive, { loading: unarchiving }] = useUnarchiveBankAccountMutation({
+    variables: { id: account.id },
+    refetchQueries: [ListBankAccountsDocument],
+  });
   const budget = syncBudget(account);
   const [sync, { loading: syncing }] = useSyncAccountMutation({
     variables: { id: account.id },
@@ -115,8 +126,8 @@ const AccountPage = asDetailQueryRoute(useGetBankAccountQuery, ({ data, refetch 
             size="sm"
             collapse="icon"
             icon={<RefreshCw className={"h-4 w-4" + (syncing || account.isSyncing ? " animate-spin" : "")} />}
-            disabled={syncing || account.isSyncing || budget.blocked}
-            title={budget.title}
+            disabled={syncing || account.isSyncing || budget.blocked || !!archived}
+            title={archived ? "An archived account is not synced" : budget.title}
             onClick={() =>
               sync()
                 .then((r) => {
@@ -133,6 +144,30 @@ const AccountPage = asDetailQueryRoute(useGetBankAccountQuery, ({ data, refetch 
           >
             Sync now
           </PageAction>
+          {archived ? (
+            <PageAction
+              size="sm"
+              collapse="icon"
+              icon={<ArchiveRestore className="h-4 w-4" />}
+              disabled={unarchiving}
+              onClick={() =>
+                unarchive()
+                  .then(() => toast.success("Account unarchived"))
+                  .catch(reportBankErrorAs("Couldn't unarchive the account", account))
+              }
+            >
+              Unarchive
+            </PageAction>
+          ) : (
+            <PageAction
+              size="sm"
+              collapse="icon"
+              icon={<Archive className="h-4 w-4" />}
+              onClick={() => openDialog("bankarchiveaccount", { id: account.id }, { size: "small" })}
+            >
+              Archive
+            </PageAction>
+          )}
         </>
       }
       additionalSidebars={
@@ -157,6 +192,12 @@ const AccountPage = asDetailQueryRoute(useGetBankAccountQuery, ({ data, refetch 
                 ["Syncs left today", budget.remaining],
                 ["Next sync allowed", budget.until && <Timestamp date={budget.until} relative />],
                 ["Balance as of", balance && `${formatDay(balance.date)} (${balance.balanceType})`],
+                ["Archived", archived && <Timestamp date={archived.createdAt} relative />],
+                [
+                  "Archived by",
+                  archived?.user && <StructureDisplay identifier="@lok/user" id={archived.user.sub} variant="chip" />,
+                ],
+                ["Why", archived?.reason],
               ]}
             />
           </Sidebars.Tab>
@@ -168,6 +209,7 @@ const AccountPage = asDetailQueryRoute(useGetBankAccountQuery, ({ data, refetch 
       defaultSidebar="Info"
     >
       <div className="p-6 flex flex-col gap-6">
+        {archived && <ArchivedBanner archive={archived}>Read-only and never synced.</ArchivedBanner>}
         <ProblemBanner
           code={account.lastErrorCode}
           message={account.lastError}

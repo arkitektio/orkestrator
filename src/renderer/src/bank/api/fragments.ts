@@ -8,6 +8,7 @@
   "possibleTypes": {
     "_Entity": [
       "AccountSyncer",
+      "Archive",
       "BalanceSnapshot",
       "BankAccount",
       "BankConnection",
@@ -27,6 +28,7 @@
       "SecurityListing",
       "StatementImport",
       "Transaction",
+      "Trash",
       "User"
     ]
   }

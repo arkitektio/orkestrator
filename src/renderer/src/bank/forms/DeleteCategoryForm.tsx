@@ -13,7 +13,8 @@ import {
   CategoryDeletionFragment,
   ListCategoriesDocument,
   useDeleteCategoryMutation,
-  useRestoreBaseCategoryMutation,
+  useListBankTrashesLazyQuery,
+  useRestoreBankTrashMutation,
   useSearchCategoriesLazyQuery,
 } from "../api/graphql";
 import { asBankError, reportBankErrorAs } from "../errors";
@@ -21,10 +22,10 @@ import { asBankError, reportBankErrorAs } from "../errors";
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
- * Delete a category after showing what goes with it (a dry run): its
- * subcategories, rules and budgets are deleted, its transactions are moved to
- * `reassignTo` or handed back to rules and suggestions. A deleted base
- * category can be restored from the toast.
+ * Trash a category after showing what goes with it (a dry run): its
+ * subcategories, rules and budgets go along; its transactions move to
+ * `reassignTo` now, or go back to rules and suggestions once purged. The
+ * toast's Undo restores the trashing.
  */
 export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
   const { closeDialog } = useDialog();
@@ -42,7 +43,15 @@ export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
       cache.gc();
     },
   });
-  const [restore] = useRestoreBaseCategoryMutation({ refetchQueries: [ListCategoriesDocument] });
+  const [findTrash] = useListBankTrashesLazyQuery({ fetchPolicy: "network-only" });
+  const [restoreTrash] = useRestoreBankTrashMutation({ refetchQueries: [ListCategoriesDocument] });
+  // The delete returns no trashing: find the one holding this category.
+  const restore = async () => {
+    const { data } = await findTrash();
+    const trash = data?.trashes.find((t) => t.rootId === props.id && t.rootModel.endsWith(".Category"));
+    if (!trash) throw new Error("It is no longer in the trash");
+    await restoreTrash({ variables: { id: trash.id } });
+  };
   const form = useForm<{ reassignTo: string | null }>({ defaultValues: { reassignTo: null } });
 
   useEffect(() => {
@@ -54,8 +63,7 @@ export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
       });
   }, [props.id]);
 
-  // The list drops it in place; only a deleted default category gets a toast,
-  // to carry its Restore.
+  // The list drops it in place; the toast carries its Undo.
   const { submit } = useDialogSubmit(
     ({ reassignTo }: { reassignTo: string | null }) =>
       deleteCategory({ variables: { id: props.id, reassignTo: reassignTo || null } }).catch((e) =>
@@ -63,18 +71,16 @@ export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
       ),
     {
       errorTitle: "Couldn't delete the category",
-      onSuccess: ({ data }) => {
-        const keys = data?.deleteCategory.dismissedBaseKeys ?? [];
-        if (keys.length > 0)
-          toast.success("Category deleted", {
-            action: {
-              label: "Restore",
-              onClick: () =>
-                Promise.all(keys.map((key) => restore({ variables: { key } })))
-                  .then(() => toast.success("Category restored"))
-                  .catch(reportBankErrorAs("Couldn't restore the category")),
-            },
-          });
+      onSuccess: () => {
+        toast.success("Category moved to the trash", {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              restore()
+                .then(() => toast.success("Category restored"))
+                .catch(reportBankErrorAs("Couldn't restore the category")),
+          },
+        });
         if (location.pathname.includes(`/categories/${props.id}`)) navigate("/bank/categories");
       },
     },
@@ -99,9 +105,7 @@ export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
               ? checkFailed
                 ? "Couldn't check what depends on it."
                 : "Checking what depends on it…"
-              : goes.length > 0
-                ? `Also deletes ${goes.join(", ")}.`
-                : "Nothing else is deleted with it."}
+              : `${goes.length > 0 ? `Its ${goes.join(", ")} go along. ` : ""}It moves to the trash and can be restored until purged.`}
           </DialogDescription>
         </DialogHeader>
         {preview && preview.transactions > 0 && (
@@ -109,12 +113,12 @@ export const DeleteCategoryForm = (props: { id: string; name?: string }) => {
             name="reassignTo"
             label={`Move its ${plural(preview.transactions, "transaction")} to`}
             searchQuery={searchCategories}
-            description="Leave empty to hand them back to rules and suggestions."
+            description="Leave empty to hand them back to rules and suggestions once the trash is purged."
           />
         )}
         {preview && preview.dismissedBaseKeys.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            A default category: it is not added back with the defaults, but can be restored.
+            A default category: it is not added back with the defaults while in the trash.
           </p>
         )}
         <DialogFooter>

@@ -1,0 +1,21 @@
+fragment BankTrash on Trash {
+  id
+  rootId
+  rootModel
+  contents
+  createdAt
+  user {
+    id
+    sub
+  }
+}
+
+fragment BankArchive on Archive {
+  id
+  reason
+  createdAt
+  user {
+    id
+    sub
+  }
+}

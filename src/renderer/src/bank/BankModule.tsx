@@ -30,6 +30,7 @@ import RulesPage from "./pages/RulesPage";
 import TopMerchantsPage from "./pages/TopMerchantsPage";
 import TransactionPage from "./pages/TransactionPage";
 import TransactionsPage from "./pages/TransactionsPage";
+import TrashPage from "./pages/TrashPage";
 
 export const BankModule: React.FC = () => (
   <ModuleLayout>
@@ -59,6 +60,7 @@ export const BankModule: React.FC = () => (
       <Route path="budgets/:id" element={<BudgetPage />} />
       <Route path="recurring" element={<RecurringPage />} />
       <Route path="recurring/:id" element={<RecurringPaymentPage />} />
+      <Route path="trash" element={<TrashPage />} />
       <Route index element={<HomePage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

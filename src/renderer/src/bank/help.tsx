@@ -61,6 +61,16 @@ export const BANK_HELP = {
       ]}
       tips={[
         <>A spinning arrow on a card means the account is syncing. A warning triangle means the last sync failed or the bank consent ran out.</>,
+        <>Archive a closed account from its page: it stays read-only and is never synced. Turn on <b>Archived</b> to see archived accounts.</>,
+      ]}
+    />
+  ),
+  trash: (
+    <PageHelp
+      intro="What was deleted: categories, rules, budgets, merchants and places, each with what went along with it."
+      steps={[
+        <>Press <b>Restore</b> to bring it back as it was; its transactions still point at it.</>,
+        <>Admins can <b>Purge</b> it: deleted for good, its transactions are then uncategorized or unlinked.</>,
       ]}
     />
   ),
