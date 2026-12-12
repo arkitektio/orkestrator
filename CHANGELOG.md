@@ -1,3 +1,10 @@
+# [8.59.0](https://github.com/arkitektio/orkestrator/compare/v8.58.0...v8.59.0) (2026-12-12)
+
+
+### Features
+
+* **scene:** see-through canvas in the light theme, fluorescence on its own black ([1ba1493](https://github.com/arkitektio/orkestrator/commit/1ba14938047a85f7fa845b1d9a654940b4d182d9))
+
 # [8.58.0](https://github.com/arkitektio/orkestrator/compare/v8.57.1...v8.58.0) (2026-12-12)
 
 
