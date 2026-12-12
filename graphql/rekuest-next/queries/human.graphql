@@ -51,10 +51,10 @@ query People {
   }
 }
 
-# Every task acting on an object (`identifier:id`), newest first.
+# The open tasks acting on an object (`identifier:id`), newest first: the page bar's chips.
 query TasksOn($actedOn: [String!]!) {
   tasks(
-    filters: { actedOn: $actedOn }
+    filters: { actedOn: $actedOn, isDone: false }
     ordering: [{ createdAt: DESC }]
     pagination: { limit: 30 }
   ) {
@@ -63,6 +63,9 @@ query TasksOn($actedOn: [String!]!) {
       id
       name
       kind
+      user {
+        sub
+      }
     }
   }
 }

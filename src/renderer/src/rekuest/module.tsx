@@ -12,7 +12,7 @@ import { TaskIsland } from "./components/global/TaskIsland";
 import { SessionStatusCard } from "./session/SessionStatusCard";
 import { SessionSyncIndicator } from "./session/SessionSyncIndicator";
 import { HomeTasks } from "./dashboard/HomeTasks";
-import { AssignTrack } from "./human/AssignTo";
+import { AssignTrack } from "./human/AssignTrack";
 import { HomeInbox } from "./human/HomeInbox";
 import { REKUEST_DIALOGS } from "./dialogRegistry";
 import { ActionDisplay } from "./displays/ActionDisplay";

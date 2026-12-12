@@ -2,7 +2,7 @@ import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import { DateTimeRangePicker } from "@/core/ui/date-time-range-picker";
 import { RekuestTask } from "@/core/linkers";
-import { Ordering, TaskEventKind } from "@/rekuest/api/graphql";
+import { AgentKind, Ordering, TaskEventKind } from "@/rekuest/api/graphql";
 import TaskList from "@/rekuest/components/lists/TaskList";
 import { OrgTasksUpdater } from "@/rekuest/components/updaters/OrgTasksUpdater";
 import {
@@ -18,6 +18,13 @@ import {
   useQueryState,
 } from "@/core/util/hooks/use-search-param-state";
 import { REKUEST_HELP } from "../help";
+
+/** Who a task was given to: a person (their human agent) or an app's agent. */
+const DONE_BY = {
+  people: { label: "People", kinds: [AgentKind.Human] },
+  apps: { label: "Apps", kinds: [AgentKind.Websocket, AgentKind.Webhook] },
+} as const;
+type DoneBy = keyof typeof DONE_BY;
 
 /**
  * Org-wide tasks view: every root task across the organization (the `tasks`
@@ -37,6 +44,11 @@ const OrgTasksPage = () => {
 
   const [isDone, setIsDone] = useQueryState("done", parseAsBoolean);
 
+  const [doneBy, setDoneBy] = useQueryState(
+    "by",
+    parseAsStringLiteral(Object.keys(DONE_BY) as DoneBy[]),
+  );
+
   const [stateFilter, setStateFilter] = useQueryState<TaskEventKind[]>(
     "state",
     parseAsArrayOf(
@@ -53,12 +65,13 @@ const OrgTasksPage = () => {
     );
 
   const hasActiveFilters =
-    createdAfter || createdBefore || isDone !== null || stateFilter.length > 0;
+    createdAfter || createdBefore || isDone !== null || doneBy !== null || stateFilter.length > 0;
 
   const clearFilters = () => {
     setCreatedAfter(null);
     setCreatedBefore(null);
     setIsDone(null);
+    setDoneBy(null);
     setStateFilter([]);
   };
 
@@ -92,6 +105,22 @@ const OrgTasksPage = () => {
                 onClick={() => toggleDone(value)}
               >
                 {label}
+              </Badge>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-sm font-medium text-muted-foreground">
+              Done by:
+            </span>
+            {(Object.keys(DONE_BY) as DoneBy[]).map((key) => (
+              <Badge
+                key={key}
+                variant={doneBy === key ? "default" : "outline"}
+                className="cursor-pointer select-none"
+                onClick={() => setDoneBy((prev) => (prev === key ? null : key))}
+              >
+                {DONE_BY[key].label}
               </Badge>
             ))}
           </div>
@@ -134,6 +163,7 @@ const OrgTasksPage = () => {
             createdAfter: createdAfter ?? undefined,
             createdBefore: createdBefore ?? undefined,
             isDone: isDone ?? undefined,
+            agentKind: doneBy ? [...DONE_BY[doneBy].kinds] : undefined,
             state: stateFilter.length > 0 ? stateFilter : undefined,
           }}
         />

@@ -401,6 +401,7 @@ export const REKUEST_HELP = {
       intro="Every task across your organization, newest first. Use it to see what the whole team is running, not only your own work."
       steps={[
         <>Click <b>Running</b> or <b>Done</b> next to <b>Status:</b> to keep unfinished or finished tasks. Click the chip again to drop it.</>,
+        <>Click <b>People</b> next to <b>Done by:</b> to keep what people were asked to do, or <b>Apps</b> for what apps ran. Click it again to drop it.</>,
         <>Click one or more chips next to <b>State:</b>, for example <b>Error</b>, <b>Lost</b> or <b>Paused</b>, to keep tasks in those states.</>,
         <>Use the date range in the header to keep tasks created in a period.</>,
         <>Press <b>Clear filters</b> to see everything again.</>,
@@ -417,6 +418,7 @@ export const REKUEST_HELP = {
       steps={[
         <>Click a task to see its progress, inputs and results.</>,
         <>Use the date range in the header to keep tasks created in a period.</>,
+        <>Turn on <b>People</b> to keep what people were asked to do: tasks given to a person, open or done. <b>Workflows</b> keeps the runs a person started.</>,
         <>Right-click a task and choose <b>Pause / Resume</b> to pause a running task or resume a paused one.</>,
         <>Click the agent name on a card to open the app that ran it.</>,
       ]}

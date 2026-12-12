@@ -4581,6 +4581,11 @@ type KulisseStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   `sha256:` and the hex digest of the model's exact bytes: what a blok decorating it names as `forModel`
   """
   ref: String
@@ -4595,6 +4600,12 @@ type KulisseStore {
 
   """What the model contains, counted from its JSON."""
   stats: KulisseStats
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 
   """What the reader noticed but did not refuse"""
   warnings: [String!]
@@ -4940,9 +4951,20 @@ type MediaStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a media object."""
@@ -7867,6 +7889,14 @@ type StateValue {
   value: JSON!
 }
 
+"""How hot a store's bytes are kept."""
+enum StorageTier {
+  ARCHIVE
+  AUTO
+  COOL
+  HOT
+}
+
 input StrFilterLookup {
   contains: String
   endsWith: String
@@ -8551,6 +8581,11 @@ input TaskFilter {
 
   """Filter by the agent executing the task"""
   agent: ID
+
+  """
+  Only tasks on agents of these kinds: HUMAN for what people were asked to do
+  """
+  agentKind: [AgentKind!]
 
   """Filter by the canonical args hash (the replay-discovery key)"""
   argsHash: String

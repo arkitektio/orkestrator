@@ -3,7 +3,7 @@ import { RekuestTask } from "@/core/linkers";
 import { parseAsBoolean, parseAsIsoDateTime, useQueryState } from "@/core/util/hooks/use-search-param-state";
 import { Label } from "@/core/ui/label";
 import { Switch } from "@/core/ui/switch";
-import { Ordering } from "../api/graphql";
+import { AgentKind, Ordering } from "../api/graphql";
 import TaskList from "../components/lists/TaskList";
 import { OrgTasksUpdater } from "../components/updaters/OrgTasksUpdater";
 import { REKUEST_HELP } from "../help";
@@ -23,10 +23,14 @@ const Page = () => {
   // "Share workflow" shares everything under.
   const [workflows, setWorkflows] = useQueryState("workflows", parseAsBoolean);
 
+  // People: what a person was asked to do (tasks on a human agent), open or done.
+  const [people, setPeople] = useQueryState("people", parseAsBoolean);
+
   const temporalFilter = {
     createdAfter: createdAfter ?? undefined,
     createdBefore: createdBefore ?? undefined,
     ...(workflows ? { humanInduced: true } : {}),
+    ...(people ? { agentKind: [AgentKind.Human] } : {}),
   };
 
 
@@ -39,6 +43,12 @@ const Page = () => {
             <Switch id="tasks-workflows" checked={!!workflows} onCheckedChange={(on) => setWorkflows(on ? true : null)} />
             <Label htmlFor="tasks-workflows" className="text-xs text-muted-foreground" title="Only the tasks a person started: each a workflow to share">
               Workflows
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id="tasks-people" checked={!!people} onCheckedChange={(on) => setPeople(on ? true : null)} />
+            <Label htmlFor="tasks-people" className="text-xs text-muted-foreground" title="Only what people were asked to do: tasks given to a person, open or done">
+              People
             </Label>
           </div>
           {/* 3. Picker updates the URL params */}
@@ -59,7 +69,7 @@ const Page = () => {
         <TaskList
           order={{ createdAt: Ordering.Desc }}
           filters={{ ...temporalFilter }}
-          title={workflows ? "Workflows" : undefined}
+          title={[workflows && "Workflows", people && "Given to people"].filter(Boolean).join(" · ") || undefined}
         />
       </div>
     </RekuestTask.ListPage>

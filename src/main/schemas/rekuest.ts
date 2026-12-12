@@ -3325,6 +3325,8 @@ export type KulisseStore = {
   nodes?: Maybe<Array<Scalars['String']['output']>>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** `sha256:` and the hex digest of the model's exact bytes: what a blok decorating it names as `forModel` */
   ref?: Maybe<Scalars['String']['output']>;
   /** How many bytes the model holds, measured when its upload was finished. Null while unfinished */
@@ -3333,6 +3335,10 @@ export type KulisseStore = {
   specVersion?: Maybe<Scalars['String']['output']>;
   /** What the model contains, counted from its JSON. */
   stats?: Maybe<KulisseStats>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
   /** What the reader noticed but did not refuse */
   warnings?: Maybe<Array<Scalars['String']['output']>>;
 };
@@ -3563,8 +3569,14 @@ export type MediaStore = {
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a media object. */
@@ -6647,6 +6659,14 @@ export type StateValue = {
   value: Scalars['JSON']['output'];
 };
 
+/** How hot a store's bytes are kept. */
+export enum StorageTier {
+  Archive = 'ARCHIVE',
+  Auto = 'AUTO',
+  Cool = 'COOL',
+  Hot = 'HOT'
+}
+
 export type StrFilterLookup = {
   contains?: InputMaybe<Scalars['String']['input']>;
   endsWith?: InputMaybe<Scalars['String']['input']>;
@@ -7242,6 +7262,8 @@ export type TaskFilter = {
   action?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the agent executing the task */
   agent?: InputMaybe<Scalars['ID']['input']>;
+  /** Only tasks on agents of these kinds: HUMAN for what people were asked to do */
+  agentKind?: InputMaybe<Array<AgentKind>>;
   /** Filter by the canonical args hash (the replay-discovery key) */
   argsHash?: InputMaybe<Scalars['String']['input']>;
   /** Filter by the caller that created the task: the ID of a Caller row (one client, user and organization), not a user. For a person use `user`. */
@@ -9456,7 +9478,7 @@ export type TasksOnQueryVariables = Exact<{
 }>;
 
 
-export type TasksOnQuery = { __typename?: 'Query', tasks: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind } | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }> };
+export type TasksOnQuery = { __typename?: 'Query', tasks: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }> };
 
 export type ImplementationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -15025,7 +15047,7 @@ export const PeopleDocument = gql`
 export const TasksOnDocument = gql`
     query TasksOn($actedOn: [String!]!) {
   tasks(
-    filters: {actedOn: $actedOn}
+    filters: {actedOn: $actedOn, isDone: false}
     ordering: [{createdAt: DESC}]
     pagination: {limit: 30}
   ) {
@@ -15034,6 +15056,9 @@ export const TasksOnDocument = gql`
       id
       name
       kind
+      user {
+        sub
+      }
     }
   }
 }
