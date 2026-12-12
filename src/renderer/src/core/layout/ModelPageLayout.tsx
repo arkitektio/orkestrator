@@ -172,7 +172,8 @@ export const ModelPageLayout = ({
   const hasComments = useHasSlotSections(identifier, "comments");
   const commentsTab = hasComments ? (
     <Sidebars.Tab label={COMMENTS_TAB_LABEL} key={COMMENTS_TAB_LABEL}>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {/* No scroll here: a comments section scrolls its threads and keeps its composer at the foot. */}
+      <div className="flex min-h-0 flex-1 flex-col">
         <SlotSections slot="comments" identifier={identifier} object={object} />
       </div>
     </Sidebars.Tab>

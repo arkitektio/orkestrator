@@ -101,7 +101,7 @@ export const useMentionPicker = (editor: PlateEditor) => {
     if (!query) return;
     editor.tf.select(query.range);
     editor.tf.delete();
-    editor.tf.insertNodes({ type: MENTION, key: option.value, value: option.label, children: [{ text: "" }] }, { select: true });
+    editor.tf.insertNodes({ type: MENTION, key: String(option.value), value: option.label, children: [{ text: "" }] }, { select: true });
     editor.tf.move({ unit: "offset" });
     editor.tf.insertText(" ");
     editor.tf.focus();

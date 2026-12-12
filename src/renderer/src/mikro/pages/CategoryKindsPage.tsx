@@ -4,11 +4,11 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { ModuleHomeHeader } from "@/core/layout/ModuleHome";
 import { PageAction } from "@/core/ui/page-action";
 import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs";
-import { type LucideIcon, PlusIcon } from "lucide-react";
+import { type LucideIcon, MessageSquare, PlusIcon } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { PiGraph } from "react-icons/pi";
-import { useNavigate } from "react-router-dom";
-import { type EntityKindFilter, type EntityKindOrder, KindCategory } from "../api/graphql";
+import { Link, useNavigate } from "react-router-dom";
+import { type EntityKindFilter, type EntityKindOrder, KindCategory, useMikroOpenCommentCountQuery } from "../api/graphql";
 import { CATEGORY_HINT } from "../components/entity/categories";
 import { useKnowledgeFilters } from "../components/knowledge/filters";
 import { CATEGORY_ICON } from "../components/knowledge/icons";
@@ -58,6 +58,22 @@ const TABS: Record<KindCategory, CategoryTab> = {
 };
 
 const ORDER = [KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent] as const;
+
+/** Into what was said about any of it: the comments page, with how many are open. */
+const CommentsLink = () => {
+  const { data } = useMikroOpenCommentCountQuery({ fetchPolicy: "cache-and-network" });
+  const open = data?.commentCount ?? 0;
+  return (
+    <Link
+      to="/mikro/comments"
+      className="ml-auto inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <MessageSquare className="h-3.5 w-3.5" />
+      Comments
+      {open > 0 && <span className="rounded-full bg-primary/15 px-1.5 tabular-nums text-primary">{open} open</span>}
+    </Link>
+  );
+};
 
 /** Where the Knowledge tile lands: the specimens. */
 export const KNOWLEDGE_HOME = TABS[KindCategory.Specimen].route;
@@ -127,6 +143,7 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
             </TabsList>
           </Tabs>
           <span className="text-xs text-muted-foreground first-letter:uppercase">{CATEGORY_HINT[category]}</span>
+          <CommentsLink />
         </div>
         {bar()}
         <EntityKindList filters={filters} ordering={ordering as EntityKindOrder[]} />

@@ -13,11 +13,13 @@ import type { ReactNode } from "react";
 interface EmojiPickerProps {
   onChange: (value: string) => void;
   children?: ReactNode;
+  /** Told when the picker opens or closes (a composer that folds keeps itself open meanwhile). */
+  onOpenChange?: (open: boolean) => void;
 }
 
-export const EmojiPicker = ({ onChange, children }: EmojiPickerProps) => {
+export const EmojiPicker = ({ onChange, children, onOpenChange }: EmojiPickerProps) => {
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild={!!children}>
         {children ?? (
           <SmileIcon className="h-5 w-5 text-muted-foreground hover:text-foreground transition" />

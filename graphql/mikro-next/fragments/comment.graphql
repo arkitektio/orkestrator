@@ -28,3 +28,10 @@ fragment MikroMention on Comment {
   identifier
   object
 }
+
+# A row of the comments feed: the comment, and the object it is on.
+fragment MikroFeedComment on Comment {
+  ...MikroReply
+  identifier
+  object
+}

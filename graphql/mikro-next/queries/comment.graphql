@@ -12,3 +12,16 @@ query MikroMentions($limit: Int = 20) {
     ...MikroMention
   }
 }
+
+# What was said lately, anywhere you may see, replies included, newest first: the comments page.
+query MikroCommentFeed($filters: CommentFilter, $limit: Int = 30) {
+  comments(filters: $filters, ordering: [{ createdAt: DESC }], pagination: { limit: $limit }) {
+    ...MikroFeedComment
+  }
+  commentCount(filters: $filters)
+}
+
+# How many comments are open anywhere: the Knowledge page's link to the comments.
+query MikroOpenCommentCount {
+  commentCount(filters: { resolved: false })
+}
