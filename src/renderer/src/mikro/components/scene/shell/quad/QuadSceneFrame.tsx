@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { Crosshair, Maximize2, Minimize2 } from "lucide-react";
+import { useTheme } from "@/core/settings/theme/ThemeProvider";
 import { cn } from "@/core/util/utils";
 import { VIEW_PLANES, viewTriple, type ViewPlane } from "@/core/data/scene/coords/viewAxes";
 import { MaskDesignStoreContext, useMaskDesignStoreApi } from "../../features/maskDesign/store/maskDesignStore";
@@ -77,13 +78,16 @@ export const QuadSceneFrame = ({
   );
   const maximized = useStore(link, (state) => state.maximized);
   const [hudSlot, setHudSlot] = useState<HTMLElement | null>(null);
+  // Light theme: the panels are see-through (SceneViewport), with no frame or divider of their own.
+  const light = useTheme().resolvedTheme === "light";
 
   return (
     <div
       className={cn(
         "relative h-full w-full",
         enabled &&
-          "grid grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-lg bg-black [grid-template-areas:'xy_xz'_'td_yz']",
+          "grid grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-lg [grid-template-areas:'xy_xz'_'td_yz']",
+        enabled && !light && "bg-black",
       )}
     >
       <QuadLinkContext.Provider value={value}>
@@ -101,7 +105,7 @@ export const QuadSceneFrame = ({
           <div
             key="hud"
             ref={setHudSlot}
-            className="dark pointer-events-none absolute inset-0 z-30 text-foreground"
+            className={cn("pointer-events-none absolute inset-0 z-30 text-foreground", !light && "dark")}
           />
         )}
       </QuadLinkContext.Provider>

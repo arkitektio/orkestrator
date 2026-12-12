@@ -37,6 +37,9 @@ import { KeyboardModeController } from "./keyboard/KeyboardModeController";
 import { KeyboardSceneNavigation } from "./keyboard/KeyboardSceneNavigation";
 import { ModeCompatGuard } from "./keyboard/ModeCompatGuard";
 import { SceneAxis } from "./chrome/SceneAxis";
+import { ImageBacking } from "./chrome/ImageBacking";
+import { useTheme } from "@/core/settings/theme/ThemeProvider";
+import { cn } from "@/core/util/utils";
 import { AttributeProbeTracker } from "../features/probe/AttributeProbeTracker";
 import { ProbePointPinner } from "../features/probe/ProbePointPinner";
 import { ProbeReadoutSettler } from "../features/probe/ProbeReadoutSettler";
@@ -449,6 +452,8 @@ const SceneViewportBody = (
   },
 ) => {
   const status = useSceneScopeStatus();
+  // Light theme: see-through, unless the scene picked a background of its own.
+  const seeThrough = useTheme().resolvedTheme === "light" && !status.scene?.backgroundColor;
   const full = props.variant !== "panel";
 
   if (status.phase !== "ready") {
@@ -466,7 +471,7 @@ const SceneViewportBody = (
             }: ${status.error.message}`
           : "Initializing scene data...";
     return (
-      <div className="dark relative h-full w-full overflow-hidden rounded-lg bg-black text-foreground">
+      <div className={cn("relative h-full w-full overflow-hidden rounded-lg text-foreground", !seeThrough && "dark bg-black")}>
         <div className="flex h-full w-full items-center justify-center px-8 text-center text-sm text-foreground/80">
           {message}
         </div>
@@ -479,13 +484,16 @@ const SceneViewportBody = (
       {/* What a menu in the viewport runs and gets a lens back from lands in
           the scene as a layer. */}
       <SceneResultSink>
-      {/* The canvas is the one black surface on the page, in either theme:
-          `dark` resolves the chrome drawn over it (buttons, popovers in
-          place, borders) to its dark tokens. `text-foreground` too: `color`
-          inherits as a computed value, so without it the page's dark text
-          would carry into the canvas and its icons would vanish. */}
+      {/* Dark theme: the canvas is a black surface, and `dark` resolves the
+          chrome drawn over it (buttons, popovers in place, borders) to its
+          dark tokens. Light theme: the canvas is see-through, the page shows
+          around the data and each fluorescence layer sits on its own black
+          (ImageBacking), the chrome on the page's own tokens. A scene with a
+          background colour of its own keeps it in either. `text-foreground`
+          too: `color` inherits as a computed value, so without it the page's
+          text colour would carry into the canvas. */}
       <div
-        className="dark relative h-full w-full overflow-hidden rounded-lg bg-black text-foreground"
+        className={cn("relative h-full w-full overflow-hidden rounded-lg text-foreground", !seeThrough && "dark bg-black")}
         style={backgroundStyle(status.scene.backgroundColor)}
       >
         {full && <KeyboardModeController />}
@@ -539,6 +547,7 @@ const SceneViewportBody = (
           <SceneAxis />
           <ScaleGrid />
 
+          {seeThrough && <ImageBacking />}
           <SceneModeContent />
           {/* The crop box: its `s` gesture and its outline, in 2D and 3D. */}
           {full && <CropBoxGesture />}
