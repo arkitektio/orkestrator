@@ -10,10 +10,10 @@ import { EventHistory } from "../components/entity/EventHistory";
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
-import { Panel, When, who } from "../components/knowledge/parts";
+import { When, who } from "../components/knowledge/parts";
 import { MIKRO_HELP } from "../help";
 import { MeasurementEventPage } from "./MeasurementEventPage";
-import { ParticipantTable, ProcedureEventPage } from "./ProcedureEventPage";
+import { ParticipantGroups, ProcedureEventPage } from "./ProcedureEventPage";
 
 /** An occurrence: what happened to its participants, done by no one (a birth, a death). */
 const OccurrenceEventPage = ({ event }: { event: DetailEventFragment }) => {
@@ -72,9 +72,7 @@ const OccurrenceEventPage = ({ event }: { event: DetailEventFragment }) => {
             </>
           }
         />
-        <Panel title="Participants" count={event.participants.length} flush>
-          <ParticipantTable participants={event.participants} specs={[]} />
-        </Panel>
+        <ParticipantGroups participants={event.participants} />
         <EventHistory versions={event.versions} participants={event.participantChanges} />
       </PageBody>
     </MikroEvent.ModelPage>

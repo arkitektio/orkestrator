@@ -3,15 +3,17 @@ import { Sidebars } from '@/core/layout/Sidebars'
 import { MikroEntity, MikroProtocol, MikroEvent } from '@/core/linkers'
 import { Button } from '@/core/ui/button'
 import { useMemo } from 'react'
-import type {
-  DetailEventFragment,
-  EventParticipantFragment,
-  ParameterFragment
+import {
+  type DetailEventFragment,
+  type EventParticipantFragment,
+  type ParameterFragment,
+  type ProtocolRoleFragment,
+  RoleDirection
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
 import { EventHistory } from '../components/entity/EventHistory'
 import { documentOf, hasSteps, ProcedureView, ProtocolSheet } from '../components/entity/ProtocolDocument'
-import { mentionedFromProtocol } from '../components/protocol/roleMentions'
+import { mentionedFromProtocol, PARTICIPATION } from '../components/protocol/roleMentions'
 import { mentionedFromParameters } from '../components/protocol/parameterMentions'
 import { KindTile } from '../components/entity/kindIcons'
 import { InfoRail } from '../components/knowledge/InfoRail'
@@ -88,6 +90,40 @@ const ParticipantTable = ({
       )
     ]}
   />
+)
+
+/**
+ * Who took part, apart by how: what went in (used up), what it went through
+ * (done to, carried on), what came out (made). One table each, in the order
+ * the event reads; a group with no one in it is left out. Each table has the
+ * columns its own roles note.
+ */
+const ParticipantGroups = ({
+  participants,
+  roles = []
+}: {
+  participants: readonly EventParticipantFragment[]
+  roles?: readonly ProtocolRoleFragment[]
+}) => (
+  <>
+    {PARTICIPATION.map((way) => {
+      const rows = participants.filter((p) => (p.direction ?? RoleDirection.Through) === way.direction)
+      if (rows.length === 0) return null
+      const specs = [
+        ...new Map(
+          roles
+            .filter((role) => role.direction === way.direction)
+            .flatMap((role) => role.parameters)
+            .map((spec) => [spec.key, spec])
+        ).values()
+      ]
+      return (
+        <Panel key={way.direction} title={way.group} count={rows.length} flush>
+          <ParticipantTable participants={rows} specs={specs} />
+        </Panel>
+      )
+    })}
+  </>
 )
 
 type Followed = NonNullable<DetailEventFragment['protocolVersion']>
@@ -212,16 +248,7 @@ export const ProcedureEventPage = ({
             titled
             className="text-[1.05rem] [&_li]:my-1"
           />
-          <Panel title="Participants" count={event.participants.length} flush>
-            <ParticipantTable
-              participants={event.participants}
-              specs={[
-                ...new Map(
-                  version.roles.flatMap((r) => r.parameters).map((p) => [p.key, p])
-                ).values()
-              ]}
-            />
-          </Panel>
+          <ParticipantGroups participants={event.participants} roles={written.roles} />
           {version.parameters.length > 0 && (
             <Panel title="Parameters">
               <PropertyGrid
@@ -240,4 +267,4 @@ export const ProcedureEventPage = ({
   )
 }
 
-export { ParticipantTable }
+export { ParticipantGroups, ParticipantTable }
