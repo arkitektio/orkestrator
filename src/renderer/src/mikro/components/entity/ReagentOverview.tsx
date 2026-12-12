@@ -1,10 +1,12 @@
 import { fluorescencesOf } from "./behaviours";
 import { MikroEntityKind } from "@/core/linkers";
 import { CopyButton } from "@/core/ui/copy-button";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowDown, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DetailEntityKindFragment, KindRefFragment } from "../../api/graphql";
-import { Panel } from "../knowledge/parts";
+import { InfoBlock } from "../knowledge/InfoRail";
+import { StructureView } from "./KindStructure";
+import { MoleculeView3D } from "./molecule3d/MoleculeView3D";
 import { toNanometers, wavelengthToColor } from "../lightpath/lightPathModel";
 import { GlyphTile, type Glyph, REAGENT_ICON, SOURCE_ICON } from "./reagentIcons";
 import { citeIdentifier, reagentStory, type ReagentType } from "./reagentTypes";
@@ -50,7 +52,7 @@ const KindNode = ({ kind, icon, children }: { kind: KindRefFragment; icon: Glyph
   <MikroEntityKind.Smart object={kind} className="[container-type:normal]!">
     <MikroEntityKind.DetailLink
       object={kind}
-      className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/60 py-1.5 pl-1.5 pr-3 text-sm hover:bg-muted/60"
+      className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/60 py-1.5 pl-1.5 pr-3 text-sm text-foreground hover:bg-muted/60"
     >
       <GlyphTile icon={icon} size="md" />
       <span className="min-w-0 break-words font-medium">{children ?? kind.label}</span>
@@ -58,47 +60,40 @@ const KindNode = ({ kind, icon, children }: { kind: KindRefFragment; icon: Glyph
   </MikroEntityKind.Smart>
 );
 
-const Link = ({ label }: { label: string }) => (
-  <div className="flex shrink-0 items-center gap-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-    <span className="h-px w-4 bg-border" />
+/** The word between two boxes of the drawing, read downwards. */
+const Joint = ({ label }: { label: string }) => (
+  <div className="flex items-center gap-1.5 pl-4 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
+    <ArrowDown className="size-3" />
     {label}
-    <ArrowRight className="size-3" />
   </div>
 );
 
 /**
- * What a reagent does, drawn the way it is explained at the bench: what it
- * carries, itself, and what it binds, left to right; where it was raised
- * under it; where it fluoresces below. Renders nothing for a reagent that has none
- * of these yet.
+ * What a reagent does, drawn the way it is explained at the bench, top to bottom for the
+ * Info sidebar: what it carries, itself (and where it was raised), what it binds; where it
+ * fluoresces under that. Renders nothing for a reagent that has none of these yet.
  */
 export const ReagentOverview = ({ kind, type }: { kind: DetailEntityKindFragment; type: ReagentType }) => {
   const story = reagentStory<KindRefFragment>(kind);
   const fluorescences = fluorescencesOf(kind);
-  const fluoresces = fluorescences.length > 0;
   const bonded = story.binds.length > 0 || story.carries.length > 0 || !!story.host;
-  if (!bonded && !fluoresces && !kind.smiles) return null;
+  if (!bonded && fluorescences.length === 0) return null;
   const Icon = REAGENT_ICON[type];
 
   return (
-    <Panel title="What it does">
-      <div className="flex flex-col gap-4">
+    <InfoBlock label="What it does">
+      <div className="flex flex-col gap-2">
         {bonded && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          <div className="flex flex-col gap-1.5">
             {story.carries.length > 0 && (
               <>
-                <div className="flex flex-col gap-1.5">
-                  {story.carries.map((carried) => (
-                    <KindNode key={carried.id} kind={carried} icon={REAGENT_ICON.protein} />
-                  ))}
-                </div>
-                <div className="flex shrink-0 items-center gap-1 text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-                  carried by
-                  <span className="h-px w-4 bg-border" />
-                </div>
+                {story.carries.map((carried) => (
+                  <KindNode key={carried.id} kind={carried} icon={REAGENT_ICON.protein} />
+                ))}
+                <Joint label="carried by" />
               </>
             )}
-            <div className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 py-1.5 pl-1.5 pr-3 text-sm">
+            <div className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 py-1.5 pl-1.5 pr-3 text-sm text-foreground">
               <GlyphTile icon={Icon} size="md" className="border-primary/40 bg-background/60 text-foreground" />
               <span className="flex min-w-0 flex-col">
                 <span className="break-words font-medium">{kind.label}</span>
@@ -114,12 +109,10 @@ export const ReagentOverview = ({ kind, type }: { kind: DetailEntityKindFragment
             </div>
             {story.binds.length > 0 && (
               <>
-                <Link label="binds" />
-                <div className="flex flex-col gap-1.5">
-                  {story.binds.map((bound) => (
-                    <KindNode key={bound.id} kind={bound} icon={/\bIg[GMAYE]\b/i.test(bound.label) ? REAGENT_ICON.primary : REAGENT_ICON.other} />
-                  ))}
-                </div>
+                <Joint label="binds" />
+                {story.binds.map((bound) => (
+                  <KindNode key={bound.id} kind={bound} icon={/\bIg[GMAYE]\b/i.test(bound.label) ? REAGENT_ICON.primary : REAGENT_ICON.other} />
+                ))}
               </>
             )}
           </div>
@@ -127,17 +120,31 @@ export const ReagentOverview = ({ kind, type }: { kind: DetailEntityKindFragment
         {fluorescences.map((fluorescence) => (
           <PeakBar key={fluorescence.id} excitation={fluorescence.excitation} emission={fluorescence.emission} />
         ))}
-        {kind.smiles && (
-          <div className="flex min-w-0 items-center gap-2">
-            <GlyphTile icon={REAGENT_ICON.molecule} size="sm" />
-            <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{kind.smiles}</span>
-            <CopyButton value={kind.smiles} title="Copy the structure (SMILES)" />
-          </div>
-        )}
       </div>
-    </Panel>
+    </InfoBlock>
   );
 };
+
+/**
+ * A small molecule's structure for the Info sidebar: in 3D, on paper, and as SMILES to copy.
+ * Renders nothing for a kind without one.
+ */
+export const KindStructureInfo = ({ smiles }: { smiles?: string | null }) =>
+  smiles ? (
+    <InfoBlock label="Structure">
+      <div className="flex flex-col gap-2">
+        <MoleculeView3D smiles={smiles} height={220} />
+        <div className="max-w-full overflow-x-auto">
+          <StructureView smiles={smiles} />
+        </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <GlyphTile icon={REAGENT_ICON.molecule} size="sm" />
+          <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{smiles}</span>
+          <CopyButton value={smiles} title="Copy the structure (SMILES)" />
+        </div>
+      </div>
+    </InfoBlock>
+  ) : null;
 
 /** Where a kind is listed: one chip per database entry, cited as a methods section would, opening its page. */
 export const ListedIn = ({ identifiers }: { identifiers: DetailEntityKindFragment["identifiers"] }) => (

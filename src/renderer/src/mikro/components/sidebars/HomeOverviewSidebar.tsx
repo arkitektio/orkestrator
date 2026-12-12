@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { ModulePageList, type ModulePageStat } from "@/core/layout/ModuleHome";
 import { useHomeOverviewQuery } from "@/mikro/api/graphql";
+import { KNOWLEDGE_GROUP } from "@/mikro/navLinks";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -26,7 +27,8 @@ const dated = (total: Count, recent: Count): ModulePageStat => ({
 /**
  * The home page's sidebar: mikro's pages with how much each holds and how much
  * came in this week. Annotations and scenes have no timestamp, so they show a
- * total and keep their description.
+ * total and keep their description. The Knowledge pages are not here: they are
+ * the Knowledge page's sidebar (`KnowledgeNavSidebar`).
  */
 export const HomeOverviewSidebar = () => {
   const since = useWeekAgo();
@@ -49,5 +51,5 @@ export const HomeOverviewSidebar = () => {
     };
   }, [data]);
 
-  return <ModulePageList moduleKey="mikro" stats={stats} className="p-2" />;
+  return <ModulePageList moduleKey="mikro" stats={stats} exclude={[KNOWLEDGE_GROUP]} className="p-2" />;
 };

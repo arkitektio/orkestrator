@@ -124,25 +124,36 @@ const PageRow = ({ link, stat }: { link: CatalogRoute; stat?: ModulePageStat }) 
  * `ModulePageLinks`, as compact rows that carry the module's numbers next to
  * each page (`stats`, keyed by route) — "Array Datasets · 312 · 45 new this
  * week". A page with no number shows its description; a group without
- * descriptions stays pills.
+ * descriptions stays pills. `only` / `exclude` name the groups to keep or
+ * leave out, for a part of a module with a home of its own (mikro's
+ * Knowledge).
  */
 export const ModulePageList = ({
   moduleKey,
   stats,
+  only,
+  exclude,
   className,
 }: {
   moduleKey: string;
   stats?: Partial<Record<string, ModulePageStat>>;
+  /** Only these groups (their titles). */
+  only?: readonly string[];
+  /** Not these groups (their titles). */
+  exclude?: readonly string[];
   className?: string;
 }) => {
   const nav = useModuleNav(moduleKey);
-  if (nav.groups.length === 0) return null;
+  const groups = nav.groups.filter(
+    ({ title }) => (!only || only.includes(title)) && !exclude?.includes(title),
+  );
+  if (groups.length === 0) return null;
 
   return (
     // Scrolls on its own: it is mounted straight into a sidebar tab, which clips
     // what does not fit, and a module's list of pages outgrows a short window.
     <div className={cn("flex min-h-0 flex-col gap-4 overflow-y-auto", className)}>
-      {nav.groups.map(({ title, links }) => {
+      {groups.map(({ title, links }) => {
         const chips = links.every((link) => !link.description && !stats?.[link.route]);
         return (
           <section key={title}>

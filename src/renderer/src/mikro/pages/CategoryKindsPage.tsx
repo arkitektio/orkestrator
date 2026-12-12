@@ -1,5 +1,6 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { PageLayout } from "@/core/layout/PageLayout";
+import { Sidebars } from "@/core/layout/Sidebars";
 import { ModuleHomeHeader } from "@/core/layout/ModuleHome";
 import { PageAction } from "@/core/ui/page-action";
 import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs";
@@ -12,6 +13,7 @@ import { CATEGORY_HINT } from "../components/entity/categories";
 import { useKnowledgeFilters } from "../components/knowledge/filters";
 import { CATEGORY_ICON } from "../components/knowledge/icons";
 import { EntityKindList } from "../components/lists/KnowledgeLists";
+import { KnowledgeNavSidebar } from "../components/sidebars/KnowledgeNavSidebar";
 import { MIKRO_HELP } from "../help";
 
 type CategoryTab = {
@@ -64,7 +66,8 @@ export const KNOWLEDGE_HOME = TABS[KindCategory.Specimen].route;
  * Knowledge: the kinds of things there are, one category per tab. Specimens first (Mouse,
  * Slice, Well), then Structures (Neuron, Nucleus, MAP2) and Reagents (antibodies, dyes). A kind
  * opens on its table of entities. "New …" makes a kind of the tab's category (a reagent through
- * its own dialog, which searches the public databases).
+ * its own dialog, which searches the public databases). The sidebar is Knowledge's
+ * navigation: every Knowledge page, as mikro's home lists the rest of mikro's.
  */
 export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
   const { openDialog } = useDialog();
@@ -80,6 +83,13 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
     <PageLayout
       title={tab.title}
       help={tab.help}
+      sidebars={
+        <Sidebars defaultTab="Pages">
+          <Sidebars.Tab label="Pages">
+            <KnowledgeNavSidebar />
+          </Sidebars.Tab>
+        </Sidebars>
+      }
       pageActions={
         <PageAction
           alwaysShow

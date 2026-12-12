@@ -3,6 +3,12 @@ import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSplin
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
 
+/**
+ * The group holding what there is (specimens, structures, reagents, protocols…): it has a
+ * home of its own, the Knowledge page and its rail tile, so mikro's home leaves it out.
+ */
+export const KNOWLEDGE_GROUP = "Knowledge";
+
 /** mikro's pages, for the ⌘K palette and its rail popout (a `navLinks` builtin). */
 export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Dashboard", route: "/mikro/home", keywords: ["images", "home"], group: "Data", icon: Home, home: true },
@@ -28,17 +34,17 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Scenes", route: "/mikro/scenes", keywords: ["3d", "viewer"], group: "Data", icon: Clapperboard, description: "Composed viewer scenes" },
   { label: "Charts", route: "/mikro/charts", keywords: ["plots", "traces", "series", "curves", "scatter", "histogram"], group: "Data", icon: ChartSpline, description: "How much: along one axis, or values against values" },
   { label: "Grids", route: "/mikro/grids", keywords: ["heatmap", "matrix", "plate", "wells", "cells"], group: "Data", icon: Grid3x3, description: "Which: members in rows and columns" },
-  { label: "Projects", route: "/mikro/projects", keywords: ["studies", "experiments", "cohorts"], group: "Knowledge", icon: Briefcase, description: "Pieces of work and their entities" },
-  { label: "Entities", route: "/mikro/entities", keywords: ["animals", "samples", "specimens", "subjects", "things", "cells"], group: "Knowledge", icon: Boxes, description: "The things data is about" },
-  { label: "Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: "Knowledge", icon: Shapes, description: "Kinds of things" },
-  { label: "Specimens", route: "/mikro/specimens", keywords: ["animals", "mice", "subjects", "patients", "slices", "sections", "samples", "wells"], group: "Knowledge", icon: TestTube, description: "What is measured: animals, slices, wells" },
-  { label: "Structures", route: "/mikro/structures", keywords: ["cells", "neurons", "nuclei", "regions", "markers", "organelles"], group: "Knowledge", icon: CircleDot, description: "What is found in a specimen: cells, regions, markers" },
-  { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: "Knowledge", icon: FlaskConical, description: "Antibodies, dyes and compounds" },
-  { label: "Storage", route: "/mikro/storages", keywords: ["freezer", "fridge", "box", "rack", "where", "location", "slot", "cryobox"], group: "Knowledge", icon: Refrigerator, description: "Where things are kept" },
-  { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: "Knowledge", icon: ClipboardList, description: "What was done to them, and when" },
-  { label: "Events", route: "/mikro/events", keywords: ["measurements", "acquisitions", "sessions", "scans", "imaging", "procedures", "occurrences", "births", "deaths"], group: "Knowledge", icon: ScanLine, description: "What happened: procedures, measurements, occurrences" },
-  { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: "Knowledge", icon: BrainCircuit, description: "Reference frames and their structure trees" },
-  { label: "Instruments", route: "/mikro/instruments", keywords: ["microscopes", "optics", "light path", "objectives", "lasers", "detectors", "hardware"], group: "Knowledge", icon: Microscope, description: "Microscopes, by their optics" },
+  { label: "Projects", route: "/mikro/projects", keywords: ["studies", "experiments", "cohorts"], group: KNOWLEDGE_GROUP, icon: Briefcase, description: "Pieces of work and their entities" },
+  { label: "Entities", route: "/mikro/entities", keywords: ["animals", "samples", "specimens", "subjects", "things", "cells"], group: KNOWLEDGE_GROUP, icon: Boxes, description: "The things data is about" },
+  { label: "Kinds", route: "/mikro/entitykinds", keywords: ["types", "classes", "markers"], group: KNOWLEDGE_GROUP, icon: Shapes, description: "Kinds of things" },
+  { label: "Specimens", route: "/mikro/specimens", keywords: ["animals", "mice", "subjects", "patients", "slices", "sections", "samples", "wells"], group: KNOWLEDGE_GROUP, icon: TestTube, description: "What is measured: animals, slices, wells" },
+  { label: "Structures", route: "/mikro/structures", keywords: ["cells", "neurons", "nuclei", "regions", "markers", "organelles"], group: KNOWLEDGE_GROUP, icon: CircleDot, description: "What is found in a specimen: cells, regions, markers" },
+  { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: KNOWLEDGE_GROUP, icon: FlaskConical, description: "Antibodies, dyes and compounds" },
+  { label: "Storage", route: "/mikro/storages", keywords: ["freezer", "fridge", "box", "rack", "where", "location", "slot", "cryobox"], group: KNOWLEDGE_GROUP, icon: Refrigerator, description: "Where things are kept" },
+  { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: KNOWLEDGE_GROUP, icon: ClipboardList, description: "What was done to them, and when" },
+  { label: "Events", route: "/mikro/events", keywords: ["measurements", "acquisitions", "sessions", "scans", "imaging", "procedures", "occurrences", "births", "deaths"], group: KNOWLEDGE_GROUP, icon: ScanLine, description: "What happened: procedures, measurements, occurrences" },
+  { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: KNOWLEDGE_GROUP, icon: BrainCircuit, description: "Reference frames and their structure trees" },
+  { label: "Instruments", route: "/mikro/instruments", keywords: ["microscopes", "optics", "light path", "objectives", "lasers", "detectors", "hardware"], group: KNOWLEDGE_GROUP, icon: Microscope, description: "Microscopes, by their optics" },
   { label: "Scalars", route: "/mikro/scalardatasets", keywords: ["values", "measurements", "metrics", "quantities"], group: "Data", icon: Sigma, description: "One value about one thing" },
   { label: "Collaborations", route: "/mikro/collaborations", keywords: ["share", "guests", "invite", "spaces"], group: "Sharing", icon: Share2, description: "What guests are granted" },
 ];
