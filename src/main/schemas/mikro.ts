@@ -22553,7 +22553,8 @@ export type GetEntityAttributeHistoryQueryVariables = Exact<{
 export type GetEntityAttributeHistoryQuery = { __typename?: 'Query', entity: { __typename?: 'Entity', id: string, attributeHistory: Array<{ __typename?: 'AttributeChange', date: any, attributes: any, user?: { __typename?: 'User', sub: string } | null }> } };
 
 export type GetKindEntitiesQueryVariables = Exact<{
-  kind: Scalars['ID']['input'];
+  filters: EntityFilter;
+  ordering?: Array<EntityOrder> | EntityOrder;
   pagination?: InputMaybe<OffsetPaginationInput>;
 }>;
 
@@ -31409,12 +31410,8 @@ export const GetEntityAttributeHistoryDocument = gql`
 }
     `;
 export const GetKindEntitiesDocument = gql`
-    query GetKindEntities($kind: ID!, $pagination: OffsetPaginationInput) {
-  entities(
-    filters: {kind: $kind}
-    ordering: [{createdAt: DESC}]
-    pagination: $pagination
-  ) {
+    query GetKindEntities($filters: EntityFilter!, $ordering: [EntityOrder!]! = [{createdAt: DESC}], $pagination: OffsetPaginationInput) {
+  entities(filters: $filters, ordering: $ordering, pagination: $pagination) {
     ...ListEntity
     attributes
     withheldAttributes
