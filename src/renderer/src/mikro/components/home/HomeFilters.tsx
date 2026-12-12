@@ -46,6 +46,8 @@ import {
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
+import { AxisFilter } from "../filter/AxisFilter";
+import { type AxisShape, axisConstraints, decodeShape, encodeShape } from "../filter/axisShape";
 import { HOME_PAGE_SIZE } from "./paging";
 import { useSampleFilter } from "../filter/SampleFilter";
 import { useDerivedFilter } from "../filter/DerivedFilter";
@@ -70,6 +72,8 @@ export type HomeFilterState = {
   specs: ArrayDatasetSpec[];
   /** The identifier of the app it was made with. */
   app: string | null;
+  /** What axes it has, as the Shape pill builds them. */
+  shape?: AxisShape;
 };
 
 /**
@@ -80,7 +84,7 @@ export type HomeFilterState = {
  * (`sampleFilters`): what the data is about, and what a channel shows.
  */
 export const homeRootFilter = (
-  { search, user, collaboration, axis, from, to, specs, app }: HomeFilterState,
+  { search, user, collaboration, axis, from, to, specs, app, shape = [] }: HomeFilterState,
   sample: { about?: EntityFilter; channel?: ChannelInput } = {},
   derived?: LineageStepInput[],
 ): MeasuredRootFilter => {
@@ -93,6 +97,7 @@ export const homeRootFilter = (
     ...(collaboration ? { collaboration } : {}),
     ...(app ? { app } : {}),
     ...(specs.length ? { spec: specs } : {}),
+    ...(shape.length ? { axes: axisConstraints(shape) } : {}),
     ...(axis === "acquired"
       ? { ...(after ? { acquiredAfter: after } : {}), ...(before ? { acquiredBefore: before } : {}) }
       : { ...(after ? { createdAfter: after } : {}), ...(before ? { createdBefore: before } : {}) }),
@@ -116,6 +121,8 @@ export const useHomeFilters = () => {
   const [axis, setAxis] = useQueryState("axis", parseAsStringLiteral(TIME_AXES).withDefault("acquired"));
   const [from, setFrom] = useQueryState("from", parseAsIsoDateTime);
   const [to, setTo] = useQueryState("to", parseAsIsoDateTime);
+  const [shapeText, setShapeText] = useQueryState("shape", parseAsString);
+  const shape = useMemo(() => decodeShape(shapeText), [shapeText]);
   const [specSlugs, setSpecSlugs] = useQueryState(
     "spec",
     parseAsArrayOf(parseAsStringLiteral(SPEC_SLUGS)).withDefault([]),
@@ -133,19 +140,19 @@ export const useHomeFilters = () => {
     [specKey],
   );
 
-  const state: HomeFilterState = { search, user, collaboration, axis, from, to, specs, app };
+  const state: HomeFilterState = { search, user, collaboration, axis, from, to, specs, app, shape };
   const fromKey = from?.getTime();
   const toKey = to?.getTime();
   const filters = useMemo(
     () =>
       homeRootFilter(
-        { search: debouncedSearch, user, collaboration, axis, from, to, specs, app },
+        { search: debouncedSearch, user, collaboration, axis, from, to, specs, app, shape },
         { about: sample.about, channel: sample.channel },
         path.derived,
       ),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, sample.about, sample.channel, path.derived],
+    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, shape, sample.about, sample.channel, path.derived],
   );
 
   return {
@@ -159,6 +166,7 @@ export const useHomeFilters = () => {
     setApp,
     specSlugs,
     setSpecSlugs: (next: string[]) => setSpecSlugs(next.length ? next : null),
+    setShape: (next: AxisShape) => setShapeText(next.length ? encodeShape(next) : null),
     setAxis: (next: TimeAxis) => setAxis(next === "acquired" ? null : next),
     setRange: (next: { from?: Date; to?: Date }) => {
       setFrom(next.from ?? null);
@@ -177,6 +185,7 @@ export const useHomeFilters = () => {
       setFrom(null);
       setTo(null);
       setSpecSlugs(null);
+      setShapeText(null);
     },
   };
 };
@@ -372,7 +381,7 @@ const SpecFilter = ({ value, onChange }: { value: string[]; onChange: (slugs: st
  * One quiet line over the grid; a filter that narrows is tinted.
  */
 export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
-  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setAxis, setRange, sample, path, clear } = filters;
+  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setShape, setAxis, setRange, sample, path, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when the range is reset
   // from outside (Clear), so it does not keep showing the old one.
@@ -392,6 +401,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         <CollaborationFilter value={state.collaboration} onChange={setCollaboration} />
         <AppFilter value={state.app} onChange={setApp} />
         <SpecFilter value={specSlugs} onChange={setSpecSlugs} />
+        <AxisFilter value={state.shape ?? []} onChange={setShape} />
         {sample.pill}
         {path.pill}
         <div className="flex items-center gap-1.5">
@@ -442,9 +452,9 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         />
       </div>
       {sample.line}
-      {((state.axis === "acquired" && hasRange) || state.specs.length > 0 || sample.active) && (
+      {((state.axis === "acquired" && hasRange) || state.specs.length > 0 || (state.shape?.length ?? 0) > 0 || sample.active) && (
         <p className="px-0.5 text-xs text-muted-foreground">
-          {state.specs.length > 0 || sample.active
+          {state.specs.length > 0 || (state.shape?.length ?? 0) > 0 || sample.active
             ? "Only images and the files they came from are listed: a file shows when one of its images matches."
             : "Only images and the files they came from have an acquisition time."}
         </p>

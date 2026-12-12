@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 // under test needs neither.
 vi.mock("@/core/connection/useSelf", () => ({ useSelf: () => ({ userId: null }) }));
 vi.mock("@/core/smart/display/StructureDisplay", () => ({ StructureDisplay: () => null }));
-vi.mock("../../api/graphql", () => ({ useHomeFilterOptionsQuery: () => ({}) }));
+vi.mock("../../api/graphql", async (original) => ({ ...(await original<object>()), useHomeFilterOptionsQuery: () => ({}) }));
 vi.mock("../../specs", () => ({ ADATASET_SPECS: [{ slug: "image" }], ADATASET_SPEC_BY_SLUG: {} }));
 vi.mock("../filter/SampleFilter", () => ({ useSampleFilter: () => ({}) }));
 vi.mock("../filter/DerivedFilter", () => ({ useDerivedFilter: () => ({}) }));
 
+import { AxisType } from "../../api/graphql";
 import { homeRootFilter } from "./HomeFilters";
 
 const from = new Date("2026-10-01T00:00:00.000Z");
@@ -17,6 +18,14 @@ const to = new Date("2026-10-22T00:00:00.000Z");
 describe("homeRootFilter", () => {
   it("asks nothing for an untouched row", () => {
     expect(homeRootFilter({ search: "", user: null, collaboration: null, axis: "acquired", from: null, to: null, specs: [] })).toEqual({});
+  });
+
+  it("sends the shape as axis constraints, and nothing for any shape", () => {
+    const base = { search: "", user: null, collaboration: null, axis: "acquired" as const, from: null, to: null, specs: [] };
+    expect(homeRootFilter({ ...base, shape: [] })).toEqual({});
+    expect(
+      homeRootFilter({ ...base, shape: [{ type: AxisType.Space, count: { op: "gte", n: 2 }, minSize: 512 }, { type: AxisType.Time, count: { op: "none" } }] }),
+    ).toEqual({ axes: [{ type: AxisType.Space, count: { gte: 2 }, size: { gte: 512 } }, { type: AxisType.Time, count: { exact: 0 } }] });
   });
 
   it("sends the app it was made with, by identifier", () => {

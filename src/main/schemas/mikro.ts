@@ -1311,6 +1311,8 @@ export type ArrayDatasetFilter = {
   acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter by the sub of the user that assigned the creating task */
   assignedBy?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to datasets whose axes match every one of these: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}] for at least two spatial axes of 512 or more pixels, [{type: TIME, count: {exact: 0}}] for none in time. Read off the intrinsic system and the full-resolution shape */
+  axes?: InputMaybe<Array<AxisConstraintInput>>;
   /** Filter for items created after this datetime */
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
@@ -1809,6 +1811,18 @@ export type Axis = {
 export type AxisAnchorInput = {
   axis: Scalars['String']['input'];
   value: Scalars['Int']['input'];
+};
+
+/** An axis a dataset must have (of its intrinsic system): its type or name, how many positions it has, and how many such axes */
+export type AxisConstraintInput = {
+  /** How many of its axes match; left out, at least one. {gte: 3} for three such, {exact: 0} for none */
+  count?: InputMaybe<IntRangeInput>;
+  /** Its name, ignoring case: 'z', 'c' */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** How many positions it has at full resolution: {gte: 512} for at least 512 pixels, {gt: 1} for more than one plane */
+  size?: InputMaybe<IntRangeInput>;
+  /** Its type: SPACE, TIME, CHANNEL... */
+  type?: InputMaybe<AxisType>;
 };
 
 /** One axis of a source's extent: the range it occupies along a single named axis of the queried coordinate system */
@@ -8061,6 +8075,15 @@ export type IntFilterLookup = {
   startsWith?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** A range of whole numbers: every bound given holds */
+export type IntRangeInput = {
+  exact?: InputMaybe<Scalars['Int']['input']>;
+  gt?: InputMaybe<Scalars['Int']['input']>;
+  gte?: InputMaybe<Scalars['Int']['input']>;
+  lt?: InputMaybe<Scalars['Int']['input']>;
+  lte?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph. */
 export type IntensityLayer = Layer & {
   __typename?: 'IntensityLayer';
@@ -9680,6 +9703,8 @@ export type MeasuredArrayDatasetFilter = {
   acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter by the sub of the user that assigned the creating task */
   assignedBy?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to datasets whose axes match every one of these: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}] for at least two spatial axes of 512 or more pixels, [{type: TIME, count: {exact: 0}}] for none in time. Read off the intrinsic system and the full-resolution shape */
+  axes?: InputMaybe<Array<AxisConstraintInput>>;
   /** Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown */
   channel?: InputMaybe<ChannelInput>;
   /** Filter for items created after this datetime */
@@ -9802,6 +9827,8 @@ export type MeasuredRootFilter = {
   acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node */
   app?: InputMaybe<Scalars['String']['input']>;
+  /** Only array data whose axes match every one of these, as `ArrayDatasetFilter.axes` reads them: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}]. A file is judged by the series converted out of it, as for `spec`; kinds that are not array data drop out */
+  axes?: InputMaybe<Array<AxisConstraintInput>>;
   /** Only data with a channel known to show `shows` and/or detect `fluorophore`, as `measuredArrayDatasets`' `channel` reads it. A file is judged by the series converted out of it, like `about` */
   channel?: InputMaybe<ChannelInput>;
   /** Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it */
@@ -16464,6 +16491,8 @@ export type RootFilter = {
   acquiredBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node */
   app?: InputMaybe<Scalars['String']['input']>;
+  /** Only array data whose axes match every one of these, as `ArrayDatasetFilter.axes` reads them: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}]. A file is judged by the series converted out of it, as for `spec`; kinds that are not array data drop out */
+  axes?: InputMaybe<Array<AxisConstraintInput>>;
   /** Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it */
   collaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Only what was created at or after this moment */

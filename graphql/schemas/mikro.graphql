@@ -1641,6 +1641,11 @@ input ArrayDatasetFilter {
   """Filter by the sub of the user that assigned the creating task"""
   assignedBy: ID
 
+  """
+  Filter to datasets whose axes match every one of these: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}] for at least two spatial axes of 512 or more pixels, [{type: TIME, count: {exact: 0}}] for none in time. Read off the intrinsic system and the full-resolution shape
+  """
+  axes: [AxisConstraintInput!]
+
   """Filter for items created after this datetime"""
   createdAfter: DateTime
 
@@ -2351,6 +2356,27 @@ Input type for an axis anchor, which pins one axis to one discrete position
 input AxisAnchorInput {
   axis: String!
   value: Int!
+}
+
+"""
+An axis a dataset must have (of its intrinsic system): its type or name, how many positions it has, and how many such axes
+"""
+input AxisConstraintInput {
+  """
+  How many of its axes match; left out, at least one. {gte: 3} for three such, {exact: 0} for none
+  """
+  count: IntRangeInput = null
+
+  """Its name, ignoring case: 'z', 'c'"""
+  name: String = null
+
+  """
+  How many positions it has at full resolution: {gte: 512} for at least 512 pixels, {gt: 1} for more than one plane
+  """
+  size: IntRangeInput = null
+
+  """Its type: SPACE, TIME, CHANNEL..."""
+  type: AxisType = null
 }
 
 """
@@ -10641,6 +10667,15 @@ input IntFilterLookup {
   startsWith: Int
 }
 
+"""A range of whole numbers: every bound given holds"""
+input IntRangeInput {
+  exact: Int = null
+  gt: Int = null
+  gte: Int = null
+  lt: Int = null
+  lte: Int = null
+}
+
 """
 A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph.
 """
@@ -12879,6 +12914,11 @@ input MeasuredArrayDatasetFilter {
   assignedBy: ID
 
   """
+  Filter to datasets whose axes match every one of these: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}] for at least two spatial axes of 512 or more pixels, [{type: TIME, count: {exact: 0}}] for none in time. Read off the intrinsic system and the full-resolution shape
+  """
+  axes: [AxisConstraintInput!]
+
+  """
   Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown
   """
   channel: ChannelInput
@@ -13117,6 +13157,11 @@ input MeasuredRootFilter {
   Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node
   """
   app: String = null
+
+  """
+  Only array data whose axes match every one of these, as `ArrayDatasetFilter.axes` reads them: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}]. A file is judged by the series converted out of it, as for `spec`; kinds that are not array data drop out
+  """
+  axes: [AxisConstraintInput!] = null
 
   """
   Only data with a channel known to show `shows` and/or detect `fluorophore`, as `measuredArrayDatasets`' `channel` reads it. A file is judged by the series converted out of it, like `about`
@@ -19571,6 +19616,11 @@ input RootFilter {
   Only what was made with this app (its identifier, e.g. 'openuc'): through one of its clients, by a task or not, as the creation's provenance record names it -- the app `lineage` names on a node
   """
   app: String = null
+
+  """
+  Only array data whose axes match every one of these, as `ArrayDatasetFilter.axes` reads them: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}]. A file is judged by the series converted out of it, as for `spec`; kinds that are not array data drop out
+  """
+  axes: [AxisConstraintInput!] = null
 
   """
   Only what is in this collaboration, by its key: put in, or part of what was -- what `inCollaboration` lists. A file counts when it, or a series converted out of it, is in it
