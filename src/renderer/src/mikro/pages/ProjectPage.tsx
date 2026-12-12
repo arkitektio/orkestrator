@@ -22,8 +22,10 @@ import {
   AllocationStatus,
   BlindHide,
   type DetailProjectFragment,
+  EntityGraphRootKind,
   useRemoveFromProjectMutation
 } from '../api/graphql'
+import { EntityGraphButton } from '../components/entitygraph/EntityGraphButton'
 import { EntityCard, EventCard } from '../components/cards/KnowledgeCards'
 import { ScalarTable } from '../components/entity/ScalarTable'
 import { IconTile, OBJECT_ICON } from '../components/knowledge/icons'
@@ -385,6 +387,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
           >
             Add samples
           </PageAction>
+          <EntityGraphButton kind={EntityGraphRootKind.Project} id={project.id} />
           {project.owned && (
             <PageAction
               alwaysShow

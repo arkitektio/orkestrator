@@ -71,5 +71,5 @@ export const participantSentence = (row: Pick<RoleRow, "kinds" | "category" | "m
 export const participantIcon = (row: Pick<RoleRow, "direction" | "category" | "kinds">): Glyph => {
   if (row.category !== "ANY") return CATEGORY_ICON[row.category];
   if (row.direction === RoleDirection.Out) return PackagePlus;
-  return row.direction === RoleDirection.Applied ? FlaskConical : Boxes;
+  return row.direction === RoleDirection.In ? FlaskConical : Boxes;
 };

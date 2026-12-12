@@ -3,7 +3,8 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEvent } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
-import { type DetailEventFragment, EventCategory, useGetEventQuery } from "../api/graphql";
+import { type DetailEventFragment, EntityGraphRootKind, EventCategory, useGetEventQuery } from "../api/graphql";
+import { EntityGraphButton } from "../components/entitygraph/EntityGraphButton";
 import { dayLabel } from "../components/entity/entityFacts";
 import { EventHistory } from "../components/entity/EventHistory";
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
@@ -28,6 +29,7 @@ const OccurrenceEventPage = ({ event }: { event: DetailEventFragment }) => {
       actions={<MikroEvent.Actions object={event} />}
       pageActions={
         <>
+          <EntityGraphButton kind={EntityGraphRootKind.Event} id={event.id} />
           <Button variant="outline" size="sm" onClick={() => openDialog("recordoccurrence", { event: event.id }, { size: "large" })}>
             Edit
           </Button>

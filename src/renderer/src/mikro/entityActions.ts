@@ -1,7 +1,7 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Columns3, Database, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Sparkles, Tag } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Columns3, Database, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Share2, Sparkles, Tag } from "lucide-react";
 import { CURATOR_ROLES } from "./components/entity/features";
 import { kindDataLink, kindSchemaLink } from "./components/entity/links";
 import { projectDesignLink } from "./components/project/links";
@@ -34,9 +34,11 @@ import {
   PinProjectDocument,
   type PinProjectMutation,
   type PinProjectMutationVariables,
+  EntityGraphRootKind,
 } from "./api/graphql";
 import { classVerbOf, instanceVerbOf, MENTION_IDENTIFIERS, resolveSource, targetOf } from "./components/entity/mentionTargets";
 import { preflightDeletes } from "./lib/deletion/preflight";
+import { entityGraphLink } from "./components/entitygraph/entityGraph";
 
 type MikroAction = Action<ModuleServices<"mikro">>;
 
@@ -47,6 +49,19 @@ const MEASURABLE = ["@mikro/arraydataset", "@mikro/tabledataset", "@mikro/sparse
 const CLASSIFIABLE = MENTION_IDENTIFIERS.filter((identifier) => identifier !== "@mikro/scalardataset");
 
 /** Entities, kinds, protocols and scalars (RFC-13): spread into `MIKRO_ACTIONS`. */
+/** "Open Graph": the entity graph around an entity, an event or a project's members. */
+const openGraph = (identifier: string, kind: EntityGraphRootKind): MikroAction => ({
+  title: "Open Graph",
+  description: "What is around it: parts, relations, events and the data about it",
+  icon: Share2,
+  conditions: [{ type: "identifier", identifier }, { type: "nopartner" }],
+  execute: async ({ state, navigate }) => {
+    const [object] = state.left;
+    if (!object) throw new Error("Graph of what?");
+    navigate(entityGraphLink(kind, object.id));
+  },
+});
+
 export const ENTITY_ACTIONS: Record<string, MikroAction> = {
   "register-in-atlas": {
     title: "Register in Atlas…",
@@ -167,6 +182,20 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       const [entity] = state.left;
       if (!entity) throw new Error("Which entity?");
       dialog.openDialog("recordeventfor", { entity: entity.id });
+    },
+  },
+  "open-entity-graph": openGraph("@mikro/entity", EntityGraphRootKind.Entity),
+  "open-event-graph": openGraph("@mikro/event", EntityGraphRootKind.Event),
+  "open-project-graph": openGraph("@mikro/project", EntityGraphRootKind.Project),
+  "add-entity-relation": {
+    title: "Add Relation",
+    description: "How it relates to another entity: next to, derived from, …",
+    icon: Link2,
+    conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [entity] = state.left;
+      if (!entity) throw new Error("Which entity?");
+      dialog.openDialog("addrelation", { entity: entity.id });
     },
   },
   "record-protocol-event": {

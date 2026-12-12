@@ -28,6 +28,17 @@ query GetEntityKind($id: ID!) {
 }
 
 # A kind's symbol, to draw it the first time: its tree and the hash the drawing is kept under.
+# A protocol's symbol, drawn once and kept under its hash as a kind's is.
+query ProtocolSymbolTree($id: ID!) {
+  protocol(id: $id) {
+    id
+    symbol {
+      hash
+      componentTree
+    }
+  }
+}
+
 query KindSymbolTree($id: ID!) {
   entityKind(id: $id) {
     id

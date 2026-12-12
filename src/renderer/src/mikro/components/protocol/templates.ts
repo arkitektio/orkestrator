@@ -26,9 +26,9 @@ export type ProtocolTemplate = {
   roles: readonly Seed[];
 };
 
-const IN = RoleDirection.ActedOn;
+const IN = RoleDirection.Through;
 const OUT = RoleDirection.Out;
-const reagent: Seed = { key: "reagent", direction: RoleDirection.Applied, category: KindCategory.Reagent, min: "0", max: "" };
+const reagent: Seed = { key: "reagent", direction: RoleDirection.In, category: KindCategory.Reagent, min: "0", max: "" };
 
 export const PROTOCOL_TEMPLATES: readonly ProtocolTemplate[] = [
   {

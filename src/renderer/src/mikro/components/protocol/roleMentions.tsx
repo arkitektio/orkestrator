@@ -1,11 +1,11 @@
 import { MikroEntity } from "@/core/linkers";
 import { createTriggerPlugin, type ComboboxItem, InlineCombobox } from "@/core/richtext/document/DocumentEditor";
 import { useDebounce } from "@uidotdev/usehooks";
-import { CircleHelp, Plus, Tags } from "lucide-react";
+import { CircleHelp, FlaskConical, PackagePlus, Tags, Users } from "lucide-react";
 import type { TElement } from "platejs";
 import { createPlatePlugin, PlateElement, type PlateEditor, type PlateElementProps } from "platejs/react";
 import { createContext, Fragment, useContext, useMemo, useState } from "react";
-import { KindCategory, type ProtocolRoleFragment, useKindsTaggedQuery, useRoleMentionOptionsQuery } from "../../api/graphql";
+import { KindCategory, type ProtocolRoleFragment, RoleDirection, useKindsTaggedQuery, useRoleMentionOptionsQuery } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 import { kindIcon } from "../entity/kindIcons";
 import type { Glyph } from "../entity/reagentIcons";
@@ -27,7 +27,26 @@ export type TRoleMention = TElement & { role: string };
 
 /** What a mention shows of its participant: what it takes, and at an event who it was. */
 /** `who`: at an event, the entities that filled it; the chip then names them instead of the role. */
-export type MentionedRole = { key: string; sentence: string; icon: Glyph; who?: readonly { id: string; name: string }[] };
+export type MentionedRole = {
+  key: string;
+  sentence: string;
+  icon: Glyph;
+  /** In, through or out: how it takes part. */
+  direction?: RoleDirection;
+  who?: readonly { id: string; name: string }[];
+};
+
+/**
+ * The three ways a participant takes part, in the order an event reads: what
+ * goes IN (used up), what it goes THROUGH (done to, carries on), what comes OUT
+ * (made). The "@" menu groups by them and a new word can start as any of them.
+ */
+export const PARTICIPATION: readonly { direction: RoleDirection; group: string; word: string; hint: string; icon: Glyph }[] = [
+  { direction: RoleDirection.In, group: "In · used up", word: "goes in", hint: "taken in or used up", icon: FlaskConical },
+  { direction: RoleDirection.Through, group: "Through · done to", word: "goes through", hint: "done to, and it carries on", icon: Users },
+  { direction: RoleDirection.Out, group: "Out · made", word: "comes out", hint: "made by the event", icon: PackagePlus },
+];
+const participation = (direction?: RoleDirection) => PARTICIPATION.find((way) => way.direction === direction) ?? PARTICIPATION[1]!;
 
 /** A participant to be made from "@": the word typed, or kinds or a tag it admits. */
 export type ParticipantDraft = {
@@ -35,6 +54,8 @@ export type ParticipantDraft = {
   kinds?: KindRef[];
   tags?: string[];
   category?: KindCategory;
+  /** How it takes part, when the menu row said so; else guessed from what it takes. */
+  direction?: RoleDirection;
   /** The add-participant dialog only: a kind to make first. */
   newKind?: string;
 };
@@ -49,7 +70,7 @@ export const mentionedFromRows = (rows: readonly RoleRow[]): Map<string, Mention
   new Map(
     rows
       .filter((row) => keyOf(row.key))
-      .map((row) => [keyOf(row.key), { key: keyOf(row.key), sentence: participantSentence(row), icon: participantIcon(row) }]),
+      .map((row) => [keyOf(row.key), { key: keyOf(row.key), sentence: participantSentence(row), icon: participantIcon(row), direction: row.direction }]),
   );
 
 /** The participants of a saved protocol (or the version an event followed), and at an event who filled each. */
@@ -68,7 +89,7 @@ export const mentionedFromProtocol = (
         max: role.max == null ? "" : String(role.max),
       };
       const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => ({ id: p.entity!.id, name: p.entity!.name }));
-      return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), who }];
+      return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), direction: role.direction, who }];
     }),
   );
 
@@ -93,7 +114,7 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
         itemKey={props.element.role}
         prefix="@"
         icon={role?.icon ?? CircleHelp}
-        title={role ? `@${role.key}: ${role.sentence}` : `@${props.element.role} is not one of the participants`}
+        title={role ? `@${role.key} ${participation(role.direction).word}: ${role.sentence}` : `@${props.element.role} is not one of the participants`}
         missing={!role}
         // At an event the text reads as what happened: "inject Mouse 7", not "inject @subject".
         label={
@@ -131,15 +152,30 @@ const RoleInput = (props: PlateElementProps) => {
       const key = host.add?.(draft);
       if (key) insertMention(editor, key, false);
     };
-    const rows: ComboboxItem[] = [...host.items.values()]
-      .filter((role) => !q || role.key.toLowerCase().includes(q) || role.sentence.toLowerCase().includes(q))
-      .map((role) => ({ id: `role:${role.key}`, label: `@${role.key}`, description: role.sentence, group: "In this protocol", icon: role.icon, onSelect: () => insertMention(editor, role.key) }));
+    // The protocol's participants, grouped by how they take part: in, through, out.
+    const matching = [...host.items.values()].filter((role) => !q || role.key.toLowerCase().includes(q) || role.sentence.toLowerCase().includes(q));
+    const rows: ComboboxItem[] = PARTICIPATION.flatMap((way) =>
+      matching
+        .filter((role) => participation(role.direction) === way)
+        .map((role) => ({ id: `role:${role.key}`, label: `@${role.key}`, description: role.sentence, group: way.group, icon: role.icon, onSelect: () => insertMention(editor, role.key) })),
+    );
     if (!writing || !q) return rows;
 
-    // The word typed, as a participant of its own: the first choice once nothing here is called that.
+    // The word typed, as a participant of its own, one row for each way it can take part:
+    // "through" first, so Enter makes the plain case (the mouse, the slice).
     const key = roleKeyOf(query);
     if (key && ![...host.items.keys()].some((other) => other.toLowerCase() === key)) {
-      rows.push({ id: "new", label: `@${key}`, description: "A new participant: say what it takes next", group: "New participant", icon: Plus, takesFocus: true, onSelect: () => make({ key: query }) });
+      for (const way of [PARTICIPATION[1]!, PARTICIPATION[0]!, PARTICIPATION[2]!]) {
+        rows.push({
+          id: `new:${way.direction}`,
+          label: `@${key} ${way.word}`,
+          description: `A new participant, ${way.hint}: say what it takes next`,
+          group: "New participant",
+          icon: way.icon,
+          takesFocus: true,
+          onSelect: () => make({ key: query, direction: way.direction }),
+        });
+      }
     }
     for (const { tag, kinds } of data?.kindTags ?? []) {
       rows.push({ id: `tag:${tag}`, label: `Any ${tag}`, description: `${kinds} kind${kinds === 1 ? "" : "s"} tagged ${tag}`, group: "A participant taking", icon: Tags, takesFocus: true, onSelect: () => make({ tags: [tag] }) });

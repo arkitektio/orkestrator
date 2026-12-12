@@ -291,6 +291,9 @@ fragment ListProtocol on Protocol {
   id
   name
   description
+  symbol {
+    ...KindSymbolRef
+  }
   createdAt
   creator {
     sub
@@ -392,6 +395,9 @@ fragment ListEvent on Event {
   protocol {
     id
     name
+    symbol {
+      ...KindSymbolRef
+    }
   }
   protocolVersion {
     id
@@ -486,7 +492,6 @@ fragment DetailEntity on Entity {
     sub
     preferredUsername
   }
-  description
   frame {
     id
     name

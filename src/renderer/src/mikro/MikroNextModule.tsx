@@ -21,6 +21,7 @@ import FolderPage from "./pages/FolderPage";
 import FoldersPage from "./pages/FoldersPage";
 import HomePage from "./pages/HomePage";
 import LineagePage from "./pages/LineagePage";
+import EntityGraphPage from "./pages/EntityGraphPage";
 import DerivedLineagePage from "./pages/DerivedLineagePage";
 import PeerHomePage from "./pages/PeerHomePage";
 import TableDatasetPage from "./pages/TableDatasetPage";
@@ -36,6 +37,7 @@ import EntityKindPage from "./pages/EntityKindPage";
 import EntityKindSchemaPage from "./pages/EntityKindSchemaPage";
 import KindFeaturePage from "./pages/KindFeaturePage";
 import TrashPage from "./pages/TrashPage";
+import CommentsPage from "./pages/CommentsPage";
 import EntityKindDataPage from "./pages/EntityKindDataPage";
 import ReagentPage from "./pages/ReagentPage";
 import ReagentsPage from "./pages/ReagentsPage";
@@ -108,6 +110,7 @@ export const MikroNextModule = () => {
         <Route path="peerhome/:id" element={<PeerHomePage />} />
         <Route path="files/:id" element={<FilePage />} />
         <Route path="lineage/:kind/:id" element={<LineagePage />} />
+        <Route path="entitygraph/:kind/:id" element={<EntityGraphPage />} />
         <Route path="derived/:kind/:id" element={<DerivedLineagePage />} />
         <Route path="tabledatasets" element={<TableDatasetsPage />} />
         <Route path="tabledatasets/:id" element={<TableDatasetPage />} />
@@ -135,6 +138,7 @@ export const MikroNextModule = () => {
         <Route path="instruments/:id" element={<InstrumentPage />} />
         <Route path="storages" element={<StoragesPage />} />
         <Route path="trash" element={<TrashPage />} />
+        <Route path="comments" element={<CommentsPage />} />
         <Route path="storages/:id" element={<StoragePage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="protocols/new" element={<NewProtocolPage />} />

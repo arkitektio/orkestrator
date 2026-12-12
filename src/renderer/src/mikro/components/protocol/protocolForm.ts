@@ -26,7 +26,7 @@ export type RecordAfter = { entity: string; kind: KindRef & { category: KindCate
 
 export const kindRefOf = ({ id, key, label }: KindRef): KindRef => ({ id, key, label });
 
-export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.ActedOn, kinds: [], tags: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
+export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.Through, kinds: [], tags: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
 
 export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recordFor?: RecordAfter): ProtocolValues => ({
   name: protocol?.name ?? "",

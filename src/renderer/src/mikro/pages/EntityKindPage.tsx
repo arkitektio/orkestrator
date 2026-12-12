@@ -16,7 +16,7 @@ import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
 import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
-import { KindContainsPanel } from "../components/entity/KindContainsPanel";
+import { KindContainsList } from "../components/entity/KindContainsPanel";
 import { PinKindButton } from "../components/entity/PinKindButton";
 import { featureTag } from "../components/entity/features";
 import { KindTile } from "../components/entity/kindIcons";
@@ -74,6 +74,7 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Relates]: "Relates",
   [BehaviourType.Storable]: "Stored",
   [BehaviourType.Orderable]: "Ordered",
+  [BehaviourType.Quantified]: "Counted",
 };
 
 /** The `reagentRows` the "What it does" drawing (`ReagentOverview`) already shows. */
@@ -199,6 +200,8 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
               // What the drawing above shows is not repeated as text.
               ...reagentRows(kind).filter(([label]) => !(acts && DRAWN_ROWS.has(label))),
               ["Attributes", <KindAttributes key="attributes" kind={kind} />],
+              // What its things hold; declared on the schema page.
+              ["Contains", kind.contains.length > 0 && <KindContainsList key="contains" kind={kind} />],
               ["Listed in", kind.identifiers.length > 0 && <span key="listed" className="flex flex-wrap gap-1"><ListedIn identifiers={kind.identifiers} /></span>],
               ["Made", <When key="made" at={kind.createdAt} />],
             ]}
@@ -223,8 +226,6 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         />
         {/* What a shape can mark on one: its features, by the tools that may draw them. */}
         {kind.category === KindCategory.Structure && <KindFeaturesPanel kind={kind} quiet />}
-        {/* What its things hold: the structures whose features are offered where one is imaged. */}
-        <KindContainsPanel kind={kind} />
         <KindEntityTable kind={kind} />
       </PageBody>
     </MikroEntityKind.ModelPage>

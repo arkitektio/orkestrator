@@ -9,8 +9,8 @@ import { Label } from "./parts";
 import { protocolValuesOf, type RoleRow } from "./protocolForm";
 
 const SIDES: readonly { direction: RoleDirection; title: string }[] = [
-  { direction: RoleDirection.ActedOn, title: "What it is done to" },
-  { direction: RoleDirection.Applied, title: "What is applied" },
+  { direction: RoleDirection.Through, title: "What it is done to" },
+  { direction: RoleDirection.In, title: "What goes in" },
   { direction: RoleDirection.Out, title: "What comes out" },
 ];
 

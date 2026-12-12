@@ -277,6 +277,15 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  comments: (
+    <PageHelp
+      intro="What was said lately anywhere in mikro, newest first: comments and replies on entities, kinds, protocols, projects, datasets and annotations."
+      steps={[
+        <>Click what a comment is on to open it; its <b>Comments</b> tab holds the whole thread.</>,
+        <>Narrow to comments <b>by me</b> or <b>mentioning me</b>, to open or resolved ones, or search their text.</>,
+      ]}
+    />
+  ),
   trash: (
     <PageHelp
       intro="Deleted entities and kinds, each with what went along with it: its parts, the mentions and labels of them, their relations and placements."
@@ -582,6 +591,28 @@ export const MIKRO_HELP = {
       ]}
       tips={[
         <>A file appears here once its <b>Digest</b> is known (shown in its <b>Info</b> tab). New uploads usually have one right away; older ones get theirs when the hub's hashing job has run.</>,
+      ]}
+    />
+  ),
+  entityGraph: (
+    <PageHelp
+      intro="What is around an entity, an event or a project's members, in one of two pictures. Lineage puts things on a time axis: what each went through, what it was made from and what was made from it. Parts shows what is made of what, whole above part."
+      steps={[
+        <>In <b>Lineage</b>, each thing is a column, and time runs downwards: each row is a moment, dated on the left, with how long after the row above. Two events at different times are never in one row.</>,
+        <>An event is one step in its row, coloured by its kind (every staining shares a colour, listed at the top left), with its protocol's own symbol, or where it has none one for what it did: a syringe where things were altered and carried on, scissors where something became something else, a blend where several became one, sparkles where something new appeared, a slashed circle where something was used up, a scan for a measurement.</>,
+        <>A step's roles are its ports, as the protocol names them: what went in arrives at a port on its top, what carried on or came out leaves from a port on its bottom. Every line runs downwards. A thing that went through a step goes in and on out of the same role; one used up there ends at its port; what the step made hangs under it in a column of its own, and the first thing made from something used up carries straight on in its column.</>,
+        <>A dashed port with a flask lists the reagents that filled it (antibodies, a fixative): they meet a sample only at a step, never by a line of their own. A database counts the data a step acquired. Click the step to list them, with each dataset's <b>Lineage</b>.</>,
+        <>The picture starts at where you began, one step out, and always ends on steps. A thing with more around it that would end the picture waits on its port as <b>+N</b> instead: click it on a top port to follow what went in back to where it came from, on a bottom port to follow what came out on to what happened next. A plain <b>+</b> asks the step for more in that role; <b>−</b> folds it again. What was there stays put; the rest grows in around it.</>,
+        <>Choose <b>Where it came from</b> or <b>What came of it</b> at the top to walk only one way. The ringed column is where you started; it, where it came from and what came of it are drawn full, the rest fainter.</>,
+        <>In <b>Parts</b>, each thing sits under the thing it is part of. Dotted coloured lines are relations. The small number on a tile is how much data is about it.</>,
+        <>Four or more things of one kind made by one event (or parts of one whole) are one stacked tile. Click it to draw each of them.</>,
+        <>A tile with a <b>+</b> has more around it than is shown; hover the <b>+</b> to see what. Click it to load that; click it again (now <b>−</b>) to fold it away. Choose how many steps out the picture starts with at the top.</>,
+        <>Clicking a tile also shows what it is. From there, its button lists what can be done with it, and <b>Graph from here</b> starts a new picture at it.</>,
+      ]}
+      tips={[
+        <>Shift-click a tile to select it without unfolding it.</>,
+        <>A name in monospace with a lock is a code: you are blind to a project that thing is in.</>,
+        <>An antibody's other uses are not drawn: only what is linked to the start by what was done to it, made from it or made into it.</>,
       ]}
     />
   ),

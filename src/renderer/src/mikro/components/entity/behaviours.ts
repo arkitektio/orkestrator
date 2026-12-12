@@ -57,7 +57,8 @@ export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
   [BehaviourType.Stains]: ParameterType.Stain,
   [BehaviourType.Binds]: ParameterType.Kinds,
   [BehaviourType.Bears]: ParameterType.Kinds,
-  [BehaviourType.Expires]: ParameterType.Date
+  [BehaviourType.Expires]: ParameterType.Date,
+  [BehaviourType.Quantified]: ParameterType.Float
 }
 
 /** The column a behaviour different for each one declares, unless an existing one is picked (mikro's DEFAULT_COLUMNS). */
@@ -66,7 +67,8 @@ export const DEFAULT_COLUMN: Record<ColumnBehaviour, string> = {
   [BehaviourType.Stains]: 'stain',
   [BehaviourType.Binds]: 'binds',
   [BehaviourType.Bears]: 'bears',
-  [BehaviourType.Expires]: 'expires_on'
+  [BehaviourType.Expires]: 'expires_on',
+  [BehaviourType.Quantified]: 'amount'
 }
 
 const inputOf = (b: Behaviour): BehaviourInput[] => {
@@ -112,7 +114,8 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Expires]: 'expires',
   [BehaviourType.Relates]: 'relates',
   [BehaviourType.Storable]: 'is stored',
-  [BehaviourType.Orderable]: 'is ordered'
+  [BehaviourType.Orderable]: 'is ordered',
+  [BehaviourType.Quantified]: 'is counted'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */

@@ -27,10 +27,10 @@ const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === 
 /** The id of the editor's form, so a Save button in the page bar can submit it. */
 export const PROTOCOL_FORM = "protocol-editor";
 
-/** What a participant is to the event: done to, applied, or made by it. */
+/** What a participant is to the event: done to, put in, or made by it. */
 const TAKES_PART: IconChoice<RoleDirection>[] = [
-  { value: RoleDirection.ActedOn, label: "Done to", hint: "The event happens to it and it carries on", icon: Users },
-  { value: RoleDirection.Applied, label: "Applied", hint: "Put in or used up", icon: FlaskConical },
+  { value: RoleDirection.Through, label: "Done to", hint: "The event happens to it and it carries on", icon: Users },
+  { value: RoleDirection.In, label: "Goes in", hint: "Taken in or used up", icon: FlaskConical },
   { value: RoleDirection.Out, label: "Comes out", hint: "The event makes it", icon: PackagePlus },
 ];
 
@@ -229,7 +229,7 @@ export const ProtocolEditor = ({
       const tags = draft.tags ?? [];
       const key = draft.key ? freshName(roleKeyOf(draft.key), keys) : participantName("KINDS", kinds, keys, tags);
       const applied = tags.length > 0 || draft.category === KindCategory.Reagent;
-      append(blankRole({ key, kinds, tags, direction: applied ? RoleDirection.Applied : RoleDirection.ActedOn }));
+      append(blankRole({ key, kinds, tags, direction: draft.direction ?? (applied ? RoleDirection.In : RoleDirection.Through) }));
       openingRole.current = key;
       return key;
     },
@@ -429,19 +429,19 @@ export const ProtocolEditorRail = () => {
         <div className="grid gap-4">
           <Side
             title="What it is done to"
-            direction={RoleDirection.ActedOn}
+            direction={RoleDirection.Through}
             empty="Nothing yet: the animal, the slice, the culture."
             add="Add what it is done to"
-            rows={side(RoleDirection.ActedOn)}
+            rows={side(RoleDirection.Through)}
             onAdd={addParticipant}
             onRemove={roles.remove}
           />
           <Side
-            title="What is applied"
-            direction={RoleDirection.Applied}
+            title="What goes in"
+            direction={RoleDirection.In}
             empty="Nothing named: an antibody, a virus, a fixative."
-            add="Add what is applied"
-            rows={side(RoleDirection.Applied)}
+            add="Add what goes in"
+            rows={side(RoleDirection.In)}
             onAdd={addParticipant}
             onRemove={roles.remove}
           />

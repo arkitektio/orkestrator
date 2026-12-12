@@ -1,0 +1,40 @@
+# What is around an entity, an event or a project's members, `depth` hops out.
+query GetEntityGraph(
+  $start: EntityGraphRootInput!
+  $depth: Int! = 2
+  $limit: Int! = 300
+  $fanout: Int! = 50
+  $include: [EntityGraphEdgeKind!]
+  $lineage: EntityGraphLineage! = BOTH
+) {
+  entityGraph(start: $start, depth: $depth, limit: $limit, fanout: $fanout, include: $include, lineage: $lineage) {
+    ...EntityGraph
+  }
+}
+
+# What is around nodes already drawn (`keys`), leaving out what is on screen (`exclude`): only partners in some roles, only events in some span.
+query UnfoldEntityGraph(
+  $keys: [ID!]!
+  $exclude: [ID!]
+  $depth: Int! = 1
+  $limit: Int! = 300
+  $fanout: Int! = 50
+  $include: [EntityGraphEdgeKind!]
+  $lineage: EntityGraphLineage! = BOTH
+  $partners: EntityGraphPartnerFilter
+  $events: EntityGraphEventFilter
+) {
+  entityGraphUnfold(
+    keys: $keys
+    exclude: $exclude
+    depth: $depth
+    limit: $limit
+    fanout: $fanout
+    include: $include
+    lineage: $lineage
+    partners: $partners
+    events: $events
+  ) {
+    ...EntityGraph
+  }
+}

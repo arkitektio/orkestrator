@@ -79,7 +79,10 @@ describe("participants named in the steps", () => {
       </RoleMentionProvider>,
     );
     const input = await typeAfter(editor, "@", "mou");
-    expect(screen.getByText("@mou")).toBeTruthy(); // a new one is offered too, after the one there
+    expect(screen.getByText("@mou goes through")).toBeTruthy(); // a new one is offered too, after the one there
+    expect(screen.getByText("@mou goes in")).toBeTruthy();
+    expect(screen.getByText("@mou comes out")).toBeTruthy();
+    expect(screen.getByText("Through · done to")).toBeTruthy(); // the one there, under how it takes part
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect([...mentionedKeys(editor.children)]).toEqual(["mouse"]);
     expect(JSON.stringify(editor.children)).not.toContain("role_input");
@@ -101,7 +104,7 @@ describe("participants named in the steps", () => {
     );
     const input = await typeAfter(editor, "@", "Virus");
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
-    expect(add.mock.calls[0]![0]).toEqual({ key: "Virus" });
+    expect(add.mock.calls[0]![0]).toEqual({ key: "Virus", direction: RoleDirection.Through });
     expect([...mentionedKeys(editor.children)]).toEqual(["virus"]);
     expect(await screen.findByText("editing virus")).toBeTruthy();
     expect(opening.current).toBeNull();
@@ -119,7 +122,7 @@ describe("participants named in the steps", () => {
     expect(await screen.findByText("Any antibody")).toBeTruthy();
     expect(screen.getByText("anti-NeuN")).toBeTruthy();
     expect(screen.getByText("anti-GFP")).toBeTruthy(); // filed under the tag, though its name does not match
-    expect(screen.getByText("@antib")).toBeTruthy();
+    expect(screen.getByText("@antib goes in")).toBeTruthy();
 
     await act(async () => fireEvent.click(screen.getByText("Any antibody")));
     expect(add.mock.calls[0]![0]).toEqual({ tags: ["antibody"] });
@@ -154,7 +157,7 @@ describe("participants named in the steps", () => {
 
   it("reads a mention as the entity that filled it at an event, and marks one naming nobody", () => {
     const roles = mentionedFromProtocol(
-      [{ key: "mouse", direction: RoleDirection.ActedOn, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [] }],
+      [{ key: "mouse", direction: RoleDirection.Through, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [] }],
       [{ role: "mouse", entity: { id: "7", name: "Mouse 7" } }],
     );
     render(
@@ -167,12 +170,12 @@ describe("participants named in the steps", () => {
     // Filled, the chip names the entity, not the role.
     expect(screen.getByText("Mouse 7")).toBeTruthy();
     expect(screen.queryByText("mouse")).toBeNull();
-    expect(screen.getByTitle("@mouse: one Mouse")).toBeTruthy();
+    expect(screen.getByTitle("@mouse goes through: one Mouse")).toBeTruthy();
     expect(screen.getByTitle("@virus is not one of the participants")).toBeTruthy();
   });
 
   it("starts a tag's participant as applied, any of it", () => {
-    expect(mentionedFromRows([blankRole({ key: "antibody", tags: ["antibody"], direction: RoleDirection.Applied, category: "ANY" })]).get("antibody")?.sentence).toBe("one antibody");
+    expect(mentionedFromRows([blankRole({ key: "antibody", tags: ["antibody"], direction: RoleDirection.In, category: "ANY" })]).get("antibody")?.sentence).toBe("one antibody");
     expect(KindCategory.Reagent).toBe("REAGENT");
   });
 });

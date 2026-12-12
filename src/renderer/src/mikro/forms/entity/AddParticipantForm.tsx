@@ -15,21 +15,21 @@ import type { KindRef } from "../../components/protocol/protocolForm";
 import type { RoleRow } from "../../components/protocol/protocolForm";
 
 const HEADINGS: Record<RoleDirection, { title: string; description: string }> = {
-  [RoleDirection.ActedOn]: {
+  [RoleDirection.Through]: {
     title: "What is it done to?",
     description: "Something there already that the event happens to, and that carries on: the animal, the slice.",
   },
-  [RoleDirection.Applied]: {
-    title: "What is applied?",
-    description: "Something put in or used up: an antibody, a virus lot, a fixative.",
+  [RoleDirection.In]: {
+    title: "What goes in?",
+    description: "Something taken in or used up: an antibody, a fixative, the brains pooled.",
   },
   [RoleDirection.Out]: { title: "What comes out?", description: "Something the event makes: it does not exist before." },
 };
 
-/** Done to, or applied: what a participant named in the steps is to the event. */
+/** Done to, or put in: what a participant named in the steps is to the event. */
 const TAKES_PART: IconChoice<RoleDirection>[] = [
-  { value: RoleDirection.ActedOn, label: "Done to", hint: "The event happens to it and it carries on", icon: Users },
-  { value: RoleDirection.Applied, label: "Applied", hint: "Put in or used up", icon: FlaskConical },
+  { value: RoleDirection.Through, label: "Done to", hint: "The event happens to it and it carries on", icon: Users },
+  { value: RoleDirection.In, label: "Goes in", hint: "Taken in or used up", icon: FlaskConical },
 ];
 
 /** The sort a pick from "@" starts as: its kind's category, a tag's reagents, else kinds named outright. */
@@ -75,7 +75,7 @@ export const AddParticipantForm = ({
         reportError(error, `Couldn't make the kind ${draft.newKind}`);
         return;
       }
-      if (!out) setDirection(value === KindCategory.Reagent ? RoleDirection.Applied : RoleDirection.ActedOn);
+      if (!out) setDirection(value === KindCategory.Reagent ? RoleDirection.In : RoleDirection.Through);
     }
     setSort(value);
   };

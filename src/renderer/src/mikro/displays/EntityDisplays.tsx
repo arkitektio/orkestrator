@@ -9,7 +9,7 @@ import {
   useGetProtocolsQuery,
   useGetScalarDatasetQuery,
 } from "@/mikro/api/graphql";
-import { KindSymbol } from "../components/entity/KindSymbol";
+import { KindSymbol, ProtocolSymbol } from "../components/entity/KindSymbol";
 import { eventName } from "../components/entity/Measurements";
 import { dayLabel } from "@/mikro/components/entity/entityFacts";
 import { scalarValue } from "@/mikro/components/entity/scalarFacts";
@@ -57,7 +57,10 @@ export const ProtocolDisplay = ({ id }: DisplayWidgetProps) => {
   if (!protocol) return <Missing what="Protocol" />;
   return (
     <MikroProtocol.DetailLink object={protocol}>
-      <Line title={protocol.name} detail={protocol.roles.filter((role) => !role.implicit).map((role) => role.key).join(", ")} />
+      <Line
+        leading={protocol.symbol ? <ProtocolSymbol protocol={protocol} className="h-4 w-4" /> : undefined}
+        title={protocol.name}
+        detail={protocol.roles.filter((role) => !role.implicit).map((role) => role.key).join(", ")} />
     </MikroProtocol.DetailLink>
   );
 };

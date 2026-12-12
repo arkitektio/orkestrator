@@ -16,6 +16,7 @@ import { BehaviourType, type DetailEntityKindFragment, KindCategory, useGetEntit
 import { ArchivedColumns } from "../components/entity/ArchivedColumns";
 import { COLUMN_TYPE } from "../components/entity/behaviours";
 import { ExpiryHint } from "../components/entity/Expiry";
+import { KindContainsPanel } from "../components/entity/KindContainsPanel";
 import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
 import { KindTile } from "../components/entity/kindIcons";
 import { reagentLink } from "../components/entity/links";
@@ -454,6 +455,8 @@ export const EntityKindSchemaPage = asDetailQueryRoute(useGetEntityKindQuery, ({
           </form>
         </Form>
         <ArchivedColumns kind={kind} />
+        {/* What its things hold: the structures whose features are offered where one is imaged. */}
+        <KindContainsPanel kind={kind} />
         <KindFeaturesPanel kind={kind} />
       </PageBody>
     </MikroEntityKind.ModelPage>

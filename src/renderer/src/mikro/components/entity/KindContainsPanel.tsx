@@ -8,8 +8,22 @@ import { Chip, Panel } from "../knowledge/parts";
 import { CURATOR_ROLES } from "./features";
 import { KindTile } from "./kindIcons";
 
+/** The structure kinds it holds, each a link by its symbol (also the kind page's Info row). */
+export const KindContainsList = ({ kind }: { kind: Pick<DetailEntityKindFragment, "contains"> }) => (
+  <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+    {kind.contains.map((contained) => (
+      <li key={contained.id}>
+        <MikroEntityKind.DetailLink object={contained} className="inline-flex items-center gap-1.5 hover:underline">
+          <KindTile kind={contained} size="sm" />
+          {contained.label}
+        </MikroEntityKind.DetailLink>
+      </li>
+    ))}
+  </ul>
+);
+
 /**
- * The structure kinds a kind's things may hold (a hippocampal slice: neurons,
+ * On the schema page: the structure kinds a kind's things may hold (a hippocampal slice: neurons,
  * astrocytes), each by its symbol. Where one of its things is imaged, their
  * features are offered first (SUGGESTION) or alone (RULE: nothing else may be
  * part of it). Nothing while none is declared and the viewer cannot declare one.
@@ -39,16 +53,7 @@ export const KindContainsPanel = ({ kind }: { kind: DetailEntityKindFragment }) 
         </p>
       ) : (
         <div className="grid gap-2">
-          <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            {kind.contains.map((contained) => (
-              <li key={contained.id}>
-                <MikroEntityKind.DetailLink object={contained} className="inline-flex items-center gap-1.5 hover:underline">
-                  <KindTile kind={contained} size="sm" />
-                  {contained.label}
-                </MikroEntityKind.DetailLink>
-              </li>
-            ))}
-          </ul>
+          <KindContainsList kind={kind} />
           <span>
             <Chip>{rule ? "only these: nothing else may be part of it" : "offered first, others allowed"}</Chip>
           </span>

@@ -41,6 +41,7 @@ const EACH: Record<ColumnType, (one: string) => string> = {
   [BehaviourType.Bears]: (one) =>
     `Each ${one} names what it carries of its own, a reporter like YFP: channels of anything taken from it show that. For what no recorded event explains (an injection says it itself).`,
   [BehaviourType.Expires]: (one) => `Each ${one} (a lot, a prep) has its own expiry date; the ones expiring soon are listed across every kind.`,
+  [BehaviourType.Quantified]: (one) => `Each ${one} (a tube, a vial) has its own starting amount; uses recorded in events draw from it.`,
 };
 
 type Values = {

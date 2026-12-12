@@ -15,6 +15,27 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### What an event leaves out, by role (from 2026-12-12)
+
+The lineage graph (`mikro/components/entitygraph`, the Lineage view of
+`/mikro/entitygraph/…`) draws each event as a step with a port per role:
+what went in on top, what came out or carried on at the bottom. The picture
+ends on steps, and each port opens one step further back or forth. A port
+knows what is waiting on it only for participants already sent. For the rest
+it can only guess from the event's `hasMore`: `EntityGraphNode.more` counts
+what is left out by edge kind (`+12 PARTICIPATES`), not by role. So every
+port of an unfinished event shows a "+" that may bring nothing.
+
+- `EntityGraphMore.role: String` and `direction: RoleDirection`, set for
+  PARTICIPATES (and MADE_FROM): how many are left out in each role of an
+  event, so a port says "+12 slices" or nothing.
+- Roles with no participant sent at all should come too, so their port can be
+  drawn and opened. These are the empty rows: a role with `count` > 0.
+
+Until then every port of an event with `hasMore` shows a plain "+". A role
+none of whose participants were sent has no port; the step's own "+" brings
+in all of its roles.
+
 ### Kinds by when they were measured (from 2026-12-12)
 
 The Knowledge page (`mikro/pages/CategoryKindsPage.tsx`: Specimens, Structures,

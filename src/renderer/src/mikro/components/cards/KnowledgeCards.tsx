@@ -19,7 +19,7 @@ import { CATEGORY_LABEL } from "../entity/categories";
 import { eventName } from "../entity/Measurements";
 import { scalarValue } from "../entity/scalarFacts";
 import { kindIcon } from "../entity/kindIcons";
-import { KindSymbol } from "../entity/KindSymbol";
+import { KindSymbol, ProtocolSymbol } from "../entity/KindSymbol";
 import { CATEGORY_ICON, OBJECT_ICON } from "../knowledge/icons";
 import { admits } from "../knowledge/tables";
 
@@ -94,6 +94,9 @@ export const ProtocolCard = React.memo(({ item }: { item: ListProtocolFragment }
     <CardFrame
       tone="app"
       icon={OBJECT_ICON.protocol}
+      // Its own symbol in the icon's place, and large and faint behind the card, as a kind's.
+      leading={item.symbol ? <ProtocolSymbol protocol={item} className="h-5 w-5" /> : undefined}
+      watermark={item.symbol ? <ProtocolSymbol protocol={item} /> : undefined}
       title={
         <MikroProtocol.DetailLink object={item} className="block min-w-0 hover:underline">
           <Name>{item.name}</Name>
