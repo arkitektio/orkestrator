@@ -35,6 +35,7 @@ import EntityKindsPage from "./pages/EntityKindsPage";
 import EntityKindPage from "./pages/EntityKindPage";
 import EntityKindSchemaPage from "./pages/EntityKindSchemaPage";
 import KindFeaturePage from "./pages/KindFeaturePage";
+import TrashPage from "./pages/TrashPage";
 import EntityKindDataPage from "./pages/EntityKindDataPage";
 import ReagentPage from "./pages/ReagentPage";
 import ReagentsPage from "./pages/ReagentsPage";
@@ -133,6 +134,7 @@ export const MikroNextModule = () => {
         <Route path="instruments" element={<InstrumentsPage />} />
         <Route path="instruments/:id" element={<InstrumentPage />} />
         <Route path="storages" element={<StoragesPage />} />
+        <Route path="trash" element={<TrashPage />} />
         <Route path="storages/:id" element={<StoragePage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="protocols/new" element={<NewProtocolPage />} />

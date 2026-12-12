@@ -1,4 +1,4 @@
-import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator } from "lucide-react";
+import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator, Trash2 } from "lucide-react";
 
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
@@ -46,5 +46,6 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: KNOWLEDGE_GROUP, icon: BrainCircuit, description: "Reference frames and their structure trees" },
   { label: "Instruments", route: "/mikro/instruments", keywords: ["microscopes", "optics", "light path", "objectives", "lasers", "detectors", "hardware"], group: KNOWLEDGE_GROUP, icon: Microscope, description: "Microscopes, by their optics" },
   { label: "Scalars", route: "/mikro/scalardatasets", keywords: ["values", "measurements", "metrics", "quantities"], group: "Data", icon: Sigma, description: "One value about one thing" },
+  { label: "Trash", route: "/mikro/trash", keywords: ["deleted", "restore", "undo", "bin"], group: KNOWLEDGE_GROUP, icon: Trash2, description: "Deleted entities and kinds, restorable until purged" },
   { label: "Collaborations", route: "/mikro/collaborations", keywords: ["share", "guests", "invite", "spaces"], group: "Sharing", icon: Share2, description: "What guests are granted" },
 ];

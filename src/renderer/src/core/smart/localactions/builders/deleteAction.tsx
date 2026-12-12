@@ -70,6 +70,12 @@ export type DeleteActionParams<
    * "cannot be undone" phrasing has to be suppressible.
    */
   verb?: { present: string; past: string; reversible?: boolean };
+  /**
+   * What a cascade takes along, as the confirm's title says it: "what was made
+   * from it" (lineage, the default) or "what goes with it" (a thing's parts and
+   * mentions). `one` for a single target, `many` for several.
+   */
+  along?: { one: string; many: string };
 };
 
 export const buildDeleteAction = <
@@ -132,7 +138,10 @@ export const buildDeleteAction = <
 
     if (cascade && summary) {
       const confirmed = await confirm({
-        title: targets.length > 1 ? `${verb.present} ${targets.length} items and what was made from them?` : `${params.title} and what was made from it?`,
+        title:
+          targets.length > 1
+            ? `${verb.present} ${targets.length} items and ${params.along?.many ?? "what was made from them"}?`
+            : `${params.title} and ${params.along?.one ?? "what was made from it"}?`,
         description: `${summary.description}${permanence}`,
         confirmLabel: `${verb.present} all ${targets.length + summary.casualtyCount}`,
         cancelLabel: "Keep",

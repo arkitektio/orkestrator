@@ -29,6 +29,7 @@ import {
 import {
   Aperture,
   Box,
+  Boxes,
   Cog,
   FileText,
   Grid3x3,
@@ -80,6 +81,8 @@ export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.Fixture]: Box,
   [LineageNodeKind.Annotation]: Spline,
   [LineageNodeKind.ScalarDataset]: Sigma,
+  [LineageNodeKind.Entity]: Boxes,
+  [LineageNodeKind.EntityKind]: Shapes,
 };
 
 /**

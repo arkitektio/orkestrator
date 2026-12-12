@@ -172,6 +172,9 @@ export const KIND_SEGMENT: Record<LineageNodeKind, string> = {
   [LineageNodeKind.Fixture]: "fixture",
   [LineageNodeKind.Annotation]: "annotation",
   [LineageNodeKind.ScalarDataset]: "scalardataset",
+  // Things and kinds come up as what a trashing takes along (a delete's preflight).
+  [LineageNodeKind.Entity]: "entity",
+  [LineageNodeKind.EntityKind]: "entitykind",
 };
 
 export const kindFromSegment = (segment: string | undefined): LineageNodeKind | undefined =>
@@ -193,6 +196,8 @@ export const KIND_LABEL: Record<LineageNodeKind, string> = {
   [LineageNodeKind.Fixture]: "Fixture",
   [LineageNodeKind.Annotation]: "Annotation",
   [LineageNodeKind.ScalarDataset]: "Scalar",
+  [LineageNodeKind.Entity]: "Entity",
+  [LineageNodeKind.EntityKind]: "Kind",
 };
 
 export type FlowDataNode = {

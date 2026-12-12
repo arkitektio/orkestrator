@@ -277,6 +277,15 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  trash: (
+    <PageHelp
+      intro="Deleted entities and kinds, each with what went along with it: its parts, the mentions and labels of them, their relations and placements."
+      steps={[
+        <>Press <b>Restore</b> to bring all of it back at once.</>,
+        <>Admins can <b>Purge</b> one: deleted for good, before the trash empties itself.</>,
+      ]}
+    />
+  ),
   kindFeature: (
     <PageHelp
       intro="One feature of a kind: a part a shape, a mask label or data can say it is (a soma, an AIS start), with every place that marks it and the data about it, across all of the kind's entities."

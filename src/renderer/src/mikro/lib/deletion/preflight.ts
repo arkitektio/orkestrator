@@ -5,6 +5,8 @@ import {
   PreflightDeleteAnnotationDocument,
   PreflightDeleteArrayDatasetDocument,
   PreflightDeleteDerivedDocument,
+  PreflightDeleteEntityDocument,
+  PreflightDeleteEntityKindDocument,
   PreflightDeleteFileDocument,
   PreflightDeleteFixtureDocument,
   PreflightDeleteMeshCollectionDocument,
@@ -35,7 +37,9 @@ export type PreflightKind =
   | "Fixture"
   | "File"
   | "Annotation"
-  | "ScalarDataset";
+  | "ScalarDataset"
+  | "Entity"
+  | "EntityKind";
 
 type AnyPreflightQuery = TypedDocumentNode<Record<string, DeletePreflightFragment>, { id: string }>;
 
@@ -50,7 +54,16 @@ const QUERIES: Record<PreflightKind, { document: AnyPreflightQuery; field: strin
   File: { document: PreflightDeleteFileDocument as AnyPreflightQuery, field: "preflightDeleteFile" },
   Annotation: { document: PreflightDeleteAnnotationDocument as AnyPreflightQuery, field: "preflightDeleteAnnotation" },
   ScalarDataset: { document: PreflightDeleteScalarDatasetDocument as AnyPreflightQuery, field: "preflightDeleteScalarDataset" },
+  Entity: { document: PreflightDeleteEntityDocument as AnyPreflightQuery, field: "preflightDeleteEntity" },
+  EntityKind: { document: PreflightDeleteEntityKindDocument as AnyPreflightQuery, field: "preflightDeleteEntityKind" },
 };
+
+/**
+ * How the confirm says what goes: "also" (data made from the targets, deleted
+ * for good), "derived" (the targets stay, only what was made from them goes),
+ * "trash" (a thing's parts and the mentions of them, into the trash with it).
+ */
+export type PreflightWording = "also" | "derived" | "trash";
 
 /** One object's preflight, always fresh: what was made from it changes under us. */
 export async function preflightDelete(
@@ -74,8 +87,7 @@ const keyOf = (preflight: DeletePreflightFragment) => preflight.target;
 export function summarizePreflights(
   entries: readonly { id: string; preflight: DeletePreflightFragment }[],
   shown = 5,
-  /** "also": the targets go and these with them; "derived": the targets stay and only these go. */
-  wording: "also" | "derived" = "also",
+  wording: PreflightWording = "also",
 ): DeletePreflightSummary {
   const targetKeys = new Set(entries.map((entry) => keyOf(entry.preflight)));
   const casualties = new Map<string, DeletePreflightFragment["casualties"][number]>();
@@ -94,15 +106,28 @@ export function summarizePreflights(
   const named = outside.slice(0, shown).map((casualty) => `${casualty.name || casualty.id} (${KIND_LABEL[casualty.kind].toLowerCase()})`);
   const more = outside.length > shown ? ` and ${outside.length - shown} more` : "";
   const alsoGoes = [...counts.entries()].map(([label, count]) => `${count} ${label}${count === 1 ? "" : "s"}`);
+  const things = `${outside.length} thing${outside.length === 1 ? "" : "s"}`;
+  // A thing's mentions and relations count as going along even when no part does.
   const description =
-    outside.length === 0
-      ? ""
-      : `${wording === "derived" ? "Deletes" : "This also deletes"} ${outside.length} thing${outside.length === 1 ? "" : "s"} made from it: ${named.join(", ")}${more}.` +
-        (alsoGoes.length > 0 ? ` With them go ${alsoGoes.join(", ")}.` : "");
+    wording === "trash"
+      ? outside.length === 0 && alsoGoes.length === 0
+        ? ""
+        : [
+            outside.length > 0 && `Into the trash with it go ${things}: ${named.join(", ")}${more}.`,
+            alsoGoes.length > 0 && `${outside.length > 0 ? "With them go" : "With it go"} ${alsoGoes.join(", ")}.`,
+            "All of it comes back with Restore.",
+          ]
+            .filter(Boolean)
+            .join(" ")
+      : outside.length === 0
+        ? ""
+        : `${wording === "derived" ? "Deletes" : "This also deletes"} ${things} made from it: ${named.join(", ")}${more}.` +
+          (alsoGoes.length > 0 ? ` With them go ${alsoGoes.join(", ")}.` : "");
 
   return {
     blockers: [...new Set(blockers)],
-    casualtyCount: outside.length,
+    // In the trash wording a mention or relation going along needs `cascade` too: it counts.
+    casualtyCount: wording === "trash" ? outside.length + [...counts.values()].reduce((sum, n) => sum + n, 0) : outside.length,
     description,
     truncated,
     skipIds,
@@ -185,8 +210,9 @@ export async function preflightDeletes(
   client: ApolloClient<NormalizedCacheObject> | ApolloClient<unknown>,
   kind: PreflightKind,
   ids: readonly string[],
+  wording: PreflightWording = "also",
 ): Promise<DeletePreflightSummary> {
-  return summarizePreflights(await batchedPreflights(client, QUERIES[kind].document, ids));
+  return summarizePreflights(await batchedPreflights(client, QUERIES[kind].document, ids), 5, wording);
 }
 
 /**

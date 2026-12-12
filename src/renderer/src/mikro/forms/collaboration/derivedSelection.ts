@@ -31,6 +31,8 @@ export const LINEAGE_IDENTIFIER: Record<`${LineageNodeKind}`, string> = {
   FILE: "@mikro/file",
   ANNOTATION: "@mikro/annotation",
   SCALAR_DATASET: "@mikro/scalardataset",
+  ENTITY: "@mikro/entity",
+  ENTITY_KIND: "@mikro/entitykind",
 };
 
 const KIND_OF_IDENTIFIER = Object.fromEntries(
