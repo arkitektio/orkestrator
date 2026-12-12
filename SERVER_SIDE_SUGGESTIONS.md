@@ -15,6 +15,39 @@ Paths are relative to `src/renderer/src/`.
 
 ## mikro
 
+### Kinds by when they were measured (from 2026-12-12)
+
+The Knowledge page (`mikro/pages/CategoryKindsPage.tsx`: Specimens, Structures,
+Reagents) should narrow and sort its kinds by measurement: only the kinds
+measured at all (or never), the kinds measured between two dates, the most
+recently measured first. "Which kinds of specimen did we image last month?"
+Nothing on `EntityKind` says it, and finding it from the events is one query
+per kind.
+
+"Measured" means what `EventFilter.entity` already means: a current
+MEASUREMENT event measures an entity of the kind (current, not archived) or
+anything that entity is made of, so a mouse counts as measured when one of its
+slices was imaged. "When" is the event's `start` (an event with no `start`
+counts for `measured`, not for a time window or the order).
+
+- `EntityKindFilter.measured: Boolean`: true, only kinds with at least one
+  such measurement; false, only kinds with none.
+- `EntityKindFilter.measuredAfter: DateTime` / `measuredBefore: DateTime`:
+  only kinds with a measurement that started in the window (either bound may
+  be left out). The same pair on `EntityFilter`, so a kind's table can follow.
+- `EntityKindOrder.lastMeasured: Ordering`: by the start of the latest such
+  measurement, never-measured kinds last in either direction.
+- `EntityKind.lastMeasured: DateTime` (null when never): the card says "last
+  measured 3 days ago", so the order can be read off the cards.
+
+Only what the caller may see counts (as everywhere: a withheld entity or event
+does not make its kind "measured"). Until then the page has no measured pill,
+no "Measured between" range and no "Last measured" sort; the client adds them
+in its filter row (`mikro/components/knowledge/filters.tsx`) once the fields
+are in the schema. Note: the generated mikro client still has the old
+`MeasurementEvent` types, while the live schema has merged them into `Event`;
+`pnpm mikro` has to work again before these fields can be picked up.
+
 ### How many of a kind there are (from 2026-12-11)
 
 The Knowledge page (`mikro/pages/CategoryKindsPage.tsx`: Specimens, Structures,
@@ -110,3 +143,19 @@ Not asks yet; the registration save depends on the answers
 - Would an atomic replace be possible — `updateTransformation` accepting a
   `TransformInput` — so a change of kind is one call instead of
   create-then-delete, which can leave two rival edges if the delete fails?
+
+## rekuest
+
+### Only people's tasks on an object (from 2026-12-12)
+
+Every datum page's bar (`rekuest/human/AssignTrack.tsx`, the `TasksOn` query)
+shows the open tasks acting on the object as chips, a person's with their lok
+avatar, next to "Assign". It should show only what people were asked to do:
+the open tasks on a HUMAN agent. `TaskFilter` can say `actedOn` and
+`isDone: false` but not what kind of agent the task is on.
+
+- `TaskFilter.agentKind: AgentKind` (or `[AgentKind!]`): only tasks whose
+  agent is of this kind.
+
+Until then the bar shows every open task on the object: people's with their
+avatar, apps' with the action's logo.
