@@ -9,6 +9,10 @@ const VERB: Record<HistoryKind, string> = {
   [HistoryKind.Create]: "created this",
   [HistoryKind.Update]: "updated",
   [HistoryKind.Delete]: "deleted this",
+  [HistoryKind.Archive]: "archived this",
+  [HistoryKind.Unarchive]: "unarchived this",
+  [HistoryKind.Trash]: "trashed this",
+  [HistoryKind.Restore]: "restored this",
 };
 
 /** Absolute date for the `title` of the relative one — the detail behind "2 days ago". */

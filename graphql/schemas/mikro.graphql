@@ -1356,6 +1356,42 @@ input ApertureElementInput {
   serialNumber: String = null
 }
 
+"""Rows archived together: read-only until unarchived."""
+type Archive {
+  """The app it was archived with."""
+  client: Client
+
+  """How many rows of each model went with it: {'app.Model': 3}."""
+  contents: JSON!
+
+  """When it was archived."""
+  createdAt: DateTime!
+  id: ID!
+
+  """Why it was archived."""
+  reason: String!
+
+  """When it was unarchived; null while it holds."""
+  unarchivedAt: DateTime
+
+  """Who unarchived it."""
+  unarchivedBy: User
+
+  """The app it was unarchived with."""
+  unarchivedClient: Client
+
+  """Who archived it."""
+  user: User
+}
+
+"""Archive a project: read-only and out of lists until unarchived"""
+input ArchiveProjectInput {
+  id: ID!
+
+  """Why: the work ended, the project moved, ..."""
+  reason: String = null
+}
+
 """
 Relations a kind's entities keep of a type the kind no longer relates by
 """
@@ -2604,6 +2640,11 @@ type BigFileStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof
   """
   sample: String
@@ -2612,6 +2653,12 @@ type BigFileStore {
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a big file."""
@@ -7760,10 +7807,21 @@ type FabriksStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
   specVersion: String
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """
@@ -9507,8 +9565,12 @@ type HeatmapGridLayer implements GridLayer {
 
 """The type of change that was made."""
 enum HistoryKind {
+  ARCHIVE
   CREATE
   DELETE
+  RESTORE
+  TRASH
+  UNARCHIVE
   UPDATE
 }
 
@@ -10301,6 +10363,9 @@ type KindFeature {
 
   """Dotted under its parent: `ais.start`"""
   key: String!
+
+  """The kind declaring it"""
+  kind: EntityKind
   label: String
 
   """
@@ -10310,6 +10375,23 @@ type KindFeature {
 
   """The feature it is part of, by key"""
   parent: String
+}
+
+"""Which kinds' features to list"""
+input KindFeatureFilter {
+  """
+  Only features declared for this shape (a feature taking anything is not)
+  """
+  annotationKind: AnnotationKind = null
+
+  """Only features of these kinds"""
+  kinds: [ID!] = null
+
+  """Only features of the kinds of the structures inside the specimen there"""
+  markableIn: MarkableInInput = null
+
+  """Every word in the feature's key or label, or its kind's"""
+  search: String = null
 }
 
 """One feature a kind declares"""
@@ -10442,10 +10524,21 @@ type KonnektionStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
   specVersion: String
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """
@@ -10532,6 +10625,11 @@ type KulisseStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   `sha256:` and the hex digest of the model's exact bytes: what a blok decorating it names as `forModel`
   """
   ref: String
@@ -10546,6 +10644,12 @@ type KulisseStore {
 
   """What the model contains, counted from its JSON."""
   stats: KulisseStats
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 
   """What the reader noticed but did not refuse"""
   warnings: [String!]
@@ -12192,6 +12296,17 @@ type MapAxisTransformation implements Transformation {
 }
 
 """
+Where shapes are drawn: a collection whose shapes overlap images, or the image itself (`dataset`, for a collection with no shapes yet). The specimen there is found, or named with `specimen`
+"""
+input MarkableInInput {
+  collection: ID = null
+  dataset: ID = null
+
+  """The specimen, when the images there measure several"""
+  specimen: ID = null
+}
+
+"""
 One feature of one structure a shape about to be drawn may mark: `soma` of Neuron 7
 """
 type MarkingOption {
@@ -12553,9 +12668,20 @@ type MediaStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a media object."""
@@ -13416,6 +13542,11 @@ type Mutation {
   """Add entities to a project; their parts come along"""
   addToProject(input: ProjectMembersInput!): Project!
 
+  """
+  Archive a project: read-only and out of lists until unarchived. Curators, admins and (unless this mikro says otherwise) its owner
+  """
+  archiveProject(input: ArchiveProjectInput!): Project!
+
   """Attach unstructured metadata to a file"""
   attachUnstructuredMeta(input: UnstructuredMetaInput!): UnstructuredMeta!
 
@@ -14262,6 +14393,11 @@ type Mutation {
 
   """Two stored entities trade places in one transaction"""
   swapPlacements(input: SwapPlacementsInput!): [Placement!]!
+
+  """
+  Unarchive a project: writable and listed again; the archive keeps who did it
+  """
+  unarchiveProject(input: UnarchiveProjectInput!): Project!
 
   """
   Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only
@@ -15588,9 +15724,20 @@ type ParquetStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """Temporary S3 credentials for uploading a parquet store."""
@@ -16759,6 +16906,11 @@ type Project {
   """
   allocation: [GroupAllocation!]!
 
+  """
+  The archiving holding it: who archived it, when and why. Null while it is active
+  """
+  archive: Archive
+
   """The attributes its blinded users are kept from"""
   blindAttributes: [BlindAttributes!]!
 
@@ -16872,6 +17024,11 @@ input ProjectFilter {
   DISTINCT: Boolean
   NOT: ProjectFilter
   OR: ProjectFilter
+
+  """
+  Archived projects (true) or active ones (false). Lists leave archived ones out unless asked
+  """
+  archived: Boolean
 
   """Filter for items created after this datetime"""
   createdAfter: DateTime
@@ -17484,6 +17641,11 @@ type Query {
   instruments(filters: InstrumentFilter, ordering: [InstrumentOrder!]! = [], pagination: OffsetPaginationInput): [Instrument!]!
 
   """
+  Features of kinds, each naming its kind: for a shape about to be drawn, those declared for it (`annotationKind`) of the structure kinds inside the specimen where it is drawn (`markableIn`)
+  """
+  kindFeatures(filters: KindFeatureFilter = null): [KindFeature!]!
+
+  """
   The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition
   """
   kindOptions(id: ID!, identifier: String!, limit: Int! = 20, search: String = null): [KindOption!]!
@@ -17543,7 +17705,7 @@ type Query {
   lookupKinds(database: KindSource!, limit: Int! = 8, search: String!): [KindCandidate!]!
 
   """
-  Before a shape is drawn: the features of the STRUCTUREs inside a sample that a shape of `annotationKind` may mark, as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last
+  Before a shape is drawn: the features of the STRUCTUREs inside a sample whose kind declares them for a shape of `annotationKind` (a feature taking anything is not offered for it), as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last
   """
   markingOptions(annotationKind: AnnotationKind = null, limit: Int! = 30, search: String = null, start: LineageRootInput!, within: ID = null): [MarkingOption!]!
 
@@ -17713,7 +17875,9 @@ type Query {
   """Get a project by ID"""
   project(id: ID!): Project!
 
-  """List projects: pieces of work and the entities they cover"""
+  """
+  List projects: pieces of work and the entities they cover. Archived ones only with the `archived` filter
+  """
   projects(filters: ProjectFilter, ordering: [ProjectOrder!]! = [], pagination: OffsetPaginationInput): [Project!]!
 
   """Get a protocol by ID"""
@@ -20547,6 +20711,11 @@ type SparseStore {
   path: String!
 
   """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
+
+  """
   The shape of the matrix, as the root block declares it and every layout agrees. Two axes
   """
   shape: [Int!]
@@ -20560,6 +20729,12 @@ type SparseStore {
   The version of the `sporadik` block this store was accepted under. A spec selects how every byte in the prefix is read, so an unknown one is refused rather than guessed at
   """
   spec: String
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
 }
 
 """
@@ -20780,6 +20955,14 @@ input StorageOrder @oneOf {
   createdAt: Ordering
   id: Ordering
   name: Ordering
+}
+
+"""How hot a store's bytes are kept."""
+enum StorageTier {
+  ARCHIVE
+  AUTO
+  COOL
+  HOT
 }
 
 """
@@ -22119,6 +22302,11 @@ type TranslationTransformation implements Transformation {
   version: Int!
 }
 
+"""Unarchive a project: writable and listed again"""
+input UnarchiveProjectInput {
+  id: ID!
+}
+
 """Entities that underwent a protocol (any version of it)"""
 input UnderwentInput {
   """Only events that started at or after this"""
@@ -23391,6 +23579,11 @@ type ZarrStore {
   """
   maxBytes: ByteCount
   path: String!
+
+  """
+  The tier its bytes are in now; differs from `tier` while a move is pending
+  """
+  placedTier: StorageTier!
   shape: [Int!]!
 
   """
@@ -23403,6 +23596,12 @@ type ZarrStore {
   """
   sizeBytes: ByteCount
   storageTransformers: JSON
+
+  """Until when a thawed copy of archived bytes is readable"""
+  thawedUntil: DateTime
+
+  """The tier this store should be in"""
+  tier: StorageTier!
   version: String
 }
 

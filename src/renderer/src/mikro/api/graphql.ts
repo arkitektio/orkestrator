@@ -1101,6 +1101,35 @@ export type ApertureElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Rows archived together: read-only until unarchived. */
+export type Archive = {
+  __typename?: 'Archive';
+  /** The app it was archived with. */
+  client?: Maybe<Client>;
+  /** How many rows of each model went with it: {'app.Model': 3}. */
+  contents: Scalars['JSON']['output'];
+  /** When it was archived. */
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  /** Why it was archived. */
+  reason: Scalars['String']['output'];
+  /** When it was unarchived; null while it holds. */
+  unarchivedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Who unarchived it. */
+  unarchivedBy?: Maybe<User>;
+  /** The app it was unarchived with. */
+  unarchivedClient?: Maybe<Client>;
+  /** Who archived it. */
+  user?: Maybe<User>;
+};
+
+/** Archive a project: read-only and out of lists until unarchived */
+export type ArchiveProjectInput = {
+  id: Scalars['ID']['input'];
+  /** Why: the work ended, the project moved, ... */
+  reason?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Relations a kind's entities keep of a type the kind no longer relates by */
 export type ArchivedRelation = {
   __typename?: 'ArchivedRelation';
@@ -1989,10 +2018,16 @@ export type BigFileStore = {
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof */
   sample?: Maybe<Scalars['String']['output']>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a big file. */
@@ -5863,9 +5898,15 @@ export type FabriksStore = {
   /** The byte budget the upload grant advertised for this store. Advertised, not enforced: a session policy bounds what a credential may write, never how much, so a store may exceed this */
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
   specVersion?: Maybe<Scalars['String']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a fabriks store. Scoped to the prefix and permitted to read back and delete inside it, because the tree is written incrementally and its manifest lands last. */
@@ -7281,8 +7322,12 @@ export type HeatmapGridLayerPlacementArgs = {
 
 /** The type of change that was made. */
 export enum HistoryKind {
+  Archive = 'ARCHIVE',
   Create = 'CREATE',
   Delete = 'DELETE',
+  Restore = 'RESTORE',
+  Trash = 'TRASH',
+  Unarchive = 'UNARCHIVE',
   Update = 'UPDATE'
 }
 
@@ -7857,11 +7902,25 @@ export type KindFeature = {
   general: Scalars['Boolean']['output'];
   /** Dotted under its parent: `ais.start` */
   key: Scalars['String']['output'];
+  /** The kind declaring it */
+  kind?: Maybe<EntityKind>;
   label?: Maybe<Scalars['String']['output']>;
   /** What may be it; empty takes anything. Data about the feature needs none of these */
   linkables: Array<FeatureLinkable>;
   /** The feature it is part of, by key */
   parent?: Maybe<Scalars['String']['output']>;
+};
+
+/** Which kinds' features to list */
+export type KindFeatureFilter = {
+  /** Only features declared for this shape (a feature taking anything is not) */
+  annotationKind?: InputMaybe<AnnotationKind>;
+  /** Only features of these kinds */
+  kinds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only features of the kinds of the structures inside the specimen there */
+  markableIn?: InputMaybe<MarkableInInput>;
+  /** Every word in the feature's key or label, or its kind's */
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** One feature a kind declares */
@@ -7964,9 +8023,15 @@ export type KonnektionStore = {
   /** The byte budget the upload grant advertised for this store. Advertised, not enforced: a session policy bounds what a credential may write, never how much, so a store may exceed this */
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
   specVersion?: Maybe<Scalars['String']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a konnektion store. Scoped to the prefix and permitted to read back and delete inside it, because the tree is written incrementally and its manifest lands last. */
@@ -8034,6 +8099,8 @@ export type KulisseStore = {
   nodes?: Maybe<Array<Scalars['String']['output']>>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** `sha256:` and the hex digest of the model's exact bytes: what a blok decorating it names as `forModel` */
   ref?: Maybe<Scalars['String']['output']>;
   /** How many bytes the model holds, measured when its upload was finished. Null while unfinished */
@@ -8042,6 +8109,10 @@ export type KulisseStore = {
   specVersion?: Maybe<Scalars['String']['output']>;
   /** What the model contains, counted from its JSON. */
   stats?: Maybe<KulisseStats>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
   /** What the reader noticed but did not refuse */
   warnings?: Maybe<Array<Scalars['String']['output']>>;
 };
@@ -9227,6 +9298,14 @@ export type MapAxisTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Where shapes are drawn: a collection whose shapes overlap images, or the image itself (`dataset`, for a collection with no shapes yet). The specimen there is found, or named with `specimen` */
+export type MarkableInInput = {
+  collection?: InputMaybe<Scalars['ID']['input']>;
+  dataset?: InputMaybe<Scalars['ID']['input']>;
+  /** The specimen, when the images there measure several */
+  specimen?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** One feature of one structure a shape about to be drawn may mark: `soma` of Neuron 7 */
 export type MarkingOption = {
   __typename?: 'MarkingOption';
@@ -9426,8 +9505,14 @@ export type MediaStore = {
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a media object. */
@@ -10072,6 +10157,8 @@ export type Mutation = {
   addToCollaboration: Collaboration;
   /** Add entities to a project; their parts come along */
   addToProject: Project;
+  /** Archive a project: read-only and out of lists until unarchived. Curators, admins and (unless this mikro says otherwise) its owner */
+  archiveProject: Project;
   /** Attach unstructured metadata to a file */
   attachUnstructuredMeta: UnstructuredMeta;
   /** Show a coordinate system or a lens as whichever composition fits it: a chart over a space with exactly one metric, unit-carrying axis, a grid over two enumerating axes, a scene over any other space with a time or space axis. Bootstrapped from what already resides in the space; authors no edges */
@@ -10470,6 +10557,8 @@ export type Mutation = {
   shareWorkflow: WorkflowShare;
   /** Two stored entities trade places in one transaction */
   swapPlacements: Array<Placement>;
+  /** Unarchive a project: writable and listed again; the archive keeps who did it */
+  unarchiveProject: Project;
   /** Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only */
   unblindProject: Project;
   /** Delete a file link */
@@ -10583,6 +10672,11 @@ export type MutationAddToCollaborationArgs = {
 
 export type MutationAddToProjectArgs = {
   input: ProjectMembersInput;
+};
+
+
+export type MutationArchiveProjectArgs = {
+  input: ArchiveProjectInput;
 };
 
 
@@ -11558,6 +11652,11 @@ export type MutationShareWorkflowArgs = {
 
 export type MutationSwapPlacementsArgs = {
   input: SwapPlacementsInput;
+};
+
+
+export type MutationUnarchiveProjectArgs = {
+  input: UnarchiveProjectInput;
 };
 
 
@@ -12600,8 +12699,14 @@ export type ParquetStore = {
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a parquet store. */
@@ -13489,6 +13594,8 @@ export type Project = {
   __typename?: 'Project';
   /** Every subject of the groups: ASSIGNED to one, UNASSIGNED, or in CONFLICT between several; empty for a user blind to it */
   allocation: Array<GroupAllocation>;
+  /** The archiving holding it: who archived it, when and why. Null while it is active */
+  archive?: Maybe<Archive>;
   /** The attributes its blinded users are kept from */
   blindAttributes: Array<BlindAttributes>;
   /** What its blinded users are kept from */
@@ -13584,6 +13691,8 @@ export type ProjectFilter = {
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
   NOT?: InputMaybe<ProjectFilter>;
   OR?: InputMaybe<ProjectFilter>;
+  /** Archived projects (true) or active ones (false). Lists leave archived ones out unless asked */
+  archived?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter for items created after this datetime */
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
@@ -13969,6 +14078,8 @@ export type Query = {
   instrument: Instrument;
   /** List instruments (microscope optics, MR and CT scanners, ephys rigs; each stored once by its content) */
   instruments: Array<Instrument>;
+  /** Features of kinds, each naming its kind: for a shape about to be drawn, those declared for it (`annotationKind`) of the structure kinds inside the specimen where it is drawn (`markableIn`) */
+  kindFeatures: Array<KindFeature>;
   /** The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition */
   kindOptions: Array<KindOption>;
   /** The words kinds are filed under (`antibody`), most used first: what a protocol role can admit besides kinds */
@@ -13995,7 +14106,7 @@ export type Query = {
   lineageStepOptions: LineageStepOptions;
   /** Search a public database (PubChem, UniProt, FPbase, Antibody Registry) for entries to name a kind by, with the facts they bring: structure, peaks, host and target. Nothing is stored */
   lookupKinds: Array<KindCandidate>;
-  /** Before a shape is drawn: the features of the STRUCTUREs inside a sample that a shape of `annotationKind` may mark, as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last */
+  /** Before a shape is drawn: the features of the STRUCTUREs inside a sample whose kind declares them for a shape of `annotationKind` (a feature taking anything is not offered for it), as `soma of Neuron 7`, matching every word typed. The sample is `within`, or the one the data under `start` measures (the nearest, most specific; several are refused, naming them; none lists nothing). A feature whose linkables require descriptors is judged on what the shape will be: its kind, and the axes of its collection when `start` is a collection or a shape in one. Marked here (the collection's shapes), then marked lately, then newest; a feature that is ONE and marked is `taken` and last */
   markingOptions: Array<MarkingOption>;
   /** What was measured from each start: the children of its derivation edges declared MEASURED (a table of per-object intensities, a length, a count, a trace). With `viaDerived` (the default) also what was measured from anything made from it within `down` hops -- a deconvolution, a crop, a mask -- with `source` naming where. Computed on every read; nothing is stored */
   measured: Array<MeasuredNode>;
@@ -14069,7 +14180,7 @@ export type Query = {
   previewScene: Scene;
   /** Get a project by ID */
   project: Project;
-  /** List projects: pieces of work and the entities they cover */
+  /** List projects: pieces of work and the entities they cover. Archived ones only with the `archived` filter */
   projects: Array<Project>;
   /** Get a protocol by ID */
   protocol: Protocol;
@@ -14554,6 +14665,11 @@ export type QueryInstrumentsArgs = {
   filters?: InputMaybe<InstrumentFilter>;
   ordering?: Array<InstrumentOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryKindFeaturesArgs = {
+  filters?: InputMaybe<KindFeatureFilter>;
 };
 
 
@@ -17066,12 +17182,18 @@ export type SparseStore = {
   /** The byte budget the upload grant advertised for this store. Advertised, not enforced: a session policy bounds what a credential may write, never how much, so a store may exceed this */
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   /** The shape of the matrix, as the root block declares it and every layout agrees. Two axes */
   shape?: Maybe<Array<Scalars['Int']['output']>>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
   /** The version of the `sporadik` block this store was accepted under. A spec selects how every byte in the prefix is read, so an unknown one is refused rather than guessed at */
   spec?: Maybe<Scalars['String']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
 };
 
 /** Temporary S3 credentials for uploading a sparse store. Scoped to the prefix and permitted to read back and delete inside it, because the three arrays are written incrementally. */
@@ -17255,6 +17377,14 @@ export type StorageOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; id?: never; name: Ordering; };
+
+/** How hot a store's bytes are kept. */
+export enum StorageTier {
+  Archive = 'ARCHIVE',
+  Auto = 'AUTO',
+  Cool = 'COOL',
+  Hot = 'HOT'
+}
 
 /** A template for storage (`9×9 cryobox`, `5-shelf rack`): a storage made from it copies its layout and conditions */
 export type StorageType = {
@@ -18263,6 +18393,11 @@ export type TranslationTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Unarchive a project: writable and listed again */
+export type UnarchiveProjectInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** Entities that underwent a protocol (any version of it) */
 export type UnderwentInput = {
   /** Only events that started at or after this */
@@ -19215,12 +19350,18 @@ export type ZarrStore = {
   /** The byte budget the upload grant advertised for this store. Advertised, not enforced: a session policy bounds what a credential may write, never how much, so a store may exceed this */
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   path: Scalars['String']['output'];
+  /** The tier its bytes are in now; differs from `tier` while a move is pending */
+  placedTier: StorageTier;
   shape: Array<Scalars['Int']['output']>;
   /** Shard (outer storage object) shape for zarr v3 sharding_indexed arrays; null when unsharded. Shards exist to cut object count — readers should still treat `chunks` as the brick unit. */
   shards?: Maybe<Array<Scalars['Int']['output']>>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
   storageTransformers?: Maybe<Scalars['JSON']['output']>;
+  /** Until when a thawed copy of archived bytes is readable */
+  thawedUntil?: Maybe<Scalars['DateTime']['output']>;
+  /** The tier this store should be in */
+  tier: StorageTier;
   version?: Maybe<Scalars['String']['output']>;
 };
 
