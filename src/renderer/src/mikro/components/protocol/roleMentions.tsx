@@ -5,12 +5,14 @@ import { CircleHelp, FlaskConical, PackagePlus, Tags, Users } from "lucide-react
 import type { TElement } from "platejs";
 import { createPlatePlugin, PlateElement, type PlateEditor, type PlateElementProps } from "platejs/react";
 import { createContext, Fragment, useContext, useMemo, useState } from "react";
-import { KindCategory, type ProtocolRoleFragment, RoleDirection, useKindsTaggedQuery, useRoleMentionOptionsQuery } from "../../api/graphql";
+import { KindCategory, type ParameterFragment, type ProtocolRoleFragment, RoleDirection, useKindsTaggedQuery, useRoleMentionOptionsQuery } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 import { kindIcon } from "../entity/kindIcons";
 import type { Glyph } from "../entity/reagentIcons";
 import { keyOf } from "../entity/parameterKeys";
 import { insertMentionNode, keysMentioned, MentionChip, type MentionHost, removeMentions, renameMentionsOf } from "./mentionChip";
+import { formatParameters } from "../entity/entityFacts";
+import { parameterSentence } from "./parameterMentions";
 import { participantIcon, participantSentence, roleKeyOf } from "./participants";
 import { type KindRef, kindRefOf, type RoleRow } from "./protocolForm";
 
@@ -33,7 +35,10 @@ export type MentionedRole = {
   icon: Glyph;
   /** In, through or out: how it takes part. */
   direction?: RoleDirection;
-  who?: readonly { id: string; name: string }[];
+  /** What is noted of it at each event (a saved protocol's roles only). */
+  parameters?: readonly ParameterFragment[];
+  /** At an event: who filled it, and what was noted of each. */
+  who?: readonly { id: string; name: string; parameters?: unknown }[];
 };
 
 /**
@@ -76,7 +81,7 @@ export const mentionedFromRows = (rows: readonly RoleRow[]): Map<string, Mention
 /** The participants of a saved protocol (or the version an event followed), and at an event who filled each. */
 export const mentionedFromProtocol = (
   roles: readonly ProtocolRoleFragment[],
-  participants?: readonly { role: string; entity?: { id: string; name: string } | null }[],
+  participants?: readonly { role: string; parameters?: unknown; entity?: { id: string; name: string } | null }[],
 ): Map<string, MentionedRole> =>
   new Map(
     roles.map((role) => {
@@ -88,8 +93,8 @@ export const mentionedFromProtocol = (
         min: String(role.min),
         max: role.max == null ? "" : String(role.max),
       };
-      const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => ({ id: p.entity!.id, name: p.entity!.name }));
-      return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), direction: role.direction, who }];
+      const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => ({ id: p.entity!.id, name: p.entity!.name, parameters: p.parameters }));
+      return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), direction: role.direction, parameters: role.parameters, who }];
     }),
   );
 
@@ -103,6 +108,57 @@ export const renameMentions = (editor: PlateEditor, from: string, to: string) =>
 export const removeRoleMentions = (editor: PlateEditor, key: string) => removeMentions(editor, ROLE_MENTION, "role", key);
 
 const insertMention = (editor: PlateEditor, role: string, focus = true) => insertMentionNode(editor, { type: ROLE_MENTION, role }, { focus });
+
+/**
+ * A participant on hover, read: how it takes part and what it takes, what is
+ * noted of it at each event, and at an event who it was with what was noted.
+ */
+const RolePeek = ({ role }: { role: MentionedRole }) => {
+  const way = participation(role.direction);
+  const Icon = role.icon;
+  const parameters = role.parameters ?? [];
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center gap-2">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="font-medium">@{role.key}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{way.word}</span>
+      </div>
+      <div className="text-xs text-muted-foreground">
+        {role.sentence}, {way.hint}
+      </div>
+      {role.who && role.who.length > 0 && (
+        <ul className="grid gap-1 border-t pt-2 text-xs">
+          {role.who.map((entity) => {
+            const noted = formatParameters(entity.parameters, parameters);
+            return (
+              <li key={entity.id} className="min-w-0">
+                <MikroEntity.DetailLink object={{ id: entity.id }} className="font-medium hover:underline">
+                  {entity.name}
+                </MikroEntity.DetailLink>
+                {noted && <span className="text-muted-foreground"> · {noted}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {parameters.length > 0 && (
+        <div className="grid gap-1 border-t pt-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Noted each time</span>
+          <ul className="grid gap-1 text-xs">
+            {parameters.map((spec) => (
+              <li key={spec.key} className="min-w-0">
+                <span className="font-medium">{spec.label ?? spec.key}</span>
+                <span className="text-muted-foreground"> · {parameterSentence(spec)}</span>
+                {spec.description && <div className="text-muted-foreground">{spec.description}</div>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const RoleChip = (props: PlateElementProps<TRoleMention>) => {
   const host = useContext(RoleMentionContext);
@@ -122,13 +178,14 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
             ? role.who.map((entity, index) => (
                 <Fragment key={entity.id}>
                   {index > 0 && ", "}
-                  <MikroEntity.DetailLink object={entity} className="hover:underline">
+                  <MikroEntity.DetailLink object={{ id: entity.id }} className="hover:underline">
                     {entity.name}
                   </MikroEntity.DetailLink>
                 </Fragment>
               ))
             : undefined
         }
+        peek={role && <RolePeek role={role} />}
         host={host}
       />
       {props.children}

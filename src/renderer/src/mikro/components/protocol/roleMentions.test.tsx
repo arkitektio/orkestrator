@@ -155,10 +155,11 @@ describe("participants named in the steps", () => {
     expect(screen.getByText("· 37 °C")).toBeTruthy();
   });
 
-  it("reads a mention as the entity that filled it at an event, and marks one naming nobody", () => {
+  it("reads a mention as the entity that filled it at an event, says more on hover, and marks one naming nobody", async () => {
+    const weight = { key: "weight", type: ParameterType.Float, label: null, description: "Before the injection", unit: "g", choices: null, min: null, max: null };
     const roles = mentionedFromProtocol(
-      [{ key: "mouse", direction: RoleDirection.Through, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [] }],
-      [{ role: "mouse", entity: { id: "7", name: "Mouse 7" } }],
+      [{ key: "mouse", direction: RoleDirection.Through, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [weight] }],
+      [{ role: "mouse", parameters: { weight: 24 }, entity: { id: "7", name: "Mouse 7" } }],
     );
     render(
       <MemoryRouter>
@@ -170,8 +171,12 @@ describe("participants named in the steps", () => {
     // Filled, the chip names the entity, not the role.
     expect(screen.getByText("Mouse 7")).toBeTruthy();
     expect(screen.queryByText("mouse")).toBeNull();
-    expect(screen.getByTitle("@mouse goes through: one Mouse")).toBeTruthy();
     expect(screen.getByTitle("@virus is not one of the participants")).toBeTruthy();
+    // Hovered: how it takes part, who it was with what was noted, and what is noted each time.
+    await act(async () => fireEvent.pointerEnter(screen.getByText("Mouse 7").closest("span")!, { pointerType: "mouse" }));
+    expect(await screen.findByText("goes through")).toBeTruthy();
+    expect(screen.getByText("· weight 24 g")).toBeTruthy();
+    expect(screen.getByText("Before the injection")).toBeTruthy();
   });
 
   it("starts a tag's participant as applied, any of it", () => {

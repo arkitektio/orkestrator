@@ -1,4 +1,5 @@
 import { Button } from "@/core/ui/button";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/core/ui/hover-card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
 import { Trash2 } from "lucide-react";
@@ -35,6 +36,7 @@ export const MentionChip = ({
   missing,
   extra,
   label,
+  peek,
   host,
 }: {
   editor: PlateEditor;
@@ -46,6 +48,8 @@ export const MentionChip = ({
   extra?: ReactNode;
   /** What it reads as in place of its key: at an event, who filled it. */
   label?: ReactNode;
+  /** Read (nothing to edit): what shows on hover, e.g. what a participant notes. */
+  peek?: ReactNode;
   host: Pick<MentionHost<unknown, unknown>, "Edit" | "remove" | "opening">;
 }) => {
   const { Edit, remove, opening } = host;
@@ -62,7 +66,8 @@ export const MentionChip = ({
   const chip = (
     <span
       contentEditable={false}
-      title={title}
+      // A peek says more than the title would; the two would cover each other.
+      title={peek && !Edit ? undefined : title}
       className={cn(
         "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-[0.92em] font-medium",
         marked ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10",
@@ -79,7 +84,17 @@ export const MentionChip = ({
       {extra}
     </span>
   );
-  if (!Edit) return chip;
+  if (!Edit) {
+    if (!peek || missing) return chip;
+    return (
+      <HoverCard openDelay={150} closeDelay={80}>
+        <HoverCardTrigger asChild>{chip}</HoverCardTrigger>
+        <HoverCardContent align="start" className="w-72 p-3 text-sm">
+          {peek}
+        </HoverCardContent>
+      </HoverCard>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next ? open || !missing : false)}>
