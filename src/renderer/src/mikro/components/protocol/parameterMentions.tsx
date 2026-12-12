@@ -91,7 +91,10 @@ const ParameterChip = (props: PlateElementProps<TParameterMention>) => {
         icon={parameter?.icon ?? CircleHelp}
         title={parameter ? `#${parameter.key}: ${parameter.sentence}, noted at each event` : `#${props.element.parameter} is not one of the values noted`}
         missing={!parameter}
-        extra={parameter?.value && <span className="font-normal text-muted-foreground">· {parameter.value}</span>}
+        // At an event the text reads as what was noted: "dilute 1:1000", not "dilute #primary_dilution".
+        plain={!host.add && !!parameter?.value}
+        label={!host.add && parameter?.value ? parameter.value : undefined}
+        extra={host.add && parameter?.value ? <span className="font-normal text-muted-foreground">· {parameter.value}</span> : undefined}
         host={host}
       />
       {props.children}

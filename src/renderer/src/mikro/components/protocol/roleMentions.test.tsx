@@ -152,7 +152,9 @@ describe("participants named in the steps", () => {
       </ParameterMentionProvider>,
     );
     expect(screen.getByTitle("#temperature: a number in °C, noted at each event")).toBeTruthy();
-    expect(screen.getByText("· 37 °C")).toBeTruthy();
+    // Read at an event, the value stands in the sentence in place of its key.
+    expect(screen.getByText("37 °C")).toBeTruthy();
+    expect(screen.queryByText("temperature")).toBeNull();
   });
 
   it("reads a mention as the entity that filled it at an event, says more on hover, and marks one naming nobody", async () => {

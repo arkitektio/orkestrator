@@ -21649,7 +21649,10 @@ export type DetailEventFragment = (
   { __typename?: 'Event', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
     { __typename?: 'EventVersion' }
     & EventVersionFragment
-  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: { __typename?: 'ProtocolVersion', id: string, number: number } } | null, protocolVersion?: (
+  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: (
+      { __typename?: 'ProtocolVersion' }
+      & ProtocolVersionSpecFragment
+    ) } | null, protocolVersion?: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
   ) | null }
@@ -32465,8 +32468,7 @@ export const DetailEventFragmentDoc = gql`
     id
     name
     version {
-      id
-      number
+      ...ProtocolVersionSpec
     }
   }
   protocolVersion {

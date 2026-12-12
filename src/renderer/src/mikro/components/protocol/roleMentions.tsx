@@ -186,6 +186,7 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
             : undefined
         }
         peek={role && <RolePeek role={role} />}
+        plain={!host.Edit && !!role?.who?.length}
         host={host}
       />
       {props.children}

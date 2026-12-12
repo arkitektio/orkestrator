@@ -462,9 +462,9 @@ fragment DetailEvent on Event {
   protocol {
     id
     name
+    # The current version, whole: its steps stand in when the one followed had none written.
     version {
-      id
-      number
+      ...ProtocolVersionSpec
     }
   }
   protocolVersion {

@@ -37,6 +37,7 @@ export const MentionChip = ({
   extra,
   label,
   peek,
+  plain,
   host,
 }: {
   editor: PlateEditor;
@@ -50,6 +51,8 @@ export const MentionChip = ({
   label?: ReactNode;
   /** Read (nothing to edit): what shows on hover, e.g. what a participant notes. */
   peek?: ReactNode;
+  /** Read as running text (at an event: the entity's name, the value noted): no box, no icon, a dotted underline to hover. */
+  plain?: boolean;
   host: Pick<MentionHost<unknown, unknown>, "Edit" | "remove" | "opening">;
 }) => {
   const { Edit, remove, opening } = host;
@@ -69,12 +72,14 @@ export const MentionChip = ({
       // A peek says more than the title would; the two would cover each other.
       title={peek && !Edit ? undefined : title}
       className={cn(
-        "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-[0.92em] font-medium",
-        marked ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10",
+        plain
+          ? "font-semibold underline decoration-muted-foreground/40 decoration-dotted underline-offset-4"
+          : "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-[0.92em] font-medium",
+        !plain && (marked ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/30 bg-primary/10"),
         Edit && !marked && "cursor-pointer hover:bg-primary/20",
       )}
     >
-      <Icon className="size-3.5 shrink-0" />
+      {!plain && <Icon className="size-3.5 shrink-0" />}
       {label ?? (
         <>
           {prefix}

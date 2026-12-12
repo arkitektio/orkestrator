@@ -10,7 +10,7 @@ import type {
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
 import { EventHistory } from '../components/entity/EventHistory'
-import { documentOf, ProcedureView, ProtocolSheet, VersionNote } from '../components/entity/ProtocolDocument'
+import { documentOf, hasSteps, ProcedureView, ProtocolSheet } from '../components/entity/ProtocolDocument'
 import { mentionedFromProtocol } from '../components/protocol/roleMentions'
 import { mentionedFromParameters } from '../components/protocol/parameterMentions'
 import { KindTile } from '../components/entity/kindIcons'
@@ -104,9 +104,17 @@ export const ProcedureEventPage = ({
 }) => {
   const { openDialog } = useDialog()
   // Titled with what it was called then; a version from before titles gets today's name.
-  const steps = useMemo(() => documentOf(version, { name: protocol.name }), [version, protocol.name])
-  const mentioned = useMemo(() => mentionedFromProtocol(version.roles, event.participants), [version.roles, event.participants])
-  const noted = useMemo(() => mentionedFromParameters(version.parameters, event.parameters), [version.parameters, event.parameters])
+  const followedSteps = useMemo(() => documentOf(version, { name: protocol.name }), [version, protocol.name])
+  // The version followed may have had no steps written yet (they came in a later
+  // save): then the protocol's text as it reads now, its participants and values
+  // still filled from this event, so the page tells what was done.
+  const written = hasSteps(followedSteps) ? version : protocol.version
+  const steps = useMemo(
+    () => (written === version ? followedSteps : documentOf(written, { name: protocol.name })),
+    [written, version, followedSteps, protocol.name]
+  )
+  const mentioned = useMemo(() => mentionedFromProtocol(written.roles, event.participants), [written.roles, event.participants])
+  const noted = useMemo(() => mentionedFromParameters(written.parameters, event.parameters), [written.parameters, event.parameters])
   const title = `${protocol.name}, ${dayLabel(event.start)}`
 
   return (
@@ -194,13 +202,6 @@ export const ProcedureEventPage = ({
       <PageBody>
         {/* Drawn as the protocol is: its name the title, the steps it followed under it, read as what happened (the entities in place of the roles). */}
         <ProtocolSheet
-          head={
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <VersionNote followed={version.number} current={protocol.version.number} />
-              </span>
-            </>
-          }
           meta={
             <>
               Done <When at={event.start} time />
@@ -210,12 +211,13 @@ export const ProcedureEventPage = ({
                   to <When at={event.end} time />
                 </>
               )}
+              {written !== version && <> · steps as written in v{written.number}: v{version.number} had none</>}
             </>
           }
         >
           <ProcedureView
             value={steps}
-            media={version.media}
+            media={written.media}
             roles={mentioned}
             parameters={noted}
             titled
