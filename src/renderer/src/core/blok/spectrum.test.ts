@@ -50,12 +50,15 @@ describe('the spectral roles', () => {
     for (const mode of [root, dark]) expect(mode).toContain(`--logo-spectrum-${band.band}: var(--spectrum-${band.band});`);
   });
 
-  it('are colour roles (with -soft) and logo pens (without)', () => {
+  it('are colour roles and logo pens, each with its -soft', () => {
     for (const role of spectralRoles) {
       expect(colourRoles).toContain(role);
       expect(colourRoles).toContain(`${role}-soft`);
       expect(logoPens).toContain(role);
-      expect(logoPens).not.toContain(`${role}-soft`);
+      expect(logoPens).toContain(`${role}-soft`);
+    }
+    for (const mode of [root, dark]) {
+      for (const role of spectralRoles) expect(mode).toContain(`--logo-${role}-soft: var(--${role}-soft);`);
     }
   });
 });

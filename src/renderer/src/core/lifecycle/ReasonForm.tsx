@@ -1,20 +1,18 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
 import { Button } from "@/core/ui/button";
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/core/ui/dialog";
+import { DialogFooter } from "@/core/ui/dialog";
 import { Textarea } from "@/core/ui/textarea";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-/** A dialog asking for an optional reason, then doing `onSubmit` with it (archive, retire). */
+/** A dialog asking for an optional reason, then doing `onSubmit` with it (archive, retire). `header` is the caller's DialogHeader. */
 export const ReasonForm = ({
-  title,
-  description,
+  header,
   confirmLabel,
   errorTitle,
   onSubmit,
 }: {
-  title: string;
-  description: string;
+  header: ReactNode;
   confirmLabel: string;
   errorTitle: string;
   onSubmit: (reason: string) => Promise<unknown>;
@@ -31,10 +29,7 @@ export const ReasonForm = ({
         void submit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
+      {header}
       <Textarea
         aria-label="Reason"
         placeholder="Why (optional)"

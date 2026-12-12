@@ -1,3 +1,4 @@
+import { DialogDescription, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { ReasonForm } from "@/core/lifecycle/ReasonForm";
 import { useArchiveFileMutation } from "../api/graphql";
 
@@ -12,8 +13,14 @@ export const ArchiveFileForm = (props: { id: string }) => {
   });
   return (
     <ReasonForm
-      title="Archive file"
-      description="The file, its documents and pages become read-only and leave the lists (the Archived filter shows them); its bytes move to archive storage, slower to read. Unarchive it any time."
+      header={
+        <DialogHeader>
+          <DialogTitle>Archive file</DialogTitle>
+          <DialogDescription>
+            The file, its documents and pages become read-only and leave the lists (the Archived filter shows them); its bytes move to archive storage, slower to read. Unarchive it any time.
+          </DialogDescription>
+        </DialogHeader>
+      }
       confirmLabel="Archive"
       errorTitle="Couldn't archive the file"
       onSubmit={(reason) => archive({ variables: { id: props.id, reason: reason || null } })}
