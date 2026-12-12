@@ -94,6 +94,65 @@ export const EntityStorage = ({ entity, storable }: { entity: string; storable?:
 };
 
 /**
+ * Where it is kept, as a phrase in the entity page's header: "in Freezer ›
+ * Box 3 · A1", with Move and Take out on hover; "Put away" when its kind is
+ * kept somewhere and it is not yet. Where it was before is the timeline's.
+ */
+export const EntityPlaceLine = ({
+  entity,
+  storable,
+  prefix,
+}: {
+  entity: string;
+  storable?: StorageConditionsFragment | null | false;
+  /** Before it, only when it shows: the "·" of a line of facts. */
+  prefix?: string;
+}) => {
+  const { openDialog } = useDialog();
+  const { data } = useGetEntityStorageQuery({ variables: { id: entity } });
+  const [remove, { loading: removing }] = useRemoveFromStorageMutation({ refetchQueries: ["GetEntityStorage", "GetStorage", "GetStorages"] });
+  const current = data?.entity.placement;
+  if (!data || (!current && storable === false)) return null;
+  const how = storable ? conditionsText(storable) : undefined;
+  const putAway = () => openDialog("placeentity", { entity });
+  if (!current) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        {prefix}
+        <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={putAway} title={how ? `Keep at ${how}` : undefined}>
+          <PackagePlus className="size-3" /> Put away
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className="group/place inline-flex flex-wrap items-center gap-1" title={how ? `Keep at ${how}` : undefined}>
+      {prefix && <span className="mr-0.5">{prefix}</span>}
+      in
+      <span className="text-foreground">
+        <Place placement={current} />
+      </span>
+      <span className="inline-flex items-center gap-0.5 opacity-0 transition-opacity group-hover/place:opacity-100 focus-within:opacity-100">
+        <Button variant="ghost" size="icon" className="size-5" title="Move" aria-label="Move" onClick={putAway}>
+          <PackagePlus className="size-3" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-5"
+          title="Take out"
+          aria-label="Take out"
+          disabled={removing}
+          onClick={() => remove({ variables: { input: { entity } } }).catch(reportErrorAs("Couldn't take it out of storage"))}
+        >
+          <PackageMinus className="size-3" />
+        </Button>
+      </span>
+    </span>
+  );
+};
+
+/**
  * Where it is kept right now, for a sidebar (a dataset's Knowledge tab, about
  * what it measures): its storage path and slot, and since when. Nothing while
  * it is kept nowhere.

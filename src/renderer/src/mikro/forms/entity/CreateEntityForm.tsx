@@ -17,7 +17,7 @@ import { CATEGORY_ICON } from "../../components/knowledge/icons";
 import { kindIcon, KindTile } from "../../components/entity/kindIcons";
 import { useKindPicker } from "../../components/entity/pickers";
 
-type Values = { name: string; partOf?: string; reference: string; description: string; values: RawValue[] };
+type Values = { name: string; partOf?: string; reference: string; values: RawValue[] };
 
 /** What a kind typed new here can be; a reagent is made in its own dialog. */
 const NEW_CATEGORIES = [KindCategory.Specimen, KindCategory.Structure];
@@ -92,7 +92,7 @@ export const CreateEntityForm = ({ kind, partOf, category }: { kind?: string; pa
   // Asked for with a kind: its name and symbol are looked up.
   const preset = useGetEntityKindsQuery({ variables: { filters: { ids: [kind ?? ""] } }, skip: !kind || !!picked });
   const chosen = picked ?? (kind ? preset.data?.entityKinds[0] : undefined);
-  const form = useForm<Values>({ defaultValues: { name: "", partOf, reference: "", description: "", values: [] } });
+  const form = useForm<Values>({ defaultValues: { name: "", partOf, reference: "", values: [] } });
   // What its kind asks each one to record: genotype, sex, date of birth.
   const declared = useGetEntityKindQuery({ variables: { id: chosen?.id ?? kind ?? "" }, skip: !chosen && !kind });
   const specs = declared.data?.entityKind.attributes ?? [];
@@ -112,7 +112,6 @@ export const CreateEntityForm = ({ kind, partOf, category }: { kind?: string; pa
                 kind: id,
                 partOf: values.partOf || undefined,
                 reference: values.reference || undefined,
-                description: values.description || undefined,
                 attributes: Object.keys(attributes).length ? attributes : undefined,
               },
             },
@@ -148,7 +147,6 @@ export const CreateEntityForm = ({ kind, partOf, category }: { kind?: string; pa
               )}
               <GraphQLSearchField name="partOf" label="Part of" description="The one thing it is part of, if any: the animal a slice was cut from." searchQuery={searchEntities} />
               <StringField name="reference" label="Tag or outside id" description="An ear tag, a barcode. Naming one twice returns the same entity." />
-              <StringField name="description" label="Notes" />
             </>
           )}
         </DialogBody>

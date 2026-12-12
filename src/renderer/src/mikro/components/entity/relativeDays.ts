@@ -1,8 +1,11 @@
+import { formatDistanceStrict } from "date-fns";
+
 /**
  * How far one day is from another, in calendar days, as a timeline says it: "today",
- * "12 d ago", "in 3 d" against today; "5 d before", "12 d after", "same day" against a
- * picked row. Whole local days (midnight to midnight), not 24-hour spans, so an event in the
- * evening and one the next morning are a day apart. Past a year the years lead ("1 y 47 d").
+ * "12 days ago", "7 months ago", "in 3 days" against today; "5 days before", "1 year after",
+ * "same day" against a picked row. Whole local days (midnight to midnight), not 24-hour
+ * spans, so an event in the evening and one the next morning are a day apart; the span is
+ * worded by date-fns, rounded to its largest unit past a month.
  */
 
 const DAY = 86_400_000;
@@ -17,23 +20,21 @@ const dayNumber = (at: string | Date): number => {
 export const calendarDays = (at: string | Date, reference: string | Date = new Date()): number =>
   dayNumber(at) - dayNumber(reference);
 
-/** `47 d`, `1 y 47 d`: a span of days, years first once there are any. */
-export const spanLabel = (days: number): string => {
-  const abs = Math.abs(days);
-  const years = Math.floor(abs / 365);
-  const rest = abs % 365;
-  if (years === 0) return `${rest} d`;
-  return rest === 0 ? `${years} y` : `${years} y ${rest} d`;
-};
+/** "3 days", "7 months", "1 year": a span of whole days in words, rounded to its largest unit (date-fns). */
+export const spanLabel = (days: number): string =>
+  formatDistanceStrict(0, Math.abs(days) * DAY, { roundingMethod: "round", unit: Math.abs(days) < 30 ? "day" : undefined });
 
 /**
- * `at` said against `reference`: against today ("today", "12 d ago", "in 3 d") when
- * `reference` is omitted, else against that day ("same day", "5 d before", "12 d after").
+ * `at` said against `reference`: against today ("today", "yesterday", "12 days ago",
+ * "7 months ago", "in 3 days") when `reference` is omitted, else against that day ("same
+ * day", "5 days before", "1 year after").
  */
 export const relativeDayLabel = (at: string | Date, reference?: string | Date | null): string => {
   const days = calendarDays(at, reference ?? new Date());
   if (reference == null) {
     if (days === 0) return "today";
+    if (days === -1) return "yesterday";
+    if (days === 1) return "tomorrow";
     return days < 0 ? `${spanLabel(days)} ago` : `in ${spanLabel(days)}`;
   }
   if (days === 0) return "same day";

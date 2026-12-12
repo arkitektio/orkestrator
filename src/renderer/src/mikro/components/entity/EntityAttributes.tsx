@@ -21,11 +21,17 @@ export const EntityAttributes = ({
   entity,
   history,
   columns = 3,
+  onlySet = false,
 }: {
   entity: AttributedEntity;
   history: readonly Change[];
   /** 1 in a sidebar, where the page's breakpoints say nothing about the room. */
   columns?: 1 | 2 | 3;
+  /**
+   * The entity page: only the values it has, the empty ones behind "N more to
+   * fill in", no frame, and its changes left to the timeline.
+   */
+  onlySet?: boolean;
 }) => {
   const { openDialog } = useDialog();
   const values = (entity.attributes ?? {}) as Record<string, unknown>;
@@ -35,9 +41,12 @@ export const EntityAttributes = ({
   const behaviours = { behaviours: entity.kind.behaviours ?? [] };
   // Its own day is in the column its kind marks, shown with the rest; the kind's day for every one shows here.
   const ownDay = markedColumn(behaviours, BehaviourType.Expires);
+  const isSet = (key: string) => values[key] !== null && values[key] !== undefined && values[key] !== "";
+  const unset = onlySet ? declared.filter((spec) => spec.key !== ownDay && !isSet(spec.key)) : [];
+  const edit = () => openDialog("editentityattributes", { entity }, { size: "medium" });
   const rows: [string, React.ReactNode][] = [
     ...(hasBehaviour(behaviours, BehaviourType.Expires) && !ownDay ? [["Expires", <Expiry key="expires" on={entity.expiresOn} />] as [string, React.ReactNode]] : []),
-    ...declared.map((spec): [string, React.ReactNode] => [
+    ...declared.filter((spec) => !unset.includes(spec)).map((spec): [string, React.ReactNode] => [
       labelOf(spec),
       // Its saves are already on the page, so right-click asks for nothing; the unit is in the label.
       spec.key === ownDay ? (
@@ -51,6 +60,34 @@ export const EntityAttributes = ({
     ]),
     ...leftovers.map((key): [string, React.ReactNode] => [`${key} (archived)`, text(values[key])]),
   ];
+  if (onlySet) {
+    if (rows.length === 0 && unset.length === 0) return null;
+    return (
+      <Panel
+        plain
+        title="Attributes"
+        actions={
+          hasEntityFields(entity.kind) && (
+            <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={edit}>
+              Edit
+            </Button>
+          )
+        }
+      >
+        <PropertyGrid columns={columns} rows={rows} />
+        {unset.length > 0 && (
+          <button
+            type="button"
+            className="mt-2 text-xs text-muted-foreground hover:text-foreground"
+            title={unset.map(labelOf).join(", ")}
+            onClick={edit}
+          >
+            {rows.length === 0 ? `Nothing filled in yet: ${unset.length} to fill in` : `+ ${unset.length} more to fill in`}
+          </button>
+        )}
+      </Panel>
+    );
+  }
   return (
     <Panel
       title="Attributes"
@@ -60,7 +97,7 @@ export const EntityAttributes = ({
             variant="ghost"
             size="sm"
             className="h-7 text-xs"
-            onClick={() => openDialog("editentityattributes", { entity }, { size: "medium" })}
+            onClick={edit}
           >
             Edit
           </Button>

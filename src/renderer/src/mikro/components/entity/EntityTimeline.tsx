@@ -1,11 +1,16 @@
 import { MikroEntity, MikroEvent, MikroProtocol } from "@/core/linkers";
-import { ScanLine, Syringe } from "lucide-react";
+import { ArrowRight, PackageMinus, PackagePlus, PenLine, ScanLine, Syringe } from "lucide-react";
 import type React from "react";
 import { createContext, useContext, useState } from "react";
 import { cn } from "@/core/util/utils";
 import { Chip, When } from "../knowledge/parts";
-import type { HistoryEntryFragment, ListEventFragment } from "../../api/graphql";
+import { type HistoryEntryFragment, type ListEventFragment, RoleDirection, type StoragePlacementFragment } from "../../api/graphql";
+import { placeText } from "../storage/storageFacts";
+import { type AttributeChange, attributeChanges, valueText } from "./attributeChanges";
+
+export type { AttributeChange };
 import { formatParameters } from "./entityFacts";
+import { ProtocolSymbol } from "./KindSymbol";
 import { featureTag } from "./features";
 import { eventName } from "./Measurements";
 import { MentionSource } from "./MentionSource";
@@ -13,8 +18,12 @@ import { relativeDayLabel } from "./relativeDays";
 
 /** `start` is null when no one knows when it was (a measurement may say so; an event always has a day). */
 type Entry =
-  | { kind: "event"; start: string; key: string; entry: HistoryEntryFragment }
-  | { kind: "measurement"; start: string | null; key: string; measurement: ListEventFragment };
+  | { kind: "event"; start: string; key: string; entries: HistoryEntryFragment[] }
+  | { kind: "measurement"; start: string | null; key: string; measurement: ListEventFragment }
+  | { kind: "change"; start: string; key: string; changed: [string, unknown][] }
+  | { kind: "placed"; start: string; key: string; placement: StoragePlacementFragment; moved: boolean }
+  | { kind: "removed"; start: string; key: string; placement: StoragePlacementFragment };
+
 
 /**
  * What the rows' day distances are counted from: null is today, else the day of the row
@@ -96,22 +105,101 @@ const Row = ({
     );
   }
   return (
-    <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-3" {...asReference}>
+    <li className="relative grid grid-cols-[6.5rem_1.75rem_minmax(0,1fr)] gap-x-2 pb-1" {...asReference}>
       <div className="flex flex-col items-end pt-2 text-right">{when}</div>
       {rail}
-      <div className="rounded-lg border border-border bg-card px-3 py-2">{children}</div>
+      <div className="rounded-lg px-3 py-2 transition-colors hover:bg-muted/40">{children}</div>
     </li>
   );
 };
 
-const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: HistoryEntryFragment; compact: boolean }) => {
-  const { event } = entry;
-  const inherited = entry.entity.id !== entityId;
+/** An event's values: wrapped, two lines at most until clicked. */
+const Parameters = ({ text }: { text: string }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <button
+      type="button"
+      className={cn("mt-0.5 block w-full text-left text-xs text-muted-foreground", !open && "line-clamp-2")}
+      title={open ? undefined : text}
+      onClick={() => setOpen((shown) => !shown)}
+    >
+      {text}
+    </button>
+  );
+};
+
+/** A small mark on the rail for what is not a protocol event nor a measurement. */
+const QuietMarker = ({ icon: Icon }: { icon: typeof PenLine }) => (
+  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-border/60 bg-background text-muted-foreground">
+    <Icon className="h-3 w-3" />
+  </span>
+);
+
+const plainDate = (children: React.ReactNode) => <span>{children}</span>;
+
+const ChangeItem = ({ start, changed, compact }: { start: string; changed: [string, unknown][]; compact: boolean }) => (
+  <Row start={start} compact={compact} date={plainDate} marker={<QuietMarker icon={PenLine} />}>
+    <div className="text-sm text-muted-foreground">
+      Set{" "}
+      {changed.map(([key, value], index) => (
+        <span key={key}>
+          {index > 0 && ", "}
+          {key} <span className="text-foreground">{value === null || value === undefined || value === "" ? "to nothing" : valueText(value)}</span>
+        </span>
+      ))}
+    </div>
+  </Row>
+);
+
+const PlacementItem = ({
+  start,
+  placement,
+  moved,
+  removed,
+  compact,
+}: {
+  start: string;
+  placement: StoragePlacementFragment;
+  moved?: boolean;
+  removed?: boolean;
+  compact: boolean;
+}) => {
+  const note = removed ? placement.removalNote : placement.note;
+  return (
+    <Row start={start} compact={compact} date={plainDate} marker={<QuietMarker icon={removed ? PackageMinus : PackagePlus} />}>
+      <div className="text-sm text-muted-foreground">
+        {removed ? "Taken out of " : moved ? "Moved to " : "Put in "}
+        <span className="text-foreground">{placeText(placement)}</span>
+        {note && <span> · {note}</span>}
+      </div>
+    </Row>
+  );
+};
+
+/** Who in the lineage took part first: what went in or through, before what came out of it. */
+const DIRECTION_ORDER: Record<RoleDirection, number> = { [RoleDirection.In]: 0, [RoleDirection.Through]: 1, [RoleDirection.Out]: 2 };
+
+/**
+ * One event of the story, once, however many of the entity's line took part in
+ * it: the perfusion its mouse went through and its brain came out of is one
+ * row. Where the line passes from one thing to the next there, the row says so
+ * ("animal F2 demo3-2 → brain Brain of F2 demo3-2"); otherwise the one role,
+ * and "via" the thing it reached the entity through. Its marker is the
+ * protocol's symbol where it has one.
+ */
+const EventItem = ({ entityId, entries, compact }: { entityId: string; entries: HistoryEntryFragment[]; compact: boolean }) => {
+  const { event } = entries[0]!;
+  const direction = (entry: HistoryEntryFragment) => event.participants.find((p) => p.id === entry.id)?.direction ?? RoleDirection.Through;
+  const line = [...entries].sort((a, b) => DIRECTION_ORDER[direction(a)] - DIRECTION_ORDER[direction(b)]);
+  const own = line.some((entry) => entry.entity.id === entityId);
+  const inLine = new Set(line.map((entry) => entry.entity.id));
   // An occurrence follows no protocol: nothing declares parameters.
   const parameters = [
     formatParameters(event.parameters, event.protocolVersion?.parameters ?? []),
-    formatParameters(entry.parameters, event.protocolVersion?.roles.find((r) => r.key === entry.role)?.parameters ?? []),
+    ...line.map((entry) => formatParameters(entry.parameters, event.protocolVersion?.roles.find((r) => r.key === entry.role)?.parameters ?? [])),
   ].filter(Boolean);
+  const symbol = event.protocol?.symbol ? event.protocol : null;
+  const switched = line.length > 1;
   return (
     <Row
       start={event.start}
@@ -122,11 +210,23 @@ const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: Hist
         </MikroEvent.DetailLink>
       )}
       marker={
-        <span
-          className={`flex h-5 w-5 items-center justify-center rounded-full border ${inherited ? "border-border bg-muted text-muted-foreground" : "border-primary/40 bg-primary/10 text-primary"}`}
-        >
-          <Syringe className="h-3 w-3" />
-        </span>
+        symbol ? (
+          <span
+            className={cn(
+              "flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border bg-background",
+              own ? "border-primary/50" : "border-border",
+            )}
+            title={event.protocol?.name}
+          >
+            <ProtocolSymbol protocol={symbol} className="size-full" />
+          </span>
+        ) : (
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full border ${own ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-muted text-muted-foreground"}`}
+          >
+            <Syringe className="h-3 w-3" />
+          </span>
+        )
       }
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -139,21 +239,38 @@ const EventItem = ({ entityId, entry, compact }: { entityId: string; entry: Hist
             {eventName(event)}
           </MikroEvent.DetailLink>
         )}
-        <Chip>{entry.role}</Chip>
-        {inherited && (
+        {!switched && <Chip>{line[0]!.role}</Chip>}
+        {!switched && line[0]!.entity.id !== entityId && (
           <span className="text-xs text-muted-foreground">
             via{" "}
-            <MikroEntity.DetailLink object={entry.entity} className="hover:underline">
-              {entry.entity.name}
+            <MikroEntity.DetailLink object={line[0]!.entity} className="hover:underline">
+              {line[0]!.entity.name}
             </MikroEntity.DetailLink>
           </span>
         )}
       </div>
-      {parameters.length > 0 && <div className="mt-0.5 text-xs">{parameters.join(" · ")}</div>}
-      {event.participants.length > 1 && (
+      {switched && (
+        // The line passes on here: from what went in, to what came out.
+        <div className="mt-1 flex flex-wrap items-center gap-1 rounded-md bg-muted/50 px-1.5 py-1 text-xs">
+          {line.map((entry, index) => (
+            <span key={entry.id} className="flex min-w-0 items-center gap-1">
+              {index > 0 && <ArrowRight className="size-3 shrink-0 text-muted-foreground" />}
+              <span className="text-muted-foreground">{entry.role}</span>
+              <MikroEntity.DetailLink
+                object={entry.entity}
+                className={cn("truncate hover:underline", index === line.length - 1 ? "font-medium text-foreground" : "text-foreground/80")}
+              >
+                {entry.entity.name}
+              </MikroEntity.DetailLink>
+            </span>
+          ))}
+        </div>
+      )}
+      {parameters.length > 0 && <Parameters text={parameters.join(" · ")} />}
+      {event.participants.some((other) => !inLine.has(other.entity.id)) && (
         <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           {event.participants
-            .filter((other) => other.entity.id !== entry.entity.id)
+            .filter((other) => !inLine.has(other.entity.id))
             .map((other) => (
               <span key={other.id}>
                 {other.role}{" "}
@@ -234,6 +351,20 @@ const MeasurementItem = ({
 };
 
 /**
+ * Its storage history as rows: put in (or moved to, when it came straight from
+ * another place) and taken out. A move is one row, not a take-out and a put-in.
+ */
+const placementEntries = (placements: readonly StoragePlacementFragment[]): Entry[] =>
+  placements.flatMap((placement): Entry[] => {
+    const moved = placements.some((other) => other.id !== placement.id && other.removedAt === placement.placedAt);
+    const next = placements.some((other) => other.id !== placement.id && placement.removedAt && other.placedAt === placement.removedAt);
+    return [
+      { kind: "placed", start: placement.placedAt, key: `p${placement.id}`, placement, moved },
+      ...(placement.removedAt && !next ? [{ kind: "removed", start: placement.removedAt, key: `r${placement.id}`, placement } as Entry] : []),
+    ];
+  });
+
+/**
  * What was done to an entity and when it was measured, newest first (or, `order="oldest"`,
  * as a story read from top to bottom). A protocol event is
  * a dot, a measurement a scan mark. What reached it through something it is part of reads
@@ -246,6 +377,8 @@ export const EntityTimeline = ({
   ancestors,
   parts,
   inherited,
+  changes = [],
+  placements = [],
   order = "newest",
   compact = false,
   empty = "Nothing recorded yet. Measurements come from its datasets.",
@@ -256,6 +389,10 @@ export const EntityTimeline = ({
   ancestors: ReadonlySet<string>;
   parts: ReadonlySet<string>;
   inherited: boolean;
+  /** Its attribute saves (oldest first): each change after the first is a row. */
+  changes?: readonly AttributeChange[];
+  /** Where it was kept: each put-in, move and take-out is a row. */
+  placements?: readonly StoragePlacementFragment[];
   order?: "newest" | "oldest";
   /** Narrow (a sidebar): the date above each row, no cards. */
   compact?: boolean;
@@ -264,12 +401,18 @@ export const EntityTimeline = ({
   const [reference, pick] = useState<string | null>(null);
   const related = (entity: string) => entity === entityId || parts.has(entity) || (inherited && ancestors.has(entity));
   const entries: Entry[] = [
-    ...history
-      .filter((entry) => inherited || entry.entity.id === entityId)
-      .map((entry): Entry => ({ kind: "event", start: entry.event.start, key: `e${entry.id}`, entry })),
+    // One row per event: the mouse's perfusion and its brain's coming out of it are one.
+    ...[
+      ...history
+        .filter((entry) => inherited || entry.entity.id === entityId)
+        .reduce((events, entry) => events.set(entry.event.id, [...(events.get(entry.event.id) ?? []), entry]), new Map<string, HistoryEntryFragment[]>())
+        .values(),
+    ].map((entries): Entry => ({ kind: "event", start: entries[0]!.event.start, key: `e${entries[0]!.event.id}`, entries })),
     ...measurements
       .filter((measurement) => measurement.measured.some((mention) => related(mention.entity.id)))
       .map((measurement): Entry => ({ kind: "measurement", start: measurement.start ?? null, key: `m${measurement.id}`, measurement })),
+    ...attributeChanges(changes).map((change): Entry => ({ kind: "change", start: change.date, key: `c${change.date}`, changed: change.changed })),
+    ...placementEntries(placements),
   ].sort((a, b) => {
     // What no one knows the day of comes first, before the dated story starts.
     if (!a.start || !b.start) return (a.start ? 1 : 0) - (b.start ? 1 : 0);
@@ -278,7 +421,7 @@ export const EntityTimeline = ({
 
   if (entries.length === 0) {
     return (
-      <div className={compact ? "text-sm text-muted-foreground" : "rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground"}>
+      <div className={compact ? "text-sm text-muted-foreground" : "py-2 text-sm text-muted-foreground"}>
         {empty}
       </div>
     );
@@ -291,13 +434,22 @@ export const EntityTimeline = ({
         // Focus leaving the list (not moving between its links) goes back to today.
         onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && pick(null)}
       >
-        {entries.map((entry) =>
-          entry.kind === "event" ? (
-            <EventItem key={entry.key} entityId={entityId} entry={entry.entry} compact={compact} />
-          ) : (
-            <MeasurementItem key={entry.key} compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
-          ),
-        )}
+        {entries.map((entry) => {
+          switch (entry.kind) {
+            case "event":
+              return <EventItem key={entry.key} entityId={entityId} entries={entry.entries} compact={compact} />;
+            case "measurement":
+              return (
+                <MeasurementItem key={entry.key} compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} />
+              );
+            case "change":
+              return <ChangeItem key={entry.key} start={entry.start} changed={entry.changed} compact={compact} />;
+            case "placed":
+              return <PlacementItem key={entry.key} start={entry.start} placement={entry.placement} moved={entry.moved} compact={compact} />;
+            case "removed":
+              return <PlacementItem key={entry.key} start={entry.start} placement={entry.placement} removed compact={compact} />;
+          }
+        })}
       </ol>
     </ReferenceDay.Provider>
   );

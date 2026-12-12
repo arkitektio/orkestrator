@@ -36,18 +36,9 @@ const Relations = ({ data }: { data: EntityRelationsQuery }) => {
   const { openDialog } = useDialog();
   const entity = data.entity;
   const addable = eachRelations(entity.kind);
-  if (!entity.partOf && entity.relations.length === 0 && addable.length === 0) return null;
+  // What it is part of is in the page's header; adding the first one is the "Add Relation" action.
+  if (entity.relations.length === 0) return null;
   const rows: [string, React.ReactNode][] = [
-    ...(entity.partOf
-      ? [
-          [
-            "Part of",
-            <MikroEntity.DetailLink key="partOf" object={entity.partOf} className="hover:underline">
-              {entity.partOf.name}
-            </MikroEntity.DetailLink>,
-          ] as [string, React.ReactNode],
-        ]
-      : []),
     ...groupRelations(entity.relations, entity.id).map(([label, items]): [string, React.ReactNode] => [
       label,
       <span key={label} className="flex flex-wrap gap-x-3">
@@ -59,23 +50,18 @@ const Relations = ({ data }: { data: EntityRelationsQuery }) => {
   ];
   return (
     <Panel
+      plain
       title="Relations"
       count={entity.relations.length}
       actions={
         addable.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => openDialog("addrelation", { entity: entity.id })}>
+          <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={() => openDialog("addrelation", { entity: entity.id })}>
             <Plus className="mr-1 h-3 w-3" /> Add relation
           </Button>
         )
       }
     >
-      {rows.length > 0 ? (
-        <PropertyGrid columns={2} rows={rows} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No relations yet: {entity.kind.label} relates by {addable.map((t) => t.label).join(", ")}.
-        </p>
-      )}
+      <PropertyGrid columns={2} rows={rows} />
     </Panel>
   );
 };
@@ -83,7 +69,7 @@ const Relations = ({ data }: { data: EntityRelationsQuery }) => {
 /**
  * What an entity is part of and how it relates to others: those from it by
  * their label, those to it by their inverse. Its kind's relation behaviours,
- * each its own, say what can be added. Nothing to show, nothing rendered.
+ * each its own, say what can be added. No relations, nothing rendered.
  */
 export const RelationsPanel = ({ entity }: { entity: string }) => {
   const { data } = useEntityRelationsQuery({ variables: { id: entity } });

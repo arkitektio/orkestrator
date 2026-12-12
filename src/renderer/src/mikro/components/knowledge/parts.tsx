@@ -40,6 +40,7 @@ export const Panel = ({
   count,
   actions,
   flush,
+  plain,
   children,
   className,
 }: {
@@ -47,18 +48,29 @@ export const Panel = ({
   count?: number;
   actions?: ReactNode;
   flush?: boolean;
+  /** No frame: a quiet heading and the content right under it, set apart by the page's space alone. */
+  plain?: boolean;
   children: ReactNode;
   className?: string;
 }) => (
   <section className={cn("flex min-w-0 flex-col", className)}>
-    <div className="mb-2 flex min-h-7 items-center justify-between gap-2 px-0.5">
-      <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <div className={cn("flex min-h-7 items-center justify-between gap-2 px-0.5", plain ? "mb-1" : "mb-2")}>
+      <h2
+        className={cn(
+          "flex items-center gap-1.5",
+          plain ? "text-sm font-medium" : "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+        )}
+      >
         {title}
-        {count !== undefined && <span className="font-normal tabular-nums">{count}</span>}
+        {count !== undefined && <span className="font-normal tabular-nums text-muted-foreground">{count}</span>}
       </h2>
       {actions && <div className="flex items-center gap-1">{actions}</div>}
     </div>
-    <div className={cn("min-w-0 overflow-hidden rounded-xl border border-border/50 bg-muted/20", !flush && "p-3")}>{children}</div>
+    {plain ? (
+      <div className="min-w-0 px-0.5">{children}</div>
+    ) : (
+      <div className={cn("min-w-0 overflow-hidden rounded-xl border border-border/50 bg-muted/20", !flush && "p-3")}>{children}</div>
+    )}
   </section>
 );
 

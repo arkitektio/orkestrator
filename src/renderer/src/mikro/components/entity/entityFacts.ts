@@ -1,17 +1,5 @@
 /** Small pure helpers for entities, protocols and mentions (RFC-13). */
 
-const DAY = 86_400_000;
-
-/** Whole days from `from` to `to` (default now). */
-export const daysBetween = (from: string | Date, to: string | Date = new Date()): number =>
-  Math.floor((new Date(to).getTime() - new Date(from).getTime()) / DAY);
-
-export const agoLabel = (when: string): string => {
-  const days = daysBetween(when);
-  if (days < 1) return "today";
-  return `${days} d ago`;
-};
-
 /** `2026-11-04`, the local day. */
 /** A day as `2026-12-10`; a measurement's unknown time as "unknown date". */
 export const dayLabel = (when?: string | null): string =>

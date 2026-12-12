@@ -60,13 +60,17 @@ const Choices = ({ entity }: { entity: string }) => {
  * this entity can take part in (once per role it can fill) and "New protocol…",
  * with no dialog in between.
  */
-export const RecordEventButton = ({ entity }: { entity: string }) => {
+export const RecordEventButton = ({ entity, quiet }: { entity: string; /** In a section's heading: a small ghost button. */ quiet?: boolean }) => {
   const [open, setOpen] = useState(false);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="justify-self-start border-dashed">
-          <ClipboardPlus className="mr-1.5 h-3.5 w-3.5" /> Record Event <ChevronDown className="ml-1.5 h-3 w-3" />
+        <Button
+          variant={quiet ? "ghost" : "outline"}
+          size="sm"
+          className={quiet ? "h-7 text-xs text-muted-foreground" : "justify-self-start border-dashed"}
+        >
+          <ClipboardPlus className="mr-1.5 h-3.5 w-3.5" /> Record event <ChevronDown className="ml-1.5 h-3 w-3" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 min-w-64 overflow-y-auto">
