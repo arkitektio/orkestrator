@@ -7261,6 +7261,11 @@ type Entity {
   kind: EntityKind!
 
   """
+  When it, or a part of it, was last measured (the measurement's start); null when never
+  """
+  lastMeasured: DateTime
+
+  """
   The entities it was made from, one event's hop: a slice's brain, a pup's parents, a slide's sections and medium
   """
   madeFrom: [Entity!]!
@@ -7462,6 +7467,21 @@ input EntityFilter {
 
   """Only entities marked by a shape of this annotation collection"""
   markedIn: ID
+
+  """
+  True: only entities measured, themselves or a part of them (a mouse whose slice was imaged). False: only those never measured
+  """
+  measured: Boolean
+
+  """
+  Only entities measured (themselves or a part) by a measurement that started at or after this; with `measuredBefore`, inside both
+  """
+  measuredAfter: DateTime
+
+  """
+  Only entities measured (themselves or a part) by a measurement that started at or before this
+  """
+  measuredBefore: DateTime
 
   """
   Only entities measured by data of this array dataset (any of its anchors)
@@ -7767,6 +7787,9 @@ type EntityKind {
   """
   descriptors: JSON!
 
+  """How many entities of it there are (trashed ones not counted)"""
+  entityCount: Int!
+
   """
   Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start`
   """
@@ -7895,6 +7918,11 @@ input EntityOrder @oneOf {
   """When it expires: its own day, else its kind's"""
   expiresOn: Ordering
   id: Ordering
+
+  """
+  By when it, or a part of it, was last measured; never measured last either way
+  """
+  lastMeasured: Ordering
   name: Ordering
 
   """By the name of what it is part of"""

@@ -5546,6 +5546,8 @@ export type Entity = {
   history: Array<Participant>;
   id: Scalars['ID']['output'];
   kind: EntityKind;
+  /** When it, or a part of it, was last measured (the measurement's start); null when never */
+  lastMeasured?: Maybe<Scalars['DateTime']['output']>;
   /** The entities it was made from, one event's hop: a slice's brain, a pup's parents, a slide's sections and medium */
   madeFrom: Array<Entity>;
   /** The entities made from it, one event's hop: a brain's slices, a pair's pups, a slide its sections are on */
@@ -5701,6 +5703,12 @@ export type EntityFilter = {
   kinds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only entities marked by a shape of this annotation collection */
   markedIn?: InputMaybe<Scalars['ID']['input']>;
+  /** True: only entities measured, themselves or a part of them (a mouse whose slice was imaged). False: only those never measured */
+  measured?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only entities measured (themselves or a part) by a measurement that started at or after this; with `measuredBefore`, inside both */
+  measuredAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only entities measured (themselves or a part) by a measurement that started at or before this */
+  measuredBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only entities measured by data of this array dataset (any of its anchors) */
   measuredIn?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<StrFilterLookup>;
@@ -5897,6 +5905,8 @@ export type EntityKind = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** How many entities of it there are (trashed ones not counted) */
+  entityCount: Scalars['Int']['output'];
   /** Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start` */
   features: Array<KindFeature>;
   /** Whether it fluoresces: a channel can detect it */
@@ -5975,15 +5985,17 @@ export type EntityKindOrder =
 
 export type EntityOrder =
   /** By the value it holds under `key`, as its kind declares it: a number as a number, a DATE as a date, a CHOICE in the order of its choices, other text by collation. Unset, archived or withheld values sort as null */
-  { attribute: AttributeOrder; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt: Ordering; expiresOn?: never; id?: never; name?: never; partOf?: never; reference?: never; }
+  { attribute: AttributeOrder; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt: Ordering; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
   |  /** When it expires: its own day, else its kind's */
-  { attribute?: never; createdAt?: never; expiresOn: Ordering; id?: never; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id: Ordering; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name: Ordering; partOf?: never; reference?: never; }
+  { attribute?: never; createdAt?: never; expiresOn: Ordering; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id: Ordering; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
+  |  /** By when it, or a part of it, was last measured; never measured last either way */
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured: Ordering; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name: Ordering; partOf?: never; reference?: never; }
   |  /** By the name of what it is part of */
-  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf: Ordering; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; name?: never; partOf?: never; reference: Ordering; };
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf: Ordering; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference: Ordering; };
 
 /** Euler angles for 3D orientation */
 export type Euler = {
