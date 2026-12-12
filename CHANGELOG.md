@@ -1,3 +1,35 @@
+# [8.58.0](https://github.com/arkitektio/orkestrator/compare/v8.57.1...v8.58.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **mikro:** a protocol's title starts the page, no gap left from the pills ([20b5fab](https://github.com/arkitektio/orkestrator/commit/20b5fabad26fe96fb882f1a078bfff9df81d4396))
+* **mikro:** deleting a kind deletes it; a failed delete says why ([392b20a](https://github.com/arkitektio/orkestrator/commit/392b20a1d4b68121bd3ab41b7b327357e8c4033b))
+* **mikro:** no version and role pills above a protocol's title ([baaaad0](https://github.com/arkitektio/orkestrator/commit/baaaad06826ce41cb5c05cd68faeca6d66043b20))
+* **mikro:** Record event on an entity offers only the roles it can fill ([ec4437f](https://github.com/arkitektio/orkestrator/commit/ec4437f22fe9997726c142ae26c75cc39c314db0))
+* **rekuest:** rename assignTo.ts to objectSlot.ts ([3bdffdb](https://github.com/arkitektio/orkestrator/commit/3bdffdb58ba864cdf1697792e44a06f09050100b))
+
+
+### Features
+
+* **app:** a Knowledge tile in the rail, in kraph's place ([0a0135f](https://github.com/arkitektio/orkestrator/commit/0a0135fc33322309cc31ae74446f5bf386babbae))
+* **comments:** a Comments page in mikro, bubbles, and a composer that stays at the foot ([d490462](https://github.com/arkitektio/orkestrator/commit/d4904628fe2b8f5819e5eb834df835b64e42504e))
+* **comments:** comments kept on each service, in a Comments tab; mikro first ([e9d17ff](https://github.com/arkitektio/orkestrator/commit/e9d17ffbd6b594a76e27a26acb94beb0b8739e7d))
+* **mikro:** a kind's entities as a sortable, filterable sheet ([df4ada4](https://github.com/arkitektio/orkestrator/commit/df4ada462a49fbd35c718f041efa121e9bac8511))
+* **mikro:** a lineage graph on a time axis, roles as IN/THROUGH/OUT, protocol symbols ([0a01546](https://github.com/arkitektio/orkestrator/commit/0a015467f47ce3a2ff6108eb5deebec7146b7187))
+* **mikro:** a structure kind's features on its page, each with a symbol and a page of its own ([38e821a](https://github.com/arkitektio/orkestrator/commit/38e821aca93923f39465ba26dbd0e5dc85a8040e))
+* **mikro:** deleting an entity or kind moves it to a trash, with what goes along ([fdd67ae](https://github.com/arkitektio/orkestrator/commit/fdd67ae69078465daf0f9b3a0b78dbccf5fe9ed0))
+* **mikro:** draw a kind's blok symbol on its cards, tiles and displays ([87addc1](https://github.com/arkitektio/orkestrator/commit/87addc14a9cfd4bfdf30466d94382fef35235277))
+* **mikro:** hovering a participant in a read protocol says what it notes ([5cd3383](https://github.com/arkitektio/orkestrator/commit/5cd3383aa42391938abcf971f2098651fbc9cc81))
+* **mikro:** one probe menu for "what is here" in the scene ([27031d3](https://github.com/arkitektio/orkestrator/commit/27031d3b9446118ca59349c205f0eff1b02ddb3b))
+* **mikro:** parameters carry a label, a description, labelled choices and bounds ([0c90207](https://github.com/arkitektio/orkestrator/commit/0c90207bae069a950761072e96f734e814feb20b))
+* **mikro:** pick what a shape marks from a popover on its drawing tool ([bcc6657](https://github.com/arkitektio/orkestrator/commit/bcc6657eb8886123503acb3b7212af59407e13fa))
+* **mikro:** Specimens, Structures and Reagents as tabs of one Knowledge page ([dbb661e](https://github.com/arkitektio/orkestrator/commit/dbb661edef2f8a0834bd20977db32c990a668c4b))
+* **mikro:** the entity page as a story: one timeline, its place in the header ([6b1eb91](https://github.com/arkitektio/orkestrator/commit/6b1eb9144741d5100ab2217e23cb8b0c7d3791b0))
+* **mikro:** the Knowledge page gets its own navigation; a reagent's drawing leads its info ([71a9406](https://github.com/arkitektio/orkestrator/commit/71a94069a4a71181fd49fdfe2b294c55d161c68d))
+* **rekuest:** open tasks on an object as page-bar chips; filter tasks by who did them ([0d3be69](https://github.com/arkitektio/orkestrator/commit/0d3be692b2857eff175230803782c1809e76a8f8))
+* **rekuest:** the inbox as a board, with a card for each kind of task ([858d37a](https://github.com/arkitektio/orkestrator/commit/858d37a91bc5fdf0adc3b0d9e4430f0997c31a9c))
+
 ## [8.57.1](https://github.com/arkitektio/orkestrator/compare/v8.57.0...v8.57.1) (2026-12-12)
 
 
