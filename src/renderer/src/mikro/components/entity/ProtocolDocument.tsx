@@ -138,7 +138,8 @@ export const ProtocolSheet = ({ head, meta, children }: { head?: ReactNode; meta
   <article className="flex min-w-0 flex-col gap-2">
     {head && <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{head}</div>}
     {meta && <div className="text-sm text-muted-foreground">{meta}</div>}
-    <div className="mt-4 flex min-w-0 flex-col gap-6">{children}</div>
+    {/* Set apart from a head line or meta above it; with neither, the title starts the page. */}
+    <div className={cn("flex min-w-0 flex-col gap-6", (head || meta) && "mt-4")}>{children}</div>
   </article>
 );
 
