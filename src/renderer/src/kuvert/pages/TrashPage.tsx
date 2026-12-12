@@ -18,7 +18,7 @@ const LABELS = { "mail.MailProvider": "provider" };
 const TrashPage = () => {
   const { data, loading } = useListKuvertTrashQuery({ fetchPolicy: "cache-and-network" });
   const canPurge = useHasRoles(["kuvert_admin"]);
-  const [restore] = useRestoreKuvertTrashMutation({ refetchQueries: [ListKuvertTrashDocument, "active"] });
+  const [restore] = useRestoreKuvertTrashMutation({ refetchQueries: "active" });
   const [purge] = usePurgeKuvertTrashMutation({ refetchQueries: [ListKuvertTrashDocument] });
 
   return (

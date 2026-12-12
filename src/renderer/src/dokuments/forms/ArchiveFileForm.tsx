@@ -1,9 +1,15 @@
 import { ReasonForm } from "@/core/lifecycle/ReasonForm";
-import { ListFilesDocument, useArchiveFileMutation } from "../api/graphql";
+import { useArchiveFileMutation } from "../api/graphql";
 
 /** Archive a file with its documents and pages: read-only and out of lists; its bytes move to the archive tier. */
 export const ArchiveFileForm = (props: { id: string }) => {
-  const [archive] = useArchiveFileMutation({ refetchQueries: [ListFilesDocument] });
+  const [archive] = useArchiveFileMutation({
+    // The file list reads cache-first: drop its cached pages so it reads again.
+    update: (cache) => {
+      cache.evict({ fieldName: "files" });
+      cache.gc();
+    },
+  });
   return (
     <ReasonForm
       title="Archive file"

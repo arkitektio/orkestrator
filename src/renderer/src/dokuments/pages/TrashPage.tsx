@@ -13,7 +13,14 @@ import { DOKUMENTS_HELP } from "../help";
 const TrashPage = () => {
   const { data, loading } = useListDokumentsTrashesQuery({ fetchPolicy: "cache-and-network" });
   const canPurge = useHasRoles(["dokuments_admin"]);
-  const [restore] = useRestoreDokumentsTrashMutation({ refetchQueries: [ListDokumentsTrashesDocument, "active"] });
+  const [restore] = useRestoreDokumentsTrashMutation({
+    refetchQueries: "active",
+    // The file list reads cache-first: drop its cached pages so it reads again.
+    update: (cache) => {
+      cache.evict({ fieldName: "files" });
+      cache.gc();
+    },
+  });
   const [purge] = usePurgeDokumentsTrashMutation({ refetchQueries: [ListDokumentsTrashesDocument] });
 
   return (

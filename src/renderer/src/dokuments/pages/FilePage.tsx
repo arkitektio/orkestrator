@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Arkitekt, useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useDokuments } from "../api/funcs";
-import { ListFilesDocument, useGetFileQuery, useUnarchiveFileMutation } from "../api/graphql";
+import { useGetFileQuery, useUnarchiveFileMutation } from "../api/graphql";
 import { getDokumentsMediaUrl } from "../datalayer/dokumentsAccess";
 import { DOKUMENTS_HELP } from "../help";
 import { Separator } from "@/core/ui/separator";
@@ -58,7 +58,12 @@ export const FilePage = asDetailQueryRoute(
     const profileId = Arkitekt.useActiveProfileId();
     const { openDialog } = useDialog();
     const archived = file?.archive;
-    const [unarchive, { loading: unarchiving }] = useUnarchiveFileMutation({ refetchQueries: [ListFilesDocument] });
+    const [unarchive, { loading: unarchiving }] = useUnarchiveFileMutation({
+      update: (cache) => {
+        cache.evict({ fieldName: "files" });
+        cache.gc();
+      },
+    });
 
     const handleDownload = async () => {
       if (file?.store && datalayer) {

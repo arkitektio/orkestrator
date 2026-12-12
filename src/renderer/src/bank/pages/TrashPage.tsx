@@ -15,7 +15,7 @@ const LABELS = { "finance.MerchantLocation": "place", "finance.MerchantAlias": "
 const TrashPage = () => {
   const { data, loading } = useListBankTrashesQuery({ fetchPolicy: "cache-and-network" });
   const canPurge = useHasRoles(["bank_admin"]);
-  const [restore] = useRestoreBankTrashMutation({ refetchQueries: [ListBankTrashesDocument, "active"] });
+  const [restore] = useRestoreBankTrashMutation({ refetchQueries: "active" });
   const [purge] = usePurgeBankTrashMutation({ refetchQueries: [ListBankTrashesDocument] });
 
   return (
