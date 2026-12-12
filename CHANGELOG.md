@@ -1,3 +1,21 @@
+# [8.57.0](https://github.com/arkitektio/orkestrator/compare/v8.56.0...v8.57.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* allowlist the blok human port and mikro's behaviour suggestions into rekuest ([a709cd9](https://github.com/arkitektio/orkestrator/commit/a709cd939a92a11c1304f5b1886f14828b474134))
+* trash restore refetches every active query; dokuments drops cached file lists ([08dafd1](https://github.com/arkitektio/orkestrator/commit/08dafd1a713d7b5a20c2da438844bc9bbed9b5b1))
+
+
+### Features
+
+* **bank:** trash page, account archive and trash-aware deletes ([27e4bcc](https://github.com/arkitektio/orkestrator/commit/27e4bcc4a8af0e0132d1cb106857d85f5e5e5889))
+* **dokuments:** trash page and file archive ([3536deb](https://github.com/arkitektio/orkestrator/commit/3536deb5480b87ae6ced89b4218b1bd75ab1e929))
+* **kuvert:** recently deleted page, mailbox retire and trash-aware deletes ([274fb2e](https://github.com/arkitektio/orkestrator/commit/274fb2e8e488bd7380c6b3810f02c49d4726c5d4))
+* **mikro:** kinds are specimens, structures or reagents, and every new kind says which ([9a7ed12](https://github.com/arkitektio/orkestrator/commit/9a7ed123f840ba1277257fb1d23918bba6c63db8))
+* **mikro:** one Event page for procedures, measurements and occurrences ([c89aae9](https://github.com/arkitektio/orkestrator/commit/c89aae9f328bb210672ace6267a66b01a47cf9f3))
+* **mikro:** provenance names archive, unarchive, trash and restore ([cc55f4e](https://github.com/arkitektio/orkestrator/commit/cc55f4ea96f90edf9ccb084fdd0b875f11954786))
+
 # [8.56.0](https://github.com/arkitektio/orkestrator/compare/v8.55.0...v8.56.0) (2026-12-11)
 
 

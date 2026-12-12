@@ -1,15 +1,15 @@
 {
   "alpaka": "9.8.0",
-  "bank": "9.9.3",
-  "dokuments": "6.6.1",
-  "elektro": "9.9.2",
+  "bank": "9.10.0",
+  "dokuments": "6.7.0",
+  "elektro": "9.9.3",
   "fluss": "11.10.2",
-  "kabinet": "14.16.0",
-  "kraph": "7.8.3",
-  "kuvert": "9.8.2",
+  "kabinet": "14.16.2",
+  "kraph": "7.9.0",
+  "kuvert": "9.9.0",
   "lok": "10.20.0",
   "lokate": "6.5.2",
-  "lovekit": "9.6.1",
-  "mikro": "16.27.0",
-  "rekuest": "23.8.0"
+  "lovekit": "9.6.2",
+  "mikro": "16.30.0",
+  "rekuest": "23.8.1"
 }
