@@ -490,3 +490,44 @@ fragment HoverTask on Task {
     createdAt
   }
 }
+
+# A card on the inbox board: what it asks (args, by the builtin it is), who asked and when,
+# how far along it is, and what finishing it takes (the action's returns).
+fragment InboxTask on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  latestMessage
+  latestProgress
+  args
+  action {
+    id
+    key
+    name
+    logo {
+      ...BlokLogo
+    }
+    returns {
+      key
+      kind
+      label
+      identifier
+    }
+  }
+  implementation {
+    id
+    interface
+  }
+  agent {
+    id
+  }
+  caller {
+    id
+    user {
+      id
+      sub
+    }
+  }
+}

@@ -9215,6 +9215,11 @@ export type ListTaskFragment = { __typename?: 'Task', id: string, reference?: st
 
 export type HoverTaskFragment = { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, createdAt: any, finishedAt?: any | null, action: { __typename?: 'Action', id: string, name: string }, implementation?: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', id: string, name: string } } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> };
 
+export type InboxTaskFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string, logo?: (
+      { __typename?: 'Blok' }
+      & BlokLogoFragment
+    ) | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null };
+
 export type TestCaseFragment = { __typename?: 'TestCase', id: string, name: string, description: string, results: Array<(
     { __typename?: 'TestResult' }
     & ListTestResultFragment
@@ -10641,6 +10646,28 @@ export type TasksOnQueryVariables = Exact<{
 export type TasksOnQuery = { __typename?: 'Query', tasks: Array<(
     { __typename?: 'Task', agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null }
     & ListTaskFragment
+  )> };
+
+export type InboxTasksQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type InboxTasksQuery = { __typename?: 'Query', open: Array<(
+    { __typename?: 'Task' }
+    & InboxTaskFragment
+  )>, holds: Array<(
+    { __typename?: 'Task' }
+    & InboxTaskFragment
+  )> };
+
+export type InboxDoneQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type InboxDoneQuery = { __typename?: 'Query', tasks: Array<(
+    { __typename?: 'Task' }
+    & InboxTaskFragment
   )> };
 
 export type ImplementationQueryVariables = Exact<{
@@ -14992,6 +15019,46 @@ export const HoverTaskFragmentDoc = gql`
   }
 }
     `;
+export const InboxTaskFragmentDoc = gql`
+    fragment InboxTask on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  latestMessage
+  latestProgress
+  args
+  action {
+    id
+    key
+    name
+    logo {
+      ...BlokLogo
+    }
+    returns {
+      key
+      kind
+      label
+      identifier
+    }
+  }
+  implementation {
+    id
+    interface
+  }
+  agent {
+    id
+  }
+  caller {
+    id
+    user {
+      id
+      sub
+    }
+  }
+}
+    ${BlokLogoFragmentDoc}`;
 export const TestResultFragmentDoc = gql`
     fragment TestResult on TestResult {
   id
@@ -20371,6 +20438,91 @@ export function useTasksOnLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHook
 export type TasksOnQueryHookResult = ReturnType<typeof useTasksOnQuery>;
 export type TasksOnLazyQueryHookResult = ReturnType<typeof useTasksOnLazyQuery>;
 export type TasksOnQueryResult = Apollo.QueryResult<TasksOnQuery, TasksOnQueryVariables>;
+export const InboxTasksDocument = gql`
+    query InboxTasks {
+  open: tasks(
+    filters: {humanForMe: true}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: 200}
+  ) {
+    ...InboxTask
+  }
+  holds: tasks(
+    filters: {heldForMe: true}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: 50}
+  ) {
+    ...InboxTask
+  }
+}
+    ${InboxTaskFragmentDoc}`;
+
+/**
+ * __useInboxTasksQuery__
+ *
+ * To run a query within a React component, call `useInboxTasksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useInboxTasksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useInboxTasksQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useInboxTasksQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<InboxTasksQuery, InboxTasksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<InboxTasksQuery, InboxTasksQueryVariables>(InboxTasksDocument, options);
+      }
+export function useInboxTasksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<InboxTasksQuery, InboxTasksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<InboxTasksQuery, InboxTasksQueryVariables>(InboxTasksDocument, options);
+        }
+export type InboxTasksQueryHookResult = ReturnType<typeof useInboxTasksQuery>;
+export type InboxTasksLazyQueryHookResult = ReturnType<typeof useInboxTasksLazyQuery>;
+export type InboxTasksQueryResult = Apollo.QueryResult<InboxTasksQuery, InboxTasksQueryVariables>;
+export const InboxDoneDocument = gql`
+    query InboxDone($agent: ID!, $limit: Int = 20) {
+  tasks(
+    filters: {agent: $agent, isDone: true}
+    ordering: [{finishedAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    ...InboxTask
+  }
+}
+    ${InboxTaskFragmentDoc}`;
+
+/**
+ * __useInboxDoneQuery__
+ *
+ * To run a query within a React component, call `useInboxDoneQuery` and pass it any options that fit your needs.
+ * When your component renders, `useInboxDoneQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useInboxDoneQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useInboxDoneQuery(baseOptions: ApolloReactHooks.QueryHookOptions<InboxDoneQuery, InboxDoneQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<InboxDoneQuery, InboxDoneQueryVariables>(InboxDoneDocument, options);
+      }
+export function useInboxDoneLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<InboxDoneQuery, InboxDoneQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<InboxDoneQuery, InboxDoneQueryVariables>(InboxDoneDocument, options);
+        }
+export type InboxDoneQueryHookResult = ReturnType<typeof useInboxDoneQuery>;
+export type InboxDoneLazyQueryHookResult = ReturnType<typeof useInboxDoneLazyQuery>;
+export type InboxDoneQueryResult = Apollo.QueryResult<InboxDoneQuery, InboxDoneQueryVariables>;
 export const ImplementationDocument = gql`
     query Implementation($id: ID!) {
   implementation(id: $id) {

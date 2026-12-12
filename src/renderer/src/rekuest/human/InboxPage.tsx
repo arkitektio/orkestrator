@@ -1,11 +1,11 @@
 import { RekuestTask } from "@/core/linkers";
-import { toast } from "@/core/notify";
+import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
-import { Ordering, useEnsureHumanAgentMutation, useForgetByHandMutation, useMyHumanAgentQuery } from "@/rekuest/api/graphql";
-import TaskList from "@/rekuest/components/lists/TaskList";
+import { useEnsureHumanAgentMutation, useForgetByHandMutation, useMyHumanAgentQuery } from "@/rekuest/api/graphql";
 import { useEffect } from "react";
 import { NewTodoButton } from "./AskPerson";
 import { BUILTINS } from "./builtins";
+import { InboxBoard } from "./InboxBoard";
 
 /** What you took on by hand ("Do it myself"), to drop again. */
 const TakenOn = () => {
@@ -25,7 +25,7 @@ const TakenOn = () => {
             onClick={() =>
               forget({ variables: { input: { implementation: implementation.id } } })
                 .then(() => refetch())
-                .catch((e: unknown) => toast.error(e instanceof Error ? e.message : String(e)))
+                .catch(reportErrorAs("Couldn't forget it"))
             }
           >
             Forget
@@ -36,7 +36,7 @@ const TakenOn = () => {
   );
 };
 
-/** What waits on you: tasks given to you as a person, and holds you decide. */
+/** What waits on you, as a board: holds you decide, then what is given to you to do, doing and done. */
 const InboxPage = () => {
   // Opening the inbox makes you someone others can send work (review, to-do).
   const [ensure] = useEnsureHumanAgentMutation();
@@ -51,8 +51,7 @@ const InboxPage = () => {
       pageActions={<NewTodoButton />}
     >
       <div className="flex h-full flex-col gap-6 p-3">
-        <TaskList title="To do" order={{ createdAt: Ordering.Desc }} filters={{ humanForMe: true }} />
-        <TaskList title="Approvals" order={{ createdAt: Ordering.Desc }} filters={{ heldForMe: true }} />
+        <InboxBoard />
         <TakenOn />
       </div>
     </RekuestTask.ListPage>

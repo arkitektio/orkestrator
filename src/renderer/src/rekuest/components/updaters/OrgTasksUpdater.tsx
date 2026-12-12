@@ -13,6 +13,8 @@ import { useEffect } from "react";
 
 const REFETCH_DEBOUNCE_MS = 750;
 
+const LIST_QUERIES: readonly string[] = ["ListTasks"];
+
 /**
  * Keeps `ListTasks`-backed views live while an org-wide task list is on
  * screen. Mounted per-page (TasksPage / OrgTasksPage) so the org firehose
@@ -27,7 +29,8 @@ const REFETCH_DEBOUNCE_MS = 750;
  *   and pagination stay correct without replicating server-side TaskFilter
  *   semantics in the client.
  */
-export const OrgTasksUpdater = () => {
+/** `queries`: the watchers a new task makes read again (default the task lists). */
+export const OrgTasksUpdater = ({ queries = LIST_QUERIES }: { queries?: readonly string[] } = {}) => {
   const client = useRekuest();
   const session = useRekuestSession();
 
@@ -39,7 +42,7 @@ export const OrgTasksUpdater = () => {
       if (timeout) return;
       timeout = setTimeout(() => {
         timeout = undefined;
-        void client.refetchQueries({ include: ["ListTasks"] });
+        void client.refetchQueries({ include: [...queries] });
       }, REFETCH_DEBOUNCE_MS);
     };
 
@@ -80,7 +83,7 @@ export const OrgTasksUpdater = () => {
       stop();
       if (timeout) clearTimeout(timeout);
     };
-  }, [client, session]);
+  }, [client, session, queries]);
 
   return null;
 };

@@ -8412,6 +8412,8 @@ export type ListTaskFragment = { __typename?: 'Task', id: string, reference?: st
 
 export type HoverTaskFragment = { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, createdAt: any, finishedAt?: any | null, action: { __typename?: 'Action', id: string, name: string }, implementation?: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', id: string, name: string } } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> };
 
+export type InboxTaskFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null };
+
 export type TestCaseFragment = { __typename?: 'TestCase', id: string, name: string, description: string, results: Array<{ __typename?: 'TestResult', id: string, passed: boolean, implementation: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, tester: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, case: { __typename?: 'TestCase', id: string } }>, tester: { __typename?: 'Action', hash: any } };
 
 export type ListTestCaseFragment = { __typename?: 'TestCase', id: string, name: string, description: string, results: Array<{ __typename?: 'TestResult', id: string, passed: boolean, implementation: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, tester: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, case: { __typename?: 'TestCase', id: string } }>, tester: { __typename?: 'Action', hash: any } };
@@ -9479,6 +9481,19 @@ export type TasksOnQueryVariables = Exact<{
 
 
 export type TasksOnQuery = { __typename?: 'Query', tasks: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }> };
+
+export type InboxTasksQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type InboxTasksQuery = { __typename?: 'Query', open: Array<{ __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null }>, holds: Array<{ __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null }> };
+
+export type InboxDoneQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type InboxDoneQuery = { __typename?: 'Query', tasks: Array<{ __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null }> };
 
 export type ImplementationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -13637,6 +13652,46 @@ export const HoverTaskFragmentDoc = gql`
   }
 }
     `;
+export const InboxTaskFragmentDoc = gql`
+    fragment InboxTask on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  latestMessage
+  latestProgress
+  args
+  action {
+    id
+    key
+    name
+    logo {
+      ...BlokLogo
+    }
+    returns {
+      key
+      kind
+      label
+      identifier
+    }
+  }
+  implementation {
+    id
+    interface
+  }
+  agent {
+    id
+  }
+  caller {
+    id
+    user {
+      id
+      sub
+    }
+  }
+}
+    ${BlokLogoFragmentDoc}`;
 export const TestResultFragmentDoc = gql`
     fragment TestResult on TestResult {
   id
@@ -15063,6 +15118,35 @@ export const TasksOnDocument = gql`
   }
 }
     ${ListTaskFragmentDoc}`;
+export const InboxTasksDocument = gql`
+    query InboxTasks {
+  open: tasks(
+    filters: {humanForMe: true}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: 200}
+  ) {
+    ...InboxTask
+  }
+  holds: tasks(
+    filters: {heldForMe: true}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: 50}
+  ) {
+    ...InboxTask
+  }
+}
+    ${InboxTaskFragmentDoc}`;
+export const InboxDoneDocument = gql`
+    query InboxDone($agent: ID!, $limit: Int = 20) {
+  tasks(
+    filters: {agent: $agent, isDone: true}
+    ordering: [{finishedAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    ...InboxTask
+  }
+}
+    ${InboxTaskFragmentDoc}`;
 export const ImplementationDocument = gql`
     query Implementation($id: ID!) {
   implementation(id: $id) {
@@ -16080,6 +16164,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     TasksOn(variables: TasksOnQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<TasksOnQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<TasksOnQuery>({ document: TasksOnDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'TasksOn', 'query', variables);
+    },
+    InboxTasks(variables?: InboxTasksQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<InboxTasksQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<InboxTasksQuery>({ document: InboxTasksDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'InboxTasks', 'query', variables);
+    },
+    InboxDone(variables: InboxDoneQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<InboxDoneQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<InboxDoneQuery>({ document: InboxDoneDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'InboxDone', 'query', variables);
     },
     Implementation(variables: ImplementationQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ImplementationQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ImplementationQuery>({ document: ImplementationDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'Implementation', 'query', variables);

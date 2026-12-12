@@ -69,3 +69,21 @@ query TasksOn($actedOn: [String!]!) {
     }
   }
 }
+
+# The inbox board: what is given to you and still open, and holds of your runs waiting
+# for your OK. Done work is InboxDone's.
+query InboxTasks {
+  open: tasks(filters: { humanForMe: true }, ordering: [{ createdAt: DESC }], pagination: { limit: 200 }) {
+    ...InboxTask
+  }
+  holds: tasks(filters: { heldForMe: true }, ordering: [{ createdAt: DESC }], pagination: { limit: 50 }) {
+    ...InboxTask
+  }
+}
+
+# The board's Done column: what your person's agent finished lately, newest first.
+query InboxDone($agent: ID!, $limit: Int = 20) {
+  tasks(filters: { agent: $agent, isDone: true }, ordering: [{ finishedAt: DESC }], pagination: { limit: $limit }) {
+    ...InboxTask
+  }
+}
