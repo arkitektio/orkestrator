@@ -1,3 +1,10 @@
+# [8.64.0](https://github.com/arkitektio/orkestrator/compare/v8.63.0...v8.64.0) (2026-12-13)
+
+
+### Features
+
+* **elektro:** mechanism behaviour panel (gates, steady state, voltage clamp) ([5e672cd](https://github.com/arkitektio/orkestrator/commit/5e672cda39fe88f4706e2e095832070eca0b8335))
+
 # [8.63.0](https://github.com/arkitektio/orkestrator/compare/v8.62.0...v8.63.0) (2026-12-13)
 
 
