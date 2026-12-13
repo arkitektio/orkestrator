@@ -1,3 +1,10 @@
+# [8.63.0](https://github.com/arkitektio/orkestrator/compare/v8.62.0...v8.63.0) (2026-12-13)
+
+
+### Features
+
+* **elektro:** mechanism pages, trainable params and input ports for elektro v2 ([36253da](https://github.com/arkitektio/orkestrator/commit/36253da747ef0e81e8069e3e76a9e678456c3972))
+
 # [8.62.0](https://github.com/arkitektio/orkestrator/compare/v8.61.0...v8.62.0) (2026-12-12)
 
 
