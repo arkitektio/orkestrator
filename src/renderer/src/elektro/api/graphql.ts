@@ -3235,7 +3235,16 @@ export type Ion = {
   reversalPotential?: Maybe<Scalars['ElectricPotential']['output']>;
   /** How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism. */
   style: IonStyle;
+  /** The values a fit may change. */
+  trainables: Array<IonTrainable>;
 };
+
+/** An ion value a fit may change */
+export enum IonField {
+  ExternalConcentration = 'EXTERNAL_CONCENTRATION',
+  InternalConcentration = 'INTERNAL_CONCENTRATION',
+  ReversalPotential = 'REVERSAL_POTENTIAL'
+}
 
 /** Input for an ion species' intrinsic properties on a compartment (NEURON per-section ion settings, e.g. ena/nai/nao). */
 export type IonInput = {
@@ -3249,6 +3258,8 @@ export type IonInput = {
   reversalPotential?: InputMaybe<Scalars['ElectricPotential']['input']>;
   /** How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism. */
   style?: IonStyle;
+  /** The values a fit may change: set ones only; a reversal under FIXED_REVERSAL, an internal concentration not under ACCUMULATED. */
+  trainables?: Array<IonTrainableInput>;
 };
 
 export enum IonStyle {
@@ -3256,6 +3267,23 @@ export enum IonStyle {
   FixedReversal = 'FIXED_REVERSAL',
   Nernst = 'NERNST'
 }
+
+/** An ion value a fit may change. */
+export type IonTrainable = {
+  __typename?: 'IonTrainable';
+  /** The range a fit keeps it in. */
+  bounds: Bounds;
+  /** Which value is trainable. */
+  field: IonField;
+};
+
+/** An ion value a fit may change. */
+export type IonTrainableInput = {
+  /** The range a fit keeps it in. */
+  bounds: BoundsInput;
+  /** Which value is trainable. */
+  field: IonField;
+};
 
 /** One reference hop of a picker's join path: the column, in the table it stands in, whose values identify rows of the next table */
 export type JoinStep = {
@@ -3494,24 +3522,32 @@ export type MechanismOrder =
 /** A mechanism parameter set for every instance of the mechanism in the model. */
 export type MechanismParam = {
   __typename?: 'MechanismParam';
+  /** The range a fit keeps it in. */
+  bounds?: Maybe<Bounds>;
   /** Description of the parameter */
   description?: Maybe<Scalars['String']['output']>;
   /** The mechanism that owns the parameter. */
   mechanism: Scalars['String']['output'];
   /** The name of the parameter. */
   param: Scalars['String']['output'];
+  /** Whether a fit may change it. */
+  trainable: Scalars['Boolean']['output'];
   /** The value, as a unit-bearing quantity. */
   value: Scalars['GenericQuantity']['output'];
 };
 
 /** A mechanism parameter set for every instance of the mechanism in the model. */
 export type MechanismParamInput = {
+  /** The range a fit keeps it in. Required when trainable. */
+  bounds?: InputMaybe<BoundsInput>;
   /** Description of the parameter */
   description?: InputMaybe<Scalars['String']['input']>;
   /** The mechanism that owns the parameter. */
   mechanism: Scalars['String']['input'];
   /** The name of the parameter. */
   param: Scalars['String']['input'];
+  /** Whether a fit may change it (where no compartment sets it itself). */
+  trainable?: Scalars['Boolean']['input'];
   /** The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV'). */
   value: Scalars['GenericQuantity']['input'];
 };
@@ -3675,6 +3711,8 @@ export type ModelConfig = {
   ra?: Maybe<Scalars['Resistivity']['output']>;
   /** Simulation bath temperature. */
   temperature: Scalars['Temperature']['output'];
+  /** The model-wide values a fit may change. */
+  trainables: Array<ModelTrainable>;
   /** Initial membrane potential. */
   vInit: Scalars['ElectricPotential']['output'];
 };
@@ -3699,8 +3737,35 @@ export type ModelConfigInput = {
   ra?: InputMaybe<Scalars['Resistivity']['input']>;
   /** Simulation bath temperature. */
   temperature?: Scalars['Temperature']['input'];
+  /** The model-wide values a fit may change: ra and cm (set ones, where a section has none of its own), temperature, v_init. */
+  trainables?: Array<ModelTrainableInput>;
   /** Initial membrane potential. */
   vInit?: Scalars['ElectricPotential']['input'];
+};
+
+/** A model-wide value a fit may change */
+export enum ModelField {
+  Cm = 'CM',
+  Ra = 'RA',
+  Temperature = 'TEMPERATURE',
+  VInit = 'V_INIT'
+}
+
+/** A model-wide value a fit may change. */
+export type ModelTrainable = {
+  __typename?: 'ModelTrainable';
+  /** The range a fit keeps it in. */
+  bounds: Bounds;
+  /** Which value is trainable. */
+  field: ModelField;
+};
+
+/** A model-wide value a fit may change. */
+export type ModelTrainableInput = {
+  /** The range a fit keeps it in. */
+  bounds: BoundsInput;
+  /** Which value is trainable. */
+  field: ModelField;
 };
 
 export type ModelWorkspace = {
@@ -5661,6 +5726,8 @@ export type Section = {
   ra?: Maybe<Scalars['Resistivity']['output']>;
   /** Where this section was recorded: the datasets with a recording site on it, grouped by the clock they are timed onto -- one session per run. Read from the model's recording sites, in the viewer's organization; untimed datasets come last, under a null clock. Empty when the section was not read from a stored model */
   sessions: Array<NeuronModelSession>;
+  /** The values a fit may change. */
+  trainables: Array<SectionTrainable>;
 };
 
 export type SectionDominance = {
@@ -5680,6 +5747,14 @@ export type SectionDominance = {
   sectionId: Scalars['String']['output'];
   transferWeight: Scalars['Float']['output'];
 };
+
+/** A section value a fit may change */
+export enum SectionField {
+  Cm = 'CM',
+  Diam = 'DIAM',
+  Length = 'LENGTH',
+  Ra = 'RA'
+}
 
 /** Input for a section of a cell's morphology, the basic structural unit of the topology. */
 export type SectionInput = {
@@ -5703,6 +5778,8 @@ export type SectionInput = {
   parent?: InputMaybe<ConnectionInput>;
   /** Axial resistivity (NEURON Ra). Unset inherits the model-wide default, then NEURON's built-in 35.4 Ω·cm. */
   ra?: InputMaybe<Scalars['Resistivity']['input']>;
+  /** The values a fit may change: length or diameter of a stylized section (not coords), or its own ra or cm. */
+  trainables?: Array<SectionTrainableInput>;
 };
 
 /** Represents a section parameter mapping for a biophysics model. (this will be set on the mechanisms of the compartments of the model) */
@@ -5734,8 +5811,25 @@ export type SectionParamMapInput = {
   mechanism: Scalars['String']['input'];
   /** The name of the parameter to set. */
   param: Scalars['String']['input'];
-  /** Whether a fit may change this parameter. */
+  /** Whether a fit may change this parameter (a linear one: both ends, within the same bounds). */
   trainable?: Scalars['Boolean']['input'];
+};
+
+/** A section value a fit may change. A trained length or diameter keeps the segment count as built. */
+export type SectionTrainable = {
+  __typename?: 'SectionTrainable';
+  /** The range a fit keeps it in. */
+  bounds: Bounds;
+  /** Which value is trainable. */
+  field: SectionField;
+};
+
+/** A section value a fit may change. A trained length or diameter keeps the segment count as built. */
+export type SectionTrainableInput = {
+  /** The range a fit keeps it in. */
+  bounds: BoundsInput;
+  /** Which value is trainable. */
+  field: SectionField;
 };
 
 /** Where along one axis a transformation applies */
@@ -7909,15 +8003,15 @@ export type SectionFragment = { __typename?: 'Section', id: string, compoundId?:
   )> | null, parent?: (
     { __typename?: 'Connection' }
     & ConnectionFragment
-  ) | null };
+  ) | null, trainables: Array<{ __typename?: 'SectionTrainable', field: SectionField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }> };
 
 export type ConnectionFragment = { __typename?: 'Connection', parent: string, parentLocation: number, childEnd: number };
 
 export type SectionDominanceFragment = { __typename?: 'SectionDominance', cellId: string, sectionId: string, category?: string | null, globalScore: number, conductanceLoad: number, electrotonicDistance: number };
 
-export type IonFragment = { __typename?: 'Ion', ion: string, style: IonStyle, reversalPotential?: ElectricPotential | null, internalConcentration?: Concentration | null, externalConcentration?: Concentration | null };
+export type IonFragment = { __typename?: 'Ion', ion: string, style: IonStyle, reversalPotential?: ElectricPotential | null, internalConcentration?: Concentration | null, externalConcentration?: Concentration | null, trainables: Array<{ __typename?: 'IonTrainable', field: IonField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }> };
 
-export type MechanismParamFragment = { __typename?: 'MechanismParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null };
+export type MechanismParamFragment = { __typename?: 'MechanismParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null, trainable: boolean, bounds?: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } | null };
 
 export type InputPortFragment = { __typename?: 'InputPort', id: string, kind: InputPortKind, cell: string, location: string, position: number };
 
@@ -7942,7 +8036,7 @@ export type MorphologyModelFragment = { __typename?: 'NeuronModel', id: string, 
     )>, mechanismParams: Array<(
       { __typename?: 'MechanismParam' }
       & MechanismParamFragment
-    )>, cells: Array<{ __typename?: 'Cell', id: string, compoundId?: string | null, biophysics: { __typename?: 'Biophysics', compartments: Array<(
+    )>, trainables: Array<{ __typename?: 'ModelTrainable', field: ModelField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }>, cells: Array<{ __typename?: 'Cell', id: string, compoundId?: string | null, biophysics: { __typename?: 'Biophysics', compartments: Array<(
           { __typename?: 'Compartment' }
           & CompartmentFragment
         )> }, topology: { __typename?: 'Topology', sections: Array<(
@@ -9850,6 +9944,14 @@ export const IonFragmentDoc = gql`
   reversalPotential
   internalConcentration
   externalConcentration
+  trainables {
+    field
+    bounds {
+      lower
+      upper
+      transform
+    }
+  }
 }
     `;
 export const InputPortFragmentDoc = gql`
@@ -9867,6 +9969,12 @@ export const MechanismParamFragmentDoc = gql`
   param
   value
   description
+  trainable
+  bounds {
+    lower
+    upper
+    transform
+  }
 }
     `;
 export const SectionParamMapFragmentDoc = gql`
@@ -9935,6 +10043,14 @@ export const SectionFragmentDoc = gql`
   parent {
     ...Connection
   }
+  trainables {
+    field
+    bounds {
+      lower
+      upper
+      transform
+    }
+  }
 }
     ${CoordFragmentDoc}
 ${ConnectionFragmentDoc}`;
@@ -9970,6 +10086,14 @@ export const MorphologyModelFragmentDoc = gql`
     }
     mechanismParams {
       ...MechanismParam
+    }
+    trainables {
+      field
+      bounds {
+        lower
+        upper
+        transform
+      }
     }
     cells {
       id

@@ -7,11 +7,13 @@ import { IonListEditor } from "./IonListEditor";
 import { X } from "lucide-react";
 import { shortHash } from "../../lib/mechanisms";
 import { MechanismParamsEditor } from "./MechanismParamsEditor";
+import { BoundsTransform, ModelField } from "../../api/graphql";
+import { FieldTrainable } from "./Trainable";
 
 /**
- * Edits the model-wide config: bath temperature, initial potential, label, the
- * default axial resistivity / membrane capacitance, model-wide default ions, the
- * mechanism pins and the model-wide mechanism parameters. Controlled via `patch`.
+ * Edits the model-wide config: temperature, initial potential, label, default ra / cm
+ * (each optionally trainable), default ions, mechanism pins and model-wide mechanism
+ * parameters. Controlled via `patch`.
  */
 export const ModelConfigPanel = ({
   value,
@@ -38,6 +40,13 @@ export const ModelConfigPanel = ({
           value={value.temperature}
           onChange={(v) => patch({ temperature: v })}
         />
+        <FieldTrainable
+          field={ModelField.Temperature}
+          trainables={value.trainables}
+          onChange={(trainables) => patch({ trainables })}
+          quantity={{ dimension: "temperature" }}
+          transform={BoundsTransform.Linear}
+        />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">V init</Label>
@@ -45,6 +54,13 @@ export const ModelConfigPanel = ({
           dimension="voltage"
           value={value.vInit}
           onChange={(v) => patch({ vInit: v })}
+        />
+        <FieldTrainable
+          field={ModelField.VInit}
+          trainables={value.trainables}
+          onChange={(trainables) => patch({ trainables })}
+          quantity={{ dimension: "voltage" }}
+          transform={BoundsTransform.Linear}
         />
       </div>
       <div className="space-y-1">
@@ -54,6 +70,12 @@ export const ModelConfigPanel = ({
           value={value.ra}
           onChange={(v) => patch({ ra: v })}
         />
+        <FieldTrainable
+          field={ModelField.Ra}
+          trainables={value.trainables}
+          onChange={(trainables) => patch({ trainables })}
+          quantity={{ dimension: "resistivity" }}
+        />
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Membrane capacitance (cm)</Label>
@@ -61,6 +83,12 @@ export const ModelConfigPanel = ({
           dimension="capacitance"
           value={value.cm}
           onChange={(v) => patch({ cm: v })}
+        />
+        <FieldTrainable
+          field={ModelField.Cm}
+          trainables={value.trainables}
+          onChange={(trainables) => patch({ trainables })}
+          quantity={{ dimension: "capacitance" }}
         />
       </div>
     </div>

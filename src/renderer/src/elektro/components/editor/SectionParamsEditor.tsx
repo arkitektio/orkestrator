@@ -1,21 +1,12 @@
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
-import { Label } from "@/core/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/core/ui/select";
-import { Switch } from "@/core/ui/switch";
 import { Plus, Trash2 } from "lucide-react";
-import { useId } from "react";
-import { BoundsTransform, DistributionKind } from "../../api/graphql";
-import { boundsProblem, EditableSectionParam } from "../../lib/modelSerialization";
+import { DistributionKind } from "../../api/graphql";
+import { EditableSectionParam } from "../../lib/modelSerialization";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
 import { usePinnedParameters } from "./MechanismCatalog";
 import { MechanismSelect, ParamSelect, unitProps } from "./ParamFields";
+import { TrainableToggle } from "./Trainable";
 
 const emptyParam = (mechanism: string): EditableSectionParam => ({
   mechanism,
@@ -43,11 +34,10 @@ const SectionParamRow = ({
   onChange: (update: Partial<EditableSectionParam>) => void;
   onRemove: () => void;
 }) => {
-  const id = useId();
   const parameters = usePinnedParameters(param.mechanism);
   const declared = parameters?.find((p) => p.name === param.param);
   const uniform = param.distribution.kind === DistributionKind.Uniform;
-  const problem = param.trainable && param.bounds ? boundsProblem(param.bounds) : null;
+  const expression = param.distribution.kind === DistributionKind.Expression;
 
   return (
     <div className="space-y-1.5 rounded border p-2">
@@ -79,57 +69,13 @@ const SectionParamRow = ({
       ) : (
         <p className="font-mono text-[11px] text-muted-foreground">{distributionText(param.distribution)}</p>
       )}
-      <div className="flex items-center gap-2">
-        <Switch
-          id={id}
-          checked={param.trainable}
-          disabled={!uniform}
-          onCheckedChange={(trainable) =>
-            onChange({
-              trainable,
-              bounds: trainable
-                ? (param.bounds ?? { lower: "", upper: "", transform: BoundsTransform.Log })
-                : null,
-            })
-          }
-        />
-        <Label htmlFor={id} className="text-[11px]">
-          Trainable{!uniform && " (uniform only)"}
-        </Label>
-      </div>
-      {param.trainable && param.bounds && (
-        <div className="space-y-1">
-          <div className="grid grid-cols-2 gap-1.5">
-            <QuantityInput
-              placeholder="lower"
-              value={param.bounds.lower}
-              onChange={(lower) => onChange({ bounds: { ...param.bounds!, lower } })}
-              {...unitProps(declared)}
-            />
-            <QuantityInput
-              placeholder="upper"
-              value={param.bounds.upper}
-              onChange={(upper) => onChange({ bounds: { ...param.bounds!, upper } })}
-              {...unitProps(declared)}
-            />
-          </div>
-          <Select
-            value={param.bounds.transform}
-            onValueChange={(transform) =>
-              onChange({ bounds: { ...param.bounds!, transform: transform as BoundsTransform } })
-            }
-          >
-            <SelectTrigger className="h-7 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={BoundsTransform.Log} className="text-xs">LOG</SelectItem>
-              <SelectItem value={BoundsTransform.Linear} className="text-xs">LINEAR</SelectItem>
-            </SelectContent>
-          </Select>
-          {problem && <p className="text-[11px] text-destructive">{problem}</p>}
-        </div>
-      )}
+      <TrainableToggle
+        bounds={param.trainable ? (param.bounds ?? null) : null}
+        quantity={unitProps(declared)}
+        disabled={expression}
+        note={expression ? "not an expression" : uniform ? undefined : "each end, same bounds"}
+        onChange={(bounds) => onChange({ trainable: bounds != null, bounds })}
+      />
       <Input
         className="h-7"
         placeholder="description (optional)"
@@ -142,8 +88,8 @@ const SectionParamRow = ({
 
 /**
  * A compartment's `sectionParams`: a parameter of one of its mechanisms, its
- * value in that parameter's unit, and whether a fit may change it (uniform
- * only, within bounds). Linear and expression distributions round-trip as read.
+ * value in that parameter's unit, and whether a fit may change it within bounds
+ * (a linear one: both ends; an expression: never). Non-uniform values round-trip as read.
  */
 export const SectionParamsEditor = ({
   value,

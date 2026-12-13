@@ -4271,6 +4271,16 @@ type Ion {
   How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism.
   """
   style: IonStyle!
+
+  """The values a fit may change."""
+  trainables: [IonTrainable!]!
+}
+
+"""An ion value a fit may change"""
+enum IonField {
+  EXTERNAL_CONCENTRATION
+  INTERNAL_CONCENTRATION
+  REVERSAL_POTENTIAL
 }
 
 """
@@ -4301,12 +4311,35 @@ input IonInput {
   How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism.
   """
   style: IonStyle! = FIXED_REVERSAL
+
+  """
+  The values a fit may change: set ones only; a reversal under FIXED_REVERSAL, an internal concentration not under ACCUMULATED.
+  """
+  trainables: [IonTrainableInput!]! = []
 }
 
 enum IonStyle {
   ACCUMULATED
   FIXED_REVERSAL
   NERNST
+}
+
+"""An ion value a fit may change."""
+type IonTrainable {
+  """The range a fit keeps it in."""
+  bounds: Bounds!
+
+  """Which value is trainable."""
+  field: IonField!
+}
+
+"""An ion value a fit may change."""
+input IonTrainableInput {
+  """The range a fit keeps it in."""
+  bounds: BoundsInput!
+
+  """Which value is trainable."""
+  field: IonField!
 }
 
 """
@@ -4639,6 +4672,9 @@ input MechanismOrder @oneOf {
 A mechanism parameter set for every instance of the mechanism in the model.
 """
 type MechanismParam {
+  """The range a fit keeps it in."""
+  bounds: Bounds
+
   """Description of the parameter"""
   description: String
 
@@ -4648,6 +4684,9 @@ type MechanismParam {
   """The name of the parameter."""
   param: String!
 
+  """Whether a fit may change it."""
+  trainable: Boolean!
+
   """The value, as a unit-bearing quantity."""
   value: GenericQuantity!
 }
@@ -4656,6 +4695,9 @@ type MechanismParam {
 A mechanism parameter set for every instance of the mechanism in the model.
 """
 input MechanismParamInput {
+  """The range a fit keeps it in. Required when trainable."""
+  bounds: BoundsInput = null
+
   """Description of the parameter"""
   description: String = null
 
@@ -4664,6 +4706,9 @@ input MechanismParamInput {
 
   """The name of the parameter."""
   param: String!
+
+  """Whether a fit may change it (where no compartment sets it itself)."""
+  trainable: Boolean! = false
 
   """
   The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV').
@@ -4854,6 +4899,9 @@ type ModelConfig {
   """Simulation bath temperature."""
   temperature: Temperature!
 
+  """The model-wide values a fit may change."""
+  trainables: [ModelTrainable!]!
+
   """Initial membrane potential."""
   vInit: ElectricPotential!
 }
@@ -4897,8 +4945,39 @@ input ModelConfigInput {
   """Simulation bath temperature."""
   temperature: Temperature! = "309.15 K"
 
+  """
+  The model-wide values a fit may change: ra and cm (set ones, where a section has none of its own), temperature, v_init.
+  """
+  trainables: [ModelTrainableInput!]! = []
+
   """Initial membrane potential."""
   vInit: ElectricPotential! = "-67 mV"
+}
+
+"""A model-wide value a fit may change"""
+enum ModelField {
+  CM
+  RA
+  TEMPERATURE
+  V_INIT
+}
+
+"""A model-wide value a fit may change."""
+type ModelTrainable {
+  """The range a fit keeps it in."""
+  bounds: Bounds!
+
+  """Which value is trainable."""
+  field: ModelField!
+}
+
+"""A model-wide value a fit may change."""
+input ModelTrainableInput {
+  """The range a fit keeps it in."""
+  bounds: BoundsInput!
+
+  """Which value is trainable."""
+  field: ModelField!
 }
 
 type ModelWorkspace {
@@ -6577,6 +6656,9 @@ type Section {
   Where this section was recorded: the datasets with a recording site on it, grouped by the clock they are timed onto -- one session per run. Read from the model's recording sites, in the viewer's organization; untimed datasets come last, under a null clock. Empty when the section was not read from a stored model
   """
   sessions: [NeuronModelSession!]!
+
+  """The values a fit may change."""
+  trainables: [SectionTrainable!]!
 }
 
 type SectionDominance {
@@ -6594,6 +6676,14 @@ type SectionDominance {
   referenceScore: Float!
   sectionId: String!
   transferWeight: Float!
+}
+
+"""A section value a fit may change"""
+enum SectionField {
+  CM
+  DIAM
+  LENGTH
+  RA
 }
 
 """
@@ -6647,6 +6737,11 @@ input SectionInput {
   Axial resistivity (NEURON Ra). Unset inherits the model-wide default, then NEURON's built-in 35.4 Ω·cm.
   """
   ra: Resistivity = null
+
+  """
+  The values a fit may change: length or diameter of a stylized section (not coords), or its own ra or cm.
+  """
+  trainables: [SectionTrainableInput!]! = []
 }
 
 """
@@ -6695,8 +6790,32 @@ input SectionParamMapInput {
   """The name of the parameter to set."""
   param: String!
 
-  """Whether a fit may change this parameter."""
+  """
+  Whether a fit may change this parameter (a linear one: both ends, within the same bounds).
+  """
   trainable: Boolean! = false
+}
+
+"""
+A section value a fit may change. A trained length or diameter keeps the segment count as built.
+"""
+type SectionTrainable {
+  """The range a fit keeps it in."""
+  bounds: Bounds!
+
+  """Which value is trainable."""
+  field: SectionField!
+}
+
+"""
+A section value a fit may change. A trained length or diameter keeps the segment count as built.
+"""
+input SectionTrainableInput {
+  """The range a fit keeps it in."""
+  bounds: BoundsInput!
+
+  """Which value is trainable."""
+  field: SectionField!
 }
 
 """Where along one axis a transformation applies"""

@@ -7,9 +7,13 @@ import {
   DetailNeuronModelFragment,
   DistributionKind,
   InputPortInput,
+  IonField,
   IonInput,
+  IonStyle,
   MechanismParamInput,
   ModelConfigInput,
+  ModelField,
+  SectionField,
   SectionInput,
   SectionParamMapInput,
 } from "../api/graphql";
@@ -26,6 +30,7 @@ export type EditableSection = EditableCell["topology"]["sections"][number];
 export type EditableCompartment = EditableCell["biophysics"]["compartments"][number];
 export type EditableSectionParam = EditableCompartment["sectionParams"][number];
 export type EditableIon = EditableCompartment["ions"][number];
+export type EditableBounds = NonNullable<EditableSectionParam["bounds"]>;
 export type EditableMechanismPin = EditableConfig["mechanisms"][number];
 export type EditableMechanismParam = EditableConfig["mechanismParams"][number];
 export type EditableInputPort = EditableConfig["inputs"][number];
@@ -50,6 +55,7 @@ export type EditableModelWide = Pick<
   | "mechanisms"
   | "inputs"
   | "mechanismParams"
+  | "trainables"
 >;
 
 // --- Serialization -------------------------------------------------------
@@ -84,8 +90,16 @@ const serializeSection = (section: EditableSection): SectionInput => {
   if (section.coords && section.coords.length > 0) {
     input.coords = section.coords.map(serializeCoord);
   }
+  if (section.trainables.length > 0) {
+    input.trainables = section.trainables.map((t) => ({
+      field: t.field,
+      bounds: serializeBounds(t.bounds),
+    }));
+  }
   return input;
 };
+
+const serializeBounds = (b: EditableBounds) => ({ lower: b.lower, upper: b.upper, transform: b.transform });
 
 const serializeIon = (ion: EditableIon): IonInput => ({
   ion: ion.ion,
@@ -97,6 +111,7 @@ const serializeIon = (ion: EditableIon): IonInput => ({
   ...(ion.externalConcentration != null
     ? { externalConcentration: ion.externalConcentration }
     : {}),
+  trainables: ion.trainables.map((t) => ({ field: t.field, bounds: serializeBounds(t.bounds) })),
 });
 
 const serializeMechanismParam = (p: EditableMechanismParam): MechanismParamInput => ({
@@ -104,6 +119,8 @@ const serializeMechanismParam = (p: EditableMechanismParam): MechanismParamInput
   param: p.param,
   value: p.value,
   ...(p.description != null ? { description: p.description } : {}),
+  trainable: p.trainable,
+  ...(p.trainable && p.bounds ? { bounds: serializeBounds(p.bounds) } : {}),
 });
 
 const serializeSectionParam = (p: EditableSectionParam): SectionParamMapInput => {
@@ -121,7 +138,7 @@ const serializeSectionParam = (p: EditableSectionParam): SectionParamMapInput =>
     ...(p.description != null ? { description: p.description } : {}),
     trainable: p.trainable,
     ...(p.trainable && p.bounds
-      ? { bounds: { lower: p.bounds.lower, upper: p.bounds.upper, transform: p.bounds.transform } }
+      ? { bounds: serializeBounds(p.bounds) }
       : {}),
   };
 };
@@ -173,6 +190,9 @@ export const serializeModelConfig = (config: EditableModelConfig): ModelConfigIn
   if (config.inputs != null) input.inputs = config.inputs.map(serializeInputPort);
   if (config.mechanismParams != null) {
     input.mechanismParams = config.mechanismParams.map(serializeMechanismParam);
+  }
+  if (config.trainables != null) {
+    input.trainables = config.trainables.map((t) => ({ field: t.field, bounds: serializeBounds(t.bounds) }));
   }
   return input;
 };
@@ -234,6 +254,19 @@ const validateCell = (cell: EditableCell): ValidationIssue[] => {
     }
     if (!(toBase(s.diam, "length") > 0)) {
       push("error", "BAD_DIAM", `Section "${s.id}" has non-positive diameter (${s.diam}).`, s.id);
+    }
+    for (const t of s.trainables) {
+      const name = `Section "${s.id}" trainable ${t.field.toLowerCase()}`;
+      const geometry = t.field === SectionField.Length || t.field === SectionField.Diam;
+      if (geometry && s.coords && s.coords.length > 0) {
+        push("error", "TRAINABLE_GEOMETRY_COORDS", `${name}: its geometry comes from coords and cannot be trained.`, s.id);
+      }
+      const own = { [SectionField.Length]: s.length, [SectionField.Diam]: s.diam, [SectionField.Ra]: s.ra, [SectionField.Cm]: s.cm }[t.field];
+      if (!geometry && own == null) {
+        push("error", "TRAINABLE_NO_VALUE", `${name}: needs the section's own value.`, s.id);
+      }
+      const problem = boundsProblem(t.bounds);
+      if (problem) push("error", "BAD_BOUNDS", `${name}: ${problem}.`, s.id);
     }
     if (s.category && compartmentIds.size > 0 && !compartmentIds.has(s.category)) {
       push(
@@ -325,7 +358,7 @@ const splitQuantity = (q: string): [number, string] => {
 };
 
 /** The bounds' own problem, if any: an empty or inverted range, or a log range through zero. */
-export const boundsProblem = (bounds: NonNullable<EditableSectionParam["bounds"]>): string | null => {
+export const boundsProblem = (bounds: EditableBounds): string | null => {
   const [lower, lowerUnit] = splitQuantity(bounds.lower);
   const [upper, upperUnit] = splitQuantity(bounds.upper);
   if (Number.isNaN(lower) || Number.isNaN(upper)) return "bounds need a lower and an upper value";
@@ -334,6 +367,34 @@ export const boundsProblem = (bounds: NonNullable<EditableSectionParam["bounds"]
   if (lowerUnit === upperUnit && lower >= upper) return "lower must be below upper";
   return null;
 };
+
+/** An ion's trainables: a reversal potential only when fixed, an internal one never when accumulated. */
+const ionIssues = (ion: EditableIon, where: string, cellId?: string): ValidationIssue[] =>
+  ion.trainables.flatMap((t) => {
+    const name = `${where} ion ${ion.ion} trainable ${t.field.toLowerCase()}`;
+    const issue = (code: string, message: string): ValidationIssue => ({
+      level: "error",
+      code,
+      message: `${name}: ${message}`,
+      cellId,
+    });
+    const value = {
+      [IonField.ReversalPotential]: ion.reversalPotential,
+      [IonField.InternalConcentration]: ion.internalConcentration,
+      [IonField.ExternalConcentration]: ion.externalConcentration,
+    }[t.field];
+    const out: ValidationIssue[] = [];
+    if (t.field === IonField.ReversalPotential && ion.style !== IonStyle.FixedReversal) {
+      out.push(issue("TRAINABLE_ION_STYLE", "needs style FIXED_REVERSAL."));
+    }
+    if (t.field === IonField.InternalConcentration && ion.style === IonStyle.Accumulated) {
+      out.push(issue("TRAINABLE_ION_STYLE", "under ACCUMULATED it is a state, not a value."));
+    }
+    if (value == null) out.push(issue("TRAINABLE_NO_VALUE", "needs a value."));
+    const problem = boundsProblem(t.bounds);
+    if (problem) out.push(issue("BAD_BOUNDS", `${problem}.`));
+    return out;
+  });
 
 /** Mechanism references, trainables and input ports, as the server checks them. */
 const validateBiophysics = (config: EditableModelConfig): ValidationIssue[] => {
@@ -357,17 +418,35 @@ const validateBiophysics = (config: EditableModelConfig): ValidationIssue[] => {
         if (!p.trainable) continue;
         const fail = (code: string, message: string) =>
           issues.push({ level: "error", code, message: `${name}: ${message}`, cellId: cell.id });
-        if (p.distribution.kind !== DistributionKind.Uniform) fail("TRAINABLE_NOT_UNIFORM", "only a uniform value can be trainable.");
+        if (p.distribution.kind === DistributionKind.Expression) fail("TRAINABLE_EXPRESSION", "an expression cannot be trainable.");
         if (!p.bounds) fail("TRAINABLE_NO_BOUNDS", "a trainable parameter needs bounds.");
         else {
           const problem = boundsProblem(p.bounds);
           if (problem) fail("BAD_BOUNDS", `${problem}.`);
         }
       }
+      issues.push(...compartment.ions.flatMap((ion) => ionIssues(ion, where, cell.id)));
     }
   }
   for (const p of config.mechanismParams ?? []) {
-    if (!pinned.has(p.mechanism)) unpinned(p.mechanism, `Model parameter ${p.mechanism}.${p.param}`);
+    const name = `Model parameter ${p.mechanism}.${p.param}`;
+    if (!pinned.has(p.mechanism)) unpinned(p.mechanism, name);
+    if (p.trainable) {
+      const problem = p.bounds ? boundsProblem(p.bounds) : "a trainable parameter needs bounds";
+      if (problem) issues.push({ level: "error", code: "BAD_BOUNDS", message: `${name}: ${problem}.` });
+    }
+  }
+  issues.push(...(config.ions ?? []).flatMap((ion) => ionIssues(ion, "The model")));
+  for (const t of config.trainables ?? []) {
+    const name = `The model's trainable ${t.field.toLowerCase()}`;
+    const fail = (code: string, message: string) => issues.push({ level: "error", code, message: `${name}: ${message}` });
+    const value = { [ModelField.Ra]: config.ra, [ModelField.Cm]: config.cm, [ModelField.Temperature]: config.temperature, [ModelField.VInit]: config.vInit }[t.field];
+    if (value == null) fail("TRAINABLE_NO_VALUE", "needs a value.");
+    if (t.field === ModelField.Temperature && t.bounds.transform === BoundsTransform.Log) {
+      fail("BAD_BOUNDS", "a temperature cannot have LOG bounds.");
+    }
+    const problem = boundsProblem(t.bounds);
+    if (problem) fail("BAD_BOUNDS", `${problem}.`);
   }
 
   const portIds = new Set<string>();

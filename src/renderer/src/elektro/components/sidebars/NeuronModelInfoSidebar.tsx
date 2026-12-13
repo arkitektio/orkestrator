@@ -4,7 +4,7 @@ import { BoundsTransform, DetailNeuronModelFragment } from "../../api/graphql";
 import { shortHash } from "../../lib/mechanisms";
 import HistoryCard from "../cards/HistoryCard";
 import SessionCard from "../cards/SessionCard";
-import { neuronModelCounts } from "../neuronmodel/counts";
+import { neuronModelCounts, trainableValues } from "../neuronmodel/counts";
 import { Fact, SectionHeader } from "./sidebarParts";
 
 /**
@@ -24,13 +24,7 @@ export const NeuronModelInfoSidebar = ({
 }) => {
   const { config } = model;
   const counts = neuronModelCounts(model);
-  const trainable = config.cells.flatMap((cell) =>
-    cell.biophysics.compartments.flatMap((compartment) =>
-      compartment.sectionParams
-        .filter((param) => param.trainable)
-        .map((param) => ({ compartment: compartment.id, param })),
-    ),
-  );
+  const trainable = trainableValues(config);
 
   return (
     <div className="flex flex-col gap-4 overflow-y-auto p-4">
@@ -161,15 +155,13 @@ export const NeuronModelInfoSidebar = ({
       {trainable.length > 0 && (
         <div className="flex flex-col gap-1">
           <SectionHeader title="Trainable" count={trainable.length} />
-          {trainable.map(({ compartment, param }) => (
-            <div key={`${compartment}:${param.mechanism}.${param.param}`} className="flex flex-col text-xs">
-              <span className="truncate font-mono text-muted-foreground">
-                {compartment} · {param.mechanism}.{param.param}
-              </span>
-              {param.bounds && (
+          {trainable.map(({ key, label, bounds }) => (
+            <div key={key} className="flex flex-col text-xs">
+              <span className="truncate font-mono text-muted-foreground">{label}</span>
+              {bounds && (
                 <span className="font-mono">
-                  {param.bounds.lower} … {param.bounds.upper}
-                  {param.bounds.transform === BoundsTransform.Log && " (log)"}
+                  {bounds.lower} … {bounds.upper}
+                  {bounds.transform === BoundsTransform.Log && " (log)"}
                 </span>
               )}
             </div>

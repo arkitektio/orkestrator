@@ -23,6 +23,14 @@ fragment Section on Section {
   parent {
     ...Connection
   }
+  trainables {
+    field
+    bounds {
+      lower
+      upper
+      transform
+    }
+  }
 }
 
 fragment Connection on Connection {
@@ -46,6 +54,14 @@ fragment Ion on Ion {
   reversalPotential
   internalConcentration
   externalConcentration
+  trainables {
+    field
+    bounds {
+      lower
+      upper
+      transform
+    }
+  }
 }
 
 fragment MechanismParam on MechanismParam {
@@ -53,6 +69,12 @@ fragment MechanismParam on MechanismParam {
   param
   value
   description
+  trainable
+  bounds {
+    lower
+    upper
+    transform
+  }
 }
 
 fragment InputPort on InputPort {
@@ -141,6 +163,14 @@ fragment MorphologyModel on NeuronModel {
     }
     mechanismParams {
       ...MechanismParam
+    }
+    trainables {
+      field
+      bounds {
+        lower
+        upper
+        transform
+      }
     }
     cells {
       id
