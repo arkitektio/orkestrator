@@ -1,63 +1,70 @@
 import { ElektroGuard } from "@/elektro/api/funcs";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { ParameterFragment, useListMechanismsQuery } from "../../api/graphql";
+import {
+  ListMechanismFragment,
+  MechanismParameterFragment,
+  useListMechanismsQuery,
+} from "../../api/graphql";
+import { EditableMechanismPin } from "../../lib/modelSerialization";
 
-/**
- * Per-parameter metadata used to ground a mechanism-parameter value input: the
- * declared physical `dimension` and the units to offer in the dropdown. This is
- * exactly the `Parameter` port fragment the elektro backend exposes.
- */
-export type MechanismParamMeta = ParameterFragment;
+/** Server mechanisms asked for at once: the picker's choices. */
+const CATALOG_LIMIT = 500;
 
-/** mechanism name → (parameter key → its declared metadata). */
-type Catalog = Map<string, Map<string, MechanismParamMeta>>;
+const EMPTY: ListMechanismFragment[] = [];
 
-const EMPTY_CATALOG: Catalog = new Map();
-
-const CatalogContext = createContext<Catalog>(EMPTY_CATALOG);
-
-/**
- * Runs the mechanism-catalogue query and provides the (mechanism, param) →
- * metadata lookup. Only mounted when elektro is ready (the query fires on
- * mount) — see `MechanismCatalogProvider`.
- */
-const MechanismCatalogInner = ({ children }: { children: ReactNode }) => {
-  const { data } = useListMechanismsQuery();
-  const catalog = useMemo<Catalog>(() => {
-    const map: Catalog = new Map();
-    for (const mech of data?.mechanisms ?? []) {
-      const params = new Map<string, MechanismParamMeta>();
-      for (const p of mech.parameters) params.set(p.key, p);
-      map.set(mech.name, params);
-    }
-    return map;
-  }, [data]);
-
-  return (
-    <CatalogContext.Provider value={catalog}>{children}</CatalogContext.Provider>
-  );
+type Catalog = {
+  /** The config's pins: name → hash. Compartments refer to mechanisms by these names. */
+  pins: EditableMechanismPin[];
+  /** Every mechanism known: the model's own and the server's, by hash. */
+  byHash: Map<string, ListMechanismFragment>;
+  /** Pin a mechanism under its name, replacing a pin of that name. */
+  pin: (mechanism: ListMechanismFragment) => void;
 };
 
+const CatalogContext = createContext<Catalog>({ pins: [], byHash: new Map(), pin: () => {} });
+
+type ProviderProps = {
+  pins: EditableMechanismPin[];
+  onPinsChange: (pins: EditableMechanismPin[]) => void;
+  /** The mechanisms the model already pins, known without the list query. */
+  seed: ListMechanismFragment[];
+  children: ReactNode;
+};
+
+const CatalogProvider = ({ pins, onPinsChange, seed, listed, children }: ProviderProps & { listed: ListMechanismFragment[] }) => {
+  const value = useMemo<Catalog>(() => {
+    const byHash = new Map<string, ListMechanismFragment>();
+    for (const m of [...seed, ...listed]) byHash.set(m.hash, m);
+    return {
+      pins,
+      byHash,
+      pin: (m) => onPinsChange([...pins.filter((p) => p.name !== m.name), { name: m.name, hash: m.hash }]),
+    };
+  }, [pins, onPinsChange, seed, listed]);
+  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
+};
+
+const Listed = (props: ProviderProps) => {
+  const { data } = useListMechanismsQuery({ variables: { pagination: { limit: CATALOG_LIMIT } } });
+  return <CatalogProvider {...props} listed={data?.mechanisms ?? EMPTY} />;
+};
+
+
 /**
- * Provides the mechanism-parameter catalogue to the model editor so value inputs
- * can source their unit dropdown from each parameter's declared units. The query
- * is guarded from the outside (convention #1) — when elektro is unavailable the
- * children still render and lookups fall back to the empty catalogue (free-form
- * quantity entry).
+ * The model's pins and the mechanisms behind them. Without elektro only the
+ * model's own mechanisms are known, so only existing pins can be picked.
  */
-export const MechanismCatalogProvider = ({ children }: { children: ReactNode }) => (
-  <ElektroGuard fallback={<>{children}</>}>
-    <MechanismCatalogInner>{children}</MechanismCatalogInner>
+export const MechanismCatalogProvider = (props: ProviderProps) => (
+  <ElektroGuard fallback={<CatalogProvider {...props} listed={EMPTY} />}>
+    <Listed {...props} />
   </ElektroGuard>
 );
 
-/**
- * Look up the declared metadata for a `(mechanism, param)` pair. Returns
- * `undefined` when the pair is not in the catalogue (unknown/free-text names, or
- * elektro unavailable) — callers should degrade to free-form quantity entry.
- */
-export const useMechanismParamMeta = (
-  mechanism: string,
-  param: string,
-): MechanismParamMeta | undefined =>
-  useContext(CatalogContext).get(mechanism)?.get(param);
+export const useMechanismCatalog = () => useContext(CatalogContext);
+
+/** The parameters of the mechanism pinned under `name`, if it is known. */
+export const usePinnedParameters = (name: string): MechanismParameterFragment[] | undefined => {
+  const { pins, byHash } = useMechanismCatalog();
+  const hash = pins.find((p) => p.name === name)?.hash;
+  return hash ? byHash.get(hash)?.parameters : undefined;
+};

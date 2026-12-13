@@ -1,14 +1,17 @@
+import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { Label } from "@/core/ui/label";
 import { EditableModelWide } from "../../lib/modelSerialization";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
 import { IonListEditor } from "./IonListEditor";
-import { MechanismGlobalsEditor } from "./MechanismGlobalsEditor";
+import { X } from "lucide-react";
+import { shortHash } from "../../lib/mechanisms";
+import { MechanismParamsEditor } from "./MechanismParamsEditor";
 
 /**
  * Edits the model-wide config: bath temperature, initial potential, label, the
- * default axial resistivity / membrane capacitance, model-wide default ions and
- * the GLOBAL mechanism parameters. Controlled via `patch`.
+ * default axial resistivity / membrane capacitance, model-wide default ions, the
+ * mechanism pins and the model-wide mechanism parameters. Controlled via `patch`.
  */
 export const ModelConfigPanel = ({
   value,
@@ -66,10 +69,34 @@ export const ModelConfigPanel = ({
       <IonListEditor ions={value.ions} onChange={(ions) => patch({ ions })} />
     </div>
     <div className="space-y-1.5">
-      <Label className="text-xs">Global mechanism parameters</Label>
-      <MechanismGlobalsEditor
-        value={value.mechanismGlobals}
-        onChange={(mechanismGlobals) => patch({ mechanismGlobals })}
+      <Label className="text-xs">Pinned mechanisms</Label>
+      {value.mechanisms.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">None. Add one to a compartment to pin it.</p>
+      ) : (
+        value.mechanisms.map((pin) => (
+          <div key={pin.name} className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate font-mono">{pin.name}</span>
+            <span className="font-mono text-muted-foreground" title={pin.hash}>
+              {shortHash(pin.hash)}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 w-6 p-0 text-muted-foreground"
+              title={`Unpin ${pin.name}`}
+              onClick={() => patch({ mechanisms: value.mechanisms.filter((p) => p.name !== pin.name) })}
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+        ))
+      )}
+    </div>
+    <div className="space-y-1.5">
+      <Label className="text-xs">Mechanism parameters</Label>
+      <MechanismParamsEditor
+        value={value.mechanismParams}
+        onChange={(mechanismParams) => patch({ mechanismParams })}
       />
     </div>
   </div>

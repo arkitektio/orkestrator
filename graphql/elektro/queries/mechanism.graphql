@@ -1,4 +1,4 @@
-query DetailMechanism($id: ID!) {
+query GetMechanism($id: ID!) {
   mechanism(id: $id) {
     ...Mechanism
   }

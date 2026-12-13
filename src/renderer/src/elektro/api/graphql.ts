@@ -2,7 +2,6 @@ import { Concentration } from '@/elektro/api/scalars';
 import { Dimension } from '@/elektro/api/scalars';
 import { Duration } from '@/elektro/api/scalars';
 import { ElectricPotential } from '@/elektro/api/scalars';
-import { ElectricalConductance } from '@/elektro/api/scalars';
 import { Frequency } from '@/elektro/api/scalars';
 import { GenericQuantity } from '@/elektro/api/scalars';
 import { Length } from '@/elektro/api/scalars';
@@ -33,8 +32,6 @@ export type Scalars = {
   Any: { input: any; output: any; }
   /** The `ArrayLike` scalar type represents a reference to a store previously created by the user n a datalayer */
   ArrayLike: { input: any; output: any; }
-  /** A reference to a big file store: the id its finished upload returned. */
-  BigFileLike: { input: any; output: any; }
   /** A number of bytes. 64-bit, unlike Int: serialized as a JSON number, and accepted as a number or a numeric string. */
   ByteCount: { input: number; output: number; }
   /** A capacitance (``"5 pF"``, ``"100 nF"``). */
@@ -57,8 +54,6 @@ export type Scalars = {
   ElectricCurrent: { input: any; output: any; }
   /** An electric potential / voltage (``"-70 mV"``, ``"5 V"``). */
   ElectricPotential: { input: ElectricPotential; output: ElectricPotential; }
-  /** An electrical conductance (``"5 nS"``, ``"2 µS"``). */
-  ElectricalConductance: { input: ElectricalConductance; output: ElectricalConductance; }
   /** An electrical resistance (``"100 MΩ"``, ``"5 GΩ"``). */
   ElectricalResistance: { input: any; output: any; }
   /** The `FileLike` scalar type represents a reference to a big file storage previously created by the user n a datalayer */
@@ -776,12 +771,18 @@ export type BigFileStore = {
   accessGrant: BigFileAccessGrant;
   bucket: Scalars['String']['output'];
   contentType?: Maybe<Scalars['String']['output']>;
+  /** What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed */
+  digest?: Maybe<Scalars['String']['output']>;
+  /** How `digest` was computed: `sha256-composite` */
+  digestAlgorithm?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   key: Scalars['String']['output'];
   /** The byte budget the upload grant advertised for this store. Advertised, not enforced: a session policy bounds what a credential may write, never how much, so a store may exceed this */
   maxBytes?: Maybe<Scalars['ByteCount']['output']>;
   originalFileName?: Maybe<Scalars['String']['output']>;
   path: Scalars['String']['output'];
+  /** A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof */
+  sample?: Maybe<Scalars['String']['output']>;
   /** How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded */
   sizeBytes?: Maybe<Scalars['ByteCount']['output']>;
 };
@@ -791,10 +792,12 @@ export type BigFileUploadGrant = {
   __typename?: 'BigFileUploadGrant';
   accessKey: Scalars['String']['output'];
   bucket: Scalars['String']['output'];
+  checksumAlgorithm: Scalars['String']['output'];
   expiresIn: Scalars['Int']['output'];
   key: Scalars['String']['output'];
   maxBytes: Scalars['ByteCount']['output'];
   originalFileName?: Maybe<Scalars['String']['output']>;
+  partSize: Scalars['ByteCount']['output'];
   path: Scalars['String']['output'];
   region: Scalars['String']['output'];
   secretKey: Scalars['String']['output'];
@@ -840,6 +843,33 @@ export type BoundingBoxInput = {
   max: Array<Scalars['Float']['input']>;
   min: Array<Scalars['Float']['input']>;
 };
+
+/** The range a trainable parameter is fitted in. */
+export type Bounds = {
+  __typename?: 'Bounds';
+  /** The lower bound. */
+  lower: Scalars['GenericQuantity']['output'];
+  /** The space the parameter is optimized in. */
+  transform: BoundsTransform;
+  /** The upper bound. */
+  upper: Scalars['GenericQuantity']['output'];
+};
+
+/** The range a trainable parameter is fitted in. */
+export type BoundsInput = {
+  /** The lower bound, a unit-bearing quantity. */
+  lower: Scalars['GenericQuantity']['input'];
+  /** The space the parameter is optimized in. LOG needs lower > 0. */
+  transform?: BoundsTransform;
+  /** The upper bound, a unit-bearing quantity. */
+  upper: Scalars['GenericQuantity']['input'];
+};
+
+/** The space a trainable parameter is optimized in */
+export enum BoundsTransform {
+  Linear = 'LINEAR',
+  Log = 'LOG'
+}
 
 /** The fields a BY_DIMENSION member of TransformInput reads. Published for codegen; the wire type is the flat TransformInput */
 export type ByDimensionTransformInput = {
@@ -1249,10 +1279,6 @@ export type ConnectionInput = {
   parentLocation?: Scalars['Float']['input'];
 };
 
-export enum ConnectionKind {
-  Synapse = 'SYNAPSE'
-}
-
 /** Represents a 3D coordinate (in space) of a point along a section. */
 export type Coord = {
   __typename?: 'Coord';
@@ -1646,12 +1672,11 @@ export type CreateLensInput = {
   slices?: InputMaybe<Array<SliceInput>>;
 };
 
-/** Input for creating a mod environment */
-export type CreateModEnvironmentInput = {
-  description?: InputMaybe<Scalars['String']['input']>;
-  mechanisms: Array<MechanismInput>;
-  name: Scalars['String']['input'];
-  zipFile: Scalars['BigFileLike']['input'];
+/** A mechanism definition and where it came from */
+export type CreateMechanismInput = {
+  converter?: InputMaybe<Scalars['String']['input']>;
+  definition: Scalars['JSON']['input'];
+  sourceMod?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type CreateModelCollectionInput = {
@@ -1669,7 +1694,6 @@ export type CreateNeuronModelInput = {
   config: ModelConfigInput;
   derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
-  environment?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
   parent?: InputMaybe<Scalars['ID']['input']>;
 };
@@ -2137,6 +2161,19 @@ export enum DistributionKind {
   Uniform = 'UNIFORM'
 }
 
+/** Files holding one set of bytes: the same digest and size. What keeping one of them would free is `redundantBytes` */
+export type DuplicateFileGroup = {
+  __typename?: 'DuplicateFileGroup';
+  /** The bytes' digest (`BigFileStore.digest`) */
+  digest: Scalars['String']['output'];
+  /** The files holding these bytes, oldest first */
+  files: Array<File>;
+  /** The bytes stored more than once: the size times the copies past the first */
+  redundantBytes: Scalars['ByteCount']['output'];
+  /** The size of each copy, in bytes */
+  size: Scalars['ByteCount']['output'];
+};
+
 /** Events: a table dataset with a TIME coordinate column -- TTL edges, trials, stimulus onsets, Neo events and epochs -- drawn as a mark per row, or as an interval per row when `stopColumn` is set. The time column is the table's own declaration (`timeColumn`), never a per-layer copy; where the table sits on the timeline is the edge out of its space. Bulk and imported events; hand-drawn marks are an AnnotationLayer */
 export type EventsLayer = ExperimentLayer & {
   __typename?: 'EventsLayer';
@@ -2211,27 +2248,6 @@ export type EventsLayerPlacementInvarianceArgs = {
 /** Events: a table dataset with a TIME coordinate column -- TTL edges, trials, stimulus onsets, Neo events and epochs -- drawn as a mark per row, or as an interval per row when `stopColumn` is set. The time column is the table's own declaration (`timeColumn`), never a per-layer copy; where the table sits on the timeline is the edge out of its space. Bulk and imported events; hand-drawn marks are an AnnotationLayer */
 export type EventsLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
-};
-
-/** Represents an exponential synapse model, which is a type of synaptic stimulus that has an exponential rise and decay. This will be used to specify the parameters of synapses in the model. */
-export type Exp2Synapse = NetSynapse & {
-  __typename?: 'Exp2Synapse';
-  /** The ID of the cell this synapse is located on. */
-  cell: Scalars['String']['output'];
-  /** Delay before the synapse activates. */
-  delay?: Maybe<Scalars['Duration']['output']>;
-  /** Reversal potential. */
-  e: Scalars['ElectricPotential']['output'];
-  /** The unique identifier of the synapse within the model. */
-  id: Scalars['ID']['output'];
-  /** The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model. */
-  location: Scalars['String']['output'];
-  /** The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name. */
-  position: Scalars['Float']['output'];
-  /** Rise time constant. */
-  tau1: Scalars['Duration']['output'];
-  /** Decay time constant. */
-  tau2: Scalars['Duration']['output'];
 };
 
 export type Experiment = {
@@ -2501,6 +2517,8 @@ export type File = {
   derivedContainers: Array<FileLink>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@elektro/n_samples`). The keys are the ones elektro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** The other files of this organization holding the same bytes: the same store, or one whose `digest` and size are this file's. Empty while this file's digest is owed (`store.digest` is null), and read only -- nothing is merged; both files stand until someone deletes one */
+  duplicates: Array<File>;
   /** The containers this file was written from: the dataset exported to NWB, the annotation collection written to a CSV of events. The mirror of `derivedContainers` */
   exportedFrom: Array<FileLink>;
   /** The folder this file is filed in */
@@ -2562,6 +2580,8 @@ export type FileFilter = {
   createdThroughTask?: InputMaybe<Scalars['String']['input']>;
   /** Only what the workflow (its root task id) created */
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter for files that share their bytes (`store.digest` and size) with another file of the organization (`true`), or with none (`false`). A file whose digest is still owed shares with none */
+  duplicated?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the files written out of this container -- the NWB file a dataset was exported to. The opposite direction from `sourceOf` */
   exportedFrom?: InputMaybe<FileLinkContainerRef>;
   /** Filter by file extension, case-insensitively and with the leading dot optional: `abf`, `.abf` and `ABF` are the same request. A normalizing convenience over `name: {iEndsWith: ".abf"}`, which is still there if you want the raw lookup */
@@ -3147,6 +3167,41 @@ export type IdentityTransformationProvenanceEntriesArgs = {
 /** A container registered into a coordinate system: the data that can be in view of a region asked in it. A lens appears only where its dataset does not -- a window registered into a world its recording has no route to -- because reporting both would return the same samples twice */
 export type InViewSource = AnnotationCollection | ArrayDataset | DataArray | Lens | SparseDataset | TableDataset;
 
+/** A place a waveform is played into the model. */
+export type InputPort = {
+  __typename?: 'InputPort';
+  /** The ID of the cell the port is on. */
+  cell: Scalars['String']['output'];
+  /** The unique identifier of the port within the model. */
+  id: Scalars['ID']['output'];
+  /** What the port injects. */
+  kind: InputPortKind;
+  /** The section the port is on. */
+  location: Scalars['String']['output'];
+  /** The position along the section, 0 to 1. */
+  position: Scalars['Float']['output'];
+};
+
+/** A place a waveform is played into the model. */
+export type InputPortInput = {
+  /** The ID of the cell the port is on. */
+  cell: Scalars['String']['input'];
+  /** The unique identifier of the port within the model. */
+  id: Scalars['ID']['input'];
+  /** What the port injects. */
+  kind?: InputPortKind;
+  /** The section the port is on. */
+  location: Scalars['String']['input'];
+  /** The position along the section, 0 to 1. */
+  position?: Scalars['Float']['input'];
+};
+
+/** What an input port injects: a current, or a voltage it clamps to */
+export enum InputPortKind {
+  Current = 'CURRENT',
+  VoltageClamp = 'VOLTAGE_CLAMP'
+}
+
 export type IntFilterLookup = {
   contains?: InputMaybe<Scalars['Int']['input']>;
   endsWith?: InputMaybe<Scalars['Int']['input']>;
@@ -3360,14 +3415,52 @@ export type MapAxisTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** A membrane mechanism as data: one definition, run by Jaxley and by NEURON through generated NMODL */
 export type Mechanism = {
   __typename?: 'Mechanism';
+  /** The last check against source_mod */
+  conversionCheck?: Maybe<Scalars['JSON']['output']>;
+  converter?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  /** The MechanismDefinition, as JSON */
+  definition: Scalars['JSON']['output'];
   description?: Maybe<Scalars['String']['output']>;
+  /** The variables it exposes for recording */
+  exposures: Array<Scalars['String']['output']>;
+  /** sha256 of the definition's canonical form */
+  hash: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** The ions it reads or writes */
+  ions: Array<MechanismIon>;
   name: Scalars['String']['output'];
-  /** The parameter ports of the mechanism */
-  parameters: Array<Parameter>;
+  /** The models that pin this mechanism */
+  neuronModels: Array<NeuronModel>;
+  /** The NMODL NEURON runs, generated from the definition */
+  nmodl: Scalars['String']['output'];
+  /** The parameters it declares */
+  parameters: Array<MechanismParameter>;
+  /** The .mod text the definition was converted from */
+  sourceMod?: Maybe<Scalars['String']['output']>;
+  /** Its state variables */
+  states: Array<Scalars['String']['output']>;
+  /** The last cross-engine check */
+  validation?: Maybe<Scalars['JSON']['output']>;
 };
+
+
+/** A membrane mechanism as data: one definition, run by Jaxley and by NEURON through generated NMODL */
+export type MechanismNeuronModelsArgs = {
+  filters?: InputMaybe<NeuronModelFilter>;
+  ordering?: Array<NeuronModelOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+/** What a mechanism check compared */
+export enum MechanismCheckKind {
+  Conversion = 'CONVERSION',
+  Validation = 'VALIDATION'
+}
 
 export type MechanismFilter = {
   AND?: InputMaybe<MechanismFilter>;
@@ -3375,47 +3468,83 @@ export type MechanismFilter = {
   NOT?: InputMaybe<MechanismFilter>;
   OR?: InputMaybe<MechanismFilter>;
   description?: InputMaybe<StrFilterLookup>;
+  hash?: InputMaybe<StrFilterLookup>;
   id?: InputMaybe<Scalars['ID']['input']>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   name?: InputMaybe<StrFilterLookup>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** Represents a GLOBAL mechanism parameter (NEURON GLOBAL variable, e.g. q10_hh) — shared across every instance of the mechanism, set once at the model level. */
-export type MechanismGlobalParam = {
-  __typename?: 'MechanismGlobalParam';
-  /** Description of the parameter */
-  description?: Maybe<Scalars['String']['output']>;
-  /** The mechanism that owns this GLOBAL parameter (e.g. 'hh'). */
-  mechanism: Scalars['String']['output'];
-  /** The name of the GLOBAL parameter to set (e.g. 'q10'). */
-  param: Scalars['String']['output'];
-  /** The value of the parameter, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV'). */
-  value: Scalars['GenericQuantity']['output'];
-};
-
-/** Input for a GLOBAL mechanism parameter (NEURON GLOBAL variable, e.g. q10_hh) — shared across every instance of the mechanism, set once at the model level. */
-export type MechanismGlobalParamInput = {
-  /** Description of the parameter */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** The mechanism that owns this GLOBAL parameter (e.g. 'hh'). */
-  mechanism: Scalars['String']['input'];
-  /** The name of the GLOBAL parameter to set (e.g. 'q10'). */
-  param: Scalars['String']['input'];
-  /** The value of the parameter, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV'). */
-  value: Scalars['GenericQuantity']['input'];
-};
-
-/** Input for creating a mechanism */
-export type MechanismInput = {
-  description?: InputMaybe<Scalars['String']['input']>;
-  name: Scalars['String']['input'];
-  parameters: Array<ParameterInput>;
+/** An ion a mechanism reads or writes */
+export type MechanismIon = {
+  __typename?: 'MechanismIon';
+  /** The state that is the ion's inner concentration, for an accumulator */
+  concentrationState?: Maybe<Scalars['String']['output']>;
+  /** What it reads: erev, ci, co */
+  reads: Array<Scalars['String']['output']>;
+  species: Scalars['String']['output'];
+  valence: Scalars['Int']['output'];
+  writesCurrent: Scalars['Boolean']['output'];
 };
 
 export type MechanismOrder =
   { createdAt: Ordering; id?: never; }
   |  { createdAt?: never; id: Ordering; };
+
+/** A mechanism parameter set for every instance of the mechanism in the model. */
+export type MechanismParam = {
+  __typename?: 'MechanismParam';
+  /** Description of the parameter */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The mechanism that owns the parameter. */
+  mechanism: Scalars['String']['output'];
+  /** The name of the parameter. */
+  param: Scalars['String']['output'];
+  /** The value, as a unit-bearing quantity. */
+  value: Scalars['GenericQuantity']['output'];
+};
+
+/** A mechanism parameter set for every instance of the mechanism in the model. */
+export type MechanismParamInput = {
+  /** Description of the parameter */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The mechanism that owns the parameter. */
+  mechanism: Scalars['String']['input'];
+  /** The name of the parameter. */
+  param: Scalars['String']['input'];
+  /** The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV'). */
+  value: Scalars['GenericQuantity']['input'];
+};
+
+/** A parameter a mechanism declares */
+export type MechanismParameter = {
+  __typename?: 'MechanismParameter';
+  /** The default, in `unit` */
+  default: Scalars['Float']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  /** The parameter's dimension, e.g. conductance_density */
+  dimension: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  /** The unit its values are in, e.g. S/cm2 */
+  unit: Scalars['String']['output'];
+};
+
+/** A mechanism the model pins, by name and definition hash. */
+export type MechanismRef = {
+  __typename?: 'MechanismRef';
+  /** The definition hash of the mechanism. */
+  hash: Scalars['String']['output'];
+  /** The name compartments and params refer to. */
+  name: Scalars['String']['output'];
+};
+
+/** A mechanism the model pins: its name and definition hash. */
+export type MechanismRefInput = {
+  /** The definition hash of the mechanism. */
+  hash: Scalars['String']['input'];
+  /** The name compartments and params refer to. */
+  name: Scalars['String']['input'];
+};
 
 /** Temporary S3 credentials for reading a media object. */
 export type MediaAccessGrant = {
@@ -3466,38 +3595,6 @@ export type MediaUploadGrant = {
   uploadContentType?: Maybe<Scalars['String']['output']>;
   uploadFileName: Scalars['String']['output'];
 };
-
-export type ModEnvironment = {
-  __typename?: 'ModEnvironment';
-  description?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  mechanisms: Array<Mechanism>;
-  name: Scalars['String']['output'];
-  store: BigFileStore;
-};
-
-
-export type ModEnvironmentMechanismsArgs = {
-  filters?: InputMaybe<MechanismFilter>;
-  ordering?: Array<MechanismOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-export type ModEnvironmentFilter = {
-  AND?: InputMaybe<ModEnvironmentFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<ModEnvironmentFilter>;
-  OR?: InputMaybe<ModEnvironmentFilter>;
-  description?: InputMaybe<StrFilterLookup>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  name?: InputMaybe<StrFilterLookup>;
-  search?: InputMaybe<Scalars['String']['input']>;
-};
-
-export type ModEnvironmentOrder =
-  { createdAt: Ordering; id?: never; }
-  |  { createdAt?: never; id: Ordering; };
 
 /** A change made to a model. */
 export type ModelChange = {
@@ -3564,18 +3661,16 @@ export type ModelConfig = {
   cells: Array<Cell>;
   /** Model-wide default specific membrane capacitance (NEURON cm). A section's own cm overrides this; unset falls back to NEURON's built-in 1 µF/cm². */
   cm?: Maybe<Scalars['SpecificCapacitance']['output']>;
+  /** Where stimuli are played into the model. */
+  inputs: Array<InputPort>;
   /** Model-wide default ion settings (reversal potentials / concentrations). A compartment's own ions override these by ion name. */
   ions: Array<Ion>;
   /** An optional label for the model configuration. */
   label?: Maybe<Scalars['String']['output']>;
-  /** GLOBAL mechanism parameters (NEURON GLOBAL variables, e.g. q10_hh), shared across every instance of the mechanism. */
-  mechanismGlobals: Array<MechanismGlobalParam>;
-  /** The list of net connections in the model. */
-  netConnections?: Maybe<Array<NetConnection>>;
-  /** The list of net stimulators in the model. */
-  netStimulators?: Maybe<Array<NetStimulator>>;
-  /** The list of net synapses in the model. */
-  netSynapses?: Maybe<Array<NetSynapse>>;
+  /** Mechanism parameters set for every instance of the mechanism in the model. */
+  mechanismParams: Array<MechanismParam>;
+  /** The mechanism definitions the model pins, by name. */
+  mechanisms: Array<MechanismRef>;
   /** Model-wide default axial resistivity (NEURON Ra). A section's own ra overrides this; unset falls back to NEURON's built-in 35.4 Ω·cm. */
   ra?: Maybe<Scalars['Resistivity']['output']>;
   /** Simulation bath temperature. */
@@ -3590,18 +3685,16 @@ export type ModelConfigInput = {
   cells?: Array<CellInput>;
   /** Model-wide default specific membrane capacitance (NEURON cm). A section's own cm overrides this; unset falls back to NEURON's built-in 1 µF/cm². */
   cm?: InputMaybe<Scalars['SpecificCapacitance']['input']>;
+  /** Where stimuli are played into the model. */
+  inputs?: InputMaybe<Array<InputPortInput>>;
   /** Model-wide default ion settings (reversal potentials / concentrations). A compartment's own ions override these by ion name. */
   ions?: InputMaybe<Array<IonInput>>;
   /** An optional label for the model configuration. */
   label?: InputMaybe<Scalars['String']['input']>;
-  /** GLOBAL mechanism parameters (NEURON GLOBAL variables, e.g. q10_hh), shared across every instance of the mechanism. */
-  mechanismGlobals?: InputMaybe<Array<MechanismGlobalParamInput>>;
-  /** The list of net connections in the model. */
-  netConnections?: InputMaybe<Array<NetConnectionInput>>;
-  /** The list of net stimulators in the model. */
-  netStimulators?: InputMaybe<Array<NetStimulatorInput>>;
-  /** The list of net synapses in the model. */
-  netSynapses?: InputMaybe<Array<NetSynapseInput>>;
+  /** Mechanism parameters set for every instance of the mechanism in the model. */
+  mechanismParams?: InputMaybe<Array<MechanismParamInput>>;
+  /** The mechanism definitions the model pins, by name. Every mechanism a compartment uses is one of them. */
+  mechanisms?: InputMaybe<Array<MechanismRefInput>>;
   /** Model-wide default axial resistivity (NEURON Ra). A section's own ra overrides this; unset falls back to NEURON's built-in 35.4 Ω·cm. */
   ra?: InputMaybe<Scalars['Resistivity']['input']>;
   /** Simulation bath temperature. */
@@ -3688,8 +3781,8 @@ export type Mutation = {
   createLayer: ExperimentLayer;
   /** Create a lens: an immutable selection over a dataset. A sliced lens gets its own coordinate system and the derived edge recording the shift */
   createLens: Lens;
-  /** Create a mechanism from a mod file */
-  createModEnvironment: ModEnvironment;
+  /** Create a mechanism from its definition. Idempotent: the same dynamics return the existing mechanism */
+  createMechanism: Mechanism;
   /** Create a new model collection */
   createModelCollection: ModelCollection;
   /** Create a new model workspace */
@@ -3740,8 +3833,6 @@ export type Mutation = {
   deleteLens: Scalars['ID']['output'];
   /** Delete an existing mechanism */
   deleteMechanism: Scalars['ID']['output'];
-  /** Delete an existing mod environment */
-  deleteModEnvironment: Scalars['ID']['output'];
   /** Delete an existing model collection */
   deleteModelCollection: Scalars['ID']['output'];
   /** Delete an existing model workspace */
@@ -3792,6 +3883,8 @@ export type Mutation = {
   putSparseDatasetsInFolder: Folder;
   /** File table datasets in a folder. A derived table follows its primary parent */
   putTableDatasetsInFolder: Folder;
+  /** Store the latest conversion or cross-engine check of a mechanism */
+  recordMechanismCheck: Mechanism;
   /** Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
   refreshBigfileUpload: BigFileUploadGrant;
   /** Reissue upload credentials for a media upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -3986,8 +4079,8 @@ export type MutationCreateLensArgs = {
 };
 
 
-export type MutationCreateModEnvironmentArgs = {
-  input: CreateModEnvironmentInput;
+export type MutationCreateMechanismArgs = {
+  input: CreateMechanismInput;
 };
 
 
@@ -4116,11 +4209,6 @@ export type MutationDeleteMechanismArgs = {
 };
 
 
-export type MutationDeleteModEnvironmentArgs = {
-  input: DeleteInput;
-};
-
-
 export type MutationDeleteModelCollectionArgs = {
   input: DeleteInput;
 };
@@ -4238,6 +4326,11 @@ export type MutationPutSparseDatasetsInFolderArgs = {
 
 export type MutationPutTableDatasetsInFolderArgs = {
   input: AssociateInput;
+};
+
+
+export type MutationRecordMechanismCheckArgs = {
+  input: RecordMechanismCheckInput;
 };
 
 
@@ -4475,93 +4568,6 @@ export type MutationUpdateWorkspaceMappingArgs = {
   input: UpdateWorkspaceMappingInput;
 };
 
-/** Base class for net connection parameters. */
-export type NetConnection = {
-  /** The delay for the connection. */
-  delay?: Maybe<Scalars['Duration']['output']>;
-  /** The unique identifier of the connection within the model. */
-  id: Scalars['ID']['output'];
-  /** The threshold for the connection. */
-  threshold?: Maybe<Scalars['ElectricPotential']['output']>;
-  /** The weight (conductance) of the connection. */
-  weight?: Maybe<Scalars['ElectricalConductance']['output']>;
-};
-
-/** Input for a synaptic connection between two cells in the model. Each connection has a pre-synaptic cell (the net stimulator) and a post-synaptic cell (the synapse). */
-export type NetConnectionInput = {
-  /** The delay for the connection. */
-  delay?: InputMaybe<Scalars['Duration']['input']>;
-  /** The unique identifier of the connection within the model. */
-  id: Scalars['ID']['input'];
-  /** The kind of connection to create. */
-  kind?: ConnectionKind;
-  /** The ID of the net stimulator that is the pre-synaptic cell in this connection. */
-  netStimulator: Scalars['ID']['input'];
-  /** The ID of the synapse that is the post-synaptic cell in this connection. */
-  synapse: Scalars['ID']['input'];
-  /** The threshold for the connection. */
-  threshold?: InputMaybe<Scalars['ElectricPotential']['input']>;
-  /** The weight (conductance) of the connection. */
-  weight?: InputMaybe<Scalars['ElectricalConductance']['input']>;
-};
-
-/** Represents a net stimulator in the model. This will be used to specify the parameters of stimulators in the model. */
-export type NetStimulator = {
-  __typename?: 'NetStimulator';
-  /** The unique identifier of the stimulator within the model. */
-  id: Scalars['ID']['output'];
-  /** Interval between spikes. */
-  interval?: Maybe<Scalars['Duration']['output']>;
-  /** Number of spikes to emit. */
-  number: Scalars['Int']['output'];
-  /** Start time of the first spike. */
-  start: Scalars['Duration']['output'];
-};
-
-/** Input for a net stimulator in the model. This specifies the parameters of stimulators that drive synaptic connections. */
-export type NetStimulatorInput = {
-  /** The unique identifier of the stimulator within the model. */
-  id: Scalars['ID']['input'];
-  /** Interval between spikes. */
-  interval?: InputMaybe<Scalars['Duration']['input']>;
-  /** Number of spikes to emit. */
-  number?: Scalars['Int']['input'];
-  /** Start time of the first spike. */
-  start?: Scalars['Duration']['input'];
-};
-
-/** Base class for synaptic stimulus parameters. */
-export type NetSynapse = {
-  /** The ID of the cell this synapse is located on. */
-  cell: Scalars['String']['output'];
-  /** The unique identifier of the synapse within the model. */
-  id: Scalars['ID']['output'];
-  /** The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model. */
-  location: Scalars['String']['output'];
-  /** The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name. */
-  position: Scalars['Float']['output'];
-};
-
-/** Input for an exponential synapse, a synaptic stimulus with an exponential rise and decay. This specifies the parameters of synapses in the model. */
-export type NetSynapseInput = {
-  /** The ID of the cell this synapse is located on. */
-  cell: Scalars['ID']['input'];
-  /** Reversal potential. */
-  e: Scalars['ElectricPotential']['input'];
-  /** The unique identifier of the synapse within the model. */
-  id: Scalars['ID']['input'];
-  /** The kind of synapse model to use. */
-  kind?: SynapseKind;
-  /** The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model. */
-  location: Scalars['ID']['input'];
-  /** The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name. */
-  position?: Scalars['Float']['input'];
-  /** Rise time constant. */
-  tau1: Scalars['Duration']['input'];
-  /** Decay time constant. */
-  tau2: Scalars['Duration']['input'];
-};
-
 export type NeuronModel = {
   __typename?: 'NeuronModel';
   changes: Array<Change>;
@@ -4579,9 +4585,10 @@ export type NeuronModel = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@elektro/n_samples`). The keys are the ones elektro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
-  environment: ModEnvironment;
   id: Scalars['ID']['output'];
   mappings: Array<WorkspaceMapping>;
+  /** The mechanism definitions the model pins */
+  mechanisms: Array<Mechanism>;
   modelCollections?: Maybe<Array<ModelCollection>>;
   name: Scalars['String']['output'];
   provenanceEntries: Array<ProvenanceEntry>;
@@ -4605,6 +4612,13 @@ export type NeuronModelChangesArgs = {
 export type NeuronModelMappingsArgs = {
   filters?: InputMaybe<WorkspaceMappingFilter>;
   ordering?: Array<WorkspaceMappingOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type NeuronModelMechanismsArgs = {
+  filters?: InputMaybe<MechanismFilter>;
+  ordering?: Array<MechanismOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -4697,41 +4711,6 @@ export type Organization = {
   /** The organization across issuers and services: `<issuer>#<org>` */
   identifier: Scalars['String']['output'];
 };
-
-/** A parameter port of a mechanism */
-export type Parameter = {
-  __typename?: 'Parameter';
-  default?: Maybe<Scalars['Any']['output']>;
-  description?: Maybe<Scalars['String']['output']>;
-  dimension?: Maybe<Scalars['Dimension']['output']>;
-  key: Scalars['String']['output'];
-  kind: ParameterKind;
-  label?: Maybe<Scalars['String']['output']>;
-  nullable: Scalars['Boolean']['output'];
-  proposedUnits?: Maybe<Array<Scalars['Unit']['output']>>;
-  referenceUnit?: Maybe<Scalars['Unit']['output']>;
-};
-
-/** A parameter port of a mechanism */
-export type ParameterInput = {
-  default?: InputMaybe<Scalars['Any']['input']>;
-  description?: InputMaybe<Scalars['String']['input']>;
-  dimension?: InputMaybe<Scalars['Dimension']['input']>;
-  key: Scalars['String']['input'];
-  kind?: ParameterKind;
-  label?: InputMaybe<Scalars['String']['input']>;
-  nullable?: Scalars['Boolean']['input'];
-  proposedUnits?: InputMaybe<Array<Scalars['Unit']['input']>>;
-  referenceUnit?: InputMaybe<Scalars['Unit']['input']>;
-};
-
-/** The kind of a mechanism parameter. */
-export enum ParameterKind {
-  Bool = 'BOOL',
-  Float = 'FLOAT',
-  Int = 'INT',
-  String = 'STRING'
-}
 
 /** Temporary S3 credentials for reading a parquet object. */
 export type ParquetAccessGrant = {
@@ -4989,6 +4968,10 @@ export type Query = {
   experiment: Experiment;
   experiments: Array<Experiment>;
   file: File;
+  /** The files of this organization that may already hold a file a client is about to upload: the same size and the same `sample` (the SHA-256 of the size and the first, middle and last 4 MiB -- `BigFileStore.sample`). A candidate, not a proof: a candidate whose `store.digest` is known can be compared with the client's own digest of the whole file. Oldest first */
+  fileCandidates: Array<File>;
+  /** The sets of files of this organization holding the same bytes (the same `store.digest` and size), most redundant bytes first. Files whose digest is still owed are in none: `digest_bigfiles` records it */
+  fileDuplicateGroups: Array<DuplicateFileGroup>;
   /** Get a single file link by ID */
   fileLink: FileLink;
   /** List file links: which file a container was read from, or written to */
@@ -5010,8 +4993,6 @@ export type Query = {
   lineageGraph: LineageGraph;
   mechanism: Mechanism;
   mechanisms: Array<Mechanism>;
-  modEnvironment: ModEnvironment;
-  modEnvironments: Array<ModEnvironment>;
   modelCollection: ModelCollection;
   modelCollections: Array<ModelCollection>;
   modelWorkspace: ModelWorkspace;
@@ -5170,6 +5151,17 @@ export type QueryFileArgs = {
 };
 
 
+export type QueryFileCandidatesArgs = {
+  sample: Scalars['String']['input'];
+  size: Scalars['ByteCount']['input'];
+};
+
+
+export type QueryFileDuplicateGroupsArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryFileLinkArgs = {
   id: Scalars['ID']['input'];
 };
@@ -5238,18 +5230,6 @@ export type QueryMechanismArgs = {
 export type QueryMechanismsArgs = {
   filters?: InputMaybe<MechanismFilter>;
   ordering?: Array<MechanismOrder>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
-export type QueryModEnvironmentArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryModEnvironmentsArgs = {
-  filters?: InputMaybe<ModEnvironmentFilter>;
-  ordering?: Array<ModEnvironmentOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -5364,9 +5344,17 @@ export type QueryWorkspaceMappingsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** The result of checking a mechanism */
+export type RecordMechanismCheckInput = {
+  kind: MechanismCheckKind;
+  mechanism: Scalars['ID']['input'];
+  result: Scalars['JSON']['input'];
+};
+
 export enum RecordingKind {
   Current = 'CURRENT',
   Ina = 'INA',
+  State = 'STATE',
   Time = 'TIME',
   Unknown = 'UNKNOWN',
   Voltage = 'VOLTAGE'
@@ -5387,6 +5375,8 @@ export type RecordingSite = {
   model: NeuronModel;
   /** The normalized position along the section, 0 to 1 */
   position?: Maybe<Scalars['Float']['output']>;
+  /** For kind STATE: '<mechanism>.<state or exposure>' of a mechanism the model pins */
+  variable?: Maybe<Scalars['String']['output']>;
 };
 
 /** A place on a neuron model where the anchored values were RECORDED: the model it is part of, NEURON's cell, section and position along it in that model, and what was recorded. elektro's own spoke; it replaces the `Recording` row of a simulation */
@@ -5397,6 +5387,7 @@ export type RecordingSiteInput = {
   location?: InputMaybe<Scalars['String']['input']>;
   model: Scalars['ID']['input'];
   position?: InputMaybe<Scalars['Float']['input']>;
+  variable?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type RefreshUploadInput = {
@@ -5717,6 +5708,8 @@ export type SectionInput = {
 /** Represents a section parameter mapping for a biophysics model. (this will be set on the mechanisms of the compartments of the model) */
 export type SectionParamMap = {
   __typename?: 'SectionParamMap';
+  /** The range a fit keeps it in. */
+  bounds?: Maybe<Bounds>;
   /** Description of the parameter */
   description?: Maybe<Scalars['String']['output']>;
   /** How the parameter is distributed along the section (uniform by default). */
@@ -5725,10 +5718,14 @@ export type SectionParamMap = {
   mechanism: Scalars['String']['output'];
   /** The name of the parameter to set. */
   param: Scalars['String']['output'];
+  /** Whether a fit may change it. */
+  trainable: Scalars['Boolean']['output'];
 };
 
 /** Input for a section parameter mapping of a biophysics model. (this will be set on the mechanisms of the compartments of the model) */
 export type SectionParamMapInput = {
+  /** The range a fit keeps it in. Required when trainable. */
+  bounds?: InputMaybe<BoundsInput>;
   /** Description of the parameter */
   description?: InputMaybe<Scalars['String']['input']>;
   /** How the parameter is distributed along the section (uniform by default). */
@@ -5737,6 +5734,8 @@ export type SectionParamMapInput = {
   mechanism: Scalars['String']['input'];
   /** The name of the parameter to set. */
   param: Scalars['String']['input'];
+  /** Whether a fit may change this parameter. */
+  trainable?: Scalars['Boolean']['input'];
 };
 
 /** Where along one axis a transformation applies */
@@ -5922,6 +5921,12 @@ export type SharedObject = {
   object: Scalars['ID']['output'];
 };
 
+/** The engine that integrated a model */
+export enum SimulationEngine {
+  Jaxley = 'JAXLEY',
+  Neuron = 'NEURON'
+}
+
 /** The integrator truth: the anchored values were computed by integrating a neuron model -- the model, NEURON's dt and tstop. elektro's own spoke, the synthetic rig. A run is its clock: the outputs timed onto one clock are one run, and agree on it */
 export type SimulationState = {
   __typename?: 'SimulationState';
@@ -5929,6 +5934,10 @@ export type SimulationState = {
   dt?: Maybe<Scalars['Duration']['output']>;
   /** How long the model was run for (NEURON's tstop) */
   duration: Scalars['Duration']['output'];
+  /** The engine that integrated the model */
+  engine: SimulationEngine;
+  /** The engine's version */
+  engineVersion?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   /** The neuron model that was integrated */
   model: NeuronModel;
@@ -5938,6 +5947,8 @@ export type SimulationState = {
 export type SimulationStateInput = {
   dt?: InputMaybe<Scalars['Duration']['input']>;
   duration: Scalars['Duration']['input'];
+  engine?: SimulationEngine;
+  engineVersion?: InputMaybe<Scalars['String']['input']>;
   model: Scalars['ID']['input'];
 };
 
@@ -6326,6 +6337,8 @@ export type StimulusSite = {
   /** The id of the cell, one of the cells the model declares */
   cell?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
+  /** The id of the model's input port the values were played into */
+  inputPort?: Maybe<Scalars['String']['output']>;
   kind: StimulusKind;
   /** The stated label, or the site spelled out as 'cell: location(position)' */
   label: Scalars['String']['output'];
@@ -6340,6 +6353,7 @@ export type StimulusSite = {
 /** A place on a neuron model where the anchored values were INJECTED: the model it is part of, NEURON's cell, section and position along it in that model, and what was clamped. elektro's own spoke; it replaces the `Stimulus` row of a simulation */
 export type StimulusSiteInput = {
   cell?: InputMaybe<Scalars['String']['input']>;
+  inputPort?: InputMaybe<Scalars['String']['input']>;
   kind?: StimulusKind;
   label?: InputMaybe<Scalars['String']['input']>;
   location?: InputMaybe<Scalars['String']['input']>;
@@ -6383,28 +6397,6 @@ export type SubscriptionArrayDatasetsArgs = {
 
 export type SubscriptionFilesArgs = {
   folder?: InputMaybe<Scalars['ID']['input']>;
-};
-
-export enum SynapseKind {
-  Exp2Syn = 'EXP2SYN',
-  Gabaa = 'GABAA'
-}
-
-/** Represents a synaptic connection between two cells in the model. This will be used to specify the connections between cells in the model, where each connection has a pre-synaptic cell (the net stimulator) and a post-synaptic cell (the synapse). */
-export type SynapticConnection = NetConnection & {
-  __typename?: 'SynapticConnection';
-  /** The delay for the connection. */
-  delay?: Maybe<Scalars['Duration']['output']>;
-  /** The unique identifier of the connection within the model. */
-  id: Scalars['ID']['output'];
-  /** The ID of the net stimulator that is the pre-synaptic cell in this connection. */
-  netStimulator: Scalars['ID']['output'];
-  /** The ID of the synapse that is the post-synaptic cell in this connection. */
-  synapse: Scalars['ID']['output'];
-  /** The threshold for the connection. */
-  threshold?: Maybe<Scalars['ElectricPotential']['output']>;
-  /** The weight (conductance) of the connection. */
-  weight?: Maybe<Scalars['ElectricalConductance']['output']>;
 };
 
 /** A parquet-backed table whose rows are scientific records (segmented objects, localizations, cells). It owns a coordinate system whose axes are its coordinate columns, which is what makes a localization table placeable; a table with no coordinate columns enumerates its rows and its lineage edge is UNMAPPABLE. Its store, its columns and that coordinate system are fixed at creation -- only `name` and `description` can be updated, and a recomputation is a new table rather than an edit of this one. Read the rows directly from the Parquet store with a datalayer access grant rather than paginating through GraphQL */
@@ -7320,7 +7312,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AffineTransformation | Annotation | AnnotationCollection | AnnotationLayer | App | ArrayDataset | Axis | BigFileStore | ByDimensionTransformation | ChannelLabel | Client | Column | CoordinateAnchor | CoordinateSystem | DataArray | EventsLayer | FieldTransformation | File | FileLink | Folder | HeatmapLayer | IdentityTransformation | Lens | MapAxisTransformation | MediaStore | ModEnvironment | Organization | ParquetStore | PointLayer | RecordingSite | Release | RigState | RotationTransformation | ScaleTransformation | SequenceTransformation | SeriesLayer | SimulationState | SparseArray | SparseAxisReference | SparseDataset | SparseStore | SpikesLayer | StimulusSite | TableDataset | TraceLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | ValueUnit | WaveformLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AffineTransformation | Annotation | AnnotationCollection | AnnotationLayer | App | ArrayDataset | Axis | BigFileStore | ByDimensionTransformation | ChannelLabel | Client | Column | CoordinateAnchor | CoordinateSystem | DataArray | EventsLayer | FieldTransformation | File | FileLink | Folder | HeatmapLayer | IdentityTransformation | Lens | MapAxisTransformation | Mechanism | MediaStore | Organization | ParquetStore | PointLayer | RecordingSite | Release | RigState | RotationTransformation | ScaleTransformation | SequenceTransformation | SeriesLayer | SimulationState | SparseArray | SparseAxisReference | SparseDataset | SparseStore | SpikesLayer | StimulusSite | TableDataset | TraceLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | ValueUnit | WaveformLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -7425,9 +7417,9 @@ export type ExpAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, c
     & ExpStimulusSiteFragment
   ) | null };
 
-export type ExpRecordingSiteFragment = { __typename?: 'RecordingSite', id: string, kind: RecordingKind, cell?: string | null, location?: string | null, position?: number | null, label: string };
+export type ExpRecordingSiteFragment = { __typename?: 'RecordingSite', id: string, kind: RecordingKind, variable?: string | null, cell?: string | null, location?: string | null, position?: number | null, label: string };
 
-export type ExpStimulusSiteFragment = { __typename?: 'StimulusSite', id: string, kind: StimulusKind, cell?: string | null, location?: string | null, position?: number | null, label: string };
+export type ExpStimulusSiteFragment = { __typename?: 'StimulusSite', id: string, kind: StimulusKind, inputPort?: string | null, cell?: string | null, location?: string | null, position?: number | null, label: string };
 
 export type ExpLensFragment = { __typename?: 'Lens', id: string, axisNames: Array<string>, shape: Array<number>, slices: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, coordinateSystem?: (
     { __typename?: 'CoordinateSystem' }
@@ -7440,10 +7432,10 @@ export type ExpLensFragment = { __typename?: 'Lens', id: string, axisNames: Arra
     & ExpArrayDatasetFragment
   ) };
 
-export type ListArrayDatasetFragment = { __typename?: 'ArrayDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, spec: Array<ArrayDatasetSpec>, valueUnit?: Unit | null, createdAt: any, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null };
+export type ListArrayDatasetFragment = { __typename?: 'ArrayDataset', id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, spec: Array<ArrayDatasetSpec>, valueUnit?: Unit | null, createdAt: any, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, engine: SimulationEngine, engineVersion?: string | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null };
 
 export type DetailArrayDatasetFragment = (
-  { __typename?: 'ArrayDataset', createdAt: any, spec: Array<ArrayDatasetSpec>, creator?: { __typename?: 'User', sub: string } | null, folder?: { __typename?: 'Folder', id: string, name: string } | null, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null, experiments: Array<{ __typename?: 'Experiment', id: string, name: string }>, provenanceEntries: Array<(
+  { __typename?: 'ArrayDataset', createdAt: any, spec: Array<ArrayDatasetSpec>, creator?: { __typename?: 'User', sub: string } | null, folder?: { __typename?: 'Folder', id: string, name: string } | null, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, engine: SimulationEngine, engineVersion?: string | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null, experiments: Array<{ __typename?: 'Experiment', id: string, name: string }>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
   )> }
@@ -7699,13 +7691,6 @@ export type BigFileAccessGrantFragment = { __typename?: 'BigFileAccessGrant', ac
 
 export type BigFileUploadGrantFragment = { __typename?: 'BigFileUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, store: string };
 
-export type ModEnvironmentFragment = { __typename?: 'ModEnvironment', id: string, name: string, description?: string | null, mechanisms: Array<(
-    { __typename?: 'Mechanism' }
-    & MechanismFragment
-  )> };
-
-export type ListModEnvironmentFragment = { __typename?: 'ModEnvironment', id: string, name: string, description?: string | null, mechanisms: Array<{ __typename?: 'Mechanism', id: string }> };
-
 type ExpLayerCommon_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', id: string, kind: ExperimentLayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, placement: PlacementState, placementValidity: PlacementValidity, placementInvariance: TransformInvariance, asAffine?: (
     { __typename?: 'AffinePlacement' }
     & ExpAffinePlacementFragment
@@ -7880,17 +7865,22 @@ export type FolderFragment = { __typename?: 'Folder', id: string, name: string, 
 
 export type ListFolderFragment = { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean };
 
-export type ParameterFragment = { __typename?: 'Parameter', key: string, label?: string | null, kind: ParameterKind, description?: string | null, default?: any | null, nullable: boolean, referenceUnit?: Unit | null, proposedUnits?: Array<Unit> | null, dimension?: Dimension | null };
+export type MechanismParameterFragment = { __typename?: 'MechanismParameter', name: string, dimension: string, unit: string, default: number, description?: string | null };
 
-export type MechanismFragment = { __typename?: 'Mechanism', id: string, name: string, description?: string | null, parameters: Array<(
-    { __typename?: 'Parameter' }
-    & ParameterFragment
-  )> };
+export type MechanismIonFragment = { __typename?: 'MechanismIon', species: string, valence: number, reads: Array<string>, writesCurrent: boolean, concentrationState?: string | null };
 
-export type ListMechanismFragment = { __typename?: 'Mechanism', id: string, name: string, parameters: Array<(
-    { __typename?: 'Parameter' }
-    & ParameterFragment
-  )> };
+export type ListMechanismFragment = { __typename?: 'Mechanism', id: string, name: string, description?: string | null, hash: string, createdAt: any, states: Array<string>, parameters: Array<(
+    { __typename?: 'MechanismParameter' }
+    & MechanismParameterFragment
+  )>, ions: Array<{ __typename?: 'MechanismIon', species: string }> };
+
+export type MechanismFragment = { __typename?: 'Mechanism', id: string, name: string, description?: string | null, hash: string, converter?: string | null, sourceMod?: string | null, nmodl: string, states: Array<string>, exposures: Array<string>, conversionCheck?: any | null, validation?: any | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, parameters: Array<(
+    { __typename?: 'MechanismParameter' }
+    & MechanismParameterFragment
+  )>, ions: Array<(
+    { __typename?: 'MechanismIon' }
+    & MechanismIonFragment
+  )>, neuronModels: Array<{ __typename?: 'NeuronModel', id: string, name: string }> };
 
 export type ModelCollectionFragment = { __typename?: 'ModelCollection', id: string, name: string, models: Array<(
     { __typename?: 'NeuronModel' }
@@ -7927,28 +7917,38 @@ export type SectionDominanceFragment = { __typename?: 'SectionDominance', cellId
 
 export type IonFragment = { __typename?: 'Ion', ion: string, style: IonStyle, reversalPotential?: ElectricPotential | null, internalConcentration?: Concentration | null, externalConcentration?: Concentration | null };
 
-export type MechanismGlobalParamFragment = { __typename?: 'MechanismGlobalParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null };
+export type MechanismParamFragment = { __typename?: 'MechanismParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null };
+
+export type InputPortFragment = { __typename?: 'InputPort', id: string, kind: InputPortKind, cell: string, location: string, position: number };
+
+export type SectionParamMapFragment = { __typename?: 'SectionParamMap', mechanism: string, param: string, description?: string | null, trainable: boolean, distribution: { __typename?: 'Distribution', kind: DistributionKind, value?: GenericQuantity | null, proximalValue?: GenericQuantity | null, distalValue?: GenericQuantity | null, expression?: string | null }, bounds?: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } | null };
 
 export type CompartmentFragment = { __typename?: 'Compartment', id: string, color?: RGBAColor | null, mechanisms: Array<string>, ions: Array<(
     { __typename?: 'Ion' }
     & IonFragment
-  )>, sectionParams: Array<{ __typename?: 'SectionParamMap', mechanism: string, param: string, description?: string | null, distribution: { __typename?: 'Distribution', value?: GenericQuantity | null } }> };
+  )>, sectionParams: Array<(
+    { __typename?: 'SectionParamMap' }
+    & SectionParamMapFragment
+  )> };
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string, assigner?: { __typename?: 'User', sub: string } | null } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string }> };
 
 export type MorphologyModelFragment = { __typename?: 'NeuronModel', id: string, name: string, config: { __typename?: 'ModelConfig', temperature: Temperature, vInit: ElectricPotential, label?: string | null, ra?: Resistivity | null, cm?: SpecificCapacitance | null, ions: Array<(
       { __typename?: 'Ion' }
       & IonFragment
-    )>, mechanismGlobals: Array<(
-      { __typename?: 'MechanismGlobalParam' }
-      & MechanismGlobalParamFragment
+    )>, mechanisms: Array<{ __typename?: 'MechanismRef', name: string, hash: string }>, inputs: Array<(
+      { __typename?: 'InputPort' }
+      & InputPortFragment
+    )>, mechanismParams: Array<(
+      { __typename?: 'MechanismParam' }
+      & MechanismParamFragment
     )>, cells: Array<{ __typename?: 'Cell', id: string, compoundId?: string | null, biophysics: { __typename?: 'Biophysics', compartments: Array<(
           { __typename?: 'Compartment' }
           & CompartmentFragment
         )> }, topology: { __typename?: 'Topology', sections: Array<(
           { __typename?: 'Section' }
           & SectionFragment
-        )> } }>, netSynapses?: Array<{ __typename?: 'Exp2Synapse', tau1: Duration, tau2: Duration, e: ElectricPotential, delay?: Duration | null, id: string, cell: string, location: string, position: number }> | null, netStimulators?: Array<{ __typename?: 'NetStimulator', id: string, interval?: Duration | null, number: number, start: Duration }> | null, netConnections?: Array<{ __typename?: 'SynapticConnection', netStimulator: string, synapse: string, id: string, delay?: Duration | null, weight?: ElectricalConductance | null, threshold?: ElectricPotential | null }> | null }, sectionDominance: Array<(
+        )> } }> }, sectionDominance: Array<(
     { __typename?: 'SectionDominance' }
     & SectionDominanceFragment
   )> };
@@ -7957,10 +7957,10 @@ export type DetailNeuronModelFragment = (
   { __typename?: 'NeuronModel', description?: string | null, comparisons: Array<{ __typename?: 'Comparison', collection: { __typename?: 'ModelCollection', id: string, name: string }, changes: Array<{ __typename?: 'Change', type: ChangeType, path: Array<string>, valueA?: any | null, valueB?: any | null }> }>, sessions: Array<(
     { __typename?: 'NeuronModelSession' }
     & NeuronModelSessionFragment
-  )>, environment: (
-    { __typename?: 'ModEnvironment' }
-    & ModEnvironmentFragment
-  ), provenanceEntries: Array<(
+  )>, mechanisms: Array<(
+    { __typename?: 'Mechanism' }
+    & ListMechanismFragment
+  )>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
   )> }
@@ -8500,6 +8500,23 @@ export type CreateClockOffsetMutation = { __typename?: 'Mutation', createClockOf
     & ExpTransformation_UnmappableTransformation_Fragment
   ) };
 
+export type CreateMechanismMutationVariables = Exact<{
+  input: CreateMechanismInput;
+}>;
+
+
+export type CreateMechanismMutation = { __typename?: 'Mutation', createMechanism: (
+    { __typename?: 'Mechanism' }
+    & MechanismFragment
+  ) };
+
+export type DeleteMechanismMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteMechanismMutation = { __typename?: 'Mutation', deleteMechanism: string };
+
 export type CreateModelWorkspaceMutationVariables = Exact<{
   input: CreateModelWorkspaceInput;
 }>;
@@ -8609,28 +8626,6 @@ export type ListArrayDatasetsQuery = { __typename?: 'Query', arrayDatasets: Arra
     & ListArrayDatasetFragment
   )> };
 
-export type DetailModEnvironmentQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type DetailModEnvironmentQuery = { __typename?: 'Query', modEnvironment: (
-    { __typename?: 'ModEnvironment' }
-    & ModEnvironmentFragment
-  ) };
-
-export type ListModEnvironmentsQueryVariables = Exact<{
-  pagination?: InputMaybe<OffsetPaginationInput>;
-  filters?: InputMaybe<ModEnvironmentFilter>;
-  ordering?: InputMaybe<Array<ModEnvironmentOrder> | ModEnvironmentOrder>;
-}>;
-
-
-export type ListModEnvironmentsQuery = { __typename?: 'Query', modEnvironments: Array<(
-    { __typename?: 'ModEnvironment' }
-    & ListModEnvironmentFragment
-  )> };
-
 export type GetExperimentSceneQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -8722,14 +8717,14 @@ export type GetExpLensAnchorsQueryVariables = Exact<{
 export type GetExpLensAnchorsQuery = { __typename?: 'Query', lens: { __typename?: 'Lens', id: string, activeAnchors: Array<(
       { __typename?: 'CoordinateAnchor' }
       & ExpFullAnchorFragment
-    )>, dataset: { __typename?: 'ArrayDataset', id: string, name: string, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null } } };
+    )>, dataset: { __typename?: 'ArrayDataset', id: string, name: string, simulation?: { __typename?: 'SimulationState', id: string, duration: Duration, dt?: Duration | null, engine: SimulationEngine, engineVersion?: string | null, model: { __typename?: 'NeuronModel', id: string, name: string } } | null } } };
 
-export type DetailMechanismQueryVariables = Exact<{
+export type GetMechanismQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type DetailMechanismQuery = { __typename?: 'Query', mechanism: (
+export type GetMechanismQuery = { __typename?: 'Query', mechanism: (
     { __typename?: 'Mechanism' }
     & MechanismFragment
   ) };
@@ -9148,6 +9143,8 @@ export const DetailArrayDatasetFragmentDoc = gql`
     id
     duration
     dt
+    engine
+    engineVersion
     model {
       id
       name
@@ -9167,6 +9164,7 @@ export const ExpRecordingSiteFragmentDoc = gql`
     fragment ExpRecordingSite on RecordingSite {
   id
   kind
+  variable
   cell
   location
   position
@@ -9177,6 +9175,7 @@ export const ExpStimulusSiteFragmentDoc = gql`
     fragment ExpStimulusSite on StimulusSite {
   id
   kind
+  inputPort
   cell
   location
   position
@@ -9283,16 +9282,6 @@ export const BigFileUploadGrantFragmentDoc = gql`
   bucket
   expiresIn
   store
-}
-    `;
-export const ListModEnvironmentFragmentDoc = gql`
-    fragment ListModEnvironment on ModEnvironment {
-  id
-  name
-  description
-  mechanisms {
-    id
-  }
 }
     `;
 export const ExpAffinePlacementFragmentDoc = gql`
@@ -9682,6 +9671,8 @@ export const ListArrayDatasetFragmentDoc = gql`
     id
     duration
     dt
+    engine
+    engineVersion
     model {
       id
       name
@@ -9755,28 +9746,54 @@ ${ListFileFragmentDoc}
 ${ListSparseDatasetFragmentDoc}
 ${ListTableDatasetFragmentDoc}
 ${ListFolderFragmentDoc}`;
-export const ParameterFragmentDoc = gql`
-    fragment Parameter on Parameter {
-  key
-  label
-  kind
-  description
-  default
-  nullable
-  referenceUnit
-  proposedUnits
+export const MechanismParameterFragmentDoc = gql`
+    fragment MechanismParameter on MechanismParameter {
+  name
   dimension
+  unit
+  default
+  description
 }
     `;
-export const ListMechanismFragmentDoc = gql`
-    fragment ListMechanism on Mechanism {
+export const MechanismIonFragmentDoc = gql`
+    fragment MechanismIon on MechanismIon {
+  species
+  valence
+  reads
+  writesCurrent
+  concentrationState
+}
+    `;
+export const MechanismFragmentDoc = gql`
+    fragment Mechanism on Mechanism {
   id
   name
+  description
+  hash
+  converter
+  sourceMod
+  nmodl
+  states
+  exposures
+  conversionCheck
+  validation
+  createdAt
+  creator {
+    sub
+  }
   parameters {
-    ...Parameter
+    ...MechanismParameter
+  }
+  ions {
+    ...MechanismIon
+  }
+  neuronModels {
+    id
+    name
   }
 }
-    ${ParameterFragmentDoc}`;
+    ${MechanismParameterFragmentDoc}
+${MechanismIonFragmentDoc}`;
 export const ListNeuronModelFragmentDoc = gql`
     fragment ListNeuronModel on NeuronModel {
   id
@@ -9834,12 +9851,41 @@ export const IonFragmentDoc = gql`
   externalConcentration
 }
     `;
-export const MechanismGlobalParamFragmentDoc = gql`
-    fragment MechanismGlobalParam on MechanismGlobalParam {
+export const InputPortFragmentDoc = gql`
+    fragment InputPort on InputPort {
+  id
+  kind
+  cell
+  location
+  position
+}
+    `;
+export const MechanismParamFragmentDoc = gql`
+    fragment MechanismParam on MechanismParam {
   mechanism
   param
   value
   description
+}
+    `;
+export const SectionParamMapFragmentDoc = gql`
+    fragment SectionParamMap on SectionParamMap {
+  mechanism
+  param
+  distribution {
+    kind
+    value
+    proximalValue
+    distalValue
+    expression
+  }
+  description
+  trainable
+  bounds {
+    lower
+    upper
+    transform
+  }
 }
     `;
 export const CompartmentFragmentDoc = gql`
@@ -9851,15 +9897,11 @@ export const CompartmentFragmentDoc = gql`
     ...Ion
   }
   sectionParams {
-    mechanism
-    param
-    distribution {
-      value
-    }
-    description
+    ...SectionParamMap
   }
 }
-    ${IonFragmentDoc}`;
+    ${IonFragmentDoc}
+${SectionParamMapFragmentDoc}`;
 export const CoordFragmentDoc = gql`
     fragment Coord on Coord {
   x
@@ -9918,8 +9960,15 @@ export const MorphologyModelFragmentDoc = gql`
     ions {
       ...Ion
     }
-    mechanismGlobals {
-      ...MechanismGlobalParam
+    mechanisms {
+      name
+      hash
+    }
+    inputs {
+      ...InputPort
+    }
+    mechanismParams {
+      ...MechanismParam
     }
     cells {
       id
@@ -9935,41 +9984,14 @@ export const MorphologyModelFragmentDoc = gql`
         }
       }
     }
-    netSynapses {
-      id
-      cell
-      location
-      position
-      ... on Exp2Synapse {
-        tau1
-        tau2
-        e
-        delay
-      }
-    }
-    netStimulators {
-      id
-      interval
-      number
-      start
-    }
-    netConnections {
-      id
-      delay
-      weight
-      threshold
-      ... on SynapticConnection {
-        netStimulator
-        synapse
-      }
-    }
   }
   sectionDominance {
     ...SectionDominance
   }
 }
     ${IonFragmentDoc}
-${MechanismGlobalParamFragmentDoc}
+${InputPortFragmentDoc}
+${MechanismParamFragmentDoc}
 ${CompartmentFragmentDoc}
 ${SectionFragmentDoc}
 ${SectionDominanceFragmentDoc}`;
@@ -9987,26 +10009,22 @@ export const NeuronModelSessionFragmentDoc = gql`
   }
 }
     ${ListArrayDatasetFragmentDoc}`;
-export const MechanismFragmentDoc = gql`
-    fragment Mechanism on Mechanism {
+export const ListMechanismFragmentDoc = gql`
+    fragment ListMechanism on Mechanism {
   id
   name
   description
+  hash
+  createdAt
+  states
   parameters {
-    ...Parameter
+    ...MechanismParameter
+  }
+  ions {
+    species
   }
 }
-    ${ParameterFragmentDoc}`;
-export const ModEnvironmentFragmentDoc = gql`
-    fragment ModEnvironment on ModEnvironment {
-  id
-  name
-  description
-  mechanisms {
-    ...Mechanism
-  }
-}
-    ${MechanismFragmentDoc}`;
+    ${MechanismParameterFragmentDoc}`;
 export const DetailNeuronModelFragmentDoc = gql`
     fragment DetailNeuronModel on NeuronModel {
   ...MorphologyModel
@@ -10026,8 +10044,8 @@ export const DetailNeuronModelFragmentDoc = gql`
   sessions {
     ...NeuronModelSession
   }
-  environment {
-    ...ModEnvironment
+  mechanisms {
+    ...ListMechanism
   }
   provenanceEntries {
     ...ProvenanceEntry
@@ -10035,7 +10053,7 @@ export const DetailNeuronModelFragmentDoc = gql`
 }
     ${MorphologyModelFragmentDoc}
 ${NeuronModelSessionFragmentDoc}
-${ModEnvironmentFragmentDoc}
+${ListMechanismFragmentDoc}
 ${ProvenanceEntryFragmentDoc}`;
 export const DetailCellFragmentDoc = gql`
     fragment DetailCell on Cell {
@@ -11585,6 +11603,70 @@ export function useCreateClockOffsetMutation(baseOptions?: ApolloReactHooks.Muta
 export type CreateClockOffsetMutationHookResult = ReturnType<typeof useCreateClockOffsetMutation>;
 export type CreateClockOffsetMutationResult = Apollo.MutationResult<CreateClockOffsetMutation>;
 export type CreateClockOffsetMutationOptions = Apollo.BaseMutationOptions<CreateClockOffsetMutation, CreateClockOffsetMutationVariables>;
+export const CreateMechanismDocument = gql`
+    mutation CreateMechanism($input: CreateMechanismInput!) {
+  createMechanism(input: $input) {
+    ...Mechanism
+  }
+}
+    ${MechanismFragmentDoc}`;
+export type CreateMechanismMutationFn = Apollo.MutationFunction<CreateMechanismMutation, CreateMechanismMutationVariables>;
+
+/**
+ * __useCreateMechanismMutation__
+ *
+ * To run a mutation, you first call `useCreateMechanismMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateMechanismMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createMechanismMutation, { data, loading, error }] = useCreateMechanismMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateMechanismMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateMechanismMutation, CreateMechanismMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateMechanismMutation, CreateMechanismMutationVariables>(CreateMechanismDocument, options);
+      }
+export type CreateMechanismMutationHookResult = ReturnType<typeof useCreateMechanismMutation>;
+export type CreateMechanismMutationResult = Apollo.MutationResult<CreateMechanismMutation>;
+export type CreateMechanismMutationOptions = Apollo.BaseMutationOptions<CreateMechanismMutation, CreateMechanismMutationVariables>;
+export const DeleteMechanismDocument = gql`
+    mutation DeleteMechanism($id: ID!) {
+  deleteMechanism(input: {id: $id})
+}
+    `;
+export type DeleteMechanismMutationFn = Apollo.MutationFunction<DeleteMechanismMutation, DeleteMechanismMutationVariables>;
+
+/**
+ * __useDeleteMechanismMutation__
+ *
+ * To run a mutation, you first call `useDeleteMechanismMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteMechanismMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteMechanismMutation, { data, loading, error }] = useDeleteMechanismMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteMechanismMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteMechanismMutation, DeleteMechanismMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteMechanismMutation, DeleteMechanismMutationVariables>(DeleteMechanismDocument, options);
+      }
+export type DeleteMechanismMutationHookResult = ReturnType<typeof useDeleteMechanismMutation>;
+export type DeleteMechanismMutationResult = Apollo.MutationResult<DeleteMechanismMutation>;
+export type DeleteMechanismMutationOptions = Apollo.BaseMutationOptions<DeleteMechanismMutation, DeleteMechanismMutationVariables>;
 export const CreateModelWorkspaceDocument = gql`
     mutation CreateModelWorkspace($input: CreateModelWorkspaceInput!) {
   createModelWorkspace(input: $input) {
@@ -12013,78 +12095,6 @@ export function useListArrayDatasetsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type ListArrayDatasetsQueryHookResult = ReturnType<typeof useListArrayDatasetsQuery>;
 export type ListArrayDatasetsLazyQueryHookResult = ReturnType<typeof useListArrayDatasetsLazyQuery>;
 export type ListArrayDatasetsQueryResult = Apollo.QueryResult<ListArrayDatasetsQuery, ListArrayDatasetsQueryVariables>;
-export const DetailModEnvironmentDocument = gql`
-    query DetailModEnvironment($id: ID!) {
-  modEnvironment(id: $id) {
-    ...ModEnvironment
-  }
-}
-    ${ModEnvironmentFragmentDoc}`;
-
-/**
- * __useDetailModEnvironmentQuery__
- *
- * To run a query within a React component, call `useDetailModEnvironmentQuery` and pass it any options that fit your needs.
- * When your component renders, `useDetailModEnvironmentQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useDetailModEnvironmentQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useDetailModEnvironmentQuery(baseOptions: ApolloReactHooks.QueryHookOptions<DetailModEnvironmentQuery, DetailModEnvironmentQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<DetailModEnvironmentQuery, DetailModEnvironmentQueryVariables>(DetailModEnvironmentDocument, options);
-      }
-export function useDetailModEnvironmentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DetailModEnvironmentQuery, DetailModEnvironmentQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<DetailModEnvironmentQuery, DetailModEnvironmentQueryVariables>(DetailModEnvironmentDocument, options);
-        }
-export type DetailModEnvironmentQueryHookResult = ReturnType<typeof useDetailModEnvironmentQuery>;
-export type DetailModEnvironmentLazyQueryHookResult = ReturnType<typeof useDetailModEnvironmentLazyQuery>;
-export type DetailModEnvironmentQueryResult = Apollo.QueryResult<DetailModEnvironmentQuery, DetailModEnvironmentQueryVariables>;
-export const ListModEnvironmentsDocument = gql`
-    query ListModEnvironments($pagination: OffsetPaginationInput, $filters: ModEnvironmentFilter, $ordering: [ModEnvironmentOrder!]) {
-  modEnvironments(pagination: $pagination, filters: $filters, ordering: $ordering) {
-    ...ListModEnvironment
-  }
-}
-    ${ListModEnvironmentFragmentDoc}`;
-
-/**
- * __useListModEnvironmentsQuery__
- *
- * To run a query within a React component, call `useListModEnvironmentsQuery` and pass it any options that fit your needs.
- * When your component renders, `useListModEnvironmentsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useListModEnvironmentsQuery({
- *   variables: {
- *      pagination: // value for 'pagination'
- *      filters: // value for 'filters'
- *      ordering: // value for 'ordering'
- *   },
- * });
- */
-export function useListModEnvironmentsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ListModEnvironmentsQuery, ListModEnvironmentsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<ListModEnvironmentsQuery, ListModEnvironmentsQueryVariables>(ListModEnvironmentsDocument, options);
-      }
-export function useListModEnvironmentsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ListModEnvironmentsQuery, ListModEnvironmentsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<ListModEnvironmentsQuery, ListModEnvironmentsQueryVariables>(ListModEnvironmentsDocument, options);
-        }
-export type ListModEnvironmentsQueryHookResult = ReturnType<typeof useListModEnvironmentsQuery>;
-export type ListModEnvironmentsLazyQueryHookResult = ReturnType<typeof useListModEnvironmentsLazyQuery>;
-export type ListModEnvironmentsQueryResult = Apollo.QueryResult<ListModEnvironmentsQuery, ListModEnvironmentsQueryVariables>;
 export const GetExperimentSceneDocument = gql`
     query GetExperimentScene($id: ID!) {
   experiment(id: $id) {
@@ -12401,6 +12411,8 @@ export const GetExpLensAnchorsDocument = gql`
         id
         duration
         dt
+        engine
+        engineVersion
         model {
           id
           name
@@ -12439,8 +12451,8 @@ export function useGetExpLensAnchorsLazyQuery(baseOptions?: ApolloReactHooks.Laz
 export type GetExpLensAnchorsQueryHookResult = ReturnType<typeof useGetExpLensAnchorsQuery>;
 export type GetExpLensAnchorsLazyQueryHookResult = ReturnType<typeof useGetExpLensAnchorsLazyQuery>;
 export type GetExpLensAnchorsQueryResult = Apollo.QueryResult<GetExpLensAnchorsQuery, GetExpLensAnchorsQueryVariables>;
-export const DetailMechanismDocument = gql`
-    query DetailMechanism($id: ID!) {
+export const GetMechanismDocument = gql`
+    query GetMechanism($id: ID!) {
   mechanism(id: $id) {
     ...Mechanism
   }
@@ -12448,32 +12460,32 @@ export const DetailMechanismDocument = gql`
     ${MechanismFragmentDoc}`;
 
 /**
- * __useDetailMechanismQuery__
+ * __useGetMechanismQuery__
  *
- * To run a query within a React component, call `useDetailMechanismQuery` and pass it any options that fit your needs.
- * When your component renders, `useDetailMechanismQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGetMechanismQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMechanismQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useDetailMechanismQuery({
+ * const { data, loading, error } = useGetMechanismQuery({
  *   variables: {
  *      id: // value for 'id'
  *   },
  * });
  */
-export function useDetailMechanismQuery(baseOptions: ApolloReactHooks.QueryHookOptions<DetailMechanismQuery, DetailMechanismQueryVariables>) {
+export function useGetMechanismQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetMechanismQuery, GetMechanismQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<DetailMechanismQuery, DetailMechanismQueryVariables>(DetailMechanismDocument, options);
+        return ApolloReactHooks.useQuery<GetMechanismQuery, GetMechanismQueryVariables>(GetMechanismDocument, options);
       }
-export function useDetailMechanismLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DetailMechanismQuery, DetailMechanismQueryVariables>) {
+export function useGetMechanismLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMechanismQuery, GetMechanismQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<DetailMechanismQuery, DetailMechanismQueryVariables>(DetailMechanismDocument, options);
+          return ApolloReactHooks.useLazyQuery<GetMechanismQuery, GetMechanismQueryVariables>(GetMechanismDocument, options);
         }
-export type DetailMechanismQueryHookResult = ReturnType<typeof useDetailMechanismQuery>;
-export type DetailMechanismLazyQueryHookResult = ReturnType<typeof useDetailMechanismLazyQuery>;
-export type DetailMechanismQueryResult = Apollo.QueryResult<DetailMechanismQuery, DetailMechanismQueryVariables>;
+export type GetMechanismQueryHookResult = ReturnType<typeof useGetMechanismQuery>;
+export type GetMechanismLazyQueryHookResult = ReturnType<typeof useGetMechanismLazyQuery>;
+export type GetMechanismQueryResult = Apollo.QueryResult<GetMechanismQuery, GetMechanismQueryVariables>;
 export const ListMechanismsDocument = gql`
     query ListMechanisms($pagination: OffsetPaginationInput, $filters: MechanismFilter, $ordering: [MechanismOrder!]) {
   mechanisms(pagination: $pagination, filters: $filters, ordering: $ordering) {

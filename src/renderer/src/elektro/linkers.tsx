@@ -6,7 +6,6 @@ import { manifest } from "./manifest";
 
 export const ElektroArrayDataset = smartOf(manifest, "@elektro/arraydataset");
 export const ElektroMechanism = smartOf(manifest, "@elektro/mechanism");
-export const ElektroEnvironment = smartOf(manifest, "@elektro/environment");
 export const ElektroModelCollection = smartOf(manifest, "@elektro/modelcollection");
 export const ElektroExperiment = smartOf(manifest, "@elektro/experiment");
 export const ElektroNeuronModel = smartOf(manifest, "@elektro/neuronmodel");

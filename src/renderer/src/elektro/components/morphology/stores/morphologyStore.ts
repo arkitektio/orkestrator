@@ -33,11 +33,8 @@ export type MorphologyLayerSettings = {
   context: FocusContext;
 };
 
-export type NetworkLayerSettings = {
+export type InputLayerSettings = {
   visible: boolean;
-  synapses: boolean;
-  stimulators: boolean;
-  connections: boolean;
 };
 
 export type HudSettings = {
@@ -53,7 +50,7 @@ export type MorphologyDisplayMode = "3D" | "Tree";
 
 export type MorphologyState = {
   morphology: MorphologyLayerSettings;
-  network: NetworkLayerSettings;
+  inputs: InputLayerSettings;
   importanceWeights: DominanceWeights;
   hud: HudSettings;
   displayMode: MorphologyDisplayMode;
@@ -70,7 +67,7 @@ export type MorphologyState = {
   capture: (() => Promise<Blob | null>) | null;
 
   setMorphology: (patch: Partial<MorphologyLayerSettings>) => void;
-  setNetwork: (patch: Partial<NetworkLayerSettings>) => void;
+  setInputs: (patch: Partial<InputLayerSettings>) => void;
   setImportanceWeights: (weights: DominanceWeights) => void;
   setHud: (patch: Partial<HudSettings>) => void;
   setDisplayMode: (mode: MorphologyDisplayMode) => void;
@@ -125,7 +122,7 @@ export const createMorphologyStore = (
 ) =>
   createStore<MorphologyState>((set, get) => ({
     morphology: DEFAULT_MORPHOLOGY_SETTINGS,
-    network: { visible: true, synapses: true, stimulators: true, connections: true },
+    inputs: { visible: true },
     importanceWeights: DEFAULT_WEIGHTS,
     hud: { scaleBar: true, grid: false, axis: false, smoothCamera: false, zoomToCursor: false },
     displayMode: initial.displayMode ?? "3D",
@@ -138,7 +135,7 @@ export const createMorphologyStore = (
     capture: null,
 
     setMorphology: (patch) => set({ morphology: { ...get().morphology, ...patch } }),
-    setNetwork: (patch) => set({ network: { ...get().network, ...patch } }),
+    setInputs: (patch) => set({ inputs: { ...get().inputs, ...patch } }),
     setImportanceWeights: (importanceWeights) => set({ importanceWeights }),
     setHud: (patch) => set({ hud: { ...get().hud, ...patch } }),
     setDisplayMode: (displayMode) => {

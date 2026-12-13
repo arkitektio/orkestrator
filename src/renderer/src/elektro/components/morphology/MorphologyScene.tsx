@@ -6,7 +6,7 @@ import { MorphologyScaleBar } from "./chrome/MorphologyScaleBar";
 import { MorphologyShortcuts } from "./chrome/MorphologyShortcuts";
 import { PanelOverlay, PanelProjector } from "./chrome/SectionPanels";
 import { MorphologyCanvas } from "./gpu/MorphologyCanvas";
-import { NetworkMarks } from "./gpu/NetworkMarks";
+import { InputMarks } from "./gpu/InputMarks";
 import { SectionTubes } from "./gpu/SectionTubes";
 import { MorphologyLayerCards } from "./layers/MorphologyLayerCards";
 import { sectionColors } from "./model/colouring";
@@ -93,7 +93,7 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
   const {
     model,
     morphology,
-    network,
+    inputs,
     compartments,
     importance,
     cellOf,
@@ -140,7 +140,7 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
             else store.getState().toggleExclusive(panel);
           }}
         />
-        <NetworkMarks network={network} />
+        <InputMarks layout={inputs} />
         {!mini && <PanelProjector nodes={nodes} />}
       </MorphologyCanvas>
 

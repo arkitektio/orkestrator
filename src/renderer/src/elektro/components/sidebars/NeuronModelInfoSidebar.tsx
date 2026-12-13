@@ -1,6 +1,7 @@
 import { Badge } from "@/core/ui/badge";
-import { ElektroCell, ElektroEnvironment, ElektroModelCollection } from "@/core/linkers";
-import { DetailNeuronModelFragment } from "../../api/graphql";
+import { ElektroCell, ElektroMechanism, ElektroModelCollection } from "@/core/linkers";
+import { BoundsTransform, DetailNeuronModelFragment } from "../../api/graphql";
+import { shortHash } from "../../lib/mechanisms";
 import HistoryCard from "../cards/HistoryCard";
 import SessionCard from "../cards/SessionCard";
 import { neuronModelCounts } from "../neuronmodel/counts";
@@ -8,7 +9,7 @@ import { Fact, SectionHeader } from "./sidebarParts";
 
 /**
  * Everything about the model that is not the picture: the name, the global
- * biophysics it runs under, what it is built from, the environment it needs,
+ * biophysics it runs under, what it is built from, the mechanisms it pins,
  * how it differs from its collections, the sessions it was run in, and
  * how it has been edited since.
  *
@@ -23,6 +24,13 @@ export const NeuronModelInfoSidebar = ({
 }) => {
   const { config } = model;
   const counts = neuronModelCounts(model);
+  const trainable = config.cells.flatMap((cell) =>
+    cell.biophysics.compartments.flatMap((compartment) =>
+      compartment.sectionParams
+        .filter((param) => param.trainable)
+        .map((param) => ({ compartment: compartment.id, param })),
+    ),
+  );
 
   return (
     <div className="flex flex-col gap-4 overflow-y-auto p-4">
@@ -52,15 +60,7 @@ export const NeuronModelInfoSidebar = ({
         <Fact label="Cells" value={counts.cells} />
         <Fact label="Sections" value={counts.sections} />
         <Fact label="Compartments" value={counts.compartments} />
-        {/* Only when there is a network: a single cell has no synapses and a
-            row of zeros would say so three times. */}
-        {counts.synapses + counts.stimulators + counts.connections > 0 && (
-          <>
-            <Fact label="Synapses" value={counts.synapses} />
-            <Fact label="Stimulators" value={counts.stimulators} />
-            <Fact label="Connections" value={counts.connections} />
-          </>
-        )}
+        {counts.inputs > 0 && <Fact label="Input ports" value={counts.inputs} />}
       </div>
 
       {/* Each cell opens zoomed in on its own page. */}
@@ -112,50 +112,68 @@ export const NeuronModelInfoSidebar = ({
         </div>
       )}
 
-      {config.mechanismGlobals.length > 0 && (
+      {/* The exact definitions the pins name; a pin whose row is missing shows bare. */}
+      {config.mechanisms.length > 0 && (
         <div className="flex flex-col gap-1">
-          <SectionHeader
-            title="Mechanism globals"
-            count={config.mechanismGlobals.length}
-          />
-          {config.mechanismGlobals.map((global) => (
+          <SectionHeader title="Mechanisms" count={config.mechanisms.length} />
+          {config.mechanisms.map((pin) => {
+            const mechanism = model.mechanisms.find((m) => m.hash === pin.hash);
+            return (
+              <div key={pin.name} className="flex items-baseline justify-between gap-2 text-xs">
+                {mechanism ? (
+                  <ElektroMechanism.DetailLink
+                    object={mechanism}
+                    className="min-w-0 truncate font-mono hover:underline"
+                    title={mechanism.description ?? undefined}
+                  >
+                    {pin.name}
+                  </ElektroMechanism.DetailLink>
+                ) : (
+                  <span className="min-w-0 truncate font-mono">{pin.name}</span>
+                )}
+                <span className="shrink-0 font-mono text-muted-foreground" title={pin.hash}>
+                  {shortHash(pin.hash)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {config.mechanismParams.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <SectionHeader title="Mechanism parameters" count={config.mechanismParams.length} />
+          {config.mechanismParams.map((p) => (
             <div
-              key={`${global.mechanism}.${global.param}`}
+              key={`${p.mechanism}.${p.param}`}
               className="flex items-baseline justify-between gap-2 text-xs"
-              title={global.description ?? undefined}
+              title={p.description ?? undefined}
             >
               <span className="min-w-0 truncate font-mono text-muted-foreground">
-                {global.mechanism}.{global.param}
+                {p.mechanism}.{p.param}
               </span>
-              <span className="shrink-0 font-mono">{String(global.value)}</span>
+              <span className="shrink-0 font-mono">{String(p.value)}</span>
             </div>
           ))}
         </div>
       )}
 
-      {model.environment && (
+      {trainable.length > 0 && (
         <div className="flex flex-col gap-1">
-          <div className="text-xs font-semibold">Environment</div>
-          <ElektroEnvironment.DetailLink
-            object={model.environment}
-            className="break-all text-xs font-mono text-muted-foreground"
-          >
-            {model.environment.name}
-          </ElektroEnvironment.DetailLink>
-          {model.environment.mechanisms.length > 0 && (
-            <div className="flex flex-row flex-wrap gap-1">
-              {model.environment.mechanisms.map((mechanism) => (
-                <Badge
-                  key={mechanism.id}
-                  variant="outline"
-                  className="px-1.5 py-0 font-mono text-[0.625rem] font-normal"
-                  title={mechanism.description ?? undefined}
-                >
-                  {mechanism.name}
-                </Badge>
-              ))}
+          <SectionHeader title="Trainable" count={trainable.length} />
+          {trainable.map(({ compartment, param }) => (
+            <div key={`${compartment}:${param.mechanism}.${param.param}`} className="flex flex-col text-xs">
+              <span className="truncate font-mono text-muted-foreground">
+                {compartment} · {param.mechanism}.{param.param}
+              </span>
+              {param.bounds && (
+                <span className="font-mono">
+                  {param.bounds.lower} … {param.bounds.upper}
+                  {param.bounds.transform === BoundsTransform.Log && " (log)"}
+                </span>
+              )}
             </div>
-          )}
+          ))}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { createList } from "@/core/layout/createList";
 import { ElektroMechanism } from "@/core/linkers";
+import { CARD_FRAME_MIN_WIDTH } from "@/core/ui/card-frame";
 import { useListMechanismsQuery } from "@/elektro/api/graphql";
 import MechanismCard from "../cards/MechanismCard";
 
@@ -9,9 +10,11 @@ const TList = createList({
   ItemComponent: MechanismCard,
   title: "Mechanisms",
   smart: ElektroMechanism,
-  // A page of its own says so when there is nothing, instead of going blank.
   autoHide: false,
-  emptyTitle: "No mechanisms yet",
+  defaultLimit: 40,
+  minItemWidth: CARD_FRAME_MIN_WIDTH + 30,
+  emptyTitle: "No mechanisms found",
+  emptyDescription: "Nothing matches these filters.",
 });
 
 export default TList;

@@ -120,7 +120,7 @@ export const ELEKTRO_HELP = {
   ),
   neuronModels: (
     <PageHelp
-      intro="A neuron model describes one or more cells for simulation: their branching sections, the ion channels on them and, optionally, a network of synapses and stimulators. This page lists all models."
+      intro="A neuron model describes one or more cells for simulation: their branching sections, the mechanisms on them and the input ports stimuli are played into. This page lists all models."
       steps={[
         <>Click a model to open it in the 3D viewer.</>,
         <>Hover a card for a short preview without leaving the list.</>,
@@ -141,7 +141,7 @@ export const ELEKTRO_HELP = {
         <>Drag to pan, right-drag (or Shift-drag) to orbit and scroll to zoom. Press F to frame the whole model, and ? for the full list of shortcuts.</>,
         <>Click a section to open a panel with its geometry, mechanisms and ions. Ctrl-click another section to open a second panel beside it; press Esc or <b>Close all</b> to dismiss them.</>,
         <>Press the <b>3D</b> button at the bottom right of the viewer to switch to the tree view, a diagram of how the sections connect. Press it again to return.</>,
-        <>Open the <b>Layers</b> tab to colour the sections by compartment, depth, importance or one uniform colour, thicken thin branches with <b>radius scale</b>, and show or hide the network.</>,
+        <>Open the <b>Layers</b> tab to colour the sections by compartment, depth, importance or one uniform colour, thicken thin branches with <b>radius scale</b>, and show or hide the input ports.</>,
         <>Press <b>Edit</b> to open the model in the editor, or <b>Export</b> to save it as a file.</>,
         <>Open the <b>Info</b> tab and press <b>Open on timeline</b> on a session to see the traces of that simulation run.</>,
       ]}
@@ -154,12 +154,13 @@ export const ELEKTRO_HELP = {
   ),
   neuronModelEditor: (
     <PageHelp
-      intro="The editor for a neuron model: build the cell by connecting sections, set their geometry and channels, and wire up synapses and stimulators. Your changes are saved as a new model; the original stays as it is."
+      intro="The editor for a neuron model: build the cell by connecting sections, set their geometry and mechanisms, and place input ports. Your changes are saved as a new model; the original stays as it is."
       steps={[
         <>Click a section in the 3D view, or open its entry in the <b>Topology</b> tab, to select it and edit its <b>Name</b>, <b>Length</b>, <b>Diameter</b> and <b>Compartment</b>.</>,
         <>With a section selected, press the + at its tip to add a child branch at the end, or Shift-click the selected section to attach a child at that point.</>,
         <>Press <b>Rebranch</b> on a section and then click another section to make that one its new parent.</>,
-        <>Open the <b>Biophysics</b> tab to set the mechanisms, ions and parameters of each compartment, the <b>Network</b> tab to add synapses, stimulators and connections, and the <b>Model</b> tab for the model-wide settings.</>,
+        <>Open the <b>Biophysics</b> tab to pin mechanisms and set the ions and parameters of each compartment, the <b>Inputs</b> tab to place input ports, and the <b>Model</b> tab for the model-wide settings.</>,
+        <>Mark a uniform section parameter <b>trainable</b> and give it bounds to let a fit change it.</>,
         <>Press <b>Save as new model</b>. The new model is named after the original with “(Edited)” added, and opens straight away.</>,
       ]}
       tips={[
@@ -271,27 +272,31 @@ export const ELEKTRO_HELP = {
       ]}
     />
   ),
-  mechanism: (
+  mechanisms: (
     <PageHelp
-      intro="A mechanism is a piece of membrane behaviour a model can use, typically an ion channel. This page shows its name and the parameters it exposes."
+      intro="Mechanisms are membrane behaviours a model can pin, typically ion channels. Each is a declarative definition, stored once per content hash."
       steps={[
-        <>Read the list of parameters: each shows its name and, in brackets, its kind.</>,
+        <>Search by name or description, and sort by when they were stored.</>,
+        <>Click a mechanism to read its parameters, ions and generated NMODL.</>,
+        <>Right-click one and choose <b>Delete Mechanism</b> to remove it.</>,
       ]}
       tips={[
-        <>Mechanisms are provided by an environment. You reach this page from an environment’s list of mechanisms, which also shows each parameter’s description when you hover it.</>,
+        <>A mechanism a model pins cannot be deleted.</>,
+        <>Storing the same definition twice returns the existing mechanism.</>,
       ]}
     />
   ),
-  environment: (
+  mechanism: (
     <PageHelp
-      intro="A model environment is the set of mechanisms (ion channels and similar) that a neuron model can be built from and simulated with. This page lists them with their parameters."
+      intro="One mechanism: the parameters it declares, the states it integrates, the ions it touches and the NMODL NEURON runs, generated from its definition."
       steps={[
-        <>Scroll the list to see every mechanism, its description and its parameters.</>,
-        <>Hover a parameter to read its description.</>,
-        <>Click a mechanism’s name to open it on its own page.</>,
+        <>Read the parameters with their dimension, unit and default.</>,
+        <>Scroll to the generated NMODL, and to the original .mod file when it was converted from one.</>,
+        <>Click a model under <b>Pinned by</b> to open it.</>,
       ]}
       tips={[
-        <>You reach this page from the <b>Environment</b> link in a neuron model’s <b>Info</b> tab.</>,
+        <>Open the <b>Info</b> tab for its hash, converter and when it was stored.</>,
+        <>A model pins a mechanism by name and hash, so editing the definition makes a new mechanism and leaves pinned models as they were.</>,
       ]}
     />
   ),

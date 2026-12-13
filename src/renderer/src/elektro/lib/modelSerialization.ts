@@ -1,19 +1,17 @@
 import {
+  BoundsTransform,
   CellInput,
   CompartmentInput,
   ConnectionInput,
-  ConnectionKind,
   CoordInput,
   DetailNeuronModelFragment,
+  DistributionKind,
+  InputPortInput,
   IonInput,
-  MechanismGlobalParamInput,
+  MechanismParamInput,
   ModelConfigInput,
-  NetConnectionInput,
-  NetStimulatorInput,
-  NetSynapseInput,
   SectionInput,
   SectionParamMapInput,
-  SynapseKind,
 } from "../api/graphql";
 import { toBase } from "@/core/util/quantities";
 
@@ -26,15 +24,11 @@ export type EditableCells = EditableConfig["cells"];
 export type EditableCell = EditableCells[number];
 export type EditableSection = EditableCell["topology"]["sections"][number];
 export type EditableCompartment = EditableCell["biophysics"]["compartments"][number];
+export type EditableSectionParam = EditableCompartment["sectionParams"][number];
 export type EditableIon = EditableCompartment["ions"][number];
-export type EditableMechanismGlobal = EditableConfig["mechanismGlobals"][number];
-export type EditableNetSynapse = NonNullable<EditableConfig["netSynapses"]>[number];
-export type EditableNetStimulator = NonNullable<
-  EditableConfig["netStimulators"]
->[number];
-export type EditableNetConnection = NonNullable<
-  EditableConfig["netConnections"]
->[number];
+export type EditableMechanismPin = EditableConfig["mechanisms"][number];
+export type EditableMechanismParam = EditableConfig["mechanismParams"][number];
+export type EditableInputPort = EditableConfig["inputs"][number];
 
 /**
  * What `NeuronEditor.onSave` hands back: the (possibly edited) config. `cells`
@@ -44,10 +38,7 @@ export type EditableNetConnection = NonNullable<
 export type EditableModelConfig = Pick<EditableConfig, "cells"> &
   Partial<EditableModelWide>;
 
-/**
- * The model-wide (non-`cells`) portion of the config the editor keeps as state:
- * scalars + the model-level ion / mechanism-global lists.
- */
+/** The model-wide (non-`cells`) portion of the config the editor keeps as state. */
 export type EditableModelWide = Pick<
   EditableConfig,
   | "temperature"
@@ -56,10 +47,9 @@ export type EditableModelWide = Pick<
   | "ra"
   | "cm"
   | "ions"
-  | "mechanismGlobals"
-  | "netSynapses"
-  | "netStimulators"
-  | "netConnections"
+  | "mechanisms"
+  | "inputs"
+  | "mechanismParams"
 >;
 
 // --- Serialization -------------------------------------------------------
@@ -109,64 +99,47 @@ const serializeIon = (ion: EditableIon): IonInput => ({
     : {}),
 });
 
-const serializeMechanismGlobal = (
-  p: EditableMechanismGlobal,
-): MechanismGlobalParamInput => ({
+const serializeMechanismParam = (p: EditableMechanismParam): MechanismParamInput => ({
   mechanism: p.mechanism,
   param: p.param,
   value: p.value,
   ...(p.description != null ? { description: p.description } : {}),
 });
 
+const serializeSectionParam = (p: EditableSectionParam): SectionParamMapInput => {
+  const d = p.distribution;
+  return {
+    mechanism: p.mechanism,
+    param: p.param,
+    distribution: {
+      kind: d.kind,
+      ...(d.value != null ? { value: d.value } : {}),
+      ...(d.proximalValue != null ? { proximalValue: d.proximalValue } : {}),
+      ...(d.distalValue != null ? { distalValue: d.distalValue } : {}),
+      ...(d.expression != null ? { expression: d.expression } : {}),
+    },
+    ...(p.description != null ? { description: p.description } : {}),
+    trainable: p.trainable,
+    ...(p.trainable && p.bounds
+      ? { bounds: { lower: p.bounds.lower, upper: p.bounds.upper, transform: p.bounds.transform } }
+      : {}),
+  };
+};
+
 const serializeCompartment = (compartment: EditableCompartment): CompartmentInput => ({
   id: compartment.id,
   ...(compartment.color != null ? { color: [...compartment.color] } : {}),
   mechanisms: [...compartment.mechanisms],
   ions: compartment.ions.map(serializeIon),
-  sectionParams: compartment.sectionParams.map(
-    (p): SectionParamMapInput => ({
-      mechanism: p.mechanism,
-      param: p.param,
-      // The fragment reads only the uniform `value`; the server defaults the
-      // distribution `kind` to UNIFORM when omitted.
-      distribution: { value: p.distribution.value },
-      ...(p.description != null ? { description: p.description } : {}),
-    }),
-  ),
+  sectionParams: compartment.sectionParams.map(serializeSectionParam),
 });
 
-// The synapse input carries `kind` (not read back on the Exp2Synapse type) and,
-// unlike the fragment, has no `delay` — so it's dropped on the way out.
-const serializeNetSynapse = (s: EditableNetSynapse): NetSynapseInput => ({
-  id: s.id,
-  cell: s.cell,
-  location: s.location,
-  position: s.position,
-  e: s.e,
-  tau1: s.tau1,
-  tau2: s.tau2,
-  kind: SynapseKind.Exp2Syn,
-});
-
-const serializeNetStimulator = (
-  st: EditableNetStimulator,
-): NetStimulatorInput => ({
-  id: st.id,
-  number: st.number,
-  start: st.start,
-  ...(st.interval != null ? { interval: st.interval } : {}),
-});
-
-const serializeNetConnection = (
-  c: EditableNetConnection,
-): NetConnectionInput => ({
-  id: c.id,
-  netStimulator: c.netStimulator,
-  synapse: c.synapse,
-  kind: ConnectionKind.Synapse,
-  ...(c.weight != null ? { weight: c.weight } : {}),
-  ...(c.delay != null ? { delay: c.delay } : {}),
-  ...(c.threshold != null ? { threshold: c.threshold } : {}),
+const serializeInputPort = (port: EditableInputPort): InputPortInput => ({
+  id: port.id,
+  kind: port.kind,
+  cell: port.cell,
+  location: port.location,
+  position: port.position,
 });
 
 const serializeCell = (cell: EditableCell): CellInput => ({
@@ -194,17 +167,12 @@ export const serializeModelConfig = (config: EditableModelConfig): ModelConfigIn
   if (config.ra != null) input.ra = config.ra;
   if (config.cm != null) input.cm = config.cm;
   if (config.ions != null) input.ions = config.ions.map(serializeIon);
-  if (config.mechanismGlobals != null) {
-    input.mechanismGlobals = config.mechanismGlobals.map(serializeMechanismGlobal);
+  if (config.mechanisms != null) {
+    input.mechanisms = config.mechanisms.map(({ name, hash }) => ({ name, hash }));
   }
-  if (config.netSynapses != null) {
-    input.netSynapses = config.netSynapses.map(serializeNetSynapse);
-  }
-  if (config.netStimulators != null) {
-    input.netStimulators = config.netStimulators.map(serializeNetStimulator);
-  }
-  if (config.netConnections != null) {
-    input.netConnections = config.netConnections.map(serializeNetConnection);
+  if (config.inputs != null) input.inputs = config.inputs.map(serializeInputPort);
+  if (config.mechanismParams != null) {
+    input.mechanismParams = config.mechanismParams.map(serializeMechanismParam);
   }
   return input;
 };
@@ -350,10 +318,83 @@ const validateCell = (cell: EditableCell): ValidationIssue[] => {
   return issues;
 };
 
+/** A quantity's number and unit ("0.1 S/cm2" → [0.1, "S/cm2"]). */
+const splitQuantity = (q: string): [number, string] => {
+  const match = /^\s*([-+0-9.eE]+)\s*(.*)$/.exec(q);
+  return match ? [parseFloat(match[1]), match[2].trim()] : [NaN, ""];
+};
+
+/** The bounds' own problem, if any: an empty or inverted range, or a log range through zero. */
+export const boundsProblem = (bounds: NonNullable<EditableSectionParam["bounds"]>): string | null => {
+  const [lower, lowerUnit] = splitQuantity(bounds.lower);
+  const [upper, upperUnit] = splitQuantity(bounds.upper);
+  if (Number.isNaN(lower) || Number.isNaN(upper)) return "bounds need a lower and an upper value";
+  if (bounds.transform === BoundsTransform.Log && (lower <= 0 || upper <= 0)) return "LOG bounds must be positive";
+  // Compared only in one unit: a mixed pair is the server's to judge.
+  if (lowerUnit === upperUnit && lower >= upper) return "lower must be below upper";
+  return null;
+};
+
+/** Mechanism references, trainables and input ports, as the server checks them. */
+const validateBiophysics = (config: EditableModelConfig): ValidationIssue[] => {
+  const issues: ValidationIssue[] = [];
+  const pinned = new Set((config.mechanisms ?? []).map((pin) => pin.name));
+  const unpinned = (mechanism: string, where: string, cellId?: string) =>
+    issues.push({
+      level: "error",
+      code: "UNPINNED_MECHANISM",
+      message: `${where} uses mechanism "${mechanism}", which the model does not pin.`,
+      cellId,
+    });
+
+  for (const cell of config.cells) {
+    for (const compartment of cell.biophysics.compartments) {
+      const where = `Compartment "${compartment.id}"`;
+      compartment.mechanisms.filter((m) => !pinned.has(m)).forEach((m) => unpinned(m, where, cell.id));
+      for (const p of compartment.sectionParams) {
+        const name = `${where} parameter ${p.mechanism}.${p.param}`;
+        if (!pinned.has(p.mechanism)) unpinned(p.mechanism, name, cell.id);
+        if (!p.trainable) continue;
+        const fail = (code: string, message: string) =>
+          issues.push({ level: "error", code, message: `${name}: ${message}`, cellId: cell.id });
+        if (p.distribution.kind !== DistributionKind.Uniform) fail("TRAINABLE_NOT_UNIFORM", "only a uniform value can be trainable.");
+        if (!p.bounds) fail("TRAINABLE_NO_BOUNDS", "a trainable parameter needs bounds.");
+        else {
+          const problem = boundsProblem(p.bounds);
+          if (problem) fail("BAD_BOUNDS", `${problem}.`);
+        }
+      }
+    }
+  }
+  for (const p of config.mechanismParams ?? []) {
+    if (!pinned.has(p.mechanism)) unpinned(p.mechanism, `Model parameter ${p.mechanism}.${p.param}`);
+  }
+
+  const portIds = new Set<string>();
+  for (const port of config.inputs ?? []) {
+    if (portIds.has(port.id)) {
+      issues.push({ level: "error", code: "DUPLICATE_INPUT_ID", message: `Duplicate input port id "${port.id}".` });
+    }
+    portIds.add(port.id);
+    const cell = config.cells.find((c) => c.id === port.cell);
+    if (!cell || !cell.topology.sections.some((s) => s.id === port.location)) {
+      issues.push({
+        level: "error",
+        code: "INPUT_NOT_ON_SECTION",
+        message: `Input port "${port.id}" sits on "${port.cell}: ${port.location}", which is not a section of the model.`,
+        cellId: port.cell,
+        sectionId: port.location,
+      });
+    }
+  }
+  return issues;
+};
+
 /**
  * Validate the editor model for nonsensical structure before saving:
  * orphaned/disconnected branches, cycles, missing geometry, out-of-range
- * connection locations, duplicate ids, and unknown compartments.
+ * connection locations, duplicate ids, unknown compartments, and the
+ * biophysics rules above.
  */
 export const validateModelConfig = (config: EditableModelConfig): ValidationResult => {
   const issues: ValidationIssue[] = [];
@@ -374,6 +415,7 @@ export const validateModelConfig = (config: EditableModelConfig): ValidationResu
       cellIds.add(cell.id);
       issues.push(...validateCell(cell));
     }
+    issues.push(...validateBiophysics(config));
   }
 
   const errors = issues.filter(i => i.level === "error");

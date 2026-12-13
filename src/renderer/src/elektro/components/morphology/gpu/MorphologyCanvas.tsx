@@ -28,7 +28,7 @@ import { useMorphologyStore, useMorphologyStoreApi } from "../stores/morphologyS
 /**
  * The morphology's WebGPU canvas: renderer, lights, the orbit rig, framing,
  * keyboard navigation, the scale-bar readout, screenshot capture and the
- * grid/axis furniture. The picture itself (tubes, network, the editor's
+ * grid/axis furniture. The picture itself (tubes, input ports, the editor's
  * handles) is `children`.
  *
  * The scene's and the timeline's setup: `createWebGPURendererFactory`, and

@@ -2,7 +2,6 @@ import { Slider } from "@/core/ui/slider";
 import {
   Badge,
   CardSection,
-  IconToggle,
   LayerCardShell,
   RowAction,
   Segment,
@@ -22,19 +21,14 @@ import { heatmapGradientCss } from "../../../lib/heatmap";
 import type { Morphology } from "../model/buildMorphology";
 import { COLOR_BY_OPTIONS } from "../model/colouring";
 import { FOCUS_CONTEXT_OPTIONS } from "../model/focus";
-import {
-  type NetworkLayout,
-  STIMULATOR_COLOR,
-  SYNAPSE_EXCITATORY_COLOR,
-  SYNAPSE_INHIBITORY_COLOR,
-} from "../model/networkLayout";
+import { CLAMP_INPUT_COLOR, CURRENT_INPUT_COLOR, type InputLayout } from "../model/inputLayout";
 import { useMorphologyData } from "../MorphologyData";
 import { useMorphologyStore } from "../stores/morphologyStore";
 
 /**
  * The morphology's Layers tab — the scene's and the timeline's card list,
  * built from the shared `cardControls` vocabulary. These are VIEW layers of
- * one model (the morphology and its network), not server layers: no add, no
+ * one model (the morphology and its input ports), not server layers: no add, no
  * reorder, no delete, and nothing here is saved.
  */
 
@@ -266,27 +260,25 @@ const Swatch = ({ color, label }: { color: string; label: string }) => (
   </span>
 );
 
-/** Renders nothing for a model without a network. */
-export const NetworkLayerCard = ({ network }: { network: NetworkLayout }) => {
-  const settings = useMorphologyStore((s) => s.network);
-  const setNetwork = useMorphologyStore((s) => s.setNetwork);
+/** Renders nothing for a model without input ports. */
+export const InputLayerCard = ({ layout }: { layout: InputLayout }) => {
+  const settings = useMorphologyStore((s) => s.inputs);
+  const setInputs = useMorphologyStore((s) => s.setInputs);
   const [expanded, setExpanded] = useState(false);
 
-  if (!network.hasData) return null;
+  if (!layout.hasData) return null;
 
   return (
     <LayerCardShell
       icon={<Waypoints className="h-3 w-3 text-spectrum-violet" />}
       tile="bg-spectrum-violet/15"
-      title="Network"
-      badges={
-        <Badge title="Synapses">{formatCount(network.synapses.length)} syn</Badge>
-      }
+      title="Inputs"
+      badges={<Badge title="Input ports">{formatCount(layout.inputs.length)} ports</Badge>}
       actions={
         <VisibilityToggle
-          what="network"
+          what="input ports"
           visible={settings.visible}
-          onToggle={() => setNetwork({ visible: !settings.visible })}
+          onToggle={() => setInputs({ visible: !settings.visible })}
         />
       }
       hidden={!settings.visible}
@@ -296,44 +288,14 @@ export const NetworkLayerCard = ({ network }: { network: NetworkLayout }) => {
       <CardSection
         title="draw"
         hint={
-          network.unmatchedSynapses > 0
-            ? `${network.unmatchedSynapses} synapse${network.unmatchedSynapses === 1 ? "" : "s"} without a matching section (not shown)`
+          layout.unmatched > 0
+            ? `${layout.unmatched} port${layout.unmatched === 1 ? "" : "s"} without a matching section (not shown)`
             : undefined
         }
       >
-        <div className="flex flex-wrap gap-1">
-          {network.synapses.length > 0 && (
-            <IconToggle
-              active={settings.synapses}
-              title="Synapse markers on the morphology"
-              onClick={() => setNetwork({ synapses: !settings.synapses })}
-              icon={<span className="size-1.5 rounded-full bg-warning" />}
-              label={`${formatCount(network.synapses.length)} synapses`}
-            />
-          )}
-          {network.stimulators.length > 0 && (
-            <IconToggle
-              active={settings.stimulators}
-              title="Stimulator glyphs beside the arbor"
-              onClick={() => setNetwork({ stimulators: !settings.stimulators })}
-              icon={<span className="size-1.5 rotate-45 bg-spectrum-violet" />}
-              label={`${formatCount(network.stimulators.length)} stimulators`}
-            />
-          )}
-          {network.connections.length > 0 && (
-            <IconToggle
-              active={settings.connections}
-              title="Stimulator → synapse connections"
-              onClick={() => setNetwork({ connections: !settings.connections })}
-              icon={<span className="h-px w-2 bg-spectrum-violet/30" />}
-              label={`${formatCount(network.connections.length)} connections`}
-            />
-          )}
-        </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <Swatch color={SYNAPSE_EXCITATORY_COLOR} label="excitatory" />
-          <Swatch color={SYNAPSE_INHIBITORY_COLOR} label="inhibitory" />
-          <Swatch color={STIMULATOR_COLOR} label="stimulator" />
+          <Swatch color={CURRENT_INPUT_COLOR} label="current" />
+          <Swatch color={CLAMP_INPUT_COLOR} label="voltage clamp" />
         </div>
       </CardSection>
     </LayerCardShell>
@@ -342,11 +304,11 @@ export const NetworkLayerCard = ({ network }: { network: NetworkLayout }) => {
 
 /** The Layers tab: the viewer's cards, fed from the model data. */
 export const MorphologyLayerCards = () => {
-  const { morphology, importance, network, focus } = useMorphologyData();
+  const { morphology, importance, inputs, focus } = useMorphologyData();
   return (
     <div className="flex flex-col gap-1.5 p-2">
       <MorphologyLayerCard morphology={morphology} importance={importance} zoomed={focus !== null} />
-      <NetworkLayerCard network={network} />
+      <InputLayerCard layout={inputs} />
     </div>
   );
 };

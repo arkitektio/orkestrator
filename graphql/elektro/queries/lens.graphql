@@ -21,6 +21,8 @@ query GetExpLensAnchors($id: ID!, $within: [AnchorWindowInput!]) {
         id
         duration
         dt
+        engine
+        engineVersion
         model {
           id
           name

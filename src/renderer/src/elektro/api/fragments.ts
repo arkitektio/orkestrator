@@ -38,12 +38,6 @@
       "SparseDataset",
       "TableDataset"
     ],
-    "NetConnection": [
-      "SynapticConnection"
-    ],
-    "NetSynapse": [
-      "Exp2Synapse"
-    ],
     "Resident": [
       "AnnotationCollection",
       "ArrayDataset",
@@ -91,8 +85,8 @@
       "IdentityTransformation",
       "Lens",
       "MapAxisTransformation",
+      "Mechanism",
       "MediaStore",
-      "ModEnvironment",
       "Organization",
       "ParquetStore",
       "PointLayer",

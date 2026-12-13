@@ -17,8 +17,16 @@ export const neuronModelCounts = (model: DetailNeuronModelFragment) => {
       (sum, cell) => sum + cell.biophysics.compartments.length,
       0,
     ),
-    synapses: (config.netSynapses ?? []).length,
-    stimulators: (config.netStimulators ?? []).length,
-    connections: (config.netConnections ?? []).length,
+    mechanisms: config.mechanisms.length,
+    inputs: config.inputs.length,
+    trainable: config.cells.reduce(
+      (sum, cell) =>
+        sum +
+        cell.biophysics.compartments.reduce(
+          (n, compartment) => n + compartment.sectionParams.filter((p) => p.trainable).length,
+          0,
+        ),
+      0,
+    ),
   };
 };

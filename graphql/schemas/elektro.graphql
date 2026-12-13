@@ -935,9 +935,6 @@ type BigFileAccessGrant {
   store: String
 }
 
-"""A reference to a big file store: the id its finished upload returned."""
-scalar BigFileLike
-
 """
 A BigFileStore represents a large object stored behind the S3 datalayer.
 """
@@ -946,6 +943,14 @@ type BigFileStore {
   accessGrant: BigFileAccessGrant!
   bucket: String!
   contentType: String
+
+  """
+  What the bytes are: the hex SHA-256 composite over parts cut at a size that follows from the file's size (`digestAlgorithm`). Two files with the same digest and size hold the same bytes. Null while it is owed
+  """
+  digest: String
+
+  """How `digest` was computed: `sha256-composite`"""
+  digestAlgorithm: String
   id: ID!
   key: String!
 
@@ -957,6 +962,11 @@ type BigFileStore {
   path: String!
 
   """
+  A fingerprint of the size and three windows of the file: what a client computes before uploading, to ask whether the file may already be stored. A candidate, not a proof
+  """
+  sample: String
+
+  """
   How many bytes this store actually holds, measured when its upload was finished. Null while unfinished, or for stores written before this was recorded
   """
   sizeBytes: ByteCount
@@ -966,10 +976,12 @@ type BigFileStore {
 type BigFileUploadGrant {
   accessKey: String!
   bucket: String!
+  checksumAlgorithm: String!
   expiresIn: Int!
   key: String!
   maxBytes: ByteCount!
   originalFileName: String
+  partSize: ByteCount!
   path: String!
   region: String!
   secretKey: String!
@@ -1029,6 +1041,36 @@ An axis-aligned box as a min and a max corner, in the coordinate order of the fr
 input BoundingBoxInput {
   max: [Float!]!
   min: [Float!]!
+}
+
+"""The range a trainable parameter is fitted in."""
+type Bounds {
+  """The lower bound."""
+  lower: GenericQuantity!
+
+  """The space the parameter is optimized in."""
+  transform: BoundsTransform!
+
+  """The upper bound."""
+  upper: GenericQuantity!
+}
+
+"""The range a trainable parameter is fitted in."""
+input BoundsInput {
+  """The lower bound, a unit-bearing quantity."""
+  lower: GenericQuantity!
+
+  """The space the parameter is optimized in. LOG needs lower > 0."""
+  transform: BoundsTransform! = LOG
+
+  """The upper bound, a unit-bearing quantity."""
+  upper: GenericQuantity!
+}
+
+"""The space a trainable parameter is optimized in"""
+enum BoundsTransform {
+  LINEAR
+  LOG
 }
 
 """
@@ -1618,10 +1660,6 @@ input ConnectionInput {
   parentLocation: Float! = 1
 }
 
-enum ConnectionKind {
-  SYNAPSE
-}
-
 """Represents a 3D coordinate (in space) of a point along a section."""
 type Coord {
   """
@@ -2149,12 +2187,11 @@ input CreateLensInput {
   slices: [SliceInput!] = null
 }
 
-"""Input for creating a mod environment"""
-input CreateModEnvironmentInput {
-  description: String = null
-  mechanisms: [MechanismInput!]!
-  name: String!
-  zipFile: BigFileLike!
+"""A mechanism definition and where it came from"""
+input CreateMechanismInput {
+  converter: String = null
+  definition: JSON!
+  sourceMod: String = null
 }
 
 input CreateModelCollectionInput {
@@ -2172,7 +2209,6 @@ input CreateNeuronModelInput {
   config: ModelConfigInput!
   derivedFrom: [DerivedFromInput!] = null
   description: String = null
-  environment: ID = null
   name: String!
   parent: ID = null
 }
@@ -2843,6 +2879,25 @@ enum DistributionKind {
   UNIFORM
 }
 
+"""
+Files holding one set of bytes: the same digest and size. What keeping one of them would free is `redundantBytes`
+"""
+type DuplicateFileGroup {
+  """The bytes' digest (`BigFileStore.digest`)"""
+  digest: String!
+
+  """The files holding these bytes, oldest first"""
+  files: [File!]!
+
+  """
+  The bytes stored more than once: the size times the copies past the first
+  """
+  redundantBytes: ByteCount!
+
+  """The size of each copy, in bytes"""
+  size: ByteCount!
+}
+
 """A quantity of time (``"5 ms"``, ``"2 s"``, ``"1 hour"``)."""
 scalar Duration
 
@@ -2851,9 +2906,6 @@ scalar ElectricCurrent
 
 """An electric potential / voltage (``"-70 mV"``, ``"5 V"``)."""
 scalar ElectricPotential
-
-"""An electrical conductance (``"5 nS"``, ``"2 µS"``)."""
-scalar ElectricalConductance
 
 """An electrical resistance (``"100 MΩ"``, ``"5 GΩ"``)."""
 scalar ElectricalResistance
@@ -2941,39 +2993,6 @@ type EventsLayer implements ExperimentLayer {
   """
   timeColumn: String
   visible: Boolean!
-}
-
-"""
-Represents an exponential synapse model, which is a type of synaptic stimulus that has an exponential rise and decay. This will be used to specify the parameters of synapses in the model.
-"""
-type Exp2Synapse implements NetSynapse {
-  """The ID of the cell this synapse is located on."""
-  cell: String!
-
-  """Delay before the synapse activates."""
-  delay: Duration
-
-  """Reversal potential."""
-  e: ElectricPotential!
-
-  """The unique identifier of the synapse within the model."""
-  id: ID!
-
-  """
-  The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model.
-  """
-  location: String!
-
-  """
-  The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name.
-  """
-  position: Float!
-
-  """Rise time constant."""
-  tau1: Duration!
-
-  """Decay time constant."""
-  tau2: Duration!
 }
 
 type Experiment {
@@ -3349,6 +3368,11 @@ type File {
   descriptors: JSON!
 
   """
+  The other files of this organization holding the same bytes: the same store, or one whose `digest` and size are this file's. Empty while this file's digest is owed (`store.digest` is null), and read only -- nothing is merged; both files stand until someone deletes one
+  """
+  duplicates: [File!]!
+
+  """
   The containers this file was written from: the dataset exported to NWB, the annotation collection written to a CSV of events. The mirror of `derivedContainers`
   """
   exportedFrom(filters: FileLinkFilter): [FileLink!]!
@@ -3407,6 +3431,11 @@ input FileFilter {
 
   """Only what the workflow (its root task id) created"""
   createdUnder: ID
+
+  """
+  Filter for files that share their bytes (`store.digest` and size) with another file of the organization (`true`), or with none (`false`). A file whose digest is still owed shares with none
+  """
+  duplicated: Boolean
 
   """
   Filter to the files written out of this container -- the NWB file a dataset was exported to. The opposite direction from `sourceOf`
@@ -4152,6 +4181,48 @@ A container registered into a coordinate system: the data that can be in view of
 """
 union InViewSource = AnnotationCollection | ArrayDataset | DataArray | Lens | SparseDataset | TableDataset
 
+"""A place a waveform is played into the model."""
+type InputPort {
+  """The ID of the cell the port is on."""
+  cell: String!
+
+  """The unique identifier of the port within the model."""
+  id: ID!
+
+  """What the port injects."""
+  kind: InputPortKind!
+
+  """The section the port is on."""
+  location: String!
+
+  """The position along the section, 0 to 1."""
+  position: Float!
+}
+
+"""A place a waveform is played into the model."""
+input InputPortInput {
+  """The ID of the cell the port is on."""
+  cell: String!
+
+  """The unique identifier of the port within the model."""
+  id: ID!
+
+  """What the port injects."""
+  kind: InputPortKind! = CURRENT
+
+  """The section the port is on."""
+  location: String!
+
+  """The position along the section, 0 to 1."""
+  position: Float! = 0.5
+}
+
+"""What an input port injects: a current, or a voltage it clamps to"""
+enum InputPortKind {
+  CURRENT
+  VOLTAGE_CLAMP
+}
+
 input IntFilterLookup {
   contains: Int
   endsWith: Int
@@ -4484,13 +4555,54 @@ type MapAxisTransformation implements Transformation {
   version: Int!
 }
 
+"""
+A membrane mechanism as data: one definition, run by Jaxley and by NEURON through generated NMODL
+"""
 type Mechanism {
+  """The last check against source_mod"""
+  conversionCheck: JSON
+  converter: String
+  createdAt: DateTime!
+  creator: User
+
+  """The MechanismDefinition, as JSON"""
+  definition: JSON!
   description: String
+
+  """The variables it exposes for recording"""
+  exposures: [String!]!
+
+  """sha256 of the definition's canonical form"""
+  hash: String!
   id: ID!
+
+  """The ions it reads or writes"""
+  ions: [MechanismIon!]!
   name: String!
 
-  """The parameter ports of the mechanism"""
-  parameters: [Parameter!]!
+  """The models that pin this mechanism"""
+  neuronModels(filters: NeuronModelFilter, ordering: [NeuronModelOrder!]! = [], pagination: OffsetPaginationInput): [NeuronModel!]!
+
+  """The NMODL NEURON runs, generated from the definition"""
+  nmodl: String!
+
+  """The parameters it declares"""
+  parameters: [MechanismParameter!]!
+
+  """The .mod text the definition was converted from"""
+  sourceMod: String
+
+  """Its state variables"""
+  states: [String!]!
+
+  """The last cross-engine check"""
+  validation: JSON
+}
+
+"""What a mechanism check compared"""
+enum MechanismCheckKind {
+  CONVERSION
+  VALIDATION
 }
 
 input MechanismFilter {
@@ -4499,60 +4611,96 @@ input MechanismFilter {
   NOT: MechanismFilter
   OR: MechanismFilter
   description: StrFilterLookup
+  hash: StrFilterLookup
   id: ID
   ids: [ID!]
   name: StrFilterLookup
   search: String
 }
 
-"""
-Represents a GLOBAL mechanism parameter (NEURON GLOBAL variable, e.g. q10_hh) — shared across every instance of the mechanism, set once at the model level.
-"""
-type MechanismGlobalParam {
-  """Description of the parameter"""
-  description: String
+"""An ion a mechanism reads or writes"""
+type MechanismIon {
+  """The state that is the ion's inner concentration, for an accumulator"""
+  concentrationState: String
 
-  """The mechanism that owns this GLOBAL parameter (e.g. 'hh')."""
-  mechanism: String!
-
-  """The name of the GLOBAL parameter to set (e.g. 'q10')."""
-  param: String!
-
-  """
-  The value of the parameter, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV').
-  """
-  value: GenericQuantity!
-}
-
-"""
-Input for a GLOBAL mechanism parameter (NEURON GLOBAL variable, e.g. q10_hh) — shared across every instance of the mechanism, set once at the model level.
-"""
-input MechanismGlobalParamInput {
-  """Description of the parameter"""
-  description: String = null
-
-  """The mechanism that owns this GLOBAL parameter (e.g. 'hh')."""
-  mechanism: String!
-
-  """The name of the GLOBAL parameter to set (e.g. 'q10')."""
-  param: String!
-
-  """
-  The value of the parameter, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV').
-  """
-  value: GenericQuantity!
-}
-
-"""Input for creating a mechanism"""
-input MechanismInput {
-  description: String = null
-  name: String!
-  parameters: [ParameterInput!]!
+  """What it reads: erev, ci, co"""
+  reads: [String!]!
+  species: String!
+  valence: Int!
+  writesCurrent: Boolean!
 }
 
 input MechanismOrder @oneOf {
   createdAt: Ordering
   id: Ordering
+}
+
+"""
+A mechanism parameter set for every instance of the mechanism in the model.
+"""
+type MechanismParam {
+  """Description of the parameter"""
+  description: String
+
+  """The mechanism that owns the parameter."""
+  mechanism: String!
+
+  """The name of the parameter."""
+  param: String!
+
+  """The value, as a unit-bearing quantity."""
+  value: GenericQuantity!
+}
+
+"""
+A mechanism parameter set for every instance of the mechanism in the model.
+"""
+input MechanismParamInput {
+  """Description of the parameter"""
+  description: String = null
+
+  """The mechanism that owns the parameter."""
+  mechanism: String!
+
+  """The name of the parameter."""
+  param: String!
+
+  """
+  The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV').
+  """
+  value: GenericQuantity!
+}
+
+"""A parameter a mechanism declares"""
+type MechanismParameter {
+  """The default, in `unit`"""
+  default: Float!
+  description: String
+
+  """The parameter's dimension, e.g. conductance_density"""
+  dimension: String!
+  name: String!
+
+  """The unit its values are in, e.g. S/cm2"""
+  unit: String!
+}
+
+"""A mechanism the model pins, by name and definition hash."""
+type MechanismRef {
+  """The definition hash of the mechanism."""
+  hash: String!
+
+  """The name compartments and params refer to."""
+  name: String!
+}
+
+"""A mechanism the model pins: its name and definition hash."""
+input MechanismRefInput {
+  """The definition hash of the mechanism."""
+  hash: String!
+
+  """The name compartments and params refer to."""
+  name: String!
 }
 
 """Temporary S3 credentials for reading a media object."""
@@ -4606,31 +4754,6 @@ type MediaUploadGrant {
   store: String!
   uploadContentType: String
   uploadFileName: String!
-}
-
-type ModEnvironment {
-  description: String
-  id: ID!
-  mechanisms(filters: MechanismFilter, ordering: [MechanismOrder!]! = [], pagination: OffsetPaginationInput): [Mechanism!]!
-  name: String!
-  store: BigFileStore!
-}
-
-input ModEnvironmentFilter {
-  AND: ModEnvironmentFilter
-  DISTINCT: Boolean
-  NOT: ModEnvironmentFilter
-  OR: ModEnvironmentFilter
-  description: StrFilterLookup
-  id: ID
-  ids: [ID!]
-  name: StrFilterLookup
-  search: String
-}
-
-input ModEnvironmentOrder @oneOf {
-  createdAt: Ordering
-  id: Ordering
 }
 
 """A change made to a model."""
@@ -4704,6 +4827,9 @@ type ModelConfig {
   """
   cm: SpecificCapacitance
 
+  """Where stimuli are played into the model."""
+  inputs: [InputPort!]!
+
   """
   Model-wide default ion settings (reversal potentials / concentrations). A compartment's own ions override these by ion name.
   """
@@ -4713,18 +4839,12 @@ type ModelConfig {
   label: String
 
   """
-  GLOBAL mechanism parameters (NEURON GLOBAL variables, e.g. q10_hh), shared across every instance of the mechanism.
+  Mechanism parameters set for every instance of the mechanism in the model.
   """
-  mechanismGlobals: [MechanismGlobalParam!]!
+  mechanismParams: [MechanismParam!]!
 
-  """The list of net connections in the model."""
-  netConnections: [NetConnection!]
-
-  """The list of net stimulators in the model."""
-  netStimulators: [NetStimulator!]
-
-  """The list of net synapses in the model."""
-  netSynapses: [NetSynapse!]
+  """The mechanism definitions the model pins, by name."""
+  mechanisms: [MechanismRef!]!
 
   """
   Model-wide default axial resistivity (NEURON Ra). A section's own ra overrides this; unset falls back to NEURON's built-in 35.4 Ω·cm.
@@ -4748,6 +4868,9 @@ input ModelConfigInput {
   """
   cm: SpecificCapacitance = null
 
+  """Where stimuli are played into the model."""
+  inputs: [InputPortInput!] = []
+
   """
   Model-wide default ion settings (reversal potentials / concentrations). A compartment's own ions override these by ion name.
   """
@@ -4757,18 +4880,14 @@ input ModelConfigInput {
   label: String = null
 
   """
-  GLOBAL mechanism parameters (NEURON GLOBAL variables, e.g. q10_hh), shared across every instance of the mechanism.
+  Mechanism parameters set for every instance of the mechanism in the model.
   """
-  mechanismGlobals: [MechanismGlobalParamInput!] = []
+  mechanismParams: [MechanismParamInput!] = []
 
-  """The list of net connections in the model."""
-  netConnections: [NetConnectionInput!] = []
-
-  """The list of net stimulators in the model."""
-  netStimulators: [NetStimulatorInput!] = []
-
-  """The list of net synapses in the model."""
-  netSynapses: [NetSynapseInput!] = []
+  """
+  The mechanism definitions the model pins, by name. Every mechanism a compartment uses is one of them.
+  """
+  mechanisms: [MechanismRefInput!] = []
 
   """
   Model-wide default axial resistivity (NEURON Ra). A section's own ra overrides this; unset falls back to NEURON's built-in 35.4 Ω·cm.
@@ -4902,8 +5021,10 @@ type Mutation {
   """
   createLens(input: CreateLensInput!): Lens!
 
-  """Create a mechanism from a mod file"""
-  createModEnvironment(input: CreateModEnvironmentInput!): ModEnvironment!
+  """
+  Create a mechanism from its definition. Idempotent: the same dynamics return the existing mechanism
+  """
+  createMechanism(input: CreateMechanismInput!): Mechanism!
 
   """Create a new model collection"""
   createModelCollection(input: CreateModelCollectionInput!): ModelCollection!
@@ -5016,9 +5137,6 @@ type Mutation {
   """Delete an existing mechanism"""
   deleteMechanism(input: DeleteMechanismInput!): ID!
 
-  """Delete an existing mod environment"""
-  deleteModEnvironment(input: DeleteInput!): ID!
-
   """Delete an existing model collection"""
   deleteModelCollection(input: DeleteInput!): ID!
 
@@ -5115,6 +5233,9 @@ type Mutation {
   File table datasets in a folder. A derived table follows its primary parent
   """
   putTableDatasetsInFolder(input: AssociateInput!): Folder!
+
+  """Store the latest conversion or cross-engine check of a mechanism"""
+  recordMechanismCheck(input: RecordMechanismCheckInput!): Mechanism!
 
   """
   Reissue upload credentials for a bigfile upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit
@@ -5301,137 +5422,6 @@ type Mutation {
   updateWorkspaceMapping(input: UpdateWorkspaceMappingInput!): WorkspaceMapping!
 }
 
-"""Base class for net connection parameters."""
-interface NetConnection {
-  """The delay for the connection."""
-  delay: Duration
-
-  """The unique identifier of the connection within the model."""
-  id: ID!
-
-  """The threshold for the connection."""
-  threshold: ElectricPotential
-
-  """The weight (conductance) of the connection."""
-  weight: ElectricalConductance
-}
-
-"""
-Input for a synaptic connection between two cells in the model. Each connection has a pre-synaptic cell (the net stimulator) and a post-synaptic cell (the synapse).
-"""
-input NetConnectionInput {
-  """The delay for the connection."""
-  delay: Duration = null
-
-  """The unique identifier of the connection within the model."""
-  id: ID!
-
-  """The kind of connection to create."""
-  kind: ConnectionKind! = SYNAPSE
-
-  """
-  The ID of the net stimulator that is the pre-synaptic cell in this connection.
-  """
-  netStimulator: ID!
-
-  """
-  The ID of the synapse that is the post-synaptic cell in this connection.
-  """
-  synapse: ID!
-
-  """The threshold for the connection."""
-  threshold: ElectricPotential = null
-
-  """The weight (conductance) of the connection."""
-  weight: ElectricalConductance = null
-}
-
-"""
-Represents a net stimulator in the model. This will be used to specify the parameters of stimulators in the model.
-"""
-type NetStimulator {
-  """The unique identifier of the stimulator within the model."""
-  id: ID!
-
-  """Interval between spikes."""
-  interval: Duration
-
-  """Number of spikes to emit."""
-  number: Int!
-
-  """Start time of the first spike."""
-  start: Duration!
-}
-
-"""
-Input for a net stimulator in the model. This specifies the parameters of stimulators that drive synaptic connections.
-"""
-input NetStimulatorInput {
-  """The unique identifier of the stimulator within the model."""
-  id: ID!
-
-  """Interval between spikes."""
-  interval: Duration = null
-
-  """Number of spikes to emit."""
-  number: Int! = 1
-
-  """Start time of the first spike."""
-  start: Duration! = "100 ms"
-}
-
-"""Base class for synaptic stimulus parameters."""
-interface NetSynapse {
-  """The ID of the cell this synapse is located on."""
-  cell: String!
-
-  """The unique identifier of the synapse within the model."""
-  id: ID!
-
-  """
-  The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model.
-  """
-  location: String!
-
-  """
-  The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name.
-  """
-  position: Float!
-}
-
-"""
-Input for an exponential synapse, a synaptic stimulus with an exponential rise and decay. This specifies the parameters of synapses in the model.
-"""
-input NetSynapseInput {
-  """The ID of the cell this synapse is located on."""
-  cell: ID!
-
-  """Reversal potential."""
-  e: ElectricPotential!
-
-  """The unique identifier of the synapse within the model."""
-  id: ID!
-
-  """The kind of synapse model to use."""
-  kind: SynapseKind! = EXP2SYN
-
-  """
-  The location on the cell where the synapse is located. This can be a section name, a segment number, or a more complex specification depending on the model.
-  """
-  location: ID!
-
-  """
-  The position along the section where the synapse is located, specified as a value between 0 and 1. This is only relevant if the location is specified as a section name.
-  """
-  position: Float! = 0.5
-
-  """Rise time constant."""
-  tau1: Duration!
-
-  """Decay time constant."""
-  tau2: Duration!
-}
-
 type NeuronModel {
   changes(to: ID = null): [Change!]!
   comparisons: [Comparison!]!
@@ -5461,9 +5451,11 @@ type NeuronModel {
   This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@elektro/n_samples`). The keys are the ones elektro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
   """
   descriptors: JSON!
-  environment: ModEnvironment!
   id: ID!
   mappings(filters: WorkspaceMappingFilter, ordering: [WorkspaceMappingOrder!]! = [], pagination: OffsetPaginationInput): [WorkspaceMapping!]!
+
+  """The mechanism definitions the model pins"""
+  mechanisms(filters: MechanismFilter, ordering: [MechanismOrder!]! = [], pagination: OffsetPaginationInput): [Mechanism!]!
   modelCollections(filters: ModelCollectionFilter, ordering: [ModelCollectionOrder!]! = [], pagination: OffsetPaginationInput): [ModelCollection!]
   name: String!
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
@@ -5596,40 +5588,6 @@ type Organization {
 
   """The organization across issuers and services: `<issuer>#<org>`"""
   identifier: String!
-}
-
-"""A parameter port of a mechanism"""
-type Parameter {
-  default: Any
-  description: String
-  dimension: Dimension
-  key: String!
-  kind: ParameterKind!
-  label: String
-  nullable: Boolean!
-  proposedUnits: [Unit!]
-  referenceUnit: Unit
-}
-
-"""A parameter port of a mechanism"""
-input ParameterInput {
-  default: Any = null
-  description: String = null
-  dimension: Dimension = null
-  key: String!
-  kind: ParameterKind! = FLOAT
-  label: String = null
-  nullable: Boolean! = false
-  proposedUnits: [Unit!] = null
-  referenceUnit: Unit = null
-}
-
-"""The kind of a mechanism parameter."""
-enum ParameterKind {
-  BOOL
-  FLOAT
-  INT
-  STRING
 }
 
 """Temporary S3 credentials for reading a parquet object."""
@@ -6017,6 +5975,16 @@ type Query {
     id: ID!
   ): File!
 
+  """
+  The files of this organization that may already hold a file a client is about to upload: the same size and the same `sample` (the SHA-256 of the size and the first, middle and last 4 MiB -- `BigFileStore.sample`). A candidate, not a proof: a candidate whose `store.digest` is known can be compared with the client's own digest of the whole file. Oldest first
+  """
+  fileCandidates(sample: String!, size: ByteCount!): [File!]!
+
+  """
+  The sets of files of this organization holding the same bytes (the same `store.digest` and size), most redundant bytes first. Files whose digest is still owed are in none: `digest_bigfiles` records it
+  """
+  fileDuplicateGroups(pagination: OffsetPaginationInput = null): [DuplicateFileGroup!]!
+
   """Get a single file link by ID"""
   fileLink(
     """The unique identifier of an object"""
@@ -6066,8 +6034,6 @@ type Query {
   lineageGraph(coordinateSystem: ID!, maxDepth: Int = null): LineageGraph!
   mechanism(id: ID!): Mechanism!
   mechanisms(filters: MechanismFilter, ordering: [MechanismOrder!]! = [], pagination: OffsetPaginationInput): [Mechanism!]!
-  modEnvironment(id: ID!): ModEnvironment!
-  modEnvironments(filters: ModEnvironmentFilter, ordering: [ModEnvironmentOrder!]! = [], pagination: OffsetPaginationInput): [ModEnvironment!]!
   modelCollection(
     """The unique identifier of an object"""
     id: ID!
@@ -6158,9 +6124,17 @@ type Query {
 """The Color scalar type represents a color as a list of 4 values RGBA"""
 scalar RGBAColor
 
+"""The result of checking a mechanism"""
+input RecordMechanismCheckInput {
+  kind: MechanismCheckKind!
+  mechanism: ID!
+  result: JSON!
+}
+
 enum RecordingKind {
   CURRENT
   INA
+  STATE
   TIME
   UNKNOWN
   VOLTAGE
@@ -6188,6 +6162,11 @@ type RecordingSite {
 
   """The normalized position along the section, 0 to 1"""
   position: Float
+
+  """
+  For kind STATE: '<mechanism>.<state or exposure>' of a mechanism the model pins
+  """
+  variable: String
 }
 
 """
@@ -6200,6 +6179,7 @@ input RecordingSiteInput {
   location: String = null
   model: ID!
   position: Float = null
+  variable: String = null
 }
 
 input RefreshUploadInput {
@@ -6673,6 +6653,9 @@ input SectionInput {
 Represents a section parameter mapping for a biophysics model. (this will be set on the mechanisms of the compartments of the model)
 """
 type SectionParamMap {
+  """The range a fit keeps it in."""
+  bounds: Bounds
+
   """Description of the parameter"""
   description: String
 
@@ -6686,12 +6669,18 @@ type SectionParamMap {
 
   """The name of the parameter to set."""
   param: String!
+
+  """Whether a fit may change it."""
+  trainable: Boolean!
 }
 
 """
 Input for a section parameter mapping of a biophysics model. (this will be set on the mechanisms of the compartments of the model)
 """
 input SectionParamMapInput {
+  """The range a fit keeps it in. Required when trainable."""
+  bounds: BoundsInput = null
+
   """Description of the parameter"""
   description: String = null
 
@@ -6705,6 +6694,9 @@ input SectionParamMapInput {
 
   """The name of the parameter to set."""
   param: String!
+
+  """Whether a fit may change this parameter."""
+  trainable: Boolean! = false
 }
 
 """Where along one axis a transformation applies"""
@@ -6928,6 +6920,12 @@ type SharedObject {
   object: ID!
 }
 
+"""The engine that integrated a model"""
+enum SimulationEngine {
+  JAXLEY
+  NEURON
+}
+
 """
 The integrator truth: the anchored values were computed by integrating a neuron model -- the model, NEURON's dt and tstop. elektro's own spoke, the synthetic rig. A run is its clock: the outputs timed onto one clock are one run, and agree on it
 """
@@ -6939,6 +6937,12 @@ type SimulationState {
 
   """How long the model was run for (NEURON's tstop)"""
   duration: Duration!
+
+  """The engine that integrated the model"""
+  engine: SimulationEngine!
+
+  """The engine's version"""
+  engineVersion: String
   id: ID!
 
   """The neuron model that was integrated"""
@@ -6951,6 +6955,8 @@ The anchored values were COMPUTED, by integrating a neuron model: the model that
 input SimulationStateInput {
   dt: Duration = null
   duration: Duration!
+  engine: SimulationEngine! = NEURON
+  engineVersion: String = null
   model: ID!
 }
 
@@ -7507,6 +7513,9 @@ type StimulusSite {
   """The id of the cell, one of the cells the model declares"""
   cell: String
   id: ID!
+
+  """The id of the model's input port the values were played into"""
+  inputPort: String
   kind: StimulusKind!
 
   """
@@ -7529,6 +7538,7 @@ A place on a neuron model where the anchored values were INJECTED: the model it 
 """
 input StimulusSiteInput {
   cell: String = null
+  inputPort: String = null
   kind: StimulusKind! = CURRENT
   label: String = null
   location: String = null
@@ -7564,38 +7574,6 @@ type Subscription {
 
   """Subscribe to real-time file updates"""
   files(folder: ID = null): FileEvent!
-}
-
-enum SynapseKind {
-  EXP2SYN
-  GABAA
-}
-
-"""
-Represents a synaptic connection between two cells in the model. This will be used to specify the connections between cells in the model, where each connection has a pre-synaptic cell (the net stimulator) and a post-synaptic cell (the synapse).
-"""
-type SynapticConnection implements NetConnection {
-  """The delay for the connection."""
-  delay: Duration
-
-  """The unique identifier of the connection within the model."""
-  id: ID!
-
-  """
-  The ID of the net stimulator that is the pre-synaptic cell in this connection.
-  """
-  netStimulator: ID!
-
-  """
-  The ID of the synapse that is the post-synaptic cell in this connection.
-  """
-  synapse: ID!
-
-  """The threshold for the connection."""
-  threshold: ElectricPotential
-
-  """The weight (conductance) of the connection."""
-  weight: ElectricalConductance
 }
 
 """
@@ -8821,7 +8799,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AffineTransformation | Annotation | AnnotationCollection | AnnotationLayer | App | ArrayDataset | Axis | BigFileStore | ByDimensionTransformation | ChannelLabel | Client | Column | CoordinateAnchor | CoordinateSystem | DataArray | EventsLayer | FieldTransformation | File | FileLink | Folder | HeatmapLayer | IdentityTransformation | Lens | MapAxisTransformation | MediaStore | ModEnvironment | Organization | ParquetStore | PointLayer | RecordingSite | Release | RigState | RotationTransformation | ScaleTransformation | SequenceTransformation | SeriesLayer | SimulationState | SparseArray | SparseAxisReference | SparseDataset | SparseStore | SpikesLayer | StimulusSite | TableDataset | TraceLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | ValueUnit | WaveformLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AffineTransformation | Annotation | AnnotationCollection | AnnotationLayer | App | ArrayDataset | Axis | BigFileStore | ByDimensionTransformation | ChannelLabel | Client | Column | CoordinateAnchor | CoordinateSystem | DataArray | EventsLayer | FieldTransformation | File | FileLink | Folder | HeatmapLayer | IdentityTransformation | Lens | MapAxisTransformation | Mechanism | MediaStore | Organization | ParquetStore | PointLayer | RecordingSite | Release | RigState | RotationTransformation | ScaleTransformation | SequenceTransformation | SeriesLayer | SimulationState | SparseArray | SparseAxisReference | SparseDataset | SparseStore | SpikesLayer | StimulusSite | TableDataset | TraceLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | ValueUnit | WaveformLayer | ZarrStore
 
 type _Service {
   sdl: String!

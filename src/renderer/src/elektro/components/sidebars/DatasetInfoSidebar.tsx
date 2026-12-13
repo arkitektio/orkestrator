@@ -68,6 +68,10 @@ export const DatasetInfoSidebar = ({ dataset }: { dataset: PageDataset }) => {
               </ElektroNeuronModel.DetailLink>
             }
           />
+          <Fact
+            label="Engine"
+            value={[dataset.simulation.engine.toLowerCase(), dataset.simulation.engineVersion].filter(Boolean).join(" ")}
+          />
           <Fact label="Duration" value={formatDisplay(dataset.simulation.duration)} />
           <Fact label="dt" value={dataset.simulation.dt ? formatDisplay(dataset.simulation.dt) : null} />
         </div>

@@ -22,7 +22,8 @@ const SessionCard = ({ session }: { session: NeuronModelSessionFragment }) => {
   const { open, opening, ready } = useOpenClockOnTimeline();
   const { clock, datasets } = session;
   // Every dataset of one run shares its integration; the first one says it.
-  const duration = datasets.find((dataset) => dataset.simulation)?.simulation?.duration;
+  const simulation = datasets.find((dataset) => dataset.simulation)?.simulation;
+  const duration = simulation?.duration;
 
   return (
     <div className="flex flex-col gap-2 rounded-md border px-3 py-2">
@@ -32,7 +33,7 @@ const SessionCard = ({ session }: { session: NeuronModelSessionFragment }) => {
         </p>
         {duration && (
           <span className="shrink-0 font-mono text-xs text-muted-foreground">
-            {formatDisplay(duration)}
+            {simulation.engine.toLowerCase()} · {formatDisplay(duration)}
           </span>
         )}
       </div>

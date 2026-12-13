@@ -1,0 +1,9 @@
+mutation CreateMechanism($input: CreateMechanismInput!) {
+  createMechanism(input: $input) {
+    ...Mechanism
+  }
+}
+
+mutation DeleteMechanism($id: ID!) {
+  deleteMechanism(input: { id: $id })
+}

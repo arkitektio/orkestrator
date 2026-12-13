@@ -6,7 +6,7 @@ import {
   pointAlong,
   type MorphologySectionInput,
 } from "./buildMorphology";
-import { buildNetworkLayout } from "./networkLayout";
+import { buildInputLayout } from "./inputLayout";
 import { sectionColors } from "./colouring";
 
 const cell = (sections: MorphologySectionInput[]) => [
@@ -169,29 +169,24 @@ describe("pointAlong / locationOf", () => {
   });
 });
 
-describe("buildNetworkLayout on the morphology", () => {
-  it("places synapses on the real polyline, lifted to the hull", () => {
+describe("buildInputLayout on the morphology", () => {
+  it("places input ports on the real polyline, lifted to the hull", () => {
     const morph = buildMorphology(
       cell([{ id: "d", diam: "2 µm", coords: [coord(0, 0, 0), coord(100, 0, 0)] }]),
     );
-    const net = buildNetworkLayout(
-      {
-        netSynapses: [
-          { id: "s1", location: "d", position: 0.5, e: "0 mV" },
-          { id: "s2", location: "missing", position: 0.5, e: "-80 mV" },
-        ] as never,
-        netStimulators: [],
-        netConnections: [],
-      },
+    const layout = buildInputLayout(
+      [
+        { id: "i1", kind: "CURRENT", cell: "c", location: "d", position: 0.5 },
+        { id: "i2", kind: "VOLTAGE_CLAMP", cell: "c", location: "missing", position: 0.5 },
+      ] as never,
       morph,
     );
-    expect(net.unmatchedSynapses).toBe(1);
-    const [placed] = net.synapses;
-    expect(placed.excitatory).toBe(true);
+    expect(layout.unmatched).toBe(1);
+    const [placed] = layout.inputs;
     expect(placed.point.x).toBeCloseTo(50);
     // Radius 1 µm + marker radius off the axis.
     const offAxis = Math.hypot(placed.point.y, placed.point.z);
-    expect(offAxis).toBeCloseTo(1 + net.markerRadius);
+    expect(offAxis).toBeCloseTo(1 + layout.markerRadius);
   });
 });
 

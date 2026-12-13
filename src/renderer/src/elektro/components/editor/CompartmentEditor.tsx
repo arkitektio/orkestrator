@@ -101,6 +101,7 @@ export const CompartmentEditor = ({
       <Label className="text-xs">Section parameters</Label>
       <SectionParamsEditor
         value={compartment.sectionParams}
+        mechanisms={compartment.mechanisms}
         onChange={(sectionParams) => onChange({ sectionParams })}
       />
     </div>

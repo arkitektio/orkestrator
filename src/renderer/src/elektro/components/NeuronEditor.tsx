@@ -7,25 +7,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/core/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/core/ui/tabs";
 import { Check, Copy, GitBranch, HelpCircle, Pencil, Save, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { toast } from "@/core/notify";
 import { v4 as uuidv4 } from 'uuid';
 import { useDialog } from "@/core/dialogs/registry";
 import { toBase } from "@/core/util/quantities";
 import { DetailNeuronModelFragment, SectionFragment } from "../api/graphql";
 import {
   EditableCompartment,
+  EditableMechanismPin,
   EditableModelConfig,
   EditableModelWide,
-  EditableNetConnection,
-  EditableNetStimulator,
-  EditableNetSynapse,
 } from "../lib/modelSerialization";
 import { CompartmentEditor } from "./editor/CompartmentEditor";
+import { InputPortsEditor } from "./editor/InputPortsEditor";
 import { MechanismCatalogProvider } from "./editor/MechanismCatalog";
 import { ModelConfigPanel } from "./editor/ModelConfigPanel";
-import { NetworkEditor } from "./editor/NetworkEditor";
 import { MorphologyModeControls } from "./morphology/chrome/MorphologyModeControls";
 import { MorphologyScaleBar } from "./morphology/chrome/MorphologyScaleBar";
 import {
@@ -35,12 +32,12 @@ import {
 } from "./morphology/chrome/MorphologyShortcuts";
 import { EditorHandles, type HoverFeed } from "./morphology/gpu/EditorHandles";
 import { MorphologyCanvas } from "./morphology/gpu/MorphologyCanvas";
-import { NetworkMarks } from "./morphology/gpu/NetworkMarks";
+import { InputMarks } from "./morphology/gpu/InputMarks";
 import { SectionTubes } from "./morphology/gpu/SectionTubes";
-import { MorphologyLayerCard, NetworkLayerCard } from "./morphology/layers/MorphologyLayerCards";
+import { InputLayerCard, MorphologyLayerCard } from "./morphology/layers/MorphologyLayerCards";
 import { buildMorphology, locationOf } from "./morphology/model/buildMorphology";
 import { compartmentColors, sectionColor, sectionColors } from "./morphology/model/colouring";
-import { buildNetworkLayout } from "./morphology/model/networkLayout";
+import { buildInputLayout } from "./morphology/model/inputLayout";
 import { createMorphologyStore, MorphologyStoreContext } from "./morphology/stores/morphologyStore";
 import { useWebGPUGate } from "@/core/data/scene/gpu/useWebGPUGate";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
@@ -112,13 +109,16 @@ export const NeuronEditor = ({
     ra: initialModel.config.ra,
     cm: initialModel.config.cm,
     ions: initialModel.config.ions ?? [],
-    mechanismGlobals: initialModel.config.mechanismGlobals ?? [],
-    netSynapses: initialModel.config.netSynapses ?? [],
-    netStimulators: initialModel.config.netStimulators ?? [],
-    netConnections: initialModel.config.netConnections ?? [],
+    mechanisms: initialModel.config.mechanisms,
+    inputs: initialModel.config.inputs,
+    mechanismParams: initialModel.config.mechanismParams,
   }));
   const patchModelWide = (update: Partial<EditableModelWide>) =>
     setModelWide(prev => ({ ...prev, ...update }));
+  const setPins = useCallback(
+    (mechanisms: EditableMechanismPin[]) => setModelWide((prev) => ({ ...prev, mechanisms })),
+    [],
+  );
 
   // We need a way to update a specific section in the deep structure
   // Or we just flatten them into a list and reconstruct?
@@ -341,94 +341,6 @@ export const NeuronEditor = ({
     }
   };
 
-  // --- Network layer CRUD (model-config level; round-trips via modelWide) ---
-
-  const synapses = modelWide.netSynapses ?? [];
-  const stimulators = modelWide.netStimulators ?? [];
-  const connections = modelWide.netConnections ?? [];
-
-  const addSynapse = () => {
-    const newSynapse: EditableNetSynapse = {
-      __typename: "Exp2Synapse",
-      id: uuidv4(),
-      cell: activeCellId ?? "",
-      location: sections[0]?.id ?? "",
-      position: 0.5,
-      e: "0 mV",
-      tau1: "0.5 ms",
-      tau2: "2 ms",
-      delay: null,
-    };
-    patchModelWide({ netSynapses: [...synapses, newSynapse] });
-  };
-  const updateSynapse = (id: string, update: Partial<EditableNetSynapse>) =>
-    patchModelWide({
-      netSynapses: synapses.map((s) => (s.id === id ? { ...s, ...update } : s)),
-    });
-  const removeSynapse = (id: string) => {
-    patchModelWide({
-      netSynapses: synapses.filter((s) => s.id !== id),
-      // Drop connections that referenced the removed synapse.
-      netConnections: connections.filter((c) => c.synapse !== id),
-    });
-  };
-
-  const addStimulator = () => {
-    const newStimulator: EditableNetStimulator = {
-      __typename: "NetStimulator",
-      id: uuidv4(),
-      start: "100 ms",
-      number: 1,
-      interval: null,
-    };
-    patchModelWide({ netStimulators: [...stimulators, newStimulator] });
-  };
-  const updateStimulator = (
-    id: string,
-    update: Partial<EditableNetStimulator>,
-  ) =>
-    patchModelWide({
-      netStimulators: stimulators.map((s) =>
-        s.id === id ? { ...s, ...update } : s,
-      ),
-    });
-  const removeStimulator = (id: string) => {
-    patchModelWide({
-      netStimulators: stimulators.filter((s) => s.id !== id),
-      netConnections: connections.filter((c) => c.netStimulator !== id),
-    });
-  };
-
-  const addConnection = () => {
-    if (stimulators.length === 0 || synapses.length === 0) {
-      toast.error("Add a stimulator and a synapse first");
-      return;
-    }
-    const newConnection: EditableNetConnection = {
-      __typename: "SynapticConnection",
-      id: uuidv4(),
-      netStimulator: stimulators[0].id,
-      synapse: synapses[0].id,
-      weight: "0.001 µS",
-      delay: null,
-      threshold: null,
-    };
-    patchModelWide({ netConnections: [...connections, newConnection] });
-  };
-  const updateConnection = (
-    id: string,
-    update: Partial<EditableNetConnection>,
-  ) =>
-    patchModelWide({
-      netConnections: connections.map((c) =>
-        c.id === id ? { ...c, ...update } : c,
-      ),
-    });
-  const removeConnection = (id: string) =>
-    patchModelWide({
-      netConnections: connections.filter((c) => c.id !== id),
-    });
-
   // Compartment id → CSS color, so the live 3D view (and the section swatches)
   // reflect compartment colors as they're edited.
   const categoryColor = useMemo(
@@ -474,16 +386,19 @@ export const NeuronEditor = ({
     [selectedSectionId],
   );
 
-  // Network layer (synapses / stimulators / connections) — placed against the
-  // live morphology so it tracks edits, from the net data being edited here.
-  const network = useMemo(
-    () => buildNetworkLayout(modelWide, morphology),
-    [modelWide, morphology],
+  // Input ports, placed against the live morphology so they track edits.
+  const inputLayout = useMemo(
+    () => buildInputLayout(modelWide.inputs, morphology),
+    [modelWide.inputs, morphology],
+  );
+  const sectionsByCell = useMemo(
+    () => new Map(cells.map((cell) => [cell.id, cell.topology.sections.map((s) => s.id)] as const)),
+    [cells],
   );
 
   return (
     <MorphologyStoreContext.Provider value={viewStore}>
-    <MechanismCatalogProvider>
+    <MechanismCatalogProvider pins={modelWide.mechanisms} onPinsChange={setPins} seed={initialModel.mechanisms}>
     <div className="dark text-foreground w-full h-full relative overflow-hidden rounded-lg bg-black">
       <div className="absolute top-4 left-4 z-10 flex flex-col gap-2 w-80 max-h-[calc(100vh-2rem)]">
         <Card className="p-4 flex flex-col gap-4 h-full bg-card/95 backdrop-blur-sm">
@@ -533,7 +448,7 @@ export const NeuronEditor = ({
             <TabsList className="grid grid-cols-4 flex-none">
               <TabsTrigger value="topology" className="text-xs">Topology</TabsTrigger>
               <TabsTrigger value="biophysics" className="text-xs">Biophysics</TabsTrigger>
-              <TabsTrigger value="network" className="text-xs">Network</TabsTrigger>
+              <TabsTrigger value="inputs" className="text-xs">Inputs</TabsTrigger>
               <TabsTrigger value="model" className="text-xs">Model</TabsTrigger>
             </TabsList>
 
@@ -789,21 +704,11 @@ export const NeuronEditor = ({
               )}
             </TabsContent>
 
-            <TabsContent value="network" className="flex-1 overflow-y-auto pr-2 -mr-2 mt-2">
-              <NetworkEditor
-                synapses={synapses}
-                stimulators={stimulators}
-                connections={connections}
-                sectionIds={sections.map((s) => s.id)}
-                onAddSynapse={addSynapse}
-                onUpdateSynapse={updateSynapse}
-                onRemoveSynapse={removeSynapse}
-                onAddStimulator={addStimulator}
-                onUpdateStimulator={updateStimulator}
-                onRemoveStimulator={removeStimulator}
-                onAddConnection={addConnection}
-                onUpdateConnection={updateConnection}
-                onRemoveConnection={removeConnection}
+            <TabsContent value="inputs" className="flex-1 overflow-y-auto pr-2 -mr-2 mt-2">
+              <InputPortsEditor
+                value={modelWide.inputs}
+                sectionsByCell={sectionsByCell}
+                onChange={(inputs) => patchModelWide({ inputs })}
               />
             </TabsContent>
 
@@ -832,7 +737,7 @@ export const NeuronEditor = ({
             }}
             onSectionMove={(hit) => hoverFeed.current?.(hit)}
           />
-          <NetworkMarks network={network} />
+          <InputMarks layout={inputLayout} />
           <EditorHandles
             hoverFeed={hoverFeed}
             selected={selectedSection}
@@ -848,7 +753,7 @@ export const NeuronEditor = ({
       {/* The viewer's layer cards, floating: the editor has no sidebar. */}
       <div className="pointer-events-auto absolute right-2 top-2 z-10 flex w-64 flex-col gap-1.5">
         <MorphologyLayerCard morphology={morphology} importance={null} />
-        <NetworkLayerCard network={network} />
+        <InputLayerCard layout={inputLayout} />
       </div>
 
       <MorphologyScaleBar />

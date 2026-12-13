@@ -48,11 +48,38 @@ fragment Ion on Ion {
   externalConcentration
 }
 
-fragment MechanismGlobalParam on MechanismGlobalParam {
+fragment MechanismParam on MechanismParam {
   mechanism
   param
   value
   description
+}
+
+fragment InputPort on InputPort {
+  id
+  kind
+  cell
+  location
+  position
+}
+
+fragment SectionParamMap on SectionParamMap {
+  mechanism
+  param
+  distribution {
+    kind
+    value
+    proximalValue
+    distalValue
+    expression
+  }
+  description
+  trainable
+  bounds {
+    lower
+    upper
+    transform
+  }
 }
 
 fragment Compartment on Compartment {
@@ -63,12 +90,7 @@ fragment Compartment on Compartment {
     ...Ion
   }
   sectionParams {
-    mechanism
-    param
-    distribution {
-      value
-    }
-    description
+    ...SectionParamMap
   }
 }
 
@@ -97,7 +119,7 @@ fragment ProvenanceEntry on ProvenanceEntry {
 # What draws a model: its id, name, configuration and the section-dominance
 # heatmap. Everything a model elsewhere needs — a display chip, an inline section
 # viewer, the model under a cell or section page — and nothing of its runs,
-# comparisons, environment or provenance, which only its own page shows.
+# comparisons, mechanisms or provenance, which only its own page shows.
 fragment MorphologyModel on NeuronModel {
   id
   name
@@ -110,8 +132,15 @@ fragment MorphologyModel on NeuronModel {
     ions {
       ...Ion
     }
-    mechanismGlobals {
-      ...MechanismGlobalParam
+    mechanisms {
+      name
+      hash
+    }
+    inputs {
+      ...InputPort
+    }
+    mechanismParams {
+      ...MechanismParam
     }
     cells {
       id
@@ -126,34 +155,6 @@ fragment MorphologyModel on NeuronModel {
         sections {
           ...Section
         }
-      }
-    }
-    netSynapses {
-      id
-      cell
-      location
-      position
-      ... on Exp2Synapse {
-        tau1
-        tau2
-        e
-        delay
-      }
-    }
-    netStimulators {
-      id
-      interval
-      number
-      start
-    }
-    netConnections {
-      id
-      delay
-      weight
-      threshold
-      ... on SynapticConnection {
-        netStimulator
-        synapse
       }
     }
   }
@@ -183,8 +184,9 @@ fragment DetailNeuronModel on NeuronModel {
   sessions {
     ...NeuronModelSession
   }
-  environment {
-    ...ModEnvironment
+  # The exact definitions the config's pins name.
+  mechanisms {
+    ...ListMechanism
   }
   provenanceEntries {
     ...ProvenanceEntry

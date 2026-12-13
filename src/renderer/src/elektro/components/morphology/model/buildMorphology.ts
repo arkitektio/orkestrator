@@ -3,7 +3,7 @@ import { toBase } from "@/core/util/quantities";
 
 /**
  * A neuron model's morphology, in world µm — the one geometry both the viewer
- * and the editor draw, pick against and anchor the network layer on.
+ * and the editor draw, pick against and anchor the input ports on.
  *
  * ## Real coordinates first, the synthetic layout as the fallback
  *

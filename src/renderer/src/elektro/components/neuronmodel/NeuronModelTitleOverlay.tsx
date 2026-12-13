@@ -19,7 +19,6 @@ export const NeuronModelTitleOverlay = ({
   model: DetailNeuronModelFragment;
 }) => {
   const counts = neuronModelCounts(model);
-  const hasNetwork = counts.synapses + counts.stimulators + counts.connections > 0;
 
   return (
     <div className="dark text-foreground pointer-events-none absolute left-3 top-3 z-40 flex w-[50%] flex-col gap-0.5">
@@ -36,9 +35,14 @@ export const NeuronModelTitleOverlay = ({
           {counts.cells} {counts.cells === 1 ? "cell" : "cells"}
         </span>
         <span className="shrink-0">{counts.sections} sections</span>
-        {hasNetwork && (
+        {counts.inputs > 0 && (
+          <span className="shrink-0">
+            {counts.inputs} {counts.inputs === 1 ? "input" : "inputs"}
+          </span>
+        )}
+        {counts.trainable > 0 && (
           <Badge variant="outline" className="font-sans text-[0.625rem]">
-            network
+            trainable
           </Badge>
         )}
       </div>

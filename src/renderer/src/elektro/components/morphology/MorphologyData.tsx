@@ -8,7 +8,7 @@ import { type ImportanceColors, useImportanceColors } from "../../lib/importance
 import { buildMorphology, type Morphology } from "./model/buildMorphology";
 import { compartmentColors } from "./model/colouring";
 import { type Frame, focusFrame, wholeFrame } from "./model/focus";
-import { buildNetworkLayout, type NetworkLayout } from "./model/networkLayout";
+import { buildInputLayout, type InputLayout } from "./model/inputLayout";
 import { useMorphologyStore } from "./stores/morphologyStore";
 
 /**
@@ -20,7 +20,7 @@ import { useMorphologyStore } from "./stores/morphologyStore";
 export type MorphologyData = {
   model: MorphologyModelFragment;
   morphology: Morphology;
-  network: NetworkLayout;
+  inputs: InputLayout;
   /** Compartment id → CSS colour, for the compartments that set one. */
   compartments: Map<string, string>;
   compartmentMap: Record<string, CompartmentFragment>;
@@ -54,9 +54,9 @@ export const MorphologyDataProvider = ({
 }) => {
   const cells = model.config.cells;
   const morphology = useMemo(() => buildMorphology(cells), [cells]);
-  const network = useMemo(
-    () => buildNetworkLayout(model.config, morphology),
-    [model.config, morphology],
+  const inputs = useMemo(
+    () => buildInputLayout(model.config.inputs, morphology),
+    [model.config.inputs, morphology],
   );
   // By value: a page that rebuilds its id list each render must not re-frame.
   const focusKey = focusIds ? focusIds.join("\u0000") : null;
@@ -88,8 +88,8 @@ export const MorphologyDataProvider = ({
   );
 
   const value = useMemo(
-    () => ({ model, morphology, network, importance, focus, frame, ...derived }),
-    [model, morphology, network, importance, focus, frame, derived],
+    () => ({ model, morphology, inputs, importance, focus, frame, ...derived }),
+    [model, morphology, inputs, importance, focus, frame, derived],
   );
 
   return <MorphologyDataContext.Provider value={value}>{children}</MorphologyDataContext.Provider>;

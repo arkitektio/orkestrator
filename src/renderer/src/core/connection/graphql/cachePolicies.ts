@@ -140,7 +140,6 @@ export const ELEKTRO_PAGINATED_FIELDS: PaginatedFieldMap = {
   layers: ["filters"],
   lenses: ["filters", "ordering"],
   mechanisms: ["filters", "ordering"],
-  modEnvironments: ["filters", "ordering"],
   modelCollections: ["filters", "ordering"],
   modelWorkspaces: ["filters", "ordering"],
   myfiles: ["filters", "ordering"],
@@ -315,6 +314,9 @@ export const ELEKTRO_TYPE_POLICIES: TypePolicies = {
   ...buildOffsetPaginationPolicies(ELEKTRO_PAGINATED_FIELDS),
   Cell: { keyFields: compoundKey },
   Section: { keyFields: compoundKey },
+  // Ids that are names within one model (every model has a `soma`, may have `input1`): embedded, never merged.
+  Compartment: { keyFields: false },
+  InputPort: { keyFields: false },
 };
 export const FLUSS_TYPE_POLICIES = buildOffsetPaginationPolicies(FLUSS_PAGINATED_FIELDS);
 export const KABINET_TYPE_POLICIES = buildOffsetPaginationPolicies(KABINET_PAGINATED_FIELDS);

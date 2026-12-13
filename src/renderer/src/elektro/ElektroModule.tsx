@@ -20,12 +20,10 @@ import ArrayDatasetPage from "./pages/ArrayDatasetPage";
 import ArrayDatasetSpecPage from "./pages/ArrayDatasetSpecPage";
 import ArrayDatasetsPage from "./pages/ArrayDatasetsPage";
 import { MechanismPage } from "./pages/MechanismPage";
-import { EnvironmentPage } from "./pages/EnvironmentPage";
 import { ElektroZarrStoreProvider } from "./components/store/ElektroZarrStoreProvider";
 import { ElektroParquetProvider } from "./components/store/parquetEngine";
 import { NotFound } from "@/core/layout/fallbacks/NotFound";
 import MechanismsPage from "./pages/MechanismsPage";
-import EnvironmentsPage from "./pages/EnvironmentsPage";
 interface Props { }
 
 export const ElektroModule: React.FC<Props> = () => {
@@ -57,11 +55,9 @@ export const ElektroModule: React.FC<Props> = () => {
         <Route path="experiments" element={<ExperimentsPage />} />
         <Route path="neuronmodels" element={<NeuronModelsPage />} />
         <Route path="mechanisms/:id" element={<MechanismPage />} />
-        <Route path="environments/:id" element={<EnvironmentPage />} />
         <Route path="modelcollections" element={<ModelCollectionsPage />} />
         <Route index element={<HomePage />} />
         <Route path="mechanisms" element={<MechanismsPage />} />
-        <Route path="environments" element={<EnvironmentsPage />} />
         {/* Cells and sections belong to a neuron model. */}
         <Route path="cells" element={<Navigate to="../neuronmodels" relative="path" replace />} />
         <Route path="sections" element={<Navigate to="../neuronmodels" relative="path" replace />} />

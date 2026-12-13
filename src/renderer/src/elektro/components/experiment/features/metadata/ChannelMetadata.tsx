@@ -55,6 +55,7 @@ const KIND_LABELS: Record<string, string> = {
   CURRENT: "current",
   INA: "sodium current",
   TIME: "time",
+  STATE: "state",
 };
 
 const CLAMP_MODE_LABELS: Record<string, string> = {
@@ -164,6 +165,8 @@ const SiteSection = ({
         </PopoutFact>
       )}
       {kind && kind !== "unknown" && <PopoutFact label="measures">{kind}</PopoutFact>}
+      {site.variable && <PopoutFact label="variable">{site.variable}</PopoutFact>}
+      {site.inputPort && <PopoutFact label="input">{site.inputPort}</PopoutFact>}
     </PopoutSection>
   );
 };
@@ -355,6 +358,10 @@ const ChannelCard = memo(function ChannelCard({
                   </ElektroNeuronModel.DetailLink>
                 </PopoutFact>
               )}
+              <PopoutFact label="engine">
+                {simulation.engine.toLowerCase()}
+                {simulation.engineVersion && ` ${simulation.engineVersion}`}
+              </PopoutFact>
               <PopoutFact label="duration">{formatDisplay(simulation.duration)}</PopoutFact>
               {simulation.dt && <PopoutFact label="dt">{formatDisplay(simulation.dt)}</PopoutFact>}
             </>

@@ -87,6 +87,7 @@ fragment ExpAnchor on CoordinateAnchor {
 fragment ExpRecordingSite on RecordingSite {
   id
   kind
+  variable
   cell
   location
   position
@@ -96,6 +97,7 @@ fragment ExpRecordingSite on RecordingSite {
 fragment ExpStimulusSite on StimulusSite {
   id
   kind
+  inputPort
   cell
   location
   position
@@ -146,6 +148,8 @@ fragment ListArrayDataset on ArrayDataset {
     id
     duration
     dt
+    engine
+    engineVersion
     model {
       id
       name
@@ -171,6 +175,8 @@ fragment DetailArrayDataset on ArrayDataset {
     id
     duration
     dt
+    engine
+    engineVersion
     model {
       id
       name

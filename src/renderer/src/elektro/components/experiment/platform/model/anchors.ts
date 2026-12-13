@@ -36,6 +36,10 @@ export type SiteRefLike = {
   id?: string;
   kind?: string | null;
   label: string;
+  /** A STATE recording's '<mechanism>.<state>'. */
+  variable?: string | null;
+  /** The model input port a stimulus was played into. */
+  inputPort?: string | null;
   cell?: string | null;
   location?: string | null;
   position?: number | null;

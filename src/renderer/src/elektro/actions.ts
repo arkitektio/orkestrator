@@ -6,6 +6,7 @@ import {
   CreateModelWorkspaceMutation,
   CreateModelWorkspaceMutationVariables,
   DeleteExperimentDocument,
+  DeleteMechanismDocument,
   ArrayDatasetTimelineDocument,
   ArrayDatasetTimelineQuery,
   ArrayDatasetTimelineQueryVariables,
@@ -167,6 +168,14 @@ export const ELEKTRO_ACTIONS: Record<string, Action> = {
     service: 'elektro',
     typename: 'NeuronModel',
     mutation: DeleteNeuronModelDocument
+  }),
+  deleteElektroMechanism: buildDeleteAction({
+    title: 'Delete Mechanism',
+    identifier: '@elektro/mechanism',
+    description: 'Delete the Mechanism. Refused while a model pins it.',
+    service: 'elektro',
+    typename: 'Mechanism',
+    mutation: DeleteMechanismDocument
   }),
   deleteElektroModelWorkspace: buildDeleteAction({
     title: 'Delete Model Workspace',
