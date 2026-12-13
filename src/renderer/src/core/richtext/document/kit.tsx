@@ -43,6 +43,7 @@ import type { PlateEditor, PlatePlugin } from "platejs/react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import { LinkElement, OpenLinkElement } from "../RichText";
 import type { BlockCommand } from "./commands";
 import { BlockDraggable } from "./drag";
@@ -60,6 +61,7 @@ import {
   KbdLeaf,
   ToggleElement,
 } from "./elements";
+import { mathPlugins } from "../math";
 import { insertImageFiles } from "./media";
 import { createSlashInputElement } from "./slash";
 
@@ -108,6 +110,7 @@ const CONTENT: AnyPluginConfig[] = [
     inject: { targetPlugins: INDENTED },
     render: { belowNodes: BlockList },
   }),
+  ...mathPlugins,
 ];
 
 /**
@@ -123,7 +126,7 @@ export const documentPlugins = ({ plugins = [], commands = [] }: { plugins?: rea
   LinkPlugin.withComponent(LinkElement),
   SlashPlugin,
   SlashInputPlugin.withComponent(createSlashInputElement(commands)),
-  MarkdownPlugin.configure({ options: { remarkPlugins: [remarkGfm] } }),
+  MarkdownPlugin.configure({ options: { remarkPlugins: [remarkGfm, remarkMath] } }),
   ExitBreakPlugin.configure({ shortcuts: { insert: { keys: "mod+enter" }, insertBefore: { keys: "mod+shift+enter" } } }),
   TrailingBlockPlugin,
   (DndPlugin as PlatePlugin).configure({

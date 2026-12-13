@@ -27,6 +27,8 @@ import {
   List,
   ListOrdered,
   Quote,
+  Radical,
+  Sigma,
   Strikethrough,
   Underline,
   Unlink,
@@ -45,6 +47,7 @@ import {
   usePlateEditor,
 } from "platejs/react";
 import React, { useState } from "react";
+import { insertEquation, insertInlineEquation, mathPlugins } from "./math";
 import { fromText, isEmpty, type RichNode, safeUrl } from "./nodes";
 
 /** A flat indent-list block drawn inside its `<ul>`/`<ol>`, as Plate's list kit does. */
@@ -109,6 +112,7 @@ const PLUGINS = [
   BlockquotePlugin,
   IndentPlugin.configure({ inject: { targetPlugins: BLOCKS } }),
   ListPlugin.configure({ inject: { targetPlugins: BLOCKS }, render: { belowNodes: BlockList } }),
+  ...mathPlugins,
   LinkPlugin.withComponent(LinkElement),
 ];
 
@@ -270,7 +274,34 @@ export const LinkTool = () => {
   );
 };
 
-/** Classic formatting: marks, heading, quote, lists, link. */
+/** The toolbar's √ (an equation in the sentence, from the selected text if any) and ∑ (one on its own line). */
+export const EquationTools = () => {
+  const editor = useEditorRef();
+  return (
+    <>
+      <Tool
+        icon={Radical}
+        label="Inline equation (type $…$)"
+        pressed={false}
+        onPress={() => {
+          insertInlineEquation(editor);
+          editor.tf.focus();
+        }}
+      />
+      <Tool
+        icon={Sigma}
+        label="Equation block (type $$, then Enter)"
+        pressed={false}
+        onPress={() => {
+          insertEquation(editor, { select: true });
+          editor.tf.focus();
+        }}
+      />
+    </>
+  );
+};
+
+/** Classic formatting: marks, heading, quote, lists, link, equations. */
 export const RichTextToolbar = ({ className }: { className?: string }) => (
   <div className={cn("flex flex-wrap items-center gap-0.5", className)}>
     <MarkTool mark={KEYS.bold} icon={Bold} label="Bold (⌘B)" />
@@ -285,6 +316,7 @@ export const RichTextToolbar = ({ className }: { className?: string }) => (
     <ListTool style="decimal" icon={ListOrdered} label="Numbered list" />
     <Separator orientation="vertical" className="mx-1 h-4" />
     <LinkTool />
+    <EquationTools />
   </div>
 );
 

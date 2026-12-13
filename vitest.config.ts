@@ -28,7 +28,8 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     // @arkitektio/bsx is processed like this app's own source: its runtime Tailwind reads
     // stylesheets as text (`?raw`) and its shadcn copies import CJS packages by name.
-    server: { deps: { inline: ["@arkitektio/bsx"] } },
+    // @platejs/math imports KaTeX's stylesheet, which Node cannot load: inlined, the stub takes it.
+    server: { deps: { inline: ["@arkitektio/bsx", "@platejs/math"] } },
     // CSS is stubbed out in tests, `?raw` imports included. The stylesheets the
     // runtime Tailwind compiler for bloks reads (`@arkitektio/bsx/tailwind`) must be
     // real text, so these alone are processed.

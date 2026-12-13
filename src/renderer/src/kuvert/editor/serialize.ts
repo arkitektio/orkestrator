@@ -9,7 +9,7 @@
  * `indent` on the block), nested back into `<ul>`/`<ol>` here.
  */
 
-import { type RichNode, safeUrl } from "@/core/richtext/nodes";
+import { EQUATION, equationText, type RichNode, safeUrl } from "@/core/richtext/nodes";
 
 const BULLETS = new Set(["disc", "circle", "square", "todo"]);
 
@@ -38,6 +38,9 @@ const inlineHtml = (nodes: readonly RichNode[] = []): string =>
   nodes
     .map((node) => {
       if (node.text !== undefined) return leafHtml(node);
+      // A mail client draws no TeX: the source, as Markdown writes it.
+      const tex = equationText(node);
+      if (tex !== null) return `<code>${escapeHtml(tex)}</code>`;
       const inner = inlineHtml(node.children);
       const href = node.type === "a" ? safeUrl(node.url) : undefined;
       return href ? `<a href="${escapeHtml(href)}">${inner}</a>` : inner;
@@ -45,6 +48,7 @@ const inlineHtml = (nodes: readonly RichNode[] = []): string =>
     .join("");
 
 const blockHtml = (node: RichNode) => {
+  if (node.type === EQUATION) return `<div><code>${escapeHtml(equationText(node)!)}</code></div>`;
   const inner = inlineHtml(node.children);
   switch (node.type) {
     case "h1":
@@ -98,6 +102,8 @@ const inlineText = (nodes: readonly RichNode[] = []): string =>
   nodes
     .map((node) => {
       if (node.text !== undefined) return node.text;
+      const tex = equationText(node);
+      if (tex !== null) return tex;
       const inner = inlineText(node.children);
       const href = node.type === "a" ? safeUrl(node.url) : undefined;
       return href && href !== inner && `mailto:${inner}` !== href ? `${inner} <${href}>` : inner;
@@ -111,7 +117,7 @@ export const toText = (value: readonly RichNode[]) => {
   let counters: number[] = [];
 
   for (const node of value) {
-    const text = inlineText(node.children);
+    const text = node.type === EQUATION ? equationText(node)! : inlineText(node.children);
     if (!isList(node)) {
       counters = [];
       lines.push(node.type === "blockquote" ? text.split("\n").map((l) => (l ? `> ${l}` : ">")).join("\n") : text);

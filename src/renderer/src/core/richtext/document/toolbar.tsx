@@ -6,7 +6,7 @@ import { Bold, ChevronDown, Code, Highlighter, Italic, List, ListChecks, ListOrd
 import { KEYS, type TElement } from "platejs";
 import { useEditorId, useEditorRef, useEditorSelector, useEventEditorValue } from "platejs/react";
 import React from "react";
-import { LinkTool, ListTool, MarkTool } from "../RichText";
+import { EquationTools, LinkTool, ListTool, MarkTool } from "../RichText";
 import { type BlockCommand, BLOCK_COMMANDS, blockKindOf, setBlockType, TEXT_COMMANDS } from "./commands";
 
 /** The kinds of text a block can be turned into from the toolbar, keeping what is written. */
@@ -111,6 +111,7 @@ export const DocumentToolbar = ({ className, extra }: { className?: string; extr
     <ListTool style="todo" icon={ListChecks} label="Checklist" />
     <Separator orientation="vertical" className="mx-1 h-4" />
     <LinkTool />
+    <EquationTools />
     <Separator orientation="vertical" className="mx-1 h-4" />
     <Insert extra={extra} />
   </div>

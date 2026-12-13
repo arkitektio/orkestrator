@@ -17,10 +17,13 @@ import {
   OctagonAlert,
   Pilcrow,
   Quote,
+  Radical,
+  Sigma,
   type LucideIcon,
 } from "lucide-react";
 import { KEYS, PathApi, type TElement } from "platejs";
 import type { PlateEditor } from "platejs/react";
+import { insertEquation, insertInlineEquation } from "../math";
 import type { CalloutVariant } from "./elements";
 
 /** One thing a document can have inserted: from the slash menu or the toolbar's "Insert". */
@@ -106,6 +109,23 @@ export const BLOCK_COMMANDS: readonly BlockCommand[] = [
   { id: "columns-2", label: "Two columns", group: "Layout", icon: Columns2, keywords: ["columns", "side by side"], run: (e) => insertBlock(e, KEYS.columnGroup, columns(2)) },
   { id: "columns-3", label: "Three columns", group: "Layout", icon: Columns3, keywords: ["columns", "side by side"], run: (e) => insertBlock(e, KEYS.columnGroup, columns(3)) },
   { id: KEYS.hr, label: "Divider", group: "Layout", icon: Minus, keywords: ["hr", "rule", "line", "---"], run: (e) => insertBlock(e, KEYS.hr, divider) },
+  {
+    id: KEYS.equation,
+    label: "Equation",
+    group: "Math",
+    icon: Sigma,
+    keywords: ["math", "formula", "latex", "tex", "katex", "$$"],
+    run: (e) => insertBlock(e, KEYS.equation, (editor) => insertEquation(editor, { select: true })),
+  },
+  {
+    id: KEYS.inlineEquation,
+    label: "Inline equation",
+    group: "Math",
+    icon: Radical,
+    keywords: ["math", "formula", "latex", "tex", "katex", "$"],
+    // In the sentence where the caret is, not a block of its own.
+    run: (e) => insertInlineEquation(e),
+  },
 ];
 
 export const ALL_COMMANDS: readonly BlockCommand[] = [...TEXT_COMMANDS, ...BLOCK_COMMANDS];

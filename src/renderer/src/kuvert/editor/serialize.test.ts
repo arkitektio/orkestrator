@@ -96,3 +96,14 @@ describe("isEmpty", () => {
     expect(isEmpty([p({ text: "a" })])).toBe(false);
   });
 });
+
+describe("equations", () => {
+  const eq: RichNode[] = [
+    { type: "p", children: [{ text: "So " }, { type: "inline_equation", texExpression: "a<b", children: [{ text: "" }] }] },
+    { type: "equation", texExpression: "E = mc^2", children: [{ text: "" }] },
+  ];
+  it("go out as their TeX source, which no mail client draws", () => {
+    expect(toHtml(eq)).toBe("<div>So <code>$a&lt;b$</code></div><div><code>$$E = mc^2$$</code></div>");
+    expect(toText(eq)).toBe("So $a<b$\n$$E = mc^2$$");
+  });
+});
