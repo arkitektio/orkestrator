@@ -19,7 +19,9 @@ import SectionPage from "./pages/SectionPage";
 import ArrayDatasetPage from "./pages/ArrayDatasetPage";
 import ArrayDatasetSpecPage from "./pages/ArrayDatasetSpecPage";
 import ArrayDatasetsPage from "./pages/ArrayDatasetsPage";
+import { MechanismComparePage } from "./pages/MechanismComparePage";
 import { MechanismPage } from "./pages/MechanismPage";
+import { MechanismSimulatePage } from "./pages/MechanismSimulatePage";
 import { ElektroZarrStoreProvider } from "./components/store/ElektroZarrStoreProvider";
 import { ElektroParquetProvider } from "./components/store/parquetEngine";
 import { NotFound } from "@/core/layout/fallbacks/NotFound";
@@ -55,6 +57,8 @@ export const ElektroModule: React.FC<Props> = () => {
         <Route path="experiments" element={<ExperimentsPage />} />
         <Route path="neuronmodels" element={<NeuronModelsPage />} />
         <Route path="mechanisms/:id" element={<MechanismPage />} />
+        <Route path="mechanisms/:id/compare" element={<MechanismComparePage />} />
+        <Route path="mechanisms/:id/simulate" element={<MechanismSimulatePage />} />
         <Route path="modelcollections" element={<ModelCollectionsPage />} />
         <Route index element={<HomePage />} />
         <Route path="mechanisms" element={<MechanismsPage />} />

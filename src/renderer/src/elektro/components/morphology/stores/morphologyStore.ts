@@ -27,8 +27,11 @@ export type MorphologyLayerSettings = {
   uniformColor: string;
   /** Multiplies every radius — thin dendrites read at arbor scale. */
   radiusScale: number;
-  /** Floor (µm) under every drawn radius, applied after the scale. */
-  minRadius: number;
+  /**
+   * Floor (µm) under every drawn radius, applied after the scale. Null: automatic,
+   * a share of the arbor's size (`autoMinRadius`), so thin branches never vanish.
+   */
+  minRadius: number | null;
   /** In a zoomed-in render, what happens to the model outside the focus. */
   context: FocusContext;
 };
@@ -112,8 +115,8 @@ export const DEFAULT_MORPHOLOGY_SETTINGS: MorphologyLayerSettings = {
   visible: true,
   colorBy: "compartment",
   uniformColor: "#e5e7eb",
-  radiusScale: 1,
-  minRadius: 0,
+  radiusScale: 1.5,
+  minRadius: null,
   context: "dim",
 };
 

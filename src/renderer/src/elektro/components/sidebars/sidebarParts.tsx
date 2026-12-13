@@ -12,8 +12,10 @@ export const Fact = ({
   if (value === null || value === undefined || value === "") return null;
   return (
     <div className="flex items-baseline gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-xs">{value}</span>
+      <span className="w-24 shrink-0 truncate text-xs text-muted-foreground" title={label}>
+        {label}
+      </span>
+      <span className="min-w-0 break-words font-mono text-xs">{value}</span>
     </div>
   );
 };

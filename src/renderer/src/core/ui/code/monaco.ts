@@ -2,6 +2,7 @@ import { loader, type Monaco } from "@monaco-editor/react";
 import { createElement, useEffect, useState, type ReactNode } from "react";
 
 import { copyText } from "@/core/tabs/sharing/universalLink";
+import { readThemeTokens, watchTheme } from "@/core/ui/themeTokens";
 
 /**
  * What every Monaco editor in the app shares, set up once per Monaco
@@ -26,43 +27,8 @@ import { copyText } from "@/core/tabs/sharing/universalLink";
 
 type CodeEditor = Parameters<Monaco["editor"]["onDidCreateEditor"]>[0] extends (editor: infer E) => unknown ? E : never;
 
-/** Any CSS colour (`oklch(...)`, a token's value) as `#rrggbb` / `#rrggbbaa`, the only form Monaco reads. */
-const toHex = (() => {
-  let context: CanvasRenderingContext2D | null | undefined;
-  return (color: string): string | null => {
-    if (context === undefined) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      context = canvas.getContext("2d", { willReadFrequently: true });
-    }
-    if (!context || !color) return null;
-    context.clearRect(0, 0, 1, 1);
-    // An unparsable colour leaves the previous fill: start from one that reads as "none".
-    context.fillStyle = "rgba(0,0,0,0)";
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-    if (a === 0) return null;
-    const hex = (value: number) => value.toString(16).padStart(2, "0");
-    return `#${hex(r)}${hex(g)}${hex(b)}${a < 255 ? hex(a) : ""}`;
-  };
-})();
-
-/** The app's tokens as they are now, resolved on a probe so `var()` and `color-mix()` are computed. */
-const readTokens = (names: readonly string[]): Record<string, string | null> => {
-  const probe = document.createElement("span");
-  probe.style.display = "none";
-  document.body.appendChild(probe);
-  const tokens: Record<string, string | null> = {};
-  for (const name of names) {
-    probe.style.color = "";
-    probe.style.color = `var(--color-${name})`;
-    tokens[name] = probe.style.color ? toHex(getComputedStyle(probe).color) : null;
-  }
-  probe.remove();
-  return tokens;
-};
+/** The app's tokens as they are now, as `#rrggbb`: the only form Monaco reads. */
+const readTokens = (names: readonly string[]) => readThemeTokens(names);
 
 const TOKENS = [
   "background",
@@ -239,11 +205,7 @@ const prepare = (monaco: Monaco) => {
   watching = true;
   // Light/dark is a class on the root, the brand colour a style on it: either
   // moves the tokens, and the editors follow on the next frame.
-  let frame = 0;
-  new MutationObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => applyAppTheme(monaco));
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  watchTheme(() => applyAppTheme(monaco));
 };
 
 type MonacoEnvironmentHolder = { MonacoEnvironment?: { getWorker: (workerId: string, label: string) => Worker } };

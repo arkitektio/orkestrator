@@ -31,6 +31,7 @@ export const ThreeDPopoutCard = ({
   swatch,
   onClose,
   aside,
+  wide = false,
   className,
   children,
 }: {
@@ -45,13 +46,16 @@ export const ThreeDPopoutCard = ({
   onClose?: () => void;
   /** Content beside the facts, widening the card to the right. */
   aside?: React.ReactNode;
+  /** A wider facts column (and a taller cap), for a thing with grouped values. */
+  wide?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) => (
   <div
     className={cn(
-      "flex max-h-[min(22rem,60vh)] flex-col overflow-hidden rounded-lg bg-popover text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10",
-      aside ? "w-auto" : "w-64",
+      "flex flex-col overflow-hidden rounded-lg bg-popover text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10",
+      wide ? "max-h-[min(30rem,70vh)]" : "max-h-[min(22rem,60vh)]",
+      aside ? "w-auto" : wide ? "w-80" : "w-64",
       className,
     )}
   >
@@ -87,7 +91,9 @@ export const ThreeDPopoutCard = ({
     {(children || aside) && (
       <div className="flex min-h-0 flex-1">
         {children && (
-          <div className="flex min-h-0 w-64 shrink-0 flex-col gap-2 overflow-y-auto px-3 pb-3">{children}</div>
+          <div className={cn("flex min-h-0 shrink-0 flex-col overflow-y-auto px-3 pb-3", wide ? "w-80 gap-3" : "w-64 gap-2")}>
+            {children}
+          </div>
         )}
         {aside && <div className="flex min-h-0 flex-col border-l border-foreground/10 px-3 pb-3">{aside}</div>}
       </div>
@@ -98,14 +104,20 @@ export const ThreeDPopoutCard = ({
 /** A group of facts under a small header. Without a title, just the group. */
 export const PopoutSection = ({
   title,
+  count,
   children,
 }: {
   title?: string;
+  /** How many things the section lists, right-aligned on its header. */
+  count?: number;
   children: React.ReactNode;
 }) => (
   <div className="flex flex-col gap-1.5">
     {title && (
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{title}</div>
+      <div className="flex items-baseline justify-between gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+        <span>{title}</span>
+        {count !== undefined && <span className="tabular-nums tracking-normal">{count}</span>}
+      </div>
     )}
     {children}
   </div>

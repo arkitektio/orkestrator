@@ -57,12 +57,19 @@ export const dimOutsideFocus = (
   colors: Float32Array,
   morphology: Morphology,
   focus: ReadonlySet<string>,
+  /**
+   * The surface behind the view (linear rgb): the context fades INTO it, so it
+   * recedes on a light page as on a dark one. Toward black when omitted.
+   */
+  toward?: readonly [number, number, number],
 ): Float32Array => {
   const out = colors.slice();
   for (const section of morphology.sections) {
     if (focus.has(section.id)) continue;
     const o = section.ordinal * 3;
-    for (let c = 0; c < 3; c++) out[o + c] = DIM_FLOOR + out[o + c] * DIM;
+    for (let c = 0; c < 3; c++) {
+      out[o + c] = toward ? toward[c] + (out[o + c] - toward[c]) * (DIM + 0.1) : DIM_FLOOR + out[o + c] * DIM;
+    }
   }
   return out;
 };

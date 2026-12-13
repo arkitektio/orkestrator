@@ -2,6 +2,7 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useThemeTokens } from "@/core/ui/themeTokens";
 import { useTabVisible } from "@/core/tabs/TabVisibilityContext";
 import { useKeepTabLive } from "@/core/tabs/keepLive";
 import { isSceneNavigationTarget } from "@/core/dnd/keyboardTarget";
@@ -36,8 +37,26 @@ import { useMorphologyStore, useMorphologyStoreApi } from "../stores/morphologyS
  * parked at `"never"` while the tab is hidden.
  */
 
-const rendererFactory = createWebGPURendererFactory({ label: "morphology" });
+// MSAA on: the arbor is real geometry (tubes and caps), whose silhouettes
+// alias without it, and a model is a few draw calls, so 4× costs little.
+const rendererFactory = createWebGPURendererFactory({ label: "morphology", antialias: true });
 
+const THEME_TOKENS = ["border", "muted-foreground"] as const;
+
+/**
+ * Light that keeps the palette true: mostly even (ambient + a white
+ * hemisphere), so a lit branch reads as its swatch, with a soft key light for
+ * shape and a rim from behind for the silhouette. No tone mapping (`flat` on
+ * the Canvas): filmic curves darkened and dulled every colour.
+ */
+const Lights = () => (
+  <>
+    <ambientLight intensity={0.45} />
+    <hemisphereLight args={["#ffffff", "#9a9a9a", 0.35]} />
+    <directionalLight position={[10, 50, 20]} intensity={0.55} />
+    <directionalLight position={[-30, 10, -40]} intensity={0.3} />
+  </>
+);
 /** The perspective fov the WebGL viewer used; a long lens flattens arbors less. */
 const FOV = 34;
 
@@ -200,6 +219,7 @@ const ScreenshotBinding = () => {
  */
 const Furniture = ({ morphology }: { morphology: Morphology }) => {
   const grid = useMorphologyStore((s) => s.hud.grid);
+  const tokens = useThemeTokens(THEME_TOKENS);
   const axis = useMorphologyStore((s) => s.hud.axis);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [grid, axis, invalidate]);
@@ -212,7 +232,8 @@ const Furniture = ({ morphology }: { morphology: Morphology }) => {
     <>
       {grid && (
         <gridHelper
-          args={[span, 10, "#555555", "#2a2a2a"]}
+          key={`${tokens["muted-foreground"]}|${tokens.border}`}
+          args={[span, 10, tokens["muted-foreground"]?.slice(0, 7) ?? "#555555", tokens.border?.slice(0, 7) ?? "#2a2a2a"]}
           position={[morphology.rootCentroid.x, floor, morphology.rootCentroid.z]}
           userData={excluded}
         />
@@ -250,12 +271,11 @@ export const MorphologyCanvas = ({
     <Canvas
       frameloop={visible ? "demand" : "never"}
       gl={rendererFactory}
+      flat
       camera={{ fov: FOV, position: [0, 0, 5] }}
       onPointerMissed={onPointerMissed}
     >
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[10, 50, 20]} intensity={1.2} />
-      <directionalLight position={[-20, -30, -10]} intensity={0.35} />
+      <Lights />
 
       <OrbitControls
         makeDefault

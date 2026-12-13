@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUnit, withUnit } from "./units";
+import { formatQuantityText, formatUnit, withUnit } from "./units";
 
 describe("formatUnit", () => {
   it.each([
@@ -51,4 +51,20 @@ describe("withUnit", () => {
     expect(withUnit("ratio", "dimensionless")).toBe("ratio");
     expect(withUnit(null, "second")).toBe("s");
   });
+});
+
+describe("formatQuantityText", () => {
+  it.each([
+    ["0.0002 siemens / centimeter ** 2", "0.0002 S/cm²"],
+    ["-70.0 millivolt", "−70 mV"],
+    ["200 centimeter * ohm", "200 Ω·cm"],
+    ["1 micrometer", "1 µm"],
+    ["310.15 kelvin", "310.15 K"],
+    ["0.30000000000000004 mV", "0.3 mV"],
+    ["2e-05 S/cm2", "2·10⁻⁵ S/cm²"],
+    ["1e-07 mM", "10⁻⁷ mM"],
+    ["0.000867 siemens / centimeter ** 2", "0.000867 S/cm²"],
+    ["12", "12"],
+    ["not a quantity", "not a quantity"],
+  ])("%s", (value, want) => expect(formatQuantityText(value)).toBe(want));
 });

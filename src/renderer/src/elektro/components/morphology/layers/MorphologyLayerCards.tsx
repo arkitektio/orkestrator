@@ -19,6 +19,7 @@ import {
 } from "../../../lib/importance";
 import { heatmapGradientCss } from "../../../lib/heatmap";
 import type { Morphology } from "../model/buildMorphology";
+import { autoMinRadius } from "../gpu/SectionTubes";
 import { COLOR_BY_OPTIONS } from "../model/colouring";
 import { FOCUS_CONTEXT_OPTIONS } from "../model/focus";
 import { CLAMP_INPUT_COLOR, CURRENT_INPUT_COLOR, type InputLayout } from "../model/inputLayout";
@@ -239,15 +240,29 @@ export const MorphologyLayerCard = ({
           onChange={(radiusScale) => setMorphology({ radiusScale })}
         />
       </CardSection>
-      <CardSection title="min radius">
-        <SliderRow
-          value={settings.minRadius}
-          min={0}
-          max={5}
-          step={0.1}
-          format={(v) => `${v.toFixed(1)} µm`}
-          onChange={(minRadius) => setMorphology({ minRadius })}
-        />
+      <CardSection title="min radius" hint="Automatic: a share of the arbor's size, so thin branches never vanish.">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SliderRow
+              value={settings.minRadius ?? autoMinRadius(morphology)}
+              min={0}
+              max={Math.max(5, Math.ceil(autoMinRadius(morphology) * 4))}
+              step={0.1}
+              format={(v) => `${v.toFixed(1)} µm${settings.minRadius === null ? " · auto" : ""}`}
+              onChange={(minRadius) => setMorphology({ minRadius })}
+            />
+          </div>
+          {settings.minRadius !== null && (
+            <button
+              type="button"
+              onClick={() => setMorphology({ minRadius: null })}
+              className="shrink-0 rounded px-1 text-[10px] text-foreground/60 hover:bg-foreground/10 hover:text-foreground"
+              title="Back to the automatic floor"
+            >
+              auto
+            </button>
+          )}
+        </div>
       </CardSection>
     </LayerCardShell>
   );

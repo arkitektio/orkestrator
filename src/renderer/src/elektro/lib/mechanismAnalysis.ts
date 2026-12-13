@@ -185,15 +185,48 @@ export type ClampTrace = {
 const totalCurrent = (m: Mechanism, scope: Scope) => m.currents.reduce((acc, c) => acc + c.fn(scope), 0);
 
 /**
- * A voltage-clamp family from rest at `hold`. Gates take exponential-Euler steps (as the Jaxley
- * emitter does); other states and kinetic schemes take RK4 steps with the gates held.
+ * Advance every state by `dt` at the scope's current values (the voltage held through the step).
+ * Gates take an exponential-Euler step (as the Jaxley emitter does); other states and kinetic
+ * schemes take one RK4 step with the gates held. Writes the new values into `scope`.
  */
-export const voltageClamp = (m: Mechanism, base: Scope, p: ClampProtocol, samples = 400): ClampTrace[] => {
+export const makeStepper = (m: Mechanism, kinds: Record<string, StateKind>) => {
   const names = m.defn.states.map((s) => s.name);
+  const gates = names.filter((s) => kinds[s] === "gate");
+  const others = names.filter((s) => kinds[s] !== "gate");
+  const k = [0, 1, 2, 3].map(() => new Array<number>(others.length).fill(0));
+  const f = (scope: Scope, x: number[], out: number[]) => {
+    others.forEach((s, j) => (scope[s] = x[j]));
+    evaluateDerived(m, scope);
+    others.forEach((s, j) => (out[j] = m.ode[s].fn(scope)));
+  };
+  return (scope: Scope, dt: number) => {
+    const next: Record<string, number> = {};
+    for (const s of gates) {
+      const lin = linearize(m, scope, s);
+      if (!lin || lin.b >= 0) continue;
+      const inf = -lin.a / lin.b;
+      next[s] = inf + (scope[s] - inf) * Math.exp(lin.b * dt);
+    }
+    if (others.length) {
+      const x0 = others.map((s) => scope[s]);
+      const [k1, k2, k3, k4] = k;
+      f(scope, x0, k1);
+      f(scope, x0.map((x, j) => x + (dt / 2) * k1[j]), k2);
+      f(scope, x0.map((x, j) => x + (dt / 2) * k2[j]), k3);
+      f(scope, x0.map((x, j) => x + dt * k3[j]), k4);
+      others.forEach((s, j) => (next[s] = x0[j] + (dt / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j])));
+    }
+    Object.assign(scope, next);
+  };
+};
+
+/** A voltage-clamp family from rest at `hold`: gates by exponential Euler, the rest by RK4. */
+export const voltageClamp = (m: Mechanism, base: Scope, p: ClampProtocol, samples = 400): ClampTrace[] => {
   const total = p.pre + p.step + p.post;
   const n = Math.max(1, Math.round(total / p.dt));
   const stride = Math.max(1, Math.floor(n / samples));
   const rest = steadyState(m, { ...base, v: p.hold });
+  const advance = makeStepper(m, rest.kinds);
 
   return p.steps.map((vStep) => {
     const scope = evaluateDerived(m, { ...base, ...rest.states, v: p.hold });
@@ -201,7 +234,6 @@ export const voltageClamp = (m: Mechanism, base: Scope, p: ClampProtocol, sample
     const i: number[] = [];
     let peak = 0;
     let end = 0;
-    const others = names.filter((s) => rest.kinds[s] !== "gate");
     for (let n0 = 0; n0 <= n; n0++) {
       const time = n0 * p.dt;
       const inStep = time >= p.pre && time < p.pre + p.step;
@@ -217,32 +249,94 @@ export const voltageClamp = (m: Mechanism, base: Scope, p: ClampProtocol, sample
         i.push(cur);
       }
       if (n0 === n) break;
-      // Gates: exponential Euler with x∞, τ at the current values.
-      const next: Record<string, number> = {};
-      for (const s of names) {
-        if (rest.kinds[s] !== "gate") continue;
-        const lin = linearize(m, scope, s);
-        if (!lin || lin.b >= 0) continue;
-        const inf = -lin.a / lin.b;
-        next[s] = inf + (scope[s] - inf) * Math.exp(lin.b * p.dt);
-      }
-      // The rest: one RK4 step.
-      if (others.length) {
-        const x0 = others.map((s) => scope[s]);
-        const f = (x: number[], out: number[]) => {
-          others.forEach((s, j) => (scope[s] = x[j]));
-          evaluateDerived(m, scope);
-          others.forEach((s, j) => (out[j] = m.ode[s].fn(scope)));
-        };
-        const [k1, k2, k3, k4] = [0, 1, 2, 3].map(() => new Array<number>(others.length).fill(0));
-        f(x0, k1);
-        f(x0.map((x, j) => x + (p.dt / 2) * k1[j]), k2);
-        f(x0.map((x, j) => x + (p.dt / 2) * k2[j]), k3);
-        f(x0.map((x, j) => x + p.dt * k3[j]), k4);
-        others.forEach((s, j) => (next[s] = x0[j] + (p.dt / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j])));
-      }
-      Object.assign(scope, next);
+      advance(scope, p.dt);
     }
     return { step: vStep, t, i, peak, end };
+  });
+};
+
+export type CurrentClampProtocol = {
+  /** Where the membrane starts (mV); the states start at rest there. */
+  vInit: number;
+  /** Specific capacitance (µF/cm²). */
+  cm: number;
+  /** A passive leak beside the mechanism: conductance (S/cm²) and reversal (mV). */
+  leak: { g: number; e: number };
+  /** Injected current densities (µA/cm², depolarizing +), one trace each. */
+  amps: number[];
+  pre: number;
+  step: number;
+  post: number;
+  dt: number;
+};
+
+export type CurrentClampTrace = {
+  amp: number;
+  t: number[];
+  v: number[];
+  /** Spikes during the step: upward crossings of 0 mV. */
+  spikes: number;
+  /** The membrane potential at the end of the step (mV). */
+  end: number;
+};
+
+/** Where a spike is counted, and how far the membrane must fall back before the next. */
+const SPIKE_UP = 0;
+const SPIKE_RESET = -20;
+/** The voltage the membrane is clipped to, so a runaway shows as a flat line instead of NaN. */
+const V_LIMIT = 500;
+
+/**
+ * A current-clamp family: one compartment, the mechanism plus an optional leak, a current step
+ * injected. Voltage takes NEURON's linearized implicit step (C + dt·∂I/∂V); states follow at
+ * the new voltage, as in voltage clamp.
+ */
+export const currentClamp = (m: Mechanism, base: Scope, p: CurrentClampProtocol, samples = 600): CurrentClampTrace[] => {
+  const total = p.pre + p.step + p.post;
+  const n = Math.max(1, Math.round(total / p.dt));
+  const stride = Math.max(1, Math.floor(n / samples));
+  const rest = steadyState(m, { ...base, v: p.vInit });
+  const advance = makeStepper(m, rest.kinds);
+  const cm = Math.max(1e-6, p.cm);
+  // mA/cm² over µF/cm² is 1000 mV/ms.
+  const ionic = (scope: Scope, v: number) => {
+    scope.v = v;
+    evaluateDerived(m, scope);
+    return totalCurrent(m, scope) + p.leak.g * (v - p.leak.e);
+  };
+
+  return p.amps.map((amp) => {
+    const scope = evaluateDerived(m, { ...base, ...rest.states, v: p.vInit });
+    let v = p.vInit;
+    const t: number[] = [];
+    const vs: number[] = [];
+    let spikes = 0;
+    let armed = v < SPIKE_UP;
+    let end = v;
+    for (let n0 = 0; n0 <= n; n0++) {
+      const time = n0 * p.dt;
+      const inStep = time >= p.pre && time < p.pre + p.step;
+      if (n0 % stride === 0) {
+        t.push(time);
+        vs.push(v);
+      }
+      if (inStep) {
+        if (armed && v >= SPIKE_UP) {
+          spikes++;
+          armed = false;
+        } else if (!armed && v < SPIKE_RESET) armed = true;
+        end = v;
+      }
+      if (n0 === n) break;
+      const injected = inStep ? amp / 1000 : 0;
+      const i0 = ionic(scope, v);
+      const di = (ionic(scope, v + 1e-3) - i0) / 1e-3;
+      const dv = (p.dt * 1000 * (injected - i0)) / (cm + p.dt * 1000 * Math.max(0, di));
+      v = Math.min(V_LIMIT, Math.max(-V_LIMIT, Number.isFinite(dv) ? v + dv : v));
+      scope.v = v;
+      evaluateDerived(m, scope);
+      advance(scope, p.dt);
+    }
+    return { amp, t, v: vs, spikes, end };
   });
 };

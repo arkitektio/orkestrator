@@ -187,3 +187,40 @@ export const withUnit = (label: string | null | undefined, unit: string | null |
   if (!label) return shown ?? "";
   return shown ? `${label} (${shown})` : label;
 };
+
+/** Units whose conventional order is the other way round from how pint writes them. */
+const CONVENTIONAL: Record<string, string> = { "cm·Ω": "Ω·cm", "m·Ω": "Ω·m", "µm·Ω": "Ω·µm" };
+
+/**
+ * A number as a person reads it: up to six significant digits (float noise gone), a real minus, and powers of ten
+ * (`2·10⁻⁵`) only where a decimal would be long. DISPLAY ONLY, like `formatUnit`.
+ */
+export const formatMagnitude = (x: number): string => {
+  if (!Number.isFinite(x)) return String(x);
+  if (x === 0) return "0";
+  const abs = Math.abs(x);
+  const sign = x < 0 ? "−" : "";
+  if (abs >= 1e5 || abs < 1e-4) {
+    const [mantissa, exponent] = abs.toExponential(2).split("e");
+    const m = String(+mantissa);
+    const power = `10${superscript(String(Number(exponent)))}`;
+    return `${sign}${m === "1" ? power : `${m}·${power}`}`;
+  }
+  return `${sign}${+abs.toPrecision(6)}`;
+};
+
+const QUANTITY = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*?)\s*$/;
+
+/**
+ * A quantity string as stored (`"0.0002 siemens / centimeter ** 2"`, `"-70 mV"`) as it should
+ * be read (`0.0002 S/cm²`, `−70 mV`). What does not parse comes back as it was.
+ */
+export const formatQuantityText = (value: string | number | null | undefined): string => {
+  if (value == null || value === "") return "—";
+  if (typeof value === "number") return formatMagnitude(value);
+  const match = QUANTITY.exec(value);
+  if (!match) return value;
+  const unit = formatUnit(match[2]);
+  const shown = unit ? (CONVENTIONAL[unit] ?? unit) : null;
+  return shown ? `${formatMagnitude(Number(match[1]))} ${shown}` : formatMagnitude(Number(match[1]));
+};

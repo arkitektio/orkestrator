@@ -191,6 +191,11 @@ fragment MorphologyModel on NeuronModel {
   sectionDominance {
     ...SectionDominance
   }
+  # The exact definitions the config's pins name: a section's card links each
+  # mechanism and reads its parameters' units and defaults.
+  mechanisms {
+    ...ListMechanism
+  }
 }
 
 fragment DetailNeuronModel on NeuronModel {
@@ -213,10 +218,6 @@ fragment DetailNeuronModel on NeuronModel {
   # holds the ones timed onto none yet, and comes last).
   sessions {
     ...NeuronModelSession
-  }
-  # The exact definitions the config's pins name.
-  mechanisms {
-    ...ListMechanism
   }
   provenanceEntries {
     ...ProvenanceEntry

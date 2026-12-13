@@ -1,6 +1,9 @@
+import { formatMagnitude, formatQuantityText } from "@/core/util/units";
+import { mechanismGroups } from "@/elektro/components/neuronmodel/biophysics";
+import { MechanismChips, ValueList, valueRows } from "@/elektro/components/neuronmodel/BiophysicsParts";
+import { compartmentSwatch } from "../model/colouring";
+import { useMorphologyData } from "../MorphologyData";
 import {
-  PopoutChips,
-  PopoutFact,
   PopoutNote,
   PopoutSection,
   ThreeDPopoutCard,
@@ -12,12 +15,12 @@ import { ElektroArrayDataset, ElektroSection } from "@/core/linkers";
 import { AudioLines, PanelRightClose, PanelRightOpen } from "lucide-react";
 import {
   CompartmentFragment,
+  MorphologyModelFragment,
   NeuronModelSessionFragment,
   SectionFragment,
   useSectionSessionsQuery,
 } from "../../../api/graphql";
 import { InlineTraceViewer } from "../../arraydataset/InlineTraceViewer";
-import { rgbaToCss } from "../../../lib/color";
 import { useOpenClockOnTimeline } from "../../../lib/useOpenClockOnTimeline";
 import { useMorphologyStore, useMorphologyStoreApi } from "../stores/morphologyStore";
 
@@ -186,33 +189,56 @@ const SectionSessions = ({
 };
 
 /**
- * The parameter card for one section — a `ThreeDPopoutCard`, the same card a
- * recording site pops out of a timeline track with. Geometry first, then the
- * compartment's mechanisms, parameters and ions. Per-section overrides of the
- * model globals (Ra, Cm, d_lambda) show only when set, so an inherited value is
- * not shown as if it were this section's own.
+ * The card for one section — a `ThreeDPopoutCard`, the same card a recording site pops out of a
+ * timeline track with. Kept short: its shape in one line, the mechanisms as chips, the values that
+ * run here (the first few, the rest a click away), the ions in one line, and where it was
+ * recorded. The whole model's settings are the Info tab's.
  */
 const NeuronPanelCard = ({
-  modelId,
+  model,
   cellId,
   section,
   compartment,
+  swatch,
+  siblings,
   onClose,
 }: {
-  modelId: string;
+  model: MorphologyModelFragment;
   cellId?: string;
   section?: SectionFragment;
   compartment?: CompartmentFragment;
+  /** The compartment's colour as drawn. */
+  swatch?: string | null;
+  /** How many sections share the compartment, this one included. */
+  siblings: number;
   onClose: () => void;
 }) => {
   // The dataset drawn in the card's right-hand expansion, if any — one at a
   // time, per panel.
   const [inline, setInline] = useState<SessionDataset | null>(null);
+  const groups = useMemo(
+    () => (compartment ? mechanismGroups(compartment, model.config, model.mechanisms) : []),
+    [compartment, model],
+  );
   if (!section) return null;
+
+  const shape = [
+    `⌀ ${formatQuantityText(section.diam)}`,
+    section.length && formatQuantityText(section.length),
+    `${section.nseg} ${section.nseg === 1 ? "segment" : "segments"}`,
+    section.ra && `Ra ${formatQuantityText(section.ra)}`,
+    section.cm && `Cm ${formatQuantityText(section.cm)}`,
+    section.dLambda != null && `d_λ ${formatMagnitude(section.dLambda)}`,
+  ].filter(Boolean);
+  const rows = valueRows(groups);
 
   return (
     <ThreeDPopoutCard
-      eyebrow={section.category ? `Section · ${section.category}` : "Section"}
+      eyebrow={
+        section.category
+          ? `${section.category}${siblings > 1 ? ` · 1 of ${siblings}` : ""}`
+          : "Section"
+      }
       title={
         // The section's own page, where it is the zoomed-in focus. The compound
         // id is what that page takes; without one there is nowhere to go.
@@ -228,54 +254,38 @@ const NeuronPanelCard = ({
         )
       }
       titleHint={section.compoundId ? `Open section ${section.id}` : section.id}
-      swatch={rgbaToCss(compartment?.color)}
+      swatch={swatch}
       onClose={onClose}
       aside={inline && <InlineTraceViewer key={inline.id} dataset={inline} />}
     >
-      <PopoutSection title="Geometry">
-        <PopoutFact label="Diameter">{section.diam}</PopoutFact>
-        {section.length && <PopoutFact label="Length">{section.length}</PopoutFact>}
-        <PopoutFact label="Segments">{section.nseg}</PopoutFact>
-        {section.ra && <PopoutFact label="Ra">{section.ra}</PopoutFact>}
-        {section.cm && <PopoutFact label="Cm">{section.cm}</PopoutFact>}
-        {section.dLambda != null && <PopoutFact label="d_lambda">{section.dLambda}</PopoutFact>}
-      </PopoutSection>
+      <div className="-mt-1 font-mono text-[10px] text-muted-foreground">{shape.join("  ·  ")}</div>
 
       {compartment && (
         <>
-          <PopoutSection title="Mechanisms">
-            {compartment.mechanisms.length === 0 ? (
-              <PopoutNote>None</PopoutNote>
-            ) : (
-              <PopoutChips items={compartment.mechanisms} />
-            )}
-          </PopoutSection>
-
-          {compartment.sectionParams.length > 0 && (
-            <PopoutSection title="Parameters">
-              {compartment.sectionParams.map((p, i) => (
-                <PopoutFact key={`${p.mechanism}-${p.param}-${i}`} label={`${p.mechanism}.${p.param}`}>
-                  {p.distribution.value == null ? "—" : String(p.distribution.value)}
-                </PopoutFact>
-              ))}
-            </PopoutSection>
+          {groups.length === 0 ? (
+            <PopoutNote>Passive: no mechanisms</PopoutNote>
+          ) : (
+            <MechanismChips groups={groups} />
           )}
-
+          {rows.length > 0 && <ValueList rows={rows} />}
           {compartment.ions.length > 0 && (
-            <PopoutSection title="Ions">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
               {compartment.ions.map((ion) => (
-                <PopoutFact key={ion.ion} label={`${ion.ion} · ${ion.style.toLowerCase()}`}>
-                  {ion.reversalPotential ?? "—"}
-                </PopoutFact>
+                <span key={ion.ion} title={`${ion.ion}: ${ION_STYLE[ion.style] ?? ion.style.toLowerCase()}`}>
+                  E<sub>{ion.ion}</sub>{" "}
+                  <span className="font-mono text-foreground">
+                    {ion.reversalPotential ? formatQuantityText(ion.reversalPotential) : ION_STYLE[ion.style]}
+                  </span>
+                </span>
               ))}
-            </PopoutSection>
+            </div>
           )}
         </>
       )}
 
       {cellId && (
         <SectionSessions
-          modelId={modelId}
+          modelId={model.id}
           cellId={cellId}
           sectionId={section.id}
           inline={inline?.id ?? null}
@@ -286,19 +296,25 @@ const NeuronPanelCard = ({
   );
 };
 
+const ION_STYLE: Record<string, string> = {
+  NERNST: "Nernst",
+  FIXED_REVERSAL: "fixed",
+  ACCUMULATED: "accumulated",
+};
+
 /**
  * Sits on top of the <Canvas> as a normal DOM layer. It renders one panel per
  * open entry in the store; positioning is handled imperatively by
  * <PanelProjector>, which writes onto the refs we register here.
  */
 export const PanelOverlay = ({
-  modelId,
+  model,
   cellOf,
   sectionMap,
   compartmentMap,
   nodes,
 }: {
-  modelId: string;
+  model: MorphologyModelFragment;
   /** Section id → the cell it belongs to (the sessions query is per cell). */
   cellOf: Map<string, string>;
   sectionMap: Map<string, SectionFragment>;
@@ -307,6 +323,25 @@ export const PanelOverlay = ({
 }) => {
   const panels = useMorphologyStore((s) => s.panels);
   const closePanel = useMorphologyStore((s) => s.closePanel);
+  const colorBy = useMorphologyStore((s) => s.morphology.colorBy);
+  const { compartmentTokens, modelCompartments } = useMorphologyData();
+  // The compartment's colour as the view draws it, when it draws by compartment.
+  const swatchOf = (id: string | null | undefined) =>
+    !id
+      ? null
+      : colorBy === "model"
+        ? modelCompartments.get(id)
+        : colorBy === "compartment"
+          ? compartmentSwatch(compartmentTokens.get(id))
+          : null;
+  // Sections per compartment, for "1 of 4" on a card.
+  const perCompartment = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const section of sectionMap.values()) {
+      if (section.category) counts.set(section.category, (counts.get(section.category) ?? 0) + 1);
+    }
+    return counts;
+  }, [sectionMap]);
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -324,11 +359,13 @@ export const PanelOverlay = ({
           >
             {/* First child by contract with PanelProjector: the dot that marks
                 the clicked point, positioned relative to the card each frame. */}
-            <span className="pointer-events-none absolute left-0 top-0 z-10 -ml-[5px] -mt-[5px] h-2.5 w-2.5 rounded-full bg-spectrum-red ring-2 ring-background/60" />
+            <span className="pointer-events-none absolute left-0 top-0 z-10 -ml-[5px] -mt-[5px] h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background/70" />
             <NeuronPanelCard
-              modelId={modelId}
+              model={model}
               cellId={cellOf.get(panel.sectionId)}
               section={section}
+              siblings={section?.category ? (perCompartment.get(section.category) ?? 1) : 1}
+              swatch={swatchOf(section?.category)}
               compartment={
                 section?.category ? compartmentMap[section.category] : undefined
               }

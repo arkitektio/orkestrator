@@ -1,14 +1,17 @@
 import { Button } from "@/core/ui/button";
-import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/core/ui/chart";
+import { ErrorNote } from "@/core/ui/error-note";
 import { Input } from "@/core/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { Slider } from "@/core/ui/slider";
 import { Switch } from "@/core/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/core/ui/tabs";
 import { useDeferredValue, useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { useGetMechanismPresetsQuery } from "../../api/graphql";
 import {
   type ClampProtocol,
+  currentClamp,
   currentLabel,
+  steadyState,
   steadySweep,
   voltageClamp,
   voltageGrid,
@@ -23,6 +26,10 @@ import {
   type Scope,
   UNITS,
 } from "../../lib/mechanismEval";
+import { type Preset, presetsOf } from "../../lib/mechanismPresets";
+import { categorical, finite, fmt, Legend, NumberField, Plot, sequential } from "./charts";
+import { SchemeDiagram } from "./SchemeDiagram";
+import { Smoothness } from "./Smoothness";
 
 // ---------------------------------------------------------------- controls
 
@@ -59,7 +66,6 @@ const toSlider = (c: Control, x: number) => {
 const fromSlider = (c: Control, p: number) =>
   c.log ? c.min * Math.pow(c.max / c.min, p / STEPS) : c.min + ((c.max - c.min) * p) / STEPS;
 
-const fmt = (x: number) => (x === 0 ? "0" : Math.abs(x) >= 1e4 || Math.abs(x) < 1e-3 ? x.toExponential(3) : String(+x.toPrecision(4)));
 
 const ControlRow = ({ c, value, nominal, onChange }: { c: Control; value: number; nominal: number; onChange: (x: number) => void }) => {
   const [text, setText] = useState<string | null>(null);
@@ -91,89 +97,8 @@ const ControlRow = ({ c, value, nominal, onChange }: { c: Control; value: number
   );
 };
 
-// ---------------------------------------------------------------- charts
-
-const HUES = [250, 25, 145, 300, 75, 200, 350, 110];
-const categorical = (k: number) => `oklch(0.65 0.17 ${HUES[k % HUES.length]})`;
-/** Dark to light along a family of clamp steps. */
-const sequential = (k: number, n: number) => `oklch(${0.35 + (0.5 * k) / Math.max(1, n - 1)} 0.15 250)`;
-
-const configOf = (keys: { key: string; label: string; color: string }[]): ChartConfig =>
-  Object.fromEntries(keys.map(({ key, label, color }) => [key, { label, color }]));
-
-type Series = { key: string; label: string; color: string };
-
-const Plot = ({
-  data,
-  x,
-  series,
-  xLabel,
-  yLabel,
-  logY = false,
-  zeroLine = false,
-}: {
-  data: Record<string, number | null>[];
-  x: string;
-  series: Series[];
-  xLabel: string;
-  yLabel: string;
-  logY?: boolean;
-  zeroLine?: boolean;
-}) => (
-  <div className="flex min-w-0 flex-col gap-1">
-    <span className="text-xs text-muted-foreground">{yLabel}</span>
-    <ChartContainer config={configOf(series)} className="aspect-auto h-56 w-full">
-      <LineChart data={data} margin={{ left: 4, right: 12, top: 4, bottom: 16 }}>
-        <CartesianGrid vertical={false} />
-        <XAxis
-          dataKey={x}
-          type="number"
-          domain={["dataMin", "dataMax"]}
-          tickCount={7}
-          tickFormatter={(t: number) => fmt(t)}
-          label={{ value: xLabel, position: "insideBottom", offset: -10, className: "fill-muted-foreground text-[10px]" }}
-        />
-        <YAxis
-          width={56}
-          scale={logY ? "log" : "auto"}
-          domain={logY ? ["auto", "auto"] : undefined}
-          allowDataOverflow={logY}
-          tickFormatter={(t: number) => fmt(t)}
-        />
-        {zeroLine && <ReferenceLine y={0} strokeDasharray="3 3" />}
-        <ChartTooltip
-          content={<ChartTooltipContent labelFormatter={(_, p) => `${xLabel} ${fmt(Number(p?.[0]?.payload?.[x]))}`} />}
-        />
-        {series.map((s) => (
-          <Line
-            key={s.key}
-            dataKey={s.key}
-            stroke={`var(--color-${s.key})`}
-            dot={false}
-            strokeWidth={1.5}
-            isAnimationActive={false}
-            connectNulls={false}
-          />
-        ))}
-      </LineChart>
-    </ChartContainer>
-  </div>
-);
-
-const Legend = ({ series }: { series: Series[] }) => (
-  <div className="flex flex-wrap gap-3">
-    {series.map((s) => (
-      <span key={s.key} className="flex items-center gap-1 font-mono text-xs">
-        <span className="h-0.5 w-3 rounded" style={{ background: s.color }} />
-        {s.label}
-      </span>
-    ))}
-  </div>
-);
-
 // ---------------------------------------------------------------- views
 
-const finite = (x: number | null | undefined) => (x !== null && x !== undefined && Number.isFinite(x) ? x : null);
 
 const Gates = ({ m, scope }: { m: Mechanism; scope: Scope }) => {
   const [logTau, setLogTau] = useState(true);
@@ -268,28 +193,6 @@ const SteadyCurrents = ({ m, scope }: { m: Mechanism; scope: Scope }) => {
   );
 };
 
-/** A number typed freely ("-", "1e") and committed on blur or Enter. */
-const NumberField = ({ label, value, onChange }: { label: string; value: number; onChange: (x: number) => void }) => {
-  const [text, setText] = useState<string | null>(null);
-  return (
-    <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
-      {label}
-      <Input
-        inputMode="decimal"
-        className="h-7 w-20 px-1 font-mono text-xs tabular-nums"
-        value={text ?? String(value)}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => {
-          const x = Number(text);
-          if (text !== null && text.trim() !== "" && Number.isFinite(x)) onChange(x);
-          setText(null);
-        }}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      />
-    </label>
-  );
-};
-
 /** Solver steps (time steps × traces) one protocol may take; past it dt grows. */
 const CLAMP_BUDGET = 150_000;
 
@@ -347,10 +250,161 @@ const Clamp = ({ m, scope }: { m: Mechanism; scope: Scope }) => {
   );
 };
 
+/** Injected current density steps (µA/cm²), the membrane free: spikes, adaptation, rebound. */
+const CurrentClamp = ({ m, scope, preset }: { m: Mechanism; scope: Scope; preset: Preset | null }) => {
+  const [proto, setProto] = useState({
+    vInit: preset?.vInit ?? -65,
+    cm: preset?.cm ?? 1,
+    gLeak: 1e-4,
+    eLeak: -65,
+    from: 0,
+    to: 20,
+    by: 5,
+    pre: 10,
+    step: 100,
+    post: 20,
+  });
+  const p = useDeferredValue(proto);
+  const { rows, fi, series, dt, spiking } = useMemo(() => {
+    const n = Math.max(1, Math.min(15, Math.floor((p.to - p.from) / Math.max(1e-6, Math.abs(p.by))) + 1));
+    const amps = Array.from({ length: n }, (_, k) => p.from + k * Math.abs(p.by));
+    const [pre, step, post] = [p.pre, p.step, p.post].map((x) => Math.max(0, x));
+    const dt = Math.max(0.025, ((pre + step + post) * n) / CLAMP_BUDGET);
+    const traces = currentClamp(m, scope, {
+      vInit: p.vInit,
+      cm: p.cm,
+      leak: { g: Math.max(0, p.gLeak), e: p.eLeak },
+      amps,
+      pre,
+      step,
+      post,
+      dt,
+    });
+    const rows = (traces[0]?.t ?? []).map((t, j) => {
+      const row: Record<string, number | null> = { t };
+      traces.forEach((tr, k) => (row[`a${k}`] = finite(tr.v[j])));
+      return row;
+    });
+    const fi = traces.map((tr) => ({ amp: tr.amp, rate: step > 0 ? (1000 * tr.spikes) / step : 0, end: finite(tr.end) }));
+    const series = traces.map((tr, k) => ({ key: `a${k}`, label: `${fmt(tr.amp)} µA/cm²`, color: sequential(k, traces.length) }));
+    return { rows, fi, series, dt, spiking: traces.some((tr) => tr.spikes > 0) };
+  }, [m, scope, p]);
+
+  if (m.currents.length === 0) return <p className="text-sm text-muted-foreground">No membrane current: nothing moves the membrane.</p>;
+  const set = (k: keyof typeof proto) => (x: number) => setProto((old) => ({ ...old, [k]: x }));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <NumberField label="V start (mV)" value={proto.vInit} onChange={set("vInit")} />
+        <NumberField label="cm (µF/cm²)" value={proto.cm} onChange={set("cm")} />
+        <NumberField label="Leak g (S/cm²)" value={proto.gLeak} onChange={set("gLeak")} />
+        <NumberField label="Leak E (mV)" value={proto.eLeak} onChange={set("eLeak")} />
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <NumberField label="Steps from (µA/cm²)" value={proto.from} onChange={set("from")} />
+        <NumberField label="to" value={proto.to} onChange={set("to")} />
+        <NumberField label="by" value={proto.by} onChange={set("by")} />
+        <NumberField label="Before (ms)" value={proto.pre} onChange={set("pre")} />
+        <NumberField label="Step (ms)" value={proto.step} onChange={set("step")} />
+        <NumberField label="After (ms)" value={proto.post} onChange={set("post")} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Plot data={rows} x="t" series={series} xLabel="t (ms)" yLabel="Membrane potential (mV)" />
+        {spiking ? (
+          <Plot
+            data={fi}
+            x="amp"
+            series={[{ key: "rate", label: "rate", color: categorical(0) }]}
+            xLabel="Injected (µA/cm²)"
+            yLabel="f–I: spikes during the step (Hz)"
+          />
+        ) : (
+          <Plot
+            data={fi}
+            x="amp"
+            series={[{ key: "end", label: "end of step", color: categorical(1) }]}
+            xLabel="Injected (µA/cm²)"
+            yLabel="V at the end of the step (mV): no spikes"
+          />
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        One compartment: this mechanism plus the leak, started at rest at V start. Voltage by NEURON's linearized implicit step,
+        gates by exponential Euler, other states by RK4 (dt {fmt(dt)} ms). A spike is an upward crossing of 0 mV.
+      </p>
+    </div>
+  );
+};
+
+/** Values from a model that pins this mechanism: one entry per compartment carrying it. */
+const PresetSelect = ({
+  mechanismId,
+  hash,
+  defn,
+  active,
+  onPick,
+}: {
+  mechanismId: string;
+  hash: string;
+  defn: MechanismDefinition;
+  active: Preset | null;
+  onPick: (preset: Preset | null) => void;
+}) => {
+  const { data, loading, error } = useGetMechanismPresetsQuery({ variables: { id: mechanismId }, fetchPolicy: "no-cache" });
+  const presets = useMemo(() => (data ? presetsOf(defn, hash, data.mechanism.neuronModels) : []), [data, defn, hash]);
+  if (error) return <ErrorNote error={error} title="Couldn't load the models' values" variant="line" />;
+  if (!loading && presets.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Values from</span>
+      <Select
+        value={active?.key ?? "defaults"}
+        disabled={loading}
+        onValueChange={(key) => onPick(presets.find((p) => p.key === key) ?? null)}
+      >
+        <SelectTrigger className="h-7 text-xs">
+          <SelectValue placeholder={loading ? "Loading models…" : undefined} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="defaults" className="text-xs">
+            The definition's defaults
+          </SelectItem>
+          {presets.map((p) => (
+            <SelectItem key={p.key} value={p.key} className="text-xs">
+              {p.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {active && active.notes.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-[11px] text-muted-foreground">
+          {active.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 // ---------------------------------------------------------------- the panel
 
-/** Inspect a mechanism's dynamics: gates, steady-state currents and voltage clamp, live under its parameters. */
-export const MechanismBehaviour = ({ definition }: { definition: unknown }) => {
+/**
+ * Inspect a mechanism's dynamics, live under its parameters: gates, steady-state currents,
+ * voltage and current clamp, its schemes and where it is not smooth. `pinned` models offer
+ * their values as presets.
+ */
+export const MechanismBehaviour = ({
+  definition,
+  mechanismId,
+  hash,
+  pinned = false,
+}: {
+  definition: unknown;
+  mechanismId?: string;
+  hash?: string;
+  pinned?: boolean;
+}) => {
   const compiled = useMemo(() => {
     try {
       const defn = definition as MechanismDefinition;
@@ -361,23 +415,48 @@ export const MechanismBehaviour = ({ definition }: { definition: unknown }) => {
           controlFor(i.name, i.dimension, i.what === "temperature" ? "Temperature" : "Ions", nominal[i.name]),
         ),
       ];
-      return { m: compileMechanism(defn), nominal, controls, error: null };
+      const m = compileMechanism(defn);
+      // A scheme to draw: a kinetic scheme, or a gate that reads as closed ⇌ open.
+      const kinds = steadyState(m, nominal).kinds;
+      const hasScheme =
+        defn.kinetic_schemes.length > 0 || defn.states.some((s) => kinds[s.name] === "gate" && s.dimension === "dimensionless");
+      return { m, nominal, controls, hasScheme, error: null };
     } catch (e) {
-      return { m: null, nominal: {} as Scope, controls: [] as Control[], error: e instanceof Error ? e.message : String(e) };
+      return {
+        m: null,
+        nominal: {} as Scope,
+        controls: [] as Control[],
+        hasScheme: false,
+        error: e instanceof Error ? e.message : String(e),
+      };
     }
   }, [definition]);
   const [values, setValues] = useState<Scope>({});
+  const [preset, setPreset] = useState<Preset | null>(null);
   const scope = useDeferredValue(useMemo(() => ({ ...compiled.nominal, ...values }), [compiled.nominal, values]));
   const { controls } = compiled;
 
   if (!compiled.m) return <p className="text-sm text-destructive">Cannot evaluate this definition: {compiled.error}</p>;
-  const changed = Object.keys(values).length > 0;
+  const changed = Object.keys(values).length > 0 || preset !== null;
+  const { hasScheme } = compiled;
   const off = compiled.m.defn.parameters.filter((p) => p.dimension === "conductance_density" && scope[p.name] === 0);
   const groups = [...new Set(controls.map((c) => c.group))];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_1fr]">
       <div className="flex flex-col gap-3">
+        {pinned && mechanismId && hash && (
+          <PresetSelect
+            mechanismId={mechanismId}
+            hash={hash}
+            defn={compiled.m.defn}
+            active={preset}
+            onPick={(p) => {
+              setPreset(p);
+              setValues(p ? { ...p.values } : {});
+            }}
+          />
+        )}
         {groups.map((g) => (
           <div key={g} className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g}</span>
@@ -394,7 +473,16 @@ export const MechanismBehaviour = ({ definition }: { definition: unknown }) => {
               ))}
           </div>
         ))}
-        <Button variant="outline" size="sm" className="self-start" disabled={!changed} onClick={() => setValues({})}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={!changed}
+          onClick={() => {
+            setValues({});
+            setPreset(null);
+          }}
+        >
           Reset to defaults
         </Button>
       </div>
@@ -409,6 +497,9 @@ export const MechanismBehaviour = ({ definition }: { definition: unknown }) => {
           <TabsTrigger value="gates" className="text-xs">Gates</TabsTrigger>
           <TabsTrigger value="steady" className="text-xs">Steady state</TabsTrigger>
           <TabsTrigger value="clamp" className="text-xs">Voltage clamp</TabsTrigger>
+          <TabsTrigger value="cclamp" className="text-xs">Current clamp</TabsTrigger>
+          {hasScheme && <TabsTrigger value="scheme" className="text-xs">Scheme</TabsTrigger>}
+          <TabsTrigger value="smoothness" className="text-xs">Smoothness</TabsTrigger>
         </TabsList>
         <TabsContent value="gates" className="pt-3">
           <Gates m={compiled.m} scope={scope} />
@@ -418,6 +509,17 @@ export const MechanismBehaviour = ({ definition }: { definition: unknown }) => {
         </TabsContent>
         <TabsContent value="clamp" className="pt-3">
           <Clamp m={compiled.m} scope={scope} />
+        </TabsContent>
+        <TabsContent value="cclamp" className="pt-3">
+          <CurrentClamp key={preset?.key ?? "defaults"} m={compiled.m} scope={scope} preset={preset} />
+        </TabsContent>
+        {hasScheme && (
+          <TabsContent value="scheme" className="pt-3">
+            <SchemeDiagram m={compiled.m} scope={scope} />
+          </TabsContent>
+        )}
+        <TabsContent value="smoothness" className="pt-3">
+          <Smoothness m={compiled.m} scope={scope} />
         </TabsContent>
       </Tabs>
     </div>

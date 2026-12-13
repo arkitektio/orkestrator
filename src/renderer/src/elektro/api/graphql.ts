@@ -8045,15 +8045,15 @@ export type MorphologyModelFragment = { __typename?: 'NeuronModel', id: string, 
         )> } }> }, sectionDominance: Array<(
     { __typename?: 'SectionDominance' }
     & SectionDominanceFragment
+  )>, mechanisms: Array<(
+    { __typename?: 'Mechanism' }
+    & ListMechanismFragment
   )> };
 
 export type DetailNeuronModelFragment = (
   { __typename?: 'NeuronModel', description?: string | null, comparisons: Array<{ __typename?: 'Comparison', collection: { __typename?: 'ModelCollection', id: string, name: string }, changes: Array<{ __typename?: 'Change', type: ChangeType, path: Array<string>, valueA?: any | null, valueB?: any | null }> }>, sessions: Array<(
     { __typename?: 'NeuronModelSession' }
     & NeuronModelSessionFragment
-  )>, mechanisms: Array<(
-    { __typename?: 'Mechanism' }
-    & ListMechanismFragment
   )>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
@@ -8834,6 +8834,22 @@ export type ListMechanismsQuery = { __typename?: 'Query', mechanisms: Array<(
     { __typename?: 'Mechanism' }
     & ListMechanismFragment
   )> };
+
+export type GetMechanismPresetsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetMechanismPresetsQuery = { __typename?: 'Query', mechanism: { __typename?: 'Mechanism', id: string, neuronModels: Array<{ __typename?: 'NeuronModel', id: string, name: string, config: { __typename?: 'ModelConfig', temperature: Temperature, vInit: ElectricPotential, cm?: SpecificCapacitance | null, ions: Array<(
+          { __typename?: 'Ion' }
+          & IonFragment
+        )>, mechanisms: Array<{ __typename?: 'MechanismRef', name: string, hash: string }>, mechanismParams: Array<(
+          { __typename?: 'MechanismParam' }
+          & MechanismParamFragment
+        )>, cells: Array<{ __typename?: 'Cell', id: string, biophysics: { __typename?: 'Biophysics', compartments: Array<(
+              { __typename?: 'Compartment' }
+              & CompartmentFragment
+            )> } }> } }> } };
 
 export type DetailModelCollectionQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -10064,6 +10080,22 @@ export const SectionDominanceFragmentDoc = gql`
   electrotonicDistance
 }
     `;
+export const ListMechanismFragmentDoc = gql`
+    fragment ListMechanism on Mechanism {
+  id
+  name
+  description
+  hash
+  createdAt
+  states
+  parameters {
+    ...MechanismParameter
+  }
+  ions {
+    species
+  }
+}
+    ${MechanismParameterFragmentDoc}`;
 export const MorphologyModelFragmentDoc = gql`
     fragment MorphologyModel on NeuronModel {
   id
@@ -10113,13 +10145,17 @@ export const MorphologyModelFragmentDoc = gql`
   sectionDominance {
     ...SectionDominance
   }
+  mechanisms {
+    ...ListMechanism
+  }
 }
     ${IonFragmentDoc}
 ${InputPortFragmentDoc}
 ${MechanismParamFragmentDoc}
 ${CompartmentFragmentDoc}
 ${SectionFragmentDoc}
-${SectionDominanceFragmentDoc}`;
+${SectionDominanceFragmentDoc}
+${ListMechanismFragmentDoc}`;
 export const NeuronModelSessionFragmentDoc = gql`
     fragment NeuronModelSession on NeuronModelSession {
   clock {
@@ -10134,22 +10170,6 @@ export const NeuronModelSessionFragmentDoc = gql`
   }
 }
     ${ListArrayDatasetFragmentDoc}`;
-export const ListMechanismFragmentDoc = gql`
-    fragment ListMechanism on Mechanism {
-  id
-  name
-  description
-  hash
-  createdAt
-  states
-  parameters {
-    ...MechanismParameter
-  }
-  ions {
-    species
-  }
-}
-    ${MechanismParameterFragmentDoc}`;
 export const DetailNeuronModelFragmentDoc = gql`
     fragment DetailNeuronModel on NeuronModel {
   ...MorphologyModel
@@ -10169,16 +10189,12 @@ export const DetailNeuronModelFragmentDoc = gql`
   sessions {
     ...NeuronModelSession
   }
-  mechanisms {
-    ...ListMechanism
-  }
   provenanceEntries {
     ...ProvenanceEntry
   }
 }
     ${MorphologyModelFragmentDoc}
 ${NeuronModelSessionFragmentDoc}
-${ListMechanismFragmentDoc}
 ${ProvenanceEntryFragmentDoc}`;
 export const DetailCellFragmentDoc = gql`
     fragment DetailCell on Cell {
@@ -12648,6 +12664,70 @@ export function useListMechanismsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type ListMechanismsQueryHookResult = ReturnType<typeof useListMechanismsQuery>;
 export type ListMechanismsLazyQueryHookResult = ReturnType<typeof useListMechanismsLazyQuery>;
 export type ListMechanismsQueryResult = Apollo.QueryResult<ListMechanismsQuery, ListMechanismsQueryVariables>;
+export const GetMechanismPresetsDocument = gql`
+    query GetMechanismPresets($id: ID!) {
+  mechanism(id: $id) {
+    id
+    neuronModels {
+      id
+      name
+      config {
+        temperature
+        vInit
+        cm
+        ions {
+          ...Ion
+        }
+        mechanisms {
+          name
+          hash
+        }
+        mechanismParams {
+          ...MechanismParam
+        }
+        cells {
+          id
+          biophysics {
+            compartments {
+              ...Compartment
+            }
+          }
+        }
+      }
+    }
+  }
+}
+    ${IonFragmentDoc}
+${MechanismParamFragmentDoc}
+${CompartmentFragmentDoc}`;
+
+/**
+ * __useGetMechanismPresetsQuery__
+ *
+ * To run a query within a React component, call `useGetMechanismPresetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMechanismPresetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMechanismPresetsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetMechanismPresetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetMechanismPresetsQuery, GetMechanismPresetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetMechanismPresetsQuery, GetMechanismPresetsQueryVariables>(GetMechanismPresetsDocument, options);
+      }
+export function useGetMechanismPresetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMechanismPresetsQuery, GetMechanismPresetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetMechanismPresetsQuery, GetMechanismPresetsQueryVariables>(GetMechanismPresetsDocument, options);
+        }
+export type GetMechanismPresetsQueryHookResult = ReturnType<typeof useGetMechanismPresetsQuery>;
+export type GetMechanismPresetsLazyQueryHookResult = ReturnType<typeof useGetMechanismPresetsLazyQuery>;
+export type GetMechanismPresetsQueryResult = Apollo.QueryResult<GetMechanismPresetsQuery, GetMechanismPresetsQueryVariables>;
 export const DetailModelCollectionDocument = gql`
     query DetailModelCollection($id: ID!) {
   modelCollection(id: $id) {

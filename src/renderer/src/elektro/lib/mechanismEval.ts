@@ -107,10 +107,22 @@ const tokenize = (text: string): Token[] => {
   return out;
 };
 
+/** An expression as written: what both evaluation and rendering start from. */
+export type Expr =
+  | { k: "num"; value: number; text: string }
+  | { k: "name"; name: string }
+  | { k: "call"; fn: string; args: Expr[] }
+  | { k: "neg"; x: Expr }
+  | { k: "bin"; op: "+" | "-" | "*" | "/" | "**"; l: Expr; r: Expr };
+
+export type CompareOp = "<" | "<=" | ">" | ">=";
+/** A condition: one comparison. */
+export type Condition = { op: CompareOp; l: Expr; r: Expr };
+
 /** A compiled expression and the names it reads. */
 export type Compiled = { fn: Fn; names: Set<string> };
 
-const COMPARE: Record<string, (a: number, b: number) => boolean> = {
+const COMPARE: Record<CompareOp, (a: number, b: number) => boolean> = {
   "<": (a, b) => a < b,
   "<=": (a, b) => a <= b,
   ">": (a, b) => a > b,
@@ -118,9 +130,8 @@ const COMPARE: Record<string, (a: number, b: number) => boolean> = {
 };
 
 /** Python precedence: comparison < `+ -` < `* /` < unary `+ -` < `**` (right-assoc, unary on its right). */
-const parse = (text: string): { fn: Fn; names: Set<string>; compare?: string; right?: Fn } => {
+const parse = (text: string): { expr: Expr; compare?: CompareOp; right?: Expr } => {
   const toks = tokenize(text);
-  const names = new Set<string>();
   let i = 0;
   const peek = () => toks[i];
   const isOp = (t: string) => peek()?.kind === "op" && peek().text === t;
@@ -129,34 +140,23 @@ const parse = (text: string): { fn: Fn; names: Set<string>; compare?: string; ri
     i++;
   };
 
-  const atom = (): Fn => {
+  const atom = (): Expr => {
     const t = toks[i++];
     if (!t) throw new Error(`unexpected end of ${JSON.stringify(text)}`);
-    if (t.kind === "num") {
-      const value = Number(t.text);
-      return () => value;
-    }
+    if (t.kind === "num") return { k: "num", value: Number(t.text), text: t.text };
     if (t.kind === "name") {
       if (isOp("(")) {
-        const f = FUNCTIONS[t.text];
-        if (!f) throw new Error(`unknown function ${t.text} in ${JSON.stringify(text)}`);
+        if (!FUNCTIONS[t.text]) throw new Error(`unknown function ${t.text} in ${JSON.stringify(text)}`);
         i++;
-        const args: Fn[] = [];
+        const args: Expr[] = [];
         while (!isOp(")")) {
           args.push(arith());
           if (!isOp(")")) expect(",");
         }
         i++;
-        if (args.length === 1) {
-          const [a] = args;
-          return (s) => f(a(s));
-        }
-        const [a, b] = args;
-        return (s) => f(a(s), b(s));
+        return { k: "call", fn: t.text, args };
       }
-      const name = t.text;
-      names.add(name);
-      return (s) => s[name];
+      return { k: "name", name: t.text };
     }
     if (t.text === "(") {
       const inner = arith();
@@ -165,18 +165,16 @@ const parse = (text: string): { fn: Fn; names: Set<string>; compare?: string; ri
     }
     throw new Error(`unexpected ${t.text} in ${JSON.stringify(text)}`);
   };
-  const power = (): Fn => {
+  const power = (): Expr => {
     const base = atom();
     if (!isOp("**")) return base;
     i++;
-    const exp = unary();
-    return (s) => Math.pow(base(s), exp(s));
+    return { k: "bin", op: "**", l: base, r: unary() };
   };
-  const unary = (): Fn => {
+  const unary = (): Expr => {
     if (isOp("-")) {
       i++;
-      const x = unary();
-      return (s) => -x(s);
+      return { k: "neg", x: unary() };
     }
     if (isOp("+")) {
       i++;
@@ -184,37 +182,103 @@ const parse = (text: string): { fn: Fn; names: Set<string>; compare?: string; ri
     }
     return power();
   };
-  const term = (): Fn => {
+  const term = (): Expr => {
     let left = unary();
     while (isOp("*") || isOp("/")) {
-      const op = toks[i++].text;
-      const l = left;
-      const r = unary();
-      left = op === "*" ? (s) => l(s) * r(s) : (s) => l(s) / r(s);
+      const op = toks[i++].text as "*" | "/";
+      left = { k: "bin", op, l: left, r: unary() };
     }
     return left;
   };
-  const arith = (): Fn => {
+  const arith = (): Expr => {
     let left = term();
     while (isOp("+") || isOp("-")) {
-      const op = toks[i++].text;
-      const l = left;
-      const r = term();
-      left = op === "+" ? (s) => l(s) + r(s) : (s) => l(s) - r(s);
+      const op = toks[i++].text as "+" | "-";
+      left = { k: "bin", op, l: left, r: term() };
     }
     return left;
   };
 
-  const fn = arith();
+  const expr = arith();
   const t = peek();
   if (t?.kind === "op" && t.text in COMPARE) {
     i++;
     const right = arith();
     if (i !== toks.length) throw new Error(`trailing input in ${JSON.stringify(text)}`);
-    return { fn, names, compare: t.text, right };
+    return { expr, compare: t.text as CompareOp, right };
   }
   if (i !== toks.length) throw new Error(`trailing input in ${JSON.stringify(text)}`);
-  return { fn, names };
+  return { expr };
+};
+
+/** Parse an expression (no comparison). */
+export const parseExpr = (text: string): Expr => {
+  const p = parse(text);
+  if (p.compare) throw new Error(`a comparison outside a condition: ${JSON.stringify(text)}`);
+  return p.expr;
+};
+
+/** Parse a condition (`a < b`). */
+export const parseCondition = (text: string): Condition => {
+  const p = parse(text);
+  if (!p.compare || !p.right) throw new Error(`a condition must be a comparison: ${JSON.stringify(text)}`);
+  return { op: p.compare, l: p.expr, r: p.right };
+};
+
+/** The names an expression reads. */
+export const namesOf = (e: Expr, into = new Set<string>()): Set<string> => {
+  if (e.k === "name") into.add(e.name);
+  else if (e.k === "call") e.args.forEach((a) => namesOf(a, into));
+  else if (e.k === "neg") namesOf(e.x, into);
+  else if (e.k === "bin") {
+    namesOf(e.l, into);
+    namesOf(e.r, into);
+  }
+  return into;
+};
+
+/** An expression as a closure over a scope. */
+export const toFn = (e: Expr): Fn => {
+  switch (e.k) {
+    case "num": {
+      const value = e.value;
+      return () => value;
+    }
+    case "name": {
+      const name = e.name;
+      return (s) => s[name];
+    }
+    case "neg": {
+      const x = toFn(e.x);
+      return (s) => -x(s);
+    }
+    case "call": {
+      const f = FUNCTIONS[e.fn];
+      const args = e.args.map(toFn);
+      if (args.length === 1) {
+        const [a] = args;
+        return (s) => f(a(s));
+      }
+      const [a, b] = args;
+      return (s) => f(a(s), b(s));
+    }
+    case "bin": {
+      const l = toFn(e.l);
+      const r = toFn(e.r);
+      switch (e.op) {
+        case "+":
+          return (s) => l(s) + r(s);
+        case "-":
+          return (s) => l(s) - r(s);
+        case "*":
+          return (s) => l(s) * r(s);
+        case "/":
+          return (s) => l(s) / r(s);
+        case "**":
+          return (s) => Math.pow(l(s), r(s));
+      }
+    }
+  }
 };
 
 const CACHE = new Map<string, Compiled>();
@@ -223,9 +287,8 @@ const CACHE = new Map<string, Compiled>();
 export const compile = (text: string): Compiled => {
   let c = CACHE.get(text);
   if (!c) {
-    const p = parse(text);
-    if (p.compare) throw new Error(`a comparison outside a condition: ${JSON.stringify(text)}`);
-    c = { fn: p.fn, names: p.names };
+    const e = parseExpr(text);
+    c = { fn: toFn(e), names: namesOf(e) };
     CACHE.set(text, c);
   }
   return c;
@@ -233,12 +296,11 @@ export const compile = (text: string): Compiled => {
 
 /** Compile a condition (`a < b`) to a predicate. */
 export const compileCondition = (text: string): { test: (s: Scope) => boolean; names: Set<string> } => {
-  const p = parse(text);
-  if (!p.compare || !p.right) throw new Error(`a condition must be a comparison: ${JSON.stringify(text)}`);
-  const cmp = COMPARE[p.compare];
-  const { fn: l } = p;
-  const r = p.right;
-  return { test: (s) => cmp(l(s), r(s)), names: p.names };
+  const c = parseCondition(text);
+  const cmp = COMPARE[c.op];
+  const l = toFn(c.l);
+  const r = toFn(c.r);
+  return { test: (s) => cmp(l(s), r(s)), names: namesOf(c.r, namesOf(c.l)) };
 };
 
 // ---------------------------------------------------------------- the mechanism

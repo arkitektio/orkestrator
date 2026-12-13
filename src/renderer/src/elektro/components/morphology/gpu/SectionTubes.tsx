@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import type { Morphology, MorphologySection } from "../model/buildMorphology";
-import { HIGHLIGHT_COLOR } from "../model/colouring";
+import { HIGHLIGHT_LIFT } from "../model/colouring";
 import {
   type MorphologyState,
   useMorphologyStore,
@@ -30,8 +30,19 @@ import { INSTANCE_UPLOAD_FRAMES } from "./instanceUpload";
  * demand, so nothing draws unless something changed.
  */
 
+const WHITE = [1, 1, 1] as const;
+
 /** Pick radius floor (µm): thin dendrites stay clickable at arbor scale. */
 const MIN_PICK_RADIUS = 1.5;
+
+/**
+ * The drawn radius floor when the user has not set one: a share of the arbor's
+ * own size, so a 1 µm dendrite reads as a branch, not a hairline, whether the
+ * model spans 100 µm or 2 mm.
+ */
+export const AUTO_MIN_RADIUS_SHARE = 0.006;
+export const autoMinRadius = (morphology: Pick<Morphology, "radius">) =>
+  Math.max(morphology.radius, 1) * AUTO_MIN_RADIUS_SHARE;
 
 const CYLINDER = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
 const SPHERE = new THREE.SphereGeometry(1, 12, 8);
@@ -99,7 +110,8 @@ const buildBuffers = (morphology: Morphology): Buffers => {
     }
   }
 
-  const material = new MeshStandardNodeMaterial({ roughness: 0.45, metalness: 0.05 });
+  // Matte, a little sheen: soft over the hemisphere light, no hard glints.
+  const material = new MeshStandardNodeMaterial({ roughness: 0.62, metalness: 0 });
   // At least one instance: a zero-count InstancedMesh still builds a pipeline
   // against a missing instance buffer.
   const tubes = new THREE.InstancedMesh(CYLINDER, material, Math.max(1, morphology.segmentCount));
@@ -136,7 +148,8 @@ const writeMatrices = (
   hidden: ReadonlySet<string>,
 ) => {
   const { tubes, joints, pick, jointSection, jointPoint } = buffers;
-  const drawn = (r: number) => Math.max(r * settings.radiusScale, settings.minRadius);
+  const floor = settings.minRadius ?? autoMinRadius(morphology);
+  const drawn = (r: number) => Math.max(r * settings.radiusScale, floor);
   // A hidden section collapses to nothing: not drawn, and not pickable.
   const isHidden = (ordinal: number) =>
     hidden.size > 0 && hidden.has(morphology.sections[ordinal].id);
@@ -180,14 +193,17 @@ const writeColors = (
   buffers: Buffers,
   baseColors: Float32Array,
   highlighted: ReadonlySet<string>,
+  toward: readonly [number, number, number],
 ) => {
   const { tubes, joints, jointSection } = buffers;
   const color = new THREE.Color();
-  const highlight = new THREE.Color(HIGHLIGHT_COLOR);
+  const target = new THREE.Color(...toward);
   const colorOf = (ordinal: number): THREE.Color => {
     const section = morphology.sections[ordinal];
-    if (section && highlighted.has(section.id)) return highlight;
-    return color.fromArray(baseColors, ordinal * 3);
+    color.fromArray(baseColors, ordinal * 3);
+    // Its own colour pushed toward the text colour: lighter on a dark page,
+    // deeper on a light one, never out of the palette.
+    return section && highlighted.has(section.id) ? color.lerp(target, HIGHLIGHT_LIFT) : color;
   };
   for (let i = 0; i < morphology.segmentCount; i++) {
     tubes.setColorAt(i, colorOf(morphology.segSection[i]));
@@ -213,6 +229,8 @@ export type SectionTubesProps = {
   baseColors: Float32Array;
   /** Sections to highlight besides the hovered and panel-open ones (the editor's selection). */
   highlight?: readonly string[];
+  /** What a highlight leans toward (linear rgb): the theme's text colour. White when omitted. */
+  highlightToward?: readonly [number, number, number];
   /** Sections not drawn at all (a zoomed-in render hiding its context). */
   hidden?: ReadonlySet<string>;
   onSectionClick?: (hit: SectionHit, e: ThreeEvent<MouseEvent>) => void;
@@ -224,6 +242,7 @@ export const SectionTubes = ({
   morphology,
   baseColors,
   highlight = EMPTY,
+  highlightToward = WHITE,
   hidden = NONE_HIDDEN,
   onSectionClick,
   onSectionMove,
@@ -269,12 +288,12 @@ export const SectionTubes = ({
       const key = [...ids].sort().join("\u0000");
       if (key === lastKey) return;
       lastKey = key;
-      writeColors(morphology, buffers, baseColors, ids);
+      writeColors(morphology, buffers, baseColors, ids, highlightToward);
       invalidate(INSTANCE_UPLOAD_FRAMES);
     };
     sync(store.getState());
     return store.subscribe(sync);
-  }, [store, morphology, buffers, baseColors, highlight, invalidate]);
+  }, [store, morphology, buffers, baseColors, highlight, highlightToward, invalidate]);
 
   const setHovered = (id: string | null) => store.getState().setHovered(id);
 

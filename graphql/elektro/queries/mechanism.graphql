@@ -13,3 +13,40 @@ query ListMechanisms(
     ...ListMechanism
   }
 }
+
+# The models that pin a mechanism, with only what the behaviour panel's presets
+# read: temperature, v_init, cm, ions, the mechanism's params and the compartments
+# that carry it. Fetched uncached: ModelConfig is embedded, and a partial one
+# would replace the model page's.
+query GetMechanismPresets($id: ID!) {
+  mechanism(id: $id) {
+    id
+    neuronModels {
+      id
+      name
+      config {
+        temperature
+        vInit
+        cm
+        ions {
+          ...Ion
+        }
+        mechanisms {
+          name
+          hash
+        }
+        mechanismParams {
+          ...MechanismParam
+        }
+        cells {
+          id
+          biophysics {
+            compartments {
+              ...Compartment
+            }
+          }
+        }
+      }
+    }
+  }
+}

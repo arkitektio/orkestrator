@@ -15,11 +15,15 @@ import {
 } from '@/elektro/api/graphql'
 import { useActiveWorkspaceStore } from '@/elektro/lib/activeWorkspaceStore'
 import { findOrCreateExperimentForWorld } from '@/elektro/lib/openOnTimeline'
-import { ElektroExperiment, ElektroModelWorkspace } from '@/core/linkers'
+import { ElektroExperiment, ElektroMechanism, ElektroModelWorkspace } from '@/core/linkers'
 import { ApolloClient, NormalizedCache } from '@apollo/client'
-import { AudioLines, LayoutDashboard, Layers } from 'lucide-react'
+import { Activity, AudioLines, GitCompare, LayoutDashboard, Layers } from 'lucide-react'
 import { Action } from '@/core/smart/localactions/LocalActionProvider'
 import { buildDeleteAction } from '@/core/smart/localactions/builders/deleteAction'
+
+/** A mechanism's compare page, against `b` when given (else its picker). */
+const compareMechanismsLink = (a: string, b: string | null) =>
+  `${ElektroMechanism.linkBuilder(a)}/compare${b ? `?with=${encodeURIComponent(b)}` : ''}`
 
 /**
  * Spin up a fresh workspace seeded with the selected neuron model, make it the
@@ -169,6 +173,49 @@ export const ELEKTRO_ACTIONS: Record<string, Action> = {
     typename: 'NeuronModel',
     mutation: DeleteNeuronModelDocument
   }),
+  simulateElektroMechanism: {
+    title: 'Simulate',
+    description: 'Open the mechanism in its simulators: gates, steady state, voltage and current clamp',
+    icon: Activity,
+    conditions: [
+      { type: 'identifier', identifier: '@elektro/mechanism' },
+      { type: 'nopartner' },
+    ],
+    execute: async ({ state, navigate }) => {
+      const mechanism = state.left.find((s) => s.identifier === '@elektro/mechanism')
+      if (!mechanism) throw new Error('No mechanism to simulate')
+      navigate(`${ElektroMechanism.linkBuilder(String(mechanism.id))}/simulate`)
+    },
+  },
+  compareElektroMechanisms: {
+    title: 'Compare mechanisms',
+    description: 'Set the dragged mechanism against this one: behaviour overlaid, definitions diffed',
+    icon: GitCompare,
+    conditions: [
+      { type: 'identifier', identifier: '@elektro/mechanism' },
+      { type: 'pidentifier', identifier: '@elektro/mechanism' },
+    ],
+    execute: async ({ state, navigate }) => {
+      const a = state.left.find((s) => s.identifier === '@elektro/mechanism')
+      const b = state.right?.find((s) => s.identifier === '@elektro/mechanism')
+      if (!a || !b) throw new Error('Drop one mechanism onto another to compare them')
+      navigate(compareMechanismsLink(String(b.id), String(a.id)))
+    },
+  },
+  compareElektroMechanism: {
+    title: 'Compare with…',
+    description: 'Set this mechanism against another revision or any other mechanism',
+    icon: GitCompare,
+    conditions: [
+      { type: 'identifier', identifier: '@elektro/mechanism' },
+      { type: 'nopartner' },
+    ],
+    execute: async ({ state, navigate }) => {
+      const [a, b] = state.left.filter((s) => s.identifier === '@elektro/mechanism')
+      if (!a) throw new Error('No mechanism to compare')
+      navigate(compareMechanismsLink(String(a.id), b ? String(b.id) : null))
+    },
+  },
   deleteElektroMechanism: buildDeleteAction({
     title: 'Delete Mechanism',
     identifier: '@elektro/mechanism',

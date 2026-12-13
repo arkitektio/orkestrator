@@ -48,6 +48,14 @@ describe("focus context", () => {
     expect(colors[far]).toBe(1);
   });
 
+  it("fades the context into the surface behind the view", () => {
+    const colors = new Float32Array([0, 0, 0, 0, 0, 0]);
+    const dimmed = dimOutsideFocus(colors, morph, new Set(["soma"]), [1, 1, 1]);
+    const far = morph.byId.get("far")!.ordinal * 3;
+    // Black on a white page recedes toward white.
+    expect(dimmed[far]).toBeGreaterThan(0.7);
+  });
+
   it("hides exactly the sections outside the focus", () => {
     expect([...hiddenOutsideFocus(morph, new Set(["soma"]))]).toEqual(["far"]);
   });

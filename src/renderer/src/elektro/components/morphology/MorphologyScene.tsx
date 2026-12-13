@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import { useThemeTokens } from "@/core/ui/themeTokens";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import type { MorphologyModelFragment } from "../../api/graphql";
 import { NeuronModelTree } from "../tree/NeuronModelTree";
@@ -88,6 +90,27 @@ const CloseAllPanels = () => {
   );
 };
 
+const SURFACE_TOKENS = ["background", "foreground", "muted-foreground"] as const;
+
+/**
+ * The page surface the transparent view sits on (linear rgb, what the colour
+ * buffers hold), and the theme's muted text colour for what has no colour.
+ */
+const useSurface = () => {
+  const tokens = useThemeTokens(SURFACE_TOKENS);
+  return useMemo(() => {
+    const linear = (hex: string | null | undefined, fallback: string) => {
+      const color = new THREE.Color(hex?.slice(0, 7) ?? fallback);
+      return [color.r, color.g, color.b] as const;
+    };
+    return {
+      background: linear(tokens.background, "#000000"),
+      foreground: linear(tokens.foreground, "#ffffff"),
+      muted: tokens["muted-foreground"]?.slice(0, 7),
+    };
+  }, [tokens]);
+};
+
 /** The 3D view: canvas, section panels and readouts. */
 const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
   const {
@@ -96,6 +119,7 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
     inputs,
     compartments,
     importance,
+    modelCompartments,
     cellOf,
     sectionMap,
     compartmentMap,
@@ -107,16 +131,19 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
   const uniform = useMorphologyStore((s) => s.morphology.uniformColor);
   const store = useMorphologyStoreApi();
   const nodes = useRef<Map<string, HTMLDivElement>>(new Map());
+  const surface = useSurface();
 
   const baseColors = useMemo(() => {
     const colors = sectionColors(morphology, {
       colorBy,
       compartments,
+      modelCompartments,
+      muted: surface.muted,
       importance: importance.hasData ? importance.colors : null,
       uniform,
     });
-    return focus && context === "dim" ? dimOutsideFocus(colors, morphology, focus) : colors;
-  }, [morphology, colorBy, compartments, importance, uniform, focus, context]);
+    return focus && context === "dim" ? dimOutsideFocus(colors, morphology, focus, surface.background) : colors;
+  }, [morphology, colorBy, compartments, modelCompartments, importance, uniform, focus, context, surface]);
   const hidden = useMemo(
     () => (focus && context === "hide" ? hiddenOutsideFocus(morphology, focus) : undefined),
     [morphology, focus, context],
@@ -129,6 +156,7 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
           morphology={morphology}
           baseColors={baseColors}
           hidden={hidden}
+          highlightToward={surface.foreground}
           onSectionClick={mini ? undefined : (hit, e) => {
             // Anchor the panel at the exact point on the branch that was clicked.
             const panel = {
@@ -146,7 +174,7 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
 
       {!mini && (
         <PanelOverlay
-          modelId={model.id}
+          model={model}
           cellOf={cellOf}
           sectionMap={sectionMap}
           compartmentMap={compartmentMap}
@@ -166,7 +194,9 @@ const Viewport = ({ showDisplaySwitch = true }: { showDisplaySwitch?: boolean })
   const mode = showDisplaySwitch ? displayMode : "3D";
 
   return (
-    <div className="dark text-foreground relative h-full w-full overflow-hidden rounded-lg bg-black">
+    // Transparent: the view sits on the page's own surface, light or dark, and
+    // the colours come from the same theme (palette tokens, brand primary).
+    <div className="relative h-full w-full overflow-hidden rounded-lg">
       {mode === "Tree" ? (
         <NeuronModelTree model={model} embedded />
       ) : phase === "ready" ? (
@@ -189,7 +219,7 @@ const Viewport = ({ showDisplaySwitch = true }: { showDisplaySwitch?: boolean })
 const MiniViewport = () => {
   const { phase, message } = useContext(PhaseContext);
   return (
-    <div className="dark text-foreground relative h-full w-full overflow-hidden bg-black">
+    <div className="relative h-full w-full overflow-hidden">
       {phase === "ready" ? (
         <MorphologyView mini />
       ) : phase === "unsupported" ? (

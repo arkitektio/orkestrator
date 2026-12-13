@@ -6,7 +6,14 @@ import type {
 } from "../../api/graphql";
 import { type ImportanceColors, useImportanceColors } from "../../lib/importance";
 import { buildMorphology, type Morphology } from "./model/buildMorphology";
-import { compartmentColors } from "./model/colouring";
+import { useThemeTokens } from "@/core/ui/themeTokens";
+import {
+  COMPARTMENT_TOKENS,
+  type CompartmentToken,
+  compartmentColors,
+  compartmentIds,
+  compartmentTokens,
+} from "./model/colouring";
 import { type Frame, focusFrame, wholeFrame } from "./model/focus";
 import { buildInputLayout, type InputLayout } from "./model/inputLayout";
 import { useMorphologyStore } from "./stores/morphologyStore";
@@ -21,8 +28,12 @@ export type MorphologyData = {
   model: MorphologyModelFragment;
   morphology: Morphology;
   inputs: InputLayout;
-  /** Compartment id → CSS colour, for the compartments that set one. */
+  /** Compartment id → its palette colour, resolved (`#rrggbb`) for the GPU. */
   compartments: Map<string, string>;
+  /** Compartment id → the palette token it is drawn in (`compartmentSwatch` for the DOM). */
+  compartmentTokens: Map<string, CompartmentToken>;
+  /** Compartment id → CSS colour the MODEL sets, for the compartments that set one. */
+  modelCompartments: Map<string, string>;
   compartmentMap: Record<string, CompartmentFragment>;
   sectionMap: Map<string, SectionFragment>;
   /** Section id → the cell it belongs to (the sessions query is per cell). */
@@ -71,9 +82,20 @@ export const MorphologyDataProvider = ({
   const weights = useMorphologyStore((s) => s.importanceWeights);
   const importance = useImportanceColors(model, weights);
 
+  const palette = useThemeTokens(COMPARTMENT_TOKENS);
+  const tokens = useMemo(() => compartmentTokens(compartmentIds(cells)), [cells]);
+  const compartments = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const [id, token] of tokens) {
+      const hex = palette[token];
+      if (hex) out.set(id, hex.slice(0, 7));
+    }
+    return out;
+  }, [tokens, palette]);
+
   const derived = useMemo(
     () => ({
-      compartments: compartmentColors(cells),
+      modelCompartments: compartmentColors(cells),
       compartmentMap: Object.fromEntries(
         cells.flatMap((cell) => cell.biophysics.compartments.map((c) => [c.id, c])),
       ) as Record<string, CompartmentFragment>,
@@ -88,8 +110,8 @@ export const MorphologyDataProvider = ({
   );
 
   const value = useMemo(
-    () => ({ model, morphology, inputs, importance, focus, frame, ...derived }),
-    [model, morphology, inputs, importance, focus, frame, derived],
+    () => ({ model, morphology, inputs, importance, focus, frame, compartments, compartmentTokens: tokens, ...derived }),
+    [model, morphology, inputs, importance, focus, frame, compartments, tokens, derived],
   );
 
   return <MorphologyDataContext.Provider value={value}>{children}</MorphologyDataContext.Provider>;

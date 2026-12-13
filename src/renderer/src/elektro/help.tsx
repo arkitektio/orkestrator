@@ -288,15 +288,43 @@ export const ELEKTRO_HELP = {
   ),
   mechanism: (
     <PageHelp
-      intro="One mechanism: the parameters it declares, the states it integrates, the ions it touches and the NMODL NEURON runs, generated from its definition."
+      intro="One mechanism: the equations it is written in, set in the middle of the page, then the parameters it declares, the ions it touches and the NMODL NEURON runs, generated from its definition."
       steps={[
-        <>Read the parameters with their dimension, unit and default.</>,
-        <>Scroll to the generated NMODL, and to the original .mod file when it was converted from one.</>,
-        <>Click a model under <b>Pinned by</b> to open it.</>,
+        <>Read the equations; hover one for its text as written in the definition.</>,
+        <>Press <b>Simulate</b> to open its simulators on a page of their own.</>,
+        <>Press <b>Compare</b> to set it against another revision or any other mechanism.</>,
       ]}
       tips={[
         <>Open the <b>Info</b> tab for its hash, converter and when it was stored.</>,
-        <>A model pins a mechanism by name and hash, so editing the definition makes a new mechanism and leaves pinned models as they were.</>,
+        <>A model pins a mechanism by name and hash, so editing the definition makes a new mechanism and leaves pinned models as they were. <b>Other revisions</b> lists the mechanisms under the same name.</>,
+      ]}
+    />
+  ),
+  mechanismSimulate: (
+    <PageHelp
+      intro="A mechanism's simulators, computed in the app from its definition: gates, steady-state currents, voltage clamp, current clamp, its schemes and where it is not smooth."
+      steps={[
+        <>Move the sliders on the left to change its parameters, the temperature and the ion values; every tab follows.</>,
+        <>Pick a model under <b>Values from</b> to load the values that model gives this mechanism in one compartment.</>,
+        <>Open <b>Scheme</b> for the kinetic schemes and gates drawn as states and rates, and <b>Smoothness</b> for the voltages where the mechanism divides by zero, switches case or steps steeply.</>,
+      ]}
+      tips={[
+        <>Current clamp adds a small passive leak so a mechanism without one settles; set its conductance to 0 to leave it out.</>,
+        <>Reset to defaults goes back to the definition's own values.</>,
+      ]}
+    />
+  ),
+  mechanismCompare: (
+    <PageHelp
+      intro="Two mechanisms side by side: their gates and steady-state currents overlaid, and their definitions compared entry by entry."
+      steps={[
+        <>Choose the other mechanism: its revisions are listed first, or search for any.</>,
+        <>Read the curves: A solid, B dashed, each at its own defaults and the temperature you set.</>,
+        <>Read the table for what changed, was added or was removed; switch off <b>only differences</b> to see everything.</>,
+      ]}
+      tips={[
+        <>Equations count as the same when they mean the same: spacing, parentheses and <code>1.0</code> against <code>1</code> do not count as changes.</>,
+        <>Drop one mechanism onto another to compare them from anywhere.</>,
       ]}
     />
   ),

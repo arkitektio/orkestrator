@@ -5,21 +5,79 @@ import { IMPORTANCE_MUTED } from "../../../lib/heatmap";
 import type { Morphology } from "./buildMorphology";
 
 /**
- * What a section's colour means. `compartment` is the model's own tint (the
- * compartment matched on `category`), falling back to the depth hue for a
- * section whose compartment sets none — the original viewer's default.
+ * What a section's colour means. `compartment` gives each compartment a colour
+ * of the app's palette (`compartmentTokens`, so it follows the brand and the
+ * theme); `model` uses the colours the model itself sets, falling back to the
+ * depth hue for a compartment that sets none.
  */
-export type ColorBy = "compartment" | "depth" | "importance" | "uniform";
+export type ColorBy = "compartment" | "model" | "depth" | "importance" | "uniform";
 
 export const COLOR_BY_OPTIONS: { value: ColorBy; label: string; title: string }[] = [
-  { value: "compartment", label: "compartment", title: "Tint each section by its compartment's colour" },
+  { value: "compartment", label: "compartment", title: "A palette colour per compartment: the soma in the brand colour" },
+  { value: "model", label: "model", title: "The colours the model sets for its compartments" },
   { value: "depth", label: "depth", title: "Hue by distance from the root, in sections" },
   { value: "importance", label: "importance", title: "Heatmap of each section's dominance score" },
   { value: "uniform", label: "uniform", title: "One colour for the whole morphology" },
 ];
 
-/** Hover and open-panel highlight. */
-export const HIGHLIGHT_COLOR = "hotpink";
+/**
+ * Hover and open-panel highlight: the section's own colour, moved this far
+ * toward the theme's text colour, so a highlight stays in the palette.
+ */
+export const HIGHLIGHT_LIFT = 0.45;
+
+/** Palette tokens compartments are drawn in, after the named ones. */
+const CYCLE = ["spectrum-green", "spectrum-blue", "spectrum-yellow", "spectrum-red", "spectrum-violet", "spectrum-cyan", "spectrum-orange"] as const;
+
+/** Every token a compartment may get, for `useThemeTokens`. */
+export const COMPARTMENT_TOKENS = ["chart-3", ...CYCLE] as const;
+export type CompartmentToken = (typeof COMPARTMENT_TOKENS)[number];
+
+/** Conventional compartments keep the same colour in every model. */
+const NAMED: [RegExp, CompartmentToken][] = [
+  // The brand at mid lightness: `primary` is near black in light mode.
+  [/soma/i, "chart-3"],
+  [/axon|ais|hillock|node|myelin|initial/i, "spectrum-orange"],
+  [/apic|tuft|oblique|trunk/i, "spectrum-violet"],
+  [/dend|basal/i, "spectrum-cyan"],
+];
+
+/**
+ * Compartment id → palette token: the soma in the brand colour (`chart-3`), axon orange,
+ * apical violet, basal/dendrites cyan, anything else the next unused colour of
+ * the cycle, in order of first appearance. Deterministic, so the 3D view, the
+ * section card and the Info rail agree.
+ */
+export const compartmentTokens = (ids: readonly string[]): Map<string, CompartmentToken> => {
+  const out = new Map<string, CompartmentToken>();
+  const used = new Set<CompartmentToken>();
+  const unique = [...new Set(ids)];
+  for (const id of unique) {
+    const named = NAMED.find(([pattern, token]) => pattern.test(id) && !used.has(token));
+    if (named) {
+      out.set(id, named[1]);
+      used.add(named[1]);
+    }
+  }
+  let next = 0;
+  for (const id of unique) {
+    if (out.has(id)) continue;
+    const free = CYCLE.find((token) => !used.has(token));
+    const token = free ?? CYCLE[next++ % CYCLE.length];
+    out.set(id, token);
+    used.add(token);
+  }
+  return out;
+};
+
+/** The ids of every compartment of a model, in order of first appearance. */
+export const compartmentIds = (
+  cells: readonly { biophysics: { compartments: readonly { id: string }[] } }[],
+): string[] => cells.flatMap((cell) => cell.biophysics.compartments.map((c) => c.id));
+
+/** A compartment's palette colour as CSS, for a DOM swatch beside the 3D view. */
+export const compartmentSwatch = (token: CompartmentToken | undefined): string | undefined =>
+  token ? `var(--color-${token})` : undefined;
 
 /** Golden-angle hue by tree depth — neighbouring depths never look alike. */
 export const depthColor = (depth: number): string =>
@@ -41,7 +99,12 @@ export const compartmentColors = (
 
 export type ColouringInput = {
   colorBy: ColorBy;
+  /** Compartment id → CSS colour for `compartment` (the palette, resolved). */
   compartments: ReadonlyMap<string, string>;
+  /** Compartment id → the model's own colour, for `model`; `compartments` when omitted. */
+  modelCompartments?: ReadonlyMap<string, string>;
+  /** What an unscored section shows under `importance`; a dark grey when omitted. */
+  muted?: string;
   /** sectionId → heatmap colour; sections without an entry are muted. */
   importance: ReadonlyMap<string, string> | null;
   uniform: string;
@@ -58,7 +121,9 @@ export const sectionColor = (
     case "depth":
       return depthColor(section.depth);
     case "importance":
-      return input.importance?.get(section.id) ?? IMPORTANCE_MUTED;
+      return input.importance?.get(section.id) ?? input.muted ?? IMPORTANCE_MUTED;
+    case "model":
+      return (input.modelCompartments ?? input.compartments).get(section.category ?? "") ?? depthColor(section.depth);
     case "compartment":
     default:
       return input.compartments.get(section.category ?? "") ?? depthColor(section.depth);

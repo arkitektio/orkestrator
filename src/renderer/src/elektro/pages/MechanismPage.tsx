@@ -2,10 +2,13 @@ import { HomeSection } from "@/core/layout/ModuleHome";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { ElektroMechanism } from "@/core/linkers";
+import { buttonVariants } from "@/core/ui/button";
 import { CodeBlock } from "@/core/ui/markdown";
+import { Activity, GitCompare } from "lucide-react";
 import { MechanismFragment, useGetMechanismQuery } from "../api/graphql";
 import NeuronModelCard from "../components/cards/NeuronModelCard";
-import { MechanismBehaviour } from "../components/mechanism/MechanismBehaviour";
+import { Equations } from "../components/mechanism/Equations";
+import { Revisions } from "../components/mechanism/MechanismCompare";
 import { MechanismInfoSidebar } from "../components/sidebars/MechanismInfoSidebar";
 import { ELEKTRO_HELP } from "../help";
 import { shortHash } from "../lib/mechanisms";
@@ -86,7 +89,17 @@ export const MechanismPage = asDetailQueryRoute(useGetMechanismQuery, ({ data })
       title={mechanism.name}
       help={ELEKTRO_HELP.mechanism}
       actions={<ElektroMechanism.Actions object={mechanism} />}
-      pageActions={<ElektroMechanism.ObjectButton alwaysShow object={mechanism} />}
+      pageActions={
+        <>
+          <ElektroMechanism.DetailLink object={mechanism} subroute="simulate" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Activity className="size-4" /> Simulate
+          </ElektroMechanism.DetailLink>
+          <ElektroMechanism.DetailLink object={mechanism} subroute="compare" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <GitCompare className="size-4" /> Compare
+          </ElektroMechanism.DetailLink>
+          <ElektroMechanism.ObjectButton alwaysShow object={mechanism} />
+        </>
+      }
       additionalSidebars={
         <Sidebars.Tab label="Info">
           <MechanismInfoSidebar mechanism={mechanism} />
@@ -106,9 +119,13 @@ export const MechanismPage = asDetailQueryRoute(useGetMechanismQuery, ({ data })
           {mechanism.description && <p className="text-sm text-muted-foreground">{mechanism.description}</p>}
         </header>
 
-        <HomeSection title="Behaviour">
-          <MechanismBehaviour definition={mechanism.definition} />
-        </HomeSection>
+        {/* The stage: the definition set as equations, in the middle of the page. */}
+        <section className="flex flex-col items-center gap-6 rounded-xl border border-border/60 px-6 py-10">
+          <Equations definition={mechanism.definition} />
+          <ElektroMechanism.DetailLink object={mechanism} subroute="simulate" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Activity className="size-4" /> Simulate it
+          </ElektroMechanism.DetailLink>
+        </section>
 
         {mechanism.parameters.length > 0 && (
           <HomeSection title="Parameters">
@@ -140,6 +157,8 @@ export const MechanismPage = asDetailQueryRoute(useGetMechanismQuery, ({ data })
             <CodeBlock language="mod" content={mechanism.sourceMod} />
           </HomeSection>
         )}
+
+        <Revisions self={mechanism} />
 
         {mechanism.neuronModels.length > 0 && (
           <HomeSection title="Pinned by">
