@@ -5,6 +5,7 @@ import { ElektroMechanism } from "@/core/linkers";
 import { CodeBlock } from "@/core/ui/markdown";
 import { MechanismFragment, useGetMechanismQuery } from "../api/graphql";
 import NeuronModelCard from "../components/cards/NeuronModelCard";
+import { MechanismBehaviour } from "../components/mechanism/MechanismBehaviour";
 import { MechanismInfoSidebar } from "../components/sidebars/MechanismInfoSidebar";
 import { ELEKTRO_HELP } from "../help";
 import { shortHash } from "../lib/mechanisms";
@@ -104,6 +105,10 @@ export const MechanismPage = asDetailQueryRoute(useGetMechanismQuery, ({ data })
           </div>
           {mechanism.description && <p className="text-sm text-muted-foreground">{mechanism.description}</p>}
         </header>
+
+        <HomeSection title="Behaviour">
+          <MechanismBehaviour definition={mechanism.definition} />
+        </HomeSection>
 
         {mechanism.parameters.length > 0 && (
           <HomeSection title="Parameters">

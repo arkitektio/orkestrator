@@ -7874,7 +7874,7 @@ export type ListMechanismFragment = { __typename?: 'Mechanism', id: string, name
     & MechanismParameterFragment
   )>, ions: Array<{ __typename?: 'MechanismIon', species: string }> };
 
-export type MechanismFragment = { __typename?: 'Mechanism', id: string, name: string, description?: string | null, hash: string, converter?: string | null, sourceMod?: string | null, nmodl: string, states: Array<string>, exposures: Array<string>, conversionCheck?: any | null, validation?: any | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, parameters: Array<(
+export type MechanismFragment = { __typename?: 'Mechanism', id: string, name: string, description?: string | null, hash: string, definition: any, converter?: string | null, sourceMod?: string | null, nmodl: string, states: Array<string>, exposures: Array<string>, conversionCheck?: any | null, validation?: any | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, parameters: Array<(
     { __typename?: 'MechanismParameter' }
     & MechanismParameterFragment
   )>, ions: Array<(
@@ -9770,6 +9770,7 @@ export const MechanismFragmentDoc = gql`
   name
   description
   hash
+  definition
   converter
   sourceMod
   nmodl

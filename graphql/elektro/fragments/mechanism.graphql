@@ -35,6 +35,7 @@ fragment Mechanism on Mechanism {
   name
   description
   hash
+  definition
   converter
   sourceMod
   nmodl
