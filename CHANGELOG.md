@@ -1,3 +1,12 @@
+# [8.65.0](https://github.com/arkitektio/orkestrator/compare/v8.64.0...v8.65.0) (2026-12-13)
+
+
+### Features
+
+* **elektro:** mechanism tools and a restyled neuron model view ([dcaf47e](https://github.com/arkitektio/orkestrator/commit/dcaf47ecd09f5866f6f5f1d8dfaa5389f73ec7c4))
+* **elektro:** train any wirable value from the model editor ([96e842e](https://github.com/arkitektio/orkestrator/commit/96e842e94192a77d2dea4f71bafcddfc27062723))
+* **richtext:** equations in Plate documents ([3832d79](https://github.com/arkitektio/orkestrator/commit/3832d798ab2558d4b6239b4f35919bc5e2a8b0af))
+
 # [8.64.0](https://github.com/arkitektio/orkestrator/compare/v8.63.0...v8.64.0) (2026-12-13)
 
 
