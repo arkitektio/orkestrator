@@ -145,6 +145,11 @@ type AffineTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -174,6 +179,11 @@ type AffineTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -985,7 +995,7 @@ type AnnotationLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -1023,22 +1033,32 @@ type AnnotationLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 }
@@ -2126,9 +2146,16 @@ input AssociateInput {
 }
 
 """
-An atlas: a shared frame, the volumes registered into it, and the structures its annotation volumes index
+An atlas: a shared frame, the volumes registered into it, and the structure table its annotation volumes key
 """
 type Atlas {
+  """
+  Datasets claimed within any of these structure indices. For one structure or below, pass its subtree
+  """
+  claimedDatasets(indices: [Int!]!): [ArrayDataset!]!
+
+  """The structure indices a dataset is claimed within"""
+  claims(dataset: ID!): [Int!]!
   createdAt: DateTime!
   createdThrough: Task
   creator: User
@@ -2150,11 +2177,10 @@ type Atlas {
   """The kind of specimen it maps (Mouse)"""
   species: EntityKind
 
-  """One row per structure; its INDEX axis is the structure space"""
-  structureTable: TableDataset!
-
-  """Its structures; `roots` for the top of the tree"""
-  structures(roots: Boolean! = false, search: String = null): [AtlasStructure!]!
+  """
+  One row per structure; its INDEX axis is the structure space, its PARENT column the tree
+  """
+  structureTable: TableDataset
   version: String
   volumes: [AtlasVolume!]!
 }
@@ -2188,77 +2214,6 @@ input AtlasFilter {
 
   """Only atlases of this species (an entity kind)"""
   species: ID
-}
-
-"""
-One structure of an atlas: an index of its annotation volumes, a node of its tree
-"""
-type AtlasStructure {
-  acronym: String!
-
-  """Its ancestors, nearest first"""
-  ancestors: [AtlasStructure!]!
-  atlas: Atlas!
-
-  """The structures directly part of this one"""
-  children(filters: AtlasStructureFilter, pagination: OffsetPaginationInput): [AtlasStructure!]!
-
-  """
-  Datasets claimed within it; `below` counts claims on its descendants, `coarser` claims on its ancestors
-  """
-  claimedDatasets(below: Boolean! = true, coarser: Boolean! = false): [ArrayDataset!]!
-  color: String
-  id: ID!
-  index: Int!
-  name: String!
-
-  """The structure this is part of"""
-  parent: AtlasStructure
-}
-
-input AtlasStructureFilter {
-  AND: AtlasStructureFilter
-  DISTINCT: Boolean
-  NOT: AtlasStructureFilter
-  OR: AtlasStructureFilter
-
-  """Only structures of this atlas"""
-  atlas: ID
-
-  """Only the structures below this one, transitively (not itself)"""
-  below: BelowInput
-
-  """Only the structures this dataset is claimed within"""
-  claimedBy: ID
-  id: ID
-
-  """Filter by list of IDs"""
-  ids: [ID!]
-
-  """Only these structure indices"""
-  indices: [Int!]
-
-  """Only the direct children of this structure"""
-  parent: ID
-
-  """Only roots (true) or only non-roots (false)"""
-  roots: Boolean
-
-  """Search acronym and name (case-insensitive substring)"""
-  search: String
-}
-
-"""One structure: its index in annotation volumes, and its parent's"""
-input AtlasStructureInput {
-  acronym: String!
-
-  """#rrggbb"""
-  color: String = null
-  index: Int!
-  name: String!
-
-  """The parent's index; none for a root"""
-  parent: Int = null
 }
 
 """
@@ -2586,7 +2541,7 @@ input BeamSplitterElementInput {
 }
 
 """
-One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable (the same for every one of its entities), or each (different for each)
+One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable (the same for every one of its entities), or each (different for each)
 """
 input BehaviourInput @oneOf {
   """
@@ -2608,6 +2563,11 @@ input BehaviourInput @oneOf {
   expires: Date
   fluoresces: FluorescesInput
 
+  """
+  Each one is a person (a specimen kind, before its first entity): the server names it by this template
+  """
+  identifiable: IdentifiableInput
+
   """It can be ordered: one vendor's offer (a kind may have several)"""
   orderable: OrderableInput
 
@@ -2624,24 +2584,19 @@ input BehaviourInput @oneOf {
 }
 
 """
-What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses)
+What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym)
 """
 enum BehaviourType {
   BEARS
   BINDS
   EXPIRES
   FLUORESCES
+  IDENTIFIABLE
   ORDERABLE
   QUANTIFIED
   RELATES
   STAINS
   STORABLE
-}
-
-"""A structure and how deep below it"""
-input BelowInput {
-  depth: Int! = 32
-  structure: ID!
 }
 
 """Temporary S3 credentials for reading a big file."""
@@ -2725,6 +2680,32 @@ type BigFileUploadGrant {
   uploadContentType: String
   uploadFileName: String!
 }
+
+"""Make a space a setup's own frame: its stage, its bore"""
+input BindSetupFrameInput {
+  """The coordinate system"""
+  frame: ID!
+  setup: ID!
+}
+
+"""
+Bind a frame to a specimen: the specimen at that event, in 3D. Its first frame becomes its main one
+"""
+input BindSpecimenFrameInput {
+  entity: ID!
+
+  """When: the session it was measured at"""
+  event: ID = null
+
+  """The coordinate system"""
+  frame: ID!
+
+  """Make it the main frame its other frames align to"""
+  main: Boolean! = false
+}
+
+"""A person's date of birth, `YYYY-MM-DD`. Personal data"""
+scalar BirthDate
 
 """Composites its children using an in-layer blend mode"""
 type BlendNode implements LayerRenderNode {
@@ -2877,6 +2858,11 @@ type ByDimensionTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -2909,6 +2895,11 @@ type ByDimensionTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -3590,8 +3581,14 @@ input ChoiceInput {
 State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas
 """
 input ClaimAtlasStructureInput {
+  atlas: ID!
   dataset: ID!
-  structure: ID!
+
+  """The structure: a row of the atlas's structure table"""
+  index: Int!
+
+  """What to call the claim edge (the acronym); default the index"""
+  name: String = null
 }
 
 """
@@ -4039,7 +4036,7 @@ Which kind of control a column admits, derived from its declared role. The one s
 """
 enum ColumnControl {
   """
-  The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL and COLOR.
+  The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR and PARENT.
   """
   CATEGORICAL
 
@@ -4129,6 +4126,11 @@ enum ColumnRole {
 
   """A per-row text label."""
   LABEL
+
+  """
+  The row's parent, named by the table's row key (its ID column, else its one INDEX coordinate column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it.
+  """
+  PARENT
 
   """Groups rows into a trajectory. Required to render a table as tracks."""
   TRACK_ID
@@ -4458,7 +4460,7 @@ type CoordinateSystem {
   """
   Which registered sources are in view of an axis-aligned region asked in *this* system's coordinates, each with its extent here, the path of edges that places it, and its in-view coordinate anchors. The field hangs off the coordinate system because the system IS the frame the region is written in -- there is no ambient world to be wrong about, and no camera: a region is a box, and projecting a frustum into one is the client's job. `region` names a leading prefix of this system's axes and says nothing about the rest, so a 2D box asked of a 4D space constrains only its first two axes. Sources the server cannot bound (a mesh collection's vertices and a table's rows live in Parquet it never opens) come back with an empty `extent` and an `extentState` saying why, rather than being culled -- refusing to bound something is not the same as knowing it is out of view. Nothing is stored: the extent is composed per request from the shapes and the edges, so refining a registration moves everything that looks through it and no cached box can disagree. A source registered per index -- a per-channel or per-timepoint correction -- comes back with `extentState: CONDITIONAL` and no extent unless you pass `at`: it is genuinely in the space, but which box it occupies depends on the coordinate. Individual annotations are out of scope; selecting those needs the region pulled back into their frame, and this server composes forward only
   """
-  inView(at: [CoordinateInput!] = null, region: BoundingBoxInput!): [SourcePlacement!]!
+  inView(at: [CoordinateInput!] = null, region: BoundingBoxInput!, within: [RegionInput!] = null): [SourcePlacement!]!
   name: String!
 
   """
@@ -4791,7 +4793,7 @@ input CreateArrayDatasetInput {
 }
 
 """
-An atlas over a shared frame, with its structures. With a `reference`, returns the atlas already holding it
+An atlas over a shared frame; its structures are the rows of its structure table. With a `reference`, returns the atlas already holding it
 """
 input CreateAtlasInput {
   description: String = null
@@ -4808,10 +4810,9 @@ input CreateAtlasInput {
   species: ID = null
 
   """
-  A table dataset whose one coordinate is an INDEX column: the structure index
+  A table dataset whose one coordinate is an INDEX column: the structure index. A PARENT column makes it a tree. None: a template (MNI152), no structures
   """
-  structureTable: ID!
-  structures: [AtlasStructureInput!]!
+  structureTable: ID = null
   version: String = null
 }
 
@@ -4941,7 +4942,11 @@ input CreateEntityInput {
 
   """Its kind, by key (a new one made as `kindCategory`)"""
   kindKey: String = null
-  name: String!
+
+  """
+  Its name; none: the kind's next (`Sample 13`). An IDENTIFIABLE kind's are the server's pseudonyms, never given
+  """
+  name: String = null
 
   """The one thing it is part of"""
   partOf: ID = null
@@ -5678,6 +5683,7 @@ input CreateTransformationInput {
   input: ID!
   name: String = null
   output: ID!
+  region: RegionInput = null
   selector: SelectorInput = null
   transform: TransformInput!
   validity: PlacementValidity = null
@@ -6045,9 +6051,7 @@ input DeleteArrayDatasetInput {
   id: ID!
 }
 
-"""
-Delete an atlas and its structures. Its frame, structure table and datasets stay
-"""
+"""Delete an atlas. Its frame, structure table and datasets stay"""
 input DeleteAtlasInput {
   id: ID!
 }
@@ -7091,6 +7095,18 @@ input EdgeBeamInput {
   wavelength: Length = null
 }
 
+"""The boundary an edge holds inside"""
+type EdgeRegion {
+  """The area annotation bounding the edge"""
+  annotation: ID
+
+  """With `mask`: the label whose pixels the edge holds on"""
+  label: Int
+
+  """The label mask bounding the edge"""
+  mask: ID
+}
+
 """An electric charge (``"5 pC"``, ``"2 nC"``)."""
 scalar ElectricCharge
 
@@ -7276,14 +7292,24 @@ type Entity {
   """
   features: [EntityFeature!]!
 
-  """The thing's own frame, if it has one"""
+  """A specimen's main frame: what its other frames align to"""
   frame: CoordinateSystem
+
+  """
+  A specimen's frames, one per time it was measured; a structure's or reagent's: none
+  """
+  frames: [SpecimenFrame!]!
 
   """
   Its participations in procedures and occurrences, in time order; `inherited` adds those of what it is part of
   """
   history(inherited: Boolean! = true): [Participant!]!
   id: ID!
+
+  """
+  Who it is: an IDENTIFIABLE entity's, where the server stores identities, for a custodian (logged); null otherwise
+  """
+  identity: Identity
   kind: EntityKind!
 
   """
@@ -7381,14 +7407,14 @@ type EntityAtlasData {
   dataset: ArrayDataset!
 
   """
+  The structure indices it claims in this atlas (lit in the scene, with everything below them)
+  """
+  indices: [Int!]!
+
+  """
   It has an edge into the atlas frame, so it is drawn in place; else only its regions are lit
   """
   placed: Boolean!
-
-  """
-  The regions it claims in this atlas (lit in the scene, with everything below them)
-  """
-  structures: [AtlasStructure!]!
 }
 
 """
@@ -7470,6 +7496,11 @@ input EntityFilter {
   """Only entities holding each of these attribute values"""
   has: [HasAttributeInput!]
   id: ID
+
+  """
+  Only people by who they are (a custodian, where identities are stored; logged)
+  """
+  identity: IdentitySearchInput
 
   """Filter by list of IDs"""
   ids: [ID!]
@@ -7954,6 +7985,11 @@ input EntityOrder @oneOf {
   """By the name of what it is part of"""
   partOf: Ordering
   reference: Ordering
+}
+
+"""Forget who an entity is; it and its data stay, pseudonymous"""
+input EraseIdentityInput {
+  entity: ID!
 }
 
 """Euler angles for 3D orientation"""
@@ -9204,7 +9240,7 @@ type FixtureLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -9247,22 +9283,32 @@ type FixtureLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 
@@ -9608,6 +9654,39 @@ type FolderStats {
 """Datetime fields of Folder for bucketing"""
 enum FolderTimestampField {
   CREATED_AT
+}
+
+"""
+Who is in the frames an edge joins, by their owners: a specimen at a time, a setup, an atlas. Stored on the edge, set from its two ends' owners when either changes. Orthogonal to `invariance`: a rigid edge can join two patients, an affine one stay within one
+"""
+enum FrameRelation {
+  """
+  Two specimens directly, neither part of the other: no atlas between them
+  """
+  ACROSS
+
+  """
+  Two frames that hold no one in particular: atlas to atlas, setup to setup
+  """
+  CROSSWALK
+
+  """A specimen and a setup's frame: where it sat on the instrument"""
+  MOUNTING
+
+  """
+  Anything into an atlas: comparable across specimens, no longer its own measurement
+  """
+  NORMALIZING
+
+  """
+  A registration with a frame no one owns yet (data converted without its specimen): binding the frame settles it
+  """
+  UNKNOWN
+
+  """
+  The same owner on both sides: one specimen (its sessions, its parts, data derived from it), one setup, one atlas. A derivation always is
+  """
+  WITHIN
 }
 
 """A quantity of frequency (``"50 Hz"``, ``"1 kHz"``)."""
@@ -10196,6 +10275,14 @@ input IDFilterLookup {
   startsWith: ID
 }
 
+"""How the server names a person: its pseudonym template"""
+input IdentifiableInput {
+  """
+  `sub-{n:03}` (a counter that never repeats), `{codename}` (`quiet heron`) or `{reference}` (its code without the scheme: `epigliom:EPI-017` → `EPI-017`), around any text; default `<kind key>-{n:04}`
+  """
+  template: String = null
+}
+
 """
 What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION`, `NETWORK_COLLECTION` and `ANNOTATION_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis
 """
@@ -10277,6 +10364,34 @@ enum IdentificationKind {
 }
 
 """
+Who an IDENTIFIABLE entity is: only where the server stores identities, only for a custodian, every look logged
+"""
+type Identity {
+  address: PersonalAddress
+  birthDate: BirthDate
+  identifiers: [PersonIdentifier!]!
+  name: PersonalName
+  updatedAt: DateTime!
+}
+
+"""Find people by who they are: a custodian's search, logged"""
+input IdentitySearchInput {
+  identifier: PersonIdentifierInput = null
+
+  """Every word must be a whole word of the stored name"""
+  name: String = null
+}
+
+"""Whether this server stores identities, and whether you may see them"""
+type IdentitySupport {
+  """Identities may be stored here; off, the server is pseudonymised"""
+  enabled: Boolean!
+
+  """You are a custodian, through an app granted `mikro_identities`"""
+  mayReveal: Boolean!
+}
+
+"""
 The fields an IDENTITY member of TransformInput reads -- only the discriminator, the map having no parameters. Published for codegen; the wire type is the flat TransformInput
 """
 input IdentityTransformInput {
@@ -10297,6 +10412,11 @@ type IdentityTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -10326,6 +10446,11 @@ type IdentityTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -10365,7 +10490,7 @@ type ImageLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -10400,22 +10525,32 @@ type ImageLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
 
   """The composable in-layer render graph, if this layer defines one"""
   renderGraph: LayerRenderGraph
@@ -10683,7 +10818,7 @@ type IntensityLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -10723,23 +10858,33 @@ type IntensityLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
   projectionMode: ProjectionMode
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 }
@@ -10805,6 +10950,11 @@ type KindBehaviour {
   Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own
   """
   perEntity: Boolean!
+
+  """
+  IDENTIFIABLE: how the server names its entities (`sub-{n:03}`, `{codename}`)
+  """
+  pseudonymTemplate: String
 
   """
   RELATES: the relation type; with a `target` every one relates to that kind
@@ -11312,7 +11462,7 @@ type LabelLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -11352,22 +11502,32 @@ type LabelLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 }
@@ -11396,6 +11556,7 @@ type LabelRender {
   filterBys: [LabelFilterBy!]!
   opacity: Float
   seed: Int!
+  selectDescendants: Boolean!
   selected: [Int!]!
   selectionColor: [Int!]
   showUnselected: Boolean!
@@ -11447,6 +11608,11 @@ input LabelRenderInput {
   The seed of the hash mapping an id to its color. Changing it repaints every object, which is how two touching objects that happened to hash alike are separated (default 0)
   """
   seed: Int = null
+
+  """
+  Whether each selected id also selects everything below it in the keyed table's PARENT column (default false)
+  """
+  selectDescendants: Boolean = null
 
   """
   The ids singled out for emphasis. An empty list means nothing is selected, which is not the same as everything
@@ -11595,7 +11761,7 @@ interface Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -11620,22 +11786,32 @@ interface Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 }
@@ -12792,6 +12968,11 @@ type MapAxisTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -12817,6 +12998,11 @@ type MapAxisTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -13582,7 +13768,7 @@ type MeshLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -13637,22 +13823,32 @@ type MeshLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   shading: MeshShading!
   visible: Boolean!
@@ -14140,13 +14336,21 @@ type Mutation {
   """
   autoVisualize(input: AutoVisualizeInput!): Visualization!
 
+  """Make a space a setup's own frame (its stage, its bore)"""
+  bindSetupFrame(input: BindSetupFrameInput!): Setup!
+
+  """
+  Bind a frame to a specimen at an event; structures and reagents have none
+  """
+  bindSpecimenFrame(input: BindSpecimenFrameInput!): SpecimenFrame!
+
   """
   Keep users blind to a project's groups: they see its members by code, not the events that sorted them. Its owner only
   """
   blindProject(input: ProjectBlindInput!): Project!
 
   """
-  Claim a dataset lies within an atlas structure: a CONSTANT key from its space into the structure space
+  Claim a dataset lies within an atlas structure (a row of its table): a CONSTANT key from its space into the structure space
   """
   claimAtlasStructure(input: ClaimAtlasStructureInput!): Transformation!
 
@@ -14199,7 +14403,7 @@ type Mutation {
   createArrayDataset(input: CreateArrayDatasetInput!): ArrayDataset!
 
   """
-  Create an atlas with its structures; with a `reference`, return the one holding it
+  Create an atlas over a structure table; with a `reference`, return the one holding it
   """
   createAtlas(input: CreateAtlasInput!): Atlas!
 
@@ -14491,7 +14695,7 @@ type Mutation {
   """Delete an existing array dataset"""
   deleteArrayDataset(input: DeleteArrayDatasetInput!): ID!
 
-  """Delete an atlas and its structures"""
+  """Delete an atlas"""
   deleteAtlas(input: DeleteAtlasInput!): ID!
 
   """
@@ -14664,6 +14868,9 @@ type Mutation {
   Store an instrument -- a microscope's optics, alternatives included -- by its content: the existing one when the same optics were stored before. Name it from an optikit state by its `ref`
   """
   ensureInstrument(input: InstrumentInput!): Instrument!
+
+  """Forget who an entity is; it and its data stay, pseudonymous"""
+  eraseIdentity(input: EraseIdentityInput!): Entity!
 
   """Finalize a big file upload after the client has written the object"""
   finishBigfileUpload(input: FinishBigFileUploadInput!): BigFileStore!
@@ -14995,6 +15202,11 @@ type Mutation {
   setDefaultScene(input: SetDefaultSceneInput!): ArrayDataset!
 
   """
+  Store who an IDENTIFIABLE entity is: a custodian, where identities are stored; logged
+  """
+  setIdentity(input: SetIdentityInput!): Entity!
+
+  """
   Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays
   """
   setInstrumentSetup(input: SetInstrumentSetupInput!): Instrument!
@@ -15032,6 +15244,9 @@ type Mutation {
   """
   setProjectReadout(input: SetProjectReadoutInput!): ProjectReadout!
 
+  """Give an entity its code, once (a study code, never a patient number)"""
+  setReference(input: SetReferenceInput!): Entity!
+
   """
   Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again
   """
@@ -15044,6 +15259,12 @@ type Mutation {
   Unarchive a project: writable and listed again; the archive keeps who did it
   """
   unarchiveProject(input: UnarchiveProjectInput!): Project!
+
+  """Make a space no longer a setup's frame"""
+  unbindSetupFrame(input: UnbindSetupFrameInput!): Setup!
+
+  """Unbind a frame from its specimen"""
+  unbindSpecimenFrame(input: UnbindSpecimenFrameInput!): Entity!
 
   """
   Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only
@@ -15499,7 +15720,7 @@ type NetworkLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -15569,22 +15790,32 @@ type NetworkLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
 
   """
@@ -16618,6 +16849,34 @@ type PermissionOption {
   value: ID!
 }
 
+"""A number naming a person in a register: who issued it, and it"""
+type PersonIdentifier {
+  """
+  Who issued it, as you name them every time: `KUK patient number`; a value matches only with its issuer
+  """
+  issuer: String!
+  value: PersonalIdentifier!
+}
+
+"""A number naming a person in a register"""
+input PersonIdentifierInput {
+  issuer: String!
+  value: PersonalIdentifier!
+}
+
+"""A person's postal address, lines separated by newlines. Personal data"""
+scalar PersonalAddress
+
+"""
+A number that names a person in some register (a patient number). Personal data
+"""
+scalar PersonalIdentifier
+
+"""
+A person's name, as written. Personal data: only where the server stores identities, for a custodian
+"""
+scalar PersonalName
+
 """
 The instrument-response correction taking a raw phasor to a calibrated one, pinned to a coordinate anchor. An acquisition fact, not a display choice: two layers over one dataset cannot coherently disagree about it. Its absence means the phasor is uncalibrated, which still renders
 """
@@ -16806,7 +17065,7 @@ type PhasorLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -16841,7 +17100,7 @@ type PhasorLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Which axis is reduced to a phasor, at which harmonic, and how the resulting (g, s) becomes color
@@ -16851,17 +17110,27 @@ type PhasorLayer implements Layer {
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 }
@@ -17394,7 +17663,7 @@ type PointLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -17438,23 +17707,33 @@ type PointLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
   pointSize: Float
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   sizeColumn: String
 
@@ -18234,13 +18513,7 @@ type Query {
   """Get an atlas by ID"""
   atlas(id: ID!): Atlas!
 
-  """Get an atlas structure by ID"""
-  atlasStructure(id: ID!): AtlasStructure!
-
-  """List atlas structures"""
-  atlasStructures(filters: AtlasStructureFilter, pagination: OffsetPaginationInput): [AtlasStructure!]!
-
-  """List atlases: shared frames with their volumes and structure trees"""
+  """List atlases: shared frames with their volumes and structure tables"""
   atlases(filters: AtlasFilter, pagination: OffsetPaginationInput): [Atlas!]!
 
   """
@@ -18479,6 +18752,11 @@ type Query {
   Get statistics about grids: counts and time-bucketed series over the grids of the current organization
   """
   gridsStats(filters: GridFilter = null): GridStats!
+
+  """
+  Whether this server stores identities (off: pseudonymised), and whether you may see them
+  """
+  identitySupport: IdentitySupport!
 
   """
   List instance mentions: data about a thing (MEASURES) or showing where it is (MARKS)
@@ -19168,6 +19446,42 @@ input RefreshUploadInput {
 }
 
 """
+A boundary in a coordinate system: an area annotation, or one label of a label mask
+"""
+input RegionInput {
+  annotation: ID = null
+  label: Int = null
+  mask: ID = null
+}
+
+"""
+One region of a layer placed per region: the boundary, the edge that holds inside it, and the map that edge gives
+"""
+type RegionPlacement {
+  """The layer's placement standing inside the region: `asAffine(within:)`"""
+  asAffine: AffinePlacement
+
+  """The boundary's box, upper corner, in `boxSystem`"""
+  boxMax: [Float!]
+
+  """
+  The boundary's box, lower corner, in `boxSystem` (an annotation's bounding box). Null for a mask label
+  """
+  boxMin: [Float!]
+
+  """
+  The coordinate system the box is in: draw the layer clipped to it when it is the layer's dataset grid
+  """
+  boxSystem: ID
+
+  """The boundary"""
+  region: EdgeRegion!
+
+  """The edge that holds inside the boundary"""
+  transformation: Transformation!
+}
+
+"""
 A source (dataset, table dataset, mesh collection, or coordinate system) to register into a shared space, plus the edge that places it. The edge points from the source's own coordinate system to the shared space; the transform is validated exactly as createTransformation validates one
 """
 input RegistrationPathInput {
@@ -19453,7 +19767,7 @@ type RgbLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -19500,27 +19814,37 @@ type RgbLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
 
   """
   The single-channel lens drawn as red: a crop of `lens` with its channel axis at one position
   """
   redLens: ArrayLens!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
   visible: Boolean!
 
@@ -19701,6 +20025,11 @@ type RotationTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -19730,6 +20059,11 @@ type RotationTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -20112,6 +20446,11 @@ type ScaleTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -20141,6 +20480,11 @@ type ScaleTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   The per-axis scale factors, in the axis order of the input system, expressed in the units of the output system's axes (dimensionless between pixel systems, e.g. within a pyramid). Absolute, not relative to another level
@@ -20627,6 +20971,11 @@ type SequenceTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -20656,6 +21005,11 @@ type SequenceTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -20828,6 +21182,19 @@ input SetDefaultSceneInput {
 }
 
 """
+Store who an IDENTIFIABLE entity is (a custodian, where the server stores identities); a field left out stays, a null clears it
+"""
+input SetIdentityInput {
+  address: PersonalAddress
+  birthDate: BirthDate
+  entity: ID!
+
+  """All of its identifiers: replaces the stored ones"""
+  identifiers: [PersonIdentifierInput!]
+  name: PersonalName
+}
+
+"""
 Input for putting an instrument in a setup, moving it, or taking it out
 """
 input SetInstrumentSetupInput {
@@ -20912,6 +21279,18 @@ input SetProjectReadoutInput {
   slot: String = null
 }
 
+"""
+Give an entity its code, once: a study code from the clinic's key list (`epigliom:EPI-017`), never a patient number
+"""
+input SetReferenceInput {
+  entity: ID!
+
+  """
+  A URI (`epigliom:EPI-017`) is global per organization, a plain key your app's
+  """
+  reference: String!
+}
+
 """One named device setting, exactly one value slot filled"""
 type Setting {
   flag: Boolean
@@ -20950,6 +21329,9 @@ type Setup {
 
   """Free text about it"""
   description: String
+
+  """Its own frames (its stage, its bore): they hold whatever was mounted"""
+  frames: [CoordinateSystem!]!
   id: ID!
 
   """What the facility calls it"""
@@ -21777,6 +22159,26 @@ type SparseUploadGrant {
   uploadFileName: String!
 }
 
+"""
+A specimen at one time, in 3D: a frame its data of that event is placed in
+"""
+type SpecimenFrame {
+  """
+  An edge path joins it to the main frame through the specimen's own frames
+  """
+  aligned: Boolean!
+  createdAt: DateTime!
+  entity: Entity!
+
+  """When: the session it was measured at"""
+  event: Event
+  frame: CoordinateSystem!
+  id: ID!
+
+  """It is its specimen's main frame"""
+  main: Boolean!
+}
+
 """Spectral window"""
 type Spectrum {
   max: Length!
@@ -22441,6 +22843,11 @@ enum TableDatasetSpec {
   GROUPED
 
   """
+  Declares a PARENT column: the rows form a tree over the table's row key.
+  """
+  HIERARCHICAL
+
+  """
   A column's values identify rows of another table (`Column.references`): a foreign key out of this table, or the table an INDEX coordinate enumerates.
   """
   KEYED
@@ -22873,7 +23280,7 @@ type TrackLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -22906,22 +23313,32 @@ type TrackLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
 
   """
@@ -23107,6 +23524,11 @@ interface Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -23136,6 +23558,11 @@ interface Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -23182,6 +23609,11 @@ input TransformationFilter {
   Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not
   """
   createdWithApp: String
+
+  """
+  Only edges that keep this: ACROSS lists every registration joining two specimens directly
+  """
+  frameRelation: FrameRelation
   id: ID
 
   """Filter by list of IDs"""
@@ -23307,6 +23739,11 @@ type TranslationTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -23336,6 +23773,11 @@ type TranslationTransformation implements Transformation {
   Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports
   """
   provenanceEntries(pagination: OffsetPaginationInput): [ProvenanceEntry!]!
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -23396,6 +23838,18 @@ scalar UUID
 """Unarchive a project: writable and listed again"""
 input UnarchiveProjectInput {
   id: ID!
+}
+
+"""Make a space no longer a setup's frame"""
+input UnbindSetupFrameInput {
+  frame: ID!
+}
+
+"""
+Unbind a frame from its specimen; a main one passes to its earliest other
+"""
+input UnbindSpecimenFrameInput {
+  frame: ID!
 }
 
 """Entities that underwent a protocol (any version of it)"""
@@ -23460,6 +23914,11 @@ type UnmappableTransformation implements Transformation {
   The client (one login of an app) it was made through: its app, release and device
   """
   creatorClient: Client
+
+  """
+  Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes
+  """
+  frameRelation: FrameRelation
   id: ID!
 
   """The system this edge maps from"""
@@ -23494,6 +23953,11 @@ type UnmappableTransformation implements Transformation {
   Why the geometry does not survive, if the author said. Purely descriptive: the kind is what the graph acts on, and an absent reason does not make the edge any less of a statement
   """
   reason: String
+
+  """
+  Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
+  """
+  region: EdgeRegion
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -24406,7 +24870,7 @@ type VectorLayer implements Layer {
   """
   This layer's whole `pathToWorld` composed into one affine map -- the same path, same edges, same order, with the flagged steps inverted. Derived on read and stored nowhere, exactly as the path itself is, so refining one registration moves it. **Null when `pathToWorld` is null** and for the same two reasons; `placement` is what tells them apart. A field map on the path (a times array, a warp) gives its axes as the values of an array: they are in `fields`, not in the matrix, and the rest stays affine. It errors rather than returning null when a path exists but does not compose: a key from pixels to a table's rows places nothing, and a singular step cannot be walked backwards -- the error names the transformation that stopped it. `outputAxes` names only the destination axes the path constrains, so pass `strict: true` to be refused a partial map instead of handed one
   """
-  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false): AffinePlacement
+  asAffine(at: [CoordinateInput!] = null, strict: Boolean! = false, within: [RegionInput!] = null): AffinePlacement
 
   """Who assigned the task it was made through, if any: who asked for it"""
   assigner: User
@@ -24448,22 +24912,32 @@ type VectorLayer implements Layer {
   """
   The path of transformation edges from this layer's source coordinate system to its scene's world system. A layer belongs to exactly one scene, so this is the one 'to world' question with a single right answer -- the path uses the layer's dataset facts plus the world's registrations, which are the same for every scene over that space. Null when the layer is unregistered or has no source system; empty when the source already is the world system. Every step is here in full, with its own validity, invariance and provenance, which is what to ask for when you care *how* the data got placed; `asAffine` is the same path composed, for when you only need the map
   """
-  pathToWorld(at: [CoordinateInput!] = null): [PlacementStep!]
+  pathToWorld(at: [CoordinateInput!] = null, within: [RegionInput!] = null): [PlacementStep!]
 
   """
   Whether this layer has a place in its scene's world, and if not, why not. A null `pathToWorld` means three different things -- nobody has registered this data yet, its geometry did not survive the operation that produced it and it can never be placed, or it is registered per index and you have not said which index -- and a client should not have to guess which. UNREGISTERED is a gap to close; UNMAPPABLE is a fact to badge; CONDITIONAL is a placement to ask again for with `at`. Pass the same `at` you would pass `pathToWorld` to be told about that coordinate. Derived, never stored
   """
-  placement(at: [CoordinateInput!] = null): PlacementState!
+  placement(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementState!
 
   """
   Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has
   """
-  placementInvariance(at: [CoordinateInput!] = null): TransformInvariance!
+  placementInvariance(at: [CoordinateInput!] = null, within: [RegionInput!] = null): TransformInvariance!
+
+  """
+  Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up
+  """
+  placementRelation: FrameRelation
 
   """
   How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path
   """
-  placementValidity(at: [CoordinateInput!] = null): PlacementValidity!
+  placementValidity(at: [CoordinateInput!] = null, within: [RegionInput!] = null): PlacementValidity!
+
+  """
+  (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement
+  """
+  regionPlacements: [RegionPlacement!]!
   scene: Scene!
 
   """
@@ -24760,7 +25234,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

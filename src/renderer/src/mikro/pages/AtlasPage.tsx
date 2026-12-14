@@ -3,7 +3,6 @@ import { useDialog } from '@/core/dialogs/registry'
 import {
   MikroArrayDataset,
   MikroAtlas,
-  MikroAtlasStructure,
   MikroCoordinateSystem,
   MikroEntityKind,
   MikroTableDataset
@@ -12,6 +11,8 @@ import { Button } from '@/core/ui/button'
 import { BrainCircuit, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useGetAtlasQuery } from '../api/graphql'
+import { AttributeServiceProvider } from '@/mikro/lib/attributes/AttributeServiceProvider'
+import { atlasStructureLink } from '../components/atlas/links'
 import { StructureBrowser } from '../components/atlas/StructureBrowser'
 import { ObjectHeader } from '../components/knowledge/ObjectHeader'
 import { Chip, IdChip, Panel, PropertyGrid, When } from '../components/knowledge/parts'
@@ -66,11 +67,13 @@ export const AtlasPage = asDetailQueryRoute(useGetAtlasQuery, ({ data }) => {
       />
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel title="Structures">
-          <StructureBrowser
-            atlas={atlas.id}
-            className="h-[60vh]"
-            onSelect={(structure) => navigate(MikroAtlasStructure.linkBuilder(structure.id))}
-          />
+          <AttributeServiceProvider>
+            <StructureBrowser
+              table={atlas.structureTable}
+              className="h-[60vh]"
+              onSelect={(structure) => navigate(atlasStructureLink(atlas.id, structure.index))}
+            />
+          </AttributeServiceProvider>
         </Panel>
         <div className="grid content-start gap-4">
           <Panel title="Fields">
@@ -105,13 +108,15 @@ export const AtlasPage = asDetailQueryRoute(useGetAtlasQuery, ({ data }) => {
                 ],
                 [
                   'Structure table',
-                  <MikroTableDataset.DetailLink
-                    key="table"
-                    object={atlas.structureTable}
-                    className="hover:underline"
-                  >
-                    {atlas.structureTable.name}
-                  </MikroTableDataset.DetailLink>
+                  atlas.structureTable && (
+                    <MikroTableDataset.DetailLink
+                      key="table"
+                      object={atlas.structureTable}
+                      className="hover:underline"
+                    >
+                      {atlas.structureTable.name}
+                    </MikroTableDataset.DetailLink>
+                  )
                 ],
                 ['Description', atlas.description],
                 ['Source', atlas.source]

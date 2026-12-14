@@ -25,7 +25,6 @@ export const manifest: ModuleManifest = {
     { identifier: "@mikro/event", name: "Event", datum: false, path: "events/:id", description: "One thing that happened: a protocol done to entities, data acquired of specimens (a measurement), or something no one did, such as a birth or a death." },
     // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
     { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
-    { identifier: "@mikro/atlasstructure", name: "Atlas Structure", datum: false, path: "atlasstructures/:id", description: "One structure of an atlas, such as CA1: a node of its tree and a label of its annotation volume. Datasets are registered within it." },
     // A microscope by its optics. Reference, not data: data names the instrument it was acquired on.
     { identifier: "@mikro/instrument", name: "Instrument", datum: false, path: "instruments/:id", description: "A microscope by its optics: every part it has, the paths light can take between them, and the parts of which one is used at a time. Stored once by content, so the same optics are always the same instrument." },
     // One value computed from data, in a space with no axes.

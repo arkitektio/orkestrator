@@ -48,8 +48,11 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor). */
-export type ColumnBehaviour = Exclude<BehaviourType, BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable>
+/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor), not IDENTIFIABLE (identities are held apart, never a column). */
+export type ColumnBehaviour = Exclude<
+  BehaviourType,
+  BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable | BehaviourType.Identifiable
+>
 
 /** The column type a behaviour different for each entity marks. */
 export const COLUMN_TYPE: Record<ColumnBehaviour, ParameterType> = {
@@ -115,7 +118,8 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Relates]: 'relates',
   [BehaviourType.Storable]: 'is stored',
   [BehaviourType.Orderable]: 'is ordered',
-  [BehaviourType.Quantified]: 'is counted'
+  [BehaviourType.Quantified]: 'is counted',
+  [BehaviourType.Identifiable]: 'is identifiable'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */

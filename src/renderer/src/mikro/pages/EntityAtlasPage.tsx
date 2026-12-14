@@ -4,7 +4,6 @@ import { Sidebars } from '@/core/layout/Sidebars'
 import {
   MikroArrayDataset,
   MikroAtlas,
-  MikroAtlasStructure,
   MikroEntity,
   MikroScene
 } from '@/core/linkers'
@@ -18,7 +17,8 @@ import {
   useSuggestedAtlasesQuery
 } from '../api/graphql'
 import { entityAtlasLink } from '../components/atlas/links'
-import { StructureSwatch } from '../components/atlas/StructureBrowser'
+import { AttributeServiceProvider } from '@/mikro/lib/attributes/AttributeServiceProvider'
+import { AtlasClaims } from '../components/atlas/AtlasClaims'
 import { Scene } from '../components/scene/Scene'
 import { MIKRO_HELP } from '../help'
 
@@ -26,6 +26,7 @@ type View = PreviewEntityAtlasQuery['previewEntityAtlas']
 
 /** Each dataset of the tree, and why it shows: placed in the frame, or only its regions lit. */
 const DataSidebar = ({ view }: { view: View }) => (
+  <AttributeServiceProvider>
   <div className="grid gap-2 p-3 text-sm">
     {view.data.length === 0 && (
       <p className="text-xs text-muted-foreground">
@@ -45,18 +46,9 @@ const DataSidebar = ({ view }: { view: View }) => (
             {row.placed ? 'placed' : 'region only'}
           </span>
         </div>
-        {row.structures.length > 0 ? (
+        {row.indices.length > 0 ? (
           <div className="flex flex-wrap gap-x-2 text-xs">
-            {row.structures.map((structure) => (
-              <MikroAtlasStructure.DetailLink
-                key={structure.id}
-                object={structure}
-                className="flex items-center gap-1 hover:underline"
-              >
-                <StructureSwatch color={structure.color} />
-                {structure.acronym}
-              </MikroAtlasStructure.DetailLink>
-            ))}
+            <AtlasClaims atlas={view.atlas} indices={row.indices} />
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">Claims no region in this atlas.</p>
@@ -64,6 +56,7 @@ const DataSidebar = ({ view }: { view: View }) => (
       </div>
     ))}
   </div>
+  </AttributeServiceProvider>
 )
 
 const AtlasChoice = ({ entity, current }: { entity: string; current: string }) => {

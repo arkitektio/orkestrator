@@ -75,6 +75,7 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Storable]: "Stored",
   [BehaviourType.Orderable]: "Ordered",
   [BehaviourType.Quantified]: "Counted",
+  [BehaviourType.Identifiable]: "Identifiable",
 };
 
 /** The `reagentRows` the "What it does" drawing (`ReagentOverview`) already shows. */

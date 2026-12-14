@@ -1,9 +1,9 @@
 import { useDialog } from "@/core/dialogs/registry";
-import { MikroAtlas, MikroAtlasStructure } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
+import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import { useGetDatasetAtlasClaimsQuery } from "../../api/graphql";
 import { Panel } from "../knowledge/parts";
-import { StructureSwatch } from "./StructureBrowser";
+import { AtlasClaims } from "./AtlasClaims";
 
 /**
  * The atlas regions a dataset is registered within, in its Info tab: a registration is a fact
@@ -12,27 +12,19 @@ import { StructureSwatch } from "./StructureBrowser";
 export const AtlasSection = ({ dataset }: { dataset: string }) => {
   const { openDialog } = useDialog();
   const { data } = useGetDatasetAtlasClaimsQuery({ variables: { dataset } });
-  const claims = data?.atlasStructures ?? [];
+  const claimed = (data?.atlases ?? []).filter((atlas) => atlas.claims.length > 0);
+  const count = claimed.reduce((n, atlas) => n + atlas.claims.length, 0);
   return (
-    <Panel title="Atlas" count={claims.length || undefined}>
+    <Panel title="Atlas" count={count || undefined}>
       <div className="grid gap-2">
-        {claims.length === 0 && <p className="text-xs text-muted-foreground">Not registered in an atlas yet.</p>}
-        <ul className="grid gap-1">
-          {claims.map((claim) => (
-            <li key={claim.id} className="flex min-w-0 items-center gap-1.5 text-sm">
-              <StructureSwatch color={claim.color} />
-              <MikroAtlasStructure.DetailLink object={claim} className="truncate font-medium hover:underline">
-                {claim.acronym}
-              </MikroAtlasStructure.DetailLink>
-              <span className="truncate text-muted-foreground">
-                {claim.name} ·{" "}
-                <MikroAtlas.DetailLink object={claim.atlas} className="hover:underline">
-                  {claim.atlas.name}
-                </MikroAtlas.DetailLink>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {count === 0 && <p className="text-xs text-muted-foreground">Not registered in an atlas yet.</p>}
+        <AttributeServiceProvider>
+          <div className="grid gap-1 text-sm">
+            {claimed.map((atlas) => (
+              <AtlasClaims key={atlas.id} atlas={atlas} indices={atlas.claims} showAtlas />
+            ))}
+          </div>
+        </AttributeServiceProvider>
         <Button variant="outline" size="sm" className="justify-self-start" onClick={() => openDialog("registerinatlas", { datasets: [dataset] })}>
           Register in atlas…
         </Button>

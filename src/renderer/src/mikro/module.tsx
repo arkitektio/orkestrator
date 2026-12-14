@@ -22,7 +22,7 @@ import { TableDatasetDisplay } from "./displays/TableDatasetDisplay";
 import { EntityDisplay, EntityKindDisplay, EventDisplay, ProjectDisplay, ProtocolDisplay, ScalarDatasetDisplay } from "./displays/EntityDisplays";
 import { ChannelsSection } from "./components/entity/ChannelsSection";
 import { KnowledgeSection } from "./components/entity/KnowledgeSection";
-import { AtlasDisplay, AtlasStructureDisplay } from "./displays/AtlasDisplays";
+import { AtlasDisplay } from "./displays/AtlasDisplays";
 import { InstrumentDisplay } from "./displays/InstrumentDisplay";
 import { StorageDisplay } from "./displays/StorageDisplay";
 import { MENTION_IDENTIFIERS } from "./components/entity/mentionTargets";
@@ -73,7 +73,6 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/event": EventDisplay,
       "@mikro/scalardataset": ScalarDatasetDisplay,
       "@mikro/atlas": AtlasDisplay,
-      "@mikro/atlasstructure": AtlasStructureDisplay,
       "@mikro/instrument": InstrumentDisplay,
       "@mikro/storage": StorageDisplay,
     },

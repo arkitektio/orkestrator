@@ -133,7 +133,7 @@ export const MikroNextModule = () => {
         <Route path="entitykinds/:id/features/:feature" element={<KindFeaturePage />} />
         <Route path="atlases" element={<AtlasesPage />} />
         <Route path="atlases/:id" element={<AtlasPage />} />
-        <Route path="atlasstructures/:id" element={<AtlasStructurePage />} />
+        <Route path="atlases/:id/structures/:index" element={<AtlasStructurePage />} />
         <Route path="instruments" element={<InstrumentsPage />} />
         <Route path="instruments/:id" element={<InstrumentPage />} />
         <Route path="storages" element={<StoragesPage />} />

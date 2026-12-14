@@ -107,6 +107,7 @@ const WHAT: Record<BehaviourType, string> = {
   [BehaviourType.Storable]: "is stored",
   [BehaviourType.Orderable]: "is ordered",
   [BehaviourType.Quantified]: "is counted",
+  [BehaviourType.Identifiable]: "is identifiable",
 };
 
 /** A draft as the input `updateEntityKind` takes; one missing what its type needs is refused in a sentence. */

@@ -45,7 +45,6 @@ export const MikroMeshObject = smartOf(manifest, "@mikro/meshobject");
 export const MikroFixture = smartOf(manifest, "@mikro/fixture");
 export const MikroEntityKind = smartOf(manifest, "@mikro/entitykind");
 export const MikroAtlas = smartOf(manifest, "@mikro/atlas");
-export const MikroAtlasStructure = smartOf(manifest, "@mikro/atlasstructure");
 export const MikroInstrument = smartOf(manifest, "@mikro/instrument");
 export const MikroEntity = smartOf(manifest, "@mikro/entity");
 export const MikroProtocol = smartOf(manifest, "@mikro/protocol");

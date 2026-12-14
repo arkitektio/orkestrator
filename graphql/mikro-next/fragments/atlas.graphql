@@ -1,4 +1,5 @@
-# Atlases (mikro RFC-14): a shared frame, its volumes, and the structure tree its annotation indexes.
+# Atlases (mikro RFC-14): a shared frame, its volumes, and the structure table its annotation keys.
+# A structure is a row of that table, (atlas, index); the tree is its PARENT column.
 
 fragment ListAtlas on Atlas {
   id
@@ -15,6 +16,14 @@ fragment ListAtlas on Atlas {
   structureTable {
     id
     name
+    store {
+      id
+    }
+    columns {
+      name
+      role
+      axisType
+    }
   }
 }
 
@@ -35,28 +44,5 @@ fragment DetailAtlas on Atlas {
   createdAt
   volumes {
     ...AtlasVolume
-  }
-}
-
-fragment ListAtlasStructure on AtlasStructure {
-  id
-  index
-  acronym
-  name
-  color
-}
-
-fragment DetailAtlasStructure on AtlasStructure {
-  ...ListAtlasStructure
-  atlas {
-    id
-    name
-    version
-  }
-  ancestors {
-    ...ListAtlasStructure
-  }
-  children {
-    ...ListAtlasStructure
   }
 }

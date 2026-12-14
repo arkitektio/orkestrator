@@ -35,6 +35,8 @@ export type Scalars = {
   Any: { input: any; output: any; }
   /** The `ArrayLike` scalar type represents a reference to a store previously created by the user on a datalayer */
   ArrayLike: { input: any; output: any; }
+  /** A person's date of birth, `YYYY-MM-DD`. Personal data */
+  BirthDate: { input: any; output: any; }
   /** A number of bytes. 64-bit, unlike Int: serialized as a JSON number, and accepted as a number or a numeric string. */
   ByteCount: { input: number; output: number; }
   /** A capacitance (``"5 pF"``, ``"100 nF"``). */
@@ -87,6 +89,12 @@ export type Scalars = {
   MagneticFluxDensity: { input: MagneticFluxDensity; output: MagneticFluxDensity; }
   /** The `ParquetLike` scalar type represents a reference to a parquet object previously created by the user on a datalayer */
   ParquetLike: { input: any; output: any; }
+  /** A person's postal address, lines separated by newlines. Personal data */
+  PersonalAddress: { input: any; output: any; }
+  /** A number that names a person in some register (a patient number). Personal data */
+  PersonalIdentifier: { input: any; output: any; }
+  /** A person's name, as written. Personal data: only where the server stores identities, for a custodian */
+  PersonalName: { input: any; output: any; }
   /** A power (``"5 mW"``, ``"2 W"``). */
   Power: { input: Power; output: Power; }
   /** The Color scalar type represents a color as a list of 4 values RGBA */
@@ -209,6 +217,8 @@ export type AffineTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -224,6 +234,8 @@ export type AffineTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -843,8 +855,12 @@ export type AnnotationLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
 };
@@ -854,30 +870,35 @@ export type AnnotationLayer = Layer & {
 export type AnnotationLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders an annotation collection's drawn shapes (polygons, boxes, ellipses, lines, paths) in a scene. One layer per collection: per-shape styling lives on the annotations themselves. */
 export type AnnotationLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders an annotation collection's drawn shapes (polygons, boxes, ellipses, lines, paths) in a scene. One layer per collection: per-shape styling lives on the annotations themselves. */
 export type AnnotationLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders an annotation collection's drawn shapes (polygons, boxes, ellipses, lines, paths) in a scene. One layer per collection: per-shape styling lives on the annotations themselves. */
 export type AnnotationLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders an annotation collection's drawn shapes (polygons, boxes, ellipses, lines, paths) in a scene. One layer per collection: per-shape styling lives on the annotations themselves. */
 export type AnnotationLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A selection over an annotation collection by windows in its drawing space */
@@ -1627,9 +1648,13 @@ export type AssociateInput = {
   selfs: Array<Scalars['ID']['input']>;
 };
 
-/** An atlas: a shared frame, the volumes registered into it, and the structures its annotation volumes index */
+/** An atlas: a shared frame, the volumes registered into it, and the structure table its annotation volumes key */
 export type Atlas = {
   __typename?: 'Atlas';
+  /** Datasets claimed within any of these structure indices. For one structure or below, pass its subtree */
+  claimedDatasets: Array<ArrayDataset>;
+  /** The structure indices a dataset is claimed within */
+  claims: Array<Scalars['Int']['output']>;
   createdAt: Scalars['DateTime']['output'];
   createdThrough?: Maybe<Task>;
   creator?: Maybe<User>;
@@ -1645,19 +1670,22 @@ export type Atlas = {
   source?: Maybe<Scalars['String']['output']>;
   /** The kind of specimen it maps (Mouse) */
   species?: Maybe<EntityKind>;
-  /** One row per structure; its INDEX axis is the structure space */
-  structureTable: TableDataset;
-  /** Its structures; `roots` for the top of the tree */
-  structures: Array<AtlasStructure>;
+  /** One row per structure; its INDEX axis is the structure space, its PARENT column the tree */
+  structureTable?: Maybe<TableDataset>;
   version?: Maybe<Scalars['String']['output']>;
   volumes: Array<AtlasVolume>;
 };
 
 
-/** An atlas: a shared frame, the volumes registered into it, and the structures its annotation volumes index */
-export type AtlasStructuresArgs = {
-  roots?: Scalars['Boolean']['input'];
-  search?: InputMaybe<Scalars['String']['input']>;
+/** An atlas: a shared frame, the volumes registered into it, and the structure table its annotation volumes key */
+export type AtlasClaimedDatasetsArgs = {
+  indices: Array<Scalars['Int']['input']>;
+};
+
+
+/** An atlas: a shared frame, the volumes registered into it, and the structure table its annotation volumes key */
+export type AtlasClaimsArgs = {
+  dataset: Scalars['ID']['input'];
 };
 
 export type AtlasFilter = {
@@ -1679,74 +1707,6 @@ export type AtlasFilter = {
   search?: InputMaybe<Scalars['String']['input']>;
   /** Only atlases of this species (an entity kind) */
   species?: InputMaybe<Scalars['ID']['input']>;
-};
-
-/** One structure of an atlas: an index of its annotation volumes, a node of its tree */
-export type AtlasStructure = {
-  __typename?: 'AtlasStructure';
-  acronym: Scalars['String']['output'];
-  /** Its ancestors, nearest first */
-  ancestors: Array<AtlasStructure>;
-  atlas: Atlas;
-  /** The structures directly part of this one */
-  children: Array<AtlasStructure>;
-  /** Datasets claimed within it; `below` counts claims on its descendants, `coarser` claims on its ancestors */
-  claimedDatasets: Array<ArrayDataset>;
-  color?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  index: Scalars['Int']['output'];
-  name: Scalars['String']['output'];
-  /** The structure this is part of */
-  parent?: Maybe<AtlasStructure>;
-};
-
-
-/** One structure of an atlas: an index of its annotation volumes, a node of its tree */
-export type AtlasStructureChildrenArgs = {
-  filters?: InputMaybe<AtlasStructureFilter>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
-/** One structure of an atlas: an index of its annotation volumes, a node of its tree */
-export type AtlasStructureClaimedDatasetsArgs = {
-  below?: Scalars['Boolean']['input'];
-  coarser?: Scalars['Boolean']['input'];
-};
-
-export type AtlasStructureFilter = {
-  AND?: InputMaybe<AtlasStructureFilter>;
-  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
-  NOT?: InputMaybe<AtlasStructureFilter>;
-  OR?: InputMaybe<AtlasStructureFilter>;
-  /** Only structures of this atlas */
-  atlas?: InputMaybe<Scalars['ID']['input']>;
-  /** Only the structures below this one, transitively (not itself) */
-  below?: InputMaybe<BelowInput>;
-  /** Only the structures this dataset is claimed within */
-  claimedBy?: InputMaybe<Scalars['ID']['input']>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  /** Filter by list of IDs */
-  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Only these structure indices */
-  indices?: InputMaybe<Array<Scalars['Int']['input']>>;
-  /** Only the direct children of this structure */
-  parent?: InputMaybe<Scalars['ID']['input']>;
-  /** Only roots (true) or only non-roots (false) */
-  roots?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Search acronym and name (case-insensitive substring) */
-  search?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** One structure: its index in annotation volumes, and its parent's */
-export type AtlasStructureInput = {
-  acronym: Scalars['String']['input'];
-  /** #rrggbb */
-  color?: InputMaybe<Scalars['String']['input']>;
-  index: Scalars['Int']['input'];
-  name: Scalars['String']['input'];
-  /** The parent's index; none for a root */
-  parent?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** A dataset of an atlas: a template, or an annotation volume keying its structure table */
@@ -1981,44 +1941,41 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable (the same for every one of its entities), or each (different for each) */
+/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
   /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own */
-  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** The day every one of its entities expires */
-  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
-  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  /** Each one is a person (a specimen kind, before its first entity): the server names it by this template */
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable: IdentifiableInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** It can be ordered: one vendor's offer (a kind may have several) */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
   |  /** Every one relates to a kind, by a curated relation type */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
   |  /** It absorbs light: hematoxylin, eosin, DAB */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
   |  /** Every one is stored, kept like this (-20 °C, protected from light); where each one is, is its placement */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
+  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
 
-/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses) */
+/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym) */
 export enum BehaviourType {
   Bears = 'BEARS',
   Binds = 'BINDS',
   Expires = 'EXPIRES',
   Fluoresces = 'FLUORESCES',
+  Identifiable = 'IDENTIFIABLE',
   Orderable = 'ORDERABLE',
   Quantified = 'QUANTIFIED',
   Relates = 'RELATES',
   Stains = 'STAINS',
   Storable = 'STORABLE'
 }
-
-/** A structure and how deep below it */
-export type BelowInput = {
-  depth?: Scalars['Int']['input'];
-  structure: Scalars['ID']['input'];
-};
 
 /** Temporary S3 credentials for reading a big file. */
 export type BigFileAccessGrant = {
@@ -2083,6 +2040,24 @@ export type BigFileUploadGrant = {
   store: Scalars['String']['output'];
   uploadContentType?: Maybe<Scalars['String']['output']>;
   uploadFileName: Scalars['String']['output'];
+};
+
+/** Make a space a setup's own frame: its stage, its bore */
+export type BindSetupFrameInput = {
+  /** The coordinate system */
+  frame: Scalars['ID']['input'];
+  setup: Scalars['ID']['input'];
+};
+
+/** Bind a frame to a specimen: the specimen at that event, in 3D. Its first frame becomes its main one */
+export type BindSpecimenFrameInput = {
+  entity: Scalars['ID']['input'];
+  /** When: the session it was measured at */
+  event?: InputMaybe<Scalars['ID']['input']>;
+  /** The coordinate system */
+  frame: Scalars['ID']['input'];
+  /** Make it the main frame its other frames align to */
+  main?: Scalars['Boolean']['input'];
 };
 
 /** Composites its children using an in-layer blend mode */
@@ -2193,6 +2168,8 @@ export type ByDimensionTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -2210,6 +2187,8 @@ export type ByDimensionTransformation = Transformation & {
   parts: Array<TransformationPart>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -2774,8 +2753,12 @@ export type ChoiceInput = {
 
 /** State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas */
 export type ClaimAtlasStructureInput = {
+  atlas: Scalars['ID']['input'];
   dataset: Scalars['ID']['input'];
-  structure: Scalars['ID']['input'];
+  /** The structure: a row of the atlas's structure table */
+  index: Scalars['Int']['input'];
+  /** What to call the claim edge (the acronym); default the index */
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Which quantity the amplifier controlled: the potential (voltage clamp), the current (current clamp), or nothing at all (I=0) */
@@ -3082,7 +3065,7 @@ export type ColumnColorByInput = {
 
 /** Which kind of control a column admits, derived from its declared role. The one split that decides how a value becomes a colour and how it is filtered -- published here so a picker renders the control the write path will actually accept. */
 export enum ColumnControl {
-  /** The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL and COLOR. */
+  /** The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR and PARENT. */
   Categorical = 'CATEGORICAL',
   /** The values are measured and ordered, so they take a colormap over their range and a `min`/`max` bound. Roles COORDINATE and ATTRIBUTE. */
   Measure = 'MEASURE'
@@ -3137,6 +3120,8 @@ export enum ColumnRole {
   Id = 'ID',
   /** A per-row text label. */
   Label = 'LABEL',
+  /** The row's parent, named by the table's row key (its ID column, else its one INDEX coordinate column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it. */
+  Parent = 'PARENT',
   /** Groups rows into a trajectory. Required to render a table as tracks. */
   TrackId = 'TRACK_ID'
 }
@@ -3409,6 +3394,7 @@ export type CoordinateSystemAxesArgs = {
 export type CoordinateSystemInViewArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   region: BoundingBoxInput;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
@@ -3646,7 +3632,7 @@ export type CreateArrayDatasetInput = {
   sourceFiles?: InputMaybe<Array<SourceFileInput>>;
 };
 
-/** An atlas over a shared frame, with its structures. With a `reference`, returns the atlas already holding it */
+/** An atlas over a shared frame; its structures are the rows of its structure table. With a `reference`, returns the atlas already holding it */
 export type CreateAtlasInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** The shared coordinate system its volumes are registered into */
@@ -3656,9 +3642,8 @@ export type CreateAtlasInput = {
   source?: InputMaybe<Scalars['String']['input']>;
   /** The kind of specimen it maps (Mouse); an entity finds its atlas up its part_of chain */
   species?: InputMaybe<Scalars['ID']['input']>;
-  /** A table dataset whose one coordinate is an INDEX column: the structure index */
-  structureTable: Scalars['ID']['input'];
-  structures: Array<AtlasStructureInput>;
+  /** A table dataset whose one coordinate is an INDEX column: the structure index. A PARENT column makes it a tree. None: a template (MNI152), no structures */
+  structureTable?: InputMaybe<Scalars['ID']['input']>;
   version?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -3765,7 +3750,8 @@ export type CreateEntityInput = {
   kindCategory?: InputMaybe<KindCategory>;
   /** Its kind, by key (a new one made as `kindCategory`) */
   kindKey?: InputMaybe<Scalars['String']['input']>;
-  name: Scalars['String']['input'];
+  /** Its name; none: the kind's next (`Sample 13`). An IDENTIFIABLE kind's are the server's pseudonyms, never given */
+  name?: InputMaybe<Scalars['String']['input']>;
   /** The one thing it is part of */
   partOf?: InputMaybe<Scalars['ID']['input']>;
   /** Get-or-create identity: a URI (`mgi:animal/4411`) is global per organization, a plain key your app's */
@@ -4341,6 +4327,7 @@ export type CreateTransformationInput = {
   input: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   output: Scalars['ID']['input'];
+  region?: InputMaybe<RegionInput>;
   selector?: InputMaybe<SelectorInput>;
   transform: TransformInput;
   validity?: InputMaybe<PlacementValidity>;
@@ -4632,7 +4619,7 @@ export type DeleteArrayDatasetInput = {
   id: Scalars['ID']['input'];
 };
 
-/** Delete an atlas and its structures. Its frame, structure table and datasets stay */
+/** Delete an atlas. Its frame, structure table and datasets stay */
 export type DeleteAtlasInput = {
   id: Scalars['ID']['input'];
 };
@@ -5417,6 +5404,17 @@ export type EdgeBeamInput = {
   wavelength?: InputMaybe<Scalars['Length']['input']>;
 };
 
+/** The boundary an edge holds inside */
+export type EdgeRegion = {
+  __typename?: 'EdgeRegion';
+  /** The area annotation bounding the edge */
+  annotation?: Maybe<Scalars['ID']['output']>;
+  /** With `mask`: the label whose pixels the edge holds on */
+  label?: Maybe<Scalars['Int']['output']>;
+  /** The label mask bounding the edge */
+  mask?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Elements of which at most one is engaged at a time: a turret, a filter wheel, a slider */
 export type ElementGroup = {
   __typename?: 'ElementGroup';
@@ -5554,11 +5552,15 @@ export type Entity = {
   expiresOn?: Maybe<Scalars['Date']['output']>;
   /** Each feature its kind declares, `general` first, with the places that are it (MARKS) and the data about it (MEASURES) */
   features: Array<EntityFeature>;
-  /** The thing's own frame, if it has one */
+  /** A specimen's main frame: what its other frames align to */
   frame?: Maybe<CoordinateSystem>;
+  /** A specimen's frames, one per time it was measured; a structure's or reagent's: none */
+  frames: Array<SpecimenFrame>;
   /** Its participations in procedures and occurrences, in time order; `inherited` adds those of what it is part of */
   history: Array<Participant>;
   id: Scalars['ID']['output'];
+  /** Who it is: an IDENTIFIABLE entity's, where the server stores identities, for a custodian (logged); null otherwise */
+  identity?: Maybe<Identity>;
   kind: EntityKind;
   /** When it, or a part of it, was last measured (the measurement's start); null when never */
   lastMeasured?: Maybe<Scalars['DateTime']['output']>;
@@ -5650,10 +5652,10 @@ export type EntityScalarsArgs = {
 export type EntityAtlasData = {
   __typename?: 'EntityAtlasData';
   dataset: ArrayDataset;
+  /** The structure indices it claims in this atlas (lit in the scene, with everything below them) */
+  indices: Array<Scalars['Int']['output']>;
   /** It has an edge into the atlas frame, so it is drawn in place; else only its regions are lit */
   placed: Scalars['Boolean']['output'];
-  /** The regions it claims in this atlas (lit in the scene, with everything below them) */
-  structures: Array<AtlasStructure>;
 };
 
 /** An entity in its atlas: the scene, and what each of its datasets says there */
@@ -5703,6 +5705,8 @@ export type EntityFilter = {
   /** Only entities holding each of these attribute values */
   has?: InputMaybe<Array<HasAttributeInput>>;
   id?: InputMaybe<Scalars['ID']['input']>;
+  /** Only people by who they are (a custodian, where identities are stored; logged) */
+  identity?: InputMaybe<IdentitySearchInput>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only the subjects a project's group sorted in */
@@ -6010,6 +6014,11 @@ export type EntityOrder =
   |  /** By the name of what it is part of */
   { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf: Ordering; reference?: never; }
   |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference: Ordering; };
+
+/** Forget who an entity is; it and its data stay, pseudonymous */
+export type EraseIdentityInput = {
+  entity: Scalars['ID']['input'];
+};
 
 /** Euler angles for 3D orientation */
 export type Euler = {
@@ -6916,8 +6925,12 @@ export type FixtureLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
   /** Whether the model is drawn as a wireframe instead of solid surfaces */
@@ -6929,30 +6942,35 @@ export type FixtureLayer = Layer & {
 export type FixtureLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a fixture -- a coverslip, a dish, a holder -- placed in a scene. The model's own materials are drawn unless `materialColor` overrides them. */
 export type FixtureLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a fixture -- a coverslip, a dish, a holder -- placed in a scene. The model's own materials are drawn unless `materialColor` overrides them. */
 export type FixtureLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a fixture -- a coverslip, a dish, a holder -- placed in a scene. The model's own materials are drawn unless `materialColor` overrides them. */
 export type FixtureLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a fixture -- a coverslip, a dish, a holder -- placed in a scene. The model's own materials are drawn unless `materialColor` overrides them. */
 export type FixtureLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A selection over a fixture by windows in its own space: a clip box, or the whole model */
@@ -7265,6 +7283,22 @@ export type FolderStatsSumArgs = {
 /** Datetime fields of Folder for bucketing */
 export enum FolderTimestampField {
   CreatedAt = 'CREATED_AT'
+}
+
+/** Who is in the frames an edge joins, by their owners: a specimen at a time, a setup, an atlas. Stored on the edge, set from its two ends' owners when either changes. Orthogonal to `invariance`: a rigid edge can join two patients, an affine one stay within one */
+export enum FrameRelation {
+  /** Two specimens directly, neither part of the other: no atlas between them */
+  Across = 'ACROSS',
+  /** Two frames that hold no one in particular: atlas to atlas, setup to setup */
+  Crosswalk = 'CROSSWALK',
+  /** A specimen and a setup's frame: where it sat on the instrument */
+  Mounting = 'MOUNTING',
+  /** Anything into an atlas: comparable across specimens, no longer its own measurement */
+  Normalizing = 'NORMALIZING',
+  /** A registration with a frame no one owns yet (data converted without its specimen): binding the frame settles it */
+  Unknown = 'UNKNOWN',
+  /** The same owner on both sides: one specimen (its sessions, its parts, data derived from it), one setup, one atlas. A derivation always is */
+  Within = 'WITHIN'
 }
 
 /** Input for creating a file record from an uploaded big-file store */
@@ -7756,6 +7790,12 @@ export type IdFilterLookup = {
   startsWith?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** How the server names a person: its pseudonym template */
+export type IdentifiableInput = {
+  /** `sub-{n:03}` (a counter that never repeats), `{codename}` (`quiet heron`) or `{reference}` (its code without the scheme: `epigliom:EPI-017` → `EPI-017`), around any text; default `<kind key>-{n:04}` */
+  template?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What a column's values or an axis' positions **are**, as a discriminated union: `kind` selects which sort of thing is being named, and only that member's id field is read -- any other is rejected. Carried by a sparse dataset's axes and by a table's columns alike -- the one spelling of every 'values here identify things there' claim. `DATASET`, `MESH_COLLECTION`, `NETWORK_COLLECTION` and `ANNOTATION_COLLECTION` author a FIELD edge from the source into this data, which is also what makes it reachable from a layer over that source (INDEX axes only -- the edge produces an axis); `TABLE` authors no edge and states a foreign key instead, on an INDEX axis or a plain data column; `NETWORK_COLLECTION_NODES` likewise authors none, on an INDEX axis scoped by a sibling object axis */
 export type IdentificationInput = {
   /** (ANNOTATION_COLLECTION) The annotation collection whose shapes carry the positions: a point inside a shape with an area yields that shape's `index`. Its drawing space is both the edge's input and its field */
@@ -7792,6 +7832,32 @@ export enum IdentificationKind {
   Table = 'TABLE'
 }
 
+/** Who an IDENTIFIABLE entity is: only where the server stores identities, only for a custodian, every look logged */
+export type Identity = {
+  __typename?: 'Identity';
+  address?: Maybe<Scalars['PersonalAddress']['output']>;
+  birthDate?: Maybe<Scalars['BirthDate']['output']>;
+  identifiers: Array<PersonIdentifier>;
+  name?: Maybe<Scalars['PersonalName']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+/** Find people by who they are: a custodian's search, logged */
+export type IdentitySearchInput = {
+  identifier?: InputMaybe<PersonIdentifierInput>;
+  /** Every word must be a whole word of the stored name */
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Whether this server stores identities, and whether you may see them */
+export type IdentitySupport = {
+  __typename?: 'IdentitySupport';
+  /** Identities may be stored here; off, the server is pseudonymised */
+  enabled: Scalars['Boolean']['output'];
+  /** You are a custodian, through an app granted `mikro_identities` */
+  mayReveal: Scalars['Boolean']['output'];
+};
+
 /** The fields an IDENTITY member of TransformInput reads -- only the discriminator, the map having no parameters. Published for codegen; the wire type is the flat TransformInput */
 export type IdentityTransformInput = {
   kind?: CreatableTransformKind;
@@ -7808,6 +7874,8 @@ export type IdentityTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -7823,6 +7891,8 @@ export type IdentityTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -7870,8 +7940,12 @@ export type ImageLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   /** The composable in-layer render graph, if this layer defines one */
   renderGraph?: Maybe<LayerRenderGraph>;
   scene: Scene;
@@ -7883,30 +7957,35 @@ export type ImageLayer = Layer & {
 export type ImageLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** The general image layer: array (lens) data rendered through a composable render graph. The kind for a layer that actually **composites** -- several channels blended together, a hand-authored transfer curve, a solid tint, per-channel opacity. When the recipe's shape is fixed instead, one of IntensityLayer, RgbLayer or PhasorLayer says so directly and carries its settings as fields, which is why those are not this type with a flag. Its rendering is described entirely by the render graph; its placement, entirely by the coordinate graph. */
 export type ImageLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** The general image layer: array (lens) data rendered through a composable render graph. The kind for a layer that actually **composites** -- several channels blended together, a hand-authored transfer curve, a solid tint, per-channel opacity. When the recipe's shape is fixed instead, one of IntensityLayer, RgbLayer or PhasorLayer says so directly and carries its settings as fields, which is why those are not this type with a flag. Its rendering is described entirely by the render graph; its placement, entirely by the coordinate graph. */
 export type ImageLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** The general image layer: array (lens) data rendered through a composable render graph. The kind for a layer that actually **composites** -- several channels blended together, a hand-authored transfer curve, a solid tint, per-channel opacity. When the recipe's shape is fixed instead, one of IntensityLayer, RgbLayer or PhasorLayer says so directly and carries its settings as fields, which is why those are not this type with a flag. Its rendering is described entirely by the render graph; its placement, entirely by the coordinate graph. */
 export type ImageLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** The general image layer: array (lens) data rendered through a composable render graph. The kind for a layer that actually **composites** -- several channels blended together, a hand-authored transfer curve, a solid tint, per-channel opacity. When the recipe's shape is fixed instead, one of IntensityLayer, RgbLayer or PhasorLayer says so directly and carries its settings as fields, which is why those are not this type with a flag. Its rendering is described entirely by the render graph; its placement, entirely by the coordinate graph. */
 export type ImageLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** The subjects one group of a project sorted in */
@@ -8132,9 +8211,13 @@ export type IntensityLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
   projectionMode?: Maybe<ProjectionMode>;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
 };
@@ -8144,30 +8227,35 @@ export type IntensityLayer = Layer & {
 export type IntensityLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph. */
 export type IntensityLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph. */
 export type IntensityLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph. */
 export type IntensityLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A single-channel lens through one colormap -- or one solid tint -- with contrast limits and gamma, optionally projected over z. Which channel is drawn is the lens' selection, not a field here. The fluorescence workhorse, and the layer a renderer can take straight to a single-channel texture and a LUT without walking a tree. Its settings are fields rather than a render graph because there is nothing here to composite: the graph form of this was a blend node with a single child, and additively blending one thing is that thing. Anything that *would* need the tree -- a second channel, an authored transfer curve, per-channel opacity -- is an ImageLayer. A tint is not among them: it names the hue one ramp ends at, which is what `colormap` does, so it is a field here rather than a reason to author a graph. */
 export type IntensityLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** One hop of a join path: the column whose values identify rows of the next table. The target is not named here -- the next step names it, and which of its columns holds row identity is already declared on it */
@@ -8210,6 +8298,8 @@ export type KindBehaviour = {
   offer?: Maybe<Offer>;
   /** Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own */
   perEntity: Scalars['Boolean']['output'];
+  /** IDENTIFIABLE: how the server names its entities (`sub-{n:03}`, `{codename}`) */
+  pseudonymTemplate?: Maybe<Scalars['String']['output']>;
   /** RELATES: the relation type; with a `target` every one relates to that kind */
   relation?: Maybe<RelationType>;
   /** STAINS: its reference RGB optical density, unit length */
@@ -8617,8 +8707,12 @@ export type LabelLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
 };
@@ -8628,30 +8722,35 @@ export type LabelLayer = Layer & {
 export type LabelLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders array (lens) data whose values are discrete object ids -- a segmentation or an instance map. It shares the image layer's source and the same coordinate-graph placement, and none of its render settings: contrast limits, gamma, colormaps and intensity projections are all meaningless over ids. */
 export type LabelLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders array (lens) data whose values are discrete object ids -- a segmentation or an instance map. It shares the image layer's source and the same coordinate-graph placement, and none of its render settings: contrast limits, gamma, colormaps and intensity projections are all meaningless over ids. */
 export type LabelLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders array (lens) data whose values are discrete object ids -- a segmentation or an instance map. It shares the image layer's source and the same coordinate-graph placement, and none of its render settings: contrast limits, gamma, colormaps and intensity projections are all meaningless over ids. */
 export type LabelLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders array (lens) data whose values are discrete object ids -- a segmentation or an instance map. It shares the image layer's source and the same coordinate-graph placement, and none of its render settings: contrast limits, gamma, colormaps and intensity projections are all meaningless over ids. */
 export type LabelLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** The mentions a mask's labels made */
@@ -8678,6 +8777,7 @@ export type LabelRender = {
   filterBys: Array<LabelFilterBy>;
   opacity?: Maybe<Scalars['Float']['output']>;
   seed: Scalars['Int']['output'];
+  selectDescendants: Scalars['Boolean']['output'];
   selected: Array<Scalars['Int']['output']>;
   selectionColor?: Maybe<Array<Scalars['Int']['output']>>;
   showUnselected: Scalars['Boolean']['output'];
@@ -8703,6 +8803,8 @@ export type LabelRenderInput = {
   opacity?: InputMaybe<Scalars['Float']['input']>;
   /** The seed of the hash mapping an id to its color. Changing it repaints every object, which is how two touching objects that happened to hash alike are separated (default 0) */
   seed?: InputMaybe<Scalars['Int']['input']>;
+  /** Whether each selected id also selects everything below it in the keyed table's PARENT column (default false) */
+  selectDescendants?: InputMaybe<Scalars['Boolean']['input']>;
   /** The ids singled out for emphasis. An empty list means nothing is selected, which is not the same as everything */
   selected?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** The RGBA the selected ids take, overriding their hashed color: four components, each 0..255. Pass `null` to go back to the hashed colour; omit to leave it alone */
@@ -8829,8 +8931,12 @@ export type Layer = {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
 };
@@ -8840,30 +8946,35 @@ export type Layer = {
 export type LayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer placed in a scene and alpha-blended over the layers below it. It carries view state only: a spatial fact is a coordinate system or a transformation edge, never a field here, and every spatial question a layer answers -- `pathToWorld`, `placement`, `placementValidity`, `placementInvariance` -- is derived from the graph on read and stored nowhere, so refining one edge updates every layer that looks through it. Which columns hold a point layer's coordinates is likewise the table dataset's declaration, not a per-layer copy. The concrete kind carries its own data source and render settings: IntensityLayer, RgbLayer, PhasorLayer and LabelLayer each state a recipe of fixed shape as fields, ImageLayer carries a composable render graph for the layers that genuinely composite, and AnnotationLayer, PointLayer, TrackLayer, MeshLayer and NetworkLayer draw through a lens over a collection or a table -- every layer, of every kind, draws through a lens of its source's kind. */
 export type LayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer placed in a scene and alpha-blended over the layers below it. It carries view state only: a spatial fact is a coordinate system or a transformation edge, never a field here, and every spatial question a layer answers -- `pathToWorld`, `placement`, `placementValidity`, `placementInvariance` -- is derived from the graph on read and stored nowhere, so refining one edge updates every layer that looks through it. Which columns hold a point layer's coordinates is likewise the table dataset's declaration, not a per-layer copy. The concrete kind carries its own data source and render settings: IntensityLayer, RgbLayer, PhasorLayer and LabelLayer each state a recipe of fixed shape as fields, ImageLayer carries a composable render graph for the layers that genuinely composite, and AnnotationLayer, PointLayer, TrackLayer, MeshLayer and NetworkLayer draw through a lens over a collection or a table -- every layer, of every kind, draws through a lens of its source's kind. */
 export type LayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer placed in a scene and alpha-blended over the layers below it. It carries view state only: a spatial fact is a coordinate system or a transformation edge, never a field here, and every spatial question a layer answers -- `pathToWorld`, `placement`, `placementValidity`, `placementInvariance` -- is derived from the graph on read and stored nowhere, so refining one edge updates every layer that looks through it. Which columns hold a point layer's coordinates is likewise the table dataset's declaration, not a per-layer copy. The concrete kind carries its own data source and render settings: IntensityLayer, RgbLayer, PhasorLayer and LabelLayer each state a recipe of fixed shape as fields, ImageLayer carries a composable render graph for the layers that genuinely composite, and AnnotationLayer, PointLayer, TrackLayer, MeshLayer and NetworkLayer draw through a lens over a collection or a table -- every layer, of every kind, draws through a lens of its source's kind. */
 export type LayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer placed in a scene and alpha-blended over the layers below it. It carries view state only: a spatial fact is a coordinate system or a transformation edge, never a field here, and every spatial question a layer answers -- `pathToWorld`, `placement`, `placementValidity`, `placementInvariance` -- is derived from the graph on read and stored nowhere, so refining one edge updates every layer that looks through it. Which columns hold a point layer's coordinates is likewise the table dataset's declaration, not a per-layer copy. The concrete kind carries its own data source and render settings: IntensityLayer, RgbLayer, PhasorLayer and LabelLayer each state a recipe of fixed shape as fields, ImageLayer carries a composable render graph for the layers that genuinely composite, and AnnotationLayer, PointLayer, TrackLayer, MeshLayer and NetworkLayer draw through a lens over a collection or a table -- every layer, of every kind, draws through a lens of its source's kind. */
 export type LayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** One change to a scene's layers. Exactly one field is set per event */
@@ -9642,6 +9753,8 @@ export type MapAxisTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -9657,6 +9770,8 @@ export type MapAxisTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -10200,8 +10315,12 @@ export type MeshLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   shading: MeshShading;
   visible: Scalars['Boolean']['output'];
@@ -10213,30 +10332,35 @@ export type MeshLayer = Layer & {
 export type MeshLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a 3D mesh (surface reconstruction / isosurface) placed and styled in a scene. */
 export type MeshLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a 3D mesh (surface reconstruction / isosurface) placed and styled in a scene. */
 export type MeshLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a 3D mesh (surface reconstruction / isosurface) placed and styled in a scene. */
 export type MeshLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a 3D mesh (surface reconstruction / isosurface) placed and styled in a scene. */
 export type MeshLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A selection over a mesh collection by windows in its own space */
@@ -10566,9 +10690,13 @@ export type Mutation = {
   attachUnstructuredMeta: UnstructuredMeta;
   /** Show a coordinate system or a lens as whichever composition fits it: a chart over a space with exactly one metric, unit-carrying axis, a grid over two enumerating axes, a scene over any other space with a time or space axis. Bootstrapped from what already resides in the space; authors no edges */
   autoVisualize: Visualization;
+  /** Make a space a setup's own frame (its stage, its bore) */
+  bindSetupFrame: Setup;
+  /** Bind a frame to a specimen at an event; structures and reagents have none */
+  bindSpecimenFrame: SpecimenFrame;
   /** Keep users blind to a project's groups: they see its members by code, not the events that sorted them. Its owner only */
   blindProject: Project;
-  /** Claim a dataset lies within an atlas structure: a CONSTANT key from its space into the structure space */
+  /** Claim a dataset lies within an atlas structure (a row of its table): a CONSTANT key from its space into the structure space */
   claimAtlasStructure: Transformation;
   /** Delete every registration INTO a shared space in one call, returning the deleted edge ids. The space, the scenes over it (their layers drop to UNREGISTERED) and the space's own claims into wider spaces all survive. Guarded by the space's creator: clearing a space is the space-owner's act */
   clearCoordinateSystem: Array<Scalars['ID']['output']>;
@@ -10590,7 +10718,7 @@ export type Mutation = {
   createAnnotations: Array<Annotation>;
   /** Create a new dataset from array-like data with optional coordinate anchors and OME metadata */
   createArrayDataset: ArrayDataset;
-  /** Create an atlas with its structures; with a `reference`, return the one holding it */
+  /** Create an atlas over a structure table; with a `reference`, return the one holding it */
   createAtlas: Atlas;
   /** Draw a table's rows in a grid: one cell per row at its position along the grid's axes, coloured by a numeric column -- a long-form table's mean per cell and channel */
   createCellsGridLayer: CellsGridLayer;
@@ -10720,7 +10848,7 @@ export type Mutation = {
   deleteAnnotationCollection: Scalars['ID']['output'];
   /** Delete an existing array dataset */
   deleteArrayDataset: Scalars['ID']['output'];
-  /** Delete an atlas and its structures */
+  /** Delete an atlas */
   deleteAtlas: Scalars['ID']['output'];
   /** Delete a chart and its layers. The data they drew and the chart's world are untouched */
   deleteChart: Scalars['ID']['output'];
@@ -10812,6 +10940,8 @@ export type Mutation = {
   ensureFolder: Folder;
   /** Store an instrument -- a microscope's optics, alternatives included -- by its content: the existing one when the same optics were stored before. Name it from an optikit state by its `ref` */
   ensureInstrument: Instrument;
+  /** Forget who an entity is; it and its data stay, pseudonymous */
+  eraseIdentity: Entity;
   /** Finalize a big file upload after the client has written the object */
   finishBigfileUpload: BigFileStore;
   /** Finalize a fabriks upload. This reads the store's `fabriks.json` and refuses a prefix that has none -- which is what an interrupted upload looks like, since the manifest is written last */
@@ -10970,6 +11100,8 @@ export type Mutation = {
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
+  /** Store who an IDENTIFIABLE entity is: a custodian, where identities are stored; logged */
+  setIdentity: Entity;
   /** Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays */
   setInstrumentSetup: Instrument;
   /** Declare which structure kinds a kind's things may hold (curators), as a suggestion (offered first) or a rule (nothing else may be part of them) */
@@ -10986,12 +11118,18 @@ export type Mutation = {
   setPositionLabel: Lens;
   /** Set what a project's members are read by: its readout's rows and measures, as a new version (unless nothing changed). Its owner only */
   setProjectReadout: ProjectReadout;
+  /** Give an entity its code, once (a study code, never a patient number) */
+  setReference: Entity;
   /** Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again */
   shareWorkflow: WorkflowShare;
   /** Two stored entities trade places in one transaction */
   swapPlacements: Array<Placement>;
   /** Unarchive a project: writable and listed again; the archive keeps who did it */
   unarchiveProject: Project;
+  /** Make a space no longer a setup's frame */
+  unbindSetupFrame: Setup;
+  /** Unbind a frame from its specimen */
+  unbindSpecimenFrame: Entity;
   /** Lift the blinding for some users, or for everyone; each lifting is recorded. Its owner only */
   unblindProject: Project;
   /** Delete a file link */
@@ -11131,6 +11269,16 @@ export type MutationAttachUnstructuredMetaArgs = {
 
 export type MutationAutoVisualizeArgs = {
   input: AutoVisualizeInput;
+};
+
+
+export type MutationBindSetupFrameArgs = {
+  input: BindSetupFrameInput;
+};
+
+
+export type MutationBindSpecimenFrameArgs = {
+  input: BindSpecimenFrameInput;
 };
 
 
@@ -11744,6 +11892,11 @@ export type MutationEnsureInstrumentArgs = {
 };
 
 
+export type MutationEraseIdentityArgs = {
+  input: EraseIdentityInput;
+};
+
+
 export type MutationFinishBigfileUploadArgs = {
   input: FinishBigFileUploadInput;
 };
@@ -12124,6 +12277,11 @@ export type MutationSetDefaultSceneArgs = {
 };
 
 
+export type MutationSetIdentityArgs = {
+  input: SetIdentityInput;
+};
+
+
 export type MutationSetInstrumentSetupArgs = {
   input: SetInstrumentSetupInput;
 };
@@ -12164,6 +12322,11 @@ export type MutationSetProjectReadoutArgs = {
 };
 
 
+export type MutationSetReferenceArgs = {
+  input: SetReferenceInput;
+};
+
+
 export type MutationShareWorkflowArgs = {
   input: ShareWorkflowInput;
 };
@@ -12176,6 +12339,16 @@ export type MutationSwapPlacementsArgs = {
 
 export type MutationUnarchiveProjectArgs = {
   input: UnarchiveProjectInput;
+};
+
+
+export type MutationUnbindSetupFrameArgs = {
+  input: UnbindSetupFrameInput;
+};
+
+
+export type MutationUnbindSpecimenFrameArgs = {
+  input: UnbindSpecimenFrameInput;
 };
 
 
@@ -12642,8 +12815,12 @@ export type NetworkLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   /** Whether a glyph is drawn at each node as well as the segments between them */
   showNodes: Scalars['Boolean']['output'];
@@ -12655,30 +12832,35 @@ export type NetworkLayer = Layer & {
 export type NetworkLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a node/edge network -- a traced arbor, a vessel tree, a connectome -- placed and styled in a scene. Its segments are drawn as camera-facing quads rather than GL lines, which is what makes a width in scene units meaningful. */
 export type NetworkLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a node/edge network -- a traced arbor, a vessel tree, a connectome -- placed and styled in a scene. Its segments are drawn as camera-facing quads rather than GL lines, which is what makes a width in scene units meaningful. */
 export type NetworkLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a node/edge network -- a traced arbor, a vessel tree, a connectome -- placed and styled in a scene. Its segments are drawn as camera-facing quads rather than GL lines, which is what makes a width in scene units meaningful. */
 export type NetworkLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a node/edge network -- a traced arbor, a vessel tree, a connectome -- placed and styled in a scene. Its segments are drawn as camera-facing quads rather than GL lines, which is what makes a width in scene units meaningful. */
 export type NetworkLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A selection over a network collection by windows in its own space */
@@ -13405,6 +13587,20 @@ export type PermissionOption = {
   value: Scalars['ID']['output'];
 };
 
+/** A number naming a person in a register: who issued it, and it */
+export type PersonIdentifier = {
+  __typename?: 'PersonIdentifier';
+  /** Who issued it, as you name them every time: `KUK patient number`; a value matches only with its issuer */
+  issuer: Scalars['String']['output'];
+  value: Scalars['PersonalIdentifier']['output'];
+};
+
+/** A number naming a person in a register */
+export type PersonIdentifierInput = {
+  issuer: Scalars['String']['input'];
+  value: Scalars['PersonalIdentifier']['input'];
+};
+
 /** The instrument-response correction taking a raw phasor to a calibrated one, pinned to a coordinate anchor. An acquisition fact, not a display choice: two layers over one dataset cannot coherently disagree about it. Its absence means the phasor is uncalibrated, which still renders */
 export type PhasorCalibration = {
   __typename?: 'PhasorCalibration';
@@ -13565,8 +13761,12 @@ export type PhasorLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
 };
@@ -13576,30 +13776,35 @@ export type PhasorLayer = Layer & {
 export type PhasorLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** One axis of a lens -- MICROTIME or SPECTRUM -- reduced per pixel to a phasor and coloured by it: over microtime the phase reads as a fluorescence lifetime, over a spectrum as a spectral centre of mass. Its recipe lives in `phasorRender` rather than in fields, as a label layer's lives in `labelRender`, because a phasor's transfer maps the *reduction's* output -- a (g, s) pair plus a photon count -- and carries a list of cursors. A phasor composited *with* an ordinary intensity channel is still expressible: that is an ImageLayer whose graph carries a `PhasorNode`. */
 export type PhasorLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** One axis of a lens -- MICROTIME or SPECTRUM -- reduced per pixel to a phasor and coloured by it: over microtime the phase reads as a fluorescence lifetime, over a spectrum as a spectral centre of mass. Its recipe lives in `phasorRender` rather than in fields, as a label layer's lives in `labelRender`, because a phasor's transfer maps the *reduction's* output -- a (g, s) pair plus a photon count -- and carries a list of cursors. A phasor composited *with* an ordinary intensity channel is still expressible: that is an ImageLayer whose graph carries a `PhasorNode`. */
 export type PhasorLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** One axis of a lens -- MICROTIME or SPECTRUM -- reduced per pixel to a phasor and coloured by it: over microtime the phase reads as a fluorescence lifetime, over a spectrum as a spectral centre of mass. Its recipe lives in `phasorRender` rather than in fields, as a label layer's lives in `labelRender`, because a phasor's transfer maps the *reduction's* output -- a (g, s) pair plus a photon count -- and carries a list of cursors. A phasor composited *with* an ordinary intensity channel is still expressible: that is an ImageLayer whose graph carries a `PhasorNode`. */
 export type PhasorLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** One axis of a lens -- MICROTIME or SPECTRUM -- reduced per pixel to a phasor and coloured by it: over microtime the phase reads as a fluorescence lifetime, over a spectrum as a spectral centre of mass. Its recipe lives in `phasorRender` rather than in fields, as a label layer's lives in `labelRender`, because a phasor's transfer maps the *reduction's* output -- a (g, s) pair plus a photon count -- and carries a list of cursors. A phasor composited *with* an ordinary intensity channel is still expressible: that is an ImageLayer whose graph carries a `PhasorNode`. */
 export type PhasorLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** Reduces one axis of the lens to a phasor -- the DFT of each pixel's profile along it, at a harmonic -- and colors the pixel by the result. Over a microtime axis the phase reads as a fluorescence lifetime; over a spectrum axis, as a spectral centre of mass. Its output is a raster that composites into the scene like any other leaf, not a scatter plot */
@@ -14003,9 +14208,13 @@ export type PointLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
   pointSize?: Maybe<Scalars['Float']['output']>;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   sizeColumn?: Maybe<Scalars['String']['output']>;
   /** The table dataset the points are drawn from: the container of the lens. Its declared coordinate columns provide the coordinates and its own system provides the placement -- the column fields below are derived from its schema, never stored per layer */
@@ -14020,30 +14229,35 @@ export type PointLayer = Layer & {
 export type PointLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a point cloud (e.g. SMLM localisations, centroids) from a table dataset. */
 export type PointLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a point cloud (e.g. SMLM localisations, centroids) from a table dataset. */
 export type PointLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a point cloud (e.g. SMLM localisations, centroids) from a table dataset. */
 export type PointLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders a point cloud (e.g. SMLM localisations, centroids) from a table dataset. */
 export type PointLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A layer that draws a table lens' rows at the values of its columns: each row a point at (`xColumn`, `yColumn`), and at `zColumn` too for depth -- a scatter. The rows are placed in the chart's world -- whose rows -- and drawn at their values: the position is the measurement, read from the row. A row with a null in a named column is not drawn. MARKERS, or a LINE through the rows sorted along x. Example: nuclei at (`area`, `volume`), through a lens that keeps `area >= 50` */
@@ -14620,11 +14834,7 @@ export type Query = {
   arrayDatasetsStats: ArrayDatasetStats;
   /** Get an atlas by ID */
   atlas: Atlas;
-  /** Get an atlas structure by ID */
-  atlasStructure: AtlasStructure;
-  /** List atlas structures */
-  atlasStructures: Array<AtlasStructure>;
-  /** List atlases: shared frames with their volumes and structure trees */
+  /** List atlases: shared frames with their volumes and structure tables */
   atlases: Array<Atlas>;
   /** Every attribute plan reachable from one system: one per FIELD edge landing on a table, discovered across the fact component -- probe a source image and the plans of the instance mask derived from it come back, each carrying the `path` of steps from the probed system to its root. Registrations are never crossed (no scene, no world). A plan is instructions, never attributes -- map along the path, sample this array, look the value up in this parquet -- and takes no coordinate, so a client fetches it once and executes it per hover against the chunks it is already rendering. Cache it against the FIELD edge plus every path step (ids and versions); `maxDepth` bounds the discovery. Each plan is a chain of `hops`: the landing, then every declared reference reachable from it -- `Column.references` into another table, a matrix axis a table identifies, or the same axis walked into the matrix -- up to `maxJoinDepth` (default 1, at most 4; 0 is the landing alone), each bound from the hop before and executed by the client in order. `tables` keeps only the plans landing on those tables: several runs can key one source, and only the reader can say which it reads. The server reads no store and composes nothing */
   attributePlans: Array<AttributePlan>;
@@ -14736,6 +14946,8 @@ export type Query = {
   grids: Array<Grid>;
   /** Get statistics about grids: counts and time-bucketed series over the grids of the current organization */
   gridsStats: GridStats;
+  /** Whether this server stores identities (off: pseudonymised), and whether you may see them */
+  identitySupport: IdentitySupport;
   /** List instance mentions: data about a thing (MEASURES) or showing where it is (MARKS) */
   instanceMentions: Array<InstanceMention>;
   /** Get a single instrument by ID */
@@ -15008,17 +15220,6 @@ export type QueryArrayDatasetsStatsArgs = {
 
 export type QueryAtlasArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type QueryAtlasStructureArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryAtlasStructuresArgs = {
-  filters?: InputMaybe<AtlasStructureFilter>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -16122,6 +16323,30 @@ export type RefreshUploadInput = {
   storeId: Scalars['String']['input'];
 };
 
+/** A boundary in a coordinate system: an area annotation, or one label of a label mask */
+export type RegionInput = {
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  label?: InputMaybe<Scalars['Int']['input']>;
+  mask?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** One region of a layer placed per region: the boundary, the edge that holds inside it, and the map that edge gives */
+export type RegionPlacement = {
+  __typename?: 'RegionPlacement';
+  /** The layer's placement standing inside the region: `asAffine(within:)` */
+  asAffine?: Maybe<AffinePlacement>;
+  /** The boundary's box, upper corner, in `boxSystem` */
+  boxMax?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The boundary's box, lower corner, in `boxSystem` (an annotation's bounding box). Null for a mask label */
+  boxMin?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The coordinate system the box is in: draw the layer clipped to it when it is the layer's dataset grid */
+  boxSystem?: Maybe<Scalars['ID']['output']>;
+  /** The boundary */
+  region: EdgeRegion;
+  /** The edge that holds inside the boundary */
+  transformation: Transformation;
+};
+
 /** A source (dataset, table dataset, mesh collection, or coordinate system) to register into a shared space, plus the edge that places it. The edge points from the source's own coordinate system to the shared space; the transform is validated exactly as createTransformation validates one */
 export type RegistrationPathInput = {
   annotationCollection?: InputMaybe<Scalars['ID']['input']>;
@@ -16398,10 +16623,14 @@ export type RgbLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
   /** The single-channel lens drawn as red: a crop of `lens` with its channel axis at one position */
   redLens: ArrayLens;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   visible: Scalars['Boolean']['output'];
   /** Per-component gains [red, green, blue], multiplied into the components before the shared contrast limits. Null: no correction, the same as [1, 1, 1] */
@@ -16413,30 +16642,35 @@ export type RgbLayer = Layer & {
 export type RgbLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** Three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. A renderer can upload this as a single RGB texture in one pass. Its own kind rather than a three-child blend because the two are **indistinguishable as graphs**, and a three-marker fluorescence acquisition coloured red/green/blue is by far the commoner reading of that shape -- so as a graph the authored fact was destroyed at write time. Never inferred, for the same reason. There is no per-channel colormap here and no per-channel visibility: the channel *is* the colour, and the three are components of one picture rather than three signals to hide and reorder separately. Wanting to do that means wanting three layers, or an ImageLayer. */
 export type RgbLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** Three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. A renderer can upload this as a single RGB texture in one pass. Its own kind rather than a three-child blend because the two are **indistinguishable as graphs**, and a three-marker fluorescence acquisition coloured red/green/blue is by far the commoner reading of that shape -- so as a graph the authored fact was destroyed at write time. Never inferred, for the same reason. There is no per-channel colormap here and no per-channel visibility: the channel *is* the colour, and the three are components of one picture rather than three signals to hide and reorder separately. Wanting to do that means wanting three layers, or an ImageLayer. */
 export type RgbLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** Three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. A renderer can upload this as a single RGB texture in one pass. Its own kind rather than a three-child blend because the two are **indistinguishable as graphs**, and a three-marker fluorescence acquisition coloured red/green/blue is by far the commoner reading of that shape -- so as a graph the authored fact was destroyed at write time. Never inferred, for the same reason. There is no per-channel colormap here and no per-channel visibility: the channel *is* the colour, and the three are components of one picture rather than three signals to hide and reorder separately. Wanting to do that means wanting three layers, or an ImageLayer. */
 export type RgbLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** Three single-channel lenses, each a crop of `lens`, as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. A renderer can upload this as a single RGB texture in one pass. Its own kind rather than a three-child blend because the two are **indistinguishable as graphs**, and a three-marker fluorescence acquisition coloured red/green/blue is by far the commoner reading of that shape -- so as a graph the authored fact was destroyed at write time. Never inferred, for the same reason. There is no per-channel colormap here and no per-channel visibility: the channel *is* the colour, and the three are components of one picture rather than three signals to hide and reorder separately. Wanting to do that means wanting three layers, or an ImageLayer. */
 export type RgbLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor */
@@ -16557,6 +16791,8 @@ export type RotationTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -16572,6 +16808,8 @@ export type RotationTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -16821,6 +17059,8 @@ export type ScaleTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -16836,6 +17076,8 @@ export type ScaleTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** The per-axis scale factors, in the axis order of the input system, expressed in the units of the output system's axes (dimensionless between pixel systems, e.g. within a pyramid). Absolute, not relative to another level */
   scale: Array<Scalars['Float']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
@@ -17236,6 +17478,8 @@ export type SequenceTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -17251,6 +17495,8 @@ export type SequenceTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -17388,6 +17634,16 @@ export type SetDefaultSceneInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Store who an IDENTIFIABLE entity is (a custodian, where the server stores identities); a field left out stays, a null clears it */
+export type SetIdentityInput = {
+  address?: InputMaybe<Scalars['PersonalAddress']['input']>;
+  birthDate?: InputMaybe<Scalars['BirthDate']['input']>;
+  entity: Scalars['ID']['input'];
+  /** All of its identifiers: replaces the stored ones */
+  identifiers?: InputMaybe<Array<PersonIdentifierInput>>;
+  name?: InputMaybe<Scalars['PersonalName']['input']>;
+};
+
 /** Input for putting an instrument in a setup, moving it, or taking it out */
 export type SetInstrumentSetupInput = {
   instrument: Scalars['ID']['input'];
@@ -17449,6 +17705,13 @@ export type SetProjectReadoutInput = {
   slot?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Give an entity its code, once: a study code from the clinic's key list (`epigliom:EPI-017`), never a patient number */
+export type SetReferenceInput = {
+  entity: Scalars['ID']['input'];
+  /** A URI (`epigliom:EPI-017`) is global per organization, a plain key your app's */
+  reference: Scalars['String']['input'];
+};
+
 /** One named device setting, exactly one value slot filled */
 export type Setting = {
   __typename?: 'Setting';
@@ -17481,6 +17744,8 @@ export type Setup = {
   datasets: Array<ArrayDataset>;
   /** Free text about it */
   description?: Maybe<Scalars['String']['output']>;
+  /** Its own frames (its stage, its bore): they hold whatever was mounted */
+  frames: Array<CoordinateSystem>;
   id: Scalars['ID']['output'];
   /** What the facility calls it */
   name: Scalars['String']['output'];
@@ -18080,6 +18345,21 @@ export type SparseUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
+/** A specimen at one time, in 3D: a frame its data of that event is placed in */
+export type SpecimenFrame = {
+  __typename?: 'SpecimenFrame';
+  /** An edge path joins it to the main frame through the specimen's own frames */
+  aligned: Scalars['Boolean']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  entity: Entity;
+  /** When: the session it was measured at */
+  event?: Maybe<Event>;
+  frame: CoordinateSystem;
+  id: Scalars['ID']['output'];
+  /** It is its specimen's main frame */
+  main: Scalars['Boolean']['output'];
+};
+
 /** Spectral window */
 export type Spectrum = {
   __typename?: 'Spectrum';
@@ -18600,6 +18880,8 @@ export enum TableDatasetSpec {
   EdgeTable = 'EDGE_TABLE',
   /** Declares a GROUP_ID column: rows group into connected objects that are not trajectories -- the nodes of one arbor, the points of one cluster. */
   Grouped = 'GROUPED',
+  /** Declares a PARENT column: the rows form a tree over the table's row key. */
+  Hierarchical = 'HIERARCHICAL',
   /** A column's values identify rows of another table (`Column.references`): a foreign key out of this table, or the table an INDEX coordinate enumerates. */
   Keyed = 'KEYED',
   /** One INDEX coordinate column holds the node ids of a network collection: one row per node. */
@@ -18987,8 +19269,12 @@ export type TrackLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   /** The table dataset the tracks are drawn from: the container of the lens. Its coordinate and TRACK_ID columns provide the trajectories -- the column fields below are derived from its schema, never stored per layer */
   tableDataset: TableDataset;
@@ -19006,30 +19292,35 @@ export type TrackLayer = Layer & {
 export type TrackLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders trajectories (e.g. particle/cell tracks) from a table dataset, grouped by its TRACK_ID column. */
 export type TrackLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders trajectories (e.g. particle/cell tracks) from a table dataset, grouped by its TRACK_ID column. */
 export type TrackLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders trajectories (e.g. particle/cell tracks) from a table dataset, grouped by its TRACK_ID column. */
 export type TrackLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A layer that renders trajectories (e.g. particle/cell tracks) from a table dataset, grouped by its TRACK_ID column. */
 export type TrackLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** How a single channel's intensities are mapped to color before compositing */
@@ -19137,6 +19428,8 @@ export type Transformation = {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -19152,6 +19445,8 @@ export type Transformation = {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -19183,6 +19478,8 @@ export type TransformationFilter = {
   createdUnder?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the app it was made with (its identifier, e.g. 'openuc'): through one of the app's clients, by a task or not */
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
+  /** Only edges that keep this: ACROSS lists every registration joining two specimens directly */
+  frameRelation?: InputMaybe<FrameRelation>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -19258,6 +19555,8 @@ export type TranslationTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -19273,6 +19572,8 @@ export type TranslationTransformation = Transformation & {
   outputAxes: Array<Scalars['String']['output']>;
   /** Provenance entries for this edge: who authored it, and every refinement since. A refinement rewrites the edge in place, so this audit trail is where the placement's earlier states live -- and counting these rows along a chain is what `CoordinateSystem.transformVersion` reports */
   provenanceEntries: Array<ProvenanceEntry>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -19318,6 +19619,16 @@ export type UnarchiveProjectInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Make a space no longer a setup's frame */
+export type UnbindSetupFrameInput = {
+  frame: Scalars['ID']['input'];
+};
+
+/** Unbind a frame from its specimen; a main one passes to its earliest other */
+export type UnbindSpecimenFrameInput = {
+  frame: Scalars['ID']['input'];
+};
+
 /** Entities that underwent a protocol (any version of it) */
 export type UnderwentInput = {
   /** Only events that started at or after this */
@@ -19356,6 +19667,8 @@ export type UnmappableTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The client (one login of an app) it was made through: its app, release and device */
   creatorClient?: Maybe<Client>;
+  /** Who this edge keeps, from the owners of its two ends (a specimen at a time, a setup, an atlas): WITHIN one owner, MOUNTING, NORMALIZING, CROSSWALK, or ACROSS two specimens. An end with no owner (a grid, a lens) sits in the other's frame, so placements and derivations are WITHIN. Null for a key. Stored: set on save and when an end's owner changes */
+  frameRelation?: Maybe<FrameRelation>;
   id: Scalars['ID']['output'];
   /** The system this edge maps from */
   input: CoordinateSystem;
@@ -19373,6 +19686,8 @@ export type UnmappableTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Why the geometry does not survive, if the author said. Purely descriptive: the kind is what the graph acts on, and an absent reason does not make the edge any less of a statement */
   reason?: Maybe<Scalars['String']['output']>;
+  /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
+  region?: Maybe<EdgeRegion>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -20099,8 +20414,12 @@ export type VectorLayer = Layer & {
   placement: PlacementState;
   /** Which geometric properties survive the whole walk from this layer's data to its scene's world: the weakest edge on its path. ISOMETRY means a distance measured in the data IS that distance in world; SIMILARITY means shapes and angles transfer and every length needs one common factor; AFFINE means only parallelism and area ratios do, so an angle or a distance read in the data means nothing in world; DIFFEOMORPHIC means nothing metric survives anywhere; NONE means there is no path at all. This is what says whether a scalar length in scene units (`pointSize`, `lineWidth`, a stroke width, a camera zoom) is well defined for this layer: it is, from SIMILARITY up. A layer placed per index reports one of its scoped routes rather than NONE; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `invariance`, this being the minimum over the whole path. `placement` says which of the reasons a NONE layer has */
   placementInvariance: TransformInvariance;
+  /** Who this layer shows against whose frame its scene's world is: the first and last owned frames on its placement path compared. WITHIN (the same specimen: its own measurement), NORMALIZING (into an atlas), ACROSS (another specimen). UNKNOWN through a frame no one owns. Null without a path. With `placementInvariance`: a length is the specimen's own only WITHIN and from SIMILARITY up */
+  placementRelation?: Maybe<FrameRelation>;
   /** How much this layer's placement is actually known: the weakest edge on its path to world. UNKNOWN while the path rests on an edge a client marked as guessed, and when there is no path at all; MANUAL once someone authored the registration; VALIDATED once it was checked, and by construction when the path is empty -- data in its own space is placed exactly. A layer placed per index reports one of its scoped routes rather than UNKNOWN; pass `at` for that coordinate's exact answer. Derived, never stored -- and distinct from a single edge's `validity`: this is the minimum over the whole path */
   placementValidity: PlacementValidity;
+  /** (CONDITIONAL layers) The regions this layer is placed through, one per region-bounded edge, each with the map that holds inside it. A slide whose sections each have their own plane is drawn once per region, clipped to it. Empty for a layer with one placement */
+  regionPlacements: Array<RegionPlacement>;
   scene: Scene;
   /** The lens axis whose positions are the vector components: the DISPLACEMENT value axis. Derived from the axis types on every read and stored nowhere, so two layers over one field cannot disagree about it. Component ORDER follows the spatial axes' array order -- position i displaces along the i-th spatial axis, slowest-varying first, so the last component displaces along x. Stated here because a standalone layer has no FIELD edge to name the order per-edge, and a renderer and a writer silently disagreeing about it draws every arrow transposed */
   vectorAxis: Scalars['String']['output'];
@@ -20112,30 +20431,35 @@ export type VectorLayer = Layer & {
 export type VectorLayerAsAffineArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   strict?: Scalars['Boolean']['input'];
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A vector-valued lens -- an optical flow, a deformation field, an orientation map -- drawn as glyphs sampled from the grid. The sixth lens-backed kind, and the value domain is what earns it one, for LabelLayer's reason: the lens carries a DISPLACEMENT axis whose positions are the components of a per-point offset, so the axis is read as geometry, and none of the intensity vocabulary (a channel, a gamma, a projection) survives that. Which axis holds the components is derived (`vectorAxis`), never stored -- a per-layer copy could disagree with the axes themselves. What the layer carries is honestly view state: a glyph style, a sampling stride, a magnitude scale and a magnitude colormap window, and two layers over one field may disagree about all of it -- a coarse overview beside a dense inset. */
 export type VectorLayerPathToWorldArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A vector-valued lens -- an optical flow, a deformation field, an orientation map -- drawn as glyphs sampled from the grid. The sixth lens-backed kind, and the value domain is what earns it one, for LabelLayer's reason: the lens carries a DISPLACEMENT axis whose positions are the components of a per-point offset, so the axis is read as geometry, and none of the intensity vocabulary (a channel, a gamma, a projection) survives that. Which axis holds the components is derived (`vectorAxis`), never stored -- a per-layer copy could disagree with the axes themselves. What the layer carries is honestly view state: a glyph style, a sampling stride, a magnitude scale and a magnitude colormap window, and two layers over one field may disagree about all of it -- a coarse overview beside a dense inset. */
 export type VectorLayerPlacementArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A vector-valued lens -- an optical flow, a deformation field, an orientation map -- drawn as glyphs sampled from the grid. The sixth lens-backed kind, and the value domain is what earns it one, for LabelLayer's reason: the lens carries a DISPLACEMENT axis whose positions are the components of a per-point offset, so the axis is read as geometry, and none of the intensity vocabulary (a channel, a gamma, a projection) survives that. Which axis holds the components is derived (`vectorAxis`), never stored -- a per-layer copy could disagree with the axes themselves. What the layer carries is honestly view state: a glyph style, a sampling stride, a magnitude scale and a magnitude colormap window, and two layers over one field may disagree about all of it -- a coarse overview beside a dense inset. */
 export type VectorLayerPlacementInvarianceArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 
 /** A vector-valued lens -- an optical flow, a deformation field, an orientation map -- drawn as glyphs sampled from the grid. The sixth lens-backed kind, and the value domain is what earns it one, for LabelLayer's reason: the lens carries a DISPLACEMENT axis whose positions are the components of a per-point offset, so the axis is read as geometry, and none of the intensity vocabulary (a channel, a gamma, a projection) survives that. Which axis holds the components is derived (`vectorAxis`), never stored -- a per-layer copy could disagree with the axes themselves. What the layer carries is honestly view state: a glyph style, a sampling stride, a magnitude scale and a magnitude colormap window, and two layers over one field may disagree about all of it -- a coarse overview beside a dense inset. */
 export type VectorLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+  within?: InputMaybe<Array<RegionInput>>;
 };
 
 /** A composition: something that draws data through lenses, names it by id and owns none of it. A **scene** shows *where* -- every screen axis is an axis of its world, data is placed there by the graph's edges, and values are drawn as appearance (colour, size). A **chart** shows *how much* -- values are drawn as position, and at most one axis is drawn from its world: an AXIS chart draws its one axis (intensity against `t`), a VALUES chart draws its rows at the values of their columns (nuclei at `area` against `volume`), its world saying whose rows. Only what every kind has is here -- the layers differ per kind, so select them on the concrete type */
@@ -20340,7 +20664,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasStructure | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -20864,7 +21188,7 @@ export type DerivedDatasetFragment = (
 export type ListAtlasFragment = { __typename?: 'Atlas', id: string, name: string, version?: string | null, reference?: string | null, species?: (
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  ) | null, frame: { __typename?: 'CoordinateSystem', id: string, name: string }, structureTable: { __typename?: 'TableDataset', id: string, name: string } };
+  ) | null, frame: { __typename?: 'CoordinateSystem', id: string, name: string }, structureTable?: { __typename?: 'TableDataset', id: string, name: string, store: { __typename?: 'ParquetStore', id: string }, columns: Array<{ __typename?: 'Column', name: string, role: ColumnRole, axisType?: AxisType | null }> } | null };
 
 export type AtlasVolumeFragment = { __typename?: 'AtlasVolume', id: string, role: VolumeRole, resolution?: number | null, dataset: { __typename?: 'ArrayDataset', id: string, name: string } };
 
@@ -20874,19 +21198,6 @@ export type DetailAtlasFragment = (
     & AtlasVolumeFragment
   )> }
   & ListAtlasFragment
-);
-
-export type ListAtlasStructureFragment = { __typename?: 'AtlasStructure', id: string, index: number, acronym: string, name: string, color?: string | null };
-
-export type DetailAtlasStructureFragment = (
-  { __typename?: 'AtlasStructure', atlas: { __typename?: 'Atlas', id: string, name: string, version?: string | null }, ancestors: Array<(
-    { __typename?: 'AtlasStructure' }
-    & ListAtlasStructureFragment
-  )>, children: Array<(
-    { __typename?: 'AtlasStructure' }
-    & ListAtlasStructureFragment
-  )> }
-  & ListAtlasStructureFragment
 );
 
 export type AttributePlanColumnFragment = { __typename?: 'Column', id: string, name: string, longName?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, references?: { __typename?: 'TableDataset', id: string, name: string, store: (
@@ -22062,7 +22373,7 @@ type SceneLayer_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', acti
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_FixtureLayer_Fragment = { __typename: 'FixtureLayer', materialColor?: Array<number> | null, wireframe: boolean, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, fixture?: (
     { __typename?: 'Fixture' }
@@ -22076,7 +22387,7 @@ type SceneLayer_FixtureLayer_Fragment = { __typename: 'FixtureLayer', materialCo
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_ImageLayer_Fragment = { __typename: 'ImageLayer', id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, lens: (
     { __typename?: 'ArrayLens' }
@@ -22087,7 +22398,7 @@ type SceneLayer_ImageLayer_Fragment = { __typename: 'ImageLayer', id: string, ki
   ) | null, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_IntensityLayer_Fragment = { __typename: 'IntensityLayer', color?: Array<number> | null, climMin?: number | null, climMax?: number | null, gamma?: number | null, projectionMode?: ProjectionMode | null, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, intensityColormap: ColorMap, lens: (
     { __typename?: 'ArrayLens' }
@@ -22095,7 +22406,7 @@ type SceneLayer_IntensityLayer_Fragment = { __typename: 'IntensityLayer', color?
   ), pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_LabelLayer_Fragment = { __typename: 'LabelLayer', id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, lens: (
     { __typename?: 'ArrayLens' }
@@ -22106,7 +22417,7 @@ type SceneLayer_LabelLayer_Fragment = { __typename: 'LabelLayer', id: string, ki
   ) | null, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_MeshLayer_Fragment = { __typename: 'MeshLayer', materialColor?: Array<number> | null, wireframe: boolean, shading: MeshShading, activeColorBy?: number | null, activeFilterBys: Array<number>, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, collection?: (
     { __typename?: 'MeshCollection' }
@@ -22126,7 +22437,7 @@ type SceneLayer_MeshLayer_Fragment = { __typename: 'MeshLayer', materialColor?: 
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_NetworkLayer_Fragment = { __typename: 'NetworkLayer', materialColor?: Array<number> | null, lineWidth?: number | null, nodeSizeColumn?: string | null, edgeWidthColumn?: string | null, directed: boolean, showNodes: boolean, maxLevel?: number | null, activeColorBy?: number | null, activeFilterBys: Array<number>, placementInvariance: TransformInvariance, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, collection?: (
     { __typename?: 'NetworkCollection' }
@@ -22146,7 +22457,7 @@ type SceneLayer_NetworkLayer_Fragment = { __typename: 'NetworkLayer', materialCo
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_PhasorLayer_Fragment = { __typename: 'PhasorLayer', id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, lens: (
     { __typename?: 'ArrayLens' }
@@ -22157,7 +22468,7 @@ type SceneLayer_PhasorLayer_Fragment = { __typename: 'PhasorLayer', id: string, 
   ) | null, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_PointLayer_Fragment = { __typename: 'PointLayer', sizeColumn?: string | null, idColumn?: string | null, pointSize?: number | null, colormap?: ColorMap | null, activeColorBy?: number | null, activeFilterBys: Array<number>, placementInvariance: TransformInvariance, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, tableDataset: (
     { __typename?: 'TableDataset' }
@@ -22177,7 +22488,7 @@ type SceneLayer_PointLayer_Fragment = { __typename: 'PointLayer', sizeColumn?: s
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_RgbLayer_Fragment = { __typename: 'RgbLayer', climMin?: number | null, climMax?: number | null, whiteBalance?: Array<number> | null, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, lens: (
     { __typename?: 'ArrayLens' }
@@ -22194,7 +22505,7 @@ type SceneLayer_RgbLayer_Fragment = { __typename: 'RgbLayer', climMin?: number |
   ), pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_TrackLayer_Fragment = { __typename: 'TrackLayer', trackIdColumn?: string | null, colorByColumn?: string | null, lineWidth?: number | null, colormap?: ColorMap | null, tailWindow?: number | null, placementInvariance: TransformInvariance, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, tableDataset: (
     { __typename?: 'TableDataset' }
@@ -22208,7 +22519,7 @@ type SceneLayer_TrackLayer_Fragment = { __typename: 'TrackLayer', trackIdColumn?
   )>, pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 type SceneLayer_VectorLayer_Fragment = { __typename: 'VectorLayer', vectorAxis: string, glyph: VectorGlyph, glyphStride?: number | null, glyphScale?: number | null, color?: Array<number> | null, climMin?: number | null, climMax?: number | null, placementInvariance: TransformInvariance, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, vectorColormap: ColorMap, lens: (
     { __typename?: 'ArrayLens' }
@@ -22216,7 +22527,7 @@ type SceneLayer_VectorLayer_Fragment = { __typename: 'VectorLayer', vectorAxis: 
   ), pathToWorld?: Array<(
     { __typename?: 'PlacementStep' }
     & PlacementStepFragment
-  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null };
+  )> | null, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean, fields: Array<{ __typename?: 'PlacementField', outputAxis: string, inputAxis?: string | null, innerScale?: number | null, innerOffset?: number | null, component?: number | null, scale: number, offset: number, dataset?: { __typename?: 'ArrayDataset', id: string, dataArrays: Array<{ __typename?: 'DataArray', level: number, store: { __typename?: 'ZarrStore', id: string, key: string } }> } | null }> } | null, regionPlacements: Array<{ __typename?: 'RegionPlacement', boxMin?: Array<number> | null, boxMax?: Array<number> | null, boxSystem?: string | null, region: { __typename?: 'EdgeRegion', annotation?: string | null, mask?: string | null, label?: number | null }, transformation: { __typename?: 'AffineTransformation', id: string, version: number } | { __typename?: 'ByDimensionTransformation', id: string, version: number } | { __typename?: 'IdentityTransformation', id: string, version: number } | { __typename?: 'MapAxisTransformation', id: string, version: number } | { __typename?: 'RotationTransformation', id: string, version: number } | { __typename?: 'ScaleTransformation', id: string, version: number } | { __typename?: 'SequenceTransformation', id: string, version: number } | { __typename?: 'TranslationTransformation', id: string, version: number } | { __typename?: 'UnmappableTransformation', id: string, version: number }, asAffine?: { __typename?: 'AffinePlacement', matrix: Array<Array<number>>, inputAxes: Array<string>, outputAxes: Array<string>, total: boolean } | null }> };
 
 export type SceneLayerFragment = SceneLayer_AnnotationLayer_Fragment | SceneLayer_FixtureLayer_Fragment | SceneLayer_ImageLayer_Fragment | SceneLayer_IntensityLayer_Fragment | SceneLayer_LabelLayer_Fragment | SceneLayer_MeshLayer_Fragment | SceneLayer_NetworkLayer_Fragment | SceneLayer_PhasorLayer_Fragment | SceneLayer_PointLayer_Fragment | SceneLayer_RgbLayer_Fragment | SceneLayer_TrackLayer_Fragment | SceneLayer_VectorLayer_Fragment;
 
@@ -26640,54 +26951,23 @@ export type AtlasOptionsQueryVariables = Exact<{
 
 export type AtlasOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Atlas', value: string, label: string }> };
 
-export type GetAtlasStructuresQueryVariables = Exact<{
-  filters?: InputMaybe<AtlasStructureFilter>;
-  pagination?: InputMaybe<OffsetPaginationInput>;
-}>;
-
-
-export type GetAtlasStructuresQuery = { __typename?: 'Query', atlasStructures: Array<(
-    { __typename?: 'AtlasStructure' }
-    & ListAtlasStructureFragment
-  )> };
-
-export type GetAtlasStructureQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetAtlasStructureQuery = { __typename?: 'Query', atlasStructure: (
-    { __typename?: 'AtlasStructure' }
-    & DetailAtlasStructureFragment
-  ) };
-
-export type AtlasStructureOptionsQueryVariables = Exact<{
-  search?: InputMaybe<Scalars['String']['input']>;
-  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
-  atlas: Scalars['ID']['input'];
-}>;
-
-
-export type AtlasStructureOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'AtlasStructure', value: string, label: string }> };
-
 export type GetDatasetAtlasClaimsQueryVariables = Exact<{
   dataset: Scalars['ID']['input'];
 }>;
 
 
-export type GetDatasetAtlasClaimsQuery = { __typename?: 'Query', atlasStructures: Array<(
-    { __typename?: 'AtlasStructure', atlas: { __typename?: 'Atlas', id: string, name: string }, ancestors: Array<{ __typename?: 'AtlasStructure', id: string, acronym: string }> }
-    & ListAtlasStructureFragment
+export type GetDatasetAtlasClaimsQuery = { __typename?: 'Query', atlases: Array<(
+    { __typename?: 'Atlas', claims: Array<number> }
+    & ListAtlasFragment
   )> };
 
-export type GetAtlasStructureClaimsQueryVariables = Exact<{
+export type GetAtlasClaimedDatasetsQueryVariables = Exact<{
   id: Scalars['ID']['input'];
-  below: Scalars['Boolean']['input'];
-  coarser: Scalars['Boolean']['input'];
+  indices: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
 }>;
 
 
-export type GetAtlasStructureClaimsQuery = { __typename?: 'Query', atlasStructure: { __typename?: 'AtlasStructure', id: string, claimedDatasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string }> } };
+export type GetAtlasClaimedDatasetsQuery = { __typename?: 'Query', atlas: { __typename?: 'Atlas', id: string, claimedDatasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string }> } };
 
 export type AtlasDatasetOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -26720,10 +27000,7 @@ export type PreviewEntityAtlasQuery = { __typename?: 'Query', previewEntityAtlas
     ), scene: (
       { __typename?: 'Scene' }
       & SceneFragment
-    ), data: Array<{ __typename?: 'EntityAtlasData', placed: boolean, dataset: { __typename?: 'ArrayDataset', id: string, name: string }, structures: Array<(
-        { __typename?: 'AtlasStructure' }
-        & ListAtlasStructureFragment
-      )> }> } };
+    ), data: Array<{ __typename?: 'EntityAtlasData', indices: Array<number>, placed: boolean, dataset: { __typename?: 'ArrayDataset', id: string, name: string } }> } };
 
 export type AttributePlansQueryVariables = Exact<{
   system: Scalars['ID']['input'];
@@ -31005,6 +31282,14 @@ export const ListAtlasFragmentDoc = gql`
   structureTable {
     id
     name
+    store {
+      id
+    }
+    columns {
+      name
+      role
+      axisType
+    }
   }
 }
     ${KindRefFragmentDoc}`;
@@ -31031,31 +31316,6 @@ export const DetailAtlasFragmentDoc = gql`
 }
     ${ListAtlasFragmentDoc}
 ${AtlasVolumeFragmentDoc}`;
-export const ListAtlasStructureFragmentDoc = gql`
-    fragment ListAtlasStructure on AtlasStructure {
-  id
-  index
-  acronym
-  name
-  color
-}
-    `;
-export const DetailAtlasStructureFragmentDoc = gql`
-    fragment DetailAtlasStructure on AtlasStructure {
-  ...ListAtlasStructure
-  atlas {
-    id
-    name
-    version
-  }
-  ancestors {
-    ...ListAtlasStructure
-  }
-  children {
-    ...ListAtlasStructure
-  }
-}
-    ${ListAtlasStructureFragmentDoc}`;
 export const FabriksStoreFragmentDoc = gql`
     fragment FabriksStore on FabriksStore {
   id
@@ -34067,6 +34327,26 @@ export const SceneLayerFragmentDoc = gql`
         }
       }
     }
+  }
+  regionPlacements {
+    region {
+      annotation
+      mask
+      label
+    }
+    transformation {
+      id
+      version
+    }
+    asAffine {
+      matrix
+      inputAxes
+      outputAxes
+      total
+    }
+    boxMin
+    boxMax
+    boxSystem
   }
   ... on ImageLayer {
     lens {
@@ -42651,133 +42931,14 @@ export function useAtlasOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type AtlasOptionsQueryHookResult = ReturnType<typeof useAtlasOptionsQuery>;
 export type AtlasOptionsLazyQueryHookResult = ReturnType<typeof useAtlasOptionsLazyQuery>;
 export type AtlasOptionsQueryResult = Apollo.QueryResult<AtlasOptionsQuery, AtlasOptionsQueryVariables>;
-export const GetAtlasStructuresDocument = gql`
-    query GetAtlasStructures($filters: AtlasStructureFilter, $pagination: OffsetPaginationInput) {
-  atlasStructures(filters: $filters, pagination: $pagination) {
-    ...ListAtlasStructure
-  }
-}
-    ${ListAtlasStructureFragmentDoc}`;
-
-/**
- * __useGetAtlasStructuresQuery__
- *
- * To run a query within a React component, call `useGetAtlasStructuresQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetAtlasStructuresQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetAtlasStructuresQuery({
- *   variables: {
- *      filters: // value for 'filters'
- *      pagination: // value for 'pagination'
- *   },
- * });
- */
-export function useGetAtlasStructuresQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>(GetAtlasStructuresDocument, options);
-      }
-export function useGetAtlasStructuresLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>(GetAtlasStructuresDocument, options);
-        }
-export type GetAtlasStructuresQueryHookResult = ReturnType<typeof useGetAtlasStructuresQuery>;
-export type GetAtlasStructuresLazyQueryHookResult = ReturnType<typeof useGetAtlasStructuresLazyQuery>;
-export type GetAtlasStructuresQueryResult = Apollo.QueryResult<GetAtlasStructuresQuery, GetAtlasStructuresQueryVariables>;
-export const GetAtlasStructureDocument = gql`
-    query GetAtlasStructure($id: ID!) {
-  atlasStructure(id: $id) {
-    ...DetailAtlasStructure
-  }
-}
-    ${DetailAtlasStructureFragmentDoc}`;
-
-/**
- * __useGetAtlasStructureQuery__
- *
- * To run a query within a React component, call `useGetAtlasStructureQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetAtlasStructureQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetAtlasStructureQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetAtlasStructureQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>(GetAtlasStructureDocument, options);
-      }
-export function useGetAtlasStructureLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>(GetAtlasStructureDocument, options);
-        }
-export type GetAtlasStructureQueryHookResult = ReturnType<typeof useGetAtlasStructureQuery>;
-export type GetAtlasStructureLazyQueryHookResult = ReturnType<typeof useGetAtlasStructureLazyQuery>;
-export type GetAtlasStructureQueryResult = Apollo.QueryResult<GetAtlasStructureQuery, GetAtlasStructureQueryVariables>;
-export const AtlasStructureOptionsDocument = gql`
-    query AtlasStructureOptions($search: String, $values: [ID!], $atlas: ID!) {
-  options: atlasStructures(
-    filters: {search: $search, ids: $values, atlas: $atlas}
-    pagination: {limit: 20}
-  ) {
-    value: id
-    label: name
-  }
-}
-    `;
-
-/**
- * __useAtlasStructureOptionsQuery__
- *
- * To run a query within a React component, call `useAtlasStructureOptionsQuery` and pass it any options that fit your needs.
- * When your component renders, `useAtlasStructureOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useAtlasStructureOptionsQuery({
- *   variables: {
- *      search: // value for 'search'
- *      values: // value for 'values'
- *      atlas: // value for 'atlas'
- *   },
- * });
- */
-export function useAtlasStructureOptionsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>(AtlasStructureOptionsDocument, options);
-      }
-export function useAtlasStructureOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>(AtlasStructureOptionsDocument, options);
-        }
-export type AtlasStructureOptionsQueryHookResult = ReturnType<typeof useAtlasStructureOptionsQuery>;
-export type AtlasStructureOptionsLazyQueryHookResult = ReturnType<typeof useAtlasStructureOptionsLazyQuery>;
-export type AtlasStructureOptionsQueryResult = Apollo.QueryResult<AtlasStructureOptionsQuery, AtlasStructureOptionsQueryVariables>;
 export const GetDatasetAtlasClaimsDocument = gql`
     query GetDatasetAtlasClaims($dataset: ID!) {
-  atlasStructures(filters: {claimedBy: $dataset}) {
-    ...ListAtlasStructure
-    atlas {
-      id
-      name
-    }
-    ancestors {
-      id
-      acronym
-    }
+  atlases(pagination: {limit: 100}) {
+    ...ListAtlas
+    claims(dataset: $dataset)
   }
 }
-    ${ListAtlasStructureFragmentDoc}`;
+    ${ListAtlasFragmentDoc}`;
 
 /**
  * __useGetDatasetAtlasClaimsQuery__
@@ -42806,11 +42967,11 @@ export function useGetDatasetAtlasClaimsLazyQuery(baseOptions?: ApolloReactHooks
 export type GetDatasetAtlasClaimsQueryHookResult = ReturnType<typeof useGetDatasetAtlasClaimsQuery>;
 export type GetDatasetAtlasClaimsLazyQueryHookResult = ReturnType<typeof useGetDatasetAtlasClaimsLazyQuery>;
 export type GetDatasetAtlasClaimsQueryResult = Apollo.QueryResult<GetDatasetAtlasClaimsQuery, GetDatasetAtlasClaimsQueryVariables>;
-export const GetAtlasStructureClaimsDocument = gql`
-    query GetAtlasStructureClaims($id: ID!, $below: Boolean!, $coarser: Boolean!) {
-  atlasStructure(id: $id) {
+export const GetAtlasClaimedDatasetsDocument = gql`
+    query GetAtlasClaimedDatasets($id: ID!, $indices: [Int!]!) {
+  atlas(id: $id) {
     id
-    claimedDatasets(below: $below, coarser: $coarser) {
+    claimedDatasets(indices: $indices) {
       id
       name
     }
@@ -42819,34 +42980,33 @@ export const GetAtlasStructureClaimsDocument = gql`
     `;
 
 /**
- * __useGetAtlasStructureClaimsQuery__
+ * __useGetAtlasClaimedDatasetsQuery__
  *
- * To run a query within a React component, call `useGetAtlasStructureClaimsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetAtlasStructureClaimsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGetAtlasClaimedDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetAtlasClaimedDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetAtlasStructureClaimsQuery({
+ * const { data, loading, error } = useGetAtlasClaimedDatasetsQuery({
  *   variables: {
  *      id: // value for 'id'
- *      below: // value for 'below'
- *      coarser: // value for 'coarser'
+ *      indices: // value for 'indices'
  *   },
  * });
  */
-export function useGetAtlasStructureClaimsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>) {
+export function useGetAtlasClaimedDatasetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetAtlasClaimedDatasetsQuery, GetAtlasClaimedDatasetsQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>(GetAtlasStructureClaimsDocument, options);
+        return ApolloReactHooks.useQuery<GetAtlasClaimedDatasetsQuery, GetAtlasClaimedDatasetsQueryVariables>(GetAtlasClaimedDatasetsDocument, options);
       }
-export function useGetAtlasStructureClaimsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>) {
+export function useGetAtlasClaimedDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetAtlasClaimedDatasetsQuery, GetAtlasClaimedDatasetsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>(GetAtlasStructureClaimsDocument, options);
+          return ApolloReactHooks.useLazyQuery<GetAtlasClaimedDatasetsQuery, GetAtlasClaimedDatasetsQueryVariables>(GetAtlasClaimedDatasetsDocument, options);
         }
-export type GetAtlasStructureClaimsQueryHookResult = ReturnType<typeof useGetAtlasStructureClaimsQuery>;
-export type GetAtlasStructureClaimsLazyQueryHookResult = ReturnType<typeof useGetAtlasStructureClaimsLazyQuery>;
-export type GetAtlasStructureClaimsQueryResult = Apollo.QueryResult<GetAtlasStructureClaimsQuery, GetAtlasStructureClaimsQueryVariables>;
+export type GetAtlasClaimedDatasetsQueryHookResult = ReturnType<typeof useGetAtlasClaimedDatasetsQuery>;
+export type GetAtlasClaimedDatasetsLazyQueryHookResult = ReturnType<typeof useGetAtlasClaimedDatasetsLazyQuery>;
+export type GetAtlasClaimedDatasetsQueryResult = Apollo.QueryResult<GetAtlasClaimedDatasetsQuery, GetAtlasClaimedDatasetsQueryVariables>;
 export const AtlasDatasetOptionsDocument = gql`
     query AtlasDatasetOptions($search: String, $values: [ID!]) {
   options: arrayDatasets(
@@ -42937,16 +43097,13 @@ export const PreviewEntityAtlasDocument = gql`
         id
         name
       }
-      structures {
-        ...ListAtlasStructure
-      }
+      indices
       placed
     }
   }
 }
     ${ListAtlasFragmentDoc}
-${SceneFragmentDoc}
-${ListAtlasStructureFragmentDoc}`;
+${SceneFragmentDoc}`;
 
 /**
  * __usePreviewEntityAtlasQuery__

@@ -10,9 +10,6 @@ import {
   AddToProjectDocument,
   type AddToProjectMutation,
   type AddToProjectMutationVariables,
-  ClaimAtlasStructureDocument,
-  type ClaimAtlasStructureMutation,
-  type ClaimAtlasStructureMutationVariables,
   ClassVerb,
   CreateClassMentionDocument,
   type CreateClassMentionMutation,
@@ -77,26 +74,6 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     execute: async ({ state, dialog }) => {
       const datasets = state.left.filter((item) => item.identifier === "@mikro/arraydataset").map((item) => item.id);
       dialog.openDialog("registerinatlas", { datasets });
-    },
-  },
-  // Datasets dropped onto a structure lie within it.
-  "drop-register-in-atlas": {
-    title: "Lies Within This Structure",
-    description: "Register the dropped datasets within this atlas structure",
-    icon: BrainCircuit,
-    conditions: [{ type: "identifier", identifier: "@mikro/atlasstructure" }, { type: "pidentifier", identifier: "@mikro/arraydataset" }],
-    execute: async ({ state, services }) => {
-      const structure = state.left.find((item) => item.identifier === "@mikro/atlasstructure");
-      if (!structure) throw new Error("Drop onto an atlas structure");
-      const client = services.mikro.client;
-      for (const item of state.right ?? []) {
-        if (item.identifier !== "@mikro/arraydataset") continue;
-        await client.mutate<ClaimAtlasStructureMutation, ClaimAtlasStructureMutationVariables>({
-          mutation: ClaimAtlasStructureDocument,
-          variables: { input: { dataset: item.id, structure: structure.id } },
-        });
-      }
-      await client.refetchQueries({ include: ["GetAtlasStructureClaims", "GetDatasetAtlasClaims"] });
     },
   },
   "record-measurement": {

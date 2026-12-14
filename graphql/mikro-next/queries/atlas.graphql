@@ -17,45 +17,19 @@ query AtlasOptions($search: String, $values: [ID!]) {
   }
 }
 
-query GetAtlasStructures($filters: AtlasStructureFilter, $pagination: OffsetPaginationInput) {
-  atlasStructures(filters: $filters, pagination: $pagination) {
-    ...ListAtlasStructure
-  }
-}
-
-query GetAtlasStructure($id: ID!) {
-  atlasStructure(id: $id) {
-    ...DetailAtlasStructure
-  }
-}
-
-# Scoped to one atlas: structure names repeat across atlases.
-query AtlasStructureOptions($search: String, $values: [ID!], $atlas: ID!) {
-  options: atlasStructures(filters: { search: $search, ids: $values, atlas: $atlas }, pagination: { limit: 20 }) {
-    value: id
-    label: name
-  }
-}
-
-# The structures a dataset is claimed within, with where they sit in their tree.
+# The structure indices a dataset is claimed within, per atlas (most claim nothing).
 query GetDatasetAtlasClaims($dataset: ID!) {
-  atlasStructures(filters: { claimedBy: $dataset }) {
-    ...ListAtlasStructure
-    atlas {
-      id
-      name
-    }
-    ancestors {
-      id
-      acronym
-    }
+  atlases(pagination: { limit: 100 }) {
+    ...ListAtlas
+    claims(dataset: $dataset)
   }
 }
 
-query GetAtlasStructureClaims($id: ID!, $below: Boolean!, $coarser: Boolean!) {
-  atlasStructure(id: $id) {
+# Datasets claimed within any of these indices: the page passes a subtree for "or below".
+query GetAtlasClaimedDatasets($id: ID!, $indices: [Int!]!) {
+  atlas(id: $id) {
     id
-    claimedDatasets(below: $below, coarser: $coarser) {
+    claimedDatasets(indices: $indices) {
       id
       name
     }
@@ -91,9 +65,7 @@ query PreviewEntityAtlas($entity: ID!, $atlas: ID) {
         id
         name
       }
-      structures {
-        ...ListAtlasStructure
-      }
+      indices
       placed
     }
   }

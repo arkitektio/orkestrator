@@ -11,38 +11,38 @@ import {
 } from '@/core/ui/dialog'
 import { Form } from '@/core/ui/form'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/core/ui/select'
+import { AttributeServiceProvider } from '@/mikro/lib/attributes/AttributeServiceProvider'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import {
   useAtlasDatasetOptionsLazyQuery,
   useClaimAtlasStructureMutation,
+  useGetAtlasQuery,
   useGetAtlasesQuery,
-  useGetAtlasStructureQuery,
   useGetDatasetAtlasClaimsQuery,
   useSuggestedAtlasesQuery
 } from '../../api/graphql'
+import { AtlasClaims } from '../../components/atlas/AtlasClaims'
 import {
   type StructureRow,
   StructureBrowser,
   StructureSwatch
 } from '../../components/atlas/StructureBrowser'
+import { useStructureTree } from '../../components/atlas/useStructureTree'
 
 /** What one dataset is already registered within: a new region in the same atlas replaces it. */
 const CurrentClaims = ({ dataset }: { dataset: string }) => {
   const { data } = useGetDatasetAtlasClaimsQuery({ variables: { dataset } })
-  const claims = data?.atlasStructures ?? []
-  if (claims.length === 0) return null
+  const claimed = (data?.atlases ?? []).filter((atlas) => atlas.claims.length > 0)
+  if (claimed.length === 0) return null
   return (
-    <p className="text-xs text-muted-foreground">
-      Now within{' '}
-      {claims.map((claim, i) => (
-        <span key={claim.id}>
-          {i > 0 && ', '}
-          <b>{claim.acronym}</b> ({claim.atlas.name})
-        </span>
+    <div className="grid gap-1 text-xs text-muted-foreground">
+      Now within:
+      {claimed.map((atlas) => (
+        <AtlasClaims key={atlas.id} atlas={atlas} indices={atlas.claims} showAtlas />
       ))}
-      . Picking another region of the same atlas replaces it.
-    </p>
+      <span>Picking another region of the same atlas replaces it.</span>
+    </div>
   )
 }
 
@@ -61,14 +61,24 @@ const Picked = ({ structure }: { structure?: StructureRow }) =>
  * The region tier of atlas registration: these datasets lie within one structure.
  * Opened from datasets (pick the region) or from a structure (pick the datasets).
  */
-export const RegisterInAtlasForm = ({
+export const RegisterInAtlasForm = (props: {
+  datasets?: string[]
+  atlas?: string
+  structure?: number
+}) => (
+  <AttributeServiceProvider>
+    <Register {...props} />
+  </AttributeServiceProvider>
+)
+
+const Register = ({
   datasets: given = [],
   atlas: givenAtlas,
   structure: givenStructure
 }: {
   datasets?: string[]
   atlas?: string
-  structure?: string
+  structure?: number
 }) => {
   const form = useForm<{ datasets: string[] }>({ defaultValues: { datasets: given } })
   const atlases = useGetAtlasesQuery({
@@ -91,23 +101,30 @@ export const RegisterInAtlasForm = ({
     chosenAtlas ??
     suggestion?.id ??
     (atlases.data?.atlases.length === 1 ? atlases.data.atlases[0].id : undefined)
-  const fixed = useGetAtlasStructureQuery({
-    variables: { id: givenStructure ?? '' },
-    skip: !givenStructure
-  })
+  const atlasRow =
+    atlases.data?.atlases.find((a) => a.id === atlas) ??
+    suggested.data?.suggestedAtlases.find((a) => a.id === atlas)
+  const fixedAtlas = useGetAtlasQuery({ variables: { id: givenAtlas ?? '' }, skip: !givenAtlas })
+  const table = (givenAtlas ? fixedAtlas.data?.atlas : atlasRow)?.structureTable
+  const { tree } = useStructureTree(table)
   const [picked, setPicked] = useState<StructureRow>()
-  const structure = picked ?? fixed.data?.atlasStructure
+  const structure =
+    picked ?? (givenStructure !== undefined ? tree?.byIndex.get(givenStructure) : undefined)
   const [searchDatasets] = useAtlasDatasetOptionsLazyQuery()
   const [claim] = useClaimAtlasStructureMutation({
-    refetchQueries: ['GetDatasetAtlasClaims', 'GetAtlasStructureClaims']
+    refetchQueries: ['GetDatasetAtlasClaims', 'GetAtlasClaimedDatasets']
   })
 
   const { submit, submitting } = useDialogSubmit(
     async ({ datasets }: { datasets: string[] }) => {
-      if (!structure) throw new Error('Which region?')
+      if (!structure || !atlas) throw new Error('Which region?')
       if (datasets.length === 0) throw new Error('Which datasets?')
       for (const dataset of datasets) {
-        await claim({ variables: { input: { dataset, structure: structure.id } } })
+        await claim({
+          variables: {
+            input: { dataset, atlas, index: structure.index, name: structure.acronym }
+          }
+        })
       }
     },
     {
@@ -132,7 +149,7 @@ export const RegisterInAtlasForm = ({
             <GraphQLListSearchField name="datasets" label="Datasets" searchQuery={searchDatasets} />
           )}
           {given.length === 1 && <CurrentClaims dataset={given[0]} />}
-          {!givenStructure && !givenAtlas && (atlases.data?.atlases.length ?? 0) > 1 && (
+          {givenStructure === undefined && !givenAtlas && (atlases.data?.atlases.length ?? 0) > 1 && (
             <Select
               value={atlas}
               onValueChange={(value) => {
@@ -173,10 +190,10 @@ export const RegisterInAtlasForm = ({
             </p>
           )}
           <Picked structure={structure} />
-          {atlas && !givenStructure && (
+          {atlas && givenStructure === undefined && (
             <StructureBrowser
-              atlas={atlas}
-              selected={structure?.id}
+              table={table}
+              selected={structure?.index}
               onSelect={setPicked}
               className="h-80"
             />

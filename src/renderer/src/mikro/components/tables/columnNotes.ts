@@ -25,6 +25,8 @@ export const COLUMN_ROLE_NOTES: Record<ColumnRole, string> = {
   [ColumnRole.Label]: "A per-row text label.",
   [ColumnRole.TrackId]:
     "Groups rows into a trajectory, in order. Required to render the table as tracks.",
+  [ColumnRole.Parent]:
+    "The row's parent, by the table's row key: the rows form a tree (an atlas's structures, a lineage).",
 };
 
 export const AXIS_TYPE_NOTES: Record<AxisType, string> = {
