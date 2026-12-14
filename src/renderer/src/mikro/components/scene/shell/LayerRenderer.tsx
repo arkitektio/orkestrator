@@ -29,7 +29,7 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
   // the arrays via `getState()`. Children take only the stable `layerId`, so
   // a momentarily-stale read inside the memo is safe.
   const dispatchKey = useSceneStore((s) =>
-    s.sceneLayers
+    [...s.sceneLayers, ...s.regionLayers]
       .map((layer) => `${layer.id}:${layer.__typename}:${isPlaceable(layer) ? 1 : 0}`)
       .join("|"),
   );
@@ -39,7 +39,9 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
   const setRenderBudget = useViewerStore((s) => s.setRenderBudget);
 
   const selection = useMemo(() => {
-    const { sceneLayers, layers: imageLayers } = sceneStoreApi.getState();
+    const { sceneLayers: real, regionLayers, layers: imageLayers } = sceneStoreApi.getState();
+    // A layer placed per region is drawn by its region copies, never itself.
+    const sceneLayers = [...real, ...regionLayers];
     // Hidden image layers neither render nor consume budget (visibility
     // lives on the normalized image LayerState). Unplaceable layers — no
     // server `asAffine`, the only placement authority — are not dispatched

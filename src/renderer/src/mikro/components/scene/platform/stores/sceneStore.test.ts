@@ -214,3 +214,68 @@ describe("setPlacementPreview", () => {
     });
   });
 });
+
+describe("a slide placed per region", () => {
+  const plane = (z: number) => ({
+    matrix: [[0, 0, z], [1, 0, 0], [0, 1, 0]],
+    inputAxes: ["y", "x"],
+    outputAxes: ["z", "y", "x"],
+    total: true,
+  });
+  const slide = {
+    __typename: "ImageLayer",
+    id: "slide",
+    kind: "IMAGE",
+    name: "Slide",
+    opacity: 1,
+    visible: true,
+    order: 0,
+    pathToWorld: null,
+    asAffine: null,
+    regionPlacements: [
+      { region: { annotation: "11" }, asAffine: plane(120), boxMin: [0, 0], boxMax: [30, 30], boxSystem: "grid" },
+      { region: { annotation: "12" }, asAffine: plane(200), boxMin: [34, 34], boxMax: [60, 60], boxSystem: "grid" },
+    ],
+    lens: {
+      __typename: "ArrayLens",
+      id: "lens",
+      shape: [64, 64],
+      axisNames: ["y", "x"],
+      slices: [],
+      coordinateSystem: { id: "grid", name: "grid", axes: [{ name: "y", type: "SPACE" }, { name: "x", type: "SPACE" }] },
+      dataset: {
+        id: "d",
+        name: "Slide",
+        axisNames: ["y", "x"],
+        shape: [64, 64],
+        multiscale: false,
+        intrinsicSystem: { id: "grid", name: "grid" },
+        dataArrays: [{ id: "a0", level: 0, shape: [64, 64], store: { id: "s0", key: "k", dtype: "uint8", shape: [64, 64], chunks: [64, 64] } }],
+      },
+    },
+  };
+  const scene = () =>
+    ({
+      id: "1",
+      preferredView: "THREE_D",
+      layers: [slide],
+      worldCoordinateSystem: {
+        id: "w",
+        axes: ["z", "y", "x"].map((name, order) => ({ name, order, type: "SPACE", unit: "micrometer" })),
+      },
+    }) as unknown as SceneFragment;
+
+  it("is drawn as one copy per region that follows the slide's settings", () => {
+    const api = createSceneStore({ scene: scene() });
+    const { regionLayers, layers } = api.getState();
+    expect(regionLayers.map((layer) => layer.id)).toEqual(["slide#region:a11", "slide#region:a12"]);
+    const copy = layers.find((layer) => layer.id === "slide#region:a12")!;
+    expect(copy.affineMatrix).not.toBeNull();
+
+    const own = layers.find((layer) => layer.id === "slide")!;
+    api.getState().updateLayer({ ...own, opacity: 0.25 });
+    const after = api.getState().layers.filter((layer) => layer.id.startsWith("slide#"));
+    expect(after.map((layer) => layer.opacity)).toEqual([0.25, 0.25]);
+    expect(after[1].affineMatrix).toEqual(copy.affineMatrix);
+  });
+});

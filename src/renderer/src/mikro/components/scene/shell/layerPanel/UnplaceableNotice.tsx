@@ -28,6 +28,15 @@ const COPY: Record<UnplaceableReason, { label: string; title: string; quiet?: bo
       "component is x, y or z. Guessing an order would draw it transposed with nothing to say so. " +
       "Rebuild it with build_collection(..., axes=[...]) naming the slots in order.",
   },
+  // Not a fault: drawn by its region copies (`regionCopies.ts`).
+  "per-region": {
+    label: "placed per region — each region on its own map",
+    title:
+      "This layer is placed through region-bounded registrations (sections on a slide, each on its " +
+      "own atlas plane). Each region is drawn with its own map, clipped to its outline's box. A region " +
+      "whose box is not in this image's grid (a mask label) is not drawn yet.",
+    quiet: true,
+  },
   // Not a fault: the view, not the layer, decides this one.
   "edge-on": {
     label: "flat in this view",

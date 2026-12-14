@@ -413,6 +413,30 @@ fragment SceneLayer on Layer {
       }
     }
   }
+  # A CONDITIONAL layer placed per region (sections on a slide, each on its
+  # own atlas plane): `asAffine` is null, and each region carries its own map
+  # and its box in `boxSystem`. Drawn once per region, clipped to the box
+  # (RFC-14). Empty for every other layer.
+  regionPlacements {
+    region {
+      annotation
+      mask
+      label
+    }
+    transformation {
+      id
+      version
+    }
+    asAffine {
+      matrix
+      inputAxes
+      outputAxes
+      total
+    }
+    boxMin
+    boxMax
+    boxSystem
+  }
   ... on ImageLayer {
     lens {
       ...SceneLens

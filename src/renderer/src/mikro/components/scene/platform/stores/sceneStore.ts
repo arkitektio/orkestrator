@@ -7,6 +7,7 @@ import { isBrickLayer, type BrickLayerFragment, type SceneLayerFragment } from "
 import { viewLayer } from "../model/viewLayer";
 import { worldViewTriple, type ViewAxes } from "@/core/data/scene/coords/viewAxes";
 import { reconcileSceneLayers } from "../model/layerReconcile";
+import { expandRegionCopies, followParent, isPlacedPerRegion, regionParentOf } from "../model/regionCopies";
 import { layerStructureKey } from "../model/sceneStructure";
 import {
   applyPlacementPreview,
@@ -141,7 +142,13 @@ export interface SceneState {
    * settles — see `platform/model/layerReconcile.ts`.
    */
   sceneLayers: SceneLayer[];
-  /** Normalized BRICK-backed layers — images and label masks alike. */
+  /**
+   * Render copies of the layers placed per region (`regionCopies.ts`): one
+   * per region, each on its own map and clipped to its box. Dispatched like
+   * scene layers, never listed in the panel; their states are in `layers`.
+   */
+  regionLayers: SceneLayer[];
+  /** Normalized BRICK-backed layers — images and label masks alike — and the region copies' states. */
   layers: LayerState[];
   updateLayer: (updatedLayer: LayerState) => void;
   /**
@@ -294,6 +301,43 @@ export const createSceneStore = ({
   const hydrate = <L extends RawSceneLayerFragment>(layer: L) =>
     viewLayer(hydrateLayerEntries(layer, resolveLens), transformContext);
   const sceneLayers = scene.layers.map(hydrate);
+
+  // Region copies, rebuilt after every write from the real layers. Cached on
+  // the objects they derive from, so an unchanged layer keeps its copies'
+  // identity (the reconcile's rule) and a settings write moves only its own.
+  const rawCopies = new WeakMap<object, SceneLayer[]>();
+  const copyBases = new WeakMap<object, LayerState>();
+  const followed = new WeakMap<object, WeakMap<object, LayerState>>();
+  const withRegionCopies = (raws: readonly SceneLayer[], states: readonly LayerState[]) => {
+    const own = states.filter((state) => regionParentOf(state.id) == null);
+    const byId = new Map(own.map((state) => [state.id, state]));
+    const regionLayers = raws.flatMap((raw) => {
+      if (!isPlacedPerRegion(raw as never)) return [];
+      let copies = rawCopies.get(raw);
+      if (!copies) {
+        copies = expandRegionCopies([raw as never]).map((copy) =>
+          viewLayer(copy as SceneLayer, transformContext),
+        ) as SceneLayer[];
+        rawCopies.set(raw, copies);
+      }
+      return copies;
+    });
+    const copies = regionLayers.filter(isBrickLayer).flatMap((raw) => {
+      const parent = byId.get(regionParentOf(raw.id)!);
+      if (!parent) return [];
+      let base = copyBases.get(raw);
+      if (!base) {
+        base = normalizeBrickLayer(raw, parent.defaultVolumeLOD ?? null, transformContext, resolveLens);
+        copyBases.set(raw, base);
+      }
+      let byBase = followed.get(parent);
+      if (!byBase) followed.set(parent, (byBase = new WeakMap()));
+      let state = byBase.get(base);
+      if (!state) byBase.set(base, (state = followParent(parent, base)));
+      return [state];
+    });
+    return { regionLayers, layers: [...own, ...copies] };
+  };
   // Every LENS-backed layer — images, label masks and the three fixed-shape
   // kinds alike: all are a Lens over an array, so all plan, pool and stream
   // through the same path (see `isBrickLayer`).
@@ -400,8 +444,11 @@ export const createSceneStore = ({
         applyPreviews();
       },
       sceneLayers,
-      layers: brickLayers.map((layer) =>
-        normalizeBrickLayer(layer, defaultVolumeLods.get(layer.id) ?? null, transformContext, resolveLens),
+      ...withRegionCopies(
+        sceneLayers,
+        brickLayers.map((layer) =>
+          normalizeBrickLayer(layer, defaultVolumeLods.get(layer.id) ?? null, transformContext, resolveLens),
+        ),
       ),
       // The render graph is the single rendering truth: transfer edits flow
       // graph → store (RenderGraphSection derives the flat clim/colormap
@@ -414,6 +461,12 @@ export const createSceneStore = ({
             // A label card folds the server's answer in through here, and that
             // answer names sparse entries by lens again.
             state.layers[index] = hydrateLayerEntries(updatedLayer, resolveLens);
+            // Its region copies draw with its settings.
+            state.layers.forEach((copy, j) => {
+              if (regionParentOf(copy.id) === updatedLayer.id) {
+                state.layers[j] = followParent(state.layers[index] as LayerState, copy as LayerState);
+              }
+            });
           }
         }),
       setTrackTailWindow: (layerId, window) =>
@@ -471,14 +524,14 @@ export const createSceneStore = ({
         // their identity, which the immer finalizer would not preserve.
         set({
           ...(rawsMoved ? { sceneLayers: nextRaws } : {}),
-          ...(layersMoved ? { layers: nextLayers } : {}),
+          ...withRegionCopies(nextRaws, nextLayers),
         });
       },
       syncSceneLayers: (nextLayers) => {
         const { sceneLayers, layers, transformContext } = get();
         const result = reconcileSceneLayers<SceneLayer, SceneLayer & BrickLayerFragment, LayerState>({
           previousSceneLayers: sceneLayers,
-          previousLayers: layers,
+          previousLayers: layers.filter((state) => regionParentOf(state.id) == null),
           nextLayers: nextLayers.map(hydrate) as SceneLayer[],
           // Named `isImage` by the generic; what it MEANS is "normalize this
           // one into `layers`", which is every brick-backed layer.
@@ -549,7 +602,7 @@ export const createSceneStore = ({
         // the identity preservation the reconcile exists for.
         set({
           sceneLayers: result.sceneLayers,
-          layers: result.layers,
+          ...withRegionCopies(result.sceneLayers, result.layers),
           ...(prunedBases ? { placementPreviewBases: prunedBases } : {}),
           ...(prunedTails ? { trackTailWindows: prunedTails } : {}),
           ...(request && keptRequest && keptRequest.length !== request.layerIds.length

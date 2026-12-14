@@ -656,6 +656,27 @@ describe("composeLayerAffine — lens axes named unlike the world (Visium HD bin
  * multiplies it away.
  */
 describe("placementToSpatialAffine", () => {
+  it("tilts a 2D section onto its plane of a 3D atlas", () => {
+    // The server's asAffine for a section: (y, x) -> (z, y, x), z from both pixel axes.
+    const m = placementToSpatialAffine(
+      {
+        matrix: [
+          [0.1, 0.2, 120],
+          [1, 0, 10],
+          [0, 1, 20],
+        ],
+        inputAxes: ["y", "x"],
+        outputAxes: ["z", "y", "x"],
+      },
+      ["x", "y", null],
+      ["x", "y", "z"],
+    )!;
+    const at = (x: number, y: number) =>
+      [0, 1, 2].map((i) => m[i][0] * x + m[i][1] * y + m[i][3]);
+    // pixel (y=30, x=40): z = 0.1*30 + 0.2*40 + 120, y = 30 + 10, x = 40 + 20
+    expect(at(40, 30)).toEqual([60, 40, 131].map((v) => expect.closeTo(v)));
+  });
+
   it("puts a 2D placement's translation in the TRANSLATION column, not z", () => {
     // 2 x (2+1): rows (y, x), columns (y, x), last column the translation.
     const m = placementToSpatialAffine(

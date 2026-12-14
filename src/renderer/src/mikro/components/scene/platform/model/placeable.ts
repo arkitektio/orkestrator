@@ -90,13 +90,20 @@ export const isPlaceable = (layer: PlaceableLike): boolean =>
  * layer in an XZ or YZ view is a line, and is not drawn until the view turns
  * back.
  */
-export type UnplaceableReason = "unregistered" | "uncomposable" | "field" | "unnamed-slots" | "edge-on";
+export type UnplaceableReason =
+  | "unregistered"
+  | "uncomposable"
+  | "field"
+  | "unnamed-slots"
+  | "edge-on"
+  | "per-region";
 
 /** Why a layer is not placeable, or null when it is. */
 export const unplaceableReason = (
-  layer: PlaceableLike & { pathToWorld?: unknown | null },
+  layer: PlaceableLike & { pathToWorld?: unknown | null; regionPlacements?: readonly unknown[] | null },
 ): UnplaceableReason | null => {
   if (isPlaceable(layer)) return null;
+  if (layer.asAffine == null && (layer.regionPlacements?.length ?? 0) > 0) return "per-region";
   if (hasUnnamedSlots(layer)) return "unnamed-slots";
   if (layer.asAffine != null) return layer.edgeOn ? "edge-on" : "field";
   return layer.pathToWorld == null ? "unregistered" : "uncomposable";
