@@ -5,9 +5,16 @@ import { cn } from "@/core/util/utils";
 import { Flag, Forward, ImageOff, Paperclip, Reply, ReplyAll } from "lucide-react";
 import { useState } from "react";
 import { Spinner } from "@/core/ui/spinner";
-import { AddressFragment, MessageHeaderFragment, useGetMessageBodyQuery } from "../api/graphql";
+import {
+  AddressFragment,
+  AnchorFragment,
+  MessageHeaderFragment,
+  useGetMessageAnchorsQuery,
+  useGetMessageBodyQuery,
+} from "../api/graphql";
 import { addressLabel, formatMailDate, formatMailDateTime } from "../format";
 import { MailMessage } from "../linkers";
+import { AnchorChips } from "./Anchors";
 import { MessageAttachments } from "./Attachments";
 import { MessageCategories } from "./categories/MessageCategories";
 import { MessageSyncState } from "./changes/MessageSyncState";
@@ -56,8 +63,19 @@ const Recipients = ({ label, list }: { label: string; list: AddressFragment[] })
  * loading one tells the sender the mail was read. Asking fetches the HTML with
  * them, and nothing else.
  */
+const NO_ANCHORS: AnchorFragment[] = [];
+
+/**
+ * The anchors apps put on a mail, fetched each time it opens (a parser may
+ * have run since). A kuvert without anchors answers an error: no marks.
+ */
+const useAnchors = (message: string) =>
+  useGetMessageAnchorsQuery({ variables: { id: message }, fetchPolicy: "cache-and-network", errorPolicy: "ignore" })
+    .data?.message?.anchors ?? NO_ANCHORS;
+
 const Body = ({ message }: { message: MessageHeaderFragment }) => {
   const [allowRemote, setAllowRemote] = useState(false);
+  const anchors = useAnchors(message.id);
   const plain = useGetMessageBodyQuery({ variables: { id: message.id } });
   const remote = useGetMessageBodyQuery({ variables: { id: message.id, allowRemote: true }, skip: !allowRemote });
   const body = plain.data?.message;
@@ -83,10 +101,17 @@ const Body = ({ message }: { message: MessageHeaderFragment }) => {
         </div>
       )}
       {html ? (
-        <HtmlBody message={message.id} html={html} allowRemote={allowRemote} account={message.account.id} />
+        <HtmlBody
+          message={message.id}
+          html={html}
+          allowRemote={allowRemote}
+          account={message.account.id}
+          anchors={anchors}
+        />
       ) : (
-        <TextBody text={body.textBody} />
+        <TextBody text={body.textBody} anchors={anchors} />
       )}
+      {anchors.length > 0 && <AnchorChips anchors={anchors} />}
       {message.truncated && (
         <span className="text-xs text-muted-foreground">This mail was larger than the sync limit; only its headers are stored.</span>
       )}

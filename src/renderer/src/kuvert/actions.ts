@@ -47,6 +47,7 @@ import { LOGIN_ANCHOR } from "./components/settings/anchors";
 import { MailAccount } from "./linkers";
 import { relinkProps } from "./relink";
 import { asKuvertError } from "./errors";
+import { ANCHOR_ACTIONS } from "./localactions/anchors";
 import { CATEGORY_ACTIONS } from "./localactions/categories";
 import { CHANGE_ACTIONS } from "./localactions/changes";
 import { PROVIDER_ACTIONS } from "./localactions/providers";
@@ -470,6 +471,7 @@ export const KUVERT_ACTIONS: Record<string, Action> = {
 
   ...TASK_ACTIONS,
   ...CATEGORY_ACTIONS,
+  ...ANCHOR_ACTIONS,
   ...CHANGE_ACTIONS,
   ...PROVIDER_ACTIONS,
 };

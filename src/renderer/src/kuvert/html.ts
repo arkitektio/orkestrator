@@ -68,6 +68,9 @@ export const buildSrcDoc = (
     "table{max-width:100%;}" +
     "pre{white-space:pre-wrap;}" +
     "blockquote{margin:0 0 0 .5em;padding-left:.75em;border-left:2px solid #ccc;color:#555;}" +
+    // Anchors (`anchors.ts` marks them; a click opens their menu).
+    "mark[data-kuvert-anchor]{background:#fef08a;color:inherit;border-radius:2px;cursor:pointer;}" +
+    "mark[data-kuvert-anchor]:hover{background:#fde047;}" +
     "</style></head><body>" +
     html +
     "</body></html>"

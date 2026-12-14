@@ -7,6 +7,7 @@
       const result: PossibleTypesResultData = {
   "possibleTypes": {
     "_Entity": [
+      "Anchor",
       "Attachment",
       "BigFileStore",
       "Category",

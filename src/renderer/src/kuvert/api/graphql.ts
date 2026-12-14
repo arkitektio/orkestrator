@@ -44,6 +44,72 @@ export type Address = {
   name: Scalars['String']['output'];
 };
 
+/** A span of a message's text an app marked as something to act on (an address, a date), with the params (`value`) an action is handed for it. Found again in the text by its quote: `exact`, with `prefix` and `suffix` around it. */
+export type Anchor = {
+  __typename?: 'Anchor';
+  /** The mailbox. */
+  account: MailAccount;
+  /** The client id of the app that set it, if one did. */
+  appClientId?: Maybe<Scalars['String']['output']>;
+  /** The app's confidence (0–1). */
+  confidence?: Maybe<Scalars['Float']['output']>;
+  /** When. */
+  createdAt: Scalars['DateTime']['output'];
+  /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@kuvert/message_count`). The keys are the ones kuvert declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
+  descriptors: Scalars['JSON']['output'];
+  /** The quoted text. */
+  exact: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  /** What the span is (address, date, person…). */
+  kind: Scalars['String']['output'];
+  /** How to show it. */
+  label: Scalars['String']['output'];
+  /** The message it is in: the newest copy the caller sees, null when none is left. */
+  message?: Maybe<Message>;
+  /** The text just before it. */
+  prefix: Scalars['String']['output'];
+  /** The text just after it. */
+  suffix: Scalars['String']['output'];
+  /** The params an action is handed with it. */
+  value: Scalars['JSON']['output'];
+};
+
+/**
+ * A span of a message's text an app marked as something to act on (an address, a date), with its params.
+ *
+ * Kept under the message key, as categories are, so moves and copies keep it. Found again by
+ * its quote (``exact`` with some ``prefix`` and ``suffix``), never by offsets: the text and the
+ * HTML of a mail differ in whitespace.
+ */
+export type AnchorFilter = {
+  AND?: InputMaybe<AnchorFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<AnchorFilter>;
+  OR?: InputMaybe<AnchorFilter>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  kind?: InputMaybe<Scalars['String']['input']>;
+  message?: InputMaybe<Scalars['ID']['input']>;
+  requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+};
+
+/** A span of the message's text, and what it is. */
+export type AnchorInput = {
+  /** How sure the app is (0–1). */
+  confidence?: InputMaybe<Scalars['Float']['input']>;
+  /** The quoted text, as it is in the message's `textBody` (whitespace may differ). */
+  exact: Scalars['String']['input'];
+  /** What the span is, a slug (address, date, person…): what actions match on. */
+  kind: Scalars['String']['input'];
+  /** How to show it. */
+  label?: Scalars['String']['input'];
+  /** Some text just before it, to tell repeats apart. */
+  prefix?: Scalars['String']['input'];
+  /** Some text just after it. */
+  suffix?: Scalars['String']['input'];
+  /** The params an action is handed with it (none: {}). */
+  value?: InputMaybe<Scalars['JSON']['input']>;
+};
+
 /** A file attached to a message. */
 export type Attachment = {
   __typename?: 'Attachment';
@@ -897,6 +963,8 @@ export type Message = {
   __typename?: 'Message';
   /** The mailbox. */
   account: MailAccount;
+  /** The spans of the text apps marked as something to act on. */
+  anchors: Array<Anchor>;
   /** Attached files, inline images included (`inline`). */
   attachments: Array<Attachment>;
   /** Bcc addresses (only known on sent mail). */
@@ -1048,6 +1116,8 @@ export type Mutation = {
   createTask: Task;
   /** Create a task list. */
   createTaskList: TaskList;
+  /** Remove an anchor. */
+  deleteAnchor: Scalars['ID']['output'];
   /** Trash a category. */
   deleteCategory: Scalars['ID']['output'];
   /** Take everything kuvert holds in a collaboration (by its key) out of it: its guests read none of it here any more. lok's collaboration and its grants stay. */
@@ -1096,6 +1166,8 @@ export type Mutation = {
   revertMessagesToServer: Array<Message>;
   /** Send a message through a mailbox's SMTP server. */
   sendMessage: OutgoingMessage;
+  /** Put anchors on a message, replacing the ones the calling app put there before. Each quotes the message's text. */
+  setAnchors: Array<Anchor>;
   /** Add and remove flags of messages. */
   setMessageFlags: Array<Message>;
   /** Mark tasks OPEN, DONE or DISMISSED. */
@@ -1189,6 +1261,11 @@ export type MutationCreateTaskArgs = {
 
 export type MutationCreateTaskListArgs = {
   input: CreateTaskListInput;
+};
+
+
+export type MutationDeleteAnchorArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1312,6 +1389,11 @@ export type MutationRevertMessagesToServerArgs = {
 
 export type MutationSendMessageArgs = {
   input: SendMessageInput;
+};
+
+
+export type MutationSetAnchorsArgs = {
+  input: SetAnchorsInput;
 };
 
 
@@ -1566,6 +1648,10 @@ export type Query = {
   __typename?: 'Query';
   _entities: Array<Maybe<_Entity>>;
   _service: _Service;
+  /** An anchor by id. */
+  anchor: Anchor;
+  /** Anchors in the messages of the visible mailboxes (filter by `message`, `kind`, a port's `requires`). */
+  anchors: Array<Anchor>;
   /** Where a login is. No side effect. */
   authSession: AuthSession;
   /** Categories of the visible mailboxes (filter by `account`). */
@@ -1631,6 +1717,17 @@ export type Query = {
 
 export type Query_EntitiesArgs = {
   representations: Array<Scalars['_Any']['input']>;
+};
+
+
+export type QueryAnchorArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryAnchorsArgs = {
+  filters?: InputMaybe<AnchorFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -1854,6 +1951,12 @@ export type ServerSettings = {
   host: Scalars['String']['output'];
   port: Scalars['Int']['output'];
   security: Security;
+};
+
+/** The anchors the calling app puts on a message, replacing the ones it put there before. */
+export type SetAnchorsInput = {
+  anchors: Array<AnchorInput>;
+  message: Scalars['ID']['input'];
 };
 
 /** Flags to add to and remove from messages (\Seen, \Flagged, \Answered, \Draft, or keywords like $Label1). */
@@ -2383,7 +2486,7 @@ export type WorkflowShare = {
   unknown: Array<Scalars['String']['output']>;
 };
 
-export type _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User;
+export type _Entity = Anchor | Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User;
 
 export type _Service = {
   __typename?: '_Service';
@@ -2410,6 +2513,8 @@ export type MailAccountFragment = (
 );
 
 export type SenderAccountFragment = { __typename?: 'MailAccount', id: string, name: string, emailAddress: string, displayName: string, canSend: boolean, status: MailAccountStatus };
+
+export type AnchorFragment = { __typename?: 'Anchor', id: string, kind: string, label: string, exact: string, prefix: string, suffix: string, value: any, confidence?: number | null, appClientId?: string | null, descriptors: any };
 
 export type AttachmentFragment = { __typename?: 'Attachment', id: string, position: number, filename: string, contentType: string, size: number, contentId?: string | null, inline: boolean, store?: { __typename?: 'BigFileStore', id: string } | null };
 
@@ -2652,6 +2757,13 @@ export type SyncMailAccountMutation = { __typename?: 'Mutation', syncMailAccount
       { __typename?: 'MailAccount' }
       & ListMailAccountFragment
     ) } };
+
+export type DeleteAnchorMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteAnchorMutation = { __typename?: 'Mutation', deleteAnchor: string };
 
 export type CreateCategoryMutationVariables = Exact<{
   input: CreateCategoryInput;
@@ -3229,6 +3341,16 @@ export type GetMessageBodyQuery = { __typename?: 'Query', message: (
     & MessageBodyFragment
   ) };
 
+export type GetMessageAnchorsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetMessageAnchorsQuery = { __typename?: 'Query', message: { __typename?: 'Message', id: string, anchors: Array<(
+      { __typename?: 'Anchor' }
+      & AnchorFragment
+    )> } };
+
 export type DisplayMessageQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -3560,6 +3682,20 @@ export const MailAccountFragmentDoc = gql`
 ${MailFolderFragmentDoc}
 ${CategoryFragmentDoc}
 ${RetirementFragmentDoc}`;
+export const AnchorFragmentDoc = gql`
+    fragment Anchor on Anchor {
+  id
+  kind
+  label
+  exact
+  prefix
+  suffix
+  value
+  confidence
+  appClientId
+  descriptors
+}
+    `;
 export const AuthSessionFragmentDoc = gql`
     fragment AuthSession on AuthSession {
   state
@@ -4321,6 +4457,37 @@ export function useSyncMailAccountMutation(baseOptions?: ApolloReactHooks.Mutati
 export type SyncMailAccountMutationHookResult = ReturnType<typeof useSyncMailAccountMutation>;
 export type SyncMailAccountMutationResult = Apollo.MutationResult<SyncMailAccountMutation>;
 export type SyncMailAccountMutationOptions = Apollo.BaseMutationOptions<SyncMailAccountMutation, SyncMailAccountMutationVariables>;
+export const DeleteAnchorDocument = gql`
+    mutation DeleteAnchor($id: ID!) {
+  deleteAnchor(id: $id)
+}
+    `;
+export type DeleteAnchorMutationFn = Apollo.MutationFunction<DeleteAnchorMutation, DeleteAnchorMutationVariables>;
+
+/**
+ * __useDeleteAnchorMutation__
+ *
+ * To run a mutation, you first call `useDeleteAnchorMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteAnchorMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteAnchorMutation, { data, loading, error }] = useDeleteAnchorMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteAnchorMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteAnchorMutation, DeleteAnchorMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteAnchorMutation, DeleteAnchorMutationVariables>(DeleteAnchorDocument, options);
+      }
+export type DeleteAnchorMutationHookResult = ReturnType<typeof useDeleteAnchorMutation>;
+export type DeleteAnchorMutationResult = Apollo.MutationResult<DeleteAnchorMutation>;
+export type DeleteAnchorMutationOptions = Apollo.BaseMutationOptions<DeleteAnchorMutation, DeleteAnchorMutationVariables>;
 export const CreateCategoryDocument = gql`
     mutation CreateCategory($input: CreateCategoryInput!) {
   createCategory(input: $input) {
@@ -6349,6 +6516,44 @@ export function useGetMessageBodyLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type GetMessageBodyQueryHookResult = ReturnType<typeof useGetMessageBodyQuery>;
 export type GetMessageBodyLazyQueryHookResult = ReturnType<typeof useGetMessageBodyLazyQuery>;
 export type GetMessageBodyQueryResult = Apollo.QueryResult<GetMessageBodyQuery, GetMessageBodyQueryVariables>;
+export const GetMessageAnchorsDocument = gql`
+    query GetMessageAnchors($id: ID!) {
+  message(id: $id) {
+    id
+    anchors {
+      ...Anchor
+    }
+  }
+}
+    ${AnchorFragmentDoc}`;
+
+/**
+ * __useGetMessageAnchorsQuery__
+ *
+ * To run a query within a React component, call `useGetMessageAnchorsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetMessageAnchorsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetMessageAnchorsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetMessageAnchorsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetMessageAnchorsQuery, GetMessageAnchorsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetMessageAnchorsQuery, GetMessageAnchorsQueryVariables>(GetMessageAnchorsDocument, options);
+      }
+export function useGetMessageAnchorsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetMessageAnchorsQuery, GetMessageAnchorsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetMessageAnchorsQuery, GetMessageAnchorsQueryVariables>(GetMessageAnchorsDocument, options);
+        }
+export type GetMessageAnchorsQueryHookResult = ReturnType<typeof useGetMessageAnchorsQuery>;
+export type GetMessageAnchorsLazyQueryHookResult = ReturnType<typeof useGetMessageAnchorsLazyQuery>;
+export type GetMessageAnchorsQueryResult = Apollo.QueryResult<GetMessageAnchorsQuery, GetMessageAnchorsQueryVariables>;
 export const DisplayMessageDocument = gql`
     query DisplayMessage($id: ID!) {
   message(id: $id) {

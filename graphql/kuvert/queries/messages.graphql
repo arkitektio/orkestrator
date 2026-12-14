@@ -21,6 +21,16 @@ query GetMessageBody($id: ID!, $allowRemote: Boolean! = false) {
   }
 }
 
+# Its anchors apart from the body: a kuvert without them only loses the marks.
+query GetMessageAnchors($id: ID!) {
+  message(id: $id) {
+    id
+    anchors {
+      ...Anchor
+    }
+  }
+}
+
 # A mail wherever another module shows one: the list row's data, no body.
 query DisplayMessage($id: ID!) {
   message(id: $id) {

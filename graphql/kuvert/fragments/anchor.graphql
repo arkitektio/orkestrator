@@ -1,0 +1,13 @@
+# A span of a mail's text an app marked as something to act on.
+fragment Anchor on Anchor {
+  id
+  kind
+  label
+  exact
+  prefix
+  suffix
+  value
+  confidence
+  appClientId
+  descriptors
+}

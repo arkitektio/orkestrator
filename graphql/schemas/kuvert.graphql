@@ -25,6 +25,98 @@ type Address {
   name: String!
 }
 
+"""
+A span of a message's text an app marked as something to act on (an address, a date), with the params (`value`) an action is handed for it. Found again in the text by its quote: `exact`, with `prefix` and `suffix` around it.
+"""
+type Anchor {
+  """The mailbox."""
+  account: MailAccount!
+
+  """The client id of the app that set it, if one did."""
+  appClientId: String
+
+  """The app's confidence (0–1)."""
+  confidence: Float
+
+  """When."""
+  createdAt: DateTime!
+
+  """
+  This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@kuvert/message_count`). The keys are the ones kuvert declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
+  """
+  descriptors: JSON!
+
+  """The quoted text."""
+  exact: String!
+  id: ID!
+
+  """What the span is (address, date, person…)."""
+  kind: String!
+
+  """How to show it."""
+  label: String!
+
+  """
+  The message it is in: the newest copy the caller sees, null when none is left.
+  """
+  message: Message
+
+  """The text just before it."""
+  prefix: String!
+
+  """The text just after it."""
+  suffix: String!
+
+  """The params an action is handed with it."""
+  value: JSON!
+}
+
+"""
+A span of a message's text an app marked as something to act on (an address, a date), with its params.
+
+Kept under the message key, as categories are, so moves and copies keep it. Found again by
+its quote (``exact`` with some ``prefix`` and ``suffix``), never by offsets: the text and the
+HTML of a mail differ in whitespace.
+"""
+input AnchorFilter {
+  AND: AnchorFilter
+  DISTINCT: Boolean
+  NOT: AnchorFilter
+  OR: AnchorFilter
+  ids: [ID!]
+  kind: String
+  message: ID
+  requires: [DescriptorConstraintInput!]
+}
+
+"""A span of the message's text, and what it is."""
+input AnchorInput {
+  """How sure the app is (0–1)."""
+  confidence: Float = null
+
+  """
+  The quoted text, as it is in the message's `textBody` (whitespace may differ).
+  """
+  exact: String!
+
+  """
+  What the span is, a slug (address, date, person…): what actions match on.
+  """
+  kind: String!
+
+  """How to show it."""
+  label: String! = ""
+
+  """Some text just before it, to tell repeats apart."""
+  prefix: String! = ""
+
+  """Some text just after it."""
+  suffix: String! = ""
+
+  """The params an action is handed with it (none: {})."""
+  value: JSON = null
+}
+
 """A file attached to a message."""
 type Attachment {
   """The Content-ID an HTML body references (cid:), without angle brackets."""
@@ -1173,6 +1265,9 @@ type Message {
   """The mailbox."""
   account: MailAccount!
 
+  """The spans of the text apps marked as something to act on."""
+  anchors: [Anchor!]!
+
   """Attached files, inline images included (`inline`)."""
   attachments: [Attachment!]!
 
@@ -1398,6 +1493,9 @@ type Mutation {
   """Create a task list."""
   createTaskList(input: CreateTaskListInput!): TaskList!
 
+  """Remove an anchor."""
+  deleteAnchor(id: ID!): ID!
+
   """Trash a category."""
   deleteCategory(id: ID!, removeKeywords: Boolean! = false): ID!
 
@@ -1493,6 +1591,11 @@ type Mutation {
 
   """Send a message through a mailbox's SMTP server."""
   sendMessage(input: SendMessageInput!): OutgoingMessage!
+
+  """
+  Put anchors on a message, replacing the ones the calling app put there before. Each quotes the message's text.
+  """
+  setAnchors(input: SetAnchorsInput!): [Anchor!]!
 
   """Add and remove flags of messages."""
   setMessageFlags(input: SetMessageFlagsInput!): [Message!]!
@@ -1772,6 +1875,14 @@ type Query {
   _entities(representations: [_Any!]!): [_Entity]!
   _service: _Service!
 
+  """An anchor by id."""
+  anchor(id: ID!): Anchor!
+
+  """
+  Anchors in the messages of the visible mailboxes (filter by `message`, `kind`, a port's `requires`).
+  """
+  anchors(filters: AnchorFilter, pagination: OffsetPaginationInput): [Anchor!]!
+
   """Where a login is. No side effect."""
   authSession(state: String!): AuthSession!
 
@@ -1969,6 +2080,14 @@ type ServerSettings {
   host: String!
   port: Int!
   security: Security!
+}
+
+"""
+The anchors the calling app puts on a message, replacing the ones it put there before.
+"""
+input SetAnchorsInput {
+  anchors: [AnchorInput!]!
+  message: ID!
 }
 
 """
@@ -2634,7 +2753,7 @@ type WorkflowShare {
 
 scalar _Any
 
-union _Entity = Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User
+union _Entity = Anchor | Attachment | BigFileStore | Category | MailAccount | MailChange | MailFolder | MailProvider | Message | Organization | OutgoingMessage | Retirement | Task | TaskList | TaskThread | Thread | Trash | User
 
 type _Service {
   sdl: String!
