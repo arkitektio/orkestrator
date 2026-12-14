@@ -1,3 +1,10 @@
+# [8.66.0](https://github.com/arkitektio/orkestrator/compare/v8.65.0...v8.66.0) (2026-12-14)
+
+
+### Features
+
+* **mikro:** entity timeline, calendar time editing, lineage and relations graphs ([2bffa53](https://github.com/arkitektio/orkestrator/commit/2bffa53f6722da9ed5ac3b9b92c9c96abaf7bf0d))
+
 # [8.65.0](https://github.com/arkitektio/orkestrator/compare/v8.64.0...v8.65.0) (2026-12-13)
 
 
