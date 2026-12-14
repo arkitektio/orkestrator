@@ -26,7 +26,7 @@ import { cn } from "@/core/util/utils";
 import { acceptsSmartDrag } from "@/core/smart/dragPayload";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useMemo, useState } from "react";
-import { PanelRight, Pin, Plus, X } from "lucide-react";
+import { Link2, Pin, Plus, X } from "lucide-react";
 
 import { type RailRow, rowBlock, rowMoves, rowsOf } from "./railRows";
 
@@ -213,9 +213,9 @@ const TabCell = ({
             />
           )}
           <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-          {/* A sidebar tab: its links open in the pane beside it. */}
+          {/* Link mode: its links open in the pane beside it. */}
           {tab.sidebar && (
-            <PanelRight aria-label="Sidebar" className="h-3 w-3 shrink-0 opacity-60" />
+            <Link2 aria-label="Link mode" className="h-3 w-3 shrink-0 opacity-60" />
           )}
           {/* A half has no room for the pin; the menu still pins it. */}
           {!half && (
@@ -289,7 +289,7 @@ const TabCell = ({
           checked={Boolean(tab.sidebar)}
           onCheckedChange={(checked) => setSidebar(tab.id, checked === true)}
         >
-          Sidebar mode
+          Link mode
         </ContextMenuCheckboxItem>
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => open(NEW_TAB_PATH)}>New tab</ContextMenuItem>

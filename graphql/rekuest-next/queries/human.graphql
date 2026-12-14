@@ -51,10 +51,11 @@ query People {
   }
 }
 
-# The open tasks acting on an object (`identifier:id`), newest first: the page bar's chips.
+# The open tasks people were asked to do on an object (`identifier:id`), newest
+# first: the page bar's chips. Only HUMAN agents: an app's run is not an ask.
 query TasksOn($actedOn: [String!]!) {
   tasks(
-    filters: { actedOn: $actedOn, isDone: false }
+    filters: { actedOn: $actedOn, isDone: false, agentKind: [HUMAN] }
     ordering: [{ createdAt: DESC }]
     pagination: { limit: 30 }
   ) {

@@ -326,7 +326,7 @@ const SectionFitDraft = ({
       <FreeToggle
         key={t.key}
         label={t.label}
-        value={formatQuantityText(t.value)}
+        start={t.value}
         quantity={t.quantity}
         transform={t.transform}
         logAllowed={t.logAllowed}

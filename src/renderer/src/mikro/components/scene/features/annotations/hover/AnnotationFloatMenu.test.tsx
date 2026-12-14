@@ -18,6 +18,9 @@ vi.mock("@/mikro/components/entity/EntitiesSection", () => ({
   WhatItIs: () => <div data-testid="what" />,
 }));
 vi.mock("../../staging/FloatStaging", () => ({ StagedPane: () => null }));
+// Where "What is this?" looks for the shape's sample: the scene's data, not asked here.
+const navigate = vi.fn();
+vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 // The panes stand for themselves: what each row opens, and with what.
 vi.mock("./AnnotationPairActions", () => ({
   AnnotationPairActions: ({ layerId }: { layerId: string }) => <div data-testid="pair">{layerId}</div>,
@@ -85,7 +88,7 @@ afterEach(() => {
 describe("AnnotationFloatMenu", () => {
   it("offers three ways to run: the shape alone, with a layer, with everything visible", () => {
     render(<Menu />);
-    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Run on everything", "Derived"]);
+    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Run on everything", "Derived", "Open"]);
   });
 
   it("the shape alone needs no image", () => {
@@ -111,6 +114,12 @@ describe("AnnotationFloatMenu", () => {
 
     everything = null;
     render(<Menu />);
-    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Derived"]);
+    expect(rows()).toEqual(["What is this?", "Run on path", "Run on layer", "Derived", "Open"]);
+  });
+
+  it("'Open' goes to the shape's own page", () => {
+    render(<Menu />);
+    fireEvent.click(screen.getByText("Open"));
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining("ann%3A1"));
   });
 });

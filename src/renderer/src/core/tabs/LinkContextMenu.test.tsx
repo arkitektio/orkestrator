@@ -17,8 +17,10 @@ const Probe = () => {
   const tabs = useTabList();
   const activeId = useActiveTabId();
   const split = useSplit();
+  const linked = tabs.filter((t) => t.sidebar).map((t) => tabs.indexOf(t));
   return (
     <div>
+      <span data-testid="linked">{linked.join(",")}</span>
       <span data-testid="paths">{tabs.map(locationPathOf).join(",")}</span>
       <span data-testid="active">{tabs.findIndex((t) => t.id === activeId)}</span>
       <span data-testid="split">{split ? `${split.left === activeId ? "L" : "R"}` : "-"}</span>
@@ -55,6 +57,26 @@ describe("LinkContextMenu", () => {
     expect(screen.getByTestId("paths").textContent).toBe("/,/mikro/images/5,/mikro/images/5");
     expect(screen.getByTestId("active").textContent).toBe("0"); // focus stays
     expect(screen.getByTestId("split").textContent).toBe("L"); // this page left, the new one right
+  });
+
+  it("opens linked to the side: this page beside the link, in link mode", () => {
+    renderApp(<a href="/mikro/images/5">Image</a>);
+    fireEvent.contextMenu(screen.getByText("Image"));
+    act(() => screen.getByText("Open linked to the side").click());
+    expect(screen.getByTestId("paths").textContent).toBe("/,/mikro/images/5");
+    expect(screen.getByTestId("split").textContent).toBe("L");
+    expect(screen.getByTestId("linked").textContent).toBe("0"); // this page, not the new one
+  });
+
+  it("offers no link mode for a link in the right pane", () => {
+    renderApp(
+      <div data-pane="right">
+        <a href="/x">Right</a>
+      </div>,
+    );
+    fireEvent.contextMenu(screen.getByText("Right"));
+    expect(screen.getByText("Open to the side")).toBeTruthy();
+    expect(screen.queryByText("Open linked to the side")).toBeNull();
   });
 
   it("leaves an event someone else already claimed", () => {

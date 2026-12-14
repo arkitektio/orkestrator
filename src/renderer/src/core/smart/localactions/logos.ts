@@ -29,6 +29,13 @@ export const HOST_ACTION_LOGOS = {
       '<Path d="M5 12h4.2M7.4 10l2 2-2 2" stroke="muted" strokeWidth="1.4" />' +
       '<Rect x="12.5" y="6" width="7" height="12" rx="1" fill="brand-soft" stroke="brand-strong" strokeWidth="1.5" animate="pulse" />',
   ),
+  // The same split, a link joining the page to the pane: its links go there.
+  openlinked: actionLogoSource(
+    "Open linked to the side",
+    '<Rect x="2.5" y="4" width="19" height="16" rx="1.5" fill="surface" />' +
+      '<Path d="M4.6 12.8l1.4-1.4a1.8 1.8 0 0 1 2.5 0M10.6 11.2l-1.4 1.4a1.8 1.8 0 0 1-2.5 0M6.6 12.4l2.1-1" stroke="brand-strong" strokeWidth="1.3" />' +
+      '<Rect x="12.5" y="6" width="7" height="12" rx="1" fill="brand-soft" stroke="brand-strong" strokeWidth="1.5" animate="pulse" />',
+  ),
   // The main window behind, and a window lifting out of it.
   popout: actionLogoSource(
     "Open in new window",

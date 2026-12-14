@@ -3,7 +3,7 @@ import { MikroEntity, MikroEntityKind, MikroEvent, MikroProject, MikroProtocol, 
 import { CARD_FRAME_MIN_WIDTH } from "@/core/ui/card-frame";
 import {
   useGetEntitiesQuery,
-  useGetEntityKindsQuery,
+  useGetKindCardsQuery,
   useGetEventsQuery,
   useGetProjectsQuery,
   useGetProtocolsQuery,
@@ -33,7 +33,7 @@ export const EntityList = createList({
 
 export const EntityKindList = createList({
   ...GRID,
-  useHook: useGetEntityKindsQuery,
+  useHook: useGetKindCardsQuery,
   dataKey: "entityKinds",
   ItemComponent: EntityKindCard,
   smart: MikroEntityKind,

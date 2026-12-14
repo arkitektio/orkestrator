@@ -37,6 +37,28 @@ export type MarkingTarget =
       offeredFor: AnnotationKind | null;
     };
 
+/** How many lately picked targets the tool's popover offers as pills. */
+export const MAX_RECENT_MARKINGS = 4;
+
+/** Which target this is, whatever it was picked for: the same structure's feature, or the same new kind's. */
+export const markingKey = (target: MarkingTarget): string =>
+  target.type === "existing"
+    ? `existing:${target.entity}:${target.feature}`
+    : `new:${target.kind}:${target.feature}:${target.within}`;
+
+/**
+ * A target as the pill shows it, `feature | structure`: "soma | Neuron 7", "whole | new
+ * Neuron". An existing one's label is `markingLabel(feature, thing)`, so the feature is
+ * what comes before its first " of " (none for the whole of it).
+ */
+export const markingPill = (target: MarkingTarget): { feature: string; thing: string } => {
+  if (target.type === "new") return { feature: target.featureLabel ?? "whole", thing: `new ${target.kindLabel}` };
+  const cut = target.feature === "general" ? -1 : target.label.indexOf(" of ");
+  return cut > 0
+    ? { feature: target.label.slice(0, cut), thing: target.label.slice(cut + 4) }
+    : { feature: "whole", thing: target.label };
+};
+
 /** The shape kind a tool draws; null for the pointer tools, which draw nothing. */
 export const annotationKindOfTool = (tool: AnnotateTool | null | undefined): AnnotationKind | null => {
   if (tool === "BRUSH") return AnnotationKind.Path;

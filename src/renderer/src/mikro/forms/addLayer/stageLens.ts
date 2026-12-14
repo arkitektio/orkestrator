@@ -13,8 +13,8 @@ import {
 import { createdLayer, intoScene } from "@/mikro/lib/scene/sceneLayerCache";
 import type { LensRegistry } from "@/mikro/lib/lenses/lensRegistry";
 
-import { buildSections, lensCandidateOf, type Capabilities } from "./candidates";
-import { stagedFromLayers, suggestLensKinds, type LayerKind } from "./engine";
+import { buildSections, lensCandidateOf, type Capabilities, type LensOption } from "./candidates";
+import { stagedFromLayers, suggestLensKinds, type LayerKind, type StagedScene } from "./engine";
 import { lensLayerRequest, resolveLensLayerLenses, type LensLayerRequest } from "./lensLayer";
 import { graphFromComponent, graphFromLineage, mergeGraphs, parentSpaceIds, type DerivationGraph } from "./spaceGraph";
 
@@ -181,7 +181,29 @@ export const planLensLayer = async (
   if (drawsLens(layerLenses, lens, lens.renderAxes?.intensity ?? null)) {
     return { status: "present", label: option.label };
   }
-  // The lineage only when the world's graph loses the lens' parent chain, as the form asks it.
+  return lensRequestFor(client, registry, { scene: input.scene, graph, capabilities, staged, option });
+};
+
+/**
+ * The request the engine would send for one lens option, in a world already loaded: the
+ * lineage asked only when the graph loses the lens' parent chain (as the form asks it),
+ * then the engine's defaults. `kind` overrides the engine's pick, if it is one the lens
+ * may be drawn as (the Add derived dialog's "show as").
+ */
+export const lensRequestFor = async (
+  client: ApolloClient<unknown>,
+  registry: Pick<LensRegistry, "ensureChannelLens">,
+  input: {
+    scene: string;
+    graph: DerivationGraph;
+    capabilities: Capabilities;
+    staged: StagedScene;
+    option: LensOption;
+    kind?: LayerKind;
+  },
+): Promise<Extract<LensLayerPlan, { status: "ready" | "unplaceable" }>> => {
+  const { graph, capabilities, staged, option } = input;
+  const lens = lensCandidateOf(option.lens, capabilities);
   const rootSpace = lens.dataset.intrinsicSystem?.id ?? lens.lensSpace?.id;
   const local = suggestLensKinds(graph, lens, capabilities, staged);
   const lineage =
@@ -191,7 +213,7 @@ export const planLensLayer = async (
   const suggestion = lineage
     ? suggestLensKinds(mergeGraphs(graph, graphFromLineage(lineage.lineageGraph)), lens, capabilities, staged)
     : local;
-  const kind = suggestion.kinds[0];
+  const kind = input.kind && suggestion.kinds.includes(input.kind) ? input.kind : suggestion.kinds[0];
   const label = option.label;
   if (!kind) return { status: "unplaceable" };
 

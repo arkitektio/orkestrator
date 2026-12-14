@@ -1,4 +1,5 @@
 import {
+  ListMessageFragment,
   RoomFragment,
   StructureInput,
   useSendMessageMutation,
@@ -88,7 +89,11 @@ import {
 import { reportError, toast } from "@/core/notify";
 import { v4 as uuidv4 } from "uuid";
 import { assignErrorMessage } from "@/rekuest/lib/assignError";
-import { AutoModeToggle, useAutoMode } from "@/rekuest/components/AutoModeToggle";
+import {
+  AutoModeToggle,
+  rememberAutoMode,
+  useAutoMode,
+} from "@/rekuest/components/AutoModeToggle";
 import {
   GENERIC_REPLYER_FILTER,
   replyerSubject,
@@ -561,15 +566,35 @@ const PillSettler = (props: {
   return null;
 };
 
+/** The messages of a chat that has no room yet. */
+const NO_MESSAGES: ListMessageFragment[] = [];
+
+/** The auto-mode key of a chat that has no room yet: the last new chat's choice. */
+const DRAFT_KEY = "draft";
+
 interface ChatProps {
   isMobile: boolean;
-  room: RoomFragment;
+  /** The room, or null for a chat that has none yet: the composer is ready,
+   *  and the first message sent opens the room through `ensureRoom`. */
+  room: RoomFragment | null;
+  /** Opens the room this chat sends into. Needed while `room` is null. */
+  ensureRoom?: () => Promise<string>;
+  /** The room `ensureRoom` opened has its first message (or the send failed):
+   *  the surface may show it now. */
+  onRoomOpened?: (roomId: string) => void;
   /** What this chat is about, when the surface showing it knows (a model's
    *  chat tab). Attached to the opening message. */
   talkingAbout?: readonly StructureInput[];
 }
 
-export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
+export function Chat({
+  isMobile,
+  room,
+  ensureRoom,
+  onRoomOpened,
+  talkingAbout,
+}: ChatProps) {
+  const messages = room?.messages ?? NO_MESSAGES;
   // The room's subscription delivers the sent message into the room.
   const [send] = useSendMessageMutation();
 
@@ -581,7 +606,7 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
   const [selection, setSelection] = useState<ReplyerSelection | null>(null);
   const selectedActionId = selection?.action ?? "none";
   // Off, what the replyer asks other actions to do waits for the user's approval.
-  const autoMode = useAutoMode(`room:${room.id}`);
+  const autoMode = useAutoMode(`room:${room?.id ?? DRAFT_KEY}`);
   // Once the user picks a replyer (or none), the picker stops choosing for them.
   const [pickedByHand, setPickedByHand] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -625,12 +650,20 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
   // A chat started about something carries it on its opening message. Seeded
   // once per room, so a chip the user removed stays removed; and after the
   // URL prefill above, which stages the same structures and must not double.
+  // A room this chat opened itself (its first send) is not seeded again: the
+  // opening message already carried what the draft had staged.
   const seededRoomId = useRef<string | null>(null);
   useEffect(() => {
-    if (seededRoomId.current === room.id) return;
-    seededRoomId.current = room.id;
+    const key = room?.id ?? DRAFT_KEY;
+    if (seededRoomId.current === key) return;
+    const adopting = seededRoomId.current === DRAFT_KEY;
+    seededRoomId.current = key;
+    if (adopting) return;
 
-    const attachments = firstMessageAttachments(room, talkingAbout);
+    const attachments = firstMessageAttachments(
+      room ?? { messages: NO_MESSAGES, talkingAbout: [] },
+      talkingAbout,
+    );
     if (attachments.length === 0) return;
 
     setStagedStructures((prev) => (prev.length > 0 ? prev : attachments));
@@ -639,12 +672,17 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
   // The structure the conversation is on: replyers that also take one of its
   // kind are listed first, and handed it.
   const about = useMemo(
-    () => (talkingAbout && talkingAbout.length > 0 ? talkingAbout : roomTalkingAbout(room)),
+    () =>
+      talkingAbout && talkingAbout.length > 0
+        ? talkingAbout
+        : room
+          ? roomTalkingAbout(room)
+          : [],
     [talkingAbout, room],
   );
   const subject = useMemo(
-    () => replyerSubject({ staged: stagedStructures, messages: room.messages, about }),
-    [stagedStructures, room.messages, about],
+    () => replyerSubject({ staged: stagedStructures, messages, about }),
+    [stagedStructures, messages, about],
   );
   const subjectIdentifier = subject?.identifier;
 
@@ -700,7 +738,7 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
   // A message landing while a pill still spins is the cue that its replyer may
   // be finished: ask the server once, a moment later.
   const rekuest = useRekuest();
-  const messageCount = room.messages.length;
+  const messageCount = messages.length;
   const activeTasksRef = useRef(activeTasks);
   activeTasksRef.current = activeTasks;
   useEffect(() => {
@@ -858,7 +896,7 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
         return;
       }
 
-      const message = room.messages.find((candidate) => candidate.id === messageId);
+      const message = messages.find((candidate) => candidate.id === messageId);
       await runReplyer(messageId, message?.attachedStructures[0] ?? subject);
     }
   };
@@ -941,16 +979,29 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
     );
     setStagedStructures([]);
 
+    // A chat without a room opens it now: the room exists from its first
+    // message on, never as an empty one nobody wrote in.
+    let opened: string | null = null;
     try {
+      let roomId = room?.id;
+      if (!roomId) {
+        if (!ensureRoom) throw new Error("This chat has no room to send into.");
+        roomId = await ensureRoom();
+        opened = roomId;
+        rememberAutoMode(`room:${roomId}`, autoMode.auto);
+      }
+
       const res = await send({
         variables: {
           input: {
             text: text,
-            room: room.id,
+            room: roomId,
             agentId: "default",
             attachStructures: attached.length > 0 ? attached : undefined,
           },
         },
+      }).finally(() => {
+        if (opened) onRoomOpened?.(opened);
       });
 
       const createdMessage = res.data?.send;
@@ -990,23 +1041,23 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
     setStagedStructures((prev) => [...prev, ...attachable]);
   });
 
-  // Sorted once per `room.messages` identity: this component rerenders on
+  // Sorted once per `messages` identity: this component rerenders on
   // every inbound message, and `createdAt` is ISO-8601 so string comparison
   // orders correctly without allocating two Dates per comparison.
   const sortedMessages = useMemo(
     () =>
-      [...room.messages].sort((a, b) =>
+      [...messages].sort((a, b) =>
         a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,
       ),
-    [room.messages],
+    [messages],
   );
 
   // The room caught up: a pending row whose message the list now carries is
   // dropped. `ChatList` already stops rendering it that same frame — this is
   // what keeps the state from growing.
   useEffect(() => {
-    setPendingMessages((prev) => settlePending(prev, room.messages));
-  }, [room.messages]);
+    setPendingMessages((prev) => settlePending(prev, messages));
+  }, [messages]);
 
   return (
     <div
@@ -1028,6 +1079,11 @@ export function Chat({ isMobile, room, talkingAbout }: ChatProps) {
       <ChatList
         messages={sortedMessages}
         pendingMessages={pendingMessages}
+        emptyText={
+          room
+            ? undefined
+            : "Waiting for your first message. The chat opens when you send it."
+        }
         currentAgentName="default"
         sendMessage={sendMessage}
         isMobile={isMobile}

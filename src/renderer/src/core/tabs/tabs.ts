@@ -372,6 +372,20 @@ export const openTabBeside = (
   return { ...opened, tabs: withBeside(opened.tabs, opened.viewId, fresh.id), activeId };
 };
 
+/**
+ * Link mode: open `to` beside the view tab (`openTabBeside`) AND make the view a sidebar
+ * tab, so every further link pressed in it opens in that pane too, until it is stopped
+ * (`setTabSidebar(…, false)`) or the split ends.
+ */
+export const openTabLinked = (
+  state: TabsState,
+  to: string,
+  options: Omit<OpenOptions, "background"> = {},
+): TabsState => {
+  const opened = openTabBeside(state, to, options);
+  return opened === state ? state : setTabSidebar(opened, opened.viewId, true);
+};
+
 /** Take tab `id`'s partner away (the view's by default). The partner stays open, just not beside it. */
 export const unsplit = (state: TabsState, id: string = state.viewId): TabsState => {
   const tab = tabOf(state, id);

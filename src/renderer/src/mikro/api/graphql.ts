@@ -1665,6 +1665,8 @@ export type Atlas = {
   /** The shared space samples align to */
   frame: CoordinateSystem;
   id: Scalars['ID']['output'];
+  /** Which atlas it is, the same in every deployment (`allen_mouse`): `@mikro/atlas` */
+  key?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   reference?: Maybe<Scalars['String']['output']>;
   source?: Maybe<Scalars['String']['output']>;
@@ -1700,6 +1702,7 @@ export type AtlasFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  key?: InputMaybe<StrFilterLookup>;
   reference?: InputMaybe<StrFilterLookup>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
@@ -3661,6 +3664,8 @@ export type CreateAtlasInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** The shared coordinate system its volumes are registered into */
   frame: Scalars['ID']['input'];
+  /** Which atlas it is, the same in every deployment (`allen_mouse`): `@mikro/atlas`. Default: the name a URI reference carries (`brainglobe:allen_mouse/v1.2`: `allen_mouse`) */
+  key?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   reference?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
@@ -3860,6 +3865,8 @@ export type CreateInstanceMentionInput = {
   measurement?: InputMaybe<Scalars['ID']['input']>;
   /** A new thing, made with this mention; or `entity` */
   newEntity?: InputMaybe<NewEntityInput>;
+  /** (MARKS) A structure part of nothing yet is placed in the sample the data under the source measures (the nearest, most specific; several are refused). One already placed stays */
+  place?: Scalars['Boolean']['input'];
   source: MentionSourceInput;
   verb: InstanceVerb;
 };
@@ -4581,6 +4588,11 @@ export type DatasetIdentifiesInput = {
   validity?: InputMaybe<PlacementValidity>;
 };
 
+/** A proposal to decide */
+export type DecideKindContainsInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** How the values at an anchor's coordinates are drawn unless a layer says otherwise: what a new intensity layer over them takes for what it leaves unset, and what data derived from them inherits (the colour through any but a CATEGORIZED derivation, the window only through IDENTICAL ones) */
 export type DefaultDisplay = {
   __typename?: 'DefaultDisplay';
@@ -5114,6 +5126,10 @@ export type DesociateInput = {
 export type DetectedFluorophore = {
   __typename?: 'DetectedFluorophore';
   kind: EntityKind;
+  /** (NAME) The key or label of it the channel's name spells, on whole words */
+  matched?: Maybe<Scalars['String']['output']>;
+  /** Whether it is on the sample (applied, or borne by it or by what was). False: matched from the catalogue by name only, so it shows nothing */
+  onSample: Scalars['Boolean']['output'];
   source: ChannelEvidence;
 };
 
@@ -5588,6 +5604,8 @@ export type Entity = {
   kind: EntityKind;
   /** When it, or a part of it, was last measured (the measurement's start); null when never */
   lastMeasured?: Maybe<Scalars['DateTime']['output']>;
+  /** When it last took part in an event (the event's start); null when never */
+  lastUsed?: Maybe<Scalars['DateTime']['output']>;
   /** The entities it was made from, one event's hop: a slice's brain, a pup's parents, a slide's sections and medium */
   madeFrom: Array<Entity>;
   /** The entities made from it, one event's hop: a brain's slices, a pair's pups, a slide its sections are on */
@@ -5771,6 +5789,12 @@ export type EntityFilter = {
   storedIn?: InputMaybe<StoredInInput>;
   /** Only entities that underwent a protocol */
   underwent?: InputMaybe<UnderwentInput>;
+  /** True: only entities that took part in an event (any role; a lot applied, a mouse perfused). False: only those that never did */
+  used?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only entities that took part in an event started at or after this (active lots: the last 90 days); with `usedBefore`, inside both */
+  usedAfter?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only entities that took part in an event started at or before this */
+  usedBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only these entities (their ids) or their parts, transitively: a mouse and its slices and their cells. Empty, any */
   withinEntities?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only entities of one of these kinds (their ids), or part of one that is, transitively: a cell of a brain slice counts as the slice's, the slice as its mouse's. Empty, any */
@@ -5852,7 +5876,11 @@ export enum EntityGraphLineage {
 export type EntityGraphMore = {
   __typename?: 'EntityGraphMore';
   count: Scalars['Int']['output'];
+  /** (an event's PARTICIPATES) How that role takes part */
+  direction?: Maybe<RoleDirection>;
   kind: EntityGraphEdgeKind;
+  /** (an event's PARTICIPATES) The role they are left out of: one entry per role, a role none of whose participants were sent included */
+  role?: Maybe<Scalars['String']['output']>;
 };
 
 /** One entity, event or piece of data in an entity graph */
@@ -5966,6 +5994,8 @@ export type EntityKind = {
   mentions: Array<ClassMention>;
   /** Whether you pinned it to your home */
   pinned: Scalars['Boolean']['output'];
+  /** Open proposals that its things hold another kind, newest first: a curator accepts or declines each */
+  proposedContains: Array<KindContainsProposal>;
   /** Its structure as SMILES, for a small molecule; formula and weight follow from it */
   smiles?: Maybe<Scalars['String']['output']>;
   /** Whether it stains: a transmitted-light channel shows it */
@@ -5998,6 +6028,8 @@ export type EntityKindFilter = {
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only kinds that fluoresce (or, false, that do not): what a channel can detect */
   fluorophore?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only kinds with at least one entity this entity filter admits: kinds measured last month are `{measuredAfter: ...}` */
+  having?: InputMaybe<EntityFilter>;
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Only kinds naming this database entry (PubChem CID, UniProt accession, ...) */
   identifier?: InputMaybe<KindIdentifierInput>;
@@ -6027,17 +6059,19 @@ export type EntityKindOrder =
 
 export type EntityOrder =
   /** By the value it holds under `key`, as its kind declares it: a number as a number, a DATE as a date, a CHOICE in the order of its choices, other text by collation. Unset, archived or withheld values sort as null */
-  { attribute: AttributeOrder; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt: Ordering; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
+  { attribute: AttributeOrder; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt: Ordering; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed?: never; name?: never; partOf?: never; reference?: never; }
   |  /** When it expires: its own day, else its kind's */
-  { attribute?: never; createdAt?: never; expiresOn: Ordering; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id: Ordering; lastMeasured?: never; name?: never; partOf?: never; reference?: never; }
+  { attribute?: never; createdAt?: never; expiresOn: Ordering; id?: never; lastMeasured?: never; lastUsed?: never; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id: Ordering; lastMeasured?: never; lastUsed?: never; name?: never; partOf?: never; reference?: never; }
   |  /** By when it, or a part of it, was last measured; never measured last either way */
-  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured: Ordering; name?: never; partOf?: never; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name: Ordering; partOf?: never; reference?: never; }
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured: Ordering; lastUsed?: never; name?: never; partOf?: never; reference?: never; }
+  |  /** By when it last took part in an event; never used last either way */
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed: Ordering; name?: never; partOf?: never; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed?: never; name: Ordering; partOf?: never; reference?: never; }
   |  /** By the name of what it is part of */
-  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf: Ordering; reference?: never; }
-  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; name?: never; partOf?: never; reference: Ordering; };
+  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed?: never; name?: never; partOf: Ordering; reference?: never; }
+  |  { attribute?: never; createdAt?: never; expiresOn?: never; id?: never; lastMeasured?: never; lastUsed?: never; name?: never; partOf?: never; reference: Ordering; };
 
 /** Forget who an entity is; it and its data stay, pseudonymous */
 export type EraseIdentityInput = {
@@ -6123,6 +6157,8 @@ export type EventFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only events an entity of this kind took part in, in any role (a kind's recent uses: with `ordering: [{start: DESC}]`) */
+  kind?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Only events of a project's entities, their parts, and what its members are part of; and measurements of its entities and their parts */
@@ -8031,7 +8067,7 @@ export type InViewSource = AnnotationCollection | ArrayDataset | MeshCollection 
 /** Data pointing at one thing: MEASURES (an anchor or a scalar is about it) or MARKS (a shape or an instance-mask label shows where it is) */
 export type InstanceMention = {
   __typename?: 'InstanceMention';
-  /** When the measured data was taken: its measurement, else the anchor's acquisition window, else its dataset's start */
+  /** When the data was taken: (MEASURES) its measurement, else the anchor's acquisition window, else its dataset's start; (MARKS) the same for the data under it, the latest when several */
   acquiredAt?: Maybe<Scalars['DateTime']['output']>;
   anchor?: Maybe<CoordinateAnchor>;
   annotation?: Maybe<Annotation>;
@@ -8041,8 +8077,10 @@ export type InstanceMention = {
   feature: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['Int']['output']>;
-  /** (MEASURES) The measurement that acquired the data; null when never recorded */
+  /** The measurement that acquired the data: (MEASURES) its own; (MARKS) that of the data under the shape or mask label (the images a shape OVERLAPS), the latest when several. Null when never recorded */
   measurement?: Maybe<Event>;
+  /** (MARKS) The images under it: those a shape OVERLAPS, a mask label's own dataset. Empty for MEASURES */
+  over: Array<ArrayDataset>;
   scalar?: Maybe<ScalarDataset>;
   /** The anchor carrying the mask; `label` is the value */
   segmentation?: Maybe<CoordinateAnchor>;
@@ -8369,6 +8407,29 @@ export enum KindCategory {
   Specimen = 'SPECIMEN',
   Structure = 'STRUCTURE'
 }
+
+/** One kind a kind's things may hold */
+export type KindContainsInput = {
+  /** A structure kind */
+  contains: Scalars['ID']['input'];
+  kind: Scalars['ID']['input'];
+};
+
+/** Someone's word that a kind's things hold another kind: a curator accepts (the kind then contains it) or declines */
+export type KindContainsProposal = {
+  __typename?: 'KindContainsProposal';
+  /** The shape it was seen in */
+  annotation?: Maybe<Annotation>;
+  contains: EntityKind;
+  createdAt: Scalars['DateTime']['output'];
+  decidedAt?: Maybe<Scalars['DateTime']['output']>;
+  decidedBy?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  kind: EntityKind;
+  note?: Maybe<Scalars['String']['output']>;
+  proposedBy?: Maybe<User>;
+  status: ProposalStatus;
+};
 
 /** A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start` */
 export type KindFeature = {
@@ -9093,7 +9154,8 @@ export type LayerNodeInput = {
 };
 
 export type LayerOrder =
-  { id: Ordering; };
+  { id: Ordering; order?: never; }
+  |  { id?: never; order: Ordering; };
 
 /** The composable render recipe inside a single layer, rooted at a blend node */
 export type LayerRenderGraph = {
@@ -9278,6 +9340,8 @@ export type LensFilter = {
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the kind of container the lens selects over */
   kind?: InputMaybe<LensKind>;
+  /** Filter to the array lenses over data that measured the same specimen in the same session (MEASUREMENT event) as this lens' dataset: the other contrasts of one MRI session. Nothing when that dataset measured nothing */
+  measuredWith?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the lenses over this mesh collection */
   meshCollection?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the lenses over this network collection */
@@ -9818,6 +9882,8 @@ export type MapAxisTransformationProvenanceEntriesArgs = {
 export type MarkableInInput = {
   collection?: InputMaybe<Scalars['ID']['input']>;
   dataset?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what the specimen's own kind may hold (and the structures already in it), not what the things it is part of may hold. A ruling kind above it still narrows */
+  ownKind?: Scalars['Boolean']['input'];
   /** The specimen, when the images there measure several */
   specimen?: InputMaybe<Scalars['ID']['input']>;
 };
@@ -10696,8 +10762,12 @@ export type MrStateInput = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  /** Accept an open proposal (curators): the kind then holds the proposed kind */
+  acceptKindContainsProposal: KindContainsProposal;
   /** Add a template or annotation volume to an atlas */
   addAtlasVolume: AtlasVolume;
+  /** Add one kind to what a kind's things may hold (curators); again is no change, the mode stays */
+  addKindContains: EntityKind;
   /** Add one feature to a kind (curators): a new part to link to, taking what it says may link to it */
   addKindFeature: EntityKind;
   /** Put several objects in a collaboration at once, each with what it needs to be seen; all or none. How a dataset goes in with what was derived from it */
@@ -10864,6 +10934,8 @@ export type Mutation = {
   createVectorLayer: VectorLayer;
   /** Create a single-channel layer rendered as a 3D volume projection (MIP / attenuated-MIP / volume / isosurface). Returns an IntensityLayer with `projectionMode` set, not a kind of its own: a projection collapses z, it does not composite anything, so it is a setting on one channel. Update it with updateIntensityLayer */
   createVolumeLayer: IntensityLayer;
+  /** Decline an open proposal (curators) */
+  declineKindContainsProposal: KindContainsProposal;
   /** Delete an existing camera tour */
   deleteAnimation: Scalars['ID']['output'];
   /** Delete an existing annotation */
@@ -11008,6 +11080,8 @@ export type Mutation = {
   pinSceneSnapshot: SceneSnapshot;
   /** Put an entity in a storage, at a slot; where it was is closed, so a move is one call */
   placeEntity: Placement;
+  /** Say a kind's things hold another kind (anyone), for a curator to accept or decline; an open proposal saying the same is returned. Meanwhile a SUGGESTION kind takes the structure, a RULE kind refuses it until accepted */
+  proposeKindContains: KindContainsProposal;
   /** Admins: delete a trashing for good, before the trash empties itself */
   purgeTrash: Scalars['ID']['output'];
   /** File annotation collections in a folder */
@@ -11068,6 +11142,10 @@ export type Mutation = {
   removeFromProject: Project;
   /** Take an entity out of storage: its placement is closed, its history kept */
   removeFromStorage: Placement;
+  /** Take one kind out of what a kind's things may hold (curators); a rule keeps at least one */
+  removeKindContains: EntityKind;
+  /** Restack a scene's layers: pass all of them, back to front, and each one's `order` becomes its position. A list that misses a layer or names another scene's is refused */
+  reorderLayers: Scene;
   /** Request temporary S3 read credentials for a big file */
   requestBigfileAccess: BigFileAccessGrant;
   /** Request an upload grant for a big file store */
@@ -11251,8 +11329,18 @@ export type Mutation = {
 };
 
 
+export type MutationAcceptKindContainsProposalArgs = {
+  input: DecideKindContainsInput;
+};
+
+
 export type MutationAddAtlasVolumeArgs = {
   input: AddAtlasVolumeInput;
+};
+
+
+export type MutationAddKindContainsArgs = {
+  input: KindContainsInput;
 };
 
 
@@ -11671,6 +11759,11 @@ export type MutationCreateVolumeLayerArgs = {
 };
 
 
+export type MutationDeclineKindContainsProposalArgs = {
+  input: DecideKindContainsInput;
+};
+
+
 export type MutationDeleteAnimationArgs = {
   input: DeleteAnimationInput;
 };
@@ -12026,6 +12119,11 @@ export type MutationPlaceEntityArgs = {
 };
 
 
+export type MutationProposeKindContainsArgs = {
+  input: ProposeKindContainsInput;
+};
+
+
 export type MutationPurgeTrashArgs = {
   id: Scalars['ID']['input'];
 };
@@ -12173,6 +12271,16 @@ export type MutationRemoveFromProjectArgs = {
 
 export type MutationRemoveFromStorageArgs = {
   input: RemoveFromStorageInput;
+};
+
+
+export type MutationRemoveKindContainsArgs = {
+  input: KindContainsInput;
+};
+
+
+export type MutationReorderLayersArgs = {
+  input: ReorderLayersInput;
 };
 
 
@@ -14694,6 +14802,23 @@ export type ProjectionNode = LayerRenderNode & {
   mode: ProjectionMode;
 };
 
+/** Where a proposal stands */
+export enum ProposalStatus {
+  Accepted = 'ACCEPTED',
+  Declined = 'DECLINED',
+  Open = 'OPEN'
+}
+
+/** Say a kind's things hold another kind, for a curator to decide (`acceptKindContainsProposal`) */
+export type ProposeKindContainsInput = {
+  /** The shape it was seen in */
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  /** A structure kind */
+  contains: Scalars['ID']['input'];
+  kind: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** A procedure: the roles its events fill, the parameters they carry, its written steps. Edited in place: every save is a version, and each event pins the version it followed */
 export type Protocol = {
   __typename?: 'Protocol';
@@ -14743,6 +14868,8 @@ export type ProtocolFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only protocols whose current version has a role naming this kind ("Used in" on a kind's page); the implicit `applied` role names none */
+  kind?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -14978,6 +15105,8 @@ export type Query = {
   instrument: Instrument;
   /** List instruments (microscope optics, MR and CT scanners, ephys rigs; each stored once by its content) */
   instruments: Array<Instrument>;
+  /** Proposals that a kind's things hold another kind, newest first; by default the open ones, which curators decide */
+  kindContainsProposals: Array<KindContainsProposal>;
   /** Features of kinds, each naming its kind: for a shape about to be drawn, those declared for it (`annotationKind`) of the structure kinds inside the specimen where it is drawn (`markableIn`) */
   kindFeatures: Array<KindFeature>;
   /** The kinds a place (a dataset, a shape) may be a thing of, best first: what it is now, kinds linked lately from places like it, kinds of things made around its acquisition */
@@ -15144,7 +15273,7 @@ export type Query = {
   storageTypes: Array<StorageType>;
   /** List storages: where things are kept (rooms, freezers, racks, boxes) */
   storages: Array<Storage>;
-  /** What some data is about, through what it was made from: the MEASURES mentions of `start` and of every container `up` hops up its lineage, nearest first, each with `depth` and the container it was said of (`via`). A mask, a table or a crop says nothing of its own and answers with its image's; a shape answers with what the image under its collection measures. Computed on every read; nothing is stored */
+  /** What some data is about, through what it was made from: the MEASURES mentions of `start` and of every container `up` hops up its lineage, nearest first, each with `depth` and the container it was said of (`via`). A mask, a table or a crop says nothing of its own and answers with its image's; a shape (or a collection, by its newest shapes) answers with what the images it OVERLAPS measure, one hop up, wherever both are registered. Computed on every read; nothing is stored */
   subjects: Array<Subject>;
   /** Atlases of the species of what a dataset measures, or of an entity, found up its part_of chain; the one its subject's other data is registered in comes first */
   suggestedAtlases: Array<Atlas>;
@@ -15615,6 +15744,11 @@ export type QueryInstrumentsArgs = {
   filters?: InputMaybe<InstrumentFilter>;
   ordering?: Array<InstrumentOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryKindContainsProposalsArgs = {
+  status?: InputMaybe<ProposalStatus>;
 };
 
 
@@ -16506,6 +16640,14 @@ export type RenderAxes = {
   y: Scalars['String']['output'];
   /** The axis mapped to screen z: the third-to-last spatial axis, if the data is volumetric */
   z?: Maybe<Scalars['String']['output']>;
+};
+
+/** Input for restacking a scene: its layers in their new back-to-front order */
+export type ReorderLayersInput = {
+  /** Every layer of the scene, once each, back to front */
+  layers: Array<Scalars['ID']['input']>;
+  /** The ID of the scene whose layers to reorder */
+  scene: Scalars['ID']['input'];
 };
 
 export type RequestBigFileAccessInput = {
@@ -19816,6 +19958,8 @@ export type UpdateArrayDatasetInput = {
 export type UpdateAtlasInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
+  /** Which atlas it is, the same in every deployment */
+  key?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   source?: InputMaybe<Scalars['String']['input']>;
   /** The kind of specimen it maps; null clears it */
@@ -20692,7 +20836,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -22004,7 +22148,7 @@ export type HistoryEntryFragment = { __typename?: 'Participant', id: string, rol
   ) };
 
 export type DetailEntityFragment = (
-  { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string } | null, kind: { __typename?: 'EntityKind', id: string, attributes: Array<(
+  { __typename?: 'Entity', attributes: any, withheldAttributes: Array<string>, expiresOn?: any | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, frame?: { __typename?: 'CoordinateSystem', id: string, name: string, scenes: Array<{ __typename?: 'Scene', id: string, name: string }> } | null, kind: { __typename?: 'EntityKind', id: string, attributes: Array<(
       { __typename?: 'Parameter' }
       & ParameterFragment
     )>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, storageConditions?: (
@@ -22074,7 +22218,7 @@ export type ProjectDesignFragment = { __typename?: 'Project', blinded: boolean, 
     & ProjectBlindingFragment
   )> };
 
-export type MarkingContainerFragment = { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory } };
+export type MarkingContainerFragment = { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, label: string, category: KindCategory, containsMode: RuleMode, contains: Array<{ __typename?: 'EntityKind', id: string }> } };
 
 export type EntityGraphNodeFragment = { __typename?: 'EntityGraphNode', key: string, kind: EntityGraphNodeKind, id: string, name: string, depth: number, hasMore: boolean, lineageKind?: LineageNodeKind | null, coded: boolean, category?: EventCategory | null, start?: any | null, end?: any | null, setupName?: string | null, protocol?: { __typename?: 'Protocol', id: string, name: string, symbol?: (
       { __typename?: 'KindSymbol' }
@@ -24135,6 +24279,16 @@ export type SetKindContainsMutation = { __typename?: 'Mutation', setKindContains
     & DetailEntityKindFragment
   ) };
 
+export type AddKindContainsMutationVariables = Exact<{
+  input: KindContainsInput;
+}>;
+
+
+export type AddKindContainsMutation = { __typename?: 'Mutation', addKindContains: (
+    { __typename?: 'EntityKind' }
+    & DetailEntityKindFragment
+  ) };
+
 export type DeleteEntityKindMutationVariables = Exact<{
   id: Scalars['ID']['input'];
   cascade?: Scalars['Boolean']['input'];
@@ -24790,6 +24944,13 @@ export type DeleteLayerMutationVariables = Exact<{
 
 
 export type DeleteLayerMutation = { __typename?: 'Mutation', deleteLayer: string };
+
+export type ReorderLayersMutationVariables = Exact<{
+  input: ReorderLayersInput;
+}>;
+
+
+export type ReorderLayersMutation = { __typename?: 'Mutation', reorderLayers: { __typename?: 'Scene', id: string, layers: Array<{ __typename?: 'AnnotationLayer', id: string, order: number } | { __typename?: 'FixtureLayer', id: string, order: number } | { __typename?: 'ImageLayer', id: string, order: number } | { __typename?: 'IntensityLayer', id: string, order: number } | { __typename?: 'LabelLayer', id: string, order: number } | { __typename?: 'MeshLayer', id: string, order: number } | { __typename?: 'NetworkLayer', id: string, order: number } | { __typename?: 'PhasorLayer', id: string, order: number } | { __typename?: 'PointLayer', id: string, order: number } | { __typename?: 'RgbLayer', id: string, order: number } | { __typename?: 'TrackLayer', id: string, order: number } | { __typename?: 'VectorLayer', id: string, order: number }> } };
 
 export type CreateMeshLayerMutationVariables = Exact<{
   input: CreateMeshLayerInput;
@@ -27030,6 +27191,14 @@ export type PreviewEntityAtlasQuery = { __typename?: 'Query', previewEntityAtlas
       & SceneFragment
     ), data: Array<{ __typename?: 'EntityAtlasData', indices: Array<number>, placed: boolean, dataset: { __typename?: 'ArrayDataset', id: string, name: string } }> } };
 
+export type AtlasRegistrationPairQueryVariables = Exact<{
+  dataset: Scalars['ID']['input'];
+  atlas: Scalars['ID']['input'];
+}>;
+
+
+export type AtlasRegistrationPairQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, descriptors: any }, atlas: { __typename?: 'Atlas', id: string, name: string, descriptors: any } };
+
 export type AttributePlansQueryVariables = Exact<{
   system: Scalars['ID']['input'];
   maxDepth?: InputMaybe<Scalars['Int']['input']>;
@@ -27885,6 +28054,18 @@ export type GetEntityKindsQuery = { __typename?: 'Query', entityKinds: Array<(
     & ListEntityKindFragment
   )> };
 
+export type GetKindCardsQueryVariables = Exact<{
+  filters?: InputMaybe<EntityKindFilter>;
+  ordering?: InputMaybe<Array<EntityKindOrder> | EntityKindOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetKindCardsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind', entityCount: number }
+    & ListEntityKindFragment
+  )> };
+
 export type KindFeaturesQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -28311,6 +28492,26 @@ export type ThingOptionsQueryVariables = Exact<{
 
 export type ThingOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'ThingOption', value: string, label: string, description?: string | null }> };
 
+export type StructureMarksQueryVariables = Exact<{
+  entity: Scalars['ID']['input'];
+}>;
+
+
+export type StructureMarksQuery = { __typename?: 'Query', instanceMentions: Array<{ __typename?: 'InstanceMention', id: string, feature: string, createdAt: any, acquiredAt?: any | null, measurement?: (
+      { __typename?: 'Event' }
+      & ListEventFragment
+    ) | null, over: Array<{ __typename?: 'ArrayDataset', id: string, name: string }>, annotation?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind, vectors: Array<Array<number>>, strokeColor?: Array<number> | null, collection: { __typename?: 'AnnotationCollection', id: string, name: string, scene?: { __typename?: 'Scene', id: string, name: string } | null } } | null }> };
+
+export type RecentSamplesQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type RecentSamplesQuery = { __typename?: 'Query', entities: Array<{ __typename?: 'Entity', id: string, name: string, createdAt: any, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
+        { __typename?: 'KindSymbol' }
+        & KindSymbolRefFragment
+      ) | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }> };
+
 export type NextThingNameQueryVariables = Exact<{
   kind: Scalars['ID']['input'];
 }>;
@@ -28318,14 +28519,15 @@ export type NextThingNameQueryVariables = Exact<{
 
 export type NextThingNameQuery = { __typename?: 'Query', nextThingName: string };
 
-export type SampleEntityOptionsQueryVariables = Exact<{
+export type EntityPickerOptionsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   kinds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  category?: InputMaybe<Array<KindCategory> | KindCategory>;
   values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
 }>;
 
 
-export type SampleEntityOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, kind: { __typename?: 'EntityKind', id: string, label: string } }> };
+export type EntityPickerOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Entity', value: string, label: string, kind: { __typename?: 'EntityKind', id: string, label: string } }> };
 
 export type PinnedEntityKindsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -32825,6 +33027,10 @@ export const DetailEntityFragmentDoc = gql`
   frame {
     id
     name
+    scenes(ordering: [{createdAt: DESC}], pagination: {limit: 1}) {
+      id
+      name
+    }
   }
   attributes
   withheldAttributes
@@ -33024,6 +33230,10 @@ export const MarkingContainerFragmentDoc = gql`
     id
     label
     category
+    containsMode
+    contains {
+      id
+    }
   }
 }
     `;
@@ -37335,6 +37545,39 @@ export function useSetKindContainsMutation(baseOptions?: ApolloReactHooks.Mutati
 export type SetKindContainsMutationHookResult = ReturnType<typeof useSetKindContainsMutation>;
 export type SetKindContainsMutationResult = Apollo.MutationResult<SetKindContainsMutation>;
 export type SetKindContainsMutationOptions = Apollo.BaseMutationOptions<SetKindContainsMutation, SetKindContainsMutationVariables>;
+export const AddKindContainsDocument = gql`
+    mutation AddKindContains($input: KindContainsInput!) {
+  addKindContains(input: $input) {
+    ...DetailEntityKind
+  }
+}
+    ${DetailEntityKindFragmentDoc}`;
+export type AddKindContainsMutationFn = Apollo.MutationFunction<AddKindContainsMutation, AddKindContainsMutationVariables>;
+
+/**
+ * __useAddKindContainsMutation__
+ *
+ * To run a mutation, you first call `useAddKindContainsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAddKindContainsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [addKindContainsMutation, { data, loading, error }] = useAddKindContainsMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useAddKindContainsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<AddKindContainsMutation, AddKindContainsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<AddKindContainsMutation, AddKindContainsMutationVariables>(AddKindContainsDocument, options);
+      }
+export type AddKindContainsMutationHookResult = ReturnType<typeof useAddKindContainsMutation>;
+export type AddKindContainsMutationResult = Apollo.MutationResult<AddKindContainsMutation>;
+export type AddKindContainsMutationOptions = Apollo.BaseMutationOptions<AddKindContainsMutation, AddKindContainsMutationVariables>;
 export const DeleteEntityKindDocument = gql`
     mutation DeleteEntityKind($id: ID!, $cascade: Boolean! = false) {
   deleteEntityKind(input: {id: $id, cascade: $cascade})
@@ -39693,6 +39936,43 @@ export function useDeleteLayerMutation(baseOptions?: ApolloReactHooks.MutationHo
 export type DeleteLayerMutationHookResult = ReturnType<typeof useDeleteLayerMutation>;
 export type DeleteLayerMutationResult = Apollo.MutationResult<DeleteLayerMutation>;
 export type DeleteLayerMutationOptions = Apollo.BaseMutationOptions<DeleteLayerMutation, DeleteLayerMutationVariables>;
+export const ReorderLayersDocument = gql`
+    mutation ReorderLayers($input: ReorderLayersInput!) {
+  reorderLayers(input: $input) {
+    id
+    layers {
+      id
+      order
+    }
+  }
+}
+    `;
+export type ReorderLayersMutationFn = Apollo.MutationFunction<ReorderLayersMutation, ReorderLayersMutationVariables>;
+
+/**
+ * __useReorderLayersMutation__
+ *
+ * To run a mutation, you first call `useReorderLayersMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useReorderLayersMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [reorderLayersMutation, { data, loading, error }] = useReorderLayersMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useReorderLayersMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ReorderLayersMutation, ReorderLayersMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ReorderLayersMutation, ReorderLayersMutationVariables>(ReorderLayersDocument, options);
+      }
+export type ReorderLayersMutationHookResult = ReturnType<typeof useReorderLayersMutation>;
+export type ReorderLayersMutationResult = Apollo.MutationResult<ReorderLayersMutation>;
+export type ReorderLayersMutationOptions = Apollo.BaseMutationOptions<ReorderLayersMutation, ReorderLayersMutationVariables>;
 export const CreateMeshLayerDocument = gql`
     mutation CreateMeshLayer($input: CreateMeshLayerInput!) {
   createMeshLayer(input: $input) {
@@ -43172,6 +43452,49 @@ export function usePreviewEntityAtlasLazyQuery(baseOptions?: ApolloReactHooks.La
 export type PreviewEntityAtlasQueryHookResult = ReturnType<typeof usePreviewEntityAtlasQuery>;
 export type PreviewEntityAtlasLazyQueryHookResult = ReturnType<typeof usePreviewEntityAtlasLazyQuery>;
 export type PreviewEntityAtlasQueryResult = Apollo.QueryResult<PreviewEntityAtlasQuery, PreviewEntityAtlasQueryVariables>;
+export const AtlasRegistrationPairDocument = gql`
+    query AtlasRegistrationPair($dataset: ID!, $atlas: ID!) {
+  arrayDataset(id: $dataset) {
+    id
+    name
+    descriptors
+  }
+  atlas(id: $atlas) {
+    id
+    name
+    descriptors
+  }
+}
+    `;
+
+/**
+ * __useAtlasRegistrationPairQuery__
+ *
+ * To run a query within a React component, call `useAtlasRegistrationPairQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAtlasRegistrationPairQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAtlasRegistrationPairQuery({
+ *   variables: {
+ *      dataset: // value for 'dataset'
+ *      atlas: // value for 'atlas'
+ *   },
+ * });
+ */
+export function useAtlasRegistrationPairQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AtlasRegistrationPairQuery, AtlasRegistrationPairQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AtlasRegistrationPairQuery, AtlasRegistrationPairQueryVariables>(AtlasRegistrationPairDocument, options);
+      }
+export function useAtlasRegistrationPairLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AtlasRegistrationPairQuery, AtlasRegistrationPairQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AtlasRegistrationPairQuery, AtlasRegistrationPairQueryVariables>(AtlasRegistrationPairDocument, options);
+        }
+export type AtlasRegistrationPairQueryHookResult = ReturnType<typeof useAtlasRegistrationPairQuery>;
+export type AtlasRegistrationPairLazyQueryHookResult = ReturnType<typeof useAtlasRegistrationPairLazyQuery>;
+export type AtlasRegistrationPairQueryResult = Apollo.QueryResult<AtlasRegistrationPairQuery, AtlasRegistrationPairQueryVariables>;
 export const AttributePlansDocument = gql`
     query AttributePlans($system: ID!, $maxDepth: Int, $maxJoinDepth: Int! = 2) {
   attributePlans(
@@ -45340,6 +45663,44 @@ export function useGetEntityKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type GetEntityKindsQueryHookResult = ReturnType<typeof useGetEntityKindsQuery>;
 export type GetEntityKindsLazyQueryHookResult = ReturnType<typeof useGetEntityKindsLazyQuery>;
 export type GetEntityKindsQueryResult = Apollo.QueryResult<GetEntityKindsQuery, GetEntityKindsQueryVariables>;
+export const GetKindCardsDocument = gql`
+    query GetKindCards($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
+  entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntityKind
+    entityCount
+  }
+}
+    ${ListEntityKindFragmentDoc}`;
+
+/**
+ * __useGetKindCardsQuery__
+ *
+ * To run a query within a React component, call `useGetKindCardsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetKindCardsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetKindCardsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetKindCardsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetKindCardsQuery, GetKindCardsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetKindCardsQuery, GetKindCardsQueryVariables>(GetKindCardsDocument, options);
+      }
+export function useGetKindCardsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetKindCardsQuery, GetKindCardsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetKindCardsQuery, GetKindCardsQueryVariables>(GetKindCardsDocument, options);
+        }
+export type GetKindCardsQueryHookResult = ReturnType<typeof useGetKindCardsQuery>;
+export type GetKindCardsLazyQueryHookResult = ReturnType<typeof useGetKindCardsLazyQuery>;
+export type GetKindCardsQueryResult = Apollo.QueryResult<GetKindCardsQuery, GetKindCardsQueryVariables>;
 export const KindFeaturesDocument = gql`
     query KindFeatures($id: ID!) {
   entityKind(id: $id) {
@@ -47065,6 +47426,123 @@ export function useThingOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type ThingOptionsQueryHookResult = ReturnType<typeof useThingOptionsQuery>;
 export type ThingOptionsLazyQueryHookResult = ReturnType<typeof useThingOptionsLazyQuery>;
 export type ThingOptionsQueryResult = Apollo.QueryResult<ThingOptionsQuery, ThingOptionsQueryVariables>;
+export const StructureMarksDocument = gql`
+    query StructureMarks($entity: ID!) {
+  instanceMentions(
+    filters: {entity: $entity, verb: MARKS}
+    pagination: {limit: 100}
+  ) {
+    id
+    feature
+    createdAt
+    acquiredAt
+    measurement {
+      ...ListEvent
+    }
+    over {
+      id
+      name
+    }
+    annotation {
+      id
+      name
+      kind
+      vectors
+      strokeColor
+      collection {
+        id
+        name
+        scene {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+    ${ListEventFragmentDoc}`;
+
+/**
+ * __useStructureMarksQuery__
+ *
+ * To run a query within a React component, call `useStructureMarksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useStructureMarksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useStructureMarksQuery({
+ *   variables: {
+ *      entity: // value for 'entity'
+ *   },
+ * });
+ */
+export function useStructureMarksQuery(baseOptions: ApolloReactHooks.QueryHookOptions<StructureMarksQuery, StructureMarksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<StructureMarksQuery, StructureMarksQueryVariables>(StructureMarksDocument, options);
+      }
+export function useStructureMarksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StructureMarksQuery, StructureMarksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<StructureMarksQuery, StructureMarksQueryVariables>(StructureMarksDocument, options);
+        }
+export type StructureMarksQueryHookResult = ReturnType<typeof useStructureMarksQuery>;
+export type StructureMarksLazyQueryHookResult = ReturnType<typeof useStructureMarksLazyQuery>;
+export type StructureMarksQueryResult = Apollo.QueryResult<StructureMarksQuery, StructureMarksQueryVariables>;
+export const RecentSamplesDocument = gql`
+    query RecentSamples($limit: Int = 6) {
+  entities(
+    filters: {category: [SPECIMEN]}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    id
+    name
+    createdAt
+    kind {
+      id
+      key
+      label
+      category
+      symbol {
+        ...KindSymbolRef
+      }
+    }
+    partOf {
+      id
+      name
+    }
+  }
+}
+    ${KindSymbolRefFragmentDoc}`;
+
+/**
+ * __useRecentSamplesQuery__
+ *
+ * To run a query within a React component, call `useRecentSamplesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRecentSamplesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRecentSamplesQuery({
+ *   variables: {
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useRecentSamplesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<RecentSamplesQuery, RecentSamplesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RecentSamplesQuery, RecentSamplesQueryVariables>(RecentSamplesDocument, options);
+      }
+export function useRecentSamplesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RecentSamplesQuery, RecentSamplesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RecentSamplesQuery, RecentSamplesQueryVariables>(RecentSamplesDocument, options);
+        }
+export type RecentSamplesQueryHookResult = ReturnType<typeof useRecentSamplesQuery>;
+export type RecentSamplesLazyQueryHookResult = ReturnType<typeof useRecentSamplesLazyQuery>;
+export type RecentSamplesQueryResult = Apollo.QueryResult<RecentSamplesQuery, RecentSamplesQueryVariables>;
 export const NextThingNameDocument = gql`
     query NextThingName($kind: ID!) {
   nextThingName(kind: $kind)
@@ -47098,10 +47576,10 @@ export function useNextThingNameLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type NextThingNameQueryHookResult = ReturnType<typeof useNextThingNameQuery>;
 export type NextThingNameLazyQueryHookResult = ReturnType<typeof useNextThingNameLazyQuery>;
 export type NextThingNameQueryResult = Apollo.QueryResult<NextThingNameQuery, NextThingNameQueryVariables>;
-export const SampleEntityOptionsDocument = gql`
-    query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
+export const EntityPickerOptionsDocument = gql`
+    query EntityPickerOptions($search: String, $kinds: [ID!], $category: [KindCategory!], $values: [ID!]) {
   options: entities(
-    filters: {search: $search, kinds: $kinds, ids: $values}
+    filters: {search: $search, kinds: $kinds, category: $category, ids: $values}
     pagination: {limit: 20}
   ) {
     value: id
@@ -47115,34 +47593,35 @@ export const SampleEntityOptionsDocument = gql`
     `;
 
 /**
- * __useSampleEntityOptionsQuery__
+ * __useEntityPickerOptionsQuery__
  *
- * To run a query within a React component, call `useSampleEntityOptionsQuery` and pass it any options that fit your needs.
- * When your component renders, `useSampleEntityOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useEntityPickerOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEntityPickerOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useSampleEntityOptionsQuery({
+ * const { data, loading, error } = useEntityPickerOptionsQuery({
  *   variables: {
  *      search: // value for 'search'
  *      kinds: // value for 'kinds'
+ *      category: // value for 'category'
  *      values: // value for 'values'
  *   },
  * });
  */
-export function useSampleEntityOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>) {
+export function useEntityPickerOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<EntityPickerOptionsQuery, EntityPickerOptionsQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>(SampleEntityOptionsDocument, options);
+        return ApolloReactHooks.useQuery<EntityPickerOptionsQuery, EntityPickerOptionsQueryVariables>(EntityPickerOptionsDocument, options);
       }
-export function useSampleEntityOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>) {
+export function useEntityPickerOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<EntityPickerOptionsQuery, EntityPickerOptionsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>(SampleEntityOptionsDocument, options);
+          return ApolloReactHooks.useLazyQuery<EntityPickerOptionsQuery, EntityPickerOptionsQueryVariables>(EntityPickerOptionsDocument, options);
         }
-export type SampleEntityOptionsQueryHookResult = ReturnType<typeof useSampleEntityOptionsQuery>;
-export type SampleEntityOptionsLazyQueryHookResult = ReturnType<typeof useSampleEntityOptionsLazyQuery>;
-export type SampleEntityOptionsQueryResult = Apollo.QueryResult<SampleEntityOptionsQuery, SampleEntityOptionsQueryVariables>;
+export type EntityPickerOptionsQueryHookResult = ReturnType<typeof useEntityPickerOptionsQuery>;
+export type EntityPickerOptionsLazyQueryHookResult = ReturnType<typeof useEntityPickerOptionsLazyQuery>;
+export type EntityPickerOptionsQueryResult = Apollo.QueryResult<EntityPickerOptionsQuery, EntityPickerOptionsQueryVariables>;
 export const PinnedEntityKindsDocument = gql`
     query PinnedEntityKinds {
   entityKinds(

@@ -1,9 +1,13 @@
 import { outOfScene } from "@/mikro/lib/scene/sceneLayerCache";
 import { isStagedLayerId, useStagedLayersStoreApi } from "../../platform/float/stagedLayerStore";
 import { useDialog } from "@/core/dialogs/registry";
-import { useDeleteLayerMutation } from "@/mikro/api/graphql";
+import { useDeleteLayerMutation, useReorderLayersMutation } from "@/mikro/api/graphql";
 import type { SceneLayerFragment } from "../../platform/model/layerGuards";
-import { Fragment, useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { GripVertical } from "lucide-react";
+import { SortableList, type SortableRowProps } from "@/core/dnd/SortableList";
+import { restacked } from "./layerOrder";
 import { reportErrorAs } from "@/core/notify";
 import { LongCommitProfiler } from "../../platform/perf/commitProfiler";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
@@ -26,6 +30,58 @@ const ADD_BUTTON =
 // `memo(LayerCard)`, so every bucket crossing during a zoom re-rendered the
 // card's whole render-graph editor subtree (measured 54–174 ms commits, the
 // sidebar's share of gesture jank).
+
+const cardKey = (card: { key: string }) => card.key;
+
+/**
+ * A card that can be dragged to another place in the stack, by its grip only: the
+ * card is draggable while the grip is held and not otherwise, so its sliders and
+ * fields keep their own drags. The other cards part around it (framer's `layout`).
+ */
+const SortableCard = ({ row, children }: { row: SortableRowProps; children: ReactNode }) => {
+  const node = useRef<HTMLElement | null>(null);
+  const held = useRef(false);
+  const attach = row.ref;
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      attach(element);
+      node.current = element;
+      // The engine marks a source draggable as it attaches; only the grip makes it so.
+      if (element && !held.current) element.setAttribute("draggable", "false");
+    },
+    [attach],
+  );
+  const hold = () => {
+    held.current = true;
+    node.current?.setAttribute("draggable", "true");
+    // Let go, or the drag it started ended: the card's own drags are its fields' again.
+    const release = () => {
+      held.current = false;
+      node.current?.setAttribute("draggable", "false");
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("dragend", release, true);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("dragend", release, true);
+  };
+  return (
+    <motion.div
+      ref={ref}
+      layout="position"
+      transition={{ duration: 0.15 }}
+      className="group/sortable pointer-events-auto relative min-w-0 pl-3 dragging:opacity-30"
+    >
+      <span
+        title="Drag to restack: lower in the list draws on top"
+        className="absolute left-0 top-1.5 cursor-grab rounded-sm text-foreground/0 transition-colors hover:text-foreground/80 active:cursor-grabbing group-hover/sortable:text-foreground/40"
+        onPointerDown={hold}
+      >
+        <GripVertical className="h-3 w-3" />
+      </span>
+      {children}
+    </motion.div>
+  );
+};
 
 export const LayerControlPanel = ({
   sceneId,
@@ -116,9 +172,9 @@ export const LayerControlPanel = ({
   // pre-partitioned array per typename here, which is what stopped scaling at
   // nine of them.
   //
-  // Cards are GROUPED BY RANK rather than interleaved by the scene's `order`:
-  // the two lists are normalized differently, and a stable block order beats a
-  // merged one that would reshuffle as either side changes.
+  // Cards are in the SCENE'S order, back to front, whichever of the two lists
+  // each is read from: the order is the user's now (drag a card by its grip,
+  // `reorderLayers`), so a block order by kind would hide what they set.
   const cards = useMemo(() => {
     const entries: {
       key: string;
@@ -143,12 +199,47 @@ export const LayerControlPanel = ({
       if (entry.source !== "fragment") continue;
       entries.push({ key: layer.id, rank: entry.rank, entry, layer });
     }
-    // Stable within a rank: `sort` preserves the order each list was walked in,
-    // which is scene order. Staged layers (a float's, saved nowhere) are not
-    // listed: their cards are drawn inline in the float that staged them.
-    const sorted = entries.sort((a, b) => a.rank - b.rank);
+    // Staged layers (a float's, saved nowhere) are not listed: their cards are
+    // drawn inline in the float that staged them.
+    const position = new Map(sceneLayers.map((layer, index) => [layer.id, index]));
+    const at = (key: string) => position.get(key) ?? Number.MAX_SAFE_INTEGER;
+    const sorted = entries.sort((a, b) => at(a.key) - at(b.key));
     return { saved: sorted.filter((card) => !isStagedLayerId(card.key)) };
   }, [layers, sceneLayers, kinds]);
+
+  // A card dropped somewhere else in the list restacks the scene: the server
+  // takes every saved layer, back to front, and answers with the new order,
+  // which rewrites the cached scene's list (the stores reconcile from it). The
+  // optimistic answer moves the card the moment it is let go.
+  const [reorderLayers] = useReorderLayersMutation();
+  const handleReorder = useCallback(
+    (id: string, to: number) => {
+      const saved = sceneLayers.filter((layer) => !isStagedLayerId(layer.id));
+      const next = restacked(
+        saved.map((layer) => layer.id),
+        cards.saved.map((card) => card.key),
+        id,
+        to,
+      );
+      if (!next) return;
+      const typename = new Map(saved.map((layer) => [layer.id, layer.__typename]));
+      void reorderLayers({
+        variables: { input: { scene: sceneId, layers: next } },
+        optimisticResponse: {
+          reorderLayers: {
+            __typename: "Scene",
+            id: sceneId,
+            layers: next.map((layerId, order) => ({
+              __typename: typename.get(layerId)!,
+              id: layerId,
+              order,
+            })),
+          },
+        },
+      }).catch(reportErrorAs("Couldn't reorder the layers"));
+    },
+    [sceneLayers, cards, reorderLayers, sceneId],
+  );
 
   // NO auto-expand: unfolding used to be space-derived (`fitsExpanded`), which
   // meant a rail resize could pop every editor open at once — mounting every
@@ -215,14 +306,25 @@ export const LayerControlPanel = ({
             so the cards stay readable instead of stretching to a full page
             width. `items-start` keeps an unfolded card from dragging its row
             mates taller. */}
-        <div className="grid grid-cols-1 items-start gap-1 @2xl/layers:grid-cols-2 @5xl/layers:grid-cols-3">
-          {cards.saved.map((card) => (
-            <Fragment key={card.key}>{renderCard(card)}</Fragment>
-          ))}
-        </div>
+        {/* The cards and nothing else: their places are measured from this box. */}
+        <SortableList
+          items={cards.saved}
+          getId={cardKey}
+          onReorder={handleReorder}
+          className="grid grid-cols-1 items-start gap-1 @2xl/layers:grid-cols-2 @5xl/layers:grid-cols-3"
+        >
+          {(card, row) => <SortableCard row={row}>{renderCard(card)}</SortableCard>}
+        </SortableList>
 
         {!kinds && (
         <div className="mt-1 flex items-center gap-1 self-end">
+          {/* What was made from (or into) the scene's data, off its lineage graph. */}
+          <button
+            className={ADD_BUTTON}
+            onClick={() => openDialog("addderived", { scene: sceneId })}
+          >
+            + Add derived
+          </button>
           <button
             className={ADD_BUTTON}
             onClick={() =>

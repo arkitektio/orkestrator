@@ -15102,7 +15102,7 @@ export const PeopleDocument = gql`
 export const TasksOnDocument = gql`
     query TasksOn($actedOn: [String!]!) {
   tasks(
-    filters: {actedOn: $actedOn, isDone: false}
+    filters: {actedOn: $actedOn, isDone: false, agentKind: [HUMAN]}
     ordering: [{createdAt: DESC}]
     pagination: {limit: 30}
   ) {

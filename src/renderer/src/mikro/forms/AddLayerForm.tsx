@@ -53,13 +53,9 @@ import {
   PhasorColorMode,
   ProjectionMode,
   useAddLayerChannelsQuery,
-  useAddLayerLensCapabilitiesQuery,
   useAddLayerTemplateSceneQuery,
   useAddLayerLineageQuery,
-  useAddLayerReachableQuery,
   useAddLayerWindowLensesQuery,
-  useAddLayerParentSpacesQuery,
-  useAddLayerWorldGraphQuery,
   useCreateAnnotationLayerMutation,
   useCreateIntensityLayerMutation,
   useCreateLabelLayerMutation,
@@ -78,7 +74,6 @@ import {
 } from "../api/graphql";
 import {
   AnnotationEntry,
-  Capabilities,
   DatasetEntry,
   Entry,
   LAYER_KIND_INFO,
@@ -107,7 +102,7 @@ import {
   type StagedScene,
 } from "./addLayer/engine";
 import { channelRows, initialPick, lookOf, type ChannelRow } from "./addLayer/channels";
-import { capabilitiesFrom } from "./addLayer/stageLens";
+import { useAddLayerWorld } from "./addLayer/useAddLayerWorld";
 import {
   channelLensOf,
   lensLayerRequest,
@@ -115,10 +110,8 @@ import {
   type LensLayerLenses,
 } from "./addLayer/lensLayer";
 import {
-  graphFromComponent,
   datasetKey,
   graphFromLineage,
-  parentSpaceIds,
   mergeGraphs,
   type DerivationGraph,
 } from "./addLayer/spaceGraph";
@@ -1467,66 +1460,8 @@ const AddLayerFormInner = (props: AddLayerProps) => {
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<Source | null>(null);
 
-  // The scene: its world, the server's own placeability answer (the set
-  // `placeableIn` answers with, so the picker and the create mutations cannot
-  // disagree about what is offerable), and what is already staged.
-  const { data, loading } = useAddLayerReachableQuery({
-    variables: { scene: props.scene },
-  });
-  const world = data?.scene.worldCoordinateSystem;
-
-  // The world's component — every space it relates to, every edge between
-  // them, who lives where — from which the picker walks the CHILDREN down
-  // from the world: the grids registered into it, the derived datasets, crops
-  // and levels landing in those, and so on. The structure every row and every
-  // ranking is read off.
-  const { data: componentData, loading: componentLoading } = useAddLayerWorldGraphQuery({
-    variables: { world: world?.id ?? "", maxDepth: 6 },
-    skip: !world,
-  });
-  const placeable = useMemo(
-    () => new Set(world?.placedSystems.map((space) => space.id) ?? []),
-    [world],
-  );
-  // The parents of what the world holds: the component stops at the world, so
-  // their spaces are asked for on their own, the placeable ones only.
-  const parentIds = useMemo(
-    () =>
-      componentData
-        ? parentSpaceIds(graphFromComponent(componentData.coordinateGraph)).filter((id) => placeable.has(id))
-        : [],
-    [componentData, placeable],
-  );
-  const { data: parentData } = useAddLayerParentSpacesQuery({
-    variables: { ids: parentIds },
-    skip: parentIds.length === 0,
-  });
-  const graph = useMemo(
-    () =>
-      componentData
-        ? graphFromComponent(componentData.coordinateGraph, parentData?.coordinateSystems ?? [])
-        : undefined,
-    [componentData, parentData],
-  );
-
-  // Which of those lenses the server would draw, and which of them are labels.
-  // Asked of the SPACE, not the scene: every scene over one world offers the
-  // same candidates, so a scene-shaped argument would ask for more than the
-  // answer depends on.
-  const { data: capabilityData } = useAddLayerLensCapabilitiesQuery({
-    variables: { space: world?.id ?? "" },
-    skip: !world,
-  });
-
-  const capabilities: Capabilities = useMemo(
-    () => capabilitiesFrom(capabilityData),
-    [capabilityData],
-  );
-
-  const staged = useMemo(
-    () => stagedFromLayers(data?.scene.layers ?? []),
-    [data?.scene.layers],
-  );
+  // The scene, its world's derivation graph, what the server would draw, what is staged.
+  const { data, loading, world, componentLoading, placeable, graph, capabilities, staged } = useAddLayerWorld(props.scene);
 
   // The windowed lenses of the tables, meshes, networks and annotation
   // collections reachable from this world, filed by container: what each of

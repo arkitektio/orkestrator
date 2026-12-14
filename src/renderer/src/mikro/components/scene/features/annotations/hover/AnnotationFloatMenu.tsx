@@ -1,5 +1,19 @@
 import { useState } from "react";
-import { DatabaseIcon, EyeIcon, ImageIcon, InfoIcon, LayersIcon, Link2Icon, PinIcon, RulerIcon, ShapesIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import {
+  DatabaseIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  ImageIcon,
+  InfoIcon,
+  LayersIcon,
+  Link2Icon,
+  PinIcon,
+  RulerIcon,
+  ShapesIcon,
+} from "lucide-react";
+
+import { MikroAnnotation } from "@/core/linkers";
 
 import { useWhatItIs, WhatItIs } from "@/mikro/components/entity/EntitiesSection";
 
@@ -43,6 +57,8 @@ const NOTHING = () => {};
  *   here (on the shape alone when nothing is visible).
  * - **Derived**: what was cut, computed or refined from it, each stageable.
  * - **Details**: its description, where it is pinned, what it was made from.
+ * - **Open**: the shape's own page (a command, not a pane). Only once the server knows the
+ *   shape: one still being drawn has no page.
  *
  * The shape's question (`GetAnnotationInfo`) is asked here, once, so the rows
  * can say how much each pane holds.
@@ -78,6 +94,7 @@ export const AnnotationFloatMenu = ({
   const dataLayerName = useDataLayerName();
   const target = { kind: "annotation" as const, id: roi.id };
   const whatItIs = useWhatItIs(target);
+  const navigate = useNavigate();
 
   const entries: FloatMenuEntry[] = [
     {
@@ -163,6 +180,15 @@ export const AnnotationFloatMenu = ({
       // what it was made from, and a description too long for two lines.
       hidden: !info || !hasDetails(info) || (!info.description && info.derivedFrom.length === 0),
       content: () => (info ? <AnnotationDetails info={info} /> : pending),
+    },
+    {
+      id: "open",
+      label: "Open",
+      icon: ExternalLinkIcon,
+      hint: "its page",
+      hidden: !info,
+      content: () => null,
+      action: () => navigate(MikroAnnotation.linkBuilder(roi.id)),
     },
   ];
 

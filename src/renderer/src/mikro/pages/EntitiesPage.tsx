@@ -8,9 +8,11 @@ import { useKnowledgeFilters, useUrlPick } from "../components/knowledge/filters
 import {
   CategoryPicker,
   categoryOf,
+  EntityPicker,
   KindPicker,
   ProjectPicker,
   ProtocolPicker,
+  SPECIMEN_CATEGORIES,
   StoragePicker,
 } from "../components/knowledge/pickers";
 import { EntityList } from "../components/lists/KnowledgeLists";
@@ -26,7 +28,9 @@ const Page = () => {
   const carries = useUrlPick("carries");
   // Where it is: its own placement, else that of the nearest thing it is part of.
   const storage = useUrlPick("storedIn");
-  const picks = [category, kind, project, protocol, carries, storage];
+  // What it is in: the parts of a specimen, at any depth (a slice's cells, a mouse's slices).
+  const within = useUrlPick("within");
+  const picks = [category, kind, project, protocol, carries, storage, within];
   const { base, ordering, bar } = useKnowledgeFilters({
     placeholder: "Search entities…",
     sorts: { createdAt: "Date created", name: "Name" },
@@ -43,8 +47,9 @@ const Page = () => {
       ...(protocol.value ? { underwent: { protocol: protocol.value } } : {}),
       ...(carries.value ? { carries: carries.value } : {}),
       ...(storage.value ? { storedIn: { storage: storage.value, deep: true } } : {}),
+      ...(within.value ? { partOf: { entity: within.value } } : {}),
     }),
-    [base, picked, kind.value, project.value, protocol.value, carries.value, storage.value],
+    [base, picked, kind.value, project.value, protocol.value, carries.value, storage.value, within.value],
   );
 
   return (
@@ -85,6 +90,7 @@ const Page = () => {
             <ProtocolPicker pick={protocol} defaultLabel="Underwent anything" />
             <KindPicker pick={carries} label="Carries" defaultLabel="Carries anything" icon={Droplet} />
             <StoragePicker pick={storage} />
+            <EntityPicker pick={within} category={SPECIMEN_CATEGORIES} label="Contained by" defaultLabel="In anything" />
           </>,
         )}
         <EntityList filters={filters} ordering={ordering as EntityOrder[]} />

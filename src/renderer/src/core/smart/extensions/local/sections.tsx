@@ -67,7 +67,9 @@ const SEARCH_BAR_ACTIONS: Record<
 > = {
   // The "private" link names neither server nor organization: the one to post in public.
   copylink: { label: "Share", icon: Share2, alternatives: { copyprivatelink: "Share public link" } },
-  navigate: { alternatives: { opentotheside: "Open to the right", newtab: undefined, popout: undefined } },
+  navigate: {
+    alternatives: { opentotheside: "Open to the right", openlinked: "Open linked to the right", newtab: undefined, popout: undefined },
+  },
 };
 
 const useActionState = (context: SmartSectionContext) =>

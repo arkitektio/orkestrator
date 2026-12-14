@@ -108,8 +108,11 @@ export const TabOutlet = ({ routes }: { routes: React.ReactNode }) => {
   const warmTabs = useWarmTabs();
   const activeId = useActiveTabId();
   const split = useSplit();
-  const { focus } = useTabActions();
+  const { focus, setSidebar } = useTabActions();
   const ratio = useSplitRatio();
+  // The pane in link mode, if one is: its links open in the other (`TabRecord.sidebar`).
+  const linkedId = split ? [split.left, split.right].find((id) => warmTabs.find((t) => t.id === id)?.sidebar) : undefined;
+  const linked = split && linkedId ? (linkedId === split.left ? "left" : "right") : undefined;
 
   const paneOf = (id: string): TabPane | null =>
     split ? (split.left === id ? "left" : split.right === id ? "right" : null) : null;
@@ -174,7 +177,14 @@ export const TabOutlet = ({ routes }: { routes: React.ReactNode }) => {
           </div>
         );
       })}
-      {split && <SplitDivider ratio={ratio} onChange={setSplitRatio} />}
+      {split && (
+        <SplitDivider
+          ratio={ratio}
+          onChange={setSplitRatio}
+          linked={linked}
+          onUnlink={linkedId ? () => setSidebar(linkedId, false) : undefined}
+        />
+      )}
     </>
   );
 };

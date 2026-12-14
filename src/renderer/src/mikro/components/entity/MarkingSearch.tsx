@@ -1,10 +1,14 @@
 import { useDebounce } from "@uidotdev/usehooks";
-import { PackagePlus, Plus, Tag } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronsUp, PackagePlus, Plus } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/core/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
 import { useHasRoles } from "@/core/connection/roles";
+import { DialogDismissedError } from "@/core/dialogs/DialogProvider";
 import { useDialog } from "@/core/dialogs/registry";
+import { reportError } from "@/core/notify";
+import type { PickedMarking } from "../../forms/entity/CreateMarkingFeatureForm";
 import { ErrorNote } from "@/core/ui/error-note";
 import {
   type AnnotationKind,
@@ -14,20 +18,22 @@ import {
   type MarkableFeaturesQuery,
   type MarkableInInput,
   type MarkingOptionsQuery,
-  useAddKindFeatureMutation,
+  useAddKindContainsMutation,
   useGetEntitiesQuery,
   useMarkableFeaturesQuery,
   useMarkingOptionsQuery,
   useMarkingSamplesQuery,
 } from "../../api/graphql";
-import { CURATOR_ROLES, featureKeyOf, featureLabel, linkableOf } from "./features";
+import { CURATOR_ROLES, featureLabel } from "./features";
 import { FeatureSymbol } from "./FeatureSymbol";
-import { type MarkingSample, markingLabel, samplesOf, scopesOf } from "./markingSamples";
+import { type MarkingPlace, type MarkingSample, markingLabel, samplesOf, scopesOf } from "./markingSamples";
 
 /** How far up its lineage the data looks for the sample it shows: a mask answers with its image's. */
 const SAMPLES_UP = 4;
 
 export type MarkingOption = MarkingOptionsQuery["options"][number];
+/** What marking an existing structure needs: its id, the feature and how it reads. */
+export type ExistingMarking = Pick<MarkingOption, "entity" | "feature" | "label">;
 
 /** A structure not made yet: made with its first mark, in `within`. */
 export type NewMarking = {
@@ -53,14 +59,18 @@ type FeatureKind = NonNullable<MarkableFeature["kind"]>;
 type NewRow = { key: string; kind: FeatureKind; feature: MarkableFeature };
 
 /** Where the structure kinds are looked for: the place picked, and the data the shape is drawn on. */
+// `ownKind`: what that place's own kind may hold, not what the things it is part of may:
+// the specimen's list stays the specimen's, and each step of "More, from …" its own.
 const markableInOf = (start: LineageRootInput, within: string): MarkableInInput => ({
   specimen: within,
+  ownKind: true,
   dataset: start.kind === LineageNodeKind.Dataset ? start.id : undefined,
   collection: start.kind === LineageNodeKind.AnnotationCollection ? start.id : undefined,
 });
 
-/** What refreshes once a kind has a new feature. */
-const AFTER_FEATURE = ["MarkableFeatures", "MarkingOptions", "GetEntityKind", "KindFeatures", "EntityKindFeatures"];
+/** The Entities page, narrowed to the structures in a place (at any depth). */
+export const structuresInLink = (within: string) =>
+  `/mikro/entities?${new URLSearchParams({ category: KindCategory.Structure, within }).toString()}`;
 
 /**
  * What a shape (drawn, or about to be) can be marked as: the features of the STRUCTUREs
@@ -87,11 +97,12 @@ export const MarkingSearch = ({
   /** The place picked, when the caller keeps it (the tool bar does, per scene). */
   within?: string | null;
   onWithin?: (id: string) => void;
-  onExisting: (option: MarkingOption) => void;
+  /** An existing structure's feature: from the list, or made in the new-feature dialog. */
+  onExisting: (option: ExistingMarking) => void;
   onNew: (marking: NewMarking) => void;
   footer?: ReactNode;
   busy?: boolean;
-  /** Called before a dialog opens over the list (adding a structure): a popover closes. */
+  /** Called before a dialog opens over the list (a new feature): a popover closes. */
   onLeave?: () => void;
 }) => {
   const [own, setOwn] = useState<string | null>(null);
@@ -113,14 +124,10 @@ export const MarkingSearch = ({
     );
   if (!sample) return <SamplePicker samples={samples} onPick={pick} />;
 
-  const scopes = scopesOf(sample);
-  const within = scopes.some((scope) => scope.id === picked) ? picked! : sample.id;
   return (
     <MarkingList
       start={start}
       sample={sample}
-      within={within}
-      onWithin={pick}
       annotationKind={annotationKind}
       onExisting={onExisting}
       onNew={onNew}
@@ -146,11 +153,14 @@ const SamplePicker = ({ samples, onPick }: { samples: MarkingSample[]; onPick: (
   </div>
 );
 
+/**
+ * What a shape in `sample` can be, by default only there: the structures in it and new
+ * ones of the kinds its kind contains. What is found further up (the brain, the animal)
+ * is one step away, under "More, from further up" (`FurtherUp`).
+ */
 const MarkingList = ({
   start,
   sample,
-  within,
-  onWithin,
   annotationKind,
   onExisting,
   onNew,
@@ -160,20 +170,20 @@ const MarkingList = ({
 }: {
   start: LineageRootInput;
   sample: MarkingSample;
-  within: string;
-  onWithin: (id: string) => void;
   annotationKind: AnnotationKind | null;
-  onExisting: (option: MarkingOption) => void;
+  onExisting: (option: ExistingMarking) => void;
   onNew: (marking: NewMarking) => void;
   footer?: ReactNode;
   busy?: boolean;
   onLeave?: () => void;
 }) => {
-  const { openDialog } = useDialog();
+  const { awaitDialog } = useDialog();
   const [typed, setTyped] = useState("");
   const search = useDebounce(typed.trim(), 200) || null;
-  const scopes = scopesOf(sample);
-  const place = scopes.find((scope) => scope.id === within) ?? scopes[0];
+  const [more, setMore] = useState(false);
+  const within = sample.id;
+  const place = sample;
+  const furtherUp = scopesOf(sample).slice(1);
 
   const options = useMarkingOptionsQuery({
     variables: { start, within, annotationKind, search },
@@ -205,40 +215,29 @@ const MarkingList = ({
     [declared.data, declared.previousData, bare],
   );
 
-  // A curator names a feature the shape can mark, on a kind already in the place: every
-  // feature of those kinds says which kinds they are (and which keys they have taken).
+  // What this list already offers, so "further up" offers only the rest.
+  const offered = useMemo(
+    () => ({
+      entities: new Set(rows.map((option) => option.entity)),
+      kinds: new Set([...newRows.map((row) => row.kind.id), ...sample.contains]),
+    }),
+    [rows, newRows, sample.contains],
+  );
+  // Nothing fits (or nothing is in the place yet): a curator makes the feature, with its
+  // structure, in a dialog (`createmarkingfeature`). Searched by feature and structure alike.
   const curator = useHasRoles(CURATOR_ROLES);
-  const present = useMarkableFeaturesQuery({ variables: { markableIn }, skip: !curator, fetchPolicy: "cache-and-network" });
-  const [addKindFeature, { loading: adding }] = useAddKindFeatureMutation({ refetchQueries: AFTER_FEATURE });
-  const [addError, setAddError] = useState<unknown>(null);
-  const typedKey = curator && !bare ? featureKeyOf(typed) : null;
-  // Only once the search found nothing: a name being looked for is not one to add.
-  const nothingFound = rows.length === 0 && newRows.length === 0 && !options.loading && !declared.loading;
-  const addRows = useMemo(() => {
-    if (!typedKey || !nothingFound) return [];
-    const kinds = new Map<string, { kind: FeatureKind; keys: Set<string> }>();
-    for (const feature of present.data?.features ?? []) {
-      if (!feature.kind) continue;
-      const entry = kinds.get(feature.kind.id) ?? { kind: feature.kind, keys: new Set<string>() };
-      entry.keys.add(feature.key);
-      kinds.set(feature.kind.id, entry);
-    }
-    return [...kinds.values()]
-      .filter(({ keys }) => !keys.has(typedKey.key))
-      .map(({ kind }) => ({ kind, key: typedKey.key, label: typedKey.label }));
-  }, [present.data, typedKey?.key, typedKey?.label, nothingFound]);
-  const addFeature = (kind: FeatureKind, key: string, label: string | null) => {
-    setAddError(null);
-    addKindFeature({
-      variables: {
-        input: { kind: kind.id, feature: { key, label, linkables: [linkableOf({ identifier: "@mikro/annotation", annotationKind })] } },
-      },
-    }).catch(setAddError);
-  };
-
-  const addStructure = () => {
+  const nothingFits = rows.length === 0 && newRows.length === 0 && !options.loading && !declared.loading;
+  const createFeature = () => {
     onLeave?.();
-    openDialog("createmikroentity", { partOf: within, category: KindCategory.Structure });
+    awaitDialog<PickedMarking, "createmarkingfeature">(
+      "createmarkingfeature",
+      { specimen: sample, annotationKind, name: typed.trim() },
+      { size: "medium" },
+    )
+      .then((picked) => (picked.type === "existing" ? onExisting(picked) : onNew(picked)))
+      .catch((error) => {
+        if (!(error instanceof DialogDismissedError)) reportError(error, "Couldn't mark it");
+      });
   };
   const shape = shapeOf(annotationKind);
 
@@ -246,24 +245,34 @@ const MarkingList = ({
 
   return (
     <div className="grid">
-      {scopes.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
-          <span className="mr-1 text-xs text-muted-foreground">In</span>
-          {scopes.map((scope) => (
-            <Button
-              key={scope.id}
-              variant={scope.id === within ? "secondary" : "ghost"}
-              size="xs"
-              className="h-6 px-2 text-xs"
-              onClick={() => onWithin(scope.id)}
-            >
-              {scope.name}
-            </Button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
+        <span className="mr-1 text-xs text-muted-foreground">In</span>
+        <span className="truncate px-1 text-xs font-medium">{place.name}</span>
+        {/* Every structure in the place picked, on the Entities page: Structures, contained by it. */}
+        <Link
+          to={structuresInLink(within)}
+          onClick={onLeave}
+          className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          Show all
+          <ArrowUpRight className="size-3" />
+        </Link>
+      </div>
+      {more ? (
+        <FurtherUp
+          start={start}
+          sample={sample}
+          scopes={furtherUp}
+          annotationKind={annotationKind}
+          offered={offered}
+          onBack={() => setMore(false)}
+          onExisting={onExisting}
+          onNew={onNew}
+          busy={busy}
+        />
+      ) : (
       <Command shouldFilter={false} className="h-auto rounded-none bg-transparent">
-        <CommandInput placeholder={`Which structure in ${place.name}?`} value={typed} onValueChange={setTyped} disabled={busy} />
+        <CommandInput placeholder={`Which feature, of which structure in ${place.name}?`} value={typed} onValueChange={setTyped} disabled={busy} />
         <CommandList className="max-h-72">
           {rows.length > 0 && (
             <CommandGroup heading={`In ${place.name}`}>
@@ -310,47 +319,216 @@ const MarkingList = ({
               ))}
             </CommandGroup>
           )}
-          {bare && !search && (
+          {nothingFits && !search && inPlace.data && (
             <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">
-              Nothing has been said to be in {place.name} yet. Add what you are marking first (a neuron, a nucleus): then its
-              features are offered here.
+              {bare ? `Nothing has been said to be in ${place.name} yet.` : `No feature in ${place.name} is one ${shape} can mark.`}
             </p>
           )}
-          {!bare && rows.length === 0 && newRows.length === 0 && !search && inPlace.data && options.data && declared.data && (
-            <p className="px-3 pb-1 pt-3 text-xs text-muted-foreground">
-              No structure in {place.name} has a feature {shape} can mark.{" "}
-              {curator ? "Type its name (soma, nucleus) to add it to a kind here." : "A curator adds one on its kind."}
-            </p>
-          )}
-          {addRows.length > 0 && (
-            <CommandGroup heading={`Add to a kind in ${place.name}, for ${shape.replace(/^an? /, "")}s`}>
-              {addRows.map(({ kind, key, label }) => (
-                <CommandItem key={`add:${kind.id}`} value={`add:${kind.id}`} disabled={busy || adding} onSelect={() => addFeature(kind, key, label)}>
-                  <Tag className="mr-2 h-4 w-4 shrink-0" />
+          {inPlace.data && (nothingFits || furtherUp.length > 0) && (
+            <CommandGroup heading={nothingFits ? undefined : "Something else"}>
+              {nothingFits && (
+                <CommandItem
+                  value="create-feature"
+                  disabled={busy || !curator}
+                  onSelect={createFeature}
+                  title={curator ? undefined : "A curator makes new features"}
+                >
+                  <PackagePlus className="mr-2 h-4 w-4 shrink-0" />
                   <span className="truncate">
-                    “{label ?? key}” of {kind.label}
+                    Create new feature{search ? ` “${typed.trim()}”` : ""}…
+                    {!curator && <span className="ml-1 text-xs text-muted-foreground">(curators)</span>}
                   </span>
                 </CommandItem>
-              ))}
+              )}
+              {furtherUp.length > 0 && (
+                <CommandItem value="further-up" disabled={busy} onSelect={() => setMore(true)}>
+                  <ChevronsUp className="mr-2 h-4 w-4 shrink-0" />
+                  <span className="truncate">More, from {furtherUp.map((scope) => scope.name).join(" and ")}…</span>
+                </CommandItem>
+              )}
             </CommandGroup>
           )}
-          {inPlace.data && (
-            <CommandGroup heading={bare ? undefined : "Something else"}>
-              <CommandItem value="add-structure" disabled={busy} onSelect={addStructure}>
-                <PackagePlus className="mr-2 h-4 w-4 shrink-0" />
-                <span className="truncate">{bare ? `Add a structure to ${place.name}…` : `Another structure in ${place.name}…`}</span>
-              </CommandItem>
-            </CommandGroup>
-          )}
-          {rows.length === 0 && newRows.length === 0 && addRows.length === 0 && (busy || search || !inPlace.data) && (
+          {rows.length === 0 && newRows.length === 0 && (busy || !nothingFits || !inPlace.data) && (
             <p className="px-3 py-3 text-center text-xs text-muted-foreground">
-              {busy ? "Marking…" : options.loading || declared.loading || inPlace.loading ? "Looking…" : `Nothing in ${place.name} fits.`}
+              {busy ? "Marking…" : "Looking…"}
             </p>
           )}
         </CommandList>
       </Command>
+      )}
       {footer}
-      <ErrorNote error={addError ?? options.error ?? declared.error ?? inPlace.error} className="px-3 pb-2" />
+      <ErrorNote error={options.error ?? declared.error ?? inPlace.error} className="px-3 pb-2" />
     </div>
+  );
+};
+
+/**
+ * What is found further up the sample's tree (the brain it was cut from, the animal),
+ * one step away from the list. A structure there is marked as it is: it stays where it
+ * is, part of the animal (a neuron runs through many sections). A kind held there is new
+ * in the sample: a curator adds it to what the sample's kind contains, so from then on it
+ * is offered in every one of them, and the new one is made in the sample. Anyone else sees
+ * it, and why they cannot.
+ */
+const FurtherUp = ({
+  start,
+  sample,
+  scopes,
+  annotationKind,
+  offered,
+  onBack,
+  onExisting,
+  onNew,
+  busy,
+}: {
+  start: LineageRootInput;
+  sample: MarkingSample;
+  /** The wider places, nearest first: the sample's sample, its subject. At most two. */
+  scopes: MarkingPlace[];
+  annotationKind: AnnotationKind | null;
+  offered: { entities: ReadonlySet<string>; kinds: ReadonlySet<string> };
+  onBack: () => void;
+  onExisting: (option: ExistingMarking) => void;
+  onNew: (marking: NewMarking) => void;
+  busy?: boolean;
+}) => {
+  const [typed, setTyped] = useState("");
+  const search = useDebounce(typed.trim(), 200) || null;
+  const curator = useHasRoles(CURATOR_ROLES);
+  const [near, far] = scopes;
+  // A fixed pair of asks, one per wider place: there are never more than two.
+  const nearRows = useMarkingOptionsQuery({
+    variables: { start, within: near?.id, annotationKind, search },
+    skip: !near,
+    fetchPolicy: "cache-and-network",
+  });
+  const farRows = useMarkingOptionsQuery({
+    variables: { start, within: far?.id, annotationKind, search },
+    skip: !far,
+    fetchPolicy: "cache-and-network",
+  });
+  const nearKinds = useMarkableFeaturesQuery({
+    variables: { annotationKind, markableIn: markableInOf(start, near?.id ?? ""), search },
+    skip: !near,
+    fetchPolicy: "cache-and-network",
+  });
+  const farKinds = useMarkableFeaturesQuery({
+    variables: { annotationKind, markableIn: markableInOf(start, far?.id ?? ""), search },
+    skip: !far,
+    fetchPolicy: "cache-and-network",
+  });
+  const [addContains] = useAddKindContainsMutation({ refetchQueries: ["MarkingSamples", "MarkableFeatures", "GetEntityKind"] });
+  const [error, setError] = useState<unknown>(null);
+  const [adding, setAdding] = useState(false);
+
+  // Each structure once, under the nearest place it is found in; none the list already has.
+  const existing = useMemo(() => {
+    const seen = new Set(offered.entities);
+    const groups: { scope: MarkingPlace; options: MarkingOption[] }[] = [];
+    for (const [scope, query] of [
+      [near, nearRows],
+      [far, farRows],
+    ] as const) {
+      if (!scope) continue;
+      const options = (query.data ?? query.previousData)?.options.filter((option) => !seen.has(option.entity)) ?? [];
+      options.forEach((option) => seen.add(option.entity));
+      if (options.length) groups.push({ scope, options });
+    }
+    return groups;
+  }, [near, far, nearRows.data, nearRows.previousData, farRows.data, farRows.previousData, offered.entities]);
+
+  // Each kind's feature once; none of a kind the sample's kind already holds.
+  const kinds = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: NewRow[] = [];
+    for (const query of [nearKinds, farKinds]) {
+      for (const feature of (query.data ?? query.previousData)?.features ?? []) {
+        if (!feature.kind || offered.kinds.has(feature.kind.id)) continue;
+        const key = `${feature.kind.id}:${feature.key}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        rows.push({ key, kind: feature.kind, feature });
+      }
+    }
+    return rows;
+  }, [nearKinds.data, nearKinds.previousData, farKinds.data, farKinds.previousData, offered.kinds]);
+
+  const loading = nearRows.loading || farRows.loading || nearKinds.loading || farKinds.loading;
+  const labelOf = ({ kind, feature }: NewRow) =>
+    markingLabel(feature.general ? null : featureLabel(feature), `a new ${kind.label}`);
+
+  /** Adds the kind to what the sample's kind contains, then makes the new one in the sample. */
+  const holdAndMake = (row: NewRow) => {
+    setAdding(true);
+    setError(null);
+    addContains({ variables: { input: { kind: sample.kindId, contains: row.kind.id } } })
+      .then(() =>
+        onNew({
+          kind: row.kind.id,
+          kindLabel: row.kind.label,
+          feature: row.feature.key,
+          featureLabel: row.feature.general ? null : featureLabel(row.feature),
+          label: labelOf(row),
+          within: sample.id,
+        }),
+      )
+      .catch(setError)
+      .finally(() => setAdding(false));
+  };
+
+  return (
+    <Command shouldFilter={false} className="h-auto rounded-none bg-transparent">
+      <div className="flex items-center gap-1 px-1 pt-1">
+        <Button variant="ghost" size="xs" className="h-6 px-1.5 text-xs" onClick={onBack}>
+          <ChevronLeft className="size-3" />
+          {sample.name}
+        </Button>
+      </div>
+      <CommandInput placeholder={`Found in ${scopes.map((scope) => scope.name).join(" or ")}…`} value={typed} onValueChange={setTyped} disabled={busy} />
+      <CommandList className="max-h-72">
+        {existing.map(({ scope, options }) => (
+          <CommandGroup key={scope.id} heading={`In ${scope.name}`}>
+            {options.map((option) => (
+              <CommandItem key={option.value} value={`up:${option.value}`} disabled={option.taken || busy} onSelect={() => onExisting(option)}>
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate">{option.label}</span>
+                  {option.description && <span className="truncate text-xs text-muted-foreground">{option.description}</span>}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{option.taken ? "taken" : null}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+        {kinds.length > 0 && (
+          <CommandGroup heading={`New in ${sample.name}`}>
+            {kinds.map((row) => (
+              <CommandItem
+                key={row.key}
+                value={`hold:${row.key}`}
+                disabled={!curator || busy || adding}
+                onSelect={() => holdAndMake(row)}
+                title={curator ? undefined : `A curator adds ${row.kind.label} to what a ${sample.kindLabel} contains`}
+              >
+                <Plus className="mr-2 h-4 w-4 shrink-0" />
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate">{row.feature.general ? `A new ${row.kind.label}` : labelOf(row)}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {curator
+                      ? `adds ${row.kind.label} to what a ${sample.kindLabel} contains`
+                      : `a curator adds ${row.kind.label} to what a ${sample.kindLabel} contains`}
+                  </span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {existing.length === 0 && kinds.length === 0 && (
+          <p className="px-3 py-3 text-center text-xs text-muted-foreground">
+            {loading ? "Looking…" : `Nothing else in ${scopes.map((scope) => scope.name).join(" or ")} fits.`}
+          </p>
+        )}
+      </CommandList>
+      <ErrorNote error={error} className="px-3 pb-2" />
+    </Command>
   );
 };

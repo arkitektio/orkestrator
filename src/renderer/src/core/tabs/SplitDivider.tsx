@@ -1,4 +1,5 @@
 import { cn } from "@/core/util/utils";
+import { ArrowLeft, ArrowRight, Link2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -27,9 +28,15 @@ import {
 export const SplitDivider = ({
   ratio,
   onChange,
+  linked,
+  onUnlink,
 }: {
   ratio: number;
   onChange: (ratio: number) => void;
+  /** The pane in link mode (`TabRecord.sidebar`): its links open in the other one. */
+  linked?: "left" | "right";
+  /** Ends link mode; the split stays. */
+  onUnlink?: () => void;
 }) => {
   const [dragging, setDragging] = useState(false);
   const frame = useRef<number | null>(null);
@@ -116,6 +123,23 @@ export const SplitDivider = ({
           dragging ? "bg-primary/60" : "bg-transparent group-hover:bg-border",
         )}
       />
+      {linked && onUnlink && (
+        // Link mode, said where the two panes meet, pointing the way links go; a press stops it.
+        <button
+          type="button"
+          data-split-link
+          className="absolute top-3 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-0.5 rounded-full border border-primary/40 bg-background px-1 py-0.5 text-primary shadow-sm hover:bg-muted"
+          title={`Link mode: links in the ${linked} page open in the ${linked === "left" ? "right" : "left"} one. Click to stop.`}
+          aria-label="Stop link mode"
+          onPointerDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onClick={onUnlink}
+        >
+          {linked === "right" && <ArrowLeft className="h-2.5 w-2.5" />}
+          <Link2 className="h-3 w-3" />
+          {linked === "left" && <ArrowRight className="h-2.5 w-2.5" />}
+        </button>
+      )}
     </div>
   );
 };

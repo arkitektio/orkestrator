@@ -61,7 +61,7 @@ export const usePerformAction = (props: {
   const dialog = useDialog();
   // In a sidebar tab, an action's navigation lands in the page beside it.
   const navigate = usePaneNavigate();
-  const { open: openTab, openBeside: openTabBeside } = useTabActions();
+  const { open: openTab, openBeside: openTabBeside, openLinked: openTabLinked } = useTabActions();
   const setSelection = useSelectionSelector((state) => state.setSelection);
   const setBSelection = useSelectionSelector((state) => state.setBSelection);
 
@@ -132,7 +132,7 @@ export const usePerformAction = (props: {
         services: (connection?.serviceMap || {}) as ServiceMap,
         dialog,
         navigate,
-        tabs: { open: openTab, openBeside: openTabBeside },
+        tabs: { open: openTab, openBeside: openTabBeside, openLinked: openTabLinked },
         // Read from the shared window-level tracker instead of per-row listeners.
         modifiers: getModifierState(),
         confirm,

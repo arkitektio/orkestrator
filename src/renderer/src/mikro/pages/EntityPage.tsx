@@ -1,15 +1,27 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { MikroEntity, MikroEntityKind } from "@/core/linkers";
+import { MikroEntity, MikroEntityKind, MikroScene } from "@/core/linkers";
+import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Switch } from "@/core/ui/switch";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { cn } from "@/core/util/utils";
-import { ArrowDownUp, BrainCircuit, Check, Plus } from "lucide-react";
+import { ArrowDownUp, Box, BrainCircuit, Check, Eye, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { BehaviourType, EntityGraphRootKind, useGetEntityQuery, useGetEntityStorageQuery, useGetInstanceMentionsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  BehaviourType,
+  type DetailEntityFragment,
+  EntityGraphRootKind,
+  KindCategory,
+  useGetEntityQuery,
+  useAutoVisualizeMutation,
+  useGetEntityStorageQuery,
+  useGetInstanceMentionsQuery,
+  useStructureMarksQuery,
+  useSuggestedAtlasesQuery,
+} from "../api/graphql";
 import { EntityPlaceLine } from "../components/storage/EntityStorage";
 import { EntityGraphButton } from "../components/entitygraph/EntityGraphButton";
 import { entityAtlasLink } from "../components/atlas/links";
@@ -19,7 +31,7 @@ import { EntityAttributes } from "../components/entity/EntityAttributes";
 import { EntityProjects } from "../components/entity/EntityKnowledge";
 import { RelationsPanel } from "../components/entity/RelationsPanel";
 import { ancestorsOf } from "../components/entity/entityFacts";
-import { EntityTimeline } from "../components/entity/EntityTimeline";
+import { EntityTimeline, seenInOneMeasurement } from "../components/entity/EntityTimeline";
 import { RecordEventButton } from "../components/entity/RecordEventButton";
 import { ScalarTable } from "../components/entity/ScalarTable";
 import { KindTile } from "../components/entity/kindIcons";
@@ -30,6 +42,7 @@ import { MentionSource } from "../components/entity/MentionSource";
 import { featureTag } from "../components/entity/features";
 import { EntityMeasured } from "../components/lineage/MeasuredSection";
 import { MIKRO_HELP } from "../help";
+import { visualizationLink } from "../lib/visualize";
 
 /** A quiet on/off in a section's heading: says what it adds, ticked while it does. */
 const Including = ({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) => (
@@ -118,6 +131,44 @@ const OpenInAtlas = ({ entity }: { entity: string }) => {
   );
 };
 
+/**
+ * Its frame (a specimen's main space) in a scene: "Open in scene" when the frame has one
+ * (the newest), else "Visualize in scene", which stages one over the frame the way a
+ * coordinate system's own page does (`autoVisualize`) and opens it. Nothing without a frame.
+ */
+const FrameSceneButton = ({ frame }: { frame: DetailEntityFragment["frame"] }) => {
+  const navigate = useNavigate();
+  const [visualize, { loading }] = useAutoVisualizeMutation({
+    // The frame has a scene now: the button turns into "Open in scene".
+    refetchQueries: ["GetEntity"],
+  });
+  if (!frame) return null;
+  const scene = frame.scenes[0];
+  if (scene)
+    return (
+      <Button variant="outline" size="sm" asChild>
+        <MikroScene.DetailLink object={scene} title={`Open ${scene.name}, in ${frame.name}`}>
+          <Box className="mr-1 h-3 w-3" /> Open in scene
+        </MikroScene.DetailLink>
+      </Button>
+    );
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={loading}
+      title={`Make a scene over ${frame.name}`}
+      onClick={() =>
+        void visualize({ variables: { input: { coordinateSystem: frame.id } } })
+          .then(({ data }) => data && navigate(visualizationLink(data.autoVisualize)))
+          .catch(reportErrorAs("Couldn't visualize it in a scene"))
+      }
+    >
+      <Eye className="mr-1 h-3 w-3" /> {loading ? "Visualizing…" : "Visualize in scene"}
+    </Button>
+  );
+};
+
 export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
   const entity = data.entity;
   const { openDialog } = useDialog();
@@ -137,6 +188,12 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
   const storable = storing ? (storing.storageConditions ?? null) : false;
   // Where it was kept: each move is on the timeline.
   const { data: storage } = useGetEntityStorageQuery({ variables: { id: entity.id } });
+  // A structure (a cell, an AIS) undergoes no protocol: it is seen, in the shapes marking it
+  // and the measurements under them. Its page tells that, not a story of events.
+  const structure = entity.kind.category === KindCategory.Structure;
+  const { data: marks } = useStructureMarksQuery({ variables: { entity: entity.id }, skip: !structure });
+  // Seen in one measurement only: a card, nothing to order in time.
+  const seenOnce = structure && seenInOneMeasurement(marks?.instanceMentions ?? [], entity.measurements);
 
   return (
     <MikroEntity.ModelPage
@@ -153,6 +210,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
           </Button>
           <EntityGraphButton kind={EntityGraphRootKind.Entity} id={entity.id} view="lineage" />
           <EntityGraphButton kind={EntityGraphRootKind.Entity} id={entity.id} view="relations" />
+          <FrameSceneButton frame={entity.frame} />
           <OpenInAtlas entity={entity.id} />
           <MikroEntity.ObjectButton alwaysShow object={entity} />
         </>
@@ -204,10 +262,11 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
 
         <EntityAttributes entity={entity} history={entity.attributeHistory} onlySet />
 
-        {/* The middle of the page: what happened to it, read as a story (oldest first) unless flipped, and where to add the next. */}
+        {/* The middle of the page: what happened to it, read as a story (oldest first) unless flipped, and where to add the next.
+            A structure's is where it was seen: each shape marking it, and the measurement under it. */}
         <Panel
           plain
-          title="Timeline"
+          title={structure ? "Seen in" : "Timeline"}
           actions={
             <>
               {entity.partOf && (
@@ -225,29 +284,37 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
                   <span className={inherited ? "text-foreground" : undefined}>Lineage</span>
                 </label>
               )}
-              <button
-                type="button"
-                onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title={order === "newest" ? "Read it as a story, oldest first" : "Newest first"}
-              >
-                <ArrowDownUp className="h-3 w-3" />
-                {order === "newest" ? "Newest first" : "Oldest first"}
-              </button>
-              <RecordEventButton entity={entity.id} quiet />
+              {!seenOnce && (
+                <button
+                  type="button"
+                  onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
+                  className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  title={order === "newest" ? "Read it as a story, oldest first" : "Newest first"}
+                >
+                  <ArrowDownUp className="h-3 w-3" />
+                  {order === "newest" ? "Newest first" : "Oldest first"}
+                </button>
+              )}
+              {!structure && <RecordEventButton entity={entity.id} quiet />}
             </>
           }
         >
           <EntityTimeline
             entityId={entity.id}
-            history={entity.history}
+            history={structure ? [] : entity.history}
             measurements={entity.measurements}
+            marks={marks?.instanceMentions ?? []}
             changes={entity.attributeHistory}
             placements={storage?.entity.placements ?? []}
             ancestors={ancestorIds}
             parts={partIds}
             inherited={inherited}
             order={order}
+            empty={
+              structure
+                ? "Not marked on any image yet. Say which structure a shape shows from the shape's Knowledge sidebar."
+                : undefined
+            }
           />
         </Panel>
 

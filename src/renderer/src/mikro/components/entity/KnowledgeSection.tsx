@@ -29,27 +29,18 @@ import {
   useDeleteInstanceMentionMutation,
   useGetInstanceMentionsQuery,
 } from "../../api/graphql";
+import { AtlasPrompt } from "../atlas/AtlasPrompt";
 import { anyOf, useClassified } from "./EntitiesSection";
 import { AboutEntity } from "./EntityKnowledge";
 import { featureTag } from "./features";
 import { LinkFeature } from "./LinkFeature";
-import { instanceFilterOf, type MentionTarget, targetOf } from "./mentionTargets";
+import { instanceFilterOf, LINEAGE_KIND, type MentionTarget, SUBJECTS_UP, targetOf } from "./mentionTargets";
 
 /** Past this many, a data page names the further things it is about instead of unfolding each. */
 const UNFOLDED = 3;
-/** How far up its lineage a page looks for what its data is about. */
-const SUBJECTS_UP = 4;
-
-const LINEAGE_KIND: Record<MentionTarget["kind"], LineageNodeKind> = {
-  dataset: LineageNodeKind.Dataset,
-  table: LineageNodeKind.TableDataset,
-  sparse: LineageNodeKind.SparseDataset,
-  scalar: LineageNodeKind.ScalarDataset,
-  annotation: LineageNodeKind.Annotation,
-};
 
 /** What a mention's change is refetched through, wherever this data shows it. */
-const AFTER_UNLINK = ["GetInstanceMentions", "GetEntity", "DataSubjects", "ChannelLabelling"];
+const AFTER_UNLINK = ["GetInstanceMentions", "GetEntity", "DataSubjects", "ChannelLabelling", "SuggestedAtlases", "StructureMarks"];
 
 type Subject = DataSubjectsQuery["subjects"][number];
 type Via = NonNullable<Subject["via"]>;
@@ -147,7 +138,9 @@ const AndMore = ({ rest }: { rest: readonly { mention: ListInstanceMentionFragme
 
 /**
  * Data's knowledge: the sample it measures, unfolded (where it is kept, its story, projects
- * and attributes), with "Delete as measurement" at the top right. Derived data (a mask, a
+ * and attributes), with "Delete as measurement" at the top right. An image that lies in no
+ * atlas region while its sample has an atlas says so first, with the way to register it.
+ * Derived data (a mask, a
  * table measured on an image, a crop) says nothing of its own and shows its source's sample,
  * through that source. While nothing is known either way, the search to link one fills the
  * sidebar.
@@ -162,6 +155,7 @@ const DataKnowledge = ({ target }: { target: MentionTarget }) => {
   }
   return (
     <div className="grid gap-6 p-3">
+      {target.kind === "dataset" && <AtlasPrompt dataset={target.id} />}
       {groups.slice(0, UNFOLDED).map(({ entity, entries }) => {
         const own = entries.filter((entry) => entry.depth === 0).map((entry) => entry.mention);
         const via = entries.find((entry) => entry.via)?.via;

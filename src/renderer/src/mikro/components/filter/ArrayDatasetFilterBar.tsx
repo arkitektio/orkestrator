@@ -39,7 +39,7 @@ import {
 } from "../../api/graphql";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 import { AppFilter } from "./AppFilter";
-import { useSampleFilter } from "./SampleFilter";
+import { useSpecimenFilter } from "./SpecimenFilter";
 
 const SORT_FIELDS = ["createdAt", "name", "id"] as const;
 const SORT_FIELD_LABELS: Record<(typeof SORT_FIELDS)[number], string> = {
@@ -201,8 +201,8 @@ export const useArrayDatasetFilterBar = ({
   const [collaboration, setCollaboration] = useQueryState("collab", parseAsString);
   // The identifier of the app it was made with: `createdWithApp`.
   const [app, setApp] = useQueryState("app", parseAsString);
-  // What the data is about (the sample, a channel): only `measuredArrayDatasets` asks it.
-  const sample = useSampleFilter();
+  // What the data is about (the specimen, a channel): only `measuredArrayDatasets` asks it.
+  const specimen = useSpecimenFilter();
 
   // Debounced so a keystroke does not refetch: the list refetches whenever
   // `filters` changes identity.
@@ -236,12 +236,12 @@ export const useArrayDatasetFilterBar = ({
       ...arrayDatasetPropertyFilters(origin, pyramid, units),
       ...(collaboration ? { inCollaboration: collaboration } : {}),
       ...(app ? { createdWithApp: app } : {}),
-      ...(sample.about ? { about: sample.about } : {}),
-      ...(sample.channel ? { channel: sample.channel } : {}),
+      ...(specimen.about ? { about: specimen.about } : {}),
+      ...(specimen.channel ? { channel: specimen.channel } : {}),
     };
   }, [
-    sample.about,
-    sample.channel,
+    specimen.about,
+    specimen.channel,
     collaboration,
     app,
     debouncedSearch,
@@ -333,7 +333,7 @@ export const useArrayDatasetFilterBar = ({
     units !== "any" ||
     !!collaboration ||
     !!app ||
-    sample.active ||
+    specimen.active ||
     isCustomOrder;
 
   const clear = () => {
@@ -346,7 +346,7 @@ export const useArrayDatasetFilterBar = ({
     setUnits(null);
     setCollaboration(null);
     setApp(null);
-    sample.clear();
+    specimen.clear();
     setSortField(null);
     setSortDirection(null);
   };
@@ -455,7 +455,7 @@ export const useArrayDatasetFilterBar = ({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {sample.pill}
+      {specimen.pill}
 
       <CollaborationFilter value={collaboration} onChange={setCollaboration} />
       <AppFilter value={app} onChange={setApp} kind={LineageNodeKind.Dataset} />
@@ -510,8 +510,8 @@ export const useArrayDatasetFilterBar = ({
       </DropdownMenu>
 
       {filtered && <FilterClear onClear={clear} />}
-      {/* Full width, so the picked sample reads on a line of its own under the row. */}
-      {sample.line && <div className="basis-full">{sample.line}</div>}
+      {/* Full width, so the picked specimen reads on a line of its own under the row. */}
+      {specimen.line && <div className="basis-full">{specimen.line}</div>}
     </div>
   );
 

@@ -23,6 +23,7 @@ import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf,
 import { MarkingSearch } from "./MarkingSearch";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
 import { useKindPicker } from "./pickers";
+import { type RecentSample, RecentSampleLine, RecentSampleList, useRecentSamples } from "./RecentSamples";
 
 type Picked = { id: string; label: string };
 /**
@@ -30,12 +31,17 @@ type Picked = { id: string; label: string };
  * link leaves no thing behind.
  */
 const NEW = "+new";
-type Link = (entity: string, feature: string, kind: string, name?: string) => Promise<void>;
+/** What a link made: the thing it now names, as the dialog's next step says it. */
+export type Linked = { id: string; name: string };
+export type Link = (entity: string, feature: string, kind: string, name?: string) => Promise<Linked>;
 type Row = { value: string; label: string; description?: string | null };
 type Match = Row & { entity: string; feature: string };
 
-/** What a link changes, wherever it is shown. DataSubjects: the knowledge sidebar; ChannelLabelling reads the sample. */
-const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling", "MarkingOptions"];
+/**
+ * What a link changes, wherever it is shown. DataSubjects: the knowledge sidebar;
+ * ChannelLabelling reads the sample; SuggestedAtlases follows the sample's species.
+ */
+const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling", "MarkingOptions", "SuggestedAtlases", "StructureMarks"];
 
 /**
  * Say what this data or shape is, in place. A shape MARKS a feature of a STRUCTURE inside
@@ -43,11 +49,22 @@ const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubj
  * specimen, a subject or a reagent (`MarkingSearch`). Data is ABOUT what it measures, found
  * one step at a time (`DrillSearch`).
  */
-export const LinkFeature = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) =>
-  target.kind === "annotation" ? <MarkShape id={target.id} onLinked={onLinked} /> : <LinkData target={target} onLinked={onLinked} />;
+export const LinkFeature = ({
+  target,
+  onLinked,
+}: {
+  target: MentionTarget;
+  onLinked?: (linked: Linked) => void;
+}) =>
+  target.kind === "annotation" ? (
+    // The shape itself: mikro finds its sample through the images it OVERLAPS.
+    <MarkShape id={target.id} onLinked={onLinked} />
+  ) : (
+    <LinkData target={target} onLinked={onLinked} />
+  );
 
 /** A shape: which structure of its sample it is. */
-const MarkShape = ({ id, onLinked }: { id: string; onLinked?: () => void }) => {
+const MarkShape = ({ id, onLinked }: { id: string; onLinked?: (linked: Linked) => void }) => {
   const { data: shape, error: shapeError } = useAnnotationShapeKindQuery({ variables: { id } });
   const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
   const [busy, setBusy] = useState(false);
@@ -57,8 +74,11 @@ const MarkShape = ({ id, onLinked }: { id: string; onLinked?: () => void }) => {
   const mark = (input: Omit<CreateInstanceMentionInput, "verb" | "source">) => {
     setBusy(true);
     setError(null);
-    mention({ variables: { input: { ...input, verb: InstanceVerb.Marks, source: { annotation: id } } } })
-      .then(() => onLinked?.())
+    // `place`: a structure part of nothing yet is placed in the sample the shape's data measures.
+    mention({ variables: { input: { ...input, verb: InstanceVerb.Marks, source: { annotation: id }, place: true } } })
+      .then(({ data }) => {
+        if (data) onLinked?.(data.createInstanceMention.entity);
+      })
       .catch(setError)
       .finally(() => setBusy(false));
   };
@@ -90,23 +110,32 @@ const MarkShape = ({ id, onLinked }: { id: string; onLinked?: () => void }) => {
  * the acquisition. Typed at the start, the search also finds a feature of a thing outright
  * ("sample 12 cortex").
  */
-const LinkData = ({ target, onLinked }: { target: MentionTarget; onLinked?: () => void }) => {
-  const client = useMikro();
-  const verb = instanceVerbOf(target);
+const LinkData = ({ target, onLinked }: { target: MentionTarget; onLinked?: (linked: Linked) => void }) => {
   const curator = useHasRoles(CURATOR_ROLES);
   const place = placeOf(target);
-  const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
+  const link = useLinkData(target, onLinked);
+  const recent = useRecentSamples(target);
+  return <DrillSearch place={place} id={target.id} link={link} curator={curator} recent={recent} />;
+};
 
-  const link: Link = async (entity, feature, kind, name) => {
+/**
+ * Link this data to a feature of a thing (`NEW`: a thing made with the link), through the
+ * anchor its container speaks with; what it now names goes to `onLinked`.
+ */
+export const useLinkData = (target: MentionTarget, onLinked?: (linked: Linked) => void): Link => {
+  const client = useMikro();
+  const verb = instanceVerbOf(target);
+  const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
+  return async (entity, feature, kind, name) => {
     const source = await resolveSource(client, target);
-    if (entity === NEW) {
-      await mention({ variables: { input: { verb, source, feature, newEntity: { kind, name } } } });
-    } else {
-      await mention({ variables: { input: { verb, entity, source, feature } } });
-    }
-    onLinked?.();
+    const input: CreateInstanceMentionInput =
+      entity === NEW ? { verb, source, feature, newEntity: { kind, name } } : { verb, entity, source, feature };
+    const { data } = await mention({ variables: { input } });
+    if (!data) throw new Error("The link wasn't made");
+    const linked = data.createInstanceMention.entity;
+    onLinked?.(linked);
+    return linked;
   };
-  return <DrillSearch place={place} id={target.id} link={link} curator={curator} />;
 };
 
 const DrillSearch = ({
@@ -114,11 +143,17 @@ const DrillSearch = ({
   id,
   link,
   curator,
+  recent = [],
 }: {
   place: Place;
   id: string;
   link: Link;
   curator: boolean;
+  /**
+   * Things to pick without typing, linked whole: at the top of the open list, and under the
+   * search while it is folded.
+   */
+  recent?: readonly RecentSample[];
 }) => {
   const [kind, setKind] = useState<Picked | null>(null);
   const [thing, setThing] = useState<Picked | null>(null);
@@ -126,6 +161,7 @@ const DrillSearch = ({
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [linking, setLinking] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const query = useDebounce(typed.trim(), 200);
   const name = typed.trim();
@@ -191,6 +227,18 @@ const DrillSearch = ({
       reset();
       setFocused(false);
     });
+  /** A recent sample, linked whole. */
+  const pickRecent = (sample: RecentSample) => {
+    setLinking(sample.id);
+    run(() =>
+      link(sample.id, GENERAL_FEATURE, sample.kind.id, sample.name)
+        .then(() => {
+          reset();
+          setFocused(false);
+        })
+        .finally(() => setLinking(null)),
+    );
+  };
 
   /** A thing picked or made: linked whole at once when its kind has no part this place fits. */
   const pickThing = async (picked: Picked) => {
@@ -250,6 +298,15 @@ const DrillSearch = ({
           <CommandList className="max-h-72">
             {!thing && !kind && (
               <>
+                {!name && recent.length > 0 && (
+                  <CommandGroup heading="Recent samples">
+                    {recent.map((sample) => (
+                      <CommandItem key={`recent:${sample.id}`} value={`recent:${sample.id}`} onSelect={() => pickRecent(sample)}>
+                        <RecentSampleLine sample={sample} linking={linking === sample.id} />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
                 {matches.length > 0 && (
                   <CommandGroup heading="Features">
                     {matches.map((match) => (
@@ -321,6 +378,7 @@ const DrillSearch = ({
         )}
       </Command>
       <ErrorNote error={error} />
+      {!open && <RecentSampleList samples={recent} busy={busy} linking={linking} onPick={pickRecent} />}
     </div>
   );
 };

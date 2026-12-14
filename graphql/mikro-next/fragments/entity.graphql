@@ -495,6 +495,11 @@ fragment DetailEntity on Entity {
   frame {
     id
     name
+    # Its newest scene: the header's "Open in scene" (none: "Visualize in scene").
+    scenes(ordering: [{ createdAt: DESC }], pagination: { limit: 1 }) {
+      id
+      name
+    }
   }
   attributes
   withheldAttributes
@@ -678,5 +683,11 @@ fragment MarkingContainer on Entity {
     id
     label
     category
+    # What its things may hold: the marking menu offers these first, and its "+"
+    # adds one (curators) when a kind is found further up.
+    containsMode
+    contains {
+      id
+    }
   }
 }

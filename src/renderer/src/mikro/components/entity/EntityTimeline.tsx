@@ -1,16 +1,24 @@
-import { MikroEntity, MikroEvent, MikroProtocol } from "@/core/linkers";
-import { Clock, MoreHorizontal, PackageMinus, PackagePlus, PenLine, Pencil, ScanLine, Syringe } from "lucide-react";
+import { MikroAnnotation, MikroArrayDataset, MikroEntity, MikroEvent, MikroProtocol } from "@/core/linkers";
+import { Clock, CornerDownRight, MoreHorizontal, PackageMinus, PackagePlus, PenLine, PenTool, Pencil, ScanLine, Syringe } from "lucide-react";
 import { useDialog } from "@/core/dialogs/registry";
 import { Button } from "@/core/ui/button";
 import type React from "react";
 import { createContext, Fragment, useContext, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/core/util/utils";
 import { Chip, When } from "../knowledge/parts";
-import { type HistoryEntryFragment, type ListEventFragment, RoleDirection, type StoragePlacementFragment } from "../../api/graphql";
+import {
+  type HistoryEntryFragment,
+  type ListEventFragment,
+  RoleDirection,
+  type StoragePlacementFragment,
+  type StructureMarksQuery,
+} from "../../api/graphql";
 import { placeText } from "../storage/storageFacts";
 import { type AttributeChange, attributeChanges, valueText } from "./attributeChanges";
 
 export type { AttributeChange };
+/** A shape marking it (a structure's way of being seen), with the measurement under it when known. */
+export type Mark = StructureMarksQuery["instanceMentions"][number];
 import { formatParameters } from "./entityFacts";
 import { ProtocolSymbol } from "./KindSymbol";
 import { featureTag } from "./features";
@@ -18,6 +26,7 @@ import { eventName } from "./Measurements";
 import { MentionSource } from "./MentionSource";
 import { relativeDayLabel } from "./relativeDays";
 import { openEventEditor, openEventTime } from "./eventEditing";
+import { ShapeCard } from "./ShapeOutline";
 import { ArrayDatasetDisplay } from "../../displays/ArrayDatasetDisplay";
 import { SparseDatasetDisplay } from "../../displays/SparseDatasetDisplay";
 import { TableDatasetDisplay } from "../../displays/TableDatasetDisplay";
@@ -26,6 +35,7 @@ import { TableDatasetDisplay } from "../../displays/TableDatasetDisplay";
 export type Entry =
   | { kind: "event"; start: string; key: string; entries: HistoryEntryFragment[] }
   | { kind: "measurement"; start: string | null; key: string; measurement: ListEventFragment }
+  | { kind: "marked"; start: string; key: string; mark: Mark }
   | { kind: "change"; start: string; key: string; changed: [string, unknown][] }
   | { kind: "placed"; start: string; key: string; placement: StoragePlacementFragment; moved: boolean }
   | { kind: "removed"; start: string; key: string; placement: StoragePlacementFragment };
@@ -59,6 +69,8 @@ const DayLabel = ({ start }: { start: string }) => {
 };
 
 const ShowDate = createContext(true);
+/** Everything was seen in one measurement: cards only, no dates down a rail. */
+const Flat = createContext(false);
 
 /** A row's buttons, at its right end: there while it is hovered or holds focus (or its menu is open). */
 const HoverTools = ({ children }: { children: React.ReactNode }) => (
@@ -148,6 +160,14 @@ const Row = ({
   );
   const asReference = { onMouseEnter: () => pick(start), onFocus: () => pick(start) };
   const era = useContext(RailEra);
+  if (useContext(Flat)) {
+    return (
+      <li className="group/row relative min-w-0 rounded-lg px-3 py-1.5 transition-colors hover:bg-muted/40">
+        {children}
+        {tools && <HoverTools>{tools}</HoverTools>}
+      </li>
+    );
+  }
   const rail = (
     <div className="relative flex justify-center">
       <RailLine dated={!!start} era={era} />
@@ -640,6 +660,112 @@ const MeasurementItem = ({
 };
 
 /**
+ * A shape marking it: "Marked in <the shape>", the shape's card, and under it the
+ * measurement that took the data it was drawn over, with that data; with no measurement on
+ * record, the images under it. Dated when the data was taken, else when it was marked.
+ */
+const MarkedItem = ({ mark, start, compact, entityId }: { mark: Mark; start: string; compact: boolean; entityId: string }) => {
+  const shape = mark.annotation;
+  const feature = featureTag(mark.feature);
+  const measurement = mark.measurement;
+  // With no rail, the day goes on the card; a measurement says its own below.
+  const dateInline = useContext(Flat) && !measurement;
+  return (
+    <Row
+      start={start}
+      compact={compact}
+      tools={measurement ? <EventTools event={measurement} entityId={entityId} /> : undefined}
+      date={(children) =>
+        shape ? (
+          <MikroAnnotation.DetailLink object={{ id: shape.id }} className="hover:underline" title="Open this shape">
+            {children}
+          </MikroAnnotation.DetailLink>
+        ) : (
+          plainDate(children)
+        )
+      }
+      marker={
+        <span className="flex h-5 w-5 items-center justify-center rounded-md border border-border bg-muted text-foreground">
+          <PenTool className="h-3 w-3" />
+        </span>
+      }
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-medium">
+          Marked in{" "}
+          {shape ? (
+            <MikroAnnotation.DetailLink object={{ id: shape.id }} className="hover:underline">
+              {shape.name || "a shape"}
+            </MikroAnnotation.DetailLink>
+          ) : (
+            "a shape"
+          )}
+        </span>
+        <Chip>marked</Chip>
+        {feature && <span className="text-xs text-muted-foreground">{feature}</span>}
+        {dateInline && (
+          <span className="text-xs text-muted-foreground">
+            <When at={start} />
+          </span>
+        )}
+      </div>
+      {!compact && shape && (
+        <div className="mt-1.5">
+          <ShapeCard shape={shape} feature={feature} />
+        </div>
+      )}
+      {measurement && (
+        <div className="mt-2 grid gap-0.5">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+            <CornerDownRight className="h-3 w-3 shrink-0 self-center" />
+            <span>drawn over data from</span>
+            <ScanLine className="h-3 w-3 shrink-0 self-center text-foreground" />
+            <MikroEvent.DetailLink object={measurement} className="font-medium text-foreground hover:underline">
+              {eventName(measurement)}
+            </MikroEvent.DetailLink>
+            {measurement.start && (
+              <>
+                · <When at={measurement.start} />
+              </>
+            )}
+          </div>
+          {!compact && <MeasuredData mentions={measurement.measured} />}
+        </div>
+      )}
+      {!measurement && mark.over.length > 0 && (
+        // Data under it with no measurement on record: the images, by name.
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+          <CornerDownRight className="h-3 w-3 shrink-0 self-center" />
+          <span>drawn over</span>
+          {mark.over.map((dataset, index) => (
+            <span key={dataset.id}>
+              <MikroArrayDataset.DetailLink object={dataset} className="font-medium text-foreground hover:underline">
+                {dataset.name}
+              </MikroArrayDataset.DetailLink>
+              {index < mark.over.length - 1 ? "," : null}
+            </span>
+          ))}
+        </div>
+      )}
+    </Row>
+  );
+};
+
+/** The measurement a mark was seen in or, none on record, the images it was drawn over. */
+const sightingOf = (mark: Mark) =>
+  mark.measurement ? `m${mark.measurement.id}` : `o${mark.over.map((dataset) => dataset.id).sort().join(",")}`;
+
+/** Every mark was seen in the same measurement (and there is at least one). */
+export const oneSighting = (marks: readonly Mark[]) => marks.length > 0 && new Set(marks.map(sightingOf)).size === 1;
+
+/**
+ * A structure seen in one measurement only, with no other measurement of it: there is no
+ * story in time to tell, so "Seen in" shows its marks as cards, not as a timeline.
+ */
+export const seenInOneMeasurement = (marks: readonly Mark[], measurements: readonly { id: string }[]) =>
+  oneSighting(marks) && measurements.every((measurement) => marks.some((mark) => mark.measurement?.id === measurement.id));
+
+/**
  * When it came to be: the start of the event it came out of (a slice out of the sectioning,
  * a pup out of the birth), or null when none is recorded. The earliest, should there be two.
  */
@@ -723,6 +849,7 @@ export const EntityTimeline = ({
   inherited,
   changes = [],
   placements = [],
+  marks = [],
   order = "newest",
   compact = false,
   empty = "Nothing recorded yet. Measurements come from its datasets.",
@@ -737,6 +864,8 @@ export const EntityTimeline = ({
   changes?: readonly AttributeChange[];
   /** Where it was kept: each put-in, move and take-out is a row. */
   placements?: readonly StoragePlacementFragment[];
+  /** The shapes marking it (a structure): each a row, carrying the measurement under it. */
+  marks?: readonly Mark[];
   order?: "newest" | "oldest";
   /** Narrow (a sidebar): the date above each row, no cards. */
   compact?: boolean;
@@ -751,6 +880,7 @@ export const EntityTimeline = ({
   const before = (start: string | null | undefined) => !born || !start || Date.parse(start) <= Date.parse(born);
   const related = (entity: string, start?: string | null) =>
     entity === entityId || parts.has(entity) || (inherited && ancestors.has(entity) && before(start));
+  const markedIn = new Set(marks.flatMap((mark) => (mark.measurement ? [mark.measurement.id] : [])));
   const entries: Entry[] = [
     // One row per event: the mouse's perfusion and its brain's coming out of it are one.
     ...[
@@ -760,10 +890,18 @@ export const EntityTimeline = ({
         .values(),
     ].map((entries): Entry => ({ kind: "event", start: entries[0]!.event.start, key: `e${entries[0]!.event.id}`, entries })),
     ...measurements
+      // A measurement a mark carries is said under that mark, not twice.
+      .filter((measurement) => !markedIn.has(measurement.id))
       .filter((measurement) => measurement.measured.some((mention) => related(mention.entity.id, measurement.start)))
       .map((measurement): Entry => ({ kind: "measurement", start: measurement.start ?? null, key: `m${measurement.id}`, measurement })),
     ...attributeChanges(changes).map((change): Entry => ({ kind: "change", start: change.date, key: `c${change.date}`, changed: change.changed })),
     ...placementEntries(placements),
+    ...marks.map((mark): Entry => ({
+      kind: "marked",
+      start: mark.acquiredAt ?? mark.measurement?.start ?? mark.createdAt,
+      key: `k${mark.id}`,
+      mark,
+    })),
   ].sort((a, b) => {
     // What no one knows the day of comes first, before the dated story starts.
     if (!a.start || !b.start) return (a.start ? 1 : 0) - (b.start ? 1 : 0);
@@ -775,6 +913,19 @@ export const EntityTimeline = ({
       <div className={compact ? "text-sm text-muted-foreground" : "py-2 text-sm text-muted-foreground"}>
         {empty}
       </div>
+    );
+  }
+  if (entries.every((entry) => entry.kind === "marked") && oneSighting(marks)) {
+    return (
+      <Flat.Provider value>
+        <ol className="grid gap-1">
+          {entries.map((entry) =>
+            entry.kind === "marked" ? (
+              <MarkedItem key={entry.key} mark={entry.mark} start={entry.start} compact={compact} entityId={entityId} />
+            ) : null,
+          )}
+        </ol>
+      </Flat.Provider>
     );
   }
   // Up to (and with) the step it was made in, the rail tells what it came from.
@@ -821,6 +972,8 @@ export const EntityTimeline = ({
                       return (
                         <MeasurementItem compact={compact} entityId={entityId} ancestors={ancestors} measurement={entry.measurement} related={related} born={born} />
                       );
+                    case "marked":
+                      return <MarkedItem mark={entry.mark} start={entry.start} compact={compact} entityId={entityId} />;
                     case "change":
                       return <ChangeItem start={entry.start} changed={entry.changed} compact={compact} trailing={foldToggle(row)} />;
                     case "placed":

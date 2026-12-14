@@ -2,6 +2,7 @@ import { needsRoles, prefersSize } from "@/core/modules/host/dialogNeeds";
 import { CURATOR_ROLES } from "./components/entity/features";
 import { EditKindFeaturesForm } from "./forms/entity/EditKindFeaturesForm";
 import { EditKindContainsForm } from "./forms/entity/EditKindContainsForm";
+import { CreateMarkingFeatureForm } from "./forms/entity/CreateMarkingFeatureForm";
 import { EditReadoutForm } from "./forms/project/EditReadoutForm";
 import { CascadeDeleteDialog } from "./components/deletion/CascadeDeleteDialog";
 import { LightPath3DDialog } from "./components/lightpath/LightPath3DDialog";
@@ -9,6 +10,7 @@ import { CommitMeshDesignDialog } from "./components/scene/features/meshDesign/u
 import { CommitMaskDesignDialog } from "./components/scene/features/maskDesign/ui/CommitMaskDesignDialog";
 import { AddChartLayerForm } from "./forms/AddChartLayerForm";
 import { AddLayerForm } from "./forms/AddLayerForm";
+import { AddDerivedForm } from "./forms/AddDerivedForm";
 import { AddToCollaborationForm } from "./forms/AddToCollaborationForm";
 import { CalibrateForm } from "./forms/CalibrateForm";
 import { CreateChartForm } from "./forms/CreateChartForm";
@@ -60,6 +62,8 @@ export const MIKRO_DIALOGS = {
   lightpath3d: LightPath3DDialog,
   addchartlayer: AddChartLayerForm,
   addlayer: AddLayerForm,
+  // Its lineage graph has no width of its own: fitted, it would collapse.
+  addderived: prefersSize("large", AddDerivedForm),
   // collaborations: putting objects in one of lok's, by its key (forms/*Collaboration*);
   // making, sharing and deleting a collaboration are lok's dialogs
   addtocollaboration: AddToCollaborationForm,
@@ -102,6 +106,8 @@ export const MIKRO_DIALOGS = {
   editkindfeatures: needsRoles(CURATOR_ROLES, EditKindFeaturesForm),
   // the structure kinds a kind's things may hold: curators only, as its features
   editkindcontains: needsRoles(CURATOR_ROLES, EditKindContainsForm),
+  // A feature to mark, with its structure (and kind) made on the fly, in the specimen.
+  createmarkingfeature: needsRoles(CURATOR_ROLES, CreateMarkingFeatureForm),
   // a project's readout: its owner's (mikro refuses anyone else); rows of measures, no natural width
   editprojectreadout: prefersSize("large", EditReadoutForm),
   // one more thing a kind does: binds, carries or fluoresces (from its page or its menu)

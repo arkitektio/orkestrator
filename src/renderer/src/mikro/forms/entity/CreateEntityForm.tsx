@@ -78,15 +78,32 @@ const KindChoices = ({ onPick, category: only }: { onPick: (kind: ListEntityKind
   );
 };
 
+/** What the dialog answers with when it is awaited (`awaitDialog`): the thing made. */
+export type CreatedEntity = { id: string; name: string };
+
 /**
  * A new thing, in two looks at most: which kind (by its symbol), then its
  * name. `kind` and `partOf` prefill from where it was asked for, and then the
  * kind is not asked again; `category` narrows the kinds offered (a structure
- * added to a specimen from the annotate tools).
+ * added to a specimen from the annotate tools). Awaited, it answers with what it made:
+ * a shape's card marks the shape with it.
  */
-export const CreateEntityForm = ({ kind, partOf, category }: { kind?: string; partOf?: string; category?: KindCategory }) => {
+export const CreateEntityForm = ({
+  kind,
+  partOf,
+  category,
+  onResolve,
+}: {
+  kind?: string;
+  partOf?: string;
+  category?: KindCategory;
+  onResolve?: (entity: CreatedEntity) => void;
+}) => {
   const [create] = useCreateEntityMutation({ refetchQueries: ["GetEntities", "GetEntity", "GetKindEntities", "MarkingOptions", "MarkableFeatures"] });
-  const submit = useGraphQLDialog(create, { errorTitle: "Couldn't make the entity" });
+  const submit = useGraphQLDialog(create, {
+    errorTitle: "Couldn't make the entity",
+    onSuccess: (data) => data?.createEntity && onResolve?.({ id: data.createEntity.id, name: data.createEntity.name }),
+  });
   const [searchEntities] = useEntityOptionsLazyQuery();
   const [picked, setPicked] = useState<ListEntityKindFragment | null>(null);
   // Asked for with a kind: its name and symbol are looked up.

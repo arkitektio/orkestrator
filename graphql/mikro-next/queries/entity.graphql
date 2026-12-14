@@ -4,6 +4,15 @@ query GetEntityKinds($filters: EntityKindFilter, $ordering: [EntityKindOrder!], 
   }
 }
 
+# The Knowledge page's cards: as GetEntityKinds, with how many there are ("Mouse · 17").
+# Its own query, so pickers and forms do not ask for the count.
+query GetKindCards($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $pagination: OffsetPaginationInput) {
+  entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListEntityKind
+    entityCount
+  }
+}
+
 # What a link to this kind, or to an entity of it, can name.
 query KindFeatures($id: ID!) {
   entityKind(id: $id) {
@@ -470,15 +479,79 @@ query ThingOptions($identifier: String!, $id: ID!, $kind: ID!, $search: String) 
   }
 }
 
+# Where a structure was seen: the shapes marking it, each with its outline (stored axis
+# order, x last) and the surface it was drawn on, and the measurement that took the data
+# under it when the server knows it.
+query StructureMarks($entity: ID!) {
+  instanceMentions(filters: { entity: $entity, verb: MARKS }, pagination: { limit: 100 }) {
+    id
+    feature
+    createdAt
+    acquiredAt
+    measurement {
+      ...ListEvent
+    }
+    # The images under the shape, for a mark whose data has no measurement on record.
+    over {
+      id
+      name
+    }
+    annotation {
+      id
+      name
+      kind
+      vectors
+      strokeColor
+      collection {
+        id
+        name
+        scene {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+# The newest samples, for the link dialog to offer before anything is typed.
+query RecentSamples($limit: Int = 6) {
+  entities(
+    filters: { category: [SPECIMEN] }
+    ordering: [{ createdAt: DESC }]
+    pagination: { limit: $limit }
+  ) {
+    id
+    name
+    createdAt
+    kind {
+      id
+      key
+      label
+      category
+      symbol {
+        ...KindSymbolRef
+      }
+    }
+    partOf {
+      id
+      name
+    }
+  }
+}
+
 # A name for a new thing of a kind (`Sample 13`).
 query NextThingName($kind: ID!) {
   nextThingName(kind: $kind)
 }
 
-# One sample to ask data about: entities of a kind, searched by name on the server as
-# you type. `values` names the picked one, whatever the search.
-query SampleEntityOptions($search: String, $kinds: [ID!], $values: [ID!]) {
-  options: entities(filters: { search: $search, kinds: $kinds, ids: $values }, pagination: { limit: 20 }) {
+# One specimen to ask data about: entities of a kind (or of kinds of these categories),
+# searched by name on the server as you type. `values` names the picked one, whatever the search.
+query EntityPickerOptions($search: String, $kinds: [ID!], $category: [KindCategory!], $values: [ID!]) {
+  options: entities(
+    filters: { search: $search, kinds: $kinds, category: $category, ids: $values }
+    pagination: { limit: 20 }
+  ) {
     value: id
     label: name
     kind {

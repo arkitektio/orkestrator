@@ -88,6 +88,20 @@ mutation DeleteLayer($input: DeleteLayerInput!) {
   deleteLayer(input: $input)
 }
 
+# Restacks a scene: every layer, once each, back to front. Answers with the
+# scene's layers in their new order under the same field the scene fragment
+# selects, so the cached scene's list is rewritten in place (the scene view
+# reconciles from it) and each layer's `order` with it.
+mutation ReorderLayers($input: ReorderLayersInput!) {
+  reorderLayers(input: $input) {
+    id
+    layers {
+      id
+      order
+    }
+  }
+}
+
 # Adds a mesh collection (surface reconstructions / isosurfaces) to a scene. The
 # collection's own coordinate system is the layer's space, so it must already
 # have a path to the scene's world — which is exactly what the Add Layer picker

@@ -4,14 +4,17 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/core/ui/context-menu";
-import { Columns2, ExternalLink } from "lucide-react";
+import { Columns2, ExternalLink, Link2 } from "lucide-react";
 import React from "react";
 
 import { inAppLinkAt } from "./linkClicks";
 import { useTabActions } from "./TabsProvider";
 
 /**
- * The two ways to open a link somewhere other than here, as menu rows.
+ * The ways to open a link somewhere other than here, as menu rows. "Linked to the side"
+ * opens it beside this page and puts the page in link mode: every further link pressed in
+ * it opens in that pane, until stopped (the link button on the split's divider). Not for a
+ * link in the RIGHT pane: link mode sends the left page's links to the right.
  *
  * For plain links only: a smart card gets the same two as LOCAL ACTIONS
  * (`app/localactions.tsx`), which is what puts them in its menu and its
@@ -19,8 +22,8 @@ import { useTabActions } from "./TabsProvider";
  * link in new tab" does; "to the side" shows it beside this page and keeps
  * the focus here.
  */
-export const LinkMenuItems = ({ to, label }: { to: string; label?: string }) => {
-  const { open, openBeside } = useTabActions();
+export const LinkMenuItems = ({ to, label, linkable = true }: { to: string; label?: string; linkable?: boolean }) => {
+  const { open, openBeside, openLinked } = useTabActions();
   return (
     <>
       <ContextMenuItem onSelect={() => open(to, { label, background: true, evict: true })}>
@@ -31,6 +34,12 @@ export const LinkMenuItems = ({ to, label }: { to: string; label?: string }) => 
         <Columns2 className="h-3.5 w-3.5" />
         Open to the side
       </ContextMenuItem>
+      {linkable && (
+        <ContextMenuItem onSelect={() => openLinked(to, { label, evict: true })}>
+          <Link2 className="h-3.5 w-3.5" />
+          Open linked to the side
+        </ContextMenuItem>
+      )}
     </>
   );
 };
@@ -48,7 +57,7 @@ export const LinkMenuItems = ({ to, label }: { to: string; label?: string }) => 
  */
 export const LinkContextMenu = () => {
   const triggerRef = React.useRef<HTMLSpanElement | null>(null);
-  const [target, setTarget] = React.useState<string | null>(null);
+  const [target, setTarget] = React.useState<{ to: string; linkable: boolean } | null>(null);
 
   React.useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
@@ -59,7 +68,8 @@ export const LinkContextMenu = () => {
       if (!trigger) return;
 
       event.preventDefault();
-      setTarget(link.to);
+      // Link mode is the left page's: a link in the right pane is not offered it.
+      setTarget({ to: link.to, linkable: !link.anchor.closest("[data-pane='right']") });
       // Radix anchors the menu to the event's clientX/Y, not the trigger's
       // box, so a zero-size trigger anywhere will do.
       trigger.dispatchEvent(
@@ -86,7 +96,7 @@ export const LinkContextMenu = () => {
         />
       </ContextMenuTrigger>
       <ContextMenuContent className="dark:border-border">
-        {target && <LinkMenuItems to={target} />}
+        {target && <LinkMenuItems to={target.to} linkable={target.linkable} />}
       </ContextMenuContent>
     </ContextMenu>
   );

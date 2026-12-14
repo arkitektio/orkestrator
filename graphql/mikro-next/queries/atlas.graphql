@@ -70,3 +70,19 @@ query PreviewEntityAtlas($entity: ID!, $atlas: ID) {
     }
   }
 }
+
+# The pair a registration function runs on, with what each provides to a port's
+# `requires`: the dataset's shape (axes, channels) and the atlas (which one, its
+# species), so the "Run" list in the register dialog offers only what fits.
+query AtlasRegistrationPair($dataset: ID!, $atlas: ID!) {
+  arrayDataset(id: $dataset) {
+    id
+    name
+    descriptors
+  }
+  atlas(id: $atlas) {
+    id
+    name
+    descriptors
+  }
+}

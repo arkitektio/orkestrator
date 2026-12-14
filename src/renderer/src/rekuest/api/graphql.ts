@@ -20394,7 +20394,7 @@ export type PeopleQueryResult = Apollo.QueryResult<PeopleQuery, PeopleQueryVaria
 export const TasksOnDocument = gql`
     query TasksOn($actedOn: [String!]!) {
   tasks(
-    filters: {actedOn: $actedOn, isDone: false}
+    filters: {actedOn: $actedOn, isDone: false, agentKind: [HUMAN]}
     ordering: [{createdAt: DESC}]
     pagination: {limit: 30}
   ) {

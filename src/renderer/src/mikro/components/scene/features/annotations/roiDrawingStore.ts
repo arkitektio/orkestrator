@@ -5,7 +5,7 @@ import { AnnotationKind } from "@/mikro/api/graphql";
 import { DEFAULT_TRACE_WEIGHTS, type TraceWeights } from "./enhancers/paths/vectorTrace/traceCost";
 import type { TraceDepth } from "./enhancers/paths/vectorTrace/traceBox";
 import type { DisplayMode } from "../../platform/stores/modeStore";
-import type { MarkingTarget } from "./marking/markingTarget";
+import { type MarkingTarget, markingKey, MAX_RECENT_MARKINGS } from "./marking/markingTarget";
 
 /**
  * The drawing tool types the drawer implements. Each maps to a AnnotationKind for
@@ -263,6 +263,11 @@ export interface RoiDrawingState {
    */
   markingTarget: MarkingTarget | null;
   setMarkingTarget: (target: MarkingTarget | null) => void;
+  /**
+   * The targets picked lately in this scene, newest first (`MAX_RECENT_MARKINGS`, each once):
+   * the tool's popover offers them as pills, one click back to any of them.
+   */
+  recentMarkings: MarkingTarget[];
   /** The place structures are listed in and new ones go into: a sample, or what it is part of. */
   markingWithin: string | null;
   setMarkingWithin: (within: string | null) => void;
@@ -316,9 +321,16 @@ export const createRoiDrawingStore = () =>
           state.primitiveSessionActive = active;
         }),
       markingTarget: null,
+      recentMarkings: [],
       setMarkingTarget: (target) =>
         set((state) => {
           state.markingTarget = target;
+          if (!target) return;
+          const key = markingKey(target);
+          state.recentMarkings = [target, ...state.recentMarkings.filter((recent) => markingKey(recent) !== key)].slice(
+            0,
+            MAX_RECENT_MARKINGS,
+          );
         }),
       markingWithin: null,
       setMarkingWithin: (within) =>

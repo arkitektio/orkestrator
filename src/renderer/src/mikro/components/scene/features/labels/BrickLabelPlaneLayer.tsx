@@ -13,6 +13,7 @@ import {
 } from "./labelUniforms";
 import { buildAffineMatrix, sliceToLatticeZ } from "../../platform/coords/worldTransform";
 
+import { useStackOrder } from "../../platform/stores/stackOrder";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { slabBaseZOf, useBrickLayer, useBrickPlaneProbe } from "../bricks/layers/useBrickPlaneProbe";
 import { useCropClipUniforms } from "../bricks/layers/useCropClipUniforms";
@@ -56,6 +57,7 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
   const brickSystem = useBrickStore((s) => s.brickSystem);
 
   const layer = useBrickLayer(layerId);
+  const renderOrder = useStackOrder(layerId, 2);
 
   const affineMatrix = useMemo(
     () => (layer ? buildAffineMatrix(layer) : new THREE.Matrix4().identity()),
@@ -127,7 +129,7 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
         key={pool.structureSignature}
         scale={[totalX, totalY, 1]}
         position={[totalX / 2, totalY / 2, layer?.zAxis ? sliceToLatticeZ(0) : 0]}
-        renderOrder={2}
+        renderOrder={renderOrder}
       >
         <planeGeometry args={[1, 1]} />
         <primitive object={displayed.material} attach="material" />

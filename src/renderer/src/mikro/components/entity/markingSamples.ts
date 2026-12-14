@@ -1,12 +1,23 @@
-import { KindCategory, type MarkingSamplesQuery } from "@/mikro/api/graphql";
+import { KindCategory, type MarkingSamplesQuery, type RuleMode } from "@/mikro/api/graphql";
 
 /**
  * Where a shape's structures are: the sample the data under it measures. Shared by
  * the annotate tools' marking target and a shape's "What is this?" (`MarkingSearch`).
  */
 
-/** A place structures are in: a SPECIMEN. */
-export type MarkingPlace = { id: string; name: string; kindLabel: string; category: KindCategory };
+/**
+ * A place structures are in: a SPECIMEN, with what its kind may hold (`contains`, their
+ * ids, and whether that is a suggestion or a rule).
+ */
+export type MarkingPlace = {
+  id: string;
+  name: string;
+  kindId: string;
+  kindLabel: string;
+  category: KindCategory;
+  contains: string[];
+  containsMode: RuleMode;
+};
 
 /** A sample the data measures, with the wider places it is part of. */
 export type MarkingSample = MarkingPlace & { sample: MarkingPlace | null; subject: MarkingPlace | null };
@@ -17,8 +28,11 @@ type Ref = Pick<Container, "id" | "name" | "kind">;
 const placeOf = (entity: Ref): MarkingPlace => ({
   id: entity.id,
   name: entity.name,
+  kindId: entity.kind.id,
   kindLabel: entity.kind.label,
   category: entity.kind.category,
+  contains: entity.kind.contains.map((kind) => kind.id),
+  containsMode: entity.kind.containsMode,
 });
 
 const MEASURED = new Set<KindCategory>([KindCategory.Specimen]);

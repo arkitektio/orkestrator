@@ -122,7 +122,7 @@ const DraftRow = ({ target, bounds }: { target: FreeTarget; bounds: EditableBoun
   return (
     <FreeToggle
       label={target.scope.cell ? `${target.group} · ${target.label}` : target.label}
-      value={formatQuantityText(target.value)}
+      start={target.value}
       quantity={target.quantity}
       transform={target.transform}
       logAllowed={target.logAllowed}
@@ -153,7 +153,7 @@ const FitSpecDraft = ({ model }: { model: DetailNeuronModelFragment }) => {
     ? "Name the fit spec."
     : picked.length === 0
       ? "Free at least one value."
-      : picked.map((t) => boundsProblem(draft[t.key]) && `${t.label}: ${boundsProblem(draft[t.key])}`).find(Boolean);
+      : picked.map((t) => boundsProblem(draft[t.key], t.value) && `${t.label}: ${boundsProblem(draft[t.key], t.value)}`).find(Boolean);
 
   const save = async () => {
     try {

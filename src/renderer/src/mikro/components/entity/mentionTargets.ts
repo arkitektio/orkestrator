@@ -7,6 +7,7 @@ import {
   type EnsureMentionAnchorMutationVariables,
   InstanceMentionFilter,
   InstanceVerb,
+  LineageNodeKind,
   type MentionSourceInput,
 } from "../../api/graphql";
 
@@ -27,6 +28,18 @@ export const targetOf = (identifier: string, id: string): MentionTarget | undefi
   const kind = TARGET_KIND_BY_IDENTIFIER[identifier];
   return kind ? { kind, id } : undefined;
 };
+
+/** Where a target starts a lineage walk (`subjects`, `measured`). */
+export const LINEAGE_KIND: Record<MentionTarget["kind"], LineageNodeKind> = {
+  dataset: LineageNodeKind.Dataset,
+  table: LineageNodeKind.TableDataset,
+  sparse: LineageNodeKind.SparseDataset,
+  scalar: LineageNodeKind.ScalarDataset,
+  annotation: LineageNodeKind.Annotation,
+};
+
+/** How far up its lineage a page looks for what its data is about. */
+export const SUBJECTS_UP = 4;
 
 /** A shape shows where a thing is; everything else says something about it. */
 export const instanceVerbOf = (target: MentionTarget): InstanceVerb =>

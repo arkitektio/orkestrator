@@ -23,6 +23,7 @@ import {
   siblingOf,
   sidebarSiblingOf,
   openTabBeside,
+  openTabLinked,
   shownSplit,
   splitPartnerId,
   splitTab,
@@ -439,6 +440,25 @@ describe("split view — the partner belongs to the tab", () => {
     // Refused at the cap without `evict`, like any open.
     const full = stateOf(...Array.from({ length: MAX_TABS }, (_, i) => `/p${i}`));
     expect(openTabBeside(full, "/more")).toBe(full);
+  });
+
+  it("opens linked: the page beside, and this page's links go there until stopped", () => {
+    const s = openTabLinked(stateOf("/a"), "/b");
+    const beside = s.tabs[1].id;
+    expect(shownSplit(s)).toEqual({ left: "t0", right: beside });
+    expect(s.activeId).toBe("t0");
+    expect(locationPathOf(s.tabs[1])).toBe("/b");
+    // The page is in link mode, its partner is not.
+    expect(s.tabs[0].sidebar).toBe(true);
+    expect(s.tabs[1].sidebar).toBeUndefined();
+    expect(sidebarSiblingOf(s, "t0")).toBe(beside);
+    // Stopping it leaves the split as it is.
+    const stopped = setTabSidebar(s, "t0", false);
+    expect(sidebarSiblingOf(stopped, "t0")).toBeNull();
+    expect(shownSplit(stopped)).toEqual({ left: "t0", right: beside });
+    // Refused at the cap: nothing opened, no link mode either.
+    const full = stateOf(...Array.from({ length: MAX_TABS }, (_, i) => `/p${i}`));
+    expect(openTabLinked(full, "/more")).toBe(full);
   });
 
   it("never evicts a pane to make room, and scrubs an evicted partner", () => {

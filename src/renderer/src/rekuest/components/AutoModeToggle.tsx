@@ -23,6 +23,10 @@ const write = (key: string, on: boolean) => {
   }
 };
 
+/** Remembers a choice under `key` before anything reads it: a draft's choice,
+ *  carried over to the room the draft became. */
+export const rememberAutoMode = (key: string, on: boolean) => write(key, on);
+
 /**
  * The key the assign form remembers a target's choice under. A one-click run
  * of the same action (or implementation) reads it with {@link rememberedPolicy},

@@ -99,6 +99,23 @@ const OpenToTheSideAction: Action = {
 };
 
 /**
+ * Link mode from a card: the structure beside this page, and every link pressed in this
+ * page opens there too, until stopped (the link button on the split's divider).
+ */
+const OpenLinkedAction: Action = {
+  title: "Open linked to the side",
+  description: "Show it beside this page; links pressed here open there too, until stopped",
+  icon: Link2,
+  logo: HOST_ACTION_LOGOS.openlinked,
+  conditions: [{ type: "nopartner" }],
+  execute: async ({ state, tabs }) => {
+    const [target] = tabTargets(state);
+    if (target) tabs.openLinked(target.to, { label: target.label, evict: true });
+  },
+  collections: ["smart"],
+};
+
+/**
  * Bring a datum to disk. A file downloads straight away; anything else opens
  * the export dialog to pick an exporter (`rekuest/dialogs/ExportToFileDialog.tsx`).
  * The same as dragging the card out onto the desktop.
@@ -263,6 +280,7 @@ const HOST_ACTIONS = {
   popout: PopOutAction,
   newtab: OpenInNewTabAction,
   opentotheside: OpenToTheSideAction,
+  openlinked: OpenLinkedAction,
   exporttofile: ExportToFileAction,
   navigate: NavigateAction,
 } as const;

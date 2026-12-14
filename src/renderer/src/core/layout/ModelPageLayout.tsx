@@ -15,7 +15,6 @@ import {
 import { flattenChildren, Sidebars } from "./Sidebars";
 import { PageLayout } from "./PageLayout";
 import { SlotSections, useHasSlotSections } from "./PageSections";
-import { smartRegistry } from "@/core/smart/registry";
 
 /** Label of the rail tab holding this structure's conversations. */
 const CHAT_TAB_LABEL = "Chat";
@@ -25,7 +24,7 @@ const COMMENTS_TAB_LABEL = "Comments";
 
 /**
  * Label of the rail tab holding what is known about this structure: the
- * claims made about it (a datum's affair). Comments are no longer here: each
+ * claims made about it (where a module fills the "knowledge" slot). Comments are no longer here: each
  * service keeps its own, in the "comments" slot's tab.
  */
 const KNOWLEDGE_TAB_LABEL = "Knowledge";
@@ -47,20 +46,21 @@ const isKnowledgeTab = (child: ReactNode) =>
  *   `Knowledge`) is promoted to a two-tab rail, since a tabless rail has
  *   nowhere for the chat to go.
  *
- * Knowledge is a datum's affair (see `SmartConfig.datum`). `X.Knowledge`
- * already renders nothing for a non-datum, but a page that hand-placed it in
- * a Knowledge tab would still show that tab, empty — so for a non-datum the
- * tab is dropped here, and a bare rail gets no Knowledge slot at all.
+ * Knowledge is drawn only where a module fills the "knowledge" slot for the
+ * model (mikro: what data measures, what a shape marks). `X.Knowledge`
+ * renders nothing elsewhere, but a page that hand-placed it in a Knowledge
+ * tab would still show that tab, empty — so where nothing fills it the tab is
+ * dropped here, and a bare rail gets no Knowledge slot at all.
  */
 const withChatTab = (
   rail: ReactNode,
   chatTab: ReactNode,
   sidebarKey: string,
-  datum: boolean,
+  knowledge: boolean,
 ): ReactNode => {
   if (isValidElement(rail) && rail.type === Sidebars) {
     const element = rail as ReactElement<ComponentProps<typeof Sidebars>>;
-    const tabs = datum
+    const tabs = knowledge
       ? element.props.children
       : flattenChildren(element.props.children).filter(
           (child) => !isKnowledgeTab(child),
@@ -77,7 +77,7 @@ const withChatTab = (
 
   return (
     <Sidebars sidebarKey={sidebarKey}>
-      {datum && <Sidebars.Tab label={KNOWLEDGE_TAB_LABEL}>{rail}</Sidebars.Tab>}
+      {knowledge && <Sidebars.Tab label={KNOWLEDGE_TAB_LABEL}>{rail}</Sidebars.Tab>}
       {chatTab}
     </Sidebars>
   );
@@ -150,7 +150,9 @@ export const ModelPageLayout = ({
     () => [structure(identifier, object.id, { label })],
     [identifier, object.id, label],
   );
-  const datum = smartRegistry.isDatum(identifier);
+  // The Knowledge tab only where some module says something there: a folder, a
+  // scene or a chart is neither measured data nor a shape, and gets none.
+  const knowledge = useHasSlotSections(identifier, "knowledge");
   // The two host-drawn sidebars, filled by whichever modules contribute to
   // their slot (kraph: knowledge, alpaka: chat), each behind its own guard.
   // One scrolling column the whole tab tall, so a section can also fill it (an
@@ -183,12 +185,12 @@ export const ModelPageLayout = ({
   return (
     <PageLayout
       title={title}
-      sidebars={sidebars ? withChatTab(sidebars, hostTabs, sidebarKey ?? "DetailModel", datum) : (
+      sidebars={sidebars ? withChatTab(sidebars, hostTabs, sidebarKey ?? "DetailModel", knowledge) : (
         <Sidebars
           sidebarKey={sidebarKey ?? "DetailModel"}
           defaultTab={defaultSidebar}
         >
-          {datum && (
+          {knowledge && (
             <Sidebars.Tab label={KNOWLEDGE_TAB_LABEL}>{knowledgeSidebar}</Sidebars.Tab>
           )}
           {additionalSidebars}

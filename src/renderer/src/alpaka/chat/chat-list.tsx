@@ -48,6 +48,8 @@ interface ChatListProps {
   replyerControl?: React.ReactNode;
   /** Sent, not yet delivered back by the room. Rendered after `messages`. */
   pendingMessages?: readonly PendingMessage[];
+  /** Shown while there is nothing in the conversation yet. */
+  emptyText?: React.ReactNode;
 }
 
 // Module-level formatter: `toLocaleTimeString` builds a fresh Intl formatter
@@ -433,6 +435,7 @@ export function ChatList({
   onRereply,
   replyerControl,
   pendingMessages = [],
+  emptyText,
 }: ChatListProps) {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -547,14 +550,15 @@ export function ChatList({
       >
         <div className="flex flex-1 flex-col gap-3 px-3 py-4 sm:px-4">
           <LoadEarlierMessages />
-          {messages?.length === 0 && (
+          {messages?.length === 0 && pendingMessages.length === 0 && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
               className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground"
             >
-              Start the conversation. Messages and attached structures will appear here.
+              {emptyText ??
+                "Start the conversation. Messages and attached structures will appear here."}
             </motion.div>
           )}
           <AnimatePresence initial={false}>

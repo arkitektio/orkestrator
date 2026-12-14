@@ -1,3 +1,4 @@
+import { useDialog } from '@/core/dialogs/registry'
 import { useDialogSubmit } from '@/core/dialogs/useDialogSubmit'
 import { GraphQLListSearchField } from '@/core/forms/GraphQLListSearchField'
 import { Button } from '@/core/ui/button'
@@ -23,6 +24,7 @@ import {
   useSuggestedAtlasesQuery
 } from '../../api/graphql'
 import { AtlasClaims } from '../../components/atlas/AtlasClaims'
+import { AtlasRegistrationActions } from '../../components/atlas/AtlasRegistrationActions'
 import {
   type StructureRow,
   StructureBrowser,
@@ -81,6 +83,7 @@ const Register = ({
   structure?: number
 }) => {
   const form = useForm<{ datasets: string[] }>({ defaultValues: { datasets: given } })
+  const { closeDialog } = useDialog()
   const atlases = useGetAtlasesQuery({
     variables: { pagination: { limit: 100 } },
     skip: !!givenAtlas
@@ -188,6 +191,15 @@ const Register = ({
             <p className="text-sm text-muted-foreground">
               No atlas yet. Import one with upload_brainglobe_atlas.py.
             </p>
+          )}
+          {given.length === 1 && atlas && (
+            // A registration function (an aligner, a region classifier) does it for one
+            // dataset; the tree below is saying it by hand.
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Run a registration</span>
+              <AtlasRegistrationActions dataset={given[0]} atlas={atlas} onDone={closeDialog} />
+              <span className="pt-2 text-xs font-medium text-muted-foreground">Or say the region</span>
+            </div>
           )}
           <Picked structure={structure} />
           {atlas && givenStructure === undefined && (

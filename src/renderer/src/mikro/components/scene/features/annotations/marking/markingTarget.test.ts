@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AnnotationKind, KindCategory, type MarkingSamplesQuery } from "@/mikro/api/graphql";
-import { annotationKindOfTool, markingLabel, marksDrawn, samplesOf, scopesOf, type MarkingTarget } from "./markingTarget";
+import { AnnotationKind, KindCategory, type MarkingSamplesQuery, RuleMode } from "@/mikro/api/graphql";
+import {
+  annotationKindOfTool,
+  markingKey,
+  markingLabel,
+  markingPill,
+  marksDrawn,
+  samplesOf,
+  scopesOf,
+  type MarkingTarget,
+} from "./markingTarget";
 
 type Subject = MarkingSamplesQuery["subjects"][number];
 type Ref = { id: string; name: string; category: KindCategory };
@@ -9,7 +18,14 @@ const ref = ({ id, name, category }: Ref) => ({
   __typename: "Entity" as const,
   id,
   name,
-  kind: { __typename: "EntityKind" as const, id: `kind-${category}`, label: id === "mouse" ? "Mouse" : "Slice", category },
+  kind: {
+    __typename: "EntityKind" as const,
+    id: `kind-${category}`,
+    label: id === "mouse" ? "Mouse" : "Slice",
+    category,
+    containsMode: RuleMode.Suggestion,
+    contains: [],
+  },
 });
 
 const subject = (depth: number, entity: Ref, wider: { sample?: Ref; subject?: Ref } = {}): Subject =>
@@ -86,5 +102,34 @@ describe("marking a drawn shape", () => {
   it("names the whole thing by its name", () => {
     expect(markingLabel(null, "Neuron 7")).toBe("Neuron 7");
     expect(markingLabel("soma", "a new Neuron")).toBe("soma of a new Neuron");
+  });
+});
+
+describe("markingPill", () => {
+  it("splits an existing target into feature | structure", () => {
+    const soma: MarkingTarget = { type: "existing", entity: "7", feature: "soma", label: "soma of Neuron 7", offeredFor: null };
+    expect(markingPill(soma)).toEqual({ feature: "soma", thing: "Neuron 7" });
+  });
+
+  it("calls the whole of it whole, even when its name has an \"of\"", () => {
+    const whole: MarkingTarget = { type: "existing", entity: "1", feature: "general", label: "Hub of CA1", offeredFor: null };
+    expect(markingPill(whole)).toEqual({ feature: "whole", thing: "Hub of CA1" });
+  });
+
+  it("names a new one by its kind", () => {
+    const dot: MarkingTarget = {
+      type: "new",
+      kind: "k",
+      kindLabel: "Luminous Dot",
+      feature: "general",
+      featureLabel: null,
+      label: "a new Luminous Dot",
+      within: "s4",
+      every: false,
+      offeredFor: null,
+    };
+    expect(markingPill(dot)).toEqual({ feature: "whole", thing: "new Luminous Dot" });
+    // The same new kind in another place is another target.
+    expect(markingKey(dot)).not.toBe(markingKey({ ...dot, within: "s5" }));
   });
 });

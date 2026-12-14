@@ -6622,6 +6622,18 @@
             "deprecationReason": null
           },
           {
+            "name": "apiKeySetting",
+            "description": "The Lok setting each user's own key is read from, if the provider uses it instead of a stored key.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "descriptors",
             "description": "This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@alpaka/is_reply`). The keys are the ones alpaka declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none",
             "args": [],
@@ -6639,7 +6651,7 @@
           },
           {
             "name": "hasApiKey",
-            "description": "Whether an API key is configured for this provider. The key itself is never exposed.",
+            "description": "Whether an API key (stored, or each user's own) is configured for this provider. The key itself is never exposed.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -6966,6 +6978,18 @@
           {
             "name": "apiKey",
             "description": null,
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": "null",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "apiKeySetting",
+            "description": "Use each user's own key from this Lok setting (e.g. openai_api_key) instead of apiKey.",
             "type": {
               "kind": "SCALAR",
               "name": "String",
@@ -10824,6 +10848,18 @@
           {
             "name": "apiKey",
             "description": null,
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": "null",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "apiKeySetting",
+            "description": "Use each user's own key from this Lok setting instead of apiKey; an empty string stops.",
             "type": {
               "kind": "SCALAR",
               "name": "String",

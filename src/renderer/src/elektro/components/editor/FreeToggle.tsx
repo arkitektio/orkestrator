@@ -1,14 +1,15 @@
 import { Label } from "@/core/ui/label";
 import { Switch } from "@/core/ui/switch";
+import { formatQuantityText } from "@/core/util/units";
 import { useId } from "react";
 import { BoundsTransform } from "../../api/graphql";
-import { EditableBounds, QuantityHint } from "../../lib/fitSpec";
+import { defaultBounds, EditableBounds, QuantityHint } from "../../lib/fitSpec";
 import { BoundsFields } from "./BoundsFields";
 
-/** Whether a fit spec frees a value, and within which bounds. */
+/** Whether a fit spec frees a value, and within which bounds: freed, it starts at ±20% around the value. */
 export const FreeToggle = ({
   label,
-  value,
+  start,
   bounds,
   onChange,
   quantity,
@@ -16,8 +17,8 @@ export const FreeToggle = ({
   logAllowed = true,
 }: {
   label: string;
-  /** The model's value, shown beside the label. */
-  value: string;
+  /** The model's value as stored ("0.014 S/cm2"): shown beside the label, and the bounds' centre. */
+  start: string;
   bounds: EditableBounds | null;
   onChange: (bounds: EditableBounds | null) => void;
   quantity: QuantityHint;
@@ -31,15 +32,15 @@ export const FreeToggle = ({
         <Switch
           id={id}
           checked={bounds != null}
-          onCheckedChange={(on) => onChange(on ? { lower: "", upper: "", transform } : null)}
+          onCheckedChange={(on) => onChange(on ? defaultBounds(start, transform, logAllowed) : null)}
         />
         <Label htmlFor={id} className="min-w-0 flex-1 truncate text-[11px]">
           {label}
         </Label>
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{value}</span>
+        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{formatQuantityText(start)}</span>
       </div>
       {bounds && (
-        <BoundsFields bounds={bounds} quantity={quantity} logAllowed={logAllowed} onChange={onChange} />
+        <BoundsFields bounds={bounds} start={start} quantity={quantity} logAllowed={logAllowed} onChange={onChange} />
       )}
     </div>
   );

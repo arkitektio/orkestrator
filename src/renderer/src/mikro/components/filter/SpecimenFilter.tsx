@@ -21,7 +21,7 @@ import {
   EntityPicker,
   KindPicker,
   ProtocolPicker,
-  SAMPLE_CATEGORIES,
+  SPECIMEN_CATEGORIES,
   StoragePicker,
   useEntityName,
   useKindOptions,
@@ -30,25 +30,26 @@ import {
 } from "../knowledge/pickers";
 
 /**
- * What the data is about, as `measuredArrayDatasets` and `measuredRoots` ask it: what kind
- * of sample it is, its history (what it underwent, what was put on it, between when), where
+ * What the data is about, as `measuredArrayDatasets` and `measuredRoots` ask it: which
+ * specimen it was taken of (a kind of specimen, or one of them), its history (what it underwent, what was put on it, between when), where
  * it is stored now, and what a channel shows. "The volumes of what was stained with Alexa 488
  * before Friday and is in the basement" is protocol + applied + before + stored in, under
  * the Spec pill's VOLUME.
  *
- * Every hop is the server's: the sample is anything a dataset MEASURES, and everything it
- * is part of counts (a cell was stained because its slice was; a cell is where its slide
- * is; a cell of a brain slice is from a brain slice). `applied` asks what the applied reagent *carries*, through any chain of BEARS, so
+ * Only specimens are offered (a mouse, a slice), never a structure or a reagent: data
+ * measuring a part of one (a cell of the slice) counts as the specimen's. Every hop is the
+ * server's: what a dataset MEASURES and everything it is part of count (a cell was stained
+ * because its slice was; a cell is where its slide is). `applied` asks what the applied reagent *carries*, through any chain of BEARS, so
  * "Alexa 488" finds the secondary antibody conjugated with it. The channel facts are the
  * server's stored labelling; one resting on a column you are blind to is not offered.
  *
  * State lives in the URL under its own keys (never `after`/`before`/`from`/`to`: those
  * are the lists' own ranges). Each part is left off the query when unset.
  */
-export type SamplePicks = {
-  /** The sample's kind, or the kind of what it is part of (`withinKinds`). */
+export type SpecimenPicks = {
+  /** The specimen's kind, or the kind of what it is part of (`withinKinds`). */
   kind: string | null;
-  /** One sample: it, or what is part of it (`withinEntities`). */
+  /** One specimen: it, or what is part of it (`withinEntities`). */
   entity: string | null;
   protocol: string | null;
   applied: string | null;
@@ -67,8 +68,8 @@ export type SamplePicks = {
  * Exported for its test: `applied` must ask what the reagent *carries*, not its kind, or
  * "Alexa 488" would find the dye vial and never the conjugated antibody.
  */
-export const sampleFilters = (
-  picks: SamplePicks,
+export const specimenFilters = (
+  picks: SpecimenPicks,
 ): { about?: EntityFilter; channel?: ChannelInput } => {
   const { kind, entity, protocol, applied, after, before, storage, shows, fluorophore } = picks;
   const underwent: UnderwentInput | undefined =
@@ -99,29 +100,29 @@ export const sampleFilters = (
 };
 
 /** The names of what is picked, as the pickers list them; missing while a list loads. */
-export type SampleLabels = Partial<Record<"kind" | "entity" | "protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
+export type SpecimenLabels = Partial<Record<"kind" | "entity" | "protocol" | "applied" | "storage" | "shows" | "fluorophore", string>>;
 
-export type SampleChipKey = "kind" | "entity" | "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
+export type SpecimenChipKey = "kind" | "entity" | "protocol" | "applied" | "treated" | "storage" | "shows" | "fluorophore";
 
 /** One picked part, said as a phrase: `prefix` in quiet text, then the `name` it picked. */
-export type SampleChip = { key: SampleChipKey; prefix: string; name: string };
+export type SpecimenChip = { key: SpecimenChipKey; prefix: string; name: string };
 
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * The picks as phrases that read as one sentence about the sample ("from a Mouse · underwent Staining ·
+ * The picks as phrases that read as one sentence about the specimen ("from a Mouse · underwent Staining ·
  * applied, carrying AF488 · treated before 16 Oct 2026 · now in Basement › Freezer B2"),
  * in the order the popover asks them. A fluorophore beside a `shows` is on the same
  * channel -- the server asks both of one channel -- so it reads "through".
  */
-export const sampleChips = (
-  picks: SamplePicks,
-  labels: SampleLabels,
+export const specimenChips = (
+  picks: SpecimenPicks,
+  labels: SpecimenLabels,
   formatDate: (date: Date) => string = (date) => SHORT_DATE.format(date),
-): SampleChip[] => {
-  const named = (key: keyof SampleLabels) => labels[key] ?? "…";
+): SpecimenChip[] => {
+  const named = (key: keyof SpecimenLabels) => labels[key] ?? "…";
   const { after, before } = picks;
-  const treated: SampleChip | null =
+  const treated: SpecimenChip | null =
     after && before
       ? { key: "treated", prefix: "treated", name: `${formatDate(after)} – ${formatDate(before)}` }
       : after
@@ -129,7 +130,7 @@ export const sampleChips = (
         : before
           ? { key: "treated", prefix: "treated before", name: formatDate(before) }
           : null;
-  const chips: (SampleChip | null)[] = [
+  const chips: (SpecimenChip | null)[] = [
     picks.kind ? { key: "kind", prefix: "from a", name: named("kind") } : null,
     // Beside its kind it says which one ("from a Mouse · namely M2"); alone, whose.
     picks.entity ? { key: "entity", prefix: picks.kind ? "namely" : "from", name: named("entity") } : null,
@@ -142,12 +143,12 @@ export const sampleChips = (
       ? { key: "fluorophore", prefix: picks.shows ? "through" : "a channel detects", name: named("fluorophore") }
       : null,
   ];
-  return chips.filter((chip): chip is SampleChip => chip !== null);
+  return chips.filter((chip): chip is SpecimenChip => chip !== null);
 };
 
 /** The pill's text: the first two names picked, and how many more. */
-export const sampleSummary = (chips: SampleChip[]): string => {
-  if (!chips.length) return "Any sample";
+export const specimenSummary = (chips: SpecimenChip[]): string => {
+  if (!chips.length) return "Any specimen";
   const shown = chips.slice(0, 2).map((chip) => chip.name);
   const more = chips.length - shown.length;
   return `${shown.join(" · ")}${more ? ` +${more}` : ""}`;
@@ -180,7 +181,7 @@ const Section = ({
 );
 
 /** A picked part as a removable chip: the phrase, and an × that drops just it. */
-const Chip = ({ chip, onRemove }: { chip: SampleChip; onRemove: () => void }) => (
+const Chip = ({ chip, onRemove }: { chip: SpecimenChip; onRemove: () => void }) => (
   <span className="inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-primary/30 bg-primary/5 pr-0.5 pl-2.5 text-xs">
     <span className="shrink-0 text-muted-foreground">{chip.prefix}</span>
     <span className="truncate font-medium">{chip.name}</span>
@@ -196,12 +197,12 @@ const Chip = ({ chip, onRemove }: { chip: SampleChip; onRemove: () => void }) =>
 );
 
 /**
- * The sample filter: its server filters, a pill that opens the questions, and a `line` of
+ * The specimen filter: its server filters, a pill that opens the questions, and a `line` of
  * removable chips saying what is picked, for under the filter row.
  */
-export const useSampleFilter = () => {
-  const pickedKind = useUrlPick("sampleKind");
-  const entity = useUrlPick("sampleEntity");
+export const useSpecimenFilter = () => {
+  const pickedKind = useUrlPick("specimenKind");
+  const entity = useUrlPick("specimenEntity");
   // Another kind leaves the picked one behind: it is of the old kind.
   const kind = {
     ...pickedKind,
@@ -223,12 +224,12 @@ export const useSampleFilter = () => {
 
   // The same cached lists the pickers show, so a chip names what its picker names.
   const kinds = useKindOptions();
-  const sampleKinds = useKindOptions(SAMPLE_CATEGORIES);
+  const specimenKinds = useKindOptions(SPECIMEN_CATEGORIES);
   const entityName = useEntityName(entity.value);
   const protocols = useProtocolOptions();
   const storages = useStorageOptions();
 
-  const picks: SamplePicks = {
+  const picks: SpecimenPicks = {
     kind: kind.value,
     entity: entity.value,
     protocol: protocol.value,
@@ -239,8 +240,8 @@ export const useSampleFilter = () => {
     shows: shows.value,
     fluorophore: fluorophore.value,
   };
-  const chips = sampleChips(picks, {
-    kind: labelOf(sampleKinds, kind.value),
+  const chips = specimenChips(picks, {
+    kind: labelOf(specimenKinds, kind.value),
     entity: entityName,
     protocol: labelOf(protocols, protocol.value),
     applied: labelOf(kinds, applied.value),
@@ -253,7 +254,7 @@ export const useSampleFilter = () => {
   const afterKey = after?.getTime();
   const beforeKey = before?.getTime();
   const { about, channel } = useMemo(
-    () => sampleFilters(picks),
+    () => specimenFilters(picks),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [kind.value, entity.value, protocol.value, applied.value, afterKey, beforeKey, storage.value, shows.value, fluorophore.value],
@@ -264,7 +265,7 @@ export const useSampleFilter = () => {
     void setBefore(null);
     setPickerKey((key) => key + 1);
   };
-  const remove: Record<SampleChipKey, () => void> = {
+  const remove: Record<SpecimenChipKey, () => void> = {
     kind: kind.clear,
     entity: entity.clear,
     protocol: protocol.clear,
@@ -282,29 +283,35 @@ export const useSampleFilter = () => {
   const pill = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FilterTrigger active={active} icon={FlaskConical} aria-label="Sample">
-          <span className="max-w-56 truncate">{sampleSummary(chips)}</span>
+        <FilterTrigger active={active} icon={FlaskConical} aria-label="Specimen">
+          <span className="max-w-56 truncate">{specimenSummary(chips)}</span>
         </FilterTrigger>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-[27rem] flex-col gap-4 p-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-sm font-medium">What the data is about</span>
           <span className="text-xs text-muted-foreground">
-            The sample is whatever an image measures. What it is part of counts too: a cell was
-            stained when its slice was, and is where its slide is.
+            The specimen an image was taken of: a mouse, a slice. An image of a part of one (a
+            cell of the slice) counts as the specimen's, was stained when it was, and is where it is.
           </span>
         </div>
         <Section
           icon={Shapes}
-          title="What the sample is"
+          title="What the specimen is"
           hint="A kind, and maybe one of them -- what is part of it counts: a mouse's slices are the mouse's"
         >
-          <KindPicker pick={kind} category={SAMPLE_CATEGORIES} label="Sample kind" defaultLabel="Any kind" icon={Shapes} />
-          <EntityPicker pick={entity} kind={kind.value} defaultLabel={kind.value ? "Any of them" : "Any one"} />
+          <KindPicker pick={kind} category={SPECIMEN_CATEGORIES} label="Specimen kind" defaultLabel="Any kind" icon={Shapes} />
+          <EntityPicker
+            pick={entity}
+            kind={kind.value}
+            category={SPECIMEN_CATEGORIES}
+            label="Specimen"
+            defaultLabel={kind.value ? "Any of them" : "Any specimen"}
+          />
         </Section>
         <Section
           icon={ClipboardList}
-          title="What the sample underwent"
+          title="What the specimen underwent"
           hint="A protocol, what was applied (anything carrying it counts), and when"
         >
           <ProtocolPicker pick={protocol} defaultLabel="Any protocol" />
@@ -331,7 +338,7 @@ export const useSampleFilter = () => {
           <div className="flex justify-end border-t pt-3">
             <Button type="button" variant="ghost" size="sm" onClick={clear}>
               <RotateCcw className="mr-2 h-3.5 w-3.5" />
-              Reset sample
+              Reset specimen
             </Button>
           </div>
         )}
@@ -348,7 +355,7 @@ export const useSampleFilter = () => {
         className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
         <FlaskConical className="h-3.5 w-3.5" />
-        Sample
+        Specimen
       </button>
       {chips.map((chip) => (
         <Chip key={chip.key} chip={chip} onRemove={remove[chip.key]} />

@@ -1,4 +1,4 @@
-import { reportError } from "@/core/notify";
+import { ErrorNote } from "@/core/ui/error-note";
 import { Button } from "@/core/ui/button";
 import {
   DropdownMenu,
@@ -35,20 +35,33 @@ export type StructureRoomsSidebarProps = {
   object: Object;
 };
 
+/** The choice that stands for "a new chat": no room until its first message. */
+const NEW_CHAT = "new";
+
 const buildSidebarStorageKey = (identifier: Identifier, object: Object) =>
   `alpaka-structure-rooms:${identifier}:${object.id}`;
 
 const StructureRoomView = ({
   roomId,
+  startedHere,
+  ensureRoom,
+  onRoomOpened,
   talkingAbout,
 }: {
-  roomId: string;
+  /** The room shown; null for a new chat that has none yet. */
+  roomId: string | null;
+  /** The room is the one this view's new chat just opened: the chat keeps
+   *  going while the room loads, instead of a loading line over it. */
+  startedHere: boolean;
+  ensureRoom: () => Promise<string>;
+  onRoomOpened: (roomId: string) => void;
   talkingAbout: StructureInput;
 }) => {
   const { data, loading, error, subscribeToMore } = useGetRoomQuery({
     variables: {
-      id: roomId,
+      id: roomId ?? "",
     },
+    skip: !roomId,
   });
   const [isMobile, setIsMobile] = useState(false);
 
@@ -66,6 +79,7 @@ const StructureRoomView = ({
   }, []);
 
   useEffect(() => {
+    if (!roomId) return undefined;
     return subscribeToMore<
       WatchMessagesSubscription,
       WatchMessagesSubscriptionVariables
@@ -97,16 +111,17 @@ const StructureRoomView = ({
     });
   }, [roomId, subscribeToMore]);
 
-  if (loading && !data) {
-    return <div className="p-3 text-xs text-muted-foreground">Loading room…</div>;
-  }
+  const room = data?.room ?? null;
 
-  if (error) {
-    return <div className="p-3 text-xs text-destructive">{error.message}</div>;
-  }
-
-  if (!data?.room) {
-    return <div className="p-3 text-xs text-muted-foreground">Room unavailable.</div>;
+  if (roomId && !room && !startedHere) {
+    if (error) {
+      return <ErrorNote error={error} title="Couldn't open the chat" className="m-3" />;
+    }
+    return (
+      <div className="p-3 text-xs text-muted-foreground">
+        {loading ? "Loading room…" : "Room unavailable."}
+      </div>
+    );
   }
 
   return (
@@ -121,8 +136,19 @@ const StructureRoomView = ({
           </div>
         }
       >
-        <RoomHistoryProvider room={data.room}>
-          <Chat isMobile={isMobile} room={data.room} talkingAbout={[talkingAbout]} />
+        {/* Always the same tree, room or not: a new chat that opens its room
+            on the first send must not remount (its pending row and replyer
+            task live in `Chat`). */}
+        <RoomHistoryProvider
+          room={room ?? { id: roomId ?? "", messageCount: 0, messages: [] }}
+        >
+          <Chat
+            isMobile={isMobile}
+            room={room}
+            ensureRoom={ensureRoom}
+            onRoomOpened={onRoomOpened}
+            talkingAbout={[talkingAbout]}
+          />
         </RoomHistoryProvider>
       </RekuestGuard>
     </div>
@@ -140,8 +166,7 @@ export const StructureRoomsSidebar = ({
   // isn't one cannot be talked about, and asking anyway would have the server
   // reject the whole query.
   const talkingAbout = toStructureInput({ identifier, id: object.id });
-  // Newest activity first, ordered by the server: the first room is the one
-  // the tab opens on.
+  // Newest activity first, ordered by the server.
   const { data, loading, error, refetch } = useRecentRoomsQuery({
     skip: !talkingAbout,
     variables: {
@@ -153,14 +178,15 @@ export const StructureRoomsSidebar = ({
       },
     },
   });
-  const [createRoom, { loading: creatingRoom }] = useCreateRoomMutation();
+  const [createRoom] = useCreateRoomMutation();
+  // A room id, NEW_CHAT, or "" (nothing chosen: the default applies).
   const [activeRoomId, setActiveRoomId] = useState<string>(() => {
     const saved = localStorage.getItem(storageKey);
     return saved || "";
   });
 
   useEffect(() => {
-    if (activeRoomId) {
+    if (activeRoomId && activeRoomId !== NEW_CHAT) {
       localStorage.setItem(storageKey, activeRoomId);
     }
   }, [activeRoomId, storageKey]);
@@ -178,10 +204,13 @@ export const StructureRoomsSidebar = ({
 
   const rooms = data?.rooms ?? [];
 
+  // The room shown, or null: a new chat, ready to write in, that opens its
+  // room with the first message. Unpicked, the newest conversation about
+  // this; none yet, a new chat. (The user's own newest would be better; it
+  // waits for `RoomFilter.mine`, SERVER_SIDE_SUGGESTIONS.md.)
   const resolvedActiveRoomId = (() => {
-    // Nothing chosen yet — open on the most recent conversation, which is what
-    // the tab is for. A room the user picked from the menu sticks instead.
-    const fallback = rooms[0]?.id ?? "";
+    if (activeRoomId === NEW_CHAT) return null;
+    const fallback = rooms[0]?.id ?? null;
 
     if (!activeRoomId) return fallback;
     if (pickedThisSession.current) return activeRoomId;
@@ -191,32 +220,62 @@ export const StructureRoomsSidebar = ({
       : fallback;
   })();
 
-  const handleCreateRoom = useCallback(async () => {
+  // Each new chat is its own `Chat`; the room it opens keeps that one.
+  const [draftGeneration, setDraftGeneration] = useState(0);
+  const draftKey = `new:${draftGeneration}`;
+  const [startedHere, setStartedHere] = useState<{ roomId: string; key: string } | null>(
+    null,
+  );
+  // One room per new chat, however fast the messages come.
+  const opening = useRef<Promise<string> | null>(null);
+  // The new chat each opened room belongs to, so it stays that chat.
+  const openedBy = useRef(new Map<string, string>());
+
+  const ensureRoom = useCallback((): Promise<string> => {
     if (!talkingAbout) {
-      return;
+      return Promise.reject(new Error("Alpaka cannot hold a conversation about this object."));
     }
+    if (opening.current) return opening.current;
 
-    try {
-      const result = await createRoom({
-        variables: {
-          input: {
-            title: `Chat about ${identifier}`,
-            description: `Talking about ${object.id}`,
-            talkingAbout: [talkingAbout],
-          },
+    const key = draftKey;
+    const pending = createRoom({
+      variables: {
+        input: {
+          title: `Chat about ${identifier}`,
+          description: `Talking about ${object.id}`,
+          talkingAbout: [talkingAbout],
         },
-      });
+      },
+    }).then((result) => {
+      const roomId = result.data?.createRoom.id;
+      if (!roomId) throw new Error("The server opened no room.");
+      openedBy.current.set(roomId, key);
+      return roomId;
+    });
+    opening.current = pending;
+    // A failed open is tried again with the next message.
+    pending.catch(() => {
+      if (opening.current === pending) opening.current = null;
+    });
+    return pending;
+  }, [createRoom, draftKey, identifier, object.id, talkingAbout]);
 
-      const nextRoomId = result.data?.createRoom.id;
-      await refetch();
+  // The chat moves into its room once the first message is in it, so the
+  // room is read (and watched) with that message already there.
+  const enterOpenedRoom = useCallback(
+    (roomId: string) => {
+      setStartedHere({ roomId, key: openedBy.current.get(roomId) ?? draftKey });
+      selectRoom(roomId);
+      void refetch();
+    },
+    [draftKey, refetch, selectRoom],
+  );
 
-      if (nextRoomId) {
-        selectRoom(nextRoomId);
-      }
-    } catch (e) {
-      reportError(e, "Couldn't start a chat");
-    }
-  }, [createRoom, identifier, object.id, refetch, selectRoom, talkingAbout]);
+  const startNewChat = useCallback(() => {
+    opening.current = null;
+    setDraftGeneration((generation) => generation + 1);
+    selectRoom(NEW_CHAT);
+  }, [selectRoom]);
 
   if (!talkingAbout) {
     return (
@@ -236,77 +295,77 @@ export const StructureRoomsSidebar = ({
         <EmptyDescription>
           There was an error loading the conversations about this structure.
         </EmptyDescription>
-        <EmptyContent>{error.message}</EmptyContent>
-      </Empty>
-    );
-  }
-
-  if (loading && rooms.length === 0) {
-    return <div className="p-3 text-xs text-muted-foreground">Loading chats…</div>;
-  }
-
-  if (!resolvedActiveRoomId) {
-    return (
-      <Empty>
-        <EmptyTitle>No chats yet</EmptyTitle>
-        <EmptyDescription>
-          There are no Alpaka conversations about this yet.
-        </EmptyDescription>
         <EmptyContent>
-          <Button onClick={handleCreateRoom} disabled={creatingRoom} variant="outline">
-            <Plus className="h-4 w-4" />
-            {creatingRoom ? "Opening…" : "New chat"}
-          </Button>
+          <ErrorNote error={error} />
         </EmptyContent>
       </Empty>
     );
   }
 
+  // Until the list is in, whether there is a room of the user's to open on
+  // is not known yet.
+  if (loading && !data) {
+    return <div className="p-3 text-xs text-muted-foreground">Loading chats…</div>;
+  }
+
+  const chatKey =
+    resolvedActiveRoomId === null
+      ? draftKey
+      : startedHere?.roomId === resolvedActiveRoomId
+        ? startedHere.key
+        : resolvedActiveRoomId;
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-2 border-b p-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-              <Menu className="h-4 w-4" />
-              <span className="sr-only">Switch chat</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-w-72">
-            <DropdownMenuLabel>Chats about this</DropdownMenuLabel>
-            {rooms.map((room) => (
-              <DropdownMenuItem key={room.id} onSelect={() => selectRoom(room.id)}>
-                <Check
-                  className={
-                    room.id === resolvedActiveRoomId
-                      ? "h-4 w-4 shrink-0"
-                      : "h-4 w-4 shrink-0 opacity-0"
-                  }
-                />
-                <span className="truncate">{room.title}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto gap-1.5 text-muted-foreground hover:text-foreground"
-          onClick={handleCreateRoom}
-          disabled={creatingRoom}
-        >
-          <Plus className="h-4 w-4" />
-          {creatingRoom ? "Opening…" : "New chat"}
-        </Button>
+        {rooms.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+                <Menu className="h-4 w-4" />
+                <span className="sr-only">Switch chat</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-w-72">
+              <DropdownMenuLabel>Chats about this</DropdownMenuLabel>
+              {rooms.map((room) => (
+                <DropdownMenuItem key={room.id} onSelect={() => selectRoom(room.id)}>
+                  <Check
+                    className={
+                      room.id === resolvedActiveRoomId
+                        ? "h-4 w-4 shrink-0"
+                        : "h-4 w-4 shrink-0 opacity-0"
+                    }
+                  />
+                  <span className="truncate">{room.title}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {resolvedActiveRoomId === null ? (
+          <span className="px-1 text-xs text-muted-foreground">New chat</span>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto gap-1.5 text-muted-foreground hover:text-foreground"
+            onClick={startNewChat}
+          >
+            <Plus className="h-4 w-4" />
+            New chat
+          </Button>
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {resolvedActiveRoomId && (
-          <StructureRoomView
-            key={resolvedActiveRoomId}
-            roomId={resolvedActiveRoomId}
-            talkingAbout={talkingAbout}
-          />
-        )}
+        <StructureRoomView
+          key={chatKey}
+          roomId={resolvedActiveRoomId}
+          startedHere={startedHere?.roomId === resolvedActiveRoomId}
+          ensureRoom={ensureRoom}
+          onRoomOpened={enterOpenedRoom}
+          talkingAbout={talkingAbout}
+        />
       </div>
     </div>
   );

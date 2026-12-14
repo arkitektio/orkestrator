@@ -22,6 +22,7 @@ import { buildRgbUniformData } from "../gpu/rgbUniforms";
 import { buildIntensityUniformData, buildIntensityWindow } from "../gpu/intensityUniforms";
 import { buildAffineMatrix, sliceToLatticeZ } from "../../../platform/coords/worldTransform";
 import { useViewerStore } from "../../../platform/stores/viewerStore";
+import { useStackOrder } from "../../../platform/stores/stackOrder";
 import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import { getBackendTexture, type SceneRenderer } from "../../../platform/gpu/sceneRenderer";
 import { slabBaseZOf, useBrickLayer, useBrickPlaneProbe } from "./useBrickPlaneProbe";
@@ -69,6 +70,7 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
   const camera = useThree((state) => state.camera);
 
   const layer = useBrickLayer(layerId);
+  const renderOrder = useStackOrder(layerId, 1);
 
   // VALUE-stable (the NetworkCollectionLayer idiom): a per-tick layer
   // replacement recomputes, but an unchanged placement returns the SAME
@@ -420,7 +422,7 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
         key={pool.structureSignature}
         scale={[totalX, totalY, 1]}
         position={[totalX / 2, totalY / 2, layer?.zAxis ? sliceToLatticeZ(0) : 0]}
-        renderOrder={1}
+        renderOrder={renderOrder}
       >
         <planeGeometry args={[1, 1]} />
         {/* TSL node material — see brickNodeMaterials.ts (WGSL + GLSL). */}

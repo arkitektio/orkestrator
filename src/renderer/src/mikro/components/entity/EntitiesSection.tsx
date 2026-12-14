@@ -30,7 +30,13 @@ export const anyOf = (kind: string, feature: string | null | undefined) => {
  * Which feature of which thing this data is about (or, a shape, is). A place is one thing:
  * while it has none, the search to link one sits right here.
  */
-export const WhatItIs = ({ target, title = true }: { target: MentionTarget; title?: boolean }) => {
+export const WhatItIs = ({
+  target,
+  title = true,
+}: {
+  target: MentionTarget;
+  title?: boolean;
+}) => {
   const instances = useGetInstanceMentionsQuery({ variables: { filters: instanceFilterOf(target), pagination: { limit: 100 } } });
   const [deleteInstance] = useDeleteInstanceMentionMutation({ refetchQueries: ["GetInstanceMentions", "GetEntity"] });
   const [deleteClass] = useDeleteClassMentionMutation({ refetchQueries: ["GetClassMentions"] });

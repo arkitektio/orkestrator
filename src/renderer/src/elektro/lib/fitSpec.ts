@@ -150,16 +150,72 @@ const splitQuantity = (q: string): [number, string] => {
   return match ? [parseFloat(match[1]), match[2].trim()] : [NaN, ""];
 };
 
-/** The bounds' own problem, if any: an empty or inverted range, or a log range through zero. */
-export const boundsProblem = (bounds: EditableBounds): string | null => {
+/**
+ * The bounds' own problem, if any: an empty or inverted range, a log range through zero, or a
+ * range that leaves out `start` (the model's value, where a fit begins).
+ */
+export const boundsProblem = (bounds: EditableBounds, start?: string | null): string | null => {
   const [lower, lowerUnit] = splitQuantity(bounds.lower);
   const [upper, upperUnit] = splitQuantity(bounds.upper);
   if (Number.isNaN(lower) || Number.isNaN(upper)) return "bounds need a lower and an upper value";
-  if (bounds.transform === BoundsTransform.Log && (lower <= 0 || upper <= 0)) return "LOG bounds must be positive";
+  if (bounds.transform === BoundsTransform.Log && (lower <= 0 || upper <= 0)) return "log bounds must be positive";
   // Compared only in one unit: a mixed pair is the server's to judge.
-  if (lowerUnit === upperUnit && lower >= upper) return "lower must be below upper";
+  if (lowerUnit !== upperUnit) return null;
+  if (lower >= upper) return "lower must be below upper";
+  if (start) {
+    const [value, unit] = splitQuantity(start);
+    if (!Number.isNaN(value) && unit === lowerUnit && (value < lower || value > upper))
+      return "the model's value lies outside the bounds";
+  }
   return null;
 };
+
+/** A range around a value: a share either side, or a factor down and up. */
+export type BoundsSpread = { id: string; label: string; around: (magnitude: number) => [number, number] };
+
+export const SPREADS: BoundsSpread[] = [
+  { id: "10%", label: "±10%", around: (n) => [n * 0.9, n * 1.1] },
+  { id: "20%", label: "±20%", around: (n) => [n * 0.8, n * 1.2] },
+  { id: "50%", label: "±50%", around: (n) => [n * 0.5, n * 1.5] },
+  { id: "x2", label: "×2", around: (n) => [n / 2, n * 2] },
+  { id: "x10", label: "×10", around: (n) => [n / 10, n * 10] },
+];
+
+/** The spread a new free value starts with. */
+export const DEFAULT_SPREAD = SPREADS[1];
+
+/** Six significant digits: 0.014 × 0.8 reads 0.0112, not 0.011200000000000002. */
+const tidy = (x: number) => String(Number(x.toPrecision(6)));
+
+/** `spread` around `start`, in its unit; null when there is nothing to spread around (no value, or zero). */
+export const spreadBounds = (start: string, spread: BoundsSpread): Pick<EditableBounds, "lower" | "upper"> | null => {
+  const [value, unit] = splitQuantity(start);
+  if (!Number.isFinite(value) || value === 0) return null;
+  const [a, b] = spread.around(Math.abs(value));
+  // A negative value spreads the same way, mirrored: -63 mV ±20% is -75.6 … -50.4 mV.
+  const [lower, upper] = value > 0 ? [a, b] : [-b, -a];
+  const quantity = (x: number) => (unit ? `${tidy(x)} ${unit}` : tidy(x));
+  return { lower: quantity(lower), upper: quantity(upper) };
+};
+
+/** The spread `bounds` were made with, if they still match one. */
+export const matchingSpread = (bounds: EditableBounds, start: string): BoundsSpread | null =>
+  SPREADS.find((s) => {
+    const made = spreadBounds(start, s);
+    return made && made.lower === bounds.lower && made.upper === bounds.upper;
+  }) ?? null;
+
+/** Whether log bounds can hold `start`: only a positive value has a log range around it. */
+export const logFits = (start: string) => splitQuantity(start)[0] > 0;
+
+/**
+ * The bounds a value gets when it is freed: ±20% around the model's value, on the target's
+ * scale (log unless the value is not positive, or the target has no log scale).
+ */
+export const defaultBounds = (start: string, transform: BoundsTransform, logAllowed: boolean): EditableBounds => ({
+  ...(spreadBounds(start, DEFAULT_SPREAD) ?? { lower: "", upper: "" }),
+  transform: transform === BoundsTransform.Log && logAllowed && logFits(start) ? BoundsTransform.Log : BoundsTransform.Linear,
+});
 
 /** A chosen value and its bounds, as `createFitSpec` takes it. */
 export const toFreeValueInput = (target: FreeTarget, bounds: EditableBounds): FreeValueInput => ({

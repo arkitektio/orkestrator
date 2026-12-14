@@ -32,6 +32,7 @@ import {
   moveTab,
   openTab,
   openTabBeside,
+  openTabLinked,
   saveTabs,
   setTabLabel,
   setTabPinned,
@@ -104,6 +105,11 @@ export type TabActions = {
   open: (to: string, options?: OpenOptions) => void;
   /** Open in a new tab shown beside this one — see `openTabBeside`. */
   openBeside: (to: string, options?: BesideOptions) => void;
+  /**
+   * "Open linked to the side": `openBeside`, and this page's further links open there too
+   * (it becomes a sidebar tab) until link mode is stopped — see `openTabLinked`.
+   */
+  openLinked: (to: string, options?: BesideOptions) => void;
   focus: (id: string) => void;
   close: (id: string) => void;
   closeOthers: (id: string) => void;
@@ -350,6 +356,13 @@ export const TabsProvider = ({
     },
     [store],
   );
+  const openLinked = useCallback<TabActions["openLinked"]>(
+    (to, { size, ...options } = {}) => {
+      store.set((s) => openTabLinked(s, to, options));
+      setSplitRatio(size === undefined ? loadSplitRatio() : ratioForSide(size));
+    },
+    [store],
+  );
   const focus = useCallback((id: string) => store.set((s) => focusTab(s, id)), [store]);
   const navigateSibling = useCallback<TabActions["navigateSibling"]>(
     (from, to) => {
@@ -527,6 +540,7 @@ export const TabsProvider = ({
     () => ({
       open,
       openBeside,
+      openLinked,
       focus,
       close,
       closeOthers,
@@ -545,6 +559,7 @@ export const TabsProvider = ({
     [
       open,
       openBeside,
+      openLinked,
       focus,
       close,
       closeOthers,
@@ -573,6 +588,7 @@ const noop = () => {};
 const ActionsContext = createContext<TabActions>({
   open: noop,
   openBeside: noop,
+  openLinked: noop,
   focus: noop,
   close: noop,
   closeOthers: noop,

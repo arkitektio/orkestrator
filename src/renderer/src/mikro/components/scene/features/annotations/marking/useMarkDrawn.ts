@@ -37,7 +37,8 @@ export const useMarkDrawn = () => {
         const base = { verb: InstanceVerb.Marks, feature: target.feature, source: { annotation } };
         try {
           if (target.type === "existing") {
-            await mention({ variables: { input: { ...base, entity: target.entity } } });
+            // `place`: a structure part of nothing yet is placed in the sample the data measures.
+            await mention({ variables: { input: { ...base, entity: target.entity, place: true } } });
             return;
           }
           // Made with the mark, in one transaction: a refused mark takes it back.

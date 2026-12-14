@@ -6,7 +6,7 @@ vi.mock("@/core/connection/useSelf", () => ({ useSelf: () => ({ userId: null }) 
 vi.mock("@/core/smart/display/StructureDisplay", () => ({ StructureDisplay: () => null }));
 vi.mock("../../api/graphql", async (original) => ({ ...(await original<object>()), useHomeFilterOptionsQuery: () => ({}) }));
 vi.mock("../../specs", () => ({ ADATASET_SPECS: [{ slug: "image" }], ADATASET_SPEC_BY_SLUG: {} }));
-vi.mock("../filter/SampleFilter", () => ({ useSampleFilter: () => ({}) }));
+vi.mock("../filter/SpecimenFilter", () => ({ useSpecimenFilter: () => ({}) }));
 vi.mock("../filter/DerivedFilter", () => ({ useDerivedFilter: () => ({}) }));
 
 import { AxisType } from "../../api/graphql";
@@ -66,7 +66,7 @@ describe("homeRootFilter", () => {
     expect(homeRootFilter({ ...base, search: "   " })).toEqual({});
   });
 
-  it("asks what the data is about beside the row, and nothing for an untouched sample", () => {
+  it("asks what the data is about beside the row, and nothing for an untouched specimen", () => {
     const base = { search: "", user: null, collaboration: null, axis: "acquired" as const, from: null, to: null, specs: [] };
     const about = { storedIn: { storage: "3", deep: true } };
     const channel = { shows: "map2" };

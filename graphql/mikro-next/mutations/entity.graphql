@@ -11,6 +11,14 @@ mutation SetKindContains($input: SetKindContainsInput!) {
   }
 }
 
+# One more kind a kind's things may hold (curators); idempotent, so two curators
+# adding at once keep both.
+mutation AddKindContains($input: KindContainsInput!) {
+  addKindContains(input: $input) {
+    ...DetailEntityKind
+  }
+}
+
 # Into the trash: with `cascade`, its things (with their parts) and the labels of it go along.
 mutation DeleteEntityKind($id: ID!, $cascade: Boolean! = false) {
   deleteEntityKind(input: { id: $id, cascade: $cascade })

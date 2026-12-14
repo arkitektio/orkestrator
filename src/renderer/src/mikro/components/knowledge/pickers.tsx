@@ -11,13 +11,14 @@ import {
   useGetProjectsQuery,
   useGetProtocolsQuery,
   useGetStoragesQuery,
-  useSampleEntityOptionsQuery,
+  useEntityPickerOptionsQuery,
 } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 
 type Pick = { value: string | null; set: (next: string | null) => void };
 
-export const SAMPLE_CATEGORIES = [KindCategory.Specimen, KindCategory.Structure];
+/** What data is taken of: a mouse, a slice. Never a structure or a reagent. */
+export const SPECIMEN_CATEGORIES = [KindCategory.Specimen];
 
 const THINGS = [KindCategory.Specimen, KindCategory.Structure, KindCategory.Reagent];
 
@@ -164,7 +165,7 @@ export const StoragePicker = ({ pick, defaultLabel = "Anywhere" }: { pick: Pick;
 
 /** The name of one entity, by its id; undefined while it loads or with no id. */
 export const useEntityName = (id: string | null): string | undefined => {
-  const { data } = useSampleEntityOptionsQuery({
+  const { data } = useEntityPickerOptionsQuery({
     variables: { values: id ? [id] : [] },
     skip: !id,
     fetchPolicy: "cache-first",
@@ -173,25 +174,28 @@ export const useEntityName = (id: string | null): string | undefined => {
 };
 
 /**
- * One entity -- a sample: that mouse, that slice -- searched by name on the server as you
- * type, of `kind` when one is given. There can be thousands, so nothing is listed whole.
+ * One entity -- a specimen: that mouse, that slice -- searched by name on the server as you
+ * type, of `kind` when one is given and of `category` (kinds of these categories only).
+ * There can be thousands, so nothing is listed whole.
  */
 export const EntityPicker = ({
   pick,
   kind,
-  label = "Sample",
+  category,
+  label = "Entity",
   defaultLabel = "Any one",
 }: {
   pick: Pick;
   kind?: string | null;
+  category?: readonly KindCategory[];
   label?: string;
   defaultLabel?: string;
 }) => {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 250);
-  const { data, loading } = useSampleEntityOptionsQuery({
-    variables: { search: search || null, kinds: kind ? [kind] : null },
+  const { data, loading } = useEntityPickerOptionsQuery({
+    variables: { search: search || null, kinds: kind ? [kind] : null, category: category ? [...category] : null },
     skip: !open,
     fetchPolicy: "cache-and-network",
   });

@@ -233,7 +233,8 @@ export const AnnotationToolbar = () => {
             side="top"
             align="center"
             sideOffset={8}
-            className="w-80 gap-0 p-0"
+            // As wide as its pills; the unfolded list sets its own width.
+            className="w-auto max-w-[24rem] gap-0 p-0"
             // A click on the tool's own button toggles; it is not "outside".
             onPointerDownOutside={(event) => {
               if (markingAnchor.current?.contains(event.target as Node)) event.preventDefault();

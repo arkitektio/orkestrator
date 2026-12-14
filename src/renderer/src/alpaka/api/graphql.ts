@@ -1023,9 +1023,11 @@ export type Provider = {
   /** Provider configuration, with credential-bearing keys redacted. */
   additionalConfig?: Maybe<Scalars['JSON']['output']>;
   apiBase?: Maybe<Scalars['String']['output']>;
+  /** The Lok setting each user's own key is read from, if the provider uses it instead of a stored key. */
+  apiKeySetting?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@alpaka/is_reply`). The keys are the ones alpaka declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
-  /** Whether an API key is configured for this provider. The key itself is never exposed. */
+  /** Whether an API key (stored, or each user's own) is configured for this provider. The key itself is never exposed. */
   hasApiKey: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
   /** The kind of the provider */
@@ -1065,6 +1067,8 @@ export type ProviderInput = {
   additionalConfig?: InputMaybe<Scalars['JSON']['input']>;
   apiBase?: InputMaybe<Scalars['String']['input']>;
   apiKey?: InputMaybe<Scalars['String']['input']>;
+  /** Use each user's own key from this Lok setting (e.g. openai_api_key) instead of apiKey. */
+  apiKeySetting?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   kind: ProviderKind;
   name?: InputMaybe<Scalars['String']['input']>;
@@ -1656,6 +1660,8 @@ export type UpdateProviderInput = {
   additionalConfig?: InputMaybe<Scalars['JSON']['input']>;
   apiBase?: InputMaybe<Scalars['String']['input']>;
   apiKey?: InputMaybe<Scalars['String']['input']>;
+  /** Use each user's own key from this Lok setting instead of apiKey; an empty string stops. */
+  apiKeySetting?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
