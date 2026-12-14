@@ -2829,6 +2829,15 @@ export type FitInput = {
   steps: Scalars['Int']['input'];
 };
 
+/** One model fitted with a fit spec, and how it was fitted */
+export type FitRun = {
+  __typename?: 'FitRun';
+  /** The optimizer, final loss and steps; null when the fit recorded none */
+  fit?: Maybe<Fit>;
+  /** The fitted model */
+  model: NeuronModel;
+};
+
 /** Which values of a neuron model a fit may change, and the bounds it keeps each in. The model stays one set of values; a fitted model derives from its parent, its target and this spec */
 export type FitSpec = {
   __typename?: 'FitSpec';
@@ -2837,6 +2846,8 @@ export type FitSpec = {
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
+  /** The models fitted with it, newest first, each with how it was fitted */
+  fitRuns: Array<FitRun>;
   /** The free values, in the order of a fit's value vector */
   free: Array<FreeValue>;
   /** sha256 of the model's hash and the free values */
@@ -8093,6 +8104,19 @@ export type FitSpecFragment = { __typename?: 'FitSpec', id: string, name: string
     & FreeValueFragment
   )> };
 
+export type FitRunFragment = { __typename?: 'FitRun', model: (
+    { __typename?: 'NeuronModel' }
+    & ListNeuronModelFragment
+  ), fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null };
+
+export type DetailFitSpecFragment = (
+  { __typename?: 'FitSpec', hash: string, neuronModel: { __typename?: 'NeuronModel', id: string, name: string }, fitRuns: Array<(
+    { __typename?: 'FitRun' }
+    & FitRunFragment
+  )> }
+  & FitSpecFragment
+);
+
 export type FolderFragment = { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean, pinned: boolean, createdAt: any, tags: Array<string>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
@@ -8969,6 +8993,16 @@ export type GetFilesQuery = { __typename?: 'Query', files: Array<(
     { __typename?: 'File' }
     & ListFileFragment
   )> };
+
+export type GetFitSpecQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetFitSpecQuery = { __typename?: 'Query', fitSpec: (
+    { __typename?: 'FitSpec' }
+    & DetailFitSpecFragment
+  ) };
 
 export type PreflightDeleteFitSpecQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -9953,6 +9987,69 @@ export const FileFragmentDoc = gql`
     ${ListFolderFragmentDoc}
 ${BigFileStoreFragmentDoc}
 ${ProvenanceEntryFragmentDoc}`;
+export const FreeValueFragmentDoc = gql`
+    fragment FreeValue on FreeValue {
+  kind
+  cell
+  compartment
+  mechanism
+  param
+  end
+  section
+  sectionField
+  modelField
+  ion
+  ionField
+  bounds {
+    lower
+    upper
+    transform
+  }
+}
+    `;
+export const FitSpecFragmentDoc = gql`
+    fragment FitSpec on FitSpec {
+  id
+  name
+  description
+  createdAt
+  free {
+    ...FreeValue
+  }
+}
+    ${FreeValueFragmentDoc}`;
+export const ListNeuronModelFragmentDoc = gql`
+    fragment ListNeuronModel on NeuronModel {
+  id
+  name
+}
+    `;
+export const FitRunFragmentDoc = gql`
+    fragment FitRun on FitRun {
+  model {
+    ...ListNeuronModel
+  }
+  fit {
+    optimizer
+    loss
+    steps
+  }
+}
+    ${ListNeuronModelFragmentDoc}`;
+export const DetailFitSpecFragmentDoc = gql`
+    fragment DetailFitSpec on FitSpec {
+  ...FitSpec
+  hash
+  neuronModel {
+    id
+    name
+  }
+  fitRuns {
+    ...FitRun
+  }
+}
+    ${FitSpecFragmentDoc}
+${FitRunFragmentDoc}`;
 export const ListArrayDatasetFragmentDoc = gql`
     fragment ListArrayDataset on ArrayDataset {
   id
@@ -10091,12 +10188,6 @@ export const MechanismFragmentDoc = gql`
 }
     ${MechanismParameterFragmentDoc}
 ${MechanismIonFragmentDoc}`;
-export const ListNeuronModelFragmentDoc = gql`
-    fragment ListNeuronModel on NeuronModel {
-  id
-  name
-}
-    `;
 export const ModelCollectionFragmentDoc = gql`
     fragment ModelCollection on ModelCollection {
   id
@@ -10320,37 +10411,6 @@ export const NeuronModelSessionFragmentDoc = gql`
   }
 }
     ${ListArrayDatasetFragmentDoc}`;
-export const FreeValueFragmentDoc = gql`
-    fragment FreeValue on FreeValue {
-  kind
-  cell
-  compartment
-  mechanism
-  param
-  end
-  section
-  sectionField
-  modelField
-  ion
-  ionField
-  bounds {
-    lower
-    upper
-    transform
-  }
-}
-    `;
-export const FitSpecFragmentDoc = gql`
-    fragment FitSpec on FitSpec {
-  id
-  name
-  description
-  createdAt
-  free {
-    ...FreeValue
-  }
-}
-    ${FreeValueFragmentDoc}`;
 export const DetailNeuronModelFragmentDoc = gql`
     fragment DetailNeuronModel on NeuronModel {
   ...MorphologyModel
@@ -12746,6 +12806,41 @@ export function useGetFilesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHoo
 export type GetFilesQueryHookResult = ReturnType<typeof useGetFilesQuery>;
 export type GetFilesLazyQueryHookResult = ReturnType<typeof useGetFilesLazyQuery>;
 export type GetFilesQueryResult = Apollo.QueryResult<GetFilesQuery, GetFilesQueryVariables>;
+export const GetFitSpecDocument = gql`
+    query GetFitSpec($id: ID!) {
+  fitSpec(id: $id) {
+    ...DetailFitSpec
+  }
+}
+    ${DetailFitSpecFragmentDoc}`;
+
+/**
+ * __useGetFitSpecQuery__
+ *
+ * To run a query within a React component, call `useGetFitSpecQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetFitSpecQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetFitSpecQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetFitSpecQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetFitSpecQuery, GetFitSpecQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetFitSpecQuery, GetFitSpecQueryVariables>(GetFitSpecDocument, options);
+      }
+export function useGetFitSpecLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetFitSpecQuery, GetFitSpecQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetFitSpecQuery, GetFitSpecQueryVariables>(GetFitSpecDocument, options);
+        }
+export type GetFitSpecQueryHookResult = ReturnType<typeof useGetFitSpecQuery>;
+export type GetFitSpecLazyQueryHookResult = ReturnType<typeof useGetFitSpecLazyQuery>;
+export type GetFitSpecQueryResult = Apollo.QueryResult<GetFitSpecQuery, GetFitSpecQueryVariables>;
 export const PreflightDeleteFitSpecDocument = gql`
     query PreflightDeleteFitSpec($id: ID!) {
   preflightDeleteFitSpec(id: $id) {

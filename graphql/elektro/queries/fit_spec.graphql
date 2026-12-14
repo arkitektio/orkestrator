@@ -1,3 +1,9 @@
+query GetFitSpec($id: ID!) {
+  fitSpec(id: $id) {
+    ...DetailFitSpec
+  }
+}
+
 query PreflightDeleteFitSpec($id: ID!) {
   preflightDeleteFitSpec(id: $id) {
     target

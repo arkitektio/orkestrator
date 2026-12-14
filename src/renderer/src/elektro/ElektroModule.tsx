@@ -12,6 +12,7 @@ import ModelWorkspacePage from "./pages/ModelWorkspacePage";
 import ModelWorkspacesPage from "./pages/ModelWorkspacesPage";
 import NeuronModelEditorPage from "./pages/NeuronModelEditorPage";
 import NeuronModelPage from "./pages/NeuronModelPage";
+import FitSpecPage from "./pages/FitSpecPage";
 import NeuronModelTreePage from "./pages/NeuronModelTreePage";
 import NeuronModelsPage from "./pages/NeuronModelsPage";
 import CellPage from "./pages/CellPage";
@@ -42,6 +43,7 @@ export const ElektroModule: React.FC<Props> = () => {
         <Route path="neuronmodels/:id" element={<NeuronModelPage />} />
         <Route path="neuronmodels/:id/edit" element={<NeuronModelEditorPage />} />
         <Route path="neuronmodels/:id/tree" element={<NeuronModelTreePage />} />
+        <Route path="fitspecs/:id" element={<FitSpecPage />} />
         <Route path="cells/:id" element={<CellPage />} />
         <Route path="sections/:id" element={<SectionPage />} />
         <Route

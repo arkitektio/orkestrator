@@ -23,6 +23,8 @@ import {
 import { InlineTraceViewer } from "../../arraydataset/InlineTraceViewer";
 import { useOpenClockOnTimeline } from "../../../lib/useOpenClockOnTimeline";
 import { useMorphologyStore, useMorphologyStoreApi } from "../stores/morphologyStore";
+import { FreeTarget, freeTargets, sectionTargets } from "../../../lib/fitSpec";
+import { FreeToggle } from "../../editor/FreeToggle";
 
 /**
  * Section panels: a `ThreeDPopoutCard` per open section, parked on the point
@@ -283,6 +285,8 @@ const NeuronPanelCard = ({
         </>
       )}
 
+      {cellId && <SectionFitDraft model={model} cellId={cellId} section={section} siblings={siblings} />}
+
       {cellId && (
         <SectionSessions
           modelId={model.id}
@@ -293,6 +297,64 @@ const NeuronPanelCard = ({
         />
       )}
     </ThreeDPopoutCard>
+  );
+};
+
+/**
+ * While a fit spec is drafted: the values a fit may change here, toggled on the spot. A
+ * compartment's value is one value for all its sections; a section's own length, diameter,
+ * ra and cm are its alone.
+ */
+const SectionFitDraft = ({
+  model,
+  cellId,
+  section,
+  siblings,
+}: {
+  model: MorphologyModelFragment;
+  cellId: string;
+  section: SectionFragment;
+  siblings: number;
+}) => {
+  const draft = useMorphologyStore((s) => s.fitDraft);
+  const setFree = useMorphologyStore((s) => s.setFree);
+  const targets = useMemo(() => freeTargets(model), [model]);
+  if (!draft) return null;
+  const here = sectionTargets(targets, cellId, section.category ?? null, section.id);
+  const toggles = (list: FreeTarget[]) =>
+    list.map((t) => (
+      <FreeToggle
+        key={t.key}
+        label={t.label}
+        value={formatQuantityText(t.value)}
+        quantity={t.quantity}
+        transform={t.transform}
+        logAllowed={t.logAllowed}
+        bounds={draft[t.key] ?? null}
+        onChange={(bounds) => setFree(t.key, bounds)}
+      />
+    ));
+  const shared = here.filter((t) => !t.scope.section);
+  const own = here.filter((t) => t.scope.section);
+  return (
+    <PopoutSection title="Free for the fit" count={here.filter((t) => draft[t.key]).length}>
+      {here.length === 0 && <PopoutNote>Nothing set here that a fit could change</PopoutNote>}
+      {shared.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <PopoutNote>
+            {section.category}
+            {siblings > 1 ? `: one value for all ${siblings} sections` : ""}
+          </PopoutNote>
+          {toggles(shared)}
+        </div>
+      )}
+      {own.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <PopoutNote>This section</PopoutNote>
+          {toggles(own)}
+        </div>
+      )}
+    </PopoutSection>
   );
 };
 

@@ -11,6 +11,8 @@ import {
 } from "@/core/ui/alert-dialog";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
+import { ElektroFitSpec } from "@/core/linkers";
+import { formatQuantityText } from "@/core/util/units";
 import { Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -26,16 +28,21 @@ import {
   boundsProblem,
   describeFree,
   EditableBounds,
+  FreeTarget,
   freeTargets,
   toFreeValueInput,
 } from "../../lib/fitSpec";
 import { FreeToggle } from "../editor/FreeToggle";
+import { useMorphologyStore } from "../morphology/stores/morphologyStore";
 
 const REFETCH = { refetchQueries: ["DetailNeuronModel"] };
 
 type Unlinked = PreflightDeleteFitSpecQuery["preflightDeleteFitSpec"]["unlinked"];
 
-/** Asks the preflight first: deleting a spec unlinks the models fitted with it, and that is said before it goes. */
+/**
+ * One spec: its name opens its page, its action button runs a fit with it. Deleting asks the
+ * preflight first: the models fitted with it lose their link to it, and that is said before it goes.
+ */
 const FitSpecCard = ({ spec }: { spec: FitSpecFragment }) => {
   const [preflight, { loading: checking }] = usePreflightDeleteFitSpecLazyQuery({ fetchPolicy: "network-only" });
   const [deleteFitSpec, { loading: deleting }] = useDeleteFitSpecMutation(REFETCH);
@@ -52,7 +59,10 @@ const FitSpecCard = ({ spec }: { spec: FitSpecFragment }) => {
   return (
     <div className="flex flex-col gap-1 rounded-md border border-border/60 p-2">
       <div className="flex items-center gap-1">
-        <span className="min-w-0 flex-1 truncate text-xs font-medium">{spec.name}</span>
+        <ElektroFitSpec.DetailLink object={spec} className="min-w-0 flex-1 truncate text-xs font-medium hover:underline">
+          {spec.name}
+        </ElektroFitSpec.DetailLink>
+        <ElektroFitSpec.ObjectButton object={spec} />
         <Button
           size="sm"
           variant="ghost"
@@ -69,7 +79,7 @@ const FitSpecCard = ({ spec }: { spec: FitSpecFragment }) => {
         <div key={i} className="flex flex-col text-[11px]">
           <span className="truncate font-mono text-muted-foreground">{describeFree(f)}</span>
           <span className="font-mono">
-            {f.bounds.lower} … {f.bounds.upper}
+            {formatQuantityText(f.bounds.lower)} … {formatQuantityText(f.bounds.upper)}
             {f.bounds.transform === BoundsTransform.Log && " (log)"}
           </span>
         </div>
@@ -106,27 +116,44 @@ const FitSpecCard = ({ spec }: { spec: FitSpecFragment }) => {
   );
 };
 
-/** Pick the values to free and their bounds; saved as a new fit spec on the model. */
-const FitSpecEditor = ({
-  model,
-  onDone,
-}: {
-  model: DetailNeuronModelFragment;
-  onDone: () => void;
-}) => {
+/** One free value in the draft list: where it acts, then its toggle and bounds. */
+const DraftRow = ({ target, bounds }: { target: FreeTarget; bounds: EditableBounds | null }) => {
+  const setFree = useMorphologyStore((s) => s.setFree);
+  return (
+    <FreeToggle
+      label={target.scope.cell ? `${target.group} · ${target.label}` : target.label}
+      value={formatQuantityText(target.value)}
+      quantity={target.quantity}
+      transform={target.transform}
+      logAllowed={target.logAllowed}
+      bounds={bounds}
+      onChange={(next) => setFree(target.key, next)}
+    />
+  );
+};
+
+/**
+ * The fit spec being drafted. Values in the cell are picked in the viewer's section panels
+ * (and listed here once chosen, for their bounds); model-wide values are picked here. Every
+ * value stays reachable under "All values", for the tree view.
+ */
+const FitSpecDraft = ({ model }: { model: DetailNeuronModelFragment }) => {
+  const draft = useMorphologyStore((s) => s.fitDraft) ?? {};
+  const endFitDraft = useMorphologyStore((s) => s.endFitDraft);
   const targets = useMemo(() => freeTargets(model), [model]);
-  const groups = useMemo(() => [...new Set(targets.map((t) => t.group))], [targets]);
   const [name, setName] = useState("");
-  const [chosen, setChosen] = useState<Record<string, EditableBounds>>({});
+  const [description, setDescription] = useState("");
   const [createFitSpec, { loading }] = useCreateFitSpecMutation(REFETCH);
 
-  const picked = targets.filter((t) => chosen[t.key]);
-  const problem =
-    !name.trim()
-      ? "Name the fit spec."
-      : picked.length === 0
-        ? "Free at least one value."
-        : picked.map((t) => boundsProblem(chosen[t.key]) && `${t.label}: ${boundsProblem(chosen[t.key])}`).find(Boolean);
+  const wide = targets.filter((t) => !t.scope.cell);
+  const inCell = targets.filter((t) => t.scope.cell);
+  const picked = targets.filter((t) => draft[t.key]);
+  const pickedInCell = inCell.filter((t) => draft[t.key]);
+  const problem = !name.trim()
+    ? "Name the fit spec."
+    : picked.length === 0
+      ? "Free at least one value."
+      : picked.map((t) => boundsProblem(draft[t.key]) && `${t.label}: ${boundsProblem(draft[t.key])}`).find(Boolean);
 
   const save = async () => {
     try {
@@ -135,12 +162,13 @@ const FitSpecEditor = ({
           input: {
             neuronModel: model.id,
             name: name.trim(),
-            free: picked.map((t) => toFreeValueInput(t, chosen[t.key])),
+            description: description.trim() || undefined,
+            free: picked.map((t) => toFreeValueInput(t, draft[t.key])),
           },
         },
       });
       toast.success(`Fit spec "${name.trim()}" saved`);
-      onDone();
+      endFitDraft();
     } catch (e) {
       reportError(e, "Couldn't save the fit spec");
     }
@@ -149,30 +177,45 @@ const FitSpecEditor = ({
   return (
     <div className="flex flex-col gap-3 rounded-md border p-2">
       <Input className="h-7" placeholder="name" value={name} onChange={(e) => setName(e.target.value)} />
-      {groups.map((group) => (
-        <div key={group} className="flex flex-col gap-1.5">
-          <div className="text-[11px] font-semibold">{group}</div>
-          {targets
-            .filter((t) => t.group === group)
-            .map((t) => (
-              <FreeToggle
-                key={t.key}
-                label={t.label}
-                value={t.value}
-                quantity={t.quantity}
-                transform={t.transform}
-                logAllowed={t.logAllowed}
-                bounds={chosen[t.key] ?? null}
-                onChange={(bounds) =>
-                  setChosen(({ [t.key]: _, ...rest }) => (bounds ? { ...rest, [t.key]: bounds } : rest))
-                }
-              />
-            ))}
+      <Input
+        className="h-7"
+        placeholder="description (optional)"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <div className="text-[11px] font-semibold">In the cell</div>
+        {pickedInCell.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">
+            Click a section in the viewer and switch on what a fit may change there. What you choose stays lit.
+          </p>
+        ) : (
+          pickedInCell.map((t) => <DraftRow key={t.key} target={t} bounds={draft[t.key]} />)
+        )}
+      </div>
+
+      {wide.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div className="text-[11px] font-semibold">Whole model</div>
+          {wide.map((t) => (
+            <DraftRow key={t.key} target={t} bounds={draft[t.key] ?? null} />
+          ))}
         </div>
-      ))}
+      )}
+
+      <details className="text-[11px]">
+        <summary className="cursor-pointer text-muted-foreground">All values in the cell ({inCell.length})</summary>
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          {inCell.map((t) => (
+            <DraftRow key={t.key} target={t} bounds={draft[t.key] ?? null} />
+          ))}
+        </div>
+      </details>
+
       {problem && <p className="text-[11px] text-muted-foreground">{problem}</p>}
       <div className="flex justify-end gap-1.5">
-        <Button size="sm" variant="ghost" onClick={onDone}>
+        <Button size="sm" variant="ghost" onClick={endFitDraft}>
           Cancel
         </Button>
         <Button size="sm" disabled={!!problem || loading} onClick={save}>
@@ -188,24 +231,26 @@ const FitSpecEditor = ({
  * itself stays one set of values; a fit publishes a new model derived from it and a spec.
  */
 export const FitSpecsSidebar = ({ model }: { model: DetailNeuronModelFragment }) => {
-  const [editing, setEditing] = useState(false);
+  const drafting = useMorphologyStore((s) => s.fitDraft !== null);
+  const startFitDraft = useMorphologyStore((s) => s.startFitDraft);
   return (
     <div className="flex flex-col gap-3 overflow-y-auto p-4">
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold">Fit specs</h2>
-        {!editing && (
-          <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => setEditing(true)}>
+        {!drafting && (
+          <Button size="sm" variant="outline" className="h-7 gap-1" onClick={startFitDraft}>
             <Plus className="h-3.5 w-3.5" /> New
           </Button>
         )}
       </div>
-      {editing && <FitSpecEditor model={model} onDone={() => setEditing(false)} />}
+      {drafting && <FitSpecDraft model={model} />}
       {model.fitSpecs.map((spec) => (
         <FitSpecCard key={spec.id} spec={spec} />
       ))}
-      {!editing && model.fitSpecs.length === 0 && (
+      {!drafting && model.fitSpecs.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          None yet. A fit spec names the values a fit may change, each within bounds.
+          None yet. A fit spec names the values a fit may change, each within bounds. Press New, then pick
+          them on the cell.
         </p>
       )}
     </div>

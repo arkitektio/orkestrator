@@ -20097,6 +20097,46 @@
       },
       {
         "kind": "OBJECT",
+        "name": "FitRun",
+        "description": "One model fitted with a fit spec, and how it was fitted",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "fit",
+            "description": "The optimizer, final loss and steps; null when the fit recorded none",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Fit",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "model",
+            "description": "The fitted model",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "NeuronModel",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
         "name": "FitSpec",
         "description": "Which values of a neuron model a fit may change, and the bounds it keeps each in. The model stays one set of values; a fitted model derives from its parent, its target and this spec",
         "isOneOf": null,
@@ -20153,6 +20193,30 @@
               "kind": "SCALAR",
               "name": "String",
               "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "fitRuns",
+            "description": "The models fitted with it, newest first, each with how it was fitted",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "FitRun",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
             },
             "isDeprecated": false,
             "deprecationReason": null

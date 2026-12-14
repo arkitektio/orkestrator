@@ -3811,6 +3811,15 @@ input FitInput {
   steps: Int!
 }
 
+"""One model fitted with a fit spec, and how it was fitted"""
+type FitRun {
+  """The optimizer, final loss and steps; null when the fit recorded none"""
+  fit: Fit
+
+  """The fitted model"""
+  model: NeuronModel!
+}
+
 """
 Which values of a neuron model a fit may change, and the bounds it keeps each in. The model stays one set of values; a fitted model derives from its parent, its target and this spec
 """
@@ -3820,6 +3829,9 @@ type FitSpec {
   createdAt: DateTime!
   creator: User
   description: String
+
+  """The models fitted with it, newest first, each with how it was fitted"""
+  fitRuns: [FitRun!]!
 
   """The free values, in the order of a fit's value vector"""
   free: [FreeValue!]!

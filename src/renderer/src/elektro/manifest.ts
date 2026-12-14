@@ -18,6 +18,7 @@ export const manifest: ModuleManifest = {
     { identifier: "@elektro/modelcollection", name: "Model Collection", datum: false, path: "modelcollections/:id" },
     { identifier: "@elektro/experiment", name: "Experiment (Elektro)", datum: true, path: "experiments/:id" },
     { identifier: "@elektro/neuronmodel", name: "Neuron Model", datum: true, path: "neuronmodels/:id" },
+    { identifier: "@elektro/fitspec", name: "Fit Spec", datum: false, path: "fitspecs/:id" },
     { identifier: "@elektro/cell", name: "Cell", datum: false, path: "cells/:id" },
     { identifier: "@elektro/section", name: "Section", datum: false, path: "sections/:id" },
     { identifier: "@elektro/modelworkspace", name: "Model Workspace", datum: false, path: "modelworkspaces/:id" },

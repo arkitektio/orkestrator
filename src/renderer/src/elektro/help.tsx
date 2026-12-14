@@ -144,11 +144,24 @@ export const ELEKTRO_HELP = {
         <>Open the <b>Layers</b> tab to colour the sections by compartment, depth, importance or one uniform colour, thicken thin branches with <b>radius scale</b>, and show or hide the input ports.</>,
         <>Press <b>Edit</b> to open the model in the editor, or <b>Export</b> to save it as a file.</>,
         <>Open the <b>Info</b> tab and press <b>Open on timeline</b> on a session to see the traces of that simulation run.</>,
+        <>To fit the model, open the <b>Fit specs</b> tab and press <b>New</b>. Click sections in the viewer and switch on the values a fit may change, each with bounds; what you chose stays lit. Name the spec and press <b>Save</b>.</>,
       ]}
       tips={[
         <>The gear at the bottom right of the viewer holds <b>Save screenshot</b> and the switches for the scale bar, grid and camera behaviour.</>,
         <>The <b>Info</b> tab lists the model’s cells; click one to open it zoomed in on its own page.</>,
         <>Sessions only appear once the model has been simulated.</>,
+      ]}
+    />
+  ),
+  fitSpec: (
+    <PageHelp
+      intro="One fit spec: the values of a neuron model a fit may change, each within bounds, and the models fitted with it."
+      steps={[
+        <>Press the action button at the top and pick a fit, such as <b>Fit to an f–I curve</b>, to run it with this spec; it asks for its target.</>,
+        <>Open a model under <b>Fitted with it</b> to see the fitted values; the card says how the fit ended.</>,
+      ]}
+      tips={[
+        <>A spec belongs to one model and stays as it is. To fit other values, make a new spec on the model page.</>,
       ]}
     />
   ),

@@ -13,6 +13,7 @@ import { SectionTubes } from "./gpu/SectionTubes";
 import { MorphologyLayerCards } from "./layers/MorphologyLayerCards";
 import { sectionColors } from "./model/colouring";
 import { dimOutsideFocus, hiddenOutsideFocus } from "./model/focus";
+import { draftSections, freeTargets } from "../../lib/fitSpec";
 import { MorphologyDataProvider, useMorphologyData } from "./MorphologyData";
 import {
   createMorphologyStore,
@@ -129,9 +130,17 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
   const colorBy = useMorphologyStore((s) => s.morphology.colorBy);
   const context = useMorphologyStore((s) => s.morphology.context);
   const uniform = useMorphologyStore((s) => s.morphology.uniformColor);
+  const fitDraft = useMorphologyStore((s) => s.fitDraft);
   const store = useMorphologyStoreApi();
   const nodes = useRef<Map<string, HTMLDivElement>>(new Map());
   const surface = useSurface();
+
+  // While a fit spec is drafted, what its chosen values act on stands out.
+  const targets = useMemo(() => freeTargets(model), [model]);
+  const drafted = useMemo(
+    () => (fitDraft ? draftSections(targets, fitDraft, morphology.sections) : null),
+    [targets, fitDraft, morphology],
+  );
 
   const baseColors = useMemo(() => {
     const colors = sectionColors(morphology, {
@@ -142,8 +151,9 @@ const MorphologyView = ({ mini = false }: { mini?: boolean }) => {
       importance: importance.hasData ? importance.colors : null,
       uniform,
     });
-    return focus && context === "dim" ? dimOutsideFocus(colors, morphology, focus, surface.background) : colors;
-  }, [morphology, colorBy, compartments, modelCompartments, importance, uniform, focus, context, surface]);
+    const focused = focus && context === "dim" ? dimOutsideFocus(colors, morphology, focus, surface.background) : colors;
+    return drafted ? dimOutsideFocus(focused, morphology, drafted, surface.background) : focused;
+  }, [morphology, colorBy, compartments, modelCompartments, importance, uniform, focus, context, surface, drafted]);
   const hidden = useMemo(
     () => (focus && context === "hide" ? hiddenOutsideFocus(morphology, focus) : undefined),
     [morphology, focus, context],

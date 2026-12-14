@@ -26,3 +26,27 @@ fragment FitSpec on FitSpec {
     ...FreeValue
   }
 }
+
+fragment FitRun on FitRun {
+  model {
+    ...ListNeuronModel
+  }
+  fit {
+    optimizer
+    loss
+    steps
+  }
+}
+
+# A fit spec's own page: what it frees, on which model, and what was fitted with it.
+fragment DetailFitSpec on FitSpec {
+  ...FitSpec
+  hash
+  neuronModel {
+    id
+    name
+  }
+  fitRuns {
+    ...FitRun
+  }
+}

@@ -3,6 +3,7 @@ import { createScopedStoreHooks } from "@/core/util/createScopedStore";
 import { DEFAULT_WEIGHTS, type DominanceWeights } from "../../../lib/importance";
 import type { ColorBy } from "../model/colouring";
 import type { FocusContext } from "../model/focus";
+import type { EditableBounds } from "../../../lib/fitSpec";
 
 /**
  * The morphology viewer's view state — one store per mounted viewer (the
@@ -62,6 +63,12 @@ export type MorphologyState = {
   /** Open panels keyed by section id (at most one per section). */
   panels: Record<string, SectionPanel>;
 
+  /**
+   * A fit spec being drafted: the chosen values (by `freeKey`) and their bounds, picked in
+   * the section panels and the Fit specs tab alike. Null when no spec is being drafted.
+   */
+  fitDraft: Record<string, EditableBounds> | null;
+
   /** Bumped to ask the camera to re-frame the model (F, the fit button). */
   fitRequest: number;
   /** Written by the canvas as the camera moves; read by the scale bar. */
@@ -82,6 +89,10 @@ export type MorphologyState = {
   closePanel: (sectionId: string) => void;
   closeAll: () => void;
   requestFit: () => void;
+  startFitDraft: () => void;
+  /** Free a value with these bounds, or take it out of the draft (null). */
+  setFree: (key: string, bounds: EditableBounds | null) => void;
+  endFitDraft: () => void;
   setWorldUnitsPerPixel: (value: number) => void;
   registerCapture: (capture: (() => Promise<Blob | null>) | null) => void;
 };
@@ -133,6 +144,7 @@ export const createMorphologyStore = (
     hoveredId: null,
     panels: {},
 
+    fitDraft: null,
     fitRequest: 0,
     worldUnitsPerPixel: 0,
     capture: null,
@@ -166,6 +178,14 @@ export const createMorphologyStore = (
       if (Object.keys(get().panels).length > 0) set({ panels: {} });
     },
     requestFit: () => set({ fitRequest: get().fitRequest + 1 }),
+    startFitDraft: () => {
+      if (!get().fitDraft) set({ fitDraft: {} });
+    },
+    setFree: (key, bounds) => {
+      const { [key]: _old, ...rest } = get().fitDraft ?? {};
+      set({ fitDraft: bounds ? { ...rest, [key]: bounds } : rest });
+    },
+    endFitDraft: () => set({ fitDraft: null }),
     setWorldUnitsPerPixel: (worldUnitsPerPixel) => {
       if (get().worldUnitsPerPixel !== worldUnitsPerPixel) set({ worldUnitsPerPixel });
     },

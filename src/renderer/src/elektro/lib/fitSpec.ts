@@ -1,7 +1,7 @@
 import type { QuantityInputProps } from "@arkitektio/bsx/ports/forms/QuantityInput";
 import {
   BoundsTransform,
-  DetailNeuronModelFragment,
+  MorphologyModelFragment,
   DistributionKind,
   FitTargetKind,
   FreeValueFragment,
@@ -23,6 +23,8 @@ export type QuantityHint = Pick<QuantityInputProps, "dimension" | "units" | "def
 export type FreeTarget = {
   key: string;
   group: string;
+  /** Where in the cell it acts: everywhere, on every section of a compartment, or on one section. */
+  scope: { cell?: string; compartment?: string; section?: string };
   label: string;
   value: string;
   quantity: QuantityHint;
@@ -54,7 +56,7 @@ const ION_FIELDS = [
   [IonField.ExternalConcentration, "externalConcentration", "external concentration", "concentration"],
 ] as const;
 
-type Ion = DetailNeuronModelFragment["config"]["ions"][number];
+type Ion = MorphologyModelFragment["config"]["ions"][number];
 
 /** The ion values a fit may free, as the ion's style allows them. */
 const ionValues = (ion: Ion) =>
@@ -69,7 +71,7 @@ const ionValues = (ion: Ion) =>
  * linear parameter by its ends, no expression, no length or diameter of a traced section, a
  * section's ra and cm only where it sets its own.
  */
-export const freeTargets = (model: DetailNeuronModelFragment): FreeTarget[] => {
+export const freeTargets = (model: MorphologyModelFragment): FreeTarget[] => {
   const { config } = model;
   const out: FreeTarget[] = [];
   const units = new Map<string, Map<string, string>>();
@@ -91,7 +93,8 @@ export const freeTargets = (model: DetailNeuronModelFragment): FreeTarget[] => {
   ) => {
     if (value == null || value === "") return;
     const logAllowed = target.modelField !== ModelField.Temperature;
-    out.push({ key: freeKey(target), group, label, value, quantity, transform, logAllowed, target });
+    const scope = { cell: target.cell ?? undefined, compartment: target.compartment ?? undefined, section: target.section ?? undefined };
+    out.push({ key: freeKey(target), group, scope, label, value, quantity, transform, logAllowed, target });
   };
 
   const linear = BoundsTransform.Linear;
@@ -180,4 +183,34 @@ export const describeFree = (f: FreeValueFragment): string => {
     case FitTargetKind.Ion:
       return `${f.compartment ? `${f.compartment} · ` : ""}${f.ion} ${lower(f.ionField ?? "")}`;
   }
+};
+
+/** The targets acting on one section: its compartment's values and its own. */
+export const sectionTargets = (targets: FreeTarget[], cell: string, compartment: string | null, section: string) =>
+  targets.filter(
+    ({ scope }) =>
+      scope.cell === cell && (scope.section === section || (!scope.section && !!compartment && scope.compartment === compartment)),
+  );
+
+/**
+ * The sections a draft's chosen values act on, for the view to pick out; null when there is
+ * nothing to pick out (nothing chosen, or only values that act on the whole model).
+ */
+export const draftSections = (
+  targets: FreeTarget[],
+  chosen: Record<string, unknown>,
+  sections: readonly { id: string; cellId: string; category: string | null }[],
+): Set<string> | null => {
+  const scoped = targets.filter((t) => chosen[t.key] && t.scope.cell);
+  if (scoped.length === 0) return null;
+  return new Set(
+    sections
+      .filter((s) =>
+        scoped.some(
+          ({ scope }) =>
+            scope.cell === s.cellId && (scope.section ? scope.section === s.id : scope.compartment === s.category),
+        ),
+      )
+      .map((s) => s.id),
+  );
 };
