@@ -2849,6 +2849,35 @@ input BoundingBoxInput {
 }
 
 """
+What keeps a setup busy: a PLAN booked on it, an EVENT recorded on it, or a BLOCK
+"""
+enum BusyKind {
+  BLOCK
+  EVENT
+  PLAN
+}
+
+"""A time a setup is taken, and by what"""
+type BusyTime {
+  """(BLOCK) the block"""
+  block: SetupBlock
+
+  """Its end; one without, its protocol's duration (else an hour) later"""
+  end: DateTime!
+
+  """(EVENT) the event"""
+  event: Event
+
+  """A plan or event of a protocol hidden from you: taken, not said by what"""
+  hidden: Boolean!
+  kind: BusyKind!
+
+  """(PLAN) the plan"""
+  plan: PlannedEvent
+  start: DateTime!
+}
+
+"""
 The fields a BY_DIMENSION member of TransformInput reads. Published for codegen; the wire type is the flat TransformInput
 """
 input ByDimensionTransformInput {
@@ -3695,6 +3724,11 @@ Input for clearing a scene: delete every layer, keep the scene and everything it
 input ClearSceneInput {
   """The ID of the scene to clear"""
   id: ID!
+}
+
+"""Make a setup bookable at any time again"""
+input ClearSetupHoursInput {
+  setup: ID!
 }
 
 """
@@ -5447,9 +5481,11 @@ input CreateProtocolInput {
   action: String = null
   description: String = null
   document: KursivLike = null
+  durationMinutes: Float = null
   name: String!
   parameters: [ParameterInput!] = null
   roles: [RoleInput!] = null
+  setupNeed: SetupNeedInput = null
   symbol: String = null
 }
 
@@ -5571,6 +5607,16 @@ input CreateSeriesChartLayerInput {
   valueMax: Float = null
   valueMin: Float = null
   visible: Boolean = null
+}
+
+"""
+Block a setup for a time: maintenance, a service visit, another facility's booking
+"""
+input CreateSetupBlockInput {
+  end: DateTime!
+  reason: String = null
+  setup: ID!
+  start: DateTime!
 }
 
 """Input for a setup: a name, and the instruments that are its revisions"""
@@ -6411,6 +6457,11 @@ input DeleteSceneSnapshotInput {
 
 """Delete a schedule; plans made from it stay"""
 input DeleteScheduleTemplateInput {
+  id: ID!
+}
+
+"""Unblock a setup"""
+input DeleteSetupBlockInput {
   id: ID!
 }
 
@@ -14524,6 +14575,9 @@ type Mutation {
   """
   clearScene(input: ClearSceneInput!): Scene!
 
+  """Drop a setup's hours: it can be booked at any time"""
+  clearSetupHours(input: ClearSetupHoursInput!): Setup!
+
   """Author a named camera tour of a scene"""
   createAnimation(input: CreateAnimationInput!): Animation!
 
@@ -14782,6 +14836,11 @@ type Mutation {
   createSetup(input: CreateSetupInput!): Setup!
 
   """
+  Block a setup for a time: maintenance, a service visit, another facility's booking. Plans booked then are warned, not refused
+  """
+  createSetupBlock(input: CreateSetupBlockInput!): SetupBlock!
+
+  """
   Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose own contents are the ids (which authors a FIELD edge, and is what makes the matrix reachable from a layer over that source), or the table whose rows they are (which authors a foreign key and no edge). Carried on the axis, identified-exactly-once is a property of the input rather than a rule this enforces. Nothing about the matrix itself is declared: the spec, the shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them
   """
   createSparseDataset(input: CreateSparseDatasetInput!): SparseDataset!
@@ -14992,6 +15051,9 @@ type Mutation {
 
   """Delete a setup. Its instruments stay, ungrouped"""
   deleteSetup(input: DeleteSetupInput!): ID!
+
+  """Take a setup's block away"""
+  deleteSetupBlock(input: DeleteSetupBlockInput!): ID!
 
   """Delete an existing sparse dataset"""
   deleteSparseDataset(input: DeleteSparseDatasetInput!): ID!
@@ -15424,6 +15486,11 @@ type Mutation {
 
   """Give an entity its code, once (a study code, never a patient number)"""
   setReference(input: SetReferenceInput!): Entity!
+
+  """
+  Set when a setup can be booked: weekly hours on its own clock, in an IANA zone
+  """
+  setSetupHours(input: SetSetupHoursInput!): Setup!
 
   """
   Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again
@@ -17708,10 +17775,15 @@ type PlannedEvent {
 
   """Who will do it"""
   assignee: User
+
+  """
+  Its setup's blocks while it is booked (maintenance, another facility's booking): a warning, not a refusal
+  """
+  blockedBy: [SetupBlock!]!
   category: EventCategory!
 
   """
-  Other open plans booked on its setup at an overlapping time (one without an end books an hour): a warning, not a refusal
+  Other open plans booked on its setup at an overlapping time (one without an end books its protocol's duration, else an hour): a warning, not a refusal
   """
   conflicts: [PlannedEvent!]!
   createdAt: DateTime!
@@ -17724,10 +17796,18 @@ type PlannedEvent {
   followers: [PlannedEvent!]!
   id: ID!
   name: String
+
+  """Still to do, its protocol runs on a setup, and none is booked yet"""
+  needsSetup: Boolean!
   note: String
 
   """Days after what it follows it starts"""
   offsetDays: Float
+
+  """
+  Booked on its setup at a time the setup is not open: a warning, not a refusal
+  """
+  outsideHours: Boolean!
 
   """Still to do, and its time is past"""
   overdue: Boolean!
@@ -18498,6 +18578,9 @@ type Protocol {
   """
   document: KursivLike
 
+  """How long it takes: what a plan of it books"""
+  durationMinutes: Float
+
   """Its events (procedures and measurements), every version followed"""
   events(filters: EventFilter, ordering: [EventOrder!]! = [], pagination: OffsetPaginationInput): [Event!]!
   id: ID!
@@ -18511,6 +18594,16 @@ type Protocol {
 
   """The roles its events fill"""
   roles: [ProtocolRole!]!
+
+  """
+  The setup it runs on: a plan of it books one of these. Null: it needs none
+  """
+  setupNeed: SetupNeed
+
+  """
+  The setups it can be planned on: those its setup need admits. Empty when it needs none
+  """
+  suitableSetups: [Setup!]!
 
   """What it is drawn as, as a kind is; null: drawn by its name"""
   symbol: KindSymbol
@@ -18612,6 +18705,9 @@ type ProtocolVersion {
   description: String
   document: KursivLike
 
+  """How long it took"""
+  durationMinutes: Float
+
   """The history row's id"""
   id: ID!
 
@@ -18623,6 +18719,9 @@ type ProtocolVersion {
   number: Int!
   parameters: [Parameter!]!
   roles: [ProtocolRole!]!
+
+  """The setup it ran on"""
+  setupNeed: SetupNeed
   task: Task
   user: User
 }
@@ -19317,6 +19416,11 @@ type Query {
 
   """Get a single setup by ID"""
   setup(id: ID!): Setup!
+
+  """
+  A setup's calendar from `start` to `end` (at most 92 days): when it is open, what takes it (plans, recorded events, blocks), and the free windows of at least `minimumMinutes`
+  """
+  setupSchedule(end: DateTime!, minimumMinutes: Float = null, setup: ID!, start: DateTime!): SetupSchedule!
 
   """List setups (instruments grouped as revisions of one physical setup)"""
   setups(filters: SetupFilter, ordering: [SetupOrder!]! = [], pagination: OffsetPaginationInput): [Setup!]!
@@ -21510,6 +21614,15 @@ input SetReferenceInput {
   reference: String!
 }
 
+"""
+When a setup can be booked: weekly hours on its own clock, replacing the ones it had
+"""
+input SetSetupHoursInput {
+  setup: ID!
+  timezone: String!
+  weekly: [SetupOpeningInput!]!
+}
+
 """One named device setting, exactly one value slot filled"""
 type Setting {
   flag: Boolean
@@ -21534,6 +21647,9 @@ input SettingInput {
 Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes
 """
 type Setup {
+  """Its blocks ending after `after` (now, left out), soonest first"""
+  blocks(after: DateTime = null): [SetupBlock!]!
+
   """What kind of machine it is: 'vibratome', 'confocal'"""
   category: String
 
@@ -21551,6 +21667,9 @@ type Setup {
 
   """Its own frames (its stage, its bore): they hold whatever was mounted"""
   frames: [CoordinateSystem!]!
+
+  """When it can be booked. Null: always"""
+  hours: SetupHours
   id: ID!
 
   """What the facility calls it"""
@@ -21560,6 +21679,17 @@ type Setup {
   Its instruments, oldest revision first: by when their datasets were first acquired, else by when they were stored
   """
   revisions: [Instrument!]!
+}
+
+"""
+A time a setup cannot be booked: maintenance, a service visit, another facility's booking
+"""
+type SetupBlock {
+  createdAt: DateTime!
+  end: DateTime!
+  id: ID!
+  reason: String
+  start: DateTime!
 }
 
 input SetupFilter {
@@ -21575,10 +21705,76 @@ input SetupFilter {
   search: String
 }
 
+"""When a setup can be booked: weekly hours in its time zone"""
+type SetupHours {
+  """The IANA zone its hours are read in"""
+  timezone: String!
+
+  """Its openings, by weekday; a day with none is closed"""
+  weekly: [SetupOpening!]!
+}
+
+"""
+The setup a protocol runs on: any one of `setups`, or a setup of one of `categories`; both empty, any setup
+"""
+type SetupNeed {
+  """Setup categories it runs on"""
+  categories: [String!]!
+
+  """The setups it names"""
+  setups: [Setup!]!
+}
+
+"""
+The setup a protocol runs on: any one of `setups`, or of a setup of one of `categories`; both empty, any setup
+"""
+input SetupNeedInput {
+  categories: [String!] = null
+  setups: [ID!] = null
+}
+
+"""Hours a setup is open on one weekday, on its own wall clock"""
+type SetupOpening {
+  """'HH:MM'; '00:00' is midnight"""
+  closes: String!
+
+  """'HH:MM'"""
+  opens: String!
+
+  """0 (Monday) to 6 (Sunday)"""
+  weekday: Int!
+}
+
+"""Hours a setup is open on one weekday"""
+input SetupOpeningInput {
+  closes: String!
+  opens: String!
+  weekday: Int!
+}
+
 input SetupOrder @oneOf {
   createdAt: Ordering
   id: Ordering
   name: Ordering
+}
+
+"""
+A setup's calendar between two times: when it is open, what takes it, what is left
+"""
+type SetupSchedule {
+  """What takes it, soonest first"""
+  busy: [BusyTime!]!
+
+  """
+  Open and not taken: where a plan fits, each window at least the asked minimum
+  """
+  free: [TimeWindow!]!
+
+  """
+  When it is open: its weekly hours on its own clock; all of it without hours
+  """
+  open: [TimeWindow!]!
+  setup: Setup!
 }
 
 """One shape and the label value it became"""
@@ -23407,6 +23603,12 @@ type TimeBucket {
   ts: DateTime!
 }
 
+"""A stretch of time"""
+type TimeWindow {
+  end: DateTime!
+  start: DateTime!
+}
+
 """
 A layer that reads an array along one axis. Its lens leaves one metric axis free -- `alongAxis`, laid along the chart -- and optionally one enumerating axis, `seriesAxis`, drawn as one line per position. Whether it is drawn as a line, markers, both or steps is `mark`
 """
@@ -24799,10 +25001,13 @@ input UpdateProtocolInput {
   change: String = null
   description: String = null
   document: KursivLike = null
+  durationMinutes: Float = null
   id: ID!
   name: String = null
+  needsNoSetup: Boolean! = false
   parameters: [ParameterInput!] = null
   roles: [RoleInput!] = null
+  setupNeed: SetupNeedInput = null
   symbol: String = null
 }
 
@@ -25466,7 +25671,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

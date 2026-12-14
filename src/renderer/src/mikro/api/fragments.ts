@@ -225,6 +225,7 @@
       "SequenceTransformation",
       "SeriesChartLayer",
       "Setup",
+      "SetupBlock",
       "SparseArray",
       "SparseAxisReference",
       "SparseDataset",

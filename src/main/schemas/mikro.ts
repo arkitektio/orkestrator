@@ -2146,6 +2146,30 @@ export type BoundingBoxInput = {
   min: Array<Scalars['Float']['input']>;
 };
 
+/** What keeps a setup busy: a PLAN booked on it, an EVENT recorded on it, or a BLOCK */
+export enum BusyKind {
+  Block = 'BLOCK',
+  Event = 'EVENT',
+  Plan = 'PLAN'
+}
+
+/** A time a setup is taken, and by what */
+export type BusyTime = {
+  __typename?: 'BusyTime';
+  /** (BLOCK) the block */
+  block?: Maybe<SetupBlock>;
+  /** Its end; one without, its protocol's duration (else an hour) later */
+  end: Scalars['DateTime']['output'];
+  /** (EVENT) the event */
+  event?: Maybe<Event>;
+  /** A plan or event of a protocol hidden from you: taken, not said by what */
+  hidden: Scalars['Boolean']['output'];
+  kind: BusyKind;
+  /** (PLAN) the plan */
+  plan?: Maybe<PlannedEvent>;
+  start: Scalars['DateTime']['output'];
+};
+
 /** The fields a BY_DIMENSION member of TransformInput reads. Published for codegen; the wire type is the flat TransformInput */
 export type ByDimensionTransformInput = {
   kind?: CreatableTransformKind;
@@ -2825,6 +2849,11 @@ export type ClearCoordinateSystemInput = {
 export type ClearSceneInput = {
   /** The ID of the scene to clear */
   id: Scalars['ID']['input'];
+};
+
+/** Make a setup bookable at any time again */
+export type ClearSetupHoursInput = {
+  setup: Scalars['ID']['input'];
 };
 
 /** An OAuth client (application) that can act against the API, e.g. the app a change was made through. */
@@ -4115,9 +4144,11 @@ export type CreateProtocolInput = {
   action?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   document?: InputMaybe<Scalars['KursivLike']['input']>;
+  durationMinutes?: InputMaybe<Scalars['Float']['input']>;
   name: Scalars['String']['input'];
   parameters?: InputMaybe<Array<ParameterInput>>;
   roles?: InputMaybe<Array<RoleInput>>;
+  setupNeed?: InputMaybe<SetupNeedInput>;
   symbol?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -4217,6 +4248,14 @@ export type CreateSeriesChartLayerInput = {
   valueMax?: InputMaybe<Scalars['Float']['input']>;
   valueMin?: InputMaybe<Scalars['Float']['input']>;
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Block a setup for a time: maintenance, a service visit, another facility's booking */
+export type CreateSetupBlockInput = {
+  end: Scalars['DateTime']['input'];
+  reason?: InputMaybe<Scalars['String']['input']>;
+  setup: Scalars['ID']['input'];
+  start: Scalars['DateTime']['input'];
 };
 
 /** Input for a setup: a name, and the instruments that are its revisions */
@@ -4875,6 +4914,11 @@ export type DeleteSceneSnapshotInput = {
 
 /** Delete a schedule; plans made from it stay */
 export type DeleteScheduleTemplateInput = {
+  id: Scalars['ID']['input'];
+};
+
+/** Unblock a setup */
+export type DeleteSetupBlockInput = {
   id: Scalars['ID']['input'];
 };
 
@@ -10782,6 +10826,8 @@ export type Mutation = {
   clearCoordinateSystem: Array<Scalars['ID']['output']>;
   /** Delete every layer of a scene, keeping the scene itself. A pure view-state reset: no coordinate system, registration or dataset is touched, and other scenes over the same space never notice */
   clearScene: Scene;
+  /** Drop a setup's hours: it can be booked at any time */
+  clearSetupHours: Setup;
   /** Author a named camera tour of a scene */
   createAnimation: Animation;
   /** Draw an annotation into a collection, or onto a scene (exactly one of the two). Drawing on a scene finds its annotation collection or mints it on first use: a coordinate system copying the world's axes, an identity registration into the world, and one annotation layer */
@@ -10896,6 +10942,8 @@ export type Mutation = {
   createSeriesChartLayer: SeriesChartLayer;
   /** Make a setup -- a physical setup whose instruments are revisions of each other, e.g. 'Prisma, room 0.12' -- and group instruments in it */
   createSetup: Setup;
+  /** Block a setup for a time: maintenance, a service visit, another facility's booking. Plans booked then are warned, not refused */
+  createSetupBlock: SetupBlock;
   /** Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose own contents are the ids (which authors a FIELD edge, and is what makes the matrix reachable from a layer over that source), or the table whose rows they are (which authors a foreign key and no edge). Carried on the axis, identified-exactly-once is a property of the input rather than a rule this enforces. Nothing about the matrix itself is declared: the spec, the shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them */
   createSparseDataset: SparseDataset;
   /** The lens keeping these windows of a sparse dataset's axes: the one that exists, or a new one. A subset of positions, never a re-indexing */
@@ -11000,6 +11048,8 @@ export type Mutation = {
   deleteScheduleTemplate: Scalars['ID']['output'];
   /** Delete a setup. Its instruments stay, ungrouped */
   deleteSetup: Scalars['ID']['output'];
+  /** Take a setup's block away */
+  deleteSetupBlock: Scalars['ID']['output'];
   /** Delete an existing sparse dataset */
   deleteSparseDataset: Scalars['ID']['output'];
   /** Delete a stock check */
@@ -11208,6 +11258,8 @@ export type Mutation = {
   setProjectReadout: ProjectReadout;
   /** Give an entity its code, once (a study code, never a patient number) */
   setReference: Entity;
+  /** Set when a setup can be booked: weekly hours on its own clock, in an IANA zone */
+  setSetupHours: Setup;
   /** Put what a workflow (its root task) created in mikro in a collaboration, as it is now: a whole goes in, its parts come along, and a part of something made before the workflow and not shared is left out and reported. `dryRun` only says what would be. What the workflow makes later is not in it: share it again */
   shareWorkflow: WorkflowShare;
   /** Two stored entities trade places in one transaction */
@@ -11397,6 +11449,11 @@ export type MutationClearCoordinateSystemArgs = {
 
 export type MutationClearSceneArgs = {
   input: ClearSceneInput;
+};
+
+
+export type MutationClearSetupHoursArgs = {
+  input: ClearSetupHoursInput;
 };
 
 
@@ -11685,6 +11742,11 @@ export type MutationCreateSetupArgs = {
 };
 
 
+export type MutationCreateSetupBlockArgs = {
+  input: CreateSetupBlockInput;
+};
+
+
 export type MutationCreateSparseDatasetArgs = {
   input: CreateSparseDatasetInput;
 };
@@ -11937,6 +11999,11 @@ export type MutationDeleteScheduleTemplateArgs = {
 
 export type MutationDeleteSetupArgs = {
   input: DeleteSetupInput;
+};
+
+
+export type MutationDeleteSetupBlockArgs = {
+  input: DeleteSetupBlockInput;
 };
 
 
@@ -12442,6 +12509,11 @@ export type MutationSetProjectReadoutArgs = {
 
 export type MutationSetReferenceArgs = {
   input: SetReferenceInput;
+};
+
+
+export type MutationSetSetupHoursArgs = {
+  input: SetSetupHoursInput;
 };
 
 
@@ -14201,8 +14273,10 @@ export type PlannedEvent = {
   afterPlan?: Maybe<PlannedEvent>;
   /** Who will do it */
   assignee?: Maybe<User>;
+  /** Its setup's blocks while it is booked (maintenance, another facility's booking): a warning, not a refusal */
+  blockedBy: Array<SetupBlock>;
   category: EventCategory;
-  /** Other open plans booked on its setup at an overlapping time (one without an end books an hour): a warning, not a refusal */
+  /** Other open plans booked on its setup at an overlapping time (one without an end books its protocol's duration, else an hour): a warning, not a refusal */
   conflicts: Array<PlannedEvent>;
   createdAt: Scalars['DateTime']['output'];
   end?: Maybe<Scalars['DateTime']['output']>;
@@ -14212,9 +14286,13 @@ export type PlannedEvent = {
   followers: Array<PlannedEvent>;
   id: Scalars['ID']['output'];
   name?: Maybe<Scalars['String']['output']>;
+  /** Still to do, its protocol runs on a setup, and none is booked yet */
+  needsSetup: Scalars['Boolean']['output'];
   note?: Maybe<Scalars['String']['output']>;
   /** Days after what it follows it starts */
   offsetDays?: Maybe<Scalars['Float']['output']>;
+  /** Booked on its setup at a time the setup is not open: a warning, not a refusal */
+  outsideHours: Scalars['Boolean']['output'];
   /** Still to do, and its time is past */
   overdue: Scalars['Boolean']['output'];
   /** Values its event will start from */
@@ -14816,6 +14894,8 @@ export type Protocol = {
   descriptors: Scalars['JSON']['output'];
   /** The written procedure: a rich-text document (Plate nodes); `description` holds its text */
   document?: Maybe<Scalars['KursivLike']['output']>;
+  /** How long it takes: what a plan of it books */
+  durationMinutes?: Maybe<Scalars['Float']['output']>;
   /** Its events (procedures and measurements), every version followed */
   events: Array<Event>;
   id: Scalars['ID']['output'];
@@ -14826,6 +14906,10 @@ export type Protocol = {
   parameters: Array<Parameter>;
   /** The roles its events fill */
   roles: Array<ProtocolRole>;
+  /** The setup it runs on: a plan of it books one of these. Null: it needs none */
+  setupNeed?: Maybe<SetupNeed>;
+  /** The setups it can be planned on: those its setup need admits. Empty when it needs none */
+  suitableSetups: Array<Setup>;
   /** What it is drawn as, as a kind is; null: drawn by its name */
   symbol?: Maybe<KindSymbol>;
   /** Its current version: what an event recorded now follows */
@@ -14903,6 +14987,8 @@ export type ProtocolVersion = {
   date: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
   document?: Maybe<Scalars['KursivLike']['output']>;
+  /** How long it took */
+  durationMinutes?: Maybe<Scalars['Float']['output']>;
   /** The history row's id */
   id: Scalars['ID']['output'];
   /** The pictures its document shows (`media` of its `img` nodes), in order */
@@ -14912,6 +14998,8 @@ export type ProtocolVersion = {
   number: Scalars['Int']['output'];
   parameters: Array<Parameter>;
   roles: Array<ProtocolRole>;
+  /** The setup it ran on */
+  setupNeed?: Maybe<SetupNeed>;
   task?: Maybe<Task>;
   user?: Maybe<User>;
 };
@@ -15243,6 +15331,8 @@ export type Query = {
   scheduleTemplates: Array<ScheduleTemplate>;
   /** Get a single setup by ID */
   setup: Setup;
+  /** A setup's calendar from `start` to `end` (at most 92 days): when it is open, what takes it (plans, recorded events, blocks), and the free windows of at least `minimumMinutes` */
+  setupSchedule: SetupSchedule;
   /** List setups (instruments grouped as revisions of one physical setup) */
   setups: Array<Setup>;
   /** Get a single sparse dataset by ID */
@@ -16170,6 +16260,14 @@ export type QueryScheduleTemplateArgs = {
 
 export type QuerySetupArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QuerySetupScheduleArgs = {
+  end: Scalars['DateTime']['input'];
+  minimumMinutes?: InputMaybe<Scalars['Float']['input']>;
+  setup: Scalars['ID']['input'];
+  start: Scalars['DateTime']['input'];
 };
 
 
@@ -17864,6 +17962,13 @@ export type SetReferenceInput = {
   reference: Scalars['String']['input'];
 };
 
+/** When a setup can be booked: weekly hours on its own clock, replacing the ones it had */
+export type SetSetupHoursInput = {
+  setup: Scalars['ID']['input'];
+  timezone: Scalars['String']['input'];
+  weekly: Array<SetupOpeningInput>;
+};
+
 /** One named device setting, exactly one value slot filled */
 export type Setting = {
   __typename?: 'Setting';
@@ -17886,6 +17991,8 @@ export type SettingInput = {
 /** Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes */
 export type Setup = {
   __typename?: 'Setup';
+  /** Its blocks ending after `after` (now, left out), soonest first */
+  blocks: Array<SetupBlock>;
   /** What kind of machine it is: 'vibratome', 'confocal' */
   category?: Maybe<Scalars['String']['output']>;
   /** When it was made */
@@ -17898,6 +18005,8 @@ export type Setup = {
   description?: Maybe<Scalars['String']['output']>;
   /** Its own frames (its stage, its bore): they hold whatever was mounted */
   frames: Array<CoordinateSystem>;
+  /** When it can be booked. Null: always */
+  hours?: Maybe<SetupHours>;
   id: Scalars['ID']['output'];
   /** What the facility calls it */
   name: Scalars['String']['output'];
@@ -17907,8 +18016,24 @@ export type Setup = {
 
 
 /** Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes */
+export type SetupBlocksArgs = {
+  after?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
+
+/** Instruments that are revisions of one physical setup -- an upgraded scanner, a swapped objective, a new headstage -- grouped by hand. A label over content: no instrument's ref changes */
 export type SetupDatasetsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+/** A time a setup cannot be booked: maintenance, a service visit, another facility's booking */
+export type SetupBlock = {
+  __typename?: 'SetupBlock';
+  createdAt: Scalars['DateTime']['output'];
+  end: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  reason?: Maybe<Scalars['String']['output']>;
+  start: Scalars['DateTime']['output'];
 };
 
 export type SetupFilter = {
@@ -17922,10 +18047,64 @@ export type SetupFilter = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** When a setup can be booked: weekly hours in its time zone */
+export type SetupHours = {
+  __typename?: 'SetupHours';
+  /** The IANA zone its hours are read in */
+  timezone: Scalars['String']['output'];
+  /** Its openings, by weekday; a day with none is closed */
+  weekly: Array<SetupOpening>;
+};
+
+/** The setup a protocol runs on: any one of `setups`, or a setup of one of `categories`; both empty, any setup */
+export type SetupNeed = {
+  __typename?: 'SetupNeed';
+  /** Setup categories it runs on */
+  categories: Array<Scalars['String']['output']>;
+  /** The setups it names */
+  setups: Array<Setup>;
+};
+
+/** The setup a protocol runs on: any one of `setups`, or of a setup of one of `categories`; both empty, any setup */
+export type SetupNeedInput = {
+  categories?: InputMaybe<Array<Scalars['String']['input']>>;
+  setups?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** Hours a setup is open on one weekday, on its own wall clock */
+export type SetupOpening = {
+  __typename?: 'SetupOpening';
+  /** 'HH:MM'; '00:00' is midnight */
+  closes: Scalars['String']['output'];
+  /** 'HH:MM' */
+  opens: Scalars['String']['output'];
+  /** 0 (Monday) to 6 (Sunday) */
+  weekday: Scalars['Int']['output'];
+};
+
+/** Hours a setup is open on one weekday */
+export type SetupOpeningInput = {
+  closes: Scalars['String']['input'];
+  opens: Scalars['String']['input'];
+  weekday: Scalars['Int']['input'];
+};
+
 export type SetupOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; id?: never; name: Ordering; };
+
+/** A setup's calendar between two times: when it is open, what takes it, what is left */
+export type SetupSchedule = {
+  __typename?: 'SetupSchedule';
+  /** What takes it, soonest first */
+  busy: Array<BusyTime>;
+  /** Open and not taken: where a plan fits, each window at least the asked minimum */
+  free: Array<TimeWindow>;
+  /** When it is open: its weekly hours on its own clock; all of it without hours */
+  open: Array<TimeWindow>;
+  setup: Setup;
+};
 
 /** One shape and the label value it became */
 export type ShapeLabelInput = {
@@ -19309,6 +19488,13 @@ export type TimeBucket = {
   ts: Scalars['DateTime']['output'];
 };
 
+/** A stretch of time */
+export type TimeWindow = {
+  __typename?: 'TimeWindow';
+  end: Scalars['DateTime']['output'];
+  start: Scalars['DateTime']['output'];
+};
+
 /** A layer that reads an array along one axis. Its lens leaves one metric axis free -- `alongAxis`, laid along the chart -- and optionally one enumerating axis, `seriesAxis`, drawn as one line per position. Whether it is drawn as a line, markers, both or steps is `mark` */
 export type TraceChartLayer = ChartLayer & {
   __typename?: 'TraceChartLayer';
@@ -20291,10 +20477,13 @@ export type UpdateProtocolInput = {
   change?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   document?: InputMaybe<Scalars['KursivLike']['input']>;
+  durationMinutes?: InputMaybe<Scalars['Float']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+  needsNoSetup?: Scalars['Boolean']['input'];
   parameters?: InputMaybe<Array<ParameterInput>>;
   roles?: InputMaybe<Array<RoleInput>>;
+  setupNeed?: InputMaybe<SetupNeedInput>;
   symbol?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -20822,7 +21011,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
