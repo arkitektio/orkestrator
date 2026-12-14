@@ -1,3 +1,11 @@
+# [8.70.0](https://github.com/arkitektio/orkestrator/compare/v8.69.0...v8.70.0) (2026-12-14)
+
+
+### Features
+
+* marking features, add derived layers by lineage, layer restacking, linked split ([23712b5](https://github.com/arkitektio/orkestrator/commit/23712b58a5644141a37bb17ba1efb38aa1c99a18))
+* **scene:** cut tilted stacks along the flat view's plane ([0a18523](https://github.com/arkitektio/orkestrator/commit/0a18523393b47123b1f709dce407ffb25df10f6f))
+
 # [8.69.0](https://github.com/arkitektio/orkestrator/compare/v8.68.0...v8.69.0) (2026-12-14)
 
 
