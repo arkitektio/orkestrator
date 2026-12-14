@@ -94,7 +94,7 @@ export const MIKRO_DIALOGS = {
   recordevent: prefersSize("large", RecordEventForm),
   recordeventfor: RecordEventForEntityForm,
   deleteevent: prefersSize("small", DeleteEventForm),
-  changeeventtime: prefersSize("small", ChangeEventTimeForm),
+  changeeventtime: ChangeEventTimeForm,
   recordmeasurement: RecordMeasurementForm,
   recordoccurrence: prefersSize("large", RecordOccurrenceForm),
   editentitykind: EditEntityKindForm,

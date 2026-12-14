@@ -17,12 +17,13 @@ import { eachRelations } from "./behaviours";
 import { GENERAL_FEATURE } from "./features";
 import { keyLabel } from "./parameterKeys";
 import { groupRelations, relateTargetFilter } from "./relations";
+import { TimelessNote } from "./TimelessNote";
 
 type Entity = EntityRelationsQuery["entity"];
 
 /**
- * One click to relate a marked structure: every relation its kind takes up ("Synapses
- * onto"), each listing what it could point to, inside the same animal (else sample),
+ * One click to relate a marked structure, timelessly (the popover says so, and offers an
+ * event for a making): every relation its kind takes up ("Synapses onto"), each listing what it could point to, inside the same animal (else sample),
  * newest first. A click relates them; from the feature the shape marks, when it marks
  * one ("ais of AIS 9 synapses onto Neuron 7"). What it is related to already sits beside
  * the button, so the new relation shows where it was made. Nothing to relate by, nothing
@@ -83,6 +84,7 @@ const Relate = ({ entity, types, feature }: { entity: Entity; types: RelationTyp
                 <CommandEmpty>Nothing to relate to here.</CommandEmpty>
               </CommandList>
             </Command>
+            <TimelessNote entity={entity.id} className="m-2 mt-0" />
           </PopoverContent>
         </Popover>
       )}

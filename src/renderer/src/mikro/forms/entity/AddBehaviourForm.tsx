@@ -26,7 +26,7 @@ export const BEHAVIOUR_CHOICES = [
   { value: BehaviourType.Fluoresces, label: "Fluoresces", hint: "Its peaks", icon: Sparkles },
   { value: BehaviourType.Stains, label: "Stains", hint: "Absorbs: seen in brightfield", icon: Droplet },
   { value: BehaviourType.Expires, label: "Expires", hint: "On a day", icon: CalendarClock },
-  { value: BehaviourType.Relates, label: "Relates", hint: "To others, by a curated relation", icon: Network },
+  { value: BehaviourType.Relates, label: "Relates", hint: "To others, timelessly, by a curated relation", icon: Network },
   { value: BehaviourType.Storable, label: "Stored", hint: "Kept somewhere", icon: Refrigerator },
   { value: BehaviourType.Orderable, label: "Orderable", hint: "From a vendor", icon: ShoppingCart },
 ];

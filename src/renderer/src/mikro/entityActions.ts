@@ -1,7 +1,7 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Columns3, Database, Link2, ListTree, Pencil, Pin, Plus, ScanLine, Share2, Sparkles, Tag } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Clock, Columns3, Database, History, Link2, ListTree, Network, Pencil, Pin, Plus, ScanLine, Sparkles, Tag, Trash2 } from "lucide-react";
 import { CURATOR_ROLES } from "./components/entity/features";
 import { kindDataLink, kindSchemaLink } from "./components/entity/links";
 import { projectDesignLink } from "./components/project/links";
@@ -26,6 +26,9 @@ import {
   DeleteProtocolDocument,
   DeleteScalarDatasetDocument,
   GetEntityKindDocument,
+  GetEventDocument,
+  type GetEventQuery,
+  type GetEventQueryVariables,
   type GetEntityKindQuery,
   type GetEntityKindQueryVariables,
   GetProjectPinsDocument,
@@ -39,6 +42,9 @@ import {
 import { classVerbOf, instanceVerbOf, MENTION_IDENTIFIERS, resolveSource, targetOf } from "./components/entity/mentionTargets";
 import { preflightDeletes } from "./lib/deletion/preflight";
 import { entityGraphLink } from "./components/entitygraph/entityGraph";
+import type { GraphView } from "./components/entitygraph/pictures";
+import { GRAPH_VIEWS } from "./components/entitygraph/views";
+import { openEventEditor, openEventTime } from "./components/entity/eventEditing";
 
 type MikroAction = Action<ModuleServices<"mikro">>;
 
@@ -49,16 +55,16 @@ const MEASURABLE = ["@mikro/arraydataset", "@mikro/tabledataset", "@mikro/sparse
 const CLASSIFIABLE = MENTION_IDENTIFIERS.filter((identifier) => identifier !== "@mikro/scalardataset");
 
 /** Entities, kinds, protocols and scalars (RFC-13): spread into `MIKRO_ACTIONS`. */
-/** "Open Graph": the entity graph around an entity, an event or a project's members. */
-const openGraph = (identifier: string, kind: EntityGraphRootKind): MikroAction => ({
-  title: "Open Graph",
-  description: "What is around it: parts, relations, events and the data about it",
-  icon: Share2,
+/** "Open Lineage" / "Open Relations": one of the two graphs around an entity, an event or a project's members. */
+const openGraph = (identifier: string, kind: EntityGraphRootKind, view: GraphView): MikroAction => ({
+  title: view === "lineage" ? "Open Lineage" : "Open Relations",
+  description: GRAPH_VIEWS[view].hint,
+  icon: view === "lineage" ? History : Network,
   conditions: [{ type: "identifier", identifier }, { type: "nopartner" }],
   execute: async ({ state, navigate }) => {
     const [object] = state.left;
     if (!object) throw new Error("Graph of what?");
-    navigate(entityGraphLink(kind, object.id));
+    navigate(entityGraphLink(kind, object.id, view));
   },
 });
 
@@ -184,12 +190,14 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       dialog.openDialog("recordeventfor", { entity: entity.id });
     },
   },
-  "open-entity-graph": openGraph("@mikro/entity", EntityGraphRootKind.Entity),
-  "open-event-graph": openGraph("@mikro/event", EntityGraphRootKind.Event),
-  "open-project-graph": openGraph("@mikro/project", EntityGraphRootKind.Project),
+  "open-entity-graph": openGraph("@mikro/entity", EntityGraphRootKind.Entity, "lineage"),
+  "open-entity-relations": openGraph("@mikro/entity", EntityGraphRootKind.Entity, "relations"),
+  "open-event-graph": openGraph("@mikro/event", EntityGraphRootKind.Event, "lineage"),
+  "open-project-graph": openGraph("@mikro/project", EntityGraphRootKind.Project, "relations"),
+  "open-project-lineage": openGraph("@mikro/project", EntityGraphRootKind.Project, "lineage"),
   "add-entity-relation": {
     title: "Add Relation",
-    description: "How it relates to another entity: next to, derived from, …",
+    description: "How it stands to another, timelessly: synapses onto, littermate of, … (made from is an event)",
     icon: Link2,
     conditions: [{ type: "identifier", identifier: "@mikro/entity" }, { type: "nopartner" }],
     execute: async ({ state, dialog }) => {
@@ -347,6 +355,41 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       const [project] = state.left;
       if (!project) throw new Error("Which project?");
       navigate(projectDesignLink(project.id));
+    },
+  },
+  "edit-event": {
+    title: "Edit Event…",
+    description: "Change who took part, its values and its note: a measurement, a protocol step or an occurrence",
+    icon: Pencil,
+    conditions: [{ type: "identifier", identifier: "@mikro/event" }, { type: "nopartner" }],
+    execute: async ({ state, dialog, services }) => {
+      const [event] = state.left;
+      if (!event) throw new Error("Which event?");
+      const { data } = await services.mikro.client.query<GetEventQuery, GetEventQueryVariables>({ query: GetEventDocument, variables: { id: event.id } });
+      openEventEditor(dialog, data.event);
+    },
+  },
+  "change-event-time": {
+    title: "Change Time…",
+    description: "Move it in time; the rest stays as it was and its history keeps the old time",
+    icon: Clock,
+    conditions: [{ type: "identifier", identifier: "@mikro/event" }, { type: "nopartner" }],
+    execute: async ({ state, dialog, services }) => {
+      const [event] = state.left;
+      if (!event) throw new Error("Which event?");
+      const { data } = await services.mikro.client.query<GetEventQuery, GetEventQueryVariables>({ query: GetEventDocument, variables: { id: event.id } });
+      openEventTime(dialog, data.event);
+    },
+  },
+  "delete-event": {
+    title: "Delete Event…",
+    description: "Take it off every timeline it is on; the data it made stays",
+    icon: Trash2,
+    conditions: [{ type: "identifier", identifier: "@mikro/event" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [event] = state.left;
+      if (!event) throw new Error("Which event?");
+      dialog.openDialog("deleteevent", { event: event.id }, { size: "small" });
     },
   },
   "edit-protocol": {

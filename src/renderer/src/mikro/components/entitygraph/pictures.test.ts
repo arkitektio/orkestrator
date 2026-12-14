@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EntityGraphEdgeKind, type EntityGraphFragment, EntityGraphNodeKind, InstanceVerb, RoleDirection } from "../../api/graphql";
 import { mergeEntityGraph } from "./entityGraph";
-import { centerOnSpine, partsPicture, spineOf } from "./pictures";
+import { relationsPicture, spineOf, viewFromParam } from "./pictures";
 
 type N = EntityGraphFragment["nodes"][number];
 type E = EntityGraphFragment["edges"][number];
@@ -45,39 +45,49 @@ const demo = () => {
   return mergeEntityGraph(null, { roots: ["entity:s4"], nodes, edges, truncated: false });
 };
 
-const pairs = (picture: ReturnType<typeof partsPicture>) => picture.edges.map((edge) => `${edge.source} > ${edge.target}${edge.label ? ` (${edge.label})` : ""}`).sort();
+const pairs = (picture: ReturnType<typeof relationsPicture>) => picture.edges.map((edge) => `${edge.source} > ${edge.target}${edge.label ? ` (${edge.label})` : ""}`).sort();
 
-describe("parts picture", () => {
+describe("relations picture", () => {
   it("is a tree of wholes and parts, with the data about each counted on it", () => {
-    const picture = partsPicture(demo());
+    const picture = relationsPicture(demo());
     expect(pairs(picture)).toEqual(["entity:brain > entity:s4", "entity:brain > group:entity:brain:slice", "entity:mouse > entity:brain"].sort());
     const s4 = picture.nodes.find((node) => node.id === "entity:s4");
     expect(s4?.type === "thing" && s4.data).toBe(1);
+  });
+
+  it("draws relations as lines, pointing only when they read differently from each end, and never what happened", () => {
+    const base = demo();
+    const state = mergeEntityGraph(base, {
+      roots: base.roots,
+      nodes: [thing("n7", "Neuron 7", kind("cell", "Cell")), thing("lm", "Littermate", kind("mouse", "Mouse"))],
+      edges: [
+        { key: "r1", kind: EntityGraphEdgeKind.Relation, source: "entity:s4", target: "entity:n7", label: "Synapses onto", inverseLabel: "Receives synapses from" } as E,
+        { key: "r2", kind: EntityGraphEdgeKind.Relation, source: "entity:mouse", target: "entity:lm", label: "Littermate of", inverseLabel: null } as E,
+        { key: "mf", kind: EntityGraphEdgeKind.MadeFrom, source: "entity:s4", target: "entity:brain", event: "cut" } as E,
+      ],
+      truncated: false,
+    });
+    const relations = relationsPicture(state).edges.filter((edge) => edge.style === "relation");
+    expect(relations.map((edge) => [edge.label, edge.directed])).toEqual([
+      ["Synapses onto", true],
+      ["Littermate of", false],
+    ]);
+    expect(pairs(relationsPicture(state))).not.toContain("entity:s4 > entity:brain");
+  });
+});
+
+describe("the view asked for", () => {
+  it("reads the old parts name as the relations graph", () => {
+    expect(viewFromParam("parts")).toBe("relations");
+    expect(viewFromParam("relations")).toBe("relations");
+    expect(viewFromParam("lineage")).toBe("lineage");
+    expect(viewFromParam("nope")).toBeNull();
   });
 });
 
 describe("the start's spine", () => {
   it("is the chain of wholes in the parts", () => {
     const state = demo();
-    expect([...spineOf(state, partsPicture(state)).nodes].sort()).toEqual(["entity:brain", "entity:mouse", "entity:s4"]);
-  });
-
-  it("puts the spine down the middle and the rest beside it, on the side it was on", () => {
-    const size = { width: 100, height: 40 };
-    const placed = centerOnSpine(
-      new Map([
-        ["a", { x: 0, y: 0 }],
-        ["b", { x: 300, y: 100 }],
-        ["left", { x: 120, y: 100 }],
-        ["right", { x: 500, y: 100 }],
-      ]),
-      new Map(["a", "b", "left", "right"].map((id) => [id, size])),
-      new Set(["a", "b"]),
-      20,
-    );
-    expect(placed.get("a")).toEqual({ x: -50, y: 0 });
-    expect(placed.get("b")).toEqual({ x: -50, y: 100 });
-    expect(placed.get("left")!.x + 100).toBeLessThan(-50);
-    expect(placed.get("right")!.x).toBeGreaterThan(50);
+    expect([...spineOf(state, relationsPicture(state)).nodes].sort()).toEqual(["entity:brain", "entity:mouse", "entity:s4"]);
   });
 });

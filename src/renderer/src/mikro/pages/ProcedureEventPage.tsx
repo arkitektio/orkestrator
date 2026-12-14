@@ -219,8 +219,8 @@ export const ProcedureEventPage = ({
               onClick={() =>
                 openDialog(
                   'changeeventtime',
-                  { event: event.id, revision: event.revision, start: event.start, end: event.end },
-                  { size: 'small' }
+                  // Among the events of the first who took part.
+                  { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants[0]?.entity.id }
                 )
               }
             >

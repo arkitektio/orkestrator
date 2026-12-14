@@ -9,6 +9,8 @@ import { useWatch } from "react-hook-form";
 import { KindCategory, type RelationTypeRefFragment, useRelationTypesQuery } from "../../api/graphql";
 import { CURATOR_ROLES } from "./features";
 import { KindListField } from "./ReagentFields";
+import { soundsLikeMaking } from "./relations";
+import { TimelessNote } from "./TimelessNote";
 
 /** What a new relation type is made of, in the surrounding form: under `relationType`. */
 export type NewRelationTypeValues = { label: string; inverseLabel: string; symmetric: boolean; targets: string[] };
@@ -22,10 +24,12 @@ export const relationTypeText = (type: Pick<RelationTypeRefFragment, "label" | "
 /** The fields of a new relation type, at `relationType.*` of the surrounding form. Curators only. */
 const NewRelationTypeFields = () => {
   const symmetric = useWatch({ name: "relationType.symmetric" }) as boolean;
+  const label = useWatch({ name: "relationType.label" }) as string;
   return (
     <div className="grid gap-3 rounded-md border p-3">
       <span className="text-sm font-medium">New relation type</span>
       <StringField name="relationType.label" label="How the source relates" placeholder="Synapses onto" />
+      <TimelessNote label={label} />
       <SwitchField name="relationType.symmetric" label="Reads the same both ways (Littermate of)" />
       {!symmetric && (
         <StringField name="relationType.inverseLabel" label="How the target reads it" placeholder="Receives synapses from" />
@@ -80,6 +84,7 @@ export const RelationTypePicker = ({
             ))}
             {!loading && types.length === 0 && <span className="text-xs text-muted-foreground">No relation type matches.</span>}
           </div>
+          {soundsLikeMaking(value?.label) && <TimelessNote label={value?.label} />}
         </>
       )}
       {allowCreate && <RoleGuard require={CURATOR_ROLES}>

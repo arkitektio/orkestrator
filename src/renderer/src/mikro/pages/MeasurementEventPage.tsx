@@ -46,8 +46,8 @@ export const MeasurementEventPage = ({ event: measurement }: { event: DetailEven
             onClick={() =>
               openDialog(
                 "changeeventtime",
-                { event: measurement.id, revision: measurement.revision, start: measurement.start, end: measurement.end },
-                { size: "small" },
+                // Among the events of the first thing it measured.
+                { event: measurement.id, revision: measurement.revision, start: measurement.start, end: measurement.end, entity: measurement.measured[0]?.entity.id },
               )
             }
           >

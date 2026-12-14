@@ -10,6 +10,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { type EntityRelationsQuery, useCreateRelationMutation, useEntityRelationsQuery, useRelationTargetOptionsLazyQuery } from "../../api/graphql";
 import { eachRelations } from "../../components/entity/behaviours";
 import { relationTypeText } from "../../components/entity/RelationTypePicker";
+import { TimelessNote } from "../../components/entity/TimelessNote";
 
 type Values = { type: string; target: string | null; sourceFeature: string; targetFeature: string };
 
@@ -46,11 +47,12 @@ const AddRelation = ({ entity }: { entity: EntityRelationsQuery["entity"] }) => 
         <DialogHeader>
           <DialogTitle>Relate {entity.name}</DialogTitle>
           <DialogDescription>
-            How {entity.name} relates to another, by a relation its kind takes up. The other one reads it back
-            {type?.inverseLabel ? ` as "${type.inverseLabel}"` : ""}.
+            How {entity.name} stands to another whenever you look, by a relation its kind takes up. The other one reads it
+            back{type?.inverseLabel ? ` as "${type.inverseLabel}"` : ""}.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-3">
+          <TimelessNote entity={entity.id} label={type?.label} />
           {types.length > 1 && (
             <ChoicesField name="type" label="How" options={types.map((t) => ({ label: relationTypeText(t), value: t.id }))} />
           )}
@@ -80,7 +82,7 @@ const AddRelation = ({ entity }: { entity: EntityRelationsQuery["entity"] }) => 
   );
 };
 
-/** Relate an entity to another, by a relation type its kind relates by, each its own. Opened from its Relations panel. */
+/** Relate an entity to another, timelessly, by a relation type its kind relates by, each its own (a making is an event, which the note offers instead). Opened from its Relations panel. */
 export const AddRelationForm = ({ entity }: { entity: string }) => {
   const { data, error } = useEntityRelationsQuery({ variables: { id: entity } });
   if (!data)

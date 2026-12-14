@@ -3,9 +3,10 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroEntity, MikroEntityKind } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
+import { Switch } from "@/core/ui/switch";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { cn } from "@/core/util/utils";
-import { BrainCircuit, Check, Plus } from "lucide-react";
+import { ArrowDownUp, BrainCircuit, Check, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BehaviourType, EntityGraphRootKind, useGetEntityQuery, useGetEntityStorageQuery, useGetInstanceMentionsQuery, useSuggestedAtlasesQuery } from "../api/graphql";
@@ -25,7 +26,8 @@ import { KindTile } from "../components/entity/kindIcons";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { IdChip, Panel, When, who } from "../components/knowledge/parts";
-import { MentionTable } from "../components/knowledge/tables";
+import { MentionSource } from "../components/entity/MentionSource";
+import { featureTag } from "../components/entity/features";
 import { EntityMeasured } from "../components/lineage/MeasuredSection";
 import { MIKRO_HELP } from "../help";
 
@@ -45,32 +47,60 @@ const Including = ({ on, onChange, children }: { on: boolean; onChange: (on: boo
   </button>
 );
 
-/** Data about it; with its parts, data about anything it is made of. Nothing about it at all, nothing shown. */
-const Data = ({ entity, hasParts }: { entity: string; hasParts: boolean }) => {
+/**
+ * Data about it, in the Info rail: one line per piece of data (what it is, how it speaks
+ * of it), with its parts, data about anything it is made of. The timeline shows the data
+ * itself, at its measurement; this is the index. Nothing about it at all, nothing shown.
+ */
+const DataRail = ({ entity, hasParts }: { entity: string; hasParts: boolean }) => {
   const [withParts, setWithParts] = useState(true);
-  const { data, loading } = useGetInstanceMentionsQuery({
+  const { data } = useGetInstanceMentionsQuery({
     variables: { filters: withParts ? { within: entity } : { entity }, pagination: { limit: 500 } },
   });
   const rows = data?.instanceMentions;
   // With its parts is everything: none there, none anywhere.
   if (withParts && (!rows || rows.length === 0)) return null;
   return (
-    <Panel
-      plain
-      title="Data"
-      count={rows?.length}
-      actions={
-        hasParts && (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-semibold">
+          Data {rows && <span className="font-normal text-muted-foreground">{rows.length}</span>}
+        </div>
+        {hasParts && (
           <Including on={withParts} onChange={setWithParts}>
             with its parts
           </Including>
-        )
-      }
-    >
-      <div className="overflow-hidden rounded-lg border border-border/50">
-        <MentionTable loading={loading} rows={rows} showEntity={withParts} empty="Nothing mentions it itself, only its parts." />
+        )}
       </div>
-    </Panel>
+      {rows && rows.length === 0 && <div className="text-xs text-muted-foreground">Nothing mentions it itself, only its parts.</div>}
+      <ul className="flex flex-col gap-1.5">
+        {rows?.map((row) => (
+          <li key={row.id} className="min-w-0 text-xs">
+            <div className="truncate text-foreground">
+              <MentionSource source={row} />
+            </div>
+            <div className="truncate text-[0.7rem] text-muted-foreground">
+              {row.verb.toLowerCase()}
+              {row.entity.id !== entity && (
+                <>
+                  {" "}
+                  <MikroEntity.DetailLink object={row.entity} className="text-foreground/80 hover:underline">
+                    {row.entity.name}
+                  </MikroEntity.DetailLink>
+                </>
+              )}
+              {featureTag(row.feature) && <> › {featureTag(row.feature)}</>}
+              {row.acquiredAt && (
+                <>
+                  {" · "}
+                  <When at={row.acquiredAt} />
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 };
 
@@ -92,6 +122,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
   const entity = data.entity;
   const { openDialog } = useDialog();
   const [inherited, setInherited] = useState(true);
+  const [order, setOrder] = useState<"newest" | "oldest">("oldest");
   const ancestors = ancestorsOf(entity);
   const ancestorIds = useMemo(() => new Set(ancestorsOf(entity).map((ancestor) => ancestor.id)), [entity]);
   // Its parts, as far down as data reaches: whom a measurement of a part is "of".
@@ -120,7 +151,8 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
           <Button variant="outline" size="sm" onClick={newPart}>
             <Plus className="mr-1 h-3 w-3" /> New Part
           </Button>
-          <EntityGraphButton kind={EntityGraphRootKind.Entity} id={entity.id} />
+          <EntityGraphButton kind={EntityGraphRootKind.Entity} id={entity.id} view="lineage" />
+          <EntityGraphButton kind={EntityGraphRootKind.Entity} id={entity.id} view="relations" />
           <OpenInAtlas entity={entity.id} />
           <MikroEntity.ObjectButton alwaysShow object={entity} />
         </>
@@ -138,7 +170,9 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
               ["Projects", <EntityProjects key="projects" entity={entity.id} />],
               ["Recorded", <span key="recorded"><When at={entity.createdAt} />{entity.creator && <> by {who(entity.creator)}</>}</span>],
             ]}
-          />
+          >
+            <DataRail entity={entity.id} hasParts={entity.parts.length > 0} />
+          </InfoRail>
         </Sidebars.Tab>
       }
       defaultSidebar="Info"
@@ -170,17 +204,36 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
 
         <EntityAttributes entity={entity} history={entity.attributeHistory} onlySet />
 
-        {/* The middle of the page: what happened to it, newest first, and where to add the next. */}
+        {/* The middle of the page: what happened to it, read as a story (oldest first) unless flipped, and where to add the next. */}
         <Panel
           plain
           title="Timeline"
           actions={
             <>
               {entity.partOf && (
-                <Including on={inherited} onChange={setInherited}>
-                  with {entity.partOf.name}
-                </Including>
+                // On: its whole line (what it came from, up to where it was made from it).
+                // Off: only what happened to it itself.
+                <label
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
+                  title={
+                    inherited
+                      ? `Showing what it came from (${ancestors.map((ancestor) => ancestor.name).join(" › ")}); switch off to see only itself`
+                      : `Only itself; switch on to see what it came from (${ancestors.map((ancestor) => ancestor.name).join(" › ")})`
+                  }
+                >
+                  <Switch checked={inherited} onCheckedChange={setInherited} className="scale-75" />
+                  <span className={inherited ? "text-foreground" : undefined}>Lineage</span>
+                </label>
               )}
+              <button
+                type="button"
+                onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title={order === "newest" ? "Read it as a story, oldest first" : "Newest first"}
+              >
+                <ArrowDownUp className="h-3 w-3" />
+                {order === "newest" ? "Newest first" : "Oldest first"}
+              </button>
               <RecordEventButton entity={entity.id} quiet />
             </>
           }
@@ -194,6 +247,7 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
             ancestors={ancestorIds}
             parts={partIds}
             inherited={inherited}
+            order={order}
           />
         </Panel>
 
@@ -209,7 +263,6 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
           </Panel>
         )}
 
-        <Data entity={entity.id} hasParts={entity.parts.length > 0} />
 
         {entity.scalars.length > 0 && (
           <Panel plain title="Scalars" count={entity.scalars.length}>

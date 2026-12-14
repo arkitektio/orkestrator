@@ -42,3 +42,13 @@ export const relateTargetFilter = (
     NOT: { ids: [entity.id] },
   };
 };
+
+/**
+ * A relation is timeless: how two things stand to each other whenever you look ("synapses
+ * onto", "littermate of"). One made out of another (cut from, stained into, extracted from)
+ * happened, at a time, so it is an event with what went in and what came out, never a
+ * relation. Whether a relation's label reads like such a making, to say so where one is made.
+ */
+const MAKING = /\b(made|derived|cut|sliced|sectioned|extracted|produced|prepared|created|generated|grown|isolated|obtained|taken|harvested|dissected|split|came|comes|originat\w*|descend\w*)\s+(from|out of|of)\b|\b(product|derivative|offspring|child|parent|progenitor|precursor|source)\s+of\b|\b(became|becomes|turned into|stained (with|by))\b/i;
+
+export const soundsLikeMaking = (label: string | null | undefined): boolean => !!label && MAKING.test(label);

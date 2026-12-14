@@ -83,8 +83,11 @@ export const IdChip = ({ value, label }: { value: string; label?: string }) => (
 );
 
 /** A quiet pill: a kind, a category, a version. */
-export const Chip = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn("inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[0.7rem] text-muted-foreground", className)}>
+export const Chip = ({ children, className, title }: { children: ReactNode; className?: string; title?: string }) => (
+  <span
+    className={cn("inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[0.7rem] text-muted-foreground", className)}
+    title={title}
+  >
     {children}
   </span>
 );

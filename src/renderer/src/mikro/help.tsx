@@ -249,7 +249,7 @@ export const MIKRO_HELP = {
     <PageHelp
       intro="One thing: what it is part of, what was done to it, and the data about it."
       steps={[
-        <>The <b>Timeline</b> lists its events and measurements, newest first. Turn off <b>with what it is part of</b> to hide those inherited from the things above it.</>,
+        <>The <b>Timeline</b> tells its story oldest first (flip it to newest first in the heading): its events, each measurement with the data it made, and only its own line: what it is part of counts until it was made from it, and its siblings in an event are left out. Where a step made it into something else (the brain out of the perfusion, the slice out of the sectioning), a row branches off the rail underneath it; the rail is dashed while it tells what it came from and solid from where it was made. Switch off <b>Lineage</b> to see only what happened to it itself. The list of its data is in the Info sidebar.</>,
         <>Press <b>Record Event</b> at the start of the <b>Timeline</b> and pick what was done: each protocol it can take part in is listed with the role it would have. If the protocol is not written down yet, pick <b>New protocol…</b>: it opens on its own page, and once saved you come back here with its first event ready to record.</>,
         <>Press <b>New Part</b>, pick what kind of thing it is by its symbol and name it.</>,
         <>Drag a dataset or a shape onto it to say the data measures or marks it.</>,
@@ -596,7 +596,7 @@ export const MIKRO_HELP = {
   ),
   entityGraph: (
     <PageHelp
-      intro="What is around an entity, an event or a project's members, in one of two pictures. Lineage puts things on a time axis: what each went through, what it was made from and what was made from it. Parts shows what is made of what, whole above part."
+      intro="What is around an entity, an event or a project's members, in two separate graphs. Lineage is what happened, on a time axis: the protocol events each thing went through, what it was made from and what was made from it. Relations is timeless: what is part of what, and how things stand to each other whenever you look."
       steps={[
         <>In <b>Lineage</b>, each thing is a column, and time runs downwards: each row is a moment, dated on the left, with how long after the row above. Two events at different times are never in one row.</>,
         <>An event is one step in its row, coloured by its kind (every staining shares a colour, listed at the top left), with its protocol's own symbol, or where it has none one for what it did: a syringe where things were altered and carried on, scissors where something became something else, a blend where several became one, sparkles where something new appeared, a slashed circle where something was used up, a scan for a measurement.</>,
@@ -604,13 +604,14 @@ export const MIKRO_HELP = {
         <>A dashed port with a flask lists the reagents that filled it (antibodies, a fixative): they meet a sample only at a step, never by a line of their own. A database counts the data a step acquired. Click the step to list them, with each dataset's <b>Lineage</b>.</>,
         <>The picture starts at where you began, one step out, and always ends on steps. A thing with more around it that would end the picture waits on its port as <b>+N</b> instead: click it on a top port to follow what went in back to where it came from, on a bottom port to follow what came out on to what happened next. A plain <b>+</b> asks the step for more in that role; <b>−</b> folds it again. What was there stays put; the rest grows in around it.</>,
         <>Choose <b>Where it came from</b> or <b>What came of it</b> at the top to walk only one way. The ringed column is where you started; it, where it came from and what came of it are drawn full, the rest fainter.</>,
-        <>In <b>Parts</b>, each thing sits under the thing it is part of. Dotted coloured lines are relations. The small number on a tile is how much data is about it.</>,
-        <>Four or more things of one kind made by one event (or parts of one whole) are one stacked tile. Click it to draw each of them.</>,
+        <>In <b>Relations</b>, each thing is a circle, spread out with no axis and no layers, because nothing in it came before anything else. A solid line joins a whole to each of its parts; a dashed coloured line is a relation, labelled as its source reads it; it has an arrow when it reads differently from the other end (synapses onto), none when it reads the same both ways (littermate of). Nothing made from anything is drawn here: that happened, in an event, so it is in the lineage. The small number on a circle is how much data is about it.</>,
+        <>Four or more things of one kind made by one event (or parts of one whole) are one stacked tile (a stack of circles in Relations). Click it to draw each of them.</>,
         <>A tile with a <b>+</b> has more around it than is shown; hover the <b>+</b> to see what. Click it to load that; click it again (now <b>−</b>) to fold it away. Choose how many steps out the picture starts with at the top.</>,
         <>Clicking a tile also shows what it is. From there, its button lists what can be done with it, and <b>Graph from here</b> starts a new picture at it.</>,
       ]}
       tips={[
         <>Shift-click a tile to select it without unfolding it.</>,
+        <>An entity page has a button for each graph, <b>Lineage</b> and <b>Relations</b>; the tabs at the top switch between them here.</>,
         <>A name in monospace with a lock is a code: you are blind to a project that thing is in.</>,
         <>An antibody's other uses are not drawn: only what is linked to the start by what was done to it, made from it or made into it.</>,
       ]}

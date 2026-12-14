@@ -6,14 +6,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs";
 import { useParams, useSearchParams } from "react-router-dom";
 import { EntityGraphLineage, EntityGraphRootKind, useGetEntityGraphQuery } from "../api/graphql";
 import { rootKindFromSegment } from "../components/entitygraph/entityGraph";
-import { EntityGraphFlow } from "../components/entitygraph/EntityGraphFlow";
 import { EntityLineageFlow } from "../components/entitygraph/EntityLineageFlow";
-import { DEFAULT_DEPTH, type GraphView, INCLUDE } from "../components/entitygraph/pictures";
+import { DEFAULT_DEPTH, type GraphView, INCLUDE, viewFromParam } from "../components/entitygraph/pictures";
+import { RelationsGraphFlow } from "../components/entitygraph/RelationsGraphFlow";
+import { GRAPH_VIEWS } from "../components/entitygraph/views";
 import { MIKRO_HELP } from "../help";
 
 const DEPTHS = [1, 2, 3, 4, 5] as const;
-
-const VIEW_LABEL: Record<GraphView, string> = { lineage: "Lineage", parts: "Parts" };
 
 /** Which way the lineage walks, `?way=`. */
 const WAYS: { value: EntityGraphLineage; label: string }[] = [
@@ -23,19 +22,19 @@ const WAYS: { value: EntityGraphLineage; label: string }[] = [
 ];
 
 /**
- * The entity graph around an entity, an event or a project's members, at
- * `/mikro/entitygraph/:kind/:id`, as one of two pictures (`?view=`): its
- * LINEAGE on a time axis (what each thing went through, what it was made from
- * and into; `?way=` walks only up or down) or its PARTS (what is made of
- * what). A project opens on its parts; `?depth=` says how many steps out it
- * walks.
+ * The two graphs around an entity, an event or a project's members, at
+ * `/mikro/entitygraph/:kind/:id` (`?view=`), kept apart: its LINEAGE, on a
+ * time axis (the events each thing went through, what it was made from and
+ * into; `?way=` walks only up or down), and its RELATIONS, timeless (what is
+ * part of what, and the curated relations between them). A project opens on
+ * its relations, the rest on their lineage; `?depth=` says how many steps out
+ * it walks. The old `?view=parts` opens the relations.
  */
 export const EntityGraphPage = () => {
   const { kind: segment, id } = useParams();
   const kind = rootKindFromSegment(segment);
   const [params, setParams] = useSearchParams();
-  const asked = params.get("view");
-  const view: GraphView = asked === "parts" || asked === "lineage" ? asked : kind === EntityGraphRootKind.Project ? "parts" : "lineage";
+  const view: GraphView = viewFromParam(params.get("view")) ?? (kind === EntityGraphRootKind.Project ? "relations" : "lineage");
   const way = view === "lineage" ? (WAYS.find((w) => w.value.toLowerCase() === params.get("way"))?.value ?? EntityGraphLineage.Both) : EntityGraphLineage.Both;
   const askedDepth = Number(params.get("depth"));
   const depth = DEPTHS.includes(askedDepth as (typeof DEPTHS)[number]) ? askedDepth : DEFAULT_DEPTH[view];
@@ -69,7 +68,7 @@ export const EntityGraphPage = () => {
 
   return (
     <PageLayout
-      title={`${VIEW_LABEL[view]} of ${name}`}
+      title={`${GRAPH_VIEWS[view].label} of ${name}`}
       help={MIKRO_HELP.entityGraph}
       // "Graph › Entity › Sample 1331", not "Entitygraph › Entity › 3515".
       crumbs={{ entitygraph: "Graph", [id]: kind === EntityGraphRootKind.Project ? "Project" : (roots[0]?.name ?? id) }}
@@ -77,11 +76,15 @@ export const EntityGraphPage = () => {
         <>
           <Tabs value={view} onValueChange={(value) => set("view", value)}>
             <TabsList className="h-8">
-              {(Object.keys(VIEW_LABEL) as GraphView[]).map((v) => (
-                <TabsTrigger key={v} value={v} className="h-6 px-3 text-xs">
-                  {VIEW_LABEL[v]}
-                </TabsTrigger>
-              ))}
+              {(Object.keys(GRAPH_VIEWS) as GraphView[]).map((v) => {
+                const { label, icon: Icon, hint } = GRAPH_VIEWS[v];
+                return (
+                  <TabsTrigger key={v} value={v} className="h-6 gap-1 px-3 text-xs" title={hint}>
+                    <Icon className="h-3 w-3" /> {label}
+                    <span className="text-[10px] text-muted-foreground">{v === "lineage" ? "over time" : "timeless"}</span>
+                  </TabsTrigger>
+                );
+              })}
             </TabsList>
           </Tabs>
           {view === "lineage" && (
@@ -118,7 +121,7 @@ export const EntityGraphPage = () => {
         {view === "lineage" ? (
           <EntityLineageFlow key={`${kind}:${id}:${way}:${depth}`} answer={graph} lineage={way} />
         ) : (
-          <EntityGraphFlow key={`${kind}:${id}:${depth}`} answer={graph} />
+          <RelationsGraphFlow key={`${kind}:${id}:${depth}`} answer={graph} />
         )}
       </div>
     </PageLayout>

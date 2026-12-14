@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ListRelationFragment } from '../../api/graphql'
-import { asSeenFrom, groupRelations, relateTargetFilter } from './relations'
+import { asSeenFrom, groupRelations, relateTargetFilter, soundsLikeMaking } from './relations'
 
 const end = (id: string, name: string) => ({ id, name, kind: { id: 'k', key: 'cell', label: 'Cell' } })
 const relation = (id: string, source: string, target: string, inverseLabel: string | null = 'Receives synapses from'): ListRelationFragment =>
@@ -55,5 +55,14 @@ describe('where a one-click relation looks', () => {
 
   it('looks everywhere for an unplaced structure, never at itself', () => {
     expect(relateTargetFilter({ id: 'ais-9' }, { targets: [] })).toEqual({ NOT: { ids: ['ais-9'] } })
+  })
+})
+
+describe('a relation label that reads like something happening', () => {
+  it('flags makings, which belong in an event, and passes timeless relations', () => {
+    for (const label of ['Made from', 'Derived from', 'cut from', 'Extracted out of', 'Product of', 'Became', 'Stained with', 'Originates from'])
+      expect(soundsLikeMaking(label), label).toBe(true)
+    for (const label of ['Synapses onto', 'Littermate of', 'Projects to', 'Adjacent to', 'Binds', '', null])
+      expect(soundsLikeMaking(label), String(label)).toBe(false)
   })
 })

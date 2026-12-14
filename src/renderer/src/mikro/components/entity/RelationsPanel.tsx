@@ -55,7 +55,13 @@ const Relations = ({ data }: { data: EntityRelationsQuery }) => {
       count={entity.relations.length}
       actions={
         addable.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={() => openDialog("addrelation", { entity: entity.id })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs text-muted-foreground"
+            title="A timeless relation; one made out of another is an event"
+            onClick={() => openDialog("addrelation", { entity: entity.id })}
+          >
             <Plus className="mr-1 h-3 w-3" /> Add relation
           </Button>
         )

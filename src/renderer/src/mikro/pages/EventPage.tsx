@@ -29,14 +29,14 @@ const OccurrenceEventPage = ({ event }: { event: DetailEventFragment }) => {
       actions={<MikroEvent.Actions object={event} />}
       pageActions={
         <>
-          <EntityGraphButton kind={EntityGraphRootKind.Event} id={event.id} />
+          <EntityGraphButton kind={EntityGraphRootKind.Event} id={event.id} view="lineage" />
           <Button variant="outline" size="sm" onClick={() => openDialog("recordoccurrence", { event: event.id }, { size: "large" })}>
             Edit
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => openDialog("changeeventtime", { event: event.id, revision: event.revision, start: event.start, end: event.end }, { size: "small" })}
+            onClick={() => openDialog("changeeventtime", { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants[0]?.entity.id })}
           >
             Change time
           </Button>

@@ -98,8 +98,9 @@ const SEGMENT: Record<EntityGraphRootKind, string> = {
 export const rootKindFromSegment = (segment?: string): EntityGraphRootKind | undefined =>
   (Object.entries(SEGMENT) as [EntityGraphRootKind, string][]).find(([, s]) => s === segment)?.[0];
 
-/** The graph page around an entity, an event or a project's members. */
-export const entityGraphLink = (kind: EntityGraphRootKind, id: string) => `/mikro/entitygraph/${SEGMENT[kind]}/${encodeURIComponent(id)}`;
+/** The graph page around an entity, an event or a project's members; `view` names which graph (else the page's default for it). */
+export const entityGraphLink = (kind: EntityGraphRootKind, id: string, view?: "lineage" | "relations") =>
+  `/mikro/entitygraph/${SEGMENT[kind]}/${encodeURIComponent(id)}${view ? `?view=${view}` : ""}`;
 
 /** A node the graph can be re-rooted at: an entity or an event. */
 export const rootKindOf = (node: Pick<GraphNode, "kind">): EntityGraphRootKind | undefined =>

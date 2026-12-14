@@ -387,7 +387,8 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
           >
             Add samples
           </PageAction>
-          <EntityGraphButton kind={EntityGraphRootKind.Project} id={project.id} />
+          <EntityGraphButton kind={EntityGraphRootKind.Project} id={project.id} view="relations" />
+          <EntityGraphButton kind={EntityGraphRootKind.Project} id={project.id} view="lineage" />
           {project.owned && (
             <PageAction
               alwaysShow
