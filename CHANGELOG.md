@@ -1,3 +1,10 @@
+# [8.69.0](https://github.com/arkitektio/orkestrator/compare/v8.68.0...v8.69.0) (2026-12-14)
+
+
+### Features
+
+* **kuvert:** anchors marked in a mail, each opening its smart menu ([56d58ca](https://github.com/arkitektio/orkestrator/commit/56d58cad5c29367b2fc66019521dd9409c8f57bc))
+
 # [8.68.0](https://github.com/arkitektio/orkestrator/compare/v8.67.0...v8.68.0) (2026-12-14)
 
 
