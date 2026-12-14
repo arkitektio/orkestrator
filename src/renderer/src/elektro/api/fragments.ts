@@ -42,6 +42,7 @@
       "AnnotationCollection",
       "ArrayDataset",
       "DataArray",
+      "FitSpec",
       "Lens",
       "NeuronModel",
       "SparseDataset",

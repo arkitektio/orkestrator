@@ -40,9 +40,9 @@ export const NeuronModelTitleOverlay = ({
             {counts.inputs} {counts.inputs === 1 ? "input" : "inputs"}
           </span>
         )}
-        {counts.trainable > 0 && (
+        {model.fitSpecs.length > 0 && (
           <Badge variant="outline" className="font-sans text-[0.625rem]">
-            trainable
+            {model.fitSpecs.length} {model.fitSpecs.length === 1 ? "fit spec" : "fit specs"}
           </Badge>
         )}
       </div>

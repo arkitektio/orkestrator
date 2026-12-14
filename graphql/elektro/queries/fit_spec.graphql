@@ -1,0 +1,9 @@
+query PreflightDeleteFitSpec($id: ID!) {
+  preflightDeleteFitSpec(id: $id) {
+    target
+    unlinked {
+      id
+      name
+    }
+  }
+}

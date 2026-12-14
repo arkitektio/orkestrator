@@ -12,7 +12,7 @@ import { useStore } from "zustand";
 import { v4 as uuidv4 } from 'uuid';
 import { useDialog } from "@/core/dialogs/registry";
 import { toBase } from "@/core/util/quantities";
-import { DetailNeuronModelFragment, SectionField, SectionFragment } from "../api/graphql";
+import { DetailNeuronModelFragment, SectionFragment } from "../api/graphql";
 import {
   EditableCompartment,
   EditableMechanismPin,
@@ -20,7 +20,6 @@ import {
   EditableModelWide,
 } from "../lib/modelSerialization";
 import { CompartmentEditor } from "./editor/CompartmentEditor";
-import { FieldTrainable } from "./editor/Trainable";
 import { InputPortsEditor } from "./editor/InputPortsEditor";
 import { MechanismCatalogProvider } from "./editor/MechanismCatalog";
 import { ModelConfigPanel } from "./editor/ModelConfigPanel";
@@ -113,7 +112,6 @@ export const NeuronEditor = ({
     mechanisms: initialModel.config.mechanisms,
     inputs: initialModel.config.inputs,
     mechanismParams: initialModel.config.mechanismParams,
-    trainables: initialModel.config.trainables,
   }));
   const patchModelWide = (update: Partial<EditableModelWide>) =>
     setModelWide(prev => ({ ...prev, ...update }));
@@ -174,8 +172,7 @@ export const NeuronEditor = ({
       length: "10 µm",
       category: "dendrite", // Default
       coords: [],
-      parent: { parent: parentId, parentLocation: location, childEnd: 0 },
-      trainables: [],
+      parent: { parent: parentId, parentLocation: location, childEnd: 0 }
     };
 
     setCells(prev => prev.map(cell => {
@@ -558,15 +555,6 @@ export const NeuronEditor = ({
                           value={section.length}
                           onChange={(val) => updateSection(section.id, { length: val })}
                         />
-                        {!section.coords?.length && (
-                          <FieldTrainable
-                            field={SectionField.Length}
-                            trainables={section.trainables}
-                            onChange={(trainables) => updateSection(section.id, { trainables })}
-                            quantity={{ dimension: "length" }}
-                            note="the segment count stays as built"
-                          />
-                        )}
                       </div>
 
                       <div className="space-y-1">
@@ -576,15 +564,6 @@ export const NeuronEditor = ({
                           value={section.diam}
                           onChange={(val) => updateSection(section.id, { diam: val })}
                         />
-                        {!section.coords?.length && (
-                          <FieldTrainable
-                            field={SectionField.Diam}
-                            trainables={section.trainables}
-                            onChange={(trainables) => updateSection(section.id, { trainables })}
-                            quantity={{ dimension: "length" }}
-                            note="the segment count stays as built"
-                          />
-                        )}
                       </div>
 
                       {(() => {

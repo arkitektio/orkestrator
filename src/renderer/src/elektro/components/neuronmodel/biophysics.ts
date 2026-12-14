@@ -5,7 +5,6 @@
  */
 import { formatMagnitude, formatQuantityText } from "@/core/util/units";
 import {
-  BoundsTransform,
   type CompartmentFragment,
   DistributionKind,
   type ListMechanismFragment,
@@ -24,8 +23,6 @@ export type ParamRow = {
   /** The definition's default, in its unit (`0.12 S/cm²`), when known. */
   defaultValue?: string;
   description?: string | null;
-  /** A fit's range, when a fit may change it. */
-  fit?: { lower: string; upper: string; log: boolean; position: number | null };
 };
 
 export type MechanismGroup = {
@@ -41,35 +38,12 @@ const number = (value: string | null | undefined): number | null => {
   return Number.isFinite(x) ? x : null;
 };
 
-/** Where `value` sits in [lower, upper], 0…1 (log-spaced for a log range), or null. */
-export const fitPosition = (value: number | null, lower: number | null, upper: number | null, log: boolean): number | null => {
-  if (value === null || lower === null || upper === null || upper === lower) return null;
-  if (log) {
-    if (value <= 0 || lower <= 0 || upper <= 0) return null;
-    return clamp((Math.log(value) - Math.log(lower)) / (Math.log(upper) - Math.log(lower)));
-  }
-  return clamp((value - lower) / (upper - lower));
-};
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-
 /** The unit part of a quantity string, shown. */
 const unitOf = (value: string | null | undefined) => {
   const text = formatQuantityText(value ?? "");
   const space = text.indexOf(" ");
   return space > 0 ? text.slice(space + 1) : "";
 };
-
-/** A fit's range alone, for a value whose current reading is not at hand. */
-export const boundsFit = (bounds: {
-  lower: string;
-  upper: string;
-  transform: BoundsTransform;
-}): NonNullable<ParamRow["fit"]> => ({
-  lower: formatQuantityText(bounds.lower),
-  upper: formatQuantityText(bounds.upper),
-  log: bounds.transform === BoundsTransform.Log,
-  position: null,
-});
 
 export const sectionParamRow = (p: SectionParamMapFragment, mechanism?: ListMechanismFragment): ParamRow => {
   const declared = mechanism?.parameters.find((x) => x.name === p.param);
@@ -87,20 +61,6 @@ export const sectionParamRow = (p: SectionParamMapFragment, mechanism?: ListMech
   } else {
     value = formatQuantityText(d.value);
   }
-  const fit =
-    p.trainable && p.bounds
-      ? {
-          lower: formatQuantityText(p.bounds.lower),
-          upper: formatQuantityText(p.bounds.upper),
-          log: p.bounds.transform === BoundsTransform.Log,
-          position: fitPosition(
-            kind === "uniform" ? number(d.value) : null,
-            number(p.bounds.lower),
-            number(p.bounds.upper),
-            p.bounds.transform === BoundsTransform.Log,
-          ),
-        }
-      : undefined;
   return {
     param: p.param,
     value,
@@ -108,7 +68,6 @@ export const sectionParamRow = (p: SectionParamMapFragment, mechanism?: ListMech
     kind,
     defaultValue: declared ? formatQuantityText(`${declared.default} ${declared.unit}`) : undefined,
     description: p.description ?? declared?.description,
-    fit,
   };
 };
 

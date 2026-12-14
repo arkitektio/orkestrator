@@ -6,19 +6,20 @@ import {
   SelectValue,
 } from "@/core/ui/select";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
-import type { ComponentProps } from "react";
 import { BoundsTransform } from "../../api/graphql";
-import { boundsProblem, EditableBounds } from "../../lib/modelSerialization";
+import { boundsProblem, EditableBounds, QuantityHint } from "../../lib/fitSpec";
 
-/** Lower, upper and transform of a trainable's range, with the range's own problem. */
+/** Lower, upper and transform of a free value's range, with the range's own problem. */
 export const BoundsFields = ({
   bounds,
   onChange,
   quantity,
+  logAllowed = true,
 }: {
   bounds: EditableBounds;
   onChange: (bounds: EditableBounds) => void;
-  quantity: Partial<ComponentProps<typeof QuantityInput>>;
+  quantity: QuantityHint;
+  logAllowed?: boolean;
 }) => {
   const problem = boundsProblem(bounds);
   return (
@@ -45,7 +46,7 @@ export const BoundsFields = ({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={BoundsTransform.Log} className="text-xs">LOG</SelectItem>
+          {logAllowed && <SelectItem value={BoundsTransform.Log} className="text-xs">LOG</SelectItem>}
           <SelectItem value={BoundsTransform.Linear} className="text-xs">LINEAR</SelectItem>
         </SelectContent>
       </Select>

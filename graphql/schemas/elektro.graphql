@@ -83,6 +83,11 @@ type AffineTransformation implements Transformation {
   affine: [[Float!]!]!
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -1043,7 +1048,7 @@ input BoundingBoxInput {
   min: [Float!]!
 }
 
-"""The range a trainable parameter is fitted in."""
+"""The range a fit keeps a value in."""
 type Bounds {
   """The lower bound."""
   lower: GenericQuantity!
@@ -1055,7 +1060,7 @@ type Bounds {
   upper: GenericQuantity!
 }
 
-"""The range a trainable parameter is fitted in."""
+"""The range a fit keeps a value in."""
 input BoundsInput {
   """The lower bound, a unit-bearing quantity."""
   lower: GenericQuantity!
@@ -1091,6 +1096,11 @@ A composition of child transformations, each acting on a named subset of the axe
 type ByDimensionTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -2132,6 +2142,14 @@ input CreateExperimentInput {
   name: String!
 }
 
+"""A neuron model's values a fit may change, each with its bounds"""
+input CreateFitSpecInput {
+  description: String = null
+  free: [FreeValueInput!]!
+  name: String!
+  neuronModel: ID!
+}
+
 """
 Input for creating a new folder to organize array datasets, recording sessions and files
 """
@@ -2690,6 +2708,11 @@ enum DerivationSourceKind {
   DATASET
 
   """
+  A fit spec, through the space it owns: the direction a fitted model is derived from the values it freed and their bounds. Always UNMAPPABLE, as a model's edge is.
+  """
+  FIT_SPEC
+
+  """
   A selection over an array dataset, and the preferred way to name one: a lens' own edge back to its dataset already carries the crop, so pointing at it gets the rest of the chain for free.
   """
   LENS
@@ -2723,6 +2746,14 @@ input DerivedFromInput {
   (DATASET) The dataset this data was computed from, through its whole sample grid
   """
   dataset: ID = null
+
+  """
+  (FIT_SPEC) How the fit ran: optimizer, final loss, steps. Kept on this edge
+  """
+  fit: FitInput = null
+
+  """(FIT_SPEC) The fit spec a fitted model was fitted with"""
+  fitSpec: ID = null
 
   """
   Which sort of thing the source is. It fixes which id field below is read; any other is rejected
@@ -3294,6 +3325,11 @@ type FieldTransformation implements Transformation {
   The coordinate system of the array whose values are this map. Its value axis says what they mean: COORDINATE for absolute positions, DISPLACEMENT for offsets, none at all for a scalar array whose single value is a position. Equal to `input` when the array's own pixels are the map, as for a label mask keying a table of objects
   """
   field: CoordinateSystem
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -3756,6 +3792,113 @@ input FinishZarrUploadInput {
   valid: Boolean! = true
 }
 
+"""How a fitted model was fitted"""
+type Fit {
+  """The loss the fit ended at"""
+  loss: Float!
+
+  """The optimizer and its settings"""
+  optimizer: String!
+
+  """How many optimizer steps it took"""
+  steps: Int!
+}
+
+"""How a fitted model was fitted, recorded on its edge to the fit spec"""
+input FitInput {
+  loss: Float!
+  optimizer: String!
+  steps: Int!
+}
+
+"""
+Which values of a neuron model a fit may change, and the bounds it keeps each in. The model stays one set of values; a fitted model derives from its parent, its target and this spec
+"""
+type FitSpec {
+  """The space this spec owns, so a fitted model's lineage can name it"""
+  coordinateSystem: CoordinateSystem!
+  createdAt: DateTime!
+  creator: User
+  description: String
+
+  """The free values, in the order of a fit's value vector"""
+  free: [FreeValue!]!
+
+  """sha256 of the model's hash and the free values"""
+  hash: String!
+  id: ID!
+  name: String!
+
+  """The model whose values it frees"""
+  neuronModel: NeuronModel!
+}
+
+"""
+What deleting a fit spec would cost, without deleting it: the fitted models that would lose their link to it
+"""
+type FitSpecDeletePreflight {
+  """The fit spec"""
+  target: ID!
+
+  """
+  The models fitted with it. They stay, but lose their edge to it and the fit (optimizer, loss, steps) recorded there
+  """
+  unlinked: [NeuronModel!]!
+}
+
+"""
+The fields a FIT_SPEC derivation reads. Published for codegen; the wire type is the flat DerivedFromInput
+"""
+input FitSpecDerivedFromInput {
+  fit: FitInput = null
+  fitSpec: ID!
+  kind: DerivationSourceKind! = FIT_SPEC
+  transform: TransformInput = null
+  valueRelation: ValueRelation = null
+}
+
+input FitSpecFilter {
+  AND: FitSpecFilter
+  DISTINCT: Boolean
+  NOT: FitSpecFilter
+  OR: FitSpecFilter
+  hash: StrFilterLookup
+  id: ID
+  ids: [ID!]
+  name: StrFilterLookup
+
+  """Only the specs of this neuron model"""
+  neuronModel: ID
+  search: String
+}
+
+input FitSpecOrder @oneOf {
+  createdAt: Ordering
+  id: Ordering
+}
+
+"""Which kind of config value a fit spec frees"""
+enum FitTargetKind {
+  """
+  An ion value, model-wide or a compartment's (ion, ionField; cell and compartment for a compartment's)
+  """
+  ION
+
+  """A model-wide mechanism parameter (mechanism, param)"""
+  MECHANISM_PARAM
+
+  """The model's ra, cm, temperature or v_init (modelField)"""
+  MODEL
+
+  """A section's length, diameter, ra or cm (cell, section, sectionField)"""
+  SECTION
+
+  """
+  A compartment's mechanism parameter (cell, compartment, mechanism, param; a linear one names its end)
+  """
+  SECTION_PARAM
+}
+
 """
 A folder is a collection of the things elektro stores. It mimics a folder in a file system and is the top-level container for organising data.
 """
@@ -3877,6 +4020,84 @@ input FolderOrder @oneOf {
   createdAt: Ordering
   id: Ordering
   name: Ordering
+}
+
+"""One config value a fit may change"""
+type FreeValue {
+  """The range a fit keeps it in."""
+  bounds: Bounds!
+
+  """The cell."""
+  cell: String
+
+  """The compartment."""
+  compartment: String
+
+  """The end of a linear distribution."""
+  end: LinearEnd
+
+  """The ion species."""
+  ion: String
+
+  """Which value of the ion."""
+  ionField: IonField
+
+  """Which kind of value it is."""
+  kind: FitTargetKind!
+
+  """The mechanism."""
+  mechanism: String
+
+  """Which model-wide value."""
+  modelField: ModelField
+
+  """The mechanism's parameter."""
+  param: String
+
+  """The section."""
+  section: String
+
+  """Which value of the section."""
+  sectionField: SectionField
+}
+
+"""One config value a fit may change: `kind` says which fields name it"""
+input FreeValueInput {
+  """The range a fit keeps it in."""
+  bounds: BoundsInput!
+
+  """The cell."""
+  cell: String = null
+
+  """The compartment."""
+  compartment: String = null
+
+  """The end of a linear distribution; required for one."""
+  end: LinearEnd = null
+
+  """The ion species."""
+  ion: String = null
+
+  """Which value of the ion."""
+  ionField: IonField = null
+
+  """Which kind of value it is."""
+  kind: FitTargetKind!
+
+  """The mechanism."""
+  mechanism: String = null
+
+  """Which model-wide value."""
+  modelField: ModelField = null
+
+  """The mechanism's parameter."""
+  param: String = null
+
+  """The section."""
+  section: String = null
+
+  """Which value of the section."""
+  sectionField: SectionField = null
 }
 
 """A quantity of frequency (``"50 Hz"``, ``"1 kHz"``)."""
@@ -4129,6 +4350,11 @@ input IdentityTransformInput {
 type IdentityTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -4271,9 +4497,6 @@ type Ion {
   How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism.
   """
   style: IonStyle!
-
-  """The values a fit may change."""
-  trainables: [IonTrainable!]!
 }
 
 """An ion value a fit may change"""
@@ -4311,35 +4534,12 @@ input IonInput {
   How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism.
   """
   style: IonStyle! = FIXED_REVERSAL
-
-  """
-  The values a fit may change: set ones only; a reversal under FIXED_REVERSAL, an internal concentration not under ACCUMULATED.
-  """
-  trainables: [IonTrainableInput!]! = []
 }
 
 enum IonStyle {
   ACCUMULATED
   FIXED_REVERSAL
   NERNST
-}
-
-"""An ion value a fit may change."""
-type IonTrainable {
-  """The range a fit keeps it in."""
-  bounds: Bounds!
-
-  """Which value is trainable."""
-  field: IonField!
-}
-
-"""An ion value a fit may change."""
-input IonTrainableInput {
-  """The range a fit keeps it in."""
-  bounds: BoundsInput!
-
-  """Which value is trainable."""
-  field: IonField!
 }
 
 """
@@ -4504,6 +4704,12 @@ type LineageGraph {
   root: CoordinateSystem!
 }
 
+"""Which end of a linear distribution a fit frees"""
+enum LinearEnd {
+  DISTAL
+  PROXIMAL
+}
+
 """
 Record a link between a file and the data it encodes, after both already exist. Two shapes, one per direction: name a `file` plus `sourceOf` to record what that file was written from, or name one container plus `sourceFiles` to record which files it was produced from
 """
@@ -4545,6 +4751,11 @@ A permutation of axes, mapping each input axis to an output axis by name
 type MapAxisTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -4672,9 +4883,6 @@ input MechanismOrder @oneOf {
 A mechanism parameter set for every instance of the mechanism in the model.
 """
 type MechanismParam {
-  """The range a fit keeps it in."""
-  bounds: Bounds
-
   """Description of the parameter"""
   description: String
 
@@ -4684,9 +4892,6 @@ type MechanismParam {
   """The name of the parameter."""
   param: String!
 
-  """Whether a fit may change it."""
-  trainable: Boolean!
-
   """The value, as a unit-bearing quantity."""
   value: GenericQuantity!
 }
@@ -4695,9 +4900,6 @@ type MechanismParam {
 A mechanism parameter set for every instance of the mechanism in the model.
 """
 input MechanismParamInput {
-  """The range a fit keeps it in. Required when trainable."""
-  bounds: BoundsInput = null
-
   """Description of the parameter"""
   description: String = null
 
@@ -4706,9 +4908,6 @@ input MechanismParamInput {
 
   """The name of the parameter."""
   param: String!
-
-  """Whether a fit may change it (where no compartment sets it itself)."""
-  trainable: Boolean! = false
 
   """
   The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV').
@@ -4899,9 +5098,6 @@ type ModelConfig {
   """Simulation bath temperature."""
   temperature: Temperature!
 
-  """The model-wide values a fit may change."""
-  trainables: [ModelTrainable!]!
-
   """Initial membrane potential."""
   vInit: ElectricPotential!
 }
@@ -4945,11 +5141,6 @@ input ModelConfigInput {
   """Simulation bath temperature."""
   temperature: Temperature! = "309.15 K"
 
-  """
-  The model-wide values a fit may change: ra and cm (set ones, where a section has none of its own), temperature, v_init.
-  """
-  trainables: [ModelTrainableInput!]! = []
-
   """Initial membrane potential."""
   vInit: ElectricPotential! = "-67 mV"
 }
@@ -4960,24 +5151,6 @@ enum ModelField {
   RA
   TEMPERATURE
   V_INIT
-}
-
-"""A model-wide value a fit may change."""
-type ModelTrainable {
-  """The range a fit keeps it in."""
-  bounds: Bounds!
-
-  """Which value is trainable."""
-  field: ModelField!
-}
-
-"""A model-wide value a fit may change."""
-input ModelTrainableInput {
-  """The range a fit keeps it in."""
-  bounds: BoundsInput!
-
-  """Which value is trainable."""
-  field: ModelField!
 }
 
 type ModelWorkspace {
@@ -5083,6 +5256,11 @@ type Mutation {
   Create an experiment over a coordinate system -- a session's or a run's clock -- with a layer for every trace, spike raster, event table and annotation collection laid out on it. Authors no edges
   """
   createExperimentFromCoordinateSystem(input: CreateExperimentFromCoordinateSystemInput!): Experiment!
+
+  """
+  Say which values of a neuron model a fit may change, each within bounds. Idempotent: the same values of the same model return the existing spec
+  """
+  createFitSpec(input: CreateFitSpecInput!): FitSpec!
 
   """Create a new folder to organize data"""
   createFolder(input: CreateFolderInput!): Folder!
@@ -5202,6 +5380,9 @@ type Mutation {
   """Delete an existing file"""
   deleteFile(input: DeleteFileInput!): ID!
 
+  """Delete a fit spec"""
+  deleteFitSpec(input: DeleteInput!): ID!
+
   """
   Delete an existing folder. What was filed in it is unfiled, not deleted
   """
@@ -5222,7 +5403,7 @@ type Mutation {
   """Delete an existing model workspace"""
   deleteModelWorkspace(input: DeleteInput!): ID!
 
-  """Delete an existing neuron model"""
+  """Delete an existing neuron model and its fit specs"""
   deleteNeuronModel(input: DeleteInput!): ID!
 
   """
@@ -5530,6 +5711,9 @@ type NeuronModel {
   This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@elektro/n_samples`). The keys are the ones elektro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none
   """
   descriptors: JSON!
+
+  """The fit specs freeing values of this model"""
+  fitSpecs(filters: FitSpecFilter, ordering: [FitSpecOrder!]! = [], pagination: OffsetPaginationInput): [FitSpec!]!
   id: ID!
   mappings(filters: WorkspaceMappingFilter, ordering: [WorkspaceMappingOrder!]! = [], pagination: OffsetPaginationInput): [WorkspaceMapping!]!
 
@@ -6074,6 +6258,12 @@ type Query {
   fileLinks(filters: FileLinkFilter, ordering: [FileLinkOrder!]! = [], pagination: OffsetPaginationInput): [FileLink!]!
   files(filters: FileFilter, ordering: [FileOrder!]! = [], pagination: OffsetPaginationInput): [File!]!
 
+  """Get one fit spec"""
+  fitSpec(id: ID!): FitSpec!
+
+  """List fit specs: which values of a model a fit may change"""
+  fitSpecs(filters: FitSpecFilter, ordering: [FitSpecOrder!]! = [], pagination: OffsetPaginationInput): [FitSpec!]!
+
   """Get a single folder by ID"""
   folder(
     """The unique identifier of an object"""
@@ -6139,6 +6329,11 @@ type Query {
     id: ID!
   ): NeuronModel!
   neuronModels(filters: NeuronModelFilter, ordering: [NeuronModelOrder!]! = [], pagination: OffsetPaginationInput): [NeuronModel!]!
+
+  """
+  What deleting a fit spec would cost, without deleting it: the fitted models whose link to it, and the fit recorded there, the delete would erase
+  """
+  preflightDeleteFitSpec(id: ID!): FitSpecDeletePreflight!
 
   """
   Get one section of a cell of a neuron model by its compound id, 'model:cell:section' (see `Section.compoundId`)
@@ -6345,7 +6540,7 @@ input RequestZarrUploadInput {
 """
 A piece of data living in a coordinate system. Data belongs to a space; the space belongs to nobody
 """
-union Resident = AnnotationCollection | ArrayDataset | DataArray | Lens | NeuronModel | SparseDataset | TableDataset
+union Resident = AnnotationCollection | ArrayDataset | DataArray | FitSpec | Lens | NeuronModel | SparseDataset | TableDataset
 
 """
 An axial resistivity (NEURON ``Ra``; ``"35.4 ohm*cm"``, ``"100 ohm*cm"``).
@@ -6413,6 +6608,11 @@ type RotationTransformation implements Transformation {
   affine: [[Float!]!]!
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -6533,6 +6733,11 @@ input ScaleTransformInput {
 type ScaleTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -6656,9 +6861,6 @@ type Section {
   Where this section was recorded: the datasets with a recording site on it, grouped by the clock they are timed onto -- one session per run. Read from the model's recording sites, in the viewer's organization; untimed datasets come last, under a null clock. Empty when the section was not read from a stored model
   """
   sessions: [NeuronModelSession!]!
-
-  """The values a fit may change."""
-  trainables: [SectionTrainable!]!
 }
 
 type SectionDominance {
@@ -6737,20 +6939,12 @@ input SectionInput {
   Axial resistivity (NEURON Ra). Unset inherits the model-wide default, then NEURON's built-in 35.4 Ω·cm.
   """
   ra: Resistivity = null
-
-  """
-  The values a fit may change: length or diameter of a stylized section (not coords), or its own ra or cm.
-  """
-  trainables: [SectionTrainableInput!]! = []
 }
 
 """
 Represents a section parameter mapping for a biophysics model. (this will be set on the mechanisms of the compartments of the model)
 """
 type SectionParamMap {
-  """The range a fit keeps it in."""
-  bounds: Bounds
-
   """Description of the parameter"""
   description: String
 
@@ -6764,18 +6958,12 @@ type SectionParamMap {
 
   """The name of the parameter to set."""
   param: String!
-
-  """Whether a fit may change it."""
-  trainable: Boolean!
 }
 
 """
 Input for a section parameter mapping of a biophysics model. (this will be set on the mechanisms of the compartments of the model)
 """
 input SectionParamMapInput {
-  """The range a fit keeps it in. Required when trainable."""
-  bounds: BoundsInput = null
-
   """Description of the parameter"""
   description: String = null
 
@@ -6789,33 +6977,6 @@ input SectionParamMapInput {
 
   """The name of the parameter to set."""
   param: String!
-
-  """
-  Whether a fit may change this parameter (a linear one: both ends, within the same bounds).
-  """
-  trainable: Boolean! = false
-}
-
-"""
-A section value a fit may change. A trained length or diameter keeps the segment count as built.
-"""
-type SectionTrainable {
-  """The range a fit keeps it in."""
-  bounds: Bounds!
-
-  """Which value is trainable."""
-  field: SectionField!
-}
-
-"""
-A section value a fit may change. A trained length or diameter keeps the segment count as built.
-"""
-input SectionTrainableInput {
-  """The range a fit keeps it in."""
-  bounds: BoundsInput!
-
-  """Which value is trainable."""
-  field: SectionField!
 }
 
 """Where along one axis a transformation applies"""
@@ -6839,6 +7000,11 @@ input SelectorInput {
 type SequenceTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -8129,6 +8295,11 @@ A directed edge of the coordinate graph, mapping `input` to `output`. Direction 
 interface Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -8188,6 +8359,11 @@ input TranslationTransformInput {
 type TranslationTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 
@@ -8269,6 +8445,11 @@ A declared NON-correspondence: the two systems are related -- one was computed f
 type UnmappableTransformation implements Transformation {
   createdAt: DateTime!
   creator: User
+
+  """
+  (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps
+  """
+  fit: Fit
   id: ID!
   input: CoordinateSystem
 

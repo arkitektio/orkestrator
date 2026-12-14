@@ -5,10 +5,10 @@ import { shortHash } from "../../lib/mechanisms";
 import HistoryCard from "../cards/HistoryCard";
 import SessionCard from "../cards/SessionCard";
 import { formatQuantityText } from "@/core/util/units";
-import { boundsFit, mechanismGroups, sectionParamRow, temperatureText } from "../neuronmodel/biophysics";
-import { FitRange, MechanismChips } from "../neuronmodel/BiophysicsParts";
+import { mechanismGroups, temperatureText } from "../neuronmodel/biophysics";
+import { MechanismChips } from "../neuronmodel/BiophysicsParts";
 import { compartmentIds, compartmentSwatch, compartmentTokens } from "../morphology/model/colouring";
-import { neuronModelCounts, trainableValues } from "../neuronmodel/counts";
+import { neuronModelCounts } from "../neuronmodel/counts";
 import { Fact, SectionHeader } from "./sidebarParts";
 
 /**
@@ -36,32 +36,6 @@ export const NeuronModelInfoSidebar = ({
   }
   const compartments = config.cells.flatMap((cell) => cell.biophysics.compartments);
   const palette = compartmentTokens(compartmentIds(config.cells));
-  const pinned = (name: string) => {
-    const pin = config.mechanisms.find((m) => m.name === name);
-    return pin ? model.mechanisms.find((m) => m.hash === pin.hash) : undefined;
-  };
-  // Every value a fit may move (`trainableValues`); a compartment's mechanism
-  // parameter also says its value now and where it sits in its range.
-  const paramRows = new Map<string, ReturnType<typeof sectionParamRow>>(
-    compartments.flatMap((compartment) =>
-      compartment.sectionParams
-        .filter((param) => param.trainable)
-        .map((param) => [
-          `${compartment.id}:${param.mechanism}.${param.param}`,
-          sectionParamRow(param, pinned(param.mechanism)),
-        ] as const),
-    ),
-  );
-  const trainable = trainableValues(config).map(({ key, label, bounds }) => {
-    const row = paramRows.get(key);
-    return {
-      key,
-      label,
-      value: row?.value,
-      description: row?.description,
-      fit: row?.fit ?? (bounds ? boundsFit(bounds) : undefined),
-    };
-  });
 
   return (
     <div className="flex flex-col gap-4 overflow-y-auto p-4">
@@ -196,24 +170,6 @@ export const NeuronModelInfoSidebar = ({
                   <MechanismChips groups={mechanismGroups(compartment, config, model.mechanisms)} />
                 )}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* What a fit may move: the value now and where it sits in its range. */}
-      {trainable.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <SectionHeader title="Trainable" count={trainable.length} />
-          {trainable.map(({ key, label, value, description, fit }) => (
-            <div key={key} className="flex min-w-0 flex-col gap-0.5 text-xs" title={description ?? undefined}>
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">
-                  {label}
-                </span>
-                {value && <span className="shrink-0 font-mono tabular-nums">{value}</span>}
-              </div>
-              {fit && <FitRange fit={fit} />}
             </div>
           ))}
         </div>

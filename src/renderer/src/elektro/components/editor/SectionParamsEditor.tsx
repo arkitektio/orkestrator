@@ -6,15 +6,12 @@ import { EditableSectionParam } from "../../lib/modelSerialization";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
 import { usePinnedParameters } from "./MechanismCatalog";
 import { MechanismSelect, ParamSelect, unitProps } from "./ParamFields";
-import { TrainableToggle } from "./Trainable";
 
 const emptyParam = (mechanism: string): EditableSectionParam => ({
   mechanism,
   param: "",
   description: null,
   distribution: { kind: DistributionKind.Uniform, value: "" },
-  trainable: false,
-  bounds: null,
 });
 
 /** A non-uniform distribution, said in one line (edited elsewhere). */
@@ -37,7 +34,6 @@ const SectionParamRow = ({
   const parameters = usePinnedParameters(param.mechanism);
   const declared = parameters?.find((p) => p.name === param.param);
   const uniform = param.distribution.kind === DistributionKind.Uniform;
-  const expression = param.distribution.kind === DistributionKind.Expression;
 
   return (
     <div className="space-y-1.5 rounded border p-2">
@@ -69,13 +65,6 @@ const SectionParamRow = ({
       ) : (
         <p className="font-mono text-[11px] text-muted-foreground">{distributionText(param.distribution)}</p>
       )}
-      <TrainableToggle
-        bounds={param.trainable ? (param.bounds ?? null) : null}
-        quantity={unitProps(declared)}
-        disabled={expression}
-        note={expression ? "not an expression" : uniform ? undefined : "each end, same bounds"}
-        onChange={(bounds) => onChange({ trainable: bounds != null, bounds })}
-      />
       <Input
         className="h-7"
         placeholder="description (optional)"
@@ -87,9 +76,8 @@ const SectionParamRow = ({
 };
 
 /**
- * A compartment's `sectionParams`: a parameter of one of its mechanisms, its
- * value in that parameter's unit, and whether a fit may change it within bounds
- * (a linear one: both ends; an expression: never). Non-uniform values round-trip as read.
+ * A compartment's `sectionParams`: a parameter of one of its mechanisms and its
+ * value in that parameter's unit. Linear and expression distributions round-trip as read.
  */
 export const SectionParamsEditor = ({
   value,

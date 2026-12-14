@@ -5,7 +5,6 @@ import { EditableMechanismParam } from "../../lib/modelSerialization";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
 import { useMechanismCatalog, usePinnedParameters } from "./MechanismCatalog";
 import { MechanismSelect, ParamSelect, unitProps } from "./ParamFields";
-import { TrainableToggle } from "./Trainable";
 
 const MechanismParamRow = ({
   param,
@@ -49,11 +48,6 @@ const MechanismParamRow = ({
         </Button>
       </div>
       <QuantityInput value={param.value} onChange={(value) => onChange({ value })} {...unitProps(declared)} />
-      <TrainableToggle
-        bounds={param.trainable ? (param.bounds ?? null) : null}
-        quantity={unitProps(declared)}
-        onChange={(bounds) => onChange({ trainable: bounds != null, bounds })}
-      />
       <Input
         className="h-7"
         placeholder="description (optional)"
@@ -93,14 +87,7 @@ export const MechanismParamsEditor = ({
         className="w-full"
         disabled={pins.length === 0}
         onClick={() =>
-          onChange([...value, {
-              mechanism: pins[0]?.name ?? "",
-              param: "",
-              value: "",
-              description: null,
-              trainable: false,
-              bounds: null,
-            }])
+          onChange([...value, { mechanism: pins[0]?.name ?? "", param: "", value: "", description: null }])
         }
       >
         <Plus className="mr-2 h-3 w-3" />

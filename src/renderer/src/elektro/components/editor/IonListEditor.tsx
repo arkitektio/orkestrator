@@ -9,10 +9,9 @@ import {
   SelectValue,
 } from "@/core/ui/select";
 import { Plus, Trash2 } from "lucide-react";
-import { BoundsTransform, IonField, IonStyle } from "../../api/graphql";
+import { IonStyle } from "../../api/graphql";
 import { EditableIon } from "../../lib/modelSerialization";
 import { QuantityInput } from "@arkitektio/bsx/ports/forms/QuantityInput";
-import { FieldTrainable } from "./Trainable";
 
 const ION_STYLES: { value: IonStyle; label: string }[] = [
   { value: IonStyle.FixedReversal, label: "Fixed reversal" },
@@ -26,16 +25,7 @@ const emptyIon = (): EditableIon => ({
   reversalPotential: null,
   internalConcentration: null,
   externalConcentration: null,
-  trainables: [],
 });
-
-/** The trainables a style keeps: a reversal potential only when fixed, an internal one never when accumulated. */
-const allowed = (trainables: EditableIon["trainables"], style: IonStyle) =>
-  trainables.filter(
-    (t) =>
-      !(t.field === IonField.ReversalPotential && style !== IonStyle.FixedReversal) &&
-      !(t.field === IonField.InternalConcentration && style === IonStyle.Accumulated),
-  );
 
 /**
  * Controlled editor for a list of `Ion`s — used both per-compartment and for the
@@ -75,10 +65,7 @@ export const IonListEditor = ({
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
-          <Select
-            value={ion.style}
-            onValueChange={(v) => patch(i, { style: v as IonStyle, trainables: allowed(ion.trainables, v as IonStyle) })}
-          >
+          <Select value={ion.style} onValueChange={(v) => patch(i, { style: v as IonStyle })}>
             <SelectTrigger className="h-7">
               <SelectValue />
             </SelectTrigger>
@@ -97,15 +84,6 @@ export const IonListEditor = ({
               value={ion.reversalPotential}
               onChange={(v) => patch(i, { reversalPotential: v })}
             />
-            {ion.style === IonStyle.FixedReversal && (
-              <FieldTrainable
-                field={IonField.ReversalPotential}
-                trainables={ion.trainables}
-                onChange={(trainables) => patch(i, { trainables })}
-                quantity={{ dimension: "voltage" }}
-                transform={BoundsTransform.Linear}
-              />
-            )}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <div className="space-y-1">
@@ -115,14 +93,6 @@ export const IonListEditor = ({
                 value={ion.internalConcentration}
                 onChange={(v) => patch(i, { internalConcentration: v })}
               />
-              {ion.style !== IonStyle.Accumulated && (
-                <FieldTrainable
-                  field={IonField.InternalConcentration}
-                  trainables={ion.trainables}
-                  onChange={(trainables) => patch(i, { trainables })}
-                  quantity={{ dimension: "concentration" }}
-                />
-              )}
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">External conc.</Label>
@@ -130,12 +100,6 @@ export const IonListEditor = ({
                 dimension="concentration"
                 value={ion.externalConcentration}
                 onChange={(v) => patch(i, { externalConcentration: v })}
-              />
-              <FieldTrainable
-                field={IonField.ExternalConcentration}
-                trainables={ion.trainables}
-                onChange={(trainables) => patch(i, { trainables })}
-                quantity={{ dimension: "concentration" }}
               />
             </div>
           </div>

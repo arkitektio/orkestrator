@@ -5,28 +5,8 @@ import type { MechanismGroup, ParamRow } from "./biophysics";
 
 /**
  * The pieces a model's biophysics is shown with, the same in the section card over the 3D view
- * and in the Info rail: mechanisms as linked chips, a short list of values, and for a fitted value
- * where it sits in its range.
+ * and in the Info rail: mechanisms as linked chips and a short list of values.
  */
-
-/** Where a fit may move a value: a hairline track with the value's place on it. */
-export const FitRange = ({ fit, className }: { fit: NonNullable<ParamRow["fit"]>; className?: string }) => (
-  <div
-    className={cn("flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground", className)}
-    title={`Fitted between ${fit.lower} and ${fit.upper}${fit.log ? " (log)" : ""}`}
-  >
-    <span className="shrink-0 font-mono tabular-nums">{fit.lower.split(" ")[0]}</span>
-    <span className="relative h-0.5 min-w-8 flex-1 rounded-full bg-foreground/10">
-      {fit.position !== null && (
-        <span
-          className="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
-          style={{ left: `${fit.position * 100}%` }}
-        />
-      )}
-    </span>
-    <span className="shrink-0 font-mono tabular-nums">{fit.upper.split(" ")[0]}</span>
-  </div>
-);
 
 /** Mechanisms as chips, each linked to the definition the model pins. */
 export const MechanismChips = ({ groups }: { groups: readonly MechanismGroup[] }) => (
@@ -87,13 +67,12 @@ export const ValueList = ({ rows, initial = 5 }: { rows: readonly ValueRow[]; in
                 className={cn(
                   "shrink-0 text-right font-mono tabular-nums",
                   row.kind === "expression" && "max-w-[55%] truncate text-[10px]",
-                  row.fit ? "text-primary" : row.scope === "model" && "text-muted-foreground",
+                  row.scope === "model" && "text-muted-foreground",
                 )}
               >
                 {row.value}
               </span>
             </div>
-            {row.fit && <FitRange fit={row.fit} className="pl-2" />}
           </div>
         );
       })}

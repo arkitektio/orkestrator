@@ -3,6 +3,7 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { buttonVariants } from "@/core/ui/button";
 import { ElektroNeuronModel } from "@/core/linkers";
 import { useDetailNeuronModelQuery } from "../api/graphql";
+import { FitSpecsSidebar } from "../components/fitspec/FitSpecsSidebar";
 import { NeuronModelTitleOverlay } from "../components/neuronmodel/NeuronModelTitleOverlay";
 import { MorphologyScene } from "../components/morphology/MorphologyScene";
 import { NeuronModelInfoSidebar } from "../components/sidebars/NeuronModelInfoSidebar";
@@ -15,7 +16,7 @@ export type IRepresentationScreenProps = {};
  * Laid out like `mikro`'s `ArrayDatasetPage`: the content area is the
  * viewport and nothing else, the name floats over it in the top-left, and the
  * facts (globals, ions, mechanisms, comparisons, simulations, history) are
- * one Info tab in the rail.
+ * one Info tab in the rail; what a fit may change is the Fit specs tab.
  */
 export const NeuronModelPage = asDetailQueryRoute(
   useDetailNeuronModelQuery,
@@ -56,6 +57,9 @@ export const NeuronModelPage = asDetailQueryRoute(
               </Sidebars.Tab>
               <Sidebars.Tab label="Layers">
                 <MorphologyScene.LayersSidebar />
+              </Sidebars.Tab>
+              <Sidebars.Tab label="Fit specs">
+                <FitSpecsSidebar model={model} />
               </Sidebars.Tab>
             </>
           }

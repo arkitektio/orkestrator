@@ -154,6 +154,8 @@ export type AffineTransformation = Transformation & {
   affine: Array<Array<Scalars['Float']['output']>>;
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -844,7 +846,7 @@ export type BoundingBoxInput = {
   min: Array<Scalars['Float']['input']>;
 };
 
-/** The range a trainable parameter is fitted in. */
+/** The range a fit keeps a value in. */
 export type Bounds = {
   __typename?: 'Bounds';
   /** The lower bound. */
@@ -855,7 +857,7 @@ export type Bounds = {
   upper: Scalars['GenericQuantity']['output'];
 };
 
-/** The range a trainable parameter is fitted in. */
+/** The range a fit keeps a value in. */
 export type BoundsInput = {
   /** The lower bound, a unit-bearing quantity. */
   lower: Scalars['GenericQuantity']['input'];
@@ -886,6 +888,8 @@ export type ByDimensionTransformation = Transformation & {
   __typename?: 'ByDimensionTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -1624,6 +1628,14 @@ export type CreateExperimentInput = {
   name: Scalars['String']['input'];
 };
 
+/** A neuron model's values a fit may change, each with its bounds */
+export type CreateFitSpecInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  free: Array<FreeValueInput>;
+  name: Scalars['String']['input'];
+  neuronModel: Scalars['ID']['input'];
+};
+
 /** Input for creating a new folder to organize array datasets, recording sessions and files */
 export type CreateFolderInput = {
   /** The name of the folder */
@@ -2051,6 +2063,8 @@ export enum DerivationSourceKind {
   CoordinateSystem = 'COORDINATE_SYSTEM',
   /** An array dataset as a whole, through its intrinsic sample grid. Use it when the source is the entire recording and there is no lens worth minting. */
   Dataset = 'DATASET',
+  /** A fit spec, through the space it owns: the direction a fitted model is derived from the values it freed and their bounds. Always UNMAPPABLE, as a model's edge is. */
+  FitSpec = 'FIT_SPEC',
   /** A selection over an array dataset, and the preferred way to name one: a lens' own edge back to its dataset already carries the crop, so pointing at it gets the rest of the chain for free. */
   Lens = 'LENS',
   /** A neuron model, through the space it owns: the direction a retuned model is derived from the one it was edited out of, and the direction a simulated trace is derived from the model that was integrated to compute it. A model's space carries one INDEX axis and nothing placeable, so this edge is always UNMAPPABLE -- it records where the data came from and claims no geometry. It names the *whole* model; which cell and section were recorded stays on the dataset's recording or stimulus site. */
@@ -2067,6 +2081,10 @@ export type DerivedFromInput = {
   coordinateSystem?: InputMaybe<Scalars['ID']['input']>;
   /** (DATASET) The dataset this data was computed from, through its whole sample grid */
   dataset?: InputMaybe<Scalars['ID']['input']>;
+  /** (FIT_SPEC) How the fit ran: optimizer, final loss, steps. Kept on this edge */
+  fit?: InputMaybe<FitInput>;
+  /** (FIT_SPEC) The fit spec a fitted model was fitted with */
+  fitSpec?: InputMaybe<Scalars['ID']['input']>;
   /** Which sort of thing the source is. It fixes which id field below is read; any other is rejected */
   kind: DerivationSourceKind;
   /** (LENS) The lens this data was computed from */
@@ -2473,6 +2491,8 @@ export type FieldTransformation = Transformation & {
   creator?: Maybe<User>;
   /** The coordinate system of the array whose values are this map. Its value axis says what they mean: COORDINATE for absolute positions, DISPLACEMENT for offsets, none at all for a scalar array whose single value is a position. Equal to `input` when the array's own pixels are the map, as for a label mask keying a table of objects */
   field?: Maybe<CoordinateSystem>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -2791,6 +2811,92 @@ export type FinishZarrUploadInput = {
   valid?: Scalars['Boolean']['input'];
 };
 
+/** How a fitted model was fitted */
+export type Fit = {
+  __typename?: 'Fit';
+  /** The loss the fit ended at */
+  loss: Scalars['Float']['output'];
+  /** The optimizer and its settings */
+  optimizer: Scalars['String']['output'];
+  /** How many optimizer steps it took */
+  steps: Scalars['Int']['output'];
+};
+
+/** How a fitted model was fitted, recorded on its edge to the fit spec */
+export type FitInput = {
+  loss: Scalars['Float']['input'];
+  optimizer: Scalars['String']['input'];
+  steps: Scalars['Int']['input'];
+};
+
+/** Which values of a neuron model a fit may change, and the bounds it keeps each in. The model stays one set of values; a fitted model derives from its parent, its target and this spec */
+export type FitSpec = {
+  __typename?: 'FitSpec';
+  /** The space this spec owns, so a fitted model's lineage can name it */
+  coordinateSystem: CoordinateSystem;
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  description?: Maybe<Scalars['String']['output']>;
+  /** The free values, in the order of a fit's value vector */
+  free: Array<FreeValue>;
+  /** sha256 of the model's hash and the free values */
+  hash: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  /** The model whose values it frees */
+  neuronModel: NeuronModel;
+};
+
+/** What deleting a fit spec would cost, without deleting it: the fitted models that would lose their link to it */
+export type FitSpecDeletePreflight = {
+  __typename?: 'FitSpecDeletePreflight';
+  /** The fit spec */
+  target: Scalars['ID']['output'];
+  /** The models fitted with it. They stay, but lose their edge to it and the fit (optimizer, loss, steps) recorded there */
+  unlinked: Array<NeuronModel>;
+};
+
+/** The fields a FIT_SPEC derivation reads. Published for codegen; the wire type is the flat DerivedFromInput */
+export type FitSpecDerivedFromInput = {
+  fit?: InputMaybe<FitInput>;
+  fitSpec: Scalars['ID']['input'];
+  kind?: DerivationSourceKind;
+  transform?: InputMaybe<TransformInput>;
+  valueRelation?: InputMaybe<ValueRelation>;
+};
+
+export type FitSpecFilter = {
+  AND?: InputMaybe<FitSpecFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<FitSpecFilter>;
+  OR?: InputMaybe<FitSpecFilter>;
+  hash?: InputMaybe<StrFilterLookup>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  name?: InputMaybe<StrFilterLookup>;
+  /** Only the specs of this neuron model */
+  neuronModel?: InputMaybe<Scalars['ID']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type FitSpecOrder =
+  { createdAt: Ordering; id?: never; }
+  |  { createdAt?: never; id: Ordering; };
+
+/** Which kind of config value a fit spec frees */
+export enum FitTargetKind {
+  /** An ion value, model-wide or a compartment's (ion, ionField; cell and compartment for a compartment's) */
+  Ion = 'ION',
+  /** A model-wide mechanism parameter (mechanism, param) */
+  MechanismParam = 'MECHANISM_PARAM',
+  /** The model's ra, cm, temperature or v_init (modelField) */
+  Model = 'MODEL',
+  /** A section's length, diameter, ra or cm (cell, section, sectionField) */
+  Section = 'SECTION',
+  /** A compartment's mechanism parameter (cell, compartment, mechanism, param; a linear one names its end) */
+  SectionParam = 'SECTION_PARAM'
+}
+
 /** A folder is a collection of the things elektro stores. It mimics a folder in a file system and is the top-level container for organising data. */
 export type Folder = {
   __typename?: 'Folder';
@@ -2931,6 +3037,63 @@ export type FolderOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; id?: never; name: Ordering; };
+
+/** One config value a fit may change */
+export type FreeValue = {
+  __typename?: 'FreeValue';
+  /** The range a fit keeps it in. */
+  bounds: Bounds;
+  /** The cell. */
+  cell?: Maybe<Scalars['String']['output']>;
+  /** The compartment. */
+  compartment?: Maybe<Scalars['String']['output']>;
+  /** The end of a linear distribution. */
+  end?: Maybe<LinearEnd>;
+  /** The ion species. */
+  ion?: Maybe<Scalars['String']['output']>;
+  /** Which value of the ion. */
+  ionField?: Maybe<IonField>;
+  /** Which kind of value it is. */
+  kind: FitTargetKind;
+  /** The mechanism. */
+  mechanism?: Maybe<Scalars['String']['output']>;
+  /** Which model-wide value. */
+  modelField?: Maybe<ModelField>;
+  /** The mechanism's parameter. */
+  param?: Maybe<Scalars['String']['output']>;
+  /** The section. */
+  section?: Maybe<Scalars['String']['output']>;
+  /** Which value of the section. */
+  sectionField?: Maybe<SectionField>;
+};
+
+/** One config value a fit may change: `kind` says which fields name it */
+export type FreeValueInput = {
+  /** The range a fit keeps it in. */
+  bounds: BoundsInput;
+  /** The cell. */
+  cell?: InputMaybe<Scalars['String']['input']>;
+  /** The compartment. */
+  compartment?: InputMaybe<Scalars['String']['input']>;
+  /** The end of a linear distribution; required for one. */
+  end?: InputMaybe<LinearEnd>;
+  /** The ion species. */
+  ion?: InputMaybe<Scalars['String']['input']>;
+  /** Which value of the ion. */
+  ionField?: InputMaybe<IonField>;
+  /** Which kind of value it is. */
+  kind: FitTargetKind;
+  /** The mechanism. */
+  mechanism?: InputMaybe<Scalars['String']['input']>;
+  /** Which model-wide value. */
+  modelField?: InputMaybe<ModelField>;
+  /** The mechanism's parameter. */
+  param?: InputMaybe<Scalars['String']['input']>;
+  /** The section. */
+  section?: InputMaybe<Scalars['String']['input']>;
+  /** Which value of the section. */
+  sectionField?: InputMaybe<SectionField>;
+};
 
 /** Input for creating a file record from an uploaded big-file store */
 export type FromFileLike = {
@@ -3135,6 +3298,8 @@ export type IdentityTransformation = Transformation & {
   __typename?: 'IdentityTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -3235,8 +3400,6 @@ export type Ion = {
   reversalPotential?: Maybe<Scalars['ElectricPotential']['output']>;
   /** How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism. */
   style: IonStyle;
-  /** The values a fit may change. */
-  trainables: Array<IonTrainable>;
 };
 
 /** An ion value a fit may change */
@@ -3258,8 +3421,6 @@ export type IonInput = {
   reversalPotential?: InputMaybe<Scalars['ElectricPotential']['input']>;
   /** How the reversal potential and concentrations are treated (NEURON ion_style): a fixed reversal parameter, computed from fixed concentrations via Nernst, or with concentrations as states advanced by an accumulation mechanism. */
   style?: IonStyle;
-  /** The values a fit may change: set ones only; a reversal under FIXED_REVERSAL, an internal concentration not under ACCUMULATED. */
-  trainables?: Array<IonTrainableInput>;
 };
 
 export enum IonStyle {
@@ -3267,23 +3428,6 @@ export enum IonStyle {
   FixedReversal = 'FIXED_REVERSAL',
   Nernst = 'NERNST'
 }
-
-/** An ion value a fit may change. */
-export type IonTrainable = {
-  __typename?: 'IonTrainable';
-  /** The range a fit keeps it in. */
-  bounds: Bounds;
-  /** Which value is trainable. */
-  field: IonField;
-};
-
-/** An ion value a fit may change. */
-export type IonTrainableInput = {
-  /** The range a fit keeps it in. */
-  bounds: BoundsInput;
-  /** Which value is trainable. */
-  field: IonField;
-};
 
 /** One reference hop of a picker's join path: the column, in the table it stands in, whose values identify rows of the next table */
 export type JoinStep = {
@@ -3384,6 +3528,12 @@ export type LineageGraph = {
   root: CoordinateSystem;
 };
 
+/** Which end of a linear distribution a fit frees */
+export enum LinearEnd {
+  Distal = 'DISTAL',
+  Proximal = 'PROXIMAL'
+}
+
 /** Record a link between a file and the data it encodes, after both already exist. Two shapes, one per direction: name a `file` plus `sourceOf` to record what that file was written from, or name one container plus `sourceFiles` to record which files it was produced from */
 export type LinkFileInput = {
   /** The annotation collection the files were read into */
@@ -3414,6 +3564,8 @@ export type MapAxisTransformation = Transformation & {
   __typename?: 'MapAxisTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes, positionally matched to `outputAxes` */
@@ -3522,32 +3674,24 @@ export type MechanismOrder =
 /** A mechanism parameter set for every instance of the mechanism in the model. */
 export type MechanismParam = {
   __typename?: 'MechanismParam';
-  /** The range a fit keeps it in. */
-  bounds?: Maybe<Bounds>;
   /** Description of the parameter */
   description?: Maybe<Scalars['String']['output']>;
   /** The mechanism that owns the parameter. */
   mechanism: Scalars['String']['output'];
   /** The name of the parameter. */
   param: Scalars['String']['output'];
-  /** Whether a fit may change it. */
-  trainable: Scalars['Boolean']['output'];
   /** The value, as a unit-bearing quantity. */
   value: Scalars['GenericQuantity']['output'];
 };
 
 /** A mechanism parameter set for every instance of the mechanism in the model. */
 export type MechanismParamInput = {
-  /** The range a fit keeps it in. Required when trainable. */
-  bounds?: InputMaybe<BoundsInput>;
   /** Description of the parameter */
   description?: InputMaybe<Scalars['String']['input']>;
   /** The mechanism that owns the parameter. */
   mechanism: Scalars['String']['input'];
   /** The name of the parameter. */
   param: Scalars['String']['input'];
-  /** Whether a fit may change it (where no compartment sets it itself). */
-  trainable?: Scalars['Boolean']['input'];
   /** The value, as a unit-bearing quantity (e.g. '2 dimensionless', '10 mV'). */
   value: Scalars['GenericQuantity']['input'];
 };
@@ -3711,8 +3855,6 @@ export type ModelConfig = {
   ra?: Maybe<Scalars['Resistivity']['output']>;
   /** Simulation bath temperature. */
   temperature: Scalars['Temperature']['output'];
-  /** The model-wide values a fit may change. */
-  trainables: Array<ModelTrainable>;
   /** Initial membrane potential. */
   vInit: Scalars['ElectricPotential']['output'];
 };
@@ -3737,8 +3879,6 @@ export type ModelConfigInput = {
   ra?: InputMaybe<Scalars['Resistivity']['input']>;
   /** Simulation bath temperature. */
   temperature?: Scalars['Temperature']['input'];
-  /** The model-wide values a fit may change: ra and cm (set ones, where a section has none of its own), temperature, v_init. */
-  trainables?: Array<ModelTrainableInput>;
   /** Initial membrane potential. */
   vInit?: Scalars['ElectricPotential']['input'];
 };
@@ -3750,23 +3890,6 @@ export enum ModelField {
   Temperature = 'TEMPERATURE',
   VInit = 'V_INIT'
 }
-
-/** A model-wide value a fit may change. */
-export type ModelTrainable = {
-  __typename?: 'ModelTrainable';
-  /** The range a fit keeps it in. */
-  bounds: Bounds;
-  /** Which value is trainable. */
-  field: ModelField;
-};
-
-/** A model-wide value a fit may change. */
-export type ModelTrainableInput = {
-  /** The range a fit keeps it in. */
-  bounds: BoundsInput;
-  /** Which value is trainable. */
-  field: ModelField;
-};
 
 export type ModelWorkspace = {
   __typename?: 'ModelWorkspace';
@@ -3838,6 +3961,8 @@ export type Mutation = {
   createExperiment: Experiment;
   /** Create an experiment over a coordinate system -- a session's or a run's clock -- with a layer for every trace, spike raster, event table and annotation collection laid out on it. Authors no edges */
   createExperimentFromCoordinateSystem: Experiment;
+  /** Say which values of a neuron model a fit may change, each within bounds. Idempotent: the same values of the same model return the existing spec */
+  createFitSpec: FitSpec;
   /** Create a new folder to organize data */
   createFolder: Folder;
   /** Draw an array dataset as an image, time across and one other axis down: a spectrogram, a depth or CSD plot */
@@ -3890,6 +4015,8 @@ export type Mutation = {
   deleteExperiment: Scalars['ID']['output'];
   /** Delete an existing file */
   deleteFile: Scalars['ID']['output'];
+  /** Delete a fit spec */
+  deleteFitSpec: Scalars['ID']['output'];
   /** Delete an existing folder. What was filed in it is unfiled, not deleted */
   deleteFolder: Scalars['ID']['output'];
   /** Remove a layer from its experiment. What it drew is untouched */
@@ -3902,7 +4029,7 @@ export type Mutation = {
   deleteModelCollection: Scalars['ID']['output'];
   /** Delete an existing model workspace */
   deleteModelWorkspace: Scalars['ID']['output'];
-  /** Delete an existing neuron model */
+  /** Delete an existing neuron model and its fit specs */
   deleteNeuronModel: Scalars['ID']['output'];
   /** Delete every orphaned shared space in the organization -- nothing living in it, nothing laid out over it, no edge touching it -- and return the deleted ids. Org admins sweep every orphan; anyone else sweeps only their own */
   deleteOrphanedCoordinateSystems: Array<Scalars['ID']['output']>;
@@ -4124,6 +4251,11 @@ export type MutationCreateExperimentFromCoordinateSystemArgs = {
 };
 
 
+export type MutationCreateFitSpecArgs = {
+  input: CreateFitSpecInput;
+};
+
+
 export type MutationCreateFolderArgs = {
   input: CreateFolderInput;
 };
@@ -4251,6 +4383,11 @@ export type MutationDeleteExperimentArgs = {
 
 export type MutationDeleteFileArgs = {
   input: DeleteFileInput;
+};
+
+
+export type MutationDeleteFitSpecArgs = {
+  input: DeleteInput;
 };
 
 
@@ -4650,6 +4787,8 @@ export type NeuronModel = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@elektro/n_samples`). The keys are the ones elektro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** The fit specs freeing values of this model */
+  fitSpecs: Array<FitSpec>;
   id: Scalars['ID']['output'];
   mappings: Array<WorkspaceMapping>;
   /** The mechanism definitions the model pins */
@@ -4671,6 +4810,13 @@ export type NeuronModel = {
 
 export type NeuronModelChangesArgs = {
   to?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+export type NeuronModelFitSpecsArgs = {
+  filters?: InputMaybe<FitSpecFilter>;
+  ordering?: Array<FitSpecOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -5042,6 +5188,10 @@ export type Query = {
   /** List file links: which file a container was read from, or written to */
   fileLinks: Array<FileLink>;
   files: Array<File>;
+  /** Get one fit spec */
+  fitSpec: FitSpec;
+  /** List fit specs: which values of a model a fit may change */
+  fitSpecs: Array<FitSpec>;
   /** Get a single folder by ID */
   folder: Folder;
   /** List folders (collections of array, table and sparse datasets, annotation collections and files) */
@@ -5070,6 +5220,8 @@ export type Query = {
   /** Returns a single neuron model by ID */
   neuronModel: NeuronModel;
   neuronModels: Array<NeuronModel>;
+  /** What deleting a fit spec would cost, without deleting it: the fitted models whose link to it, and the fit recorded there, the delete would erase */
+  preflightDeleteFitSpec: FitSpecDeletePreflight;
   /** Get one section of a cell of a neuron model by its compound id, 'model:cell:section' (see `Section.compoundId`) */
   section: Section;
   /** The sections of one cell of a neuron model, read from the model's config */
@@ -5246,6 +5398,18 @@ export type QueryFilesArgs = {
 };
 
 
+export type QueryFitSpecArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryFitSpecsArgs = {
+  filters?: InputMaybe<FitSpecFilter>;
+  ordering?: Array<FitSpecOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryFolderArgs = {
   id: Scalars['ID']['input'];
 };
@@ -5353,6 +5517,11 @@ export type QueryNeuronModelsArgs = {
   filters?: InputMaybe<NeuronModelFilter>;
   ordering?: Array<NeuronModelOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryPreflightDeleteFitSpecArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -5536,7 +5705,7 @@ export type RequestZarrUploadInput = {
 };
 
 /** A piece of data living in a coordinate system. Data belongs to a space; the space belongs to nobody */
-export type Resident = AnnotationCollection | ArrayDataset | DataArray | Lens | NeuronModel | SparseDataset | TableDataset;
+export type Resident = AnnotationCollection | ArrayDataset | DataArray | FitSpec | Lens | NeuronModel | SparseDataset | TableDataset;
 
 /** Input for reverting a folder to a previous history revision */
 export type RevertInput = {
@@ -5590,6 +5759,8 @@ export type RotationTransformation = Transformation & {
   affine: Array<Array<Scalars['Float']['output']>>;
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -5664,6 +5835,8 @@ export type ScaleTransformation = Transformation & {
   __typename?: 'ScaleTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -5726,8 +5899,6 @@ export type Section = {
   ra?: Maybe<Scalars['Resistivity']['output']>;
   /** Where this section was recorded: the datasets with a recording site on it, grouped by the clock they are timed onto -- one session per run. Read from the model's recording sites, in the viewer's organization; untimed datasets come last, under a null clock. Empty when the section was not read from a stored model */
   sessions: Array<NeuronModelSession>;
-  /** The values a fit may change. */
-  trainables: Array<SectionTrainable>;
 };
 
 export type SectionDominance = {
@@ -5778,15 +5949,11 @@ export type SectionInput = {
   parent?: InputMaybe<ConnectionInput>;
   /** Axial resistivity (NEURON Ra). Unset inherits the model-wide default, then NEURON's built-in 35.4 Ω·cm. */
   ra?: InputMaybe<Scalars['Resistivity']['input']>;
-  /** The values a fit may change: length or diameter of a stylized section (not coords), or its own ra or cm. */
-  trainables?: Array<SectionTrainableInput>;
 };
 
 /** Represents a section parameter mapping for a biophysics model. (this will be set on the mechanisms of the compartments of the model) */
 export type SectionParamMap = {
   __typename?: 'SectionParamMap';
-  /** The range a fit keeps it in. */
-  bounds?: Maybe<Bounds>;
   /** Description of the parameter */
   description?: Maybe<Scalars['String']['output']>;
   /** How the parameter is distributed along the section (uniform by default). */
@@ -5795,14 +5962,10 @@ export type SectionParamMap = {
   mechanism: Scalars['String']['output'];
   /** The name of the parameter to set. */
   param: Scalars['String']['output'];
-  /** Whether a fit may change it. */
-  trainable: Scalars['Boolean']['output'];
 };
 
 /** Input for a section parameter mapping of a biophysics model. (this will be set on the mechanisms of the compartments of the model) */
 export type SectionParamMapInput = {
-  /** The range a fit keeps it in. Required when trainable. */
-  bounds?: InputMaybe<BoundsInput>;
   /** Description of the parameter */
   description?: InputMaybe<Scalars['String']['input']>;
   /** How the parameter is distributed along the section (uniform by default). */
@@ -5811,25 +5974,6 @@ export type SectionParamMapInput = {
   mechanism: Scalars['String']['input'];
   /** The name of the parameter to set. */
   param: Scalars['String']['input'];
-  /** Whether a fit may change this parameter (a linear one: both ends, within the same bounds). */
-  trainable?: Scalars['Boolean']['input'];
-};
-
-/** A section value a fit may change. A trained length or diameter keeps the segment count as built. */
-export type SectionTrainable = {
-  __typename?: 'SectionTrainable';
-  /** The range a fit keeps it in. */
-  bounds: Bounds;
-  /** Which value is trainable. */
-  field: SectionField;
-};
-
-/** A section value a fit may change. A trained length or diameter keeps the segment count as built. */
-export type SectionTrainableInput = {
-  /** The range a fit keeps it in. */
-  bounds: BoundsInput;
-  /** Which value is trainable. */
-  field: SectionField;
 };
 
 /** Where along one axis a transformation applies */
@@ -5852,6 +5996,8 @@ export type SequenceTransformation = Transformation & {
   __typename?: 'SequenceTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -6799,6 +6945,8 @@ export enum TransformKind {
 export type Transformation = {
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -6839,6 +6987,8 @@ export type TranslationTransformation = Transformation & {
   __typename?: 'TranslationTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -6887,6 +7037,8 @@ export type UnmappableTransformation = Transformation & {
   __typename?: 'UnmappableTransformation';
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
+  /** (a fitted model's edge to its fit spec) How the fit ran: optimizer, final loss, steps */
+  fit?: Maybe<Fit>;
   id: Scalars['ID']['output'];
   input?: Maybe<CoordinateSystem>;
   /** The names of the input axes this edge's parameters are ordered by. `scale`, `translation` and the columns of `affine` follow this order -- which is the input system's axis order, NOT the reading layer's axis names, and the two differ often enough that indexing the arrays against them silently misplaces them. A BY_DIMENSION edge names only the subset of axes it acts on; the axes it does not name are the ones it leaves untouched */
@@ -7934,6 +8086,13 @@ export type FileFragment = { __typename?: 'File', id: string, name: string, size
 
 export type ListFileFragment = { __typename?: 'File', id: string, name: string, size?: number | null, contentType?: string | null, creator: { __typename?: 'User', sub: string } };
 
+export type FreeValueFragment = { __typename?: 'FreeValue', kind: FitTargetKind, cell?: string | null, compartment?: string | null, mechanism?: string | null, param?: string | null, end?: LinearEnd | null, section?: string | null, sectionField?: SectionField | null, modelField?: ModelField | null, ion?: string | null, ionField?: IonField | null, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } };
+
+export type FitSpecFragment = { __typename?: 'FitSpec', id: string, name: string, description?: string | null, createdAt: any, free: Array<(
+    { __typename?: 'FreeValue' }
+    & FreeValueFragment
+  )> };
+
 export type FolderFragment = { __typename?: 'Folder', id: string, name: string, description?: string | null, isDefault: boolean, pinned: boolean, createdAt: any, tags: Array<string>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
@@ -8003,19 +8162,19 @@ export type SectionFragment = { __typename?: 'Section', id: string, compoundId?:
   )> | null, parent?: (
     { __typename?: 'Connection' }
     & ConnectionFragment
-  ) | null, trainables: Array<{ __typename?: 'SectionTrainable', field: SectionField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }> };
+  ) | null };
 
 export type ConnectionFragment = { __typename?: 'Connection', parent: string, parentLocation: number, childEnd: number };
 
 export type SectionDominanceFragment = { __typename?: 'SectionDominance', cellId: string, sectionId: string, category?: string | null, globalScore: number, conductanceLoad: number, electrotonicDistance: number };
 
-export type IonFragment = { __typename?: 'Ion', ion: string, style: IonStyle, reversalPotential?: ElectricPotential | null, internalConcentration?: Concentration | null, externalConcentration?: Concentration | null, trainables: Array<{ __typename?: 'IonTrainable', field: IonField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }> };
+export type IonFragment = { __typename?: 'Ion', ion: string, style: IonStyle, reversalPotential?: ElectricPotential | null, internalConcentration?: Concentration | null, externalConcentration?: Concentration | null };
 
-export type MechanismParamFragment = { __typename?: 'MechanismParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null, trainable: boolean, bounds?: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } | null };
+export type MechanismParamFragment = { __typename?: 'MechanismParam', mechanism: string, param: string, value: GenericQuantity, description?: string | null };
 
 export type InputPortFragment = { __typename?: 'InputPort', id: string, kind: InputPortKind, cell: string, location: string, position: number };
 
-export type SectionParamMapFragment = { __typename?: 'SectionParamMap', mechanism: string, param: string, description?: string | null, trainable: boolean, distribution: { __typename?: 'Distribution', kind: DistributionKind, value?: GenericQuantity | null, proximalValue?: GenericQuantity | null, distalValue?: GenericQuantity | null, expression?: string | null }, bounds?: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } | null };
+export type SectionParamMapFragment = { __typename?: 'SectionParamMap', mechanism: string, param: string, description?: string | null, distribution: { __typename?: 'Distribution', kind: DistributionKind, value?: GenericQuantity | null, proximalValue?: GenericQuantity | null, distalValue?: GenericQuantity | null, expression?: string | null } };
 
 export type CompartmentFragment = { __typename?: 'Compartment', id: string, color?: RGBAColor | null, mechanisms: Array<string>, ions: Array<(
     { __typename?: 'Ion' }
@@ -8036,7 +8195,7 @@ export type MorphologyModelFragment = { __typename?: 'NeuronModel', id: string, 
     )>, mechanismParams: Array<(
       { __typename?: 'MechanismParam' }
       & MechanismParamFragment
-    )>, trainables: Array<{ __typename?: 'ModelTrainable', field: ModelField, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } }>, cells: Array<{ __typename?: 'Cell', id: string, compoundId?: string | null, biophysics: { __typename?: 'Biophysics', compartments: Array<(
+    )>, cells: Array<{ __typename?: 'Cell', id: string, compoundId?: string | null, biophysics: { __typename?: 'Biophysics', compartments: Array<(
           { __typename?: 'Compartment' }
           & CompartmentFragment
         )> }, topology: { __typename?: 'Topology', sections: Array<(
@@ -8057,6 +8216,9 @@ export type DetailNeuronModelFragment = (
   )>, provenanceEntries: Array<(
     { __typename?: 'ProvenanceEntry' }
     & ProvenanceEntryFragment
+  )>, fitSpecs: Array<(
+    { __typename?: 'FitSpec' }
+    & FitSpecFragment
   )> }
   & MorphologyModelFragment
 );
@@ -8270,6 +8432,23 @@ export type DeleteFileMutationVariables = Exact<{
 
 
 export type DeleteFileMutation = { __typename?: 'Mutation', deleteFile: string };
+
+export type CreateFitSpecMutationVariables = Exact<{
+  input: CreateFitSpecInput;
+}>;
+
+
+export type CreateFitSpecMutation = { __typename?: 'Mutation', createFitSpec: (
+    { __typename?: 'FitSpec' }
+    & FitSpecFragment
+  ) };
+
+export type DeleteFitSpecMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteFitSpecMutation = { __typename?: 'Mutation', deleteFitSpec: string };
 
 export type CreateFolderMutationVariables = Exact<{
   input: CreateFolderInput;
@@ -8790,6 +8969,13 @@ export type GetFilesQuery = { __typename?: 'Query', files: Array<(
     { __typename?: 'File' }
     & ListFileFragment
   )> };
+
+export type PreflightDeleteFitSpecQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PreflightDeleteFitSpecQuery = { __typename?: 'Query', preflightDeleteFitSpec: { __typename?: 'FitSpecDeletePreflight', target: string, unlinked: Array<{ __typename?: 'NeuronModel', id: string, name: string }> } };
 
 export type HomePageQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -9960,14 +10146,6 @@ export const IonFragmentDoc = gql`
   reversalPotential
   internalConcentration
   externalConcentration
-  trainables {
-    field
-    bounds {
-      lower
-      upper
-      transform
-    }
-  }
 }
     `;
 export const InputPortFragmentDoc = gql`
@@ -9985,12 +10163,6 @@ export const MechanismParamFragmentDoc = gql`
   param
   value
   description
-  trainable
-  bounds {
-    lower
-    upper
-    transform
-  }
 }
     `;
 export const SectionParamMapFragmentDoc = gql`
@@ -10005,12 +10177,6 @@ export const SectionParamMapFragmentDoc = gql`
     expression
   }
   description
-  trainable
-  bounds {
-    lower
-    upper
-    transform
-  }
 }
     `;
 export const CompartmentFragmentDoc = gql`
@@ -10058,14 +10224,6 @@ export const SectionFragmentDoc = gql`
   }
   parent {
     ...Connection
-  }
-  trainables {
-    field
-    bounds {
-      lower
-      upper
-      transform
-    }
   }
 }
     ${CoordFragmentDoc}
@@ -10119,14 +10277,6 @@ export const MorphologyModelFragmentDoc = gql`
     mechanismParams {
       ...MechanismParam
     }
-    trainables {
-      field
-      bounds {
-        lower
-        upper
-        transform
-      }
-    }
     cells {
       id
       compoundId
@@ -10170,6 +10320,37 @@ export const NeuronModelSessionFragmentDoc = gql`
   }
 }
     ${ListArrayDatasetFragmentDoc}`;
+export const FreeValueFragmentDoc = gql`
+    fragment FreeValue on FreeValue {
+  kind
+  cell
+  compartment
+  mechanism
+  param
+  end
+  section
+  sectionField
+  modelField
+  ion
+  ionField
+  bounds {
+    lower
+    upper
+    transform
+  }
+}
+    `;
+export const FitSpecFragmentDoc = gql`
+    fragment FitSpec on FitSpec {
+  id
+  name
+  description
+  createdAt
+  free {
+    ...FreeValue
+  }
+}
+    ${FreeValueFragmentDoc}`;
 export const DetailNeuronModelFragmentDoc = gql`
     fragment DetailNeuronModel on NeuronModel {
   ...MorphologyModel
@@ -10192,10 +10373,14 @@ export const DetailNeuronModelFragmentDoc = gql`
   provenanceEntries {
     ...ProvenanceEntry
   }
+  fitSpecs {
+    ...FitSpec
+  }
 }
     ${MorphologyModelFragmentDoc}
 ${NeuronModelSessionFragmentDoc}
-${ProvenanceEntryFragmentDoc}`;
+${ProvenanceEntryFragmentDoc}
+${FitSpecFragmentDoc}`;
 export const DetailCellFragmentDoc = gql`
     fragment DetailCell on Cell {
   id
@@ -10782,6 +10967,70 @@ export function useDeleteFileMutation(baseOptions?: ApolloReactHooks.MutationHoo
 export type DeleteFileMutationHookResult = ReturnType<typeof useDeleteFileMutation>;
 export type DeleteFileMutationResult = Apollo.MutationResult<DeleteFileMutation>;
 export type DeleteFileMutationOptions = Apollo.BaseMutationOptions<DeleteFileMutation, DeleteFileMutationVariables>;
+export const CreateFitSpecDocument = gql`
+    mutation CreateFitSpec($input: CreateFitSpecInput!) {
+  createFitSpec(input: $input) {
+    ...FitSpec
+  }
+}
+    ${FitSpecFragmentDoc}`;
+export type CreateFitSpecMutationFn = Apollo.MutationFunction<CreateFitSpecMutation, CreateFitSpecMutationVariables>;
+
+/**
+ * __useCreateFitSpecMutation__
+ *
+ * To run a mutation, you first call `useCreateFitSpecMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateFitSpecMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createFitSpecMutation, { data, loading, error }] = useCreateFitSpecMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateFitSpecMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateFitSpecMutation, CreateFitSpecMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateFitSpecMutation, CreateFitSpecMutationVariables>(CreateFitSpecDocument, options);
+      }
+export type CreateFitSpecMutationHookResult = ReturnType<typeof useCreateFitSpecMutation>;
+export type CreateFitSpecMutationResult = Apollo.MutationResult<CreateFitSpecMutation>;
+export type CreateFitSpecMutationOptions = Apollo.BaseMutationOptions<CreateFitSpecMutation, CreateFitSpecMutationVariables>;
+export const DeleteFitSpecDocument = gql`
+    mutation DeleteFitSpec($id: ID!) {
+  deleteFitSpec(input: {id: $id})
+}
+    `;
+export type DeleteFitSpecMutationFn = Apollo.MutationFunction<DeleteFitSpecMutation, DeleteFitSpecMutationVariables>;
+
+/**
+ * __useDeleteFitSpecMutation__
+ *
+ * To run a mutation, you first call `useDeleteFitSpecMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteFitSpecMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteFitSpecMutation, { data, loading, error }] = useDeleteFitSpecMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteFitSpecMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteFitSpecMutation, DeleteFitSpecMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteFitSpecMutation, DeleteFitSpecMutationVariables>(DeleteFitSpecDocument, options);
+      }
+export type DeleteFitSpecMutationHookResult = ReturnType<typeof useDeleteFitSpecMutation>;
+export type DeleteFitSpecMutationResult = Apollo.MutationResult<DeleteFitSpecMutation>;
+export type DeleteFitSpecMutationOptions = Apollo.BaseMutationOptions<DeleteFitSpecMutation, DeleteFitSpecMutationVariables>;
 export const CreateFolderDocument = gql`
     mutation CreateFolder($input: CreateFolderInput!) {
   createFolder(input: $input) {
@@ -12497,6 +12746,45 @@ export function useGetFilesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHoo
 export type GetFilesQueryHookResult = ReturnType<typeof useGetFilesQuery>;
 export type GetFilesLazyQueryHookResult = ReturnType<typeof useGetFilesLazyQuery>;
 export type GetFilesQueryResult = Apollo.QueryResult<GetFilesQuery, GetFilesQueryVariables>;
+export const PreflightDeleteFitSpecDocument = gql`
+    query PreflightDeleteFitSpec($id: ID!) {
+  preflightDeleteFitSpec(id: $id) {
+    target
+    unlinked {
+      id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __usePreflightDeleteFitSpecQuery__
+ *
+ * To run a query within a React component, call `usePreflightDeleteFitSpecQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePreflightDeleteFitSpecQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePreflightDeleteFitSpecQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePreflightDeleteFitSpecQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>(PreflightDeleteFitSpecDocument, options);
+      }
+export function usePreflightDeleteFitSpecLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>(PreflightDeleteFitSpecDocument, options);
+        }
+export type PreflightDeleteFitSpecQueryHookResult = ReturnType<typeof usePreflightDeleteFitSpecQuery>;
+export type PreflightDeleteFitSpecLazyQueryHookResult = ReturnType<typeof usePreflightDeleteFitSpecLazyQuery>;
+export type PreflightDeleteFitSpecQueryResult = Apollo.QueryResult<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>;
 export const HomePageDocument = gql`
     query HomePage {
   experiments: experiments(pagination: {limit: 1}, ordering: [{createdAt: DESC}]) {

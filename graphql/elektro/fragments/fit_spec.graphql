@@ -1,0 +1,28 @@
+fragment FreeValue on FreeValue {
+  kind
+  cell
+  compartment
+  mechanism
+  param
+  end
+  section
+  sectionField
+  modelField
+  ion
+  ionField
+  bounds {
+    lower
+    upper
+    transform
+  }
+}
+
+fragment FitSpec on FitSpec {
+  id
+  name
+  description
+  createdAt
+  free {
+    ...FreeValue
+  }
+}

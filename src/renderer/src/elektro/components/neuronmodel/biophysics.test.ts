@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  BoundsTransform,
   type CompartmentFragment,
   DistributionKind,
   IonStyle,
   type ListMechanismFragment,
 } from "../../api/graphql";
-import { fitPosition, mechanismGroups, temperatureText } from "./biophysics";
+import { mechanismGroups, temperatureText } from "./biophysics";
 
 const uniform = (value: string) => ({ kind: DistributionKind.Uniform, value });
 const hh: ListMechanismFragment = {
@@ -23,8 +22,8 @@ const dend: CompartmentFragment = {
   mechanisms: ["pas", "hha_old", "cad"],
   ions: [{ ion: "na", style: IonStyle.FixedReversal, reversalPotential: "50 millivolt" }],
   sectionParams: [
-    { mechanism: "hha_old", param: "gnabar", trainable: true, distribution: uniform("0.0025 siemens / centimeter ** 2"), bounds: { lower: "0.001", upper: "0.1", transform: BoundsTransform.Log } },
-    { mechanism: "pas", param: "e", trainable: false, distribution: { kind: DistributionKind.Linear, proximalValue: "-70 mV", distalValue: "-65 mV" } },
+    { mechanism: "hha_old", param: "gnabar", distribution: uniform("0.0025 siemens / centimeter ** 2") },
+    { mechanism: "pas", param: "e", distribution: { kind: DistributionKind.Linear, proximalValue: "-70 mV", distalValue: "-65 mV" } },
   ],
 } as never;
 const config = {
@@ -51,23 +50,14 @@ describe("mechanismGroups", () => {
     ]);
   });
 
-  it("links the pinned definition and carries its default and the fit range", () => {
+  it("links the pinned definition and carries its default", () => {
     const [gnabar] = groups[1].params;
     expect(groups[1].mechanism?.hash).toBe("a84203dd80");
     expect(gnabar).toMatchObject({ value: "0.0025 S/cm²", defaultValue: "0.12 S/cm²", description: "Peak Na conductance" });
-    expect(gnabar.fit).toMatchObject({ lower: "0.001", upper: "0.1", log: true });
-    expect(gnabar.fit!.position).toBeCloseTo(Math.log(2.5) / Math.log(100), 5);
   });
 });
 
 describe("helpers", () => {
-  it("places a value in its range, linear or log, clamped", () => {
-    expect(fitPosition(5, 0, 10, false)).toBe(0.5);
-    expect(fitPosition(0.01, 0.001, 0.1, true)).toBeCloseTo(0.5);
-    expect(fitPosition(20, 0, 10, false)).toBe(1);
-    expect(fitPosition(null, 0, 10, false)).toBeNull();
-  });
-
   it("gives a kelvin temperature in °C too", () => {
     expect(temperatureText("310.15 kelvin")).toBe("310.15 K · 37 °C");
     expect(temperatureText("6.3 degree_Celsius")).toBe("6.3 °C");

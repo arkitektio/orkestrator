@@ -1,0 +1,9 @@
+mutation CreateFitSpec($input: CreateFitSpecInput!) {
+  createFitSpec(input: $input) {
+    ...FitSpec
+  }
+}
+
+mutation DeleteFitSpec($id: ID!) {
+  deleteFitSpec(input: { id: $id })
+}

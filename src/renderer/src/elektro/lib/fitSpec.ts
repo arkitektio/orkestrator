@@ -1,0 +1,183 @@
+import type { QuantityInputProps } from "@arkitektio/bsx/ports/forms/QuantityInput";
+import {
+  BoundsTransform,
+  DetailNeuronModelFragment,
+  DistributionKind,
+  FitTargetKind,
+  FreeValueFragment,
+  FreeValueInput,
+  IonField,
+  IonStyle,
+  LinearEnd,
+  ModelField,
+  SectionField,
+} from "../api/graphql";
+
+/** A range a fit keeps a value in, as typed. */
+export type EditableBounds = { lower: string; upper: string; transform: BoundsTransform };
+
+/** The unit hints a `QuantityInput` takes. */
+export type QuantityHint = Pick<QuantityInputProps, "dimension" | "units" | "defaultUnit">;
+
+/** One value of a model a fit spec may free: where it lives, its value, and how its bounds are typed. */
+export type FreeTarget = {
+  key: string;
+  group: string;
+  label: string;
+  value: string;
+  quantity: QuantityHint;
+  transform: BoundsTransform;
+  /** False for temperature: the server refuses LOG bounds on it. */
+  logAllowed: boolean;
+  target: Omit<FreeValueInput, "bounds">;
+};
+
+/** A free value's identity: two entries with one key free the same value. */
+export const freeKey = (t: Omit<FreeValueInput, "bounds"> | FreeValueFragment) =>
+  [
+    t.kind,
+    t.cell,
+    t.compartment,
+    t.mechanism,
+    t.param,
+    t.end,
+    t.section,
+    t.sectionField,
+    t.modelField,
+    t.ion,
+    t.ionField,
+  ].join("|");
+
+const ION_FIELDS = [
+  [IonField.ReversalPotential, "reversalPotential", "reversal potential", "voltage"],
+  [IonField.InternalConcentration, "internalConcentration", "internal concentration", "concentration"],
+  [IonField.ExternalConcentration, "externalConcentration", "external concentration", "concentration"],
+] as const;
+
+type Ion = DetailNeuronModelFragment["config"]["ions"][number];
+
+/** The ion values a fit may free, as the ion's style allows them. */
+const ionValues = (ion: Ion) =>
+  ION_FIELDS.filter(
+    ([field]) =>
+      (field !== IonField.ReversalPotential || ion.style === IonStyle.FixedReversal) &&
+      (field !== IonField.InternalConcentration || ion.style !== IonStyle.Accumulated),
+  ).map(([field, attr, label, dimension]) => ({ field, value: ion[attr], label, dimension }));
+
+/**
+ * Every value of `model` a fit spec may free, as the server checks them: set values only, a
+ * linear parameter by its ends, no expression, no length or diameter of a traced section, a
+ * section's ra and cm only where it sets its own.
+ */
+export const freeTargets = (model: DetailNeuronModelFragment): FreeTarget[] => {
+  const { config } = model;
+  const out: FreeTarget[] = [];
+  const units = new Map<string, Map<string, string>>();
+  for (const pin of config.mechanisms) {
+    const mechanism = model.mechanisms.find((m) => m.hash === pin.hash);
+    if (mechanism) units.set(pin.name, new Map(mechanism.parameters.map((p) => [p.name, p.unit])));
+  }
+  const paramUnit = (mechanism: string, param: string): QuantityHint => {
+    const unit = units.get(mechanism)?.get(param);
+    return unit ? { units: [unit], defaultUnit: unit } : {};
+  };
+  const add = (
+    group: string,
+    label: string,
+    value: string | null | undefined,
+    quantity: QuantityHint,
+    target: Omit<FreeValueInput, "bounds">,
+    transform = BoundsTransform.Log,
+  ) => {
+    if (value == null || value === "") return;
+    const logAllowed = target.modelField !== ModelField.Temperature;
+    out.push({ key: freeKey(target), group, label, value, quantity, transform, logAllowed, target });
+  };
+
+  const linear = BoundsTransform.Linear;
+  add("Model", "temperature", config.temperature, { dimension: "temperature" }, { kind: FitTargetKind.Model, modelField: ModelField.Temperature }, linear);
+  add("Model", "v init", config.vInit, { dimension: "voltage" }, { kind: FitTargetKind.Model, modelField: ModelField.VInit }, linear);
+  add("Model", "ra", config.ra, { dimension: "resistivity" }, { kind: FitTargetKind.Model, modelField: ModelField.Ra });
+  add("Model", "cm", config.cm, { dimension: "capacitance" }, { kind: FitTargetKind.Model, modelField: ModelField.Cm });
+  for (const ion of config.ions) {
+    for (const { field, value, label, dimension } of ionValues(ion)) {
+      add("Ions", `${ion.ion} ${label}`, value, { dimension }, { kind: FitTargetKind.Ion, ion: ion.ion, ionField: field }, dimension === "voltage" ? linear : BoundsTransform.Log);
+    }
+  }
+  for (const p of config.mechanismParams) {
+    add("Mechanism parameters", `${p.mechanism}.${p.param}`, p.value, paramUnit(p.mechanism, p.param), { kind: FitTargetKind.MechanismParam, mechanism: p.mechanism, param: p.param });
+  }
+
+  for (const cell of config.cells) {
+    for (const compartment of cell.biophysics.compartments) {
+      const group = `Compartment ${compartment.id}`;
+      for (const p of compartment.sectionParams) {
+        const name = `${p.mechanism}.${p.param}`;
+        const at = { kind: FitTargetKind.SectionParam, cell: cell.id, compartment: compartment.id, mechanism: p.mechanism, param: p.param };
+        const d = p.distribution;
+        if (d.kind === DistributionKind.Uniform) add(group, name, d.value, paramUnit(p.mechanism, p.param), at);
+        if (d.kind === DistributionKind.Linear) {
+          add(group, `${name} (proximal)`, d.proximalValue, paramUnit(p.mechanism, p.param), { ...at, end: LinearEnd.Proximal });
+          add(group, `${name} (distal)`, d.distalValue, paramUnit(p.mechanism, p.param), { ...at, end: LinearEnd.Distal });
+        }
+      }
+      for (const ion of compartment.ions) {
+        for (const { field, value, label, dimension } of ionValues(ion)) {
+          add(group, `${ion.ion} ${label}`, value, { dimension }, { kind: FitTargetKind.Ion, cell: cell.id, compartment: compartment.id, ion: ion.ion, ionField: field }, dimension === "voltage" ? linear : BoundsTransform.Log);
+        }
+      }
+    }
+    for (const section of cell.topology.sections) {
+      const group = `Section ${section.id}`;
+      const at = { kind: FitTargetKind.Section, cell: cell.id, section: section.id };
+      if (!section.coords?.length) {
+        add(group, "length", section.length, { dimension: "length" }, { ...at, sectionField: SectionField.Length });
+        add(group, "diameter", section.diam, { dimension: "length" }, { ...at, sectionField: SectionField.Diam });
+      }
+      add(group, "ra", section.ra, { dimension: "resistivity" }, { ...at, sectionField: SectionField.Ra });
+      add(group, "cm", section.cm, { dimension: "capacitance" }, { ...at, sectionField: SectionField.Cm });
+    }
+  }
+  return out;
+};
+
+/** A quantity's number and unit ("0.1 S/cm2" → [0.1, "S/cm2"]). */
+const splitQuantity = (q: string): [number, string] => {
+  const match = /^\s*([-+0-9.eE]+)\s*(.*)$/.exec(q);
+  return match ? [parseFloat(match[1]), match[2].trim()] : [NaN, ""];
+};
+
+/** The bounds' own problem, if any: an empty or inverted range, or a log range through zero. */
+export const boundsProblem = (bounds: EditableBounds): string | null => {
+  const [lower, lowerUnit] = splitQuantity(bounds.lower);
+  const [upper, upperUnit] = splitQuantity(bounds.upper);
+  if (Number.isNaN(lower) || Number.isNaN(upper)) return "bounds need a lower and an upper value";
+  if (bounds.transform === BoundsTransform.Log && (lower <= 0 || upper <= 0)) return "LOG bounds must be positive";
+  // Compared only in one unit: a mixed pair is the server's to judge.
+  if (lowerUnit === upperUnit && lower >= upper) return "lower must be below upper";
+  return null;
+};
+
+/** A chosen value and its bounds, as `createFitSpec` takes it. */
+export const toFreeValueInput = (target: FreeTarget, bounds: EditableBounds): FreeValueInput => ({
+  ...target.target,
+  bounds: { lower: bounds.lower, upper: bounds.upper, transform: bounds.transform },
+});
+
+const lower = (s: string) => s.toLowerCase().replaceAll("_", " ");
+
+/** A stored free value in one line: where it lives and what it is. */
+export const describeFree = (f: FreeValueFragment): string => {
+  switch (f.kind) {
+    case FitTargetKind.SectionParam:
+      return `${f.compartment} · ${f.mechanism}.${f.param}${f.end ? ` (${lower(f.end)})` : ""}`;
+    case FitTargetKind.MechanismParam:
+      return `${f.mechanism}.${f.param}`;
+    case FitTargetKind.Section:
+      return `section ${f.section} · ${lower(f.sectionField ?? "")}`;
+    case FitTargetKind.Model:
+      return `model · ${lower(f.modelField ?? "")}`;
+    case FitTargetKind.Ion:
+      return `${f.compartment ? `${f.compartment} · ` : ""}${f.ion} ${lower(f.ionField ?? "")}`;
+  }
+};

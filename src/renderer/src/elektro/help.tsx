@@ -160,7 +160,7 @@ export const ELEKTRO_HELP = {
         <>With a section selected, press the + at its tip to add a child branch at the end, or Shift-click the selected section to attach a child at that point.</>,
         <>Press <b>Rebranch</b> on a section and then click another section to make that one its new parent.</>,
         <>Open the <b>Biophysics</b> tab to pin mechanisms and set the ions and parameters of each compartment, the <b>Inputs</b> tab to place input ports, and the <b>Model</b> tab for the model-wide settings.</>,
-        <>Mark a value <b>trainable</b> and give it bounds to let a fit change it: a section parameter (a linear one: both ends), a model mechanism parameter, a section&apos;s length or diameter, the model&apos;s ra, cm, temperature or v init, or a fixed ion value.</>,
+        <>What a fit may change is not part of the model: a <b>fit spec</b> on the model page names those values and their bounds.</>,
         <>Press <b>Save as new model</b>. The new model is named after the original with “(Edited)” added, and opens straight away.</>,
       ]}
       tips={[
