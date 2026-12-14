@@ -38,6 +38,7 @@ const {
   min,
   mix,
   oneMinus,
+  positionLocal,
   pow,
   screenCoordinate,
   select,
@@ -1738,6 +1739,32 @@ export const commonMaterialSettings = (material: NodeMaterial) => {
 // 2D plane compositor
 // ---------------------------------------------------------------------------
 
+/**
+ * How a 2D plane material is built: a SLAB (one of the layer's own slices, on a
+ * quad whose uv spans the lattice x/y) or a CUT (`oblique`: the flat view's plane
+ * through a layer tilted against it, on a mesh whose vertices ARE lattice points,
+ * sampling a 3D pool). Build-time, like the variant: a layer that turns oblique
+ * gets a new pool, and the material is rebuilt with it.
+ */
+export type PlaneBuildOptions = { oblique?: boolean };
+
+/**
+ * The pixel's base voxel on a plane — the ONE place the two plane kinds differ
+ * in what they sample. A slab: uv × shape, at the slab's integer z (the slab-mode
+ * resolve floors and recentres per level). A cut: the interpolated lattice
+ * position of the cut mesh, continuous in all three axes (level-0 scale is 1, so
+ * the lattice IS base voxels).
+ */
+export function emitPlaneBaseVoxel(
+  uBaseShape: any,
+  uSlabBaseZ: any,
+  options: PlaneBuildOptions | undefined,
+  name: string,
+): any {
+  if (options?.oblique) return vec3(positionLocal).toVar(name);
+  return vec3(uv().x.mul(uBaseShape.x), uv().y.mul(uBaseShape.y), uSlabBaseZ).toVar(name);
+}
+
 export type PlaneMaterialNodes = TraversalNodesPublic &
   ChannelNodesPublic &
   ClipUniformNodes & {
@@ -1754,7 +1781,9 @@ export function createPlaneNodeMaterial(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
   channelData: ChannelUniformData,
+  options?: PlaneBuildOptions,
 ): PlaneMaterialBundle {
+  const oblique = options?.oblique === true;
   const t = makeTraversalNodes(pool, dataRange);
   const c = makeChannelNodes(channelData);
   c.minValue.value = dataRange.minValue;
@@ -1788,12 +1817,8 @@ export function createPlaneNodeMaterial(
     // Quad uv → base voxel space. Corner-anchored, no flip: voxel row 0 is at
     // uv.y = 0 (COORDINATE_SYSTEMS.md "Coordinate conventions" — any raster
     // y-down convention is the server's to express in the transforms).
-    const baseVoxel = vec3(
-      uv().x.mul(uBaseShape.x),
-      uv().y.mul(uBaseShape.y),
-      uSlabBaseZ,
-    ).toVar("pxBaseVoxel");
-    emitPlaneClipDiscard(baseVoxel, clip);
+    const baseVoxel = emitPlaneBaseVoxel(uBaseShape, uSlabBaseZ, options, "pxBaseVoxel");
+    emitPlaneClipDiscard(baseVoxel, clip, { continuousZ: oblique });
 
     const accum = select(
       int(c.blendMode).equal(1),
@@ -1804,7 +1829,7 @@ export function createPlaneNodeMaterial(
     // Residency is channel-independent: resolve ONCE per pixel, tap per
     // channel. Nothing resident → transparent (accum stays initial).
     const resolved = emitResolveBrickResidency(t, baseVoxel, uDesiredLevel, {
-      slabZ: true,
+      slabZ: !oblique,
     });
 
     If(resolved.status.greaterThanEqual(0.5), () => {
@@ -1827,7 +1852,9 @@ export function createPlaneNodeMaterial(
             undefined,
             true,
             null,
-            { interpolate: uInterpolate, baseVoxel },
+            // A cut samples a 3D pool, whose linear atlas filters in all
+            // three axes already: no bilinear slab taps.
+            oblique ? null : { interpolate: uInterpolate, baseVoxel },
           );
           const color = sample.color;
           const weight = sample.weight;

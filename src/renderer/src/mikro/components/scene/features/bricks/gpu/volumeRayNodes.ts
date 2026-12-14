@@ -116,18 +116,26 @@ export const makeClipUniforms = (): ClipUniforms => ({
  * `baseVoxel.z` is the INTEGER slab, which occupies `[z, z + 1)` — the same
  * overlap test `planLayerNodes` uses to drop the slab from the plan.
  */
-export const emitPlaneClipDiscard = (baseVoxel: any, u: ClipUniforms): void => {
+export const emitPlaneClipDiscard = (
+  baseVoxel: any,
+  u: ClipUniforms,
+  /** A cut's z is a continuous position, not a slab's `[z, z + 1)`: the point
+   * test on all three axes. */
+  options?: { continuousZ?: boolean },
+): void => {
   const lo = vec3(u.uClipMin);
   const hi = vec3(u.uClipMax);
   const p = vec3(baseVoxel);
+  const zBelow = options?.continuousZ ? p.z.lessThan(lo.z) : p.z.add(1.0).lessThanEqual(lo.z);
+  const zAbove = options?.continuousZ ? p.z.greaterThan(hi.z) : p.z.greaterThanEqual(hi.z);
   TSL.Discard(
     p.x
       .lessThan(lo.x)
       .or(p.x.greaterThan(hi.x))
       .or(p.y.lessThan(lo.y))
       .or(p.y.greaterThan(hi.y))
-      .or(p.z.add(1.0).lessThanEqual(lo.z))
-      .or(p.z.greaterThanEqual(hi.z)),
+      .or(zBelow)
+      .or(zAbove),
   );
 };
 

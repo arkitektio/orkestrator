@@ -34,6 +34,7 @@ import { useCropClipUniforms } from "./useCropClipUniforms";
 import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import { useBrickStore } from "../store/brickSlice";
 import { useModeStore } from "../../../platform/stores/modeStore";
+import { usePlaneKind, useSliceCutGeometry } from "./useSliceCut";
 
 /**
  * Brick-pool replacement for `PlaneLayer` + per-chunk `ChunkPlane` meshes:
@@ -87,9 +88,15 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
 
   const pool = brickSystem?.getLayerPool(layerId) ?? null;
 
+  // A SLAB (one of the layer's slices) or a CUT (the world plane through a
+  // layer tilted against it, sampled from a 3D pool — `useSliceCut.ts`).
+  const planeKind = usePlaneKind(layerId, pool);
+  const cut = planeKind === "cut";
+  const cutGeometry = useSliceCutGeometry(layer, affineMatrix, cut);
+
   // Owns the group ref, the viewer registration and the pointer handlers —
   // shared with the label plane, which probes the same way over the same pool.
-  const { groupRef, handlers } = useBrickPlaneProbe({ layerId, layer, pool });
+  const { groupRef, handlers } = useBrickPlaneProbe({ layerId, layer, pool, cut });
 
   // --- Which compositor -----------------------------------------------------
   // The layer's own `renderKind` is EARNED from its sources (layerModel.ts), so
@@ -179,10 +186,13 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
     pool,
     (p) =>
       rgbData
-        ? { variant: "rgb" as const, ...createRgbPlaneMaterial(p, p, rgbData) }
+        ? { variant: "rgb" as const, ...createRgbPlaneMaterial(p, p, rgbData, { oblique: cut }) }
         : intensityData
-          ? { variant: "intensity" as const, ...createIntensityPlaneMaterial(p, p, intensityData) }
-          : { variant: "graph" as const, ...createPlaneNodeMaterial(p, p, channelData) },
+          ? {
+              variant: "intensity" as const,
+              ...createIntensityPlaneMaterial(p, p, intensityData, { oblique: cut }),
+            }
+          : { variant: "graph" as const, ...createPlaneNodeMaterial(p, p, channelData, { oblique: cut }) },
     (b) => {
       // The rgb material owns no textures; the other two own a colormap atlas
       // (whatever is bound at teardown — adoption keeps it long-lived), and only
@@ -194,7 +204,8 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
         b.nodes.cursorParams?.value?.dispose();
       }
     },
-    variant,
+    // A cut is a different shader (where the pixel's voxel comes from).
+    `${variant}|${cut ? "cut" : "slab"}`,
   );
 
   // Push dynamic values straight to the uniform nodes (no material rebuild).
@@ -397,7 +408,8 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
   }, [isDebug, bundle]);
 
   if (layer?.visible === false) return null;
-  if (!planHasNodes || !pool || !displayed) return null;
+  if (!planHasNodes || !pool || !displayed || planeKind === null) return null;
+  if (cut && !cutGeometry) return null;
 
   const base = pool.geometry.levels[0];
   const totalX = base.spatialShape[0] * base.scale[0];
@@ -418,16 +430,24 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
           [v, v + 1) — COORDINATE_SYSTEMS.md "Coordinate conventions". In z a
           stack's plane sits at a slice CENTRE, the first one, as it always
           has; a layer with no z axis has no cell to be the middle of. */}
-      <mesh
-        key={pool.structureSignature}
-        scale={[totalX, totalY, 1]}
-        position={[totalX / 2, totalY / 2, layer?.zAxis ? sliceToLatticeZ(0) : 0]}
-        renderOrder={renderOrder}
-      >
-        <planeGeometry args={[1, 1]} />
-        {/* TSL node material — see brickNodeMaterials.ts (WGSL + GLSL). */}
-        <primitive object={displayed.material} attach="material" />
-      </mesh>
+      {cut ? (
+        // The cut: vertices ARE lattice points (group-local), lying on the world
+        // plane at the slider, so the orthographic flat view sees it face-on.
+        <mesh key={pool.structureSignature} geometry={cutGeometry!} renderOrder={renderOrder}>
+          <primitive object={displayed.material} attach="material" />
+        </mesh>
+      ) : (
+        <mesh
+          key={pool.structureSignature}
+          scale={[totalX, totalY, 1]}
+          position={[totalX / 2, totalY / 2, layer?.zAxis ? sliceToLatticeZ(0) : 0]}
+          renderOrder={renderOrder}
+        >
+          <planeGeometry args={[1, 1]} />
+          {/* TSL node material — see brickNodeMaterials.ts (WGSL + GLSL). */}
+          <primitive object={displayed.material} attach="material" />
+        </mesh>
+      )}
     </group>
   );
 };

@@ -9,6 +9,7 @@ const probeGeometryScratch = {
 
 import { buildAffineMatrix, latticeZToSlice } from "../../../platform/coords/worldTransform";
 import { cropBoxToVoxelAabb } from "../../../platform/coords/cropBox";
+import { cutVoxelAt } from "../../../platform/coords/slicePlane";
 import {
   buildSliceMap,
   resolveSpatialSelection,
@@ -85,10 +86,17 @@ export const useBrickPlaneProbe = ({
   layerId,
   layer,
   pool,
+  cut = false,
 }: {
   layerId: string;
   layer: LayerState | undefined;
   pool: LayerBrickPool | null;
+  /**
+   * The plane is a CUT (`useSliceCut.ts`): its mesh is in lattice coordinates,
+   * so a hit's group-local point IS the base voxel, on all three axes — there
+   * is no quad uv and no slab z to resolve.
+   */
+  cut?: boolean;
 }): { groupRef: React.MutableRefObject<THREE.Group>; handlers: BrickPlaneProbeHandlers } => {
   const groupRef = useRef<THREE.Group>(null!);
 
@@ -203,6 +211,7 @@ export const useBrickPlaneProbe = ({
   const baseVoxelAt = useCallback(
     (local: THREE.Vector3): [number, number, number] | null => {
       if (!layer || !pool) return null;
+      if (cut) return cutVoxelAt([local.x, local.y, local.z], pool.geometry.levels[0].spatialShape);
       const probeContext = resolveProbeGeometryContext();
       if (!probeContext) return null;
       const base = pool.geometry.levels[0];
@@ -226,7 +235,7 @@ export const useBrickPlaneProbe = ({
         Math.max(0, Math.min(baseShape[2] - 1, baseZ)),
       ];
     },
-    [layer, pool, planTargetLevel, resolveProbeGeometryContext],
+    [layer, pool, planTargetLevel, resolveProbeGeometryContext, cut],
   );
 
   const updateProbe = useCallback(
@@ -247,49 +256,80 @@ export const useBrickPlaneProbe = ({
       const probeContext = resolveProbeGeometryContext();
       if (!probeContext) return;
 
-      // QUAD-PARITY mapping (createPlaneNodeMaterial): the rendered plane is
-      // a corner-anchored totalX×totalY quad showing the FULL base array,
-      // `baseVoxel = (u·shapeX, v·shapeY)` — group-local spans [0..total], so
-      // uv is just the normalized group-local position.
-      const base = pool.geometry.levels[0];
-      const totalX = base.spatialShape[0] * base.scale[0];
-      const totalY = base.spatialShape[1] * base.scale[1];
-      const u = points.local.x / totalX;
-      const v = points.local.y / totalY;
-
-      if (u < 0 || u > 1 || v < 0 || v > 1) {
+      const clearOwnProbe = () => {
         if (currentProbe?.layerId === layer.id) {
           viewerStoreApi.getState().setProbedCoordinate(null);
         }
-        return;
-      }
-
-      const clampedU = THREE.MathUtils.clamp(u, 0, 0.999999);
-      const clampedV = THREE.MathUtils.clamp(v, 0, 0.999999);
+      };
 
       // Report BASE (level-0) voxels like the volume probe, so the readout
       // and downstream consumers address one coordinate system regardless of
-      // the displayed LOD. The z slab still resolves through the slice /
-      // currentZ selection at the displayed level.
+      // the displayed LOD.
+      const base = pool.geometry.levels[0];
+      const baseShape = base.spatialShape;
       const levelIndex = Math.min(
         planTargetLevel ?? pool.geometry.levels.length - 1,
         pool.geometry.levels.length - 1,
       );
-      const level = pool.geometry.levels[levelIndex];
-      const baseShape = base.spatialShape;
-      const baseZ = Math.round(
-        resolveVoxelIndex(0.5, probeContext.zSelection) * level.scale[2],
-      );
-      // Shader lockstep with the plane material's `baseVoxel`: no flip.
-      const voxelIndex: [number, number, number] = [
-        Math.min(baseShape[0] - 1, Math.floor(clampedU * baseShape[0])),
-        Math.min(baseShape[1] - 1, Math.floor(clampedV * baseShape[1])),
-        Math.max(0, Math.min(baseShape[2] - 1, baseZ)),
-      ];
+
+      let voxelIndex: [number, number, number];
+      /** The hit, continuous, in base voxels — what the crop test reads. */
+      let hit: [number, number, number];
+      /** Quad-centred normalized offset (the ±0.5 frame the volume probe uses). */
+      let localPos: [number, number, number];
+      if (cut) {
+        // A cut's mesh is in the lattice: the local point IS the voxel position
+        // (`useSliceCut.ts`, shader lockstep with `emitPlaneBaseVoxel`).
+        const voxel = cutVoxelAt([points.local.x, points.local.y, points.local.z], baseShape);
+        if (!voxel) {
+          clearOwnProbe();
+          return;
+        }
+        voxelIndex = voxel;
+        hit = [points.local.x, points.local.y, points.local.z];
+        localPos = [
+          hit[0] / baseShape[0] - 0.5,
+          hit[1] / baseShape[1] - 0.5,
+          hit[2] / Math.max(1, baseShape[2]) - 0.5,
+        ];
+      } else {
+        // QUAD-PARITY mapping (createPlaneNodeMaterial): the rendered plane is
+        // a corner-anchored totalX×totalY quad showing the FULL base array,
+        // `baseVoxel = (u·shapeX, v·shapeY)` — group-local spans [0..total], so
+        // uv is just the normalized group-local position.
+        const totalX = base.spatialShape[0] * base.scale[0];
+        const totalY = base.spatialShape[1] * base.scale[1];
+        const u = points.local.x / totalX;
+        const v = points.local.y / totalY;
+
+        if (u < 0 || u > 1 || v < 0 || v > 1) {
+          clearOwnProbe();
+          return;
+        }
+
+        const clampedU = THREE.MathUtils.clamp(u, 0, 0.999999);
+        const clampedV = THREE.MathUtils.clamp(v, 0, 0.999999);
+
+        // The z slab resolves through the slice / currentZ selection at the
+        // displayed level.
+        const level = pool.geometry.levels[levelIndex];
+        const baseZ = Math.round(
+          resolveVoxelIndex(0.5, probeContext.zSelection) * level.scale[2],
+        );
+        // Shader lockstep with the plane material's `baseVoxel`: no flip.
+        voxelIndex = [
+          Math.min(baseShape[0] - 1, Math.floor(clampedU * baseShape[0])),
+          Math.min(baseShape[1] - 1, Math.floor(clampedV * baseShape[1])),
+          Math.max(0, Math.min(baseShape[2] - 1, baseZ)),
+        ];
+        hit = [clampedU * baseShape[0], clampedV * baseShape[1], voxelIndex[2]];
+        localPos = [clampedU - 0.5, clampedV - 0.5, 0];
+      }
 
       // Outside the crop box the plane discards its fragments, so there is
       // nothing here to read (P12). The SAME voxel box and the same test as the
-      // shader's `emitPlaneClipDiscard`: the point in x/y, the slab `[z, z+1)`.
+      // shader's `emitPlaneClipDiscard`: the point in x/y, and in z the slab
+      // `[z, z+1)` — or, on a cut, the point again.
       const cropBox = viewerStoreApi.getState().cropBox;
       if (cropBox) {
         const clip = cropBoxToVoxelAabb(
@@ -297,20 +337,20 @@ export const useBrickPlaneProbe = ({
           probeGeometryScratch.matrix.copy(buildAffineMatrix(layer)).invert(),
           baseShape,
         );
-        const px = clampedU * baseShape[0];
-        const py = clampedV * baseShape[1];
+        const outsideZ = !clip
+          ? true
+          : cut
+            ? hit[2] < clip.min[2] || hit[2] > clip.max[2]
+            : voxelIndex[2] + 1 <= clip.min[2] || voxelIndex[2] >= clip.max[2];
         if (
           !clip ||
-          px < clip.min[0] ||
-          px > clip.max[0] ||
-          py < clip.min[1] ||
-          py > clip.max[1] ||
-          voxelIndex[2] + 1 <= clip.min[2] ||
-          voxelIndex[2] >= clip.max[2]
+          hit[0] < clip.min[0] ||
+          hit[0] > clip.max[0] ||
+          hit[1] < clip.min[1] ||
+          hit[1] > clip.max[1] ||
+          outsideZ
         ) {
-          if (currentProbe?.layerId === layer.id) {
-            viewerStoreApi.getState().setProbedCoordinate(null);
-          }
+          clearOwnProbe();
           return;
         }
       }
@@ -322,7 +362,7 @@ export const useBrickPlaneProbe = ({
         layerId: layer.id,
         // Quad-centered normalized offset — the same ±0.5 frame the rendered
         // quad and the volume probe use (markers use `worldPos` anyway).
-        localPos: [clampedU - 0.5, clampedV - 0.5, 0],
+        localPos,
         voxelIndex,
         worldPos: [points.world.x, points.world.y, points.world.z],
         strategy: "plane",
@@ -370,6 +410,7 @@ export const useBrickPlaneProbe = ({
       resolveProbeGeometryContext,
       viewerStoreApi,
       createPointAnnotation,
+      cut,
     ],
   );
 

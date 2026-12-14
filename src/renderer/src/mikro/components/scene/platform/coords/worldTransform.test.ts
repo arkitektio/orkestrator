@@ -3,8 +3,10 @@ import type { LayerState } from "../model/layerModel";
 import {
   buildAffineMatrix,
   finestLayerZStep,
+  isLayerObliqueToSlice,
   isLayerOutOfPlane,
   latticeZToSlice,
+  layerZSpan,
   physicalToVoxelZ,
   sceneHasVolume,
   sceneZExtent,
@@ -93,5 +95,47 @@ describe("a scene is a volume only with depth on every spatial axis", () => {
     expect(
       sceneHasVolume([layer(["y", "x"], [512, 512], null), layer(["z", "y", "x"], [8, 64, 64])]),
     ).toBe(true);
+  });
+});
+
+describe("a stack tilted against the flat view's plane is cut, not sliced", () => {
+  /**
+   * 30 sagittal slices 5 apart in an axial scene: lattice x → world y, lattice y
+   * → world z, the slices (lattice z) → world x.
+   */
+  const sagittal = {
+    xAxis: "x",
+    yAxis: "y",
+    zAxis: "z",
+    affineMatrix: [
+      [0, 0, 5, 0],
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0, 0, 1],
+    ],
+    lens: { axisNames: ["z", "y", "x"], shape: [30, 512, 512] },
+  } as unknown as LayerState;
+
+  const axial = { ...stack(36, 2), xAxis: "x", yAxis: "y" } as unknown as LayerState;
+
+  it("tells the two apart", () => {
+    expect(isLayerObliqueToSlice(sagittal)).toBe(true);
+    expect(isLayerObliqueToSlice(axial)).toBe(false);
+  });
+
+  it("spans an oblique stack's box corner to corner, in steps of its finest z", () => {
+    expect(layerZSpan(sagittal)).toEqual({ min: 0, max: 512, steps: 512, oblique: true });
+    expect(layerZSpan(axial)).toEqual({ min: 0, max: 70, steps: 35, oblique: false });
+  });
+
+  it("pools both into the slider's extent", () => {
+    expect(sceneZExtent([axial, sagittal])).toEqual({ min: 0, max: 512, step: 1 });
+    expect(finestLayerZStep([axial, sagittal])).toBe(1);
+  });
+
+  it("is in plane anywhere inside its box, and out past it", () => {
+    expect(isLayerOutOfPlane(sagittal, 0)).toBe(false);
+    expect(isLayerOutOfPlane(sagittal, 300)).toBe(false);
+    expect(isLayerOutOfPlane(sagittal, 512.5)).toBe(true);
   });
 });

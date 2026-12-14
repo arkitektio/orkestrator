@@ -2611,3 +2611,99 @@ describe("planLayerNodes chunk budget in 3D (64³-chunked volume)", () => {
     );
   });
 });
+
+/**
+ * A CUT: the flat view's plane through a layer tilted against it, planned over
+ * the layer's 3D bricks (`PlanLayerNodesInput.slicePlane`). Only bricks the
+ * plane passes through may be planned, and a plane that misses plans nothing.
+ */
+describe("planLayerNodes (cut through a 3D pool)", () => {
+  const volLayer = {
+    ...makeLayer({ zAxis: "z" }),
+    lens: {
+      slices: [],
+      axisNames: ["z", "y", "x"],
+      shape: [256, 256, 256],
+      dataset: { axisNames: ["z", "y", "x"], dataArrays: [] },
+    },
+  } as unknown as LayerState;
+  const volLevels: LevelSource[] = [
+    { shape: [256, 256, 256], chunks: [64, 64, 64], dtype: "uint8", storeId: "s0" },
+    { shape: [128, 128, 128], chunks: [64, 64, 64], dtype: "uint8", storeId: "s1", scaleFactors: [2, 2, 2] },
+  ];
+  const geo = buildLayerLevelGeometry(["z", "y", "x"], volLayer, volLevels)!;
+  const spec = resolveBrickSpec(geo, "3D"); // 64³ payload → L0 4³, L1 2³
+  const VIEW: LayerViewRange = { xRange: [0, 256], yRange: [0, 256], zRange: [0, 256], scale: 2 };
+
+  const planCut = (slicePlane: { normal: [number, number, number]; offset: number } | null) =>
+    planLayerNodes({
+      layer: volLayer,
+      geometry: geo,
+      spec,
+      mode: "3D",
+      viewRange: VIEW,
+      camera: null,
+      slicePlane,
+      lodBias: 1,
+      currentZ: undefined,
+    });
+
+  const touches = (node: PlannedNode, plane: { normal: [number, number, number]; offset: number }) => {
+    const box = nodeBaseBox(geo, spec, node.level, node.coords);
+    let lo = 0;
+    let hi = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      const a = plane.normal[axis] * box.min[axis];
+      const b = plane.normal[axis] * box.max[axis];
+      lo += Math.min(a, b);
+      hi += Math.max(a, b);
+    }
+    const slack = 0.5 * Math.hypot(...plane.normal);
+    return lo <= plane.offset + slack && hi >= plane.offset - slack;
+  };
+
+  it("plans only the bricks an axis-aligned plane passes through, and says it is a cut", () => {
+    const plane = { normal: [1, 0, 0] as [number, number, number], offset: 100 };
+    const p = planCut(plane);
+    expect(p.sliced).toBe(true);
+    expect(p.slabZ).toBeNull();
+    // x = 100 lies in L0 brick column 1 ([64, 128)) and L1 column 0 ([0, 128)).
+    const targets = p.nodes.filter((n) => n.role === "target");
+    expect(targets.length).toBe(16);
+    expect(targets.every((n) => n.level === 0 && n.coords[0] === 1)).toBe(true);
+    expect(keysByRole(p.nodes, "keep")).toHaveLength(4);
+    expect(p.nodes.every((n) => touches(n, plane))).toBe(true);
+  });
+
+  it("plans only bricks a tilted plane passes through", () => {
+    const plane = { normal: [1, 0, 1] as [number, number, number], offset: 256 };
+    const p = planCut(plane);
+    const full = planCut(null);
+    expect(p.nodes.length).toBeGreaterThan(0);
+    expect(p.nodes.every((n) => touches(n, plane))).toBe(true);
+    expect(p.nodes.length).toBeLessThan(full.nodes.length);
+    expect(full.sliced).toBeUndefined();
+  });
+
+  it("prices the cut, not the volume behind it", () => {
+    const p = planCut({ normal: [1, 0, 0], offset: 100 });
+    const full = planCut(null);
+    expect(p.levelDecodeBytes[0]).toBeLessThan(full.levelDecodeBytes[0]);
+  });
+
+  it("plans nothing when the plane misses the layer", () => {
+    const p = planCut({ normal: [1, 0, 0], offset: 1000 });
+    expect(p.sliced).toBe(true);
+    expect(p.nodes).toEqual([]);
+  });
+
+  it("plans nothing for a plane with no position yet (NaN offset)", () => {
+    expect(planCut({ normal: [0, 0, 1], offset: Number.NaN }).nodes).toEqual([]);
+  });
+
+  it("sameNodePlan tells a cut from a volume plan with the same nodes", () => {
+    const p = planCut({ normal: [1, 0, 0], offset: 100 });
+    expect(sameNodePlan(p, { ...p, sliced: undefined })).toBe(false);
+    expect(sameNodePlan(p, { ...p })).toBe(true);
+  });
+});

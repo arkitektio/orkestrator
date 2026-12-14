@@ -100,6 +100,40 @@ describe("plane compositor WGSL", () => {
     }
   });
 
+  // A CUT (an oblique layer in the flat view) samples a 3D pool where the
+  // world plane passes: the pixel's voxel is the mesh's lattice position, the
+  // resolve is not the slab's, and the atlas filters itself — no bilinear taps.
+  it("builds every plane as a cut too", () => {
+    const pairs = [
+      [
+        createPlaneNodeMaterial(makeTestPool(2), RANGE, buildChannelUniformData(layer(2), 1, 0, 255)),
+        createPlaneNodeMaterial(makeTestPool(2), RANGE, buildChannelUniformData(layer(2), 1, 0, 255), {
+          oblique: true,
+        }),
+      ],
+      [
+        createIntensityPlaneMaterial(makeTestPool(1), RANGE, buildIntensityUniformData(layer(1), 0, 0, 255)),
+        createIntensityPlaneMaterial(makeTestPool(1), RANGE, buildIntensityUniformData(layer(1), 0, 0, 255), {
+          oblique: true,
+        }),
+      ],
+      [
+        createRgbPlaneMaterial(makeTestPool(3), RANGE, buildRgbUniformData(layer(3), 2, 0, 255)),
+        createRgbPlaneMaterial(makeTestPool(3), RANGE, buildRgbUniformData(layer(3), 2, 0, 255), {
+          oblique: true,
+        }),
+      ],
+    ];
+    for (const [slab, cut] of pairs) {
+      const slabWgsl = fragmentWgsl(slab.material);
+      const cutWgsl = fragmentWgsl(cut.material);
+      expect(cutWgsl).toContain("pxBaseVoxel");
+      expect(cutWgsl).not.toMatch(/BlT3\b/);
+      expect(cutWgsl).not.toEqual(slabWgsl);
+      expect(cut.material.side).toBe(THREE.DoubleSide);
+    }
+  });
+
   // A placement that mirrors the view's DEPTH axis (a NIfTI scan, x mirrored,
   // in the YZ view) turns the quad away from the camera: a one-sided plane is
   // culled and the panel draws nothing.

@@ -12,7 +12,7 @@ import {
   buildAffineMatrix,
   getLayerZSize,
   getLayerZStart,
-  voxelToPhysicalZ,
+  layerZSpan,
   physicalToVoxelZ
 } from '../../platform/coords/worldTransform'
 
@@ -53,26 +53,24 @@ export const ZSliderPanel = ({
   )
   const setCurrentZ = useViewerStore((s) => s.setCurrentZ)
 
-  // Compute the physical Z range across all layers that have a Z dimension
+  // The physical Z range across all layers with a stack, and the most steps any
+  // of them takes across its own (the slider's resolution). A layer tilted
+  // against the plane counts its box, corner to corner (`layerZSpan`).
   const zRange = useMemo(() => {
     let minZ = Infinity
     let maxZ = -Infinity
-    let hasZ = false
+    let steps = 0
 
     for (const layer of layers) {
-      const zSize = getLayerZSize(layer)
-      if (zSize === null || zSize <= 1) continue
-      hasZ = true
-      const affine = buildAffineMatrix(layer)
-      const first = getLayerZStart(layer)
-      const z0 = voxelToPhysicalZ(affine, first)
-      const zEnd = voxelToPhysicalZ(affine, first + zSize - 1)
-      minZ = Math.min(minZ, Math.min(z0, zEnd))
-      maxZ = Math.max(maxZ, Math.max(z0, zEnd))
+      const span = layerZSpan(layer)
+      if (!span) continue
+      minZ = Math.min(minZ, span.min)
+      maxZ = Math.max(maxZ, span.max)
+      steps = Math.max(steps, span.steps)
     }
 
-    if (!hasZ) return null
-    return { min: minZ, max: maxZ }
+    if (steps === 0) return null
+    return { min: minZ, max: maxZ, steps }
   }, [layers])
 
   // Snap currentZ into range on first render or when range changes
@@ -83,11 +81,12 @@ export const ZSliderPanel = ({
     }
   }, [zRange, currentZ, setCurrentZ])
 
-  // Compute per-layer voxel Z for display
+  // Per-layer slice for display. Only a stack parallel to the plane is on ONE of
+  // its slices; a tilted one is cut across many, and has no "slice k" to say.
   const layerSlices = useMemo(() => {
     if (!zRange) return []
     return layers
-      .filter((l) => getLayerZSize(l) !== null && (getLayerZSize(l) ?? 0) > 1)
+      .filter((l) => layerZSpan(l)?.oblique === false)
       .map((l) => {
         const affine = buildAffineMatrix(l)
         const count = getLayerZSize(l) ?? 1
@@ -102,7 +101,7 @@ export const ZSliderPanel = ({
 
   const { min, max } = zRange
   const range = max - min
-  const step = range > 0 ? range / Math.max(...layerSlices.map((s) => s.maxVoxel), 1) : 1
+  const step = range > 0 ? range / zRange.steps : 1
 
   const vertical = orientation === 'vertical'
   // Layers on one grid read the same slice: say it once.

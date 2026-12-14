@@ -11,10 +11,12 @@ import {
 import { emitValueLutColor, identityValueLutTexture } from "../../platform/gpu/valueLutNodes";
 import {
   emitCachedResidency,
+  emitPlaneBaseVoxel,
   emitResolveBrickResidency,
   makeResidencyCache,
   makeTraversalNodes,
   texture3DLoad,
+  type PlaneBuildOptions,
   type ResolvedResidency,
   type TraversalNodesPublic,
   type UniformNodeLike,
@@ -55,7 +57,6 @@ const {
   texture,
   textureLoad,
   uniform,
-  uv,
   vec3,
   vec4,
 } = TSL;
@@ -103,6 +104,14 @@ export type LabelMaterialNodes = TraversalNodesPublic & ClipUniformNodes & {
   uContour: UniformNodeLike<number>;
   /** Boundary width, in BASE voxels. */
   uContourWidth: UniformNodeLike<number>;
+  /**
+   * The contour's two neighbour steps, one base voxel long each: lattice x and y
+   * on a slab, the screen's x and y pulled into the lattice on a cut
+   * (`sliceAxesOf`) — a cut's neighbours lie along the cut, not along the
+   * layer's own axes.
+   */
+  uContourStepU: UniformNodeLike<THREE.Vector3>;
+  uContourStepV: UniformNodeLike<THREE.Vector3>;
   /** 1 = the LUT's rgb REPLACES the hue hash; 0 = hash it. */
   uLutColorize: UniformNodeLike<number>;
   /** 1 = the LUT's alpha may discard the fragment; 0 = ignore it. */
@@ -208,14 +217,20 @@ const emitDecodeId = (t: any, resolved: ResolvedResidency, named: string): any =
  * at all, and reading past a slot's border would sample another object's data (or
  * another channel's slab). The level walk is the only correct answer.
  */
-const emitIdAt = (t: any, baseVoxel: any, desiredLevel: any, named: string): any =>
+const emitIdAt = (
+  t: any,
+  baseVoxel: any,
+  desiredLevel: any,
+  named: string,
+  slabZ = true,
+): any =>
   emitDecodeId(
     t,
     // `name` threads the per-call prefix into the resolver's own vars — the
     // contour emits one FULL resolve per neighbour, and unprefixed emissions
     // collided on the default `res*` names (a TSL rename warning per var per
     // neighbour, drowning out the real-shadowing signal those names guard).
-    emitResolveBrickResidency(t, baseVoxel, desiredLevel, { slabZ: true, name: named }),
+    emitResolveBrickResidency(t, baseVoxel, desiredLevel, { slabZ, name: named }),
     named,
   );
 
@@ -266,7 +281,9 @@ export function createLabelPlaneNodeMaterial(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
   labelData: LabelUniformData,
+  options?: PlaneBuildOptions,
 ): LabelMaterialBundle {
+  const oblique = options?.oblique === true;
   const t = makeTraversalNodes(pool, dataRange);
 
   const uDesiredLevel = uniform(0, "int");
@@ -282,6 +299,8 @@ export function createLabelPlaneNodeMaterial(
   const uValue = uniform(labelData.value, "float");
   const uContour = uniform(labelData.contour ? 1 : 0, "float");
   const uContourWidth = uniform(labelData.contourWidth, "float");
+  const uContourStepU = uniform(new THREE.Vector3(1, 0, 0), "vec3");
+  const uContourStepV = uniform(new THREE.Vector3(0, 1, 0), "vec3");
   const uLutColorize = uniform(0, "float");
   const uLutFilter = uniform(0, "float");
   const uLutIdOffset = uniform(0, "float");
@@ -306,15 +325,11 @@ export function createLabelPlaneNodeMaterial(
   material.fragmentNode = Fn(() => {
     // Quad uv → base voxel space, identical to the image plane's mapping so the
     // two register pixel-for-pixel. Corner-anchored, no flip.
-    const baseVoxel = vec3(
-      uv().x.mul(uBaseShape.x),
-      uv().y.mul(uBaseShape.y),
-      uSlabBaseZ,
-    ).toVar("lblBaseVoxel");
-    emitPlaneClipDiscard(baseVoxel, clip);
+    const baseVoxel = emitPlaneBaseVoxel(uBaseShape, uSlabBaseZ, options, "lblBaseVoxel");
+    emitPlaneClipDiscard(baseVoxel, clip, { continuousZ: oblique });
 
     const resolved = emitResolveBrickResidency(t, baseVoxel, uDesiredLevel, {
-      slabZ: true,
+      slabZ: !oblique,
     });
 
     const id = emitDecodeId(t, resolved, "lblCenter");
@@ -341,15 +356,17 @@ export function createLabelPlaneNodeMaterial(
     If(uContour.greaterThan(0.5), () => {
       const w = max(uContourWidth, float(0.0001));
       const onEdge = bool(false).toVar("lblOnEdge");
-      const neighbours: [string, any, any][] = [
-        ["lblNxL", w.negate(), float(0.0)],
-        ["lblNxR", w, float(0.0)],
-        ["lblNyD", float(0.0), w.negate()],
-        ["lblNyU", float(0.0), w],
+      // Steps along the plane: the lattice's x and y on a slab (z stays the
+      // slab's), the cut's own two directions on a cut.
+      const neighbours: [string, any][] = [
+        ["lblNxL", vec3(uContourStepU).mul(w.negate())],
+        ["lblNxR", vec3(uContourStepU).mul(w)],
+        ["lblNyD", vec3(uContourStepV).mul(w.negate())],
+        ["lblNyU", vec3(uContourStepV).mul(w)],
       ];
-      for (const [name, dx, dy] of neighbours) {
-        const at = vec3(baseVoxel.x.add(dx), baseVoxel.y.add(dy), baseVoxel.z);
-        const other = emitIdAt(t, at, uDesiredLevel, name);
+      for (const [name, step] of neighbours) {
+        const at = vec3(baseVoxel).add(step);
+        const other = emitIdAt(t, at, uDesiredLevel, name, !oblique);
         // An unmapped neighbour (-1) is not a different object — see `emitIdAt`.
         onEdge.assign(
           onEdge.or(other.greaterThan(-0.5).and(other.sub(id).abs().greaterThan(0.5))),
@@ -419,6 +436,8 @@ export function createLabelPlaneNodeMaterial(
       uValue,
       uContour,
       uContourWidth,
+      uContourStepU,
+      uContourStepV,
       uLutColorize,
       uLutFilter,
       uLutIdOffset,

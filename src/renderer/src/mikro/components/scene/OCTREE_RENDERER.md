@@ -2902,6 +2902,49 @@ design.
   samples that is logged once instead. It used to be recorded for ranged
   (sharded) reads only, and nowhere but the debug report.
 
+**R15 — Cuts: the flat view's plane through a tilted stack (2026-12-14).**
+The flat view used to show every layer ONE of its own slices: the slab picked
+by inverting the affine at lattice `(0, 0, currentZ)`, drawn as a quad through
+the full affine. That is the world plane only while the layer's slices are
+parallel to it. A sagittal scan in an axial scene, or a registration with a
+rotation, came out as a tilted slice seen near edge-on (a squashed sliver), on
+a slice that was right at one corner only. Nothing was GPU-verified.
+
+- **Which layers.** `isObliqueToSlice` (`platform/coords/slicePlane.ts`): the
+  plane drifts by half a slice or more across the layer's x/y extent (world z
+  row `(e2, e6, e10)`: `|e2|·dx + |e6|·dy ≥ ½|e10|`), or the slices do not
+  cross world z at all. Below half a slice the slab shows the same voxels the
+  cut would, so it keeps the slab. Only a real stack (more than one slice) can
+  be oblique; a single tilted plane is still drawn as it is.
+- **Pool and plan.** In 2D the tracker gives such a layer a 3D pool (64³,
+  bordered, linear) and plans it with `slicePlane`: the plane in the lattice.
+  Only bricks the plane passes through are planned (`boxTouchesPlane`, half a
+  voxel of slack), the visible region shrinks to the bounding box of the plane's
+  polygon (so the decode floor prices the cut, not the stack behind it), and
+  refinement uses `PLANE_LOD_THRESHOLD`. The plan says `sliced: true`; a plane
+  past the layer's corners plans nothing. The ortho footprint
+  (`viewRange.scale`) of an oblique layer is its flattest axis on screen, not
+  lattice x, which may point into the screen.
+- **Drawing.** `BrickPlaneLayer` / `BrickLabelPlaneLayer` keep their group (the
+  affine); for a cut the mesh is the polygon of `boxPlanePolygon`, its vertices
+  in LATTICE coordinates, so the fragment's interpolated local position IS its
+  base voxel (`emitPlaneBaseVoxel`, build option `oblique`). The resolve walks
+  the 3D pool without the slab recentre, the clip discard tests z as a point,
+  and no bilinear slab taps are emitted: the linear 3D atlas filters itself
+  (so "Smooth slices" does not apply to a cut; labels still read texel-exact).
+  The label contour steps along the cut (`uContourStepU/V`, `sliceAxesOf`)
+  instead of the lattice's x and y. `usePlaneKind` draws nothing for the tick
+  where the plan and the pool disagree (the plan flips first).
+- **Slider.** `layerZSpan`: an oblique stack spans its box corner to corner in
+  steps of its finest world-z voxel (`sliceStepOf`); it has no "slice k", so
+  the slider shows no slice readout for it. `sceneZExtent`,
+  `finestLayerZStep` and `isLayerOutOfPlane` read the same span.
+- **Not yet.** The z±1 slab prefetch (`adjacentPrefetch`) skips cut plans.
+  Annotation visibility, layer runs and the crop gesture still turn `currentZ`
+  into a slice with `physicalToVoxelZ` (the corner rule), and painting a mask
+  in 2D was never meant for a cut. The quad's native multi-view (R13) is the
+  same sampling on N planes.
+
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices
 this renderer intentionally does not share; and the per-sample coarse-fallback

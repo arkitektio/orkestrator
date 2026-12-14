@@ -1,12 +1,18 @@
 import * as THREE from "three";
-import { affineToMatrix4 } from "../coords/worldTransform";
+import { affineToMatrix4, getLayerZSize } from "../coords/worldTransform";
+import { isObliqueToSlice } from "../coords/slicePlane";
 import {
   frustumBoxIntersectionAabb,
   type FrustumClipCoordinateSystem,
 } from "./frustumClip";
 import type { LayerState } from "../model/layerModel";
 import type { CropBox } from "../coords/cropBox";
-import { layerClipBox, layerGridShape, lensSpatialClip } from "../coords/layerVoxelBox";
+import {
+  layerClipBox,
+  layerGridShape,
+  layerVoxelBox,
+  lensSpatialClip,
+} from "../coords/layerVoxelBox";
 
 /**
  * Pure per-layer visibility computation: frustum-test every trackable and,
@@ -186,12 +192,23 @@ function computeLayerViewRange(
   const cy = (localBox.min.y + localBox.max.y) / 2;
   const cz = (localBox.min.z + localBox.max.z) / 2;
   const p0 = scaleP0.set(cx, cy, cz).applyMatrix4(affine).applyMatrix4(projScreenMatrix);
-  const p1 = scaleP1.set(cx + 1, cy, cz).applyMatrix4(affine).applyMatrix4(projScreenMatrix);
   const hw = viewportSize.width / 2;
   const hh = viewportSize.height / 2;
-  const dx = (p1.x - p0.x) * hw;
-  const dy = (p1.y - p0.y) * hh;
-  const scale = Math.sqrt(dx * dx + dy * dy);
+  const pxAlong = (ax: number, ay: number, az: number): number => {
+    const p1 = scaleP1.set(cx + ax, cy + ay, cz + az).applyMatrix4(affine).applyMatrix4(projScreenMatrix);
+    const dx = (p1.x - p0.x) * hw;
+    const dy = (p1.y - p0.y) * hh;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+  // Along x, for a layer whose x/y plane faces the screen. A layer tilted
+  // against the flat view's plane is cut across its axes, and its x may point
+  // INTO the screen (a sagittal stack in an axial view: ~0 px, never refining):
+  // the axis that lies flattest on the screen speaks for it.
+  // `isLayerObliqueToSlice`, on the cached affine (this runs per camera tick).
+  const oblique = (getLayerZSize(layer) ?? 0) > 1 && isObliqueToSlice(affine, layerVoxelBox(layer));
+  const scale = oblique
+    ? Math.max(pxAlong(1, 0, 0), pxAlong(0, 1, 0), pxAlong(0, 0, 1))
+    : pxAlong(1, 0, 0);
 
   return {
     xRange: [Math.max(0, Math.floor(localBox.min.x)), Math.min(xMax, Math.ceil(localBox.max.x))],

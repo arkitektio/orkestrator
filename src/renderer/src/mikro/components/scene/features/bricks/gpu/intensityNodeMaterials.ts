@@ -7,16 +7,18 @@ import * as TSLTyped from "three/tsl";
 // components write to) is hand-typed below.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TSL = TSLTyped as any;
-const { Fn, If, float, uniform, uv, vec2, vec3, vec4 } = TSL;
+const { Fn, If, float, uniform, vec2, vec3, vec4 } = TSL;
 
 import {
   commonMaterialSettings,
   emitChannelTap,
+  emitPlaneBaseVoxel,
   emitPlaneTaps,
   emitResolveBrickResidency,
   emitRgbTaps,
   emitScalarNormalize,
   makeTraversalNodes,
+  type PlaneBuildOptions,
   type TraversalNodesPublic,
   type UniformNodeLike,
 } from "./brickNodeMaterials";
@@ -151,7 +153,9 @@ export function createIntensityPlaneMaterial(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
   data: IntensityUniformData,
+  options?: PlaneBuildOptions,
 ): IntensityPlaneBundle {
+  const oblique = options?.oblique === true;
   const t = makeTraversalNodes(pool, dataRange);
   const n = makeIntensityNodes(data);
   n.minValue.value = dataRange.minValue;
@@ -175,21 +179,19 @@ export function createIntensityPlaneMaterial(
   material.side = THREE.DoubleSide;
 
   material.fragmentNode = Fn(() => {
-    const baseVoxel = vec3(
-      uv().x.mul(uBaseShape.x),
-      uv().y.mul(uBaseShape.y),
-      uSlabBaseZ,
-    ).toVar("pxBaseVoxel");
-    emitPlaneClipDiscard(baseVoxel, clip);
+    const baseVoxel = emitPlaneBaseVoxel(uBaseShape, uSlabBaseZ, options, "pxBaseVoxel");
+    emitPlaneClipDiscard(baseVoxel, clip, { continuousZ: oblique });
 
     const accum = vec3(0.0).toVar("accum");
 
     const resolved = emitResolveBrickResidency(t, baseVoxel, uDesiredLevel, {
-      slabZ: true,
+      slabZ: !oblique,
     });
 
     If(resolved.status.greaterThanEqual(0.5), () => {
-      const raw = emitPlaneTaps(t, resolved, baseVoxel, uInterpolate, "ch", 1, (at, sfx) => [
+      // A cut samples a 3D pool, whose linear atlas filters in all three axes:
+      // no bilinear slab taps (null emits the single tap).
+      const raw = emitPlaneTaps(t, resolved, baseVoxel, oblique ? null : uInterpolate, "ch", 1, (at, sfx) => [
         emitChannelTap(t, at, n.uSlab, `ch${sfx}`),
       ])[0];
       const norm = emitNormalize(n, raw);
@@ -309,7 +311,9 @@ export function createRgbPlaneMaterial(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
   data: RgbUniformData,
+  options?: PlaneBuildOptions,
 ): RgbPlaneBundle {
+  const oblique = options?.oblique === true;
   const t = makeTraversalNodes(pool, dataRange);
   const n = makeRgbNodes(data);
   n.minValue.value = dataRange.minValue;
@@ -331,23 +335,19 @@ export function createRgbPlaneMaterial(
   material.side = THREE.DoubleSide;
 
   material.fragmentNode = Fn(() => {
-    const baseVoxel = vec3(
-      uv().x.mul(uBaseShape.x),
-      uv().y.mul(uBaseShape.y),
-      uSlabBaseZ,
-    ).toVar("pxBaseVoxel");
-    emitPlaneClipDiscard(baseVoxel, clip);
+    const baseVoxel = emitPlaneBaseVoxel(uBaseShape, uSlabBaseZ, options, "pxBaseVoxel");
+    emitPlaneClipDiscard(baseVoxel, clip, { continuousZ: oblique });
 
     const accum = vec3(0.0).toVar("accum");
 
     const resolved = emitResolveBrickResidency(t, baseVoxel, uDesiredLevel, {
-      slabZ: true,
+      slabZ: !oblique,
     });
 
     If(resolved.status.greaterThanEqual(0.5), () => {
       // ONE tap on an rgba8 atlas, three otherwise (emitRgbTaps).
       // Interpolated, each corner is still ONE tap on an rgba8 atlas.
-      const [r, g, b] = emitPlaneTaps(t, resolved, baseVoxel, uInterpolate, "ch", 3, (at, sfx) => {
+      const [r, g, b] = emitPlaneTaps(t, resolved, baseVoxel, oblique ? null : uInterpolate, "ch", 3, (at, sfx) => {
         const taps = emitRgbTaps(t, at, [n.uSlabR, n.uSlabG, n.uSlabB], `ch${sfx}`);
         return [taps.r, taps.g, taps.b];
       });

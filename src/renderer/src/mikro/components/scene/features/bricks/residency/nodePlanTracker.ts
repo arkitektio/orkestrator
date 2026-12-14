@@ -34,7 +34,12 @@ import {
   type LayerNodePlan,
   type NodeCamera,
 } from "../octree/nodePlanning";
-import { buildAffineMatrix, voxelWorldSizeOf } from "../../../platform/coords/worldTransform";
+import {
+  buildAffineMatrix,
+  isLayerObliqueToSlice,
+  voxelWorldSizeOf,
+} from "../../../platform/coords/worldTransform";
+import { slicePlaneOf } from "../../../platform/coords/slicePlane";
 import { layerClipBox, lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
 import type { ModeState } from "../../../platform/stores/modeStore";
 import type { SceneState } from "../../../platform/stores/sceneStore";
@@ -210,6 +215,10 @@ export function startNodePlanTracking({
     // that grouping — both callers must use it.
     type Derived = {
       layer: (typeof plannableLayers)[number];
+      /** The POOL's mode: the display mode, except an oblique layer in 2D,
+       * which is cut through 3D bricks (`sliced`). */
+      mode: "2D" | "3D";
+      sliced: boolean;
       levels: LevelSource[];
       geometry: NonNullable<ReturnType<typeof buildLayerLevelGeometry>>;
       spec: ReturnType<typeof resolveBrickSpec>;
@@ -219,12 +228,17 @@ export function startNodePlanTracking({
     const poolKeys = new Set<string>();
 
     for (const layer of plannableLayers) {
+      // A stack tilted against the flat view's plane cannot be shown one of its
+      // own slices at a time: in 2D it is CUT, through a 3D pool, along the
+      // plane (`isLayerObliqueToSlice`, the planner's `slicePlane`).
+      const sliced = mode === "2D" && isLayerObliqueToSlice(layer);
+      const layerMode: "2D" | "3D" = sliced ? "3D" : mode;
       const cached = derivationCache.get(layer.id);
       let entry: DerivationEntry;
       if (
         cached &&
         cached.dataArrays === layer.lens.dataset.dataArrays &&
-        cached.mode === mode &&
+        cached.mode === layerMode &&
         // Identity first (free), else the plan signature: a window-only layer
         // replacement (clim drag) must not re-derive geometry on a replan some
         // OTHER input (camera, z) triggered mid-drag.
@@ -247,11 +261,11 @@ export function startNodePlanTracking({
 
         const geometry = buildLayerLevelGeometry(layer.lens.dataset.axisNames, layer, levels);
         if (!geometry) continue;
-        const spec = resolveBrickSpec(geometry, mode);
+        const spec = resolveBrickSpec(geometry, layerMode);
         entry = {
           layer,
           dataArrays: layer.lens.dataset.dataArrays,
-          mode,
+          mode: layerMode,
           levels,
           geometry,
           spec,
@@ -270,7 +284,7 @@ export function startNodePlanTracking({
       const { levels, geometry, spec, viability } = entry;
       if (!viability.viable) {
         nextUnplannable[layer.id] = {
-          mode,
+          mode: layerMode,
           floorBytes: viability.floorBytes,
           capBytes: viability.capBytes,
         };
@@ -278,7 +292,7 @@ export function startNodePlanTracking({
       }
 
       const poolKey = buildPoolKey({
-        mode,
+        mode: layerMode,
         spec,
         geometry,
         levels,
@@ -287,7 +301,7 @@ export function startNodePlanTracking({
         valueSemantics: poolValueSemantics(layer),
       });
       poolKeys.add(poolKey);
-      derived.push({ layer, levels, geometry, spec, poolKey });
+      derived.push({ layer, mode: layerMode, sliced, levels, geometry, spec, poolKey });
     }
 
     // PASS 2 — plan each EQUIVALENCE CLASS against its pool's slot budget.
@@ -319,7 +333,8 @@ export function startNodePlanTracking({
 
     const deviceBudgetBytes = scopeVolumeBudgetBytes(viewerState.gpuBudgetShare ?? 1);
     for (const members of classes.values()) {
-      const { layer, geometry, spec } = members[0];
+      const { layer, geometry, spec, sliced } = members[0];
+      const planMode = members[0].mode;
       const slotBytes = atlasSlotBytes(spec, atlasKindForGeometry(geometry));
       const totalBrickBytes = totalBrickCount(geometry, spec) * slotBytes;
       const resolved = resolvePoolBudget({
@@ -440,7 +455,8 @@ export function startNodePlanTracking({
       // different content, and its hysteresis/ceiling would be meaningless.
       const prevCompatible =
         prevRepresentative !== null &&
-        prevRepresentative.mode === mode &&
+        prevRepresentative.mode === planMode &&
+        (prevRepresentative.sliced ?? false) === sliced &&
         prevRepresentative.sliceSignature === buildSliceSignature(layer, selectionsFor(viewerState, layer.id));
       // The crop box is scene-wide and the affine is part of the class
       // signature, so one voxel box serves every member of the class.
@@ -457,10 +473,16 @@ export function startNodePlanTracking({
         layer,
         geometry,
         spec,
-        mode,
+        mode: planMode,
         viewRange: viewerState.layerViewRanges[layer.id],
         clipBox,
         camera,
+        // The cut through an oblique layer: the world plane at the slider, in
+        // the layer's lattice. No z yet (nothing has set one) → no plane, and
+        // the planner plans nothing for it rather than the whole stack.
+        slicePlane: sliced
+          ? slicePlaneOf(buildAffineMatrix(layer), viewerState.currentZ ?? Number.NaN)
+          : null,
         lodBias: viewerState.lodBias,
         currentZ: viewerState.currentZ,
         dimSelections: selectionsFor(viewerState, layer.id),
@@ -480,7 +502,8 @@ export function startNodePlanTracking({
         // is a few dozen bricks, the root backdrop is fetched first whatever
         // else the plan holds, and a slab that waited for an interaction to
         // sharpen read as stuck.
-        decodeBudgetBytes: mode === "3D" && prevRepresentative?.mode !== "3D" ? 0 : undefined,
+        decodeBudgetBytes:
+          mode === "3D" && prevRepresentative?.mode !== "3D" ? 0 : undefined,
         chargePhase: planChargePhase(spec.border),
         anisoLod: true,
         previousBudgetMinLevel: prevCompatible ? prevRepresentative.budgetMinLevel : undefined,

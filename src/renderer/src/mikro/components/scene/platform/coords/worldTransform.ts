@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { LATTICE_CENTRE } from "@/core/data/scene/coords/transformGraph";
 import type { LayerState } from "../model/layerModel";
 import { layerVoxelBox } from "./layerVoxelBox";
+import { isObliqueToSlice, sliceStepOf, worldZRangeOfBox } from "./slicePlane";
 
 /**
  * Convert a raw affine matrix (number[][]) to a THREE.Matrix4.
@@ -133,26 +134,58 @@ export function voxelToPhysicalZ(
 }
 
 /**
+ * Whether the flat view's plane cannot show this layer one of its own slices at a
+ * time — its stack is tilted against world z (`isObliqueToSlice`), so the plane
+ * is cut through its bricks instead. Only a real stack can be: a single plane (no
+ * z axis, or one slice) is drawn as it is.
+ */
+export function isLayerObliqueToSlice(layer: LayerState): boolean {
+  const zSize = getLayerZSize(layer);
+  if (zSize == null || zSize <= 1) return false;
+  return isObliqueToSlice(buildAffineMatrix(layer), layerVoxelBox(layer));
+}
+
+/**
+ * The world z a layer's stack covers, and in how many steps: the slider's share
+ * of one layer. A stack parallel to the plane spans its first to last slice
+ * CENTRE in `zSize - 1` steps, as it always has; an oblique one spans its box
+ * corner to corner, in steps of `sliceStepOf`. Null for a layer with no stack.
+ */
+export function layerZSpan(
+  layer: LayerState,
+): { min: number; max: number; steps: number; oblique: boolean } | null {
+  const zSize = getLayerZSize(layer);
+  if (zSize === null || zSize <= 1) return null;
+  const affine = buildAffineMatrix(layer);
+  const box = layerVoxelBox(layer);
+  if (isObliqueToSlice(affine, box)) {
+    const [min, max] = worldZRangeOfBox(affine, box);
+    const step = sliceStepOf(affine);
+    const steps = step > 0 ? Math.max(1, Math.round((max - min) / step)) : 1;
+    return { min, max, steps, oblique: true };
+  }
+  const first = getLayerZStart(layer);
+  const z0 = voxelToPhysicalZ(affine, first);
+  const zEnd = voxelToPhysicalZ(affine, first + zSize - 1);
+  return { min: Math.min(z0, zEnd), max: Math.max(z0, zEnd), steps: zSize - 1, oblique: false };
+}
+
+/**
  * Whether a layer's physical Z span excludes the current viewing plane, i.e. the
  * layer has no data at `currentZ`. Layers without a Z dimension (or a single Z
  * slice) are never out-of-plane. Uses a half-voxel tolerance so the boundary
- * slices still count as in-plane. Mirrors how `ZSliderPanel` derives per-layer
- * physical Z ranges.
+ * slices still count as in-plane (an oblique layer's span is already its box's,
+ * corner to corner). Mirrors how `ZSliderPanel` derives per-layer physical Z
+ * ranges.
  */
 export function isLayerOutOfPlane(
   layer: LayerState,
   currentZ: number,
 ): boolean {
-  const zSize = getLayerZSize(layer);
-  if (zSize == null || zSize <= 1) return false;
-  const affine = buildAffineMatrix(layer);
-  const first = getLayerZStart(layer);
-  const z0 = voxelToPhysicalZ(affine, first);
-  const zEnd = voxelToPhysicalZ(affine, first + zSize - 1);
-  const min = Math.min(z0, zEnd);
-  const max = Math.max(z0, zEnd);
-  const tol = Math.abs(zEnd - z0) / Math.max(1, zSize - 1) / 2;
-  return currentZ < min - tol || currentZ > max + tol;
+  const span = layerZSpan(layer);
+  if (!span) return false;
+  const tol = span.oblique ? 0 : (span.max - span.min) / Math.max(1, span.steps) / 2;
+  return currentZ < span.min - tol || currentZ > span.max + tol;
 }
 
 /** The flat view's z axis: world µm extent plus the size of one z step. */
@@ -180,15 +213,11 @@ export function sceneZExtent(layers: readonly LayerState[]): SceneZExtent | null
   let maxVoxelSpan = 0;
 
   for (const layer of layers) {
-    const zSize = getLayerZSize(layer);
-    if (zSize === null || zSize <= 1) continue;
-    const affine = buildAffineMatrix(layer);
-    const first = getLayerZStart(layer);
-    const z0 = voxelToPhysicalZ(affine, first);
-    const zEnd = voxelToPhysicalZ(affine, first + zSize - 1);
-    min = Math.min(min, z0, zEnd);
-    max = Math.max(max, z0, zEnd);
-    maxVoxelSpan = Math.max(maxVoxelSpan, zSize - 1);
+    const span = layerZSpan(layer);
+    if (!span) continue;
+    min = Math.min(min, span.min);
+    max = Math.max(max, span.max);
+    maxVoxelSpan = Math.max(maxVoxelSpan, span.steps);
   }
 
   if (maxVoxelSpan === 0) return null;
@@ -208,12 +237,11 @@ export function sceneZExtent(layers: readonly LayerState[]): SceneZExtent | null
 export function finestLayerZStep(layers: readonly LayerState[]): number | null {
   let finest = Infinity;
   for (const layer of layers) {
-    const zSize = getLayerZSize(layer);
-    if (zSize === null || zSize <= 1) continue;
-    const affine = buildAffineMatrix(layer);
-    const span = Math.abs(voxelToPhysicalZ(affine, zSize - 1) - voxelToPhysicalZ(affine, 0));
-    if (span <= 0) continue;
-    finest = Math.min(finest, span / (zSize - 1));
+    const span = layerZSpan(layer);
+    if (!span) continue;
+    const range = span.max - span.min;
+    if (range <= 0) continue;
+    finest = Math.min(finest, range / span.steps);
   }
   return Number.isFinite(finest) ? finest : null;
 }

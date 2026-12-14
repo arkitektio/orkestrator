@@ -7,6 +7,12 @@ import {
 } from "./viewportPlanning";
 import { affineToMatrix4, latticeZToSlice } from "../../../platform/coords/worldTransform";
 import type { LayerState } from "../../../platform/model/layerModel";
+import {
+  boxPlanePolygon,
+  boxTouchesPlane,
+  polygonBounds,
+  type SlicePlane,
+} from "../../../platform/coords/slicePlane";
 import type { LayerViewRange } from "../../../platform/visibility/visibility";
 import { atlasKindForGeometry, atlasSlotBytes, decodedBytesPerVoxel } from "./atlasFormat";
 import type { BrickSpec } from "./brickSpec";
@@ -117,6 +123,12 @@ export type LayerNodePlan = {
   refineBudgetBytes: number;
   /** 2D only: base-voxel z of the displayed slab (null in 3D / no z axis). */
   slabZ: number | null;
+  /**
+   * Planned for a CUT: a 3D pool, but only the bricks the flat view's plane
+   * passes through (`PlanLayerNodesInput.slicePlane`) — an oblique layer in 2D.
+   * Absent on every other plan.
+   */
+  sliced?: boolean;
   nodes: PlannedNode[];
   planBytes: number;
 };
@@ -214,6 +226,14 @@ export type PlanLayerNodesInput = {
   viewRange: LayerViewRange | undefined;
   /** 3D only; null falls back to the orthographic footprint (viewRange.scale). */
   camera: NodeCamera | null;
+  /**
+   * 3D mode only: plan a CUT, not a volume — the plane (in base voxels) the flat
+   * view shows through a layer tilted against it (`platform/coords/slicePlane`).
+   * Only bricks the plane passes through are planned, the visible region shrinks
+   * to the cut's bounding box (so the decode floor prices the cut, not the stack
+   * behind it), and refinement uses the plane's LOD threshold, as a slab does.
+   */
+  slicePlane?: SlicePlane | null;
   lodBias: number;
   currentZ: number | undefined;
   /** Scene-wide dim-slider selections (t, tau, …) — signature input only. */
@@ -485,6 +505,7 @@ export function planLayerNodes({
   mode,
   viewRange,
   camera,
+  slicePlane: slicePlaneInput = null,
   lodBias,
   currentZ,
   dimSelections,
@@ -506,9 +527,12 @@ export function planLayerNodes({
   const numLevels = levels.length;
   const coarsest = numLevels - 1;
   const { zPos } = geometry.axes;
+  // A cut is a 3D plan by construction (its pool holds 3D bricks).
+  const slicePlane = mode === "3D" ? slicePlaneInput : null;
 
   const empty = (targetLevel: number, slabZ: number | null): LayerNodePlan => ({
     mode,
+    ...(slicePlane ? { sliced: true } : {}),
     sliceSignature,
     targetLevel,
     budgetMinLevel: coarsest,
@@ -664,6 +688,32 @@ export function planLayerNodes({
     // (P26). No view range yet → the box itself is the visible region.
     visibleBox = visibleBox ? intersectBoxes(visibleBox, clipBox) : clipBox;
     if (strictBox) strictBox = intersectBoxes(strictBox, clipBox);
+  }
+  if (slicePlane) {
+    // A cut needs what the plane passes through, not the depth behind it: the
+    // region shrinks to the bounding box of the plane's polygon in it (a voxel
+    // of slack for the filter's reach), and a plane that misses the layer plans
+    // nothing — the slider is past this layer's corner.
+    const region: VoxelBox = visibleBox ?? {
+      min: [0, 0, 0],
+      max: [baseShape[0], baseShape[1], baseShape[2]],
+    };
+    const bounds = polygonBounds(boxPlanePolygon(region, slicePlane));
+    if (!bounds) return empty(coarsest, null);
+    const cut: VoxelBox = {
+      min: [
+        Math.max(0, bounds.min[0] - 1),
+        Math.max(0, bounds.min[1] - 1),
+        Math.max(0, bounds.min[2] - 1),
+      ],
+      max: [
+        Math.min(baseShape[0], bounds.max[0] + 1),
+        Math.min(baseShape[1], bounds.max[1] + 1),
+        Math.min(baseShape[2], bounds.max[2] + 1),
+      ],
+    };
+    visibleBox = intersectBoxes(region, cut);
+    if (strictBox) strictBox = intersectBoxes(strictBox, cut);
   }
 
   // --- Budget floor on refinement -------------------------------------------
@@ -882,7 +932,7 @@ export function planLayerNodes({
     const finerScale = levels[level - 1].scale;
     // LOD hysteresis (see `previousKeepKeys`): a node refined last plan holds
     // within the slack band; a node that was not needs the full threshold.
-    const unlock = mode === "2D" ? PLANE_LOD_THRESHOLD : 1;
+    const unlock = mode === "2D" || slicePlane ? PLANE_LOD_THRESHOLD : 1;
     const threshold = previousKeepKeys?.has(key) ? unlock / LOD_HYSTERESIS : unlock;
     return footprintPxOf(baseBox) * finerFactorOf(finerScale, baseBox) * lodBias >= threshold;
   };
@@ -1042,6 +1092,9 @@ export function planLayerNodes({
 
   const nodeVisible = (baseBox: VoxelBox): boolean => {
     if (visibleBox && !boxesOverlap(baseBox, visibleBox)) return false;
+    // A cut reads only where the plane is: half a voxel of slack, the reach of
+    // a sample's own cell.
+    if (slicePlane && !boxTouchesPlane(baseBox, slicePlane, 0.5)) return false;
     // Dilated, not strict: an exact test has no hysteresis, so a node on a side
     // plane flips in and out on sub-pixel camera motion and its brick is
     // evicted and refetched each time — the flicker at the viewport edges.
@@ -1287,6 +1340,7 @@ export function planLayerNodes({
     planBudgetBytes: maxPlanBytes,
     refineBudgetBytes,
     slabZ: slabZOut,
+    ...(slicePlane ? { sliced: true } : {}),
     nodes,
     planBytes,
   };
@@ -1322,6 +1376,7 @@ export function sameNodePlan(a: LayerNodePlan, b: LayerNodePlan): boolean {
     a.targetLevel === b.targetLevel &&
     a.budgetMinLevel === b.budgetMinLevel &&
     a.slabZ === b.slabZ &&
+    (a.sliced ?? false) === (b.sliced ?? false) &&
     a.nodes.length === b.nodes.length &&
     a.nodes.every((node, i) => node.key === b.nodes[i].key && node.role === b.nodes[i].role)
   );
