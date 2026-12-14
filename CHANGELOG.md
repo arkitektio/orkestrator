@@ -1,3 +1,13 @@
+# [8.68.0](https://github.com/arkitektio/orkestrator/compare/v8.67.0...v8.68.0) (2026-12-14)
+
+
+### Features
+
+* atlas structures read from the structure table ([adf2384](https://github.com/arkitektio/orkestrator/commit/adf23844bae2736225f6a75e35b53bb802b71290))
+* draw a layer placed per region once per region ([37204c3](https://github.com/arkitektio/orkestrator/commit/37204c3a6609b206139ed34cb623c6a5acdb016d))
+* elektro fit specs: pick what a fit may change on the model, run fits by spec ([83d190f](https://github.com/arkitektio/orkestrator/commit/83d190f9233411fc5dd87d4ecb3aafda1c61cd27))
+* zoom to a label by its mask's box table, with a shareable label link ([e5e7ea1](https://github.com/arkitektio/orkestrator/commit/e5e7ea1d1d2f13beb1aca390fa9d424ca68dc186))
+
 # [8.67.0](https://github.com/arkitektio/orkestrator/compare/v8.66.0...v8.67.0) (2026-12-14)
 
 
