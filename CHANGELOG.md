@@ -1,3 +1,10 @@
+# [8.67.0](https://github.com/arkitektio/orkestrator/compare/v8.66.0...v8.67.0) (2026-12-14)
+
+
+### Features
+
+* **elektro:** fit specs on the neuron model page ([d03df40](https://github.com/arkitektio/orkestrator/commit/d03df401cd040cb187ebb0d76339ebd2bc56dd24))
+
 # [8.66.0](https://github.com/arkitektio/orkestrator/compare/v8.65.0...v8.66.0) (2026-12-14)
 
 
