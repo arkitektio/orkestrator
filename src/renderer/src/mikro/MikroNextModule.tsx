@@ -81,6 +81,7 @@ export const MikroNextModule = () => {
         {/* Three segments, so it cannot be mistaken for arrayDatasets/:id. */}
         <Route path="arraydatasets/spec/:spec" element={<ArrayDatasetSpecPage />} />
         <Route path="arraydatasets/:id" element={<ArrayDatasetPage />} />
+        <Route path="arraydatasets/:id/labels/:label" element={<ArrayDatasetPage />} />
         <Route path="arraydatasets" element={<ArrayDatasetsPage />} />
         <Route
           path="coordinatesystems/:id"

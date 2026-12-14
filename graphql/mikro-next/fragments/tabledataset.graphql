@@ -23,6 +23,11 @@ fragment TableDatasetColumn on Column {
   nodeReferences {
     id
   }
+  # A BOUND column's side of each label's box, along an axis of the keying mask.
+  bounds {
+    axis
+    side
+  }
 }
 
 fragment ListTableDataset on TableDataset {

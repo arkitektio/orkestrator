@@ -2136,6 +2136,12 @@ export enum BootstrapLayerKind {
   Volume = 'VOLUME'
 }
 
+/** Which side of a box a BOUND column holds, in level-0 voxels of the keying mask: MIN inclusive, MAX exclusive (slice bounds) */
+export enum BoundSide {
+  Max = 'MAX',
+  Min = 'MIN'
+}
+
 /** An axis-aligned bounding box, as a min and a max corner */
 export type BoundingBox = {
   __typename?: 'BoundingBox';
@@ -3029,6 +3035,8 @@ export type ColorStopInput = {
 export type Column = {
   __typename?: 'Column';
   axisType?: Maybe<AxisType>;
+  /** For a BOUND column: the keying mask's axis it bounds and which side, in level-0 voxels (MIN inclusive, MAX exclusive) */
+  bounds?: Maybe<ColumnBounds>;
   description?: Maybe<Scalars['String']['output']>;
   dtype: Scalars['String']['output'];
   id: Scalars['ID']['output'];
@@ -3051,6 +3059,19 @@ export type Column = {
   variesOver?: Maybe<Array<Scalars['String']['output']>>;
 };
 
+/** Which side of the row's box a BOUND column holds, along an axis of the keying mask */
+export type ColumnBounds = {
+  __typename?: 'ColumnBounds';
+  axis: Scalars['String']['output'];
+  side: BoundSide;
+};
+
+/** Which side of the row's box a BOUND column holds, along which axis of the mask keying the table */
+export type ColumnBoundsInput = {
+  axis: Scalars['String']['input'];
+  side: BoundSide;
+};
+
 /** The fields a COLUMN member of a colour picker entry reads. Published for codegen; the wire type is the flat LabelColorByInput / MeshColorByInput / NetworkColorByInput */
 export type ColumnColorByInput = {
   colormap?: InputMaybe<ColorMap>;
@@ -3065,7 +3086,7 @@ export type ColumnColorByInput = {
 
 /** Which kind of control a column admits, derived from its declared role. The one split that decides how a value becomes a colour and how it is filtered -- published here so a picker renders the control the write path will actually accept. */
 export enum ColumnControl {
-  /** The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR and PARENT. */
+  /** The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR, PARENT and BOUND. */
   Categorical = 'CATEGORICAL',
   /** The values are measured and ordered, so they take a colormap over their range and a `min`/`max` bound. Roles COORDINATE and ATTRIBUTE. */
   Measure = 'MEASURE'
@@ -3074,6 +3095,7 @@ export enum ColumnControl {
 /** One column of the table -- THE one declaration a column gets. **Every column of the Parquet is declared, and the declaration is checked against the file** -- same names, same order, same types -- so a declaration that has drifted from the data is refused rather than stored. That check is the whole reason `name` is here: it is a fact about the file, and stating it is how a caller says which file they think they are describing. `dtype` is **optional** -- the server read every column's type off the Parquet when the upload finished, so it is checked when given and taken from the file when not. Given, it is a **DuckDB** type name (`BIGINT`, `DOUBLE`, `VARCHAR`), not a pandas one where a float64 is a `double`. A non-null `axisType` makes the column an axis of the table's own space; **the axis-typed columns, in this list's (= the file's) order, ARE the space** -- a table has no byte order, its axes are named columns, and an edge wanting a different order states its own `inputAxes`/`outputAxes`. `identifiedBy` says what the values are, for an axis and a data column alike */
 export type ColumnInput = {
   axisType?: InputMaybe<AxisType>;
+  bounds?: InputMaybe<ColumnBoundsInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   dtype?: InputMaybe<Scalars['String']['input']>;
   identifiedBy?: Array<IdentificationInput>;
@@ -3110,6 +3132,8 @@ export type ColumnOptionJoinStep = {
 export enum ColumnRole {
   /** A measurement or property column — area, an intensity, a marker level. Data only; it does not place the row. */
   Attribute = 'ATTRIBUTE',
+  /** One side of the row's box along one axis of the mask keying the table (`bounds`), in its level-0 voxels: MIN inclusive, MAX exclusive. Paired per axis; together they say where each label lies, so a client crops to it. */
+  Bound = 'BOUND',
   /** A per-row color, or a value a layer colors the rows by. */
   Color = 'COLOR',
   /** A spatial or temporal column whose values are coordinates. The coordinate columns become the axes of the table's own coordinate system, which is what makes the table placeable. */
@@ -3120,7 +3144,7 @@ export enum ColumnRole {
   Id = 'ID',
   /** A per-row text label. */
   Label = 'LABEL',
-  /** The row's parent, named by the table's row key (its ID column, else its one INDEX coordinate column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it. */
+  /** The row's parent, named by the table's row key (its one INDEX coordinate column, else its ID column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it. */
   Parent = 'PARENT',
   /** Groups rows into a trajectory. Required to render a table as tracks. */
   TrackId = 'TRACK_ID'
@@ -18854,6 +18878,8 @@ export type TableDatasetFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the tables this dataset keys: a label mask whose pixel values are their row ids (a DATASET identification at creation). Not `dataset`, which follows derivation edges */
+  keyedBy?: InputMaybe<Scalars['ID']['input']>;
   /** The tables measured from this data (its MEASURED derivation edges), and by default from what was made from it */
   measuredFrom?: InputMaybe<MeasuredFromInput>;
   name?: InputMaybe<StrFilterLookup>;
@@ -18876,6 +18902,8 @@ export type TableDatasetOrder =
 
 /** What a table structurally is, materialized from its declared columns at creation; a table lens answers the same vocabulary over what its windows leave free -- a coordinate column a window pins to one value (min == max) no longer counts, so one frame of a tracking result is not TIMED. Specs stack: a tracking result is POINTS_2D, TIMED and TRACKED at once. Exactly one placement member (RECORDS/POINTS_1D/POINTS_2D/POINTS_3D/POINTS_ND) ever holds; the others are modifiers, one per fact the schema declares, and SERIES for a table that is one value against one measured coordinate. Declared, not measured: where an array's spec counts an axis only when it has more than one position, a table's is read off its schema alone, because the server never scans the rows. */
 export enum TableDatasetSpec {
+  /** Declares BOUND columns: each row's box in the grid of the mask keying the table, so a label can be cropped to. */
+  Boxed = 'BOXED',
   /** Two INDEX coordinate columns hold node ids of one network collection: one row per edge, (source, target) in column order. */
   EdgeTable = 'EDGE_TABLE',
   /** Declares a GROUP_ID column: rows group into connected objects that are not trajectories -- the nodes of one arbor, the points of one cluster. */
@@ -23454,7 +23482,7 @@ export type FabriksStoreFragment = { __typename?: 'FabriksStore', id: string, ke
 
 export type KonnektionStoreFragment = { __typename?: 'KonnektionStore', id: string, key: string, bucket: string, path: string, specVersion?: string | null, grid?: any | null, encoding?: any | null, axes?: Array<string> | null, counts?: any | null, files?: any | null, attributes?: any | null };
 
-export type TableDatasetColumnFragment = { __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null };
+export type TableDatasetColumnFragment = { __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null, bounds?: { __typename?: 'ColumnBounds', axis: string, side: BoundSide } | null };
 
 export type ListTableDatasetFragment = { __typename?: 'TableDataset', id: string, name: string, description?: string | null, axisNames: Array<string> };
 
@@ -29732,6 +29760,13 @@ export type GetListTableDatasetQuery = { __typename?: 'Query', tableDataset: (
     & ListTableDatasetFragment
   ) };
 
+export type GetLabelBoxTablesQueryVariables = Exact<{
+  mask: Scalars['ID']['input'];
+}>;
+
+
+export type GetLabelBoxTablesQuery = { __typename?: 'Query', tableDatasets: Array<{ __typename?: 'TableDataset', id: string, name: string, store: { __typename?: 'ParquetStore', id: string }, columns: Array<{ __typename?: 'Column', name: string, role: ColumnRole, axisType?: AxisType | null, bounds?: { __typename?: 'ColumnBounds', axis: string, side: BoundSide } | null }> }> };
+
 export type ListMikroTrashesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -30205,6 +30240,10 @@ export const TableDatasetColumnFragmentDoc = gql`
   }
   nodeReferences {
     id
+  }
+  bounds {
+    axis
+    side
   }
 }
     `;
@@ -51103,6 +51142,54 @@ export function useGetListTableDatasetLazyQuery(baseOptions?: ApolloReactHooks.L
 export type GetListTableDatasetQueryHookResult = ReturnType<typeof useGetListTableDatasetQuery>;
 export type GetListTableDatasetLazyQueryHookResult = ReturnType<typeof useGetListTableDatasetLazyQuery>;
 export type GetListTableDatasetQueryResult = Apollo.QueryResult<GetListTableDatasetQuery, GetListTableDatasetQueryVariables>;
+export const GetLabelBoxTablesDocument = gql`
+    query GetLabelBoxTables($mask: ID!) {
+  tableDatasets(filters: {keyedBy: $mask, spec: [BOXED]}) {
+    id
+    name
+    store {
+      id
+    }
+    columns {
+      name
+      role
+      axisType
+      bounds {
+        axis
+        side
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetLabelBoxTablesQuery__
+ *
+ * To run a query within a React component, call `useGetLabelBoxTablesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetLabelBoxTablesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetLabelBoxTablesQuery({
+ *   variables: {
+ *      mask: // value for 'mask'
+ *   },
+ * });
+ */
+export function useGetLabelBoxTablesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetLabelBoxTablesQuery, GetLabelBoxTablesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetLabelBoxTablesQuery, GetLabelBoxTablesQueryVariables>(GetLabelBoxTablesDocument, options);
+      }
+export function useGetLabelBoxTablesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetLabelBoxTablesQuery, GetLabelBoxTablesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetLabelBoxTablesQuery, GetLabelBoxTablesQueryVariables>(GetLabelBoxTablesDocument, options);
+        }
+export type GetLabelBoxTablesQueryHookResult = ReturnType<typeof useGetLabelBoxTablesQuery>;
+export type GetLabelBoxTablesLazyQueryHookResult = ReturnType<typeof useGetLabelBoxTablesLazyQuery>;
+export type GetLabelBoxTablesQueryResult = Apollo.QueryResult<GetLabelBoxTablesQuery, GetLabelBoxTablesQueryVariables>;
 export const ListMikroTrashesDocument = gql`
     query ListMikroTrashes {
   trashes {

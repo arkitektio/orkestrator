@@ -31,6 +31,7 @@ import { LENS_BUTTON, RemoveLayerButton } from "../../platform/layerui/LayerCard
 import { LensButton } from "../../platform/layerui/LensButton";
 import { LayerNamePopover } from "../../platform/layerui/LayerNamePopover";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
+import { ZoomToLabelSection } from "../../../labels/ZoomToLabel";
 
 /**
  * The card for a `LabelLayer` — an array whose values are discrete object ids
@@ -410,6 +411,8 @@ export const LabelLayerCard = memo(
           persistEntries={persistRender}
           persistPick={persistSetting}
         />
+
+        <ZoomToLabelSection key={layer.lens.dataset.id} mask={layer.lens.dataset.id} />
 
         <OpacityRow
           opacity={layer.opacity ?? 1}

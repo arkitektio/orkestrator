@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useParams } from 'react-router-dom'
 import { AtlasSection } from "../components/atlas/AtlasSection";
 import { asDetailQueryRoute } from '@/core/layout/routes/DetailQueryRoute'
 import { Sidebars } from '@/core/layout/Sidebars'
@@ -11,6 +12,7 @@ import { DatasetBackdrop } from '../components/arraydataset/DatasetBackdrop'
 import { MoveToFolderButton } from '../components/folder/MoveToFolderButton'
 import { INVERTED, InvertedText } from '../components/lens/InvertedText'
 import { Scene } from '../components/scene/Scene'
+import { FocusLabelOnMount } from '../components/labels/FocusLabelOnMount'
 import { SceneSwitcher } from '../components/scene/SceneSwitcher'
 import { sceneSidebarTabs, useWorkspaceScene, WorkspaceViewport } from '../components/scene/workspaceScene'
 import { DatasetFacts, DatasetLineage } from '../components/sidebars/DatasetInfoSidebar'
@@ -95,6 +97,9 @@ const DatasetTitleOverlay = ({
  */
 export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ data }) => {
   const dataset = data.arrayDataset
+  // `/arraydatasets/:id/labels/:label`: land zoomed in on one label of this mask.
+  const labelParam = useParams<{ label?: string }>().label
+  const label = labelParam !== undefined && /^\d+$/.test(labelParam) ? Number(labelParam) : null
   const { activeSceneId, selectScene, scene, sceneLoading } = useWorkspaceScene({
     scenes: dataset.scenes,
     // A nomination need not be one of `scenes` (it may stage the dataset's
@@ -167,6 +172,7 @@ export const ArrayDatasetPage = asDetailQueryRoute(useGetArrayDatasetQuery, ({ d
               />
             }
           />
+          {label !== null && <FocusLabelOnMount key={label} mask={dataset.id} label={label} />}
           <DatasetTitleOverlay
             dataset={dataset}
             activeSceneId={activeSceneId}

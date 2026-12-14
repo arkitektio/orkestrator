@@ -2817,6 +2817,14 @@ enum BootstrapLayerKind {
   VOLUME
 }
 
+"""
+Which side of a box a BOUND column holds, in level-0 voxels of the keying mask: MIN inclusive, MAX exclusive (slice bounds)
+"""
+enum BoundSide {
+  MAX
+  MIN
+}
+
 """An axis-aligned bounding box, as a min and a max corner"""
 type BoundingBox {
   """The upper corner, in the coordinate order of the coordinate system"""
@@ -3977,6 +3985,11 @@ One declared column of a table dataset: its name, dtype and role. A COORDINATE c
 """
 type Column {
   axisType: AxisType
+
+  """
+  For a BOUND column: the keying mask's axis it bounds and which side, in level-0 voxels (MIN inclusive, MAX exclusive)
+  """
+  bounds: ColumnBounds
   description: String
   dtype: String!
   id: ID!
@@ -4018,6 +4031,22 @@ type Column {
 }
 
 """
+Which side of the row's box a BOUND column holds, along an axis of the keying mask
+"""
+type ColumnBounds {
+  axis: String!
+  side: BoundSide!
+}
+
+"""
+Which side of the row's box a BOUND column holds, along which axis of the mask keying the table
+"""
+input ColumnBoundsInput {
+  axis: String!
+  side: BoundSide!
+}
+
+"""
 The fields a COLUMN member of a colour picker entry reads. Published for codegen; the wire type is the flat LabelColorByInput / MeshColorByInput / NetworkColorByInput
 """
 input ColumnColorByInput {
@@ -4036,7 +4065,7 @@ Which kind of control a column admits, derived from its declared role. The one s
 """
 enum ColumnControl {
   """
-  The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR and PARENT.
+  The values name things rather than measuring them, so they take an explicit value-to-colour map and a `values` set. A colormap or a bound over them would impose an order they do not have. Roles ID, TRACK_ID, LABEL, COLOR, PARENT and BOUND.
   """
   CATEGORICAL
 
@@ -4051,6 +4080,7 @@ One column of the table -- THE one declaration a column gets. **Every column of 
 """
 input ColumnInput {
   axisType: AxisType = null
+  bounds: ColumnBoundsInput = null
   description: String = null
   dtype: String = null
   identifiedBy: [IdentificationInput!]! = []
@@ -4108,6 +4138,11 @@ enum ColumnRole {
   """
   ATTRIBUTE
 
+  """
+  One side of the row's box along one axis of the mask keying the table (`bounds`), in its level-0 voxels: MIN inclusive, MAX exclusive. Paired per axis; together they say where each label lies, so a client crops to it.
+  """
+  BOUND
+
   """A per-row color, or a value a layer colors the rows by."""
   COLOR
 
@@ -4128,7 +4163,7 @@ enum ColumnRole {
   LABEL
 
   """
-  The row's parent, named by the table's row key (its ID column, else its one INDEX coordinate column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it.
+  The row's parent, named by the table's row key (its one INDEX coordinate column, else its ID column) and of the same type; null for a root. Makes the table a tree (an atlas's structures, a lineage). The server never reads it: callers walk it.
   """
   PARENT
 
@@ -22793,6 +22828,11 @@ input TableDatasetFilter {
   inCollaboration: ID
 
   """
+  Filter to the tables this dataset keys: a label mask whose pixel values are their row ids (a DATASET identification at creation). Not `dataset`, which follows derivation edges
+  """
+  keyedBy: ID
+
+  """
   The tables measured from this data (its MEASURED derivation edges), and by default from what was made from it
   """
   measuredFrom: MeasuredFromInput
@@ -22832,6 +22872,11 @@ input TableDatasetOrder @oneOf {
 What a table structurally is, materialized from its declared columns at creation; a table lens answers the same vocabulary over what its windows leave free -- a coordinate column a window pins to one value (min == max) no longer counts, so one frame of a tracking result is not TIMED. Specs stack: a tracking result is POINTS_2D, TIMED and TRACKED at once. Exactly one placement member (RECORDS/POINTS_1D/POINTS_2D/POINTS_3D/POINTS_ND) ever holds; the others are modifiers, one per fact the schema declares, and SERIES for a table that is one value against one measured coordinate. Declared, not measured: where an array's spec counts an axis only when it has more than one position, a table's is read off its schema alone, because the server never scans the rows.
 """
 enum TableDatasetSpec {
+  """
+  Declares BOUND columns: each row's box in the grid of the mask keying the table, so a label can be cropped to.
+  """
+  BOXED
+
   """
   Two INDEX coordinate columns hold node ids of one network collection: one row per edge, (source, target) in column order.
   """

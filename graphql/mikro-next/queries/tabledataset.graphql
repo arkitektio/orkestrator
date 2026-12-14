@@ -165,3 +165,23 @@ query GetListTableDataset($id: ID!) {
     }
   }
 }
+
+# The BOXED tables a mask keys: each label's box in the mask's grid (`/arraydatasets/:id/labels/:label`).
+query GetLabelBoxTables($mask: ID!) {
+  tableDatasets(filters: { keyedBy: $mask, spec: [BOXED] }) {
+    id
+    name
+    store {
+      id
+    }
+    columns {
+      name
+      role
+      axisType
+      bounds {
+        axis
+        side
+      }
+    }
+  }
+}
