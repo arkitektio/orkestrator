@@ -20,7 +20,6 @@ import {
   type ProjectReadoutsQuery,
   type ReadoutCandidateFragment,
   type ReadoutDraftInput,
-  ReadoutGrain,
   type ReadoutMeasureFragment,
   ReadoutPick,
   ReadoutSource,
@@ -31,7 +30,6 @@ import {
 } from "../api/graphql";
 import { MeasureRows } from "../components/entity/MeasureRows";
 import {
-  AGGREGATE_LABELS,
   attributesOf,
   blankPath,
   featuresOf,
@@ -167,19 +165,18 @@ const Provenance = ({ shown, picked, form }: { shown: ShownRow[]; picked: Picked
         </span>
         {row.candidates.length === 0 && <span className="text-xs text-muted-foreground">None: change a step, or check its data.</span>}
         {row.candidates.map((candidate) => {
-          const app = candidate.table.creatorClient?.app ?? null;
-          const version = candidate.table.creatorClient?.version ?? null;
-          const reading = found?.table.id === candidate.table.id;
+          const { app, version } = candidate;
+          const reading = found?.id === candidate.id;
           return (
-            <div key={candidate.table.id} className={cn("grid gap-1 rounded-md border p-2", reading && "border-primary")}>
+            <div key={candidate.id} className={cn("grid gap-1 rounded-md border p-2", reading && "border-primary")}>
               <div className="flex items-center gap-2">
-                <MikroTableDataset.DetailLink object={candidate.table} className="font-medium hover:underline">
-                  {candidate.table.name}
+                <MikroTableDataset.DetailLink object={candidate} className="font-medium hover:underline">
+                  {candidate.name}
                 </MikroTableDataset.DetailLink>
                 {reading && <Chip>read</Chip>}
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {app ? `${app}${version ? ` ${version}` : ""}` : "made by hand"} · <When at={candidate.table.createdAt} />
+                {app ? `${app}${version ? ` ${version}` : ""}` : "made by hand"} · <When at={candidate.createdAt} />
               </div>
               {app && row.candidates.length > 1 && (
                 <Button type="button" size="sm" variant="outline" className="h-6 justify-self-start text-xs" onClick={() => onlyApp(app)}>
@@ -205,11 +202,11 @@ const Provenance = ({ shown, picked, form }: { shown: ShownRow[]; picked: Picked
   );
 };
 
-const ColumnHeader = ({ measure, instances }: { measure: ReadoutMeasureFragment; instances: boolean }) => (
+const ColumnHeader = ({ measure }: { measure: ReadoutMeasureFragment }) => (
   <span
     title={
       measure.source === ReadoutSource.Table
-        ? `${instances ? "" : `${AGGREGATE_LABELS[measure.aggregate]} of `}column ${measure.sourceKey} of the table the path ends at`
+        ? `Column ${measure.sourceKey} of the table the path ends at, row by row`
         : measure.feature
     }
   >
@@ -313,24 +310,6 @@ const RowRule = ({
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <span className="flex items-center gap-2">
-          <span className="text-muted-foreground">One row per</span>
-          <Controller
-            control={form.control}
-            name="path.grain"
-            render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger className="h-8 w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ReadoutGrain.Member}>member</SelectItem>
-                  <SelectItem value={ReadoutGrain.Instance}>row of that table</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </span>
-        <span className="flex items-center gap-2">
           <span className="text-muted-foreground">When it ends at several tables,</span>
           <Controller
             control={form.control}
@@ -394,7 +373,6 @@ const Builder = ({ project }: { project: Project }) => {
   const table = (data ?? previousData)?.readoutTable;
   const shown = useShownRows(table?.rows ?? []);
   const [picked, setPicked] = useState<Picked | null>(null);
-  const instances = values.path.grain === ReadoutGrain.Instance;
 
   const options: StepOptions = useMemo(
     () => ({
@@ -409,7 +387,7 @@ const Builder = ({ project }: { project: Project }) => {
     const seen = new Map<string, { name: string; unit?: string | null }>();
     for (const row of table?.rows ?? []) {
       for (const candidate of row.candidates) {
-        for (const column of candidate.table.columns) if (!seen.has(column.name)) seen.set(column.name, column);
+        for (const column of candidate.table?.columns ?? []) if (!seen.has(column.name)) seen.set(column.name, column);
       }
     }
     return [...seen.values()];
@@ -491,15 +469,13 @@ const Builder = ({ project }: { project: Project }) => {
               </span>
             }
           >
-            <MeasureRows features={features} attributes={attributes} table={{ columns: tableColumns, instance: instances }} />
+            <MeasureRows features={features} attributes={attributes} table={{ columns: tableColumns }} />
           </Panel>
           <Panel title="Table" count={table?.total} flush>
             {problem && <p className="px-3 py-2 text-sm text-destructive">{problem}</p>}
             <ErrorNote error={error} title="The server refuses these rules" />
             {!table ? (
               <p className="p-3 text-sm text-muted-foreground">{loading ? "Reading…" : "Nothing to read yet."}</p>
-            ) : table.withheld ? (
-              <p className="p-3 text-sm text-muted-foreground">You are blind to this project, so its values stay hidden.</p>
             ) : (
               <>
                 <RegistryTable
@@ -523,15 +499,13 @@ const Builder = ({ project }: { project: Project }) => {
                         </button>
                       ),
                     },
-                    ...(table.path?.grain === ReadoutGrain.Instance
-                      ? [{ key: "instance", header: "Instance", cell: (s: ShownRow) => s.key ?? <None /> }]
-                      : []),
+                    ...(table.path ? [{ key: "instance", header: "Row", cell: (s: ShownRow) => s.key ?? <None /> }] : []),
                     ...(anyGroups
                       ? [{ key: "groups", header: "Group", cell: (s: ShownRow) => (s.row.groups.length ? s.row.groups.join(", ") : <None />) }]
                       : []),
                     ...table.measures.map((measure) => ({
                       key: `m:${measure.key}`,
-                      header: <ColumnHeader measure={measure} instances={table.path?.grain === ReadoutGrain.Instance} />,
+                      header: <ColumnHeader measure={measure} />,
                       cell: (s: ShownRow) => (
                         <button
                           type="button"

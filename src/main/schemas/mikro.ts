@@ -2111,6 +2111,18 @@ export type BlindToInput = {
   roles?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+/** Data about a project's members whose name holds a word of its condition: rename it before a blinded user reads it */
+export type BlindingLeak = {
+  __typename?: 'BlindingLeak';
+  id: Scalars['ID']['output'];
+  kind: LineageNodeKind;
+  name: Scalars['String']['output'];
+  /** Where that word comes from: a group's name, what decides it, what a blinded protocol recorded */
+  why: Scalars['String']['output'];
+  /** The word of the condition it holds */
+  word: Scalars['String']['output'];
+};
+
 /** The render recipe an image layer carries: which default graph createSceneFromCoordinateSystem builds, via `ScenePolicyInput.kind`. */
 export enum BootstrapLayerKind {
   /** One additively-blended INTENSITY layer per channel, each with its own colormap, order and visibility (a single grey layer when there is one channel). The fluorescence default, and the fallback when nothing else is inferred. */
@@ -15078,6 +15090,8 @@ export type Query = {
   attributePlans: Array<AttributePlan>;
   /** Get available permissions for a specific identifier */
   availablePermissions: Array<PermissionOption>;
+  /** (Its owner) Data about a project's members whose name holds a word of its condition -- a group's name, what decides it, what a blinded protocol recorded -- matched word by word: what to rename before a blinded user reads it */
+  blindingLeaks: Array<BlindingLeak>;
   /** What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported */
   channelLabelling: ChannelLabelling;
   /** Get a single chart by ID */
@@ -15312,7 +15326,7 @@ export type Query = {
   protocol: Protocol;
   /** List protocols */
   protocols: Array<Protocol>;
-  /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful. Values are worked out on every read; blinded users get rows without them. Paged by entity id */
+  /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful; TABLE columns come as each member's plan, whose rows are the table's rows. Values are worked out on every read; a blinded user reads it coded. Paged by member */
   readoutTable: ReadoutTable;
   /** Get a relation type by ID */
   relationType: RelationType;
@@ -15483,6 +15497,11 @@ export type QueryAvailablePermissionsArgs = {
   identifier: Scalars['String']['input'];
   search?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+export type QueryBlindingLeaksArgs = {
+  project: Scalars['ID']['input'];
 };
 
 
@@ -16413,10 +16432,21 @@ export enum ReadoutAggregate {
 /** A table a row's path ends at, and the way to it: the measured data first, the table last */
 export type ReadoutCandidate = {
   __typename?: 'ReadoutCandidate';
-  /** The measurement the data was taken in */
+  /** The app it was made with; none to a blind reader */
+  app?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** The measurement the data was taken in; none to a blind reader */
   event?: Maybe<Event>;
-  table: TableDataset;
+  /** The table's id */
+  id: Scalars['ID']['output'];
+  /** The table's name; to a reader blind to the project, `Table n` */
+  name: Scalars['String']['output'];
+  /** The table itself; none to a reader blind to the project */
+  table?: Maybe<TableDataset>;
+  /** The way down, the measured data first; unnamed to a blind reader */
   trail: Array<ReadoutTrailNode>;
+  /** That app's release */
+  version?: Maybe<Scalars['String']['output']>;
 };
 
 /** One measure's value for one row, with what is wrong with it */
@@ -16455,12 +16485,6 @@ export type ReadoutExport = {
   rows: Scalars['Int']['output'];
   table: TableDataset;
 };
-
-/** What a readout's row is: a MEMBER (its table's columns aggregated), or an INSTANCE (each row of the table its path ends at) */
-export enum ReadoutGrain {
-  Instance = 'INSTANCE',
-  Member = 'MEMBER'
-}
 
 /** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
 export type ReadoutMeasure = {
@@ -16512,7 +16536,6 @@ export type ReadoutMeasureInput = {
 export type ReadoutPath = {
   __typename?: 'ReadoutPath';
   feature: Scalars['String']['output'];
-  grain: ReadoutGrain;
   pick: ReadoutPick;
   protocol?: Maybe<Scalars['ID']['output']>;
   steps: Array<ReadoutPathStep>;
@@ -16522,8 +16545,6 @@ export type ReadoutPath = {
 export type ReadoutPathInput = {
   /** The member's feature whose measured data the path starts at */
   feature?: Scalars['String']['input'];
-  /** MEMBER: one row per member, its table's columns aggregated; INSTANCE: one row per row of that table */
-  grain?: ReadoutGrain;
   /** Which table when the path ends at several: ONLY warns and reads none */
   pick?: ReadoutPick;
   /** Only data recorded by a measurement following this protocol */
@@ -16556,10 +16577,9 @@ export enum ReadoutPick {
   Only = 'ONLY'
 }
 
-/** One TABLE column in a row's plan: result columns `v{index}` (DOUBLE) and `c{index}` (its text) */
+/** One TABLE column in a member's plan: result columns `v{index}` (DOUBLE) and `c{index}` (its text) */
 export type ReadoutPlanColumn = {
   __typename?: 'ReadoutPlanColumn';
-  aggregate: ReadoutAggregate;
   /** The table's column */
   column: Scalars['String']['output'];
   /** `v * factor` is the value in `unit` */
@@ -16597,12 +16617,11 @@ export type ReadoutRow = {
   warnings: Array<Scalars['String']['output']>;
 };
 
-/** What a client runs for a row's TABLE columns: `sql` over the table's Parquet, its URL the one parameter. MEMBER grain: one result row (`v{i}`, `c{i}`, `n`); INSTANCE: one per row of the table (`k`, its key, then `v{i}`, `c{i}`) */
+/** What a client runs for a member's TABLE columns: `sql` over the table's Parquet, its URL the one parameter. One result row per row of the table -- `k` its key, then `v{i}`, `c{i}` -- and each is a row of the readout, the member's own values repeated */
 export type ReadoutRowPlan = {
   __typename?: 'ReadoutRowPlan';
   columns: Array<ReadoutPlanColumn>;
   found: ReadoutCandidate;
-  grain: ReadoutGrain;
   sql: Scalars['String']['output'];
   /** The table's Parquet store, for an access grant */
   store: Scalars['ID']['output'];
@@ -16619,6 +16638,8 @@ export enum ReadoutSource {
 /** A project's readout read now: one row per member, one cell per measure. Paged by entity id, as an export reads it */
 export type ReadoutTable = {
   __typename?: 'ReadoutTable';
+  /** Whether you are blind to the project: its members come coded and in code order, without groups, and columns reading what the blinding hides come withheld; the values stay */
+  coded: Scalars['Boolean']['output'];
   /** The measures read, in column order: the version's, or the draft's as checked */
   measures: Array<ReadoutMeasure>;
   /** (A draft) What its path's steps can ask */
@@ -16628,10 +16649,8 @@ export type ReadoutTable = {
   /** The version read; none when the project has no readout yet, or a draft was read */
   readout?: Maybe<ProjectReadout>;
   rows: Array<ReadoutRow>;
-  /** How many rows it has in all */
+  /** How many members it reads in all */
   total: Scalars['Int']['output'];
-  /** Whether you are blind to the project: its rows come without values or groups */
-  withheld: Scalars['Boolean']['output'];
 };
 
 /** One node on the way down a row's path */
@@ -21995,17 +22014,17 @@ export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: stri
 
 export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
 
-export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null };
+export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null };
 
-export type ReadoutPathFragment = { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> };
+export type ReadoutPathFragment = { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> };
 
-export type ReadoutCandidateFragment = { __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> };
+export type ReadoutCandidateFragment = { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> };
 
-export type ReadoutRowPlanFragment = { __typename?: 'ReadoutRowPlan', store: string, sql: string, grain: ReadoutGrain, found: { __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null, aggregate: ReadoutAggregate }> };
+export type ReadoutRowPlanFragment = { __typename?: 'ReadoutRowPlan', store: string, sql: string, found: { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null }> };
 
 export type KindMeasuresFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> };
 
-export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number, withheld: boolean, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null, options?: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> } | null, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, warnings: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: { __typename?: 'KindSymbol', hash: string } | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }>, plan?: { __typename?: 'ReadoutRowPlan', store: string, sql: string, grain: ReadoutGrain, found: { __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null, aggregate: ReadoutAggregate }> } | null, candidates: Array<{ __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }> }> };
+export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number, coded: boolean, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null, options?: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> } | null, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, warnings: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: { __typename?: 'KindSymbol', hash: string } | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }>, plan?: { __typename?: 'ReadoutRowPlan', store: string, sql: string, found: { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null }> } | null, candidates: Array<{ __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }> }> };
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> };
 
@@ -23310,7 +23329,7 @@ export type SetProjectReadoutMutationVariables = Exact<{
 }>;
 
 
-export type SetProjectReadoutMutation = { __typename?: 'Mutation', setProjectReadout: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } };
+export type SetProjectReadoutMutation = { __typename?: 'Mutation', setProjectReadout: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } };
 
 export type CreateRelationTypeMutationVariables = Exact<{
   input: CreateRelationTypeInput;
@@ -25184,14 +25203,14 @@ export type ReadoutTableQueryVariables = Exact<{
 }>;
 
 
-export type ReadoutTableQuery = { __typename?: 'Query', readoutTable: { __typename?: 'ReadoutTable', total: number, withheld: boolean, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null, options?: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> } | null, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, warnings: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: { __typename?: 'KindSymbol', hash: string } | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }>, plan?: { __typename?: 'ReadoutRowPlan', store: string, sql: string, grain: ReadoutGrain, found: { __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null, aggregate: ReadoutAggregate }> } | null, candidates: Array<{ __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }> }> } };
+export type ReadoutTableQuery = { __typename?: 'Query', readoutTable: { __typename?: 'ReadoutTable', total: number, coded: boolean, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null, options?: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> } | null, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, warnings: Array<string>, entity: { __typename?: 'Entity', id: string, name: string, reference?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: { __typename?: 'KindSymbol', hash: string } | null }, partOf?: { __typename?: 'Entity', id: string, name: string } | null }, cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }>, plan?: { __typename?: 'ReadoutRowPlan', store: string, sql: string, found: { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }, columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null }> } | null, candidates: Array<{ __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> }> }> } };
 
 export type ProjectReadoutsQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type ProjectReadoutsQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, name: string, owned: boolean, blinded: boolean, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, members: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }> }>, entities: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }>, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, grain: ReadoutGrain, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, readouts: Array<{ __typename?: 'ProjectReadout', id: string, version: number, createdAt: any }> } };
+export type ProjectReadoutsQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, name: string, owned: boolean, blinded: boolean, layout: Array<{ __typename?: 'ProjectSlot', key: string, label?: string | null, members: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }> }>, entities: Array<{ __typename?: 'Entity', id: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }> } }>, readout?: { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<{ __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null }>, path?: { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> } | null } | null, readouts: Array<{ __typename?: 'ProjectReadout', id: string, version: number, createdAt: any }> } };
 
 export type ReadoutExportsQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -25199,6 +25218,13 @@ export type ReadoutExportsQueryVariables = Exact<{
 
 
 export type ReadoutExportsQuery = { __typename?: 'Query', project: { __typename?: 'Project', id: string, readoutExports: Array<{ __typename?: 'ReadoutExport', id: string, rows: number, createdAt: any, readout: { __typename?: 'ProjectReadout', version: number }, table: { __typename?: 'TableDataset', id: string, name: string } }> } };
+
+export type BlindingLeaksQueryVariables = Exact<{
+  project: Scalars['ID']['input'];
+}>;
+
+
+export type BlindingLeaksQuery = { __typename?: 'Query', blindingLeaks: Array<{ __typename?: 'BlindingLeak', kind: LineageNodeKind, id: string, name: string, word: string, why: string }> };
 
 export type RelationTypesQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -29370,7 +29396,6 @@ export const ReadoutPathFragmentDoc = gql`
     kinds
     direct
   }
-  grain
   pick
 }
     `;
@@ -29394,14 +29419,14 @@ export const ProjectReadoutFragmentDoc = gql`
 ${ReadoutPathFragmentDoc}`;
 export const ReadoutCandidateFragmentDoc = gql`
     fragment ReadoutCandidate on ReadoutCandidate {
+  id
+  name
+  app
+  version
+  createdAt
   table {
     id
     name
-    createdAt
-    creatorClient {
-      app
-      version
-    }
     columns {
       name
       unit
@@ -29428,20 +29453,18 @@ export const ReadoutRowPlanFragmentDoc = gql`
   }
   store
   sql
-  grain
   columns {
     measure
     column
     factor
     unit
-    aggregate
   }
 }
     ${ReadoutCandidateFragmentDoc}`;
 export const ReadoutTableFragmentDoc = gql`
     fragment ReadoutTable on ReadoutTable {
   total
-  withheld
+  coded
   measures {
     ...ReadoutMeasure
   }
@@ -35222,6 +35245,17 @@ export const ReadoutExportsDocument = gql`
   }
 }
     `;
+export const BlindingLeaksDocument = gql`
+    query BlindingLeaks($project: ID!) {
+  blindingLeaks(project: $project) {
+    kind
+    id
+    name
+    word
+    why
+  }
+}
+    `;
 export const RelationTypesDocument = gql`
     query RelationTypes($search: String, $pagination: OffsetPaginationInput) {
   relationTypes(filters: {search: $search}, pagination: $pagination) {
@@ -37030,6 +37064,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     ReadoutExports(variables: ReadoutExportsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ReadoutExportsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ReadoutExportsQuery>({ document: ReadoutExportsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ReadoutExports', 'query', variables);
+    },
+    BlindingLeaks(variables: BlindingLeaksQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<BlindingLeaksQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<BlindingLeaksQuery>({ document: BlindingLeaksDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'BlindingLeaks', 'query', variables);
     },
     RelationTypes(variables?: RelationTypesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RelationTypesQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<RelationTypesQuery>({ document: RelationTypesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RelationTypes', 'query', variables);

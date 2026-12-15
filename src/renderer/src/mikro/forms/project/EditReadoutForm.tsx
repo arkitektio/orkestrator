@@ -6,7 +6,7 @@ import { Form } from "@/core/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { type ProjectReadoutsQuery, ReadoutGrain, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
+import { type ProjectReadoutsQuery, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
 import { MeasureRows } from "../../components/entity/MeasureRows";
 import {
   attributesOf,
@@ -106,7 +106,7 @@ const Editor = ({ project }: { project: Project }) => {
           <MeasureRows
             features={features}
             attributes={attributes}
-            table={current?.path ? { columns: [], instance: current.path.grain === ReadoutGrain.Instance } : undefined}
+            table={current?.path ? { columns: [] } : undefined}
           />
         </DialogBody>
         <DialogFooter>

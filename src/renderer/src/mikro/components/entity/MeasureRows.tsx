@@ -3,7 +3,6 @@ import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { Plus, X } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import {
   ReadoutAggregate,
@@ -48,8 +47,6 @@ const Choose = <T extends string>({ name, options, className }: { name: string; 
 export type TableColumns = {
   /** Column names with their units; none while the path finds no table. */
   columns: { name: string; unit?: string | null }[];
-  /** One row per row of the table: a column is read as is, never aggregated. */
-  instance: boolean;
 };
 
 const MeasureRowEditor = ({
@@ -67,22 +64,15 @@ const MeasureRowEditor = ({
   table?: TableColumns;
   onRemove: () => void;
 }) => {
-  const { register, getValues, setValue } = useFormContext<Values>();
+  const { register } = useFormContext<Values>();
   const [searchProtocols] = useProtocolOptionsLazyQuery();
   const name = `measures.${index}` as const;
   const [searchKinds] = useEntityKindOptionsLazyQuery();
   const [source, feature, within, kind, sourceKey] = useWatch<Values>({
     name: [`${name}.source`, `${name}.feature`, `${name}.within`, `${name}.kind`, `${name}.sourceKey`],
   }) as [ReadoutSource, string, ReadoutWithin, string | null, string];
+  // A table's column is read row by row: its rows are the readout's rows, never aggregated.
   const fromTable = source === ReadoutSource.Table;
-  // A member's table has many rows: a column switched to one starts as their mean, not ONLY.
-  const wasTable = useRef(fromTable);
-  useEffect(() => {
-    if (fromTable && !wasTable.current && getValues(`${name}.aggregate`) === ReadoutAggregate.Only) {
-      setValue(`${name}.aggregate`, ReadoutAggregate.Mean);
-    }
-    wasTable.current = fromTable;
-  }, [fromTable, getValues, setValue, name]);
   const inside = within === ReadoutWithin.Inside;
   // Inside the data, the feature is the inside kind's (an AIS is a Neuron's), not the row's.
   const { data: insideKind } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !inside || !kind });
@@ -157,13 +147,12 @@ const MeasureRowEditor = ({
           ))}
         {source !== ReadoutSource.Marks && (
           <>
-            {!(fromTable && table?.instance) && (
+            {!fromTable && (
               <Choose
                 name={`${name}.aggregate`}
                 className="h-8 w-36"
                 options={Object.values(ReadoutAggregate)
-                  .filter((value) => value !== ReadoutAggregate.Count || source === ReadoutSource.Scalar || fromTable)
-                  .filter((value) => value !== ReadoutAggregate.Latest || !fromTable)
+                  .filter((value) => value !== ReadoutAggregate.Count || source === ReadoutSource.Scalar)
                   .map((value) => ({ value, label: AGGREGATE_LABELS[value] }))}
               />
             )}

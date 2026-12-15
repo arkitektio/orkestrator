@@ -3,7 +3,6 @@ import {
   type ProjectReadoutsQuery,
   ReadoutAggregate,
   type ReadoutMeasureFragment,
-  ReadoutGrain,
   type ReadoutMeasureInput,
   type ReadoutPathFragment,
   type ReadoutPathInput,
@@ -147,7 +146,6 @@ export type PathRow = {
   feature: string;
   protocol: string | null;
   steps: PathStep[];
-  grain: ReadoutGrain;
   pick: ReadoutPick;
 };
 
@@ -155,7 +153,6 @@ export const blankPath = (feature: string = GENERAL_FEATURE): PathRow => ({
   feature,
   protocol: null,
   steps: [],
-  grain: ReadoutGrain.Member,
   pick: ReadoutPick.Only,
 });
 
@@ -168,7 +165,6 @@ export const pathRowOf = (path: ReadoutPathFragment): PathRow => ({
     ...(step.kinds?.length ? { kinds: step.kinds } : {}),
     ...(step.direct ? { direct: true } : {}),
   })),
-  grain: path.grain,
   pick: path.pick,
 });
 
@@ -176,7 +172,6 @@ export const pathInputOf = (path: PathRow): ReadoutPathInput => ({
   feature: path.feature || GENERAL_FEATURE,
   protocol: path.protocol || undefined,
   steps: stepInputs(path.steps),
-  grain: path.grain,
   pick: path.pick,
 });
 

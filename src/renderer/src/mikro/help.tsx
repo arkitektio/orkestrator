@@ -240,7 +240,8 @@ export const MIKRO_HELP = {
       intro="A table built from a project. The rows follow a path down each member's data, the way the lineage page walks it; the columns read what the path ends at. Values are worked out whenever the table is read, so new data shows up without re-running anything."
       steps={[
         <>Under <b>Rows</b>, pick the feature whose measured data the path starts at, then press <b>Step</b> for each hop down: a mask made with your segmentation app, then the table your analysis app keyed to it.</>,
-        <>Say what a row is: one per <b>member</b> (a table's column is aggregated), or one per <b>row of that table</b> (each segmented instance).</>,
+        <>Each row of that table is a row here, its member's own values beside it; a member whose path finds no table keeps one row, with a warning. Summaries per member or group are a view over this one table.</>,
+        <>Someone blind to the project reads the same table by code, without groups or columns that give the condition away; the owner sees which data names would.</>,
         <>Under <b>Columns</b>, press <b>Add measure</b> and pick <b>Table column</b> to read one of that table's columns, or keep a member's scalars and attributes beside it.</>,
         <>Click a row to see its way down in the <b>Where it comes from</b> tab. When the path ends at several tables, the buttons there narrow the path or say which one to read.</>,
         <>Press <b>Save</b> to keep the rules as the project's next readout version.</>,

@@ -6,7 +6,6 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ReadoutAggregate,
-  ReadoutGrain,
   type ReadoutMeasureFragment,
   type ReadoutRowPlanFragment,
   ReadoutSource,
@@ -20,8 +19,8 @@ export type ReadoutCellData = ReadoutRowData["cells"][number];
 
 /** One TABLE column's value, in the plan's unit; `code` when it is text, not a number. */
 export type PlannedValue = { value: number | null; unit: string | null; code: string | null };
-/** One result row of a plan: the instance key (INSTANCE grain), each measure's value, warnings. */
-export type PlannedRow = { key: string | null; values: Record<string, PlannedValue>; warnings: string[] };
+/** One row of the table a plan reads: its key, each measure's value. */
+export type PlannedRow = { key: string | null; values: Record<string, PlannedValue> };
 
 /** Tables never change, so a plan's result never goes stale. */
 const planKey = (plan: ReadoutRowPlanFragment): string => [plan.store, plan.sql, ...plan.columns.map((c) => c.factor)].join("\u0001");
@@ -30,29 +29,23 @@ const results = new Map<string, Promise<PlannedRow[]>>();
 
 const asNumber = (value: unknown): number | null => (value == null ? null : Number(value));
 
-/** Run a row's plan over its table's Parquet, the grant URL its one parameter. */
+/** Run a member's plan over its table's Parquet, the grant URL its one parameter: every row. */
 export const runPlan = (engine: AttributeLookupEngine, plan: ReadoutRowPlanFragment): Promise<PlannedRow[]> => {
   const key = planKey(plan);
   const known = results.get(key);
   if (known) return known;
-  const member = plan.grain === ReadoutGrain.Member;
   const running = engine
     .readAcross([{ id: plan.store }], (urlOf) => bindSqlLiteral(plan.sql, [urlOf(plan.store)]))
     .then((records) =>
       records.map((record) => {
-        const n = member ? (asNumber(record.n) ?? 0) : 1;
-        const warnings: string[] = member && n === 0 ? ["The table has no rows"] : [];
         const values: Record<string, PlannedValue> = {};
         plan.columns.forEach((column, index) => {
           const raw = asNumber(record[`v${index}`]);
           const text = record[`c${index}`];
-          if (member && column.aggregate === ReadoutAggregate.Only && n > 1) {
-            warnings.push(`\`${column.column}\`: ${n} rows where it takes one: aggregate it`);
-          }
-          const value = raw == null ? null : column.aggregate === ReadoutAggregate.Count ? raw : raw * column.factor;
+          const value = raw == null ? null : raw * column.factor;
           values[column.measure] = { value, unit: column.unit ?? null, code: value == null && text != null ? String(text) : null };
         });
-        return { key: record.k == null ? null : String(record.k), values, warnings };
+        return { key: record.k == null ? null : String(record.k), values };
       }),
     );
   results.set(key, running);
@@ -61,10 +54,10 @@ export const runPlan = (engine: AttributeLookupEngine, plan: ReadoutRowPlanFragm
   return running;
 };
 
-/** One row as shown: a member, or (INSTANCE grain) one row of its table. */
+/** One row as shown: one row of a member's table, or the member alone when it has none. */
 export type ShownRow = {
   row: ReadoutRowData;
-  /** The instance's key in its table; null for a member row. */
+  /** The row's key in its table; null for a member without one. */
   key: string | null;
   values: Record<string, PlannedValue>;
   warnings: string[];
@@ -105,7 +98,7 @@ export const useShownRows = (rows: ReadoutRowData[]): ShownRow[] => {
         if (done.error) return [{ ...base, warnings: [...row.warnings, done.error] }];
         const planned = done.rows ?? [];
         if (planned.length === 0) return [{ ...base, warnings: [...row.warnings, "The table has no rows"] }];
-        return planned.map((p, index) => ({ row, key: p.key, values: p.values, warnings: [...row.warnings, ...p.warnings], pending: false, index }));
+        return planned.map((p, index) => ({ row, key: p.key, values: p.values, warnings: row.warnings, pending: false, index }));
       }),
     [rows, settled],
   );

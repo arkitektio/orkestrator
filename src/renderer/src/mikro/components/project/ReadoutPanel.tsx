@@ -6,7 +6,7 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import { Columns3, Pencil, Table2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { ReadoutGrain, ReadoutSource, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
+import { ReadoutSource, type ReadoutTableFragment, useBlindingLeaksQuery, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
 import { AGGREGATE_LABELS } from "../entity/readouts";
 import { Chip, None, Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
@@ -33,6 +33,26 @@ const Exports = ({ project }: { project: string }) => {
             v{made.readout.version}, {made.rows} {made.rows === 1 ? "member" : "members"},
           </span>
           <When at={made.createdAt} />
+        </span>
+      ))}
+    </div>
+  );
+};
+
+/** (Its owner) Names of the members' data that give the condition away to a blinded reader. */
+const Leaks = ({ project }: { project: string }) => {
+  const { data } = useBlindingLeaksQuery({ variables: { project }, fetchPolicy: "cache-and-network" });
+  const leaks = data?.blindingLeaks ?? [];
+  if (leaks.length === 0) return null;
+  return (
+    <div className="grid gap-1 border-t border-border/50 px-3 py-2 text-xs text-muted-foreground">
+      <span className="font-medium uppercase tracking-wide text-[0.65rem] text-destructive">Names that give the condition away</span>
+      {leaks.map((leak) => (
+        <span key={`${leak.kind}:${leak.id}:${leak.word}`} className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-foreground">{leak.name}</span>
+          <span>
+            holds “{leak.word}”, {leak.why}
+          </span>
         </span>
       ))}
     </div>
@@ -83,7 +103,8 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
     );
   }
   const anyGroups = table.rows.some((row) => row.groups.length > 0);
-  const instances = table.path?.grain === ReadoutGrain.Instance;
+  // A path reads each member's table row by row: its rows are the readout's.
+  const instances = table.path != null;
   return (
     <Panel
       title={
@@ -108,10 +129,12 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
         )
       }
     >
-      {table.withheld ? (
-        <p className="p-3 text-sm text-muted-foreground">You are blind to this project, so its readout stays hidden until its owner unblinds you.</p>
-      ) : (
-        <>
+      <>
+          {table.coded && (
+            <p className="border-b px-3 py-2 text-xs text-muted-foreground">
+              You are blind to this project: its members come by code, without groups or what decides them, until its owner unblinds you.
+            </p>
+          )}
           <RegistryTable
             rows={shown}
             rowKey={(s) => `${s.row.entity.id}:${s.index}`}
@@ -129,7 +152,7 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
                   </span>
                 ),
               },
-              ...(instances ? [{ key: "instance", header: "Instance", cell: (s: ShownRow) => s.key ?? <None /> }] : []),
+              ...(instances ? [{ key: "instance", header: "Row", cell: (s: ShownRow) => s.key ?? <None /> }] : []),
               ...(anyGroups
                 ? [{ key: "groups", header: "Group", cell: (s: ShownRow) => (s.row.groups.length ? s.row.groups.join(", ") : <None />) }]
                 : []),
@@ -139,7 +162,7 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
                   <span
                     title={
                       measure.source === ReadoutSource.Table
-                        ? `${instances ? "" : `${AGGREGATE_LABELS[measure.aggregate]} of `}column ${measure.sourceKey} of the table the rows' path ends at`
+                        ? `Column ${measure.sourceKey} of the table the rows' path ends at`
                         : `${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
                     }
                   >
@@ -156,9 +179,9 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
               The first {table.rows.length} of {table.total} members; an export writes them all.
             </p>
           )}
-          <Exports project={project} />
-        </>
-      )}
+          {!table.coded && <Exports project={project} />}
+          {owned && <Leaks project={project} />}
+      </>
     </Panel>
   );
 };

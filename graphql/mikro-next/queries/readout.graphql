@@ -56,3 +56,14 @@ query ReadoutExports($id: ID!) {
     }
   }
 }
+
+# (Its owner) Names of a project's data that hold a word of its condition: rename them before a blinded user reads them.
+query BlindingLeaks($project: ID!) {
+  blindingLeaks(project: $project) {
+    kind
+    id
+    name
+    word
+    why
+  }
+}
