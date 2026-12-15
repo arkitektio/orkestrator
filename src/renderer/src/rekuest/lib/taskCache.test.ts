@@ -12,6 +12,8 @@ import { mapReference, registeredCallbacks, taskEventChangeToEvent, trackTask } 
 const runningTask = (id: string) => ({
   __typename: "Task",
   id,
+  notBefore: null,
+  remindBeforeSeconds: null,
   latestEventKind: TaskEventKind.Started,
   latestProgress: null,
   latestMessage: null,
