@@ -3,6 +3,7 @@ import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { Plus, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import {
   ReadoutAggregate,
@@ -66,7 +67,7 @@ const MeasureRowEditor = ({
   table?: TableColumns;
   onRemove: () => void;
 }) => {
-  const { register } = useFormContext<Values>();
+  const { register, getValues, setValue } = useFormContext<Values>();
   const [searchProtocols] = useProtocolOptionsLazyQuery();
   const name = `measures.${index}` as const;
   const [searchKinds] = useEntityKindOptionsLazyQuery();
@@ -74,6 +75,14 @@ const MeasureRowEditor = ({
     name: [`${name}.source`, `${name}.feature`, `${name}.within`, `${name}.kind`, `${name}.sourceKey`],
   }) as [ReadoutSource, string, ReadoutWithin, string | null, string];
   const fromTable = source === ReadoutSource.Table;
+  // A member's table has many rows: a column switched to one starts as their mean, not ONLY.
+  const wasTable = useRef(fromTable);
+  useEffect(() => {
+    if (fromTable && !wasTable.current && getValues(`${name}.aggregate`) === ReadoutAggregate.Only) {
+      setValue(`${name}.aggregate`, ReadoutAggregate.Mean);
+    }
+    wasTable.current = fromTable;
+  }, [fromTable, getValues, setValue, name]);
   const inside = within === ReadoutWithin.Inside;
   // Inside the data, the feature is the inside kind's (an AIS is a Neuron's), not the row's.
   const { data: insideKind } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !inside || !kind });
