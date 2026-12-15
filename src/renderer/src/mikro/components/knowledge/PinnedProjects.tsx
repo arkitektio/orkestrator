@@ -6,8 +6,8 @@ import { BsPinFill } from "react-icons/bs";
 import { Ordering, useGetProjectsQuery } from "../../api/graphql";
 
 /**
- * The projects the user pinned, as shortcuts like the pinned folders: per user, so
- * nothing on the page narrows them. Nothing pinned draws nothing.
+ * The projects the user pinned, on the Knowledge page: per user, so nothing on the page
+ * narrows them. Nothing pinned draws nothing.
  */
 export const PinnedProjects = ({ className }: { className?: string }) => {
   const { data } = useGetProjectsQuery({

@@ -377,7 +377,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
             onClick={togglePin}
             disabled={pinning}
           >
-            {project.pinned ? 'Unpin from Home' : 'Pin to Home'}
+            {project.pinned ? 'Unpin from Knowledge' : 'Pin to Knowledge'}
           </PageAction>
           <PageAction
             alwaysShow
@@ -423,7 +423,7 @@ export const ProjectPage = asDetailQueryRoute(useGetProjectQuery, ({ data }) => 
                 'Samples',
                 `${project.entities.length} added, ${project.entityCount} with their parts`
               ],
-              ['Pinned', project.pinned ? 'On your home' : null],
+              ['Pinned', project.pinned ? 'On Knowledge' : null],
               [
                 'Blinded',
                 project.blinded

@@ -33,8 +33,6 @@ const useHomePageQueryForRoute: HookFunction<HomePageQuery, OperationVariables> 
   ) as unknown as ReturnType<HookFunction<HomePageQuery, OperationVariables>>;
 import { UploadDialog } from "../components/dialogs/UploadDialog";
 import { PinnedFolders } from "../components/folder/PinnedFolders";
-import { PinnedKinds } from "../components/home/PinnedKinds";
-import { PinnedProjects } from "../components/home/PinnedProjects";
 import { RecentData } from "../components/home/RecentData";
 import { HomeFilterBar, useHomeFilters } from "../components/home/HomeFilters";
 import { HomeResultsProvider } from "../components/home/homeResults";
@@ -139,14 +137,10 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
           description="Your images, the files they came from, and everything else you brought in."
         >
           {isEmpty ? (
-            <>
-              <HomeEmpty title="No data yet">
-                Drop files anywhere on this page, or press Upload Files, to bring
-                in your first data.
-              </HomeEmpty>
-              {/* A project can be pinned before any data came in. */}
-              <PinnedProjects />
-            </>
+            <HomeEmpty title="No data yet">
+              Drop files anywhere on this page, or press Upload Files, to bring
+              in your first data.
+            </HomeEmpty>
           ) : (
             // Every tile below asks what was made from it through one query.
             <HomeResultsProvider>
@@ -155,8 +149,6 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
                 <HomeFilterBar filters={homeFilters} />
                 <RecentData filters={homeFilters.filters} onClear={homeFilters.clear} />
               </div>
-              <PinnedProjects />
-              <PinnedKinds />
               <PinnedFolders />
             </HomeResultsProvider>
           )}

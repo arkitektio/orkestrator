@@ -14,6 +14,8 @@ import { useKnowledgeFilters } from "../components/knowledge/filters";
 import { CATEGORY_ICON } from "../components/knowledge/icons";
 import { EntityKindList } from "../components/lists/KnowledgeLists";
 import { KnowledgeNavSidebar } from "../components/sidebars/KnowledgeNavSidebar";
+import { PinnedKinds } from "../components/knowledge/PinnedKinds";
+import { PinnedProjects } from "../components/knowledge/PinnedProjects";
 import { MIKRO_HELP } from "../help";
 
 type CategoryTab = {
@@ -82,8 +84,9 @@ export const KNOWLEDGE_HOME = TABS[KindCategory.Specimen].route;
  * Knowledge: the kinds of things there are, one category per tab. Specimens first (Mouse,
  * Slice, Well), then Structures (Neuron, Nucleus, MAP2) and Reagents (antibodies, dyes). A kind
  * opens on its table of entities. "New …" makes a kind of the tab's category (a reagent through
- * its own dialog, which searches the public databases). The sidebar is Knowledge's
- * navigation: every Knowledge page, as mikro's home lists the rest of mikro's.
+ * its own dialog, which searches the public databases). The projects and kinds the user
+ * pinned come first, on every tab. The sidebar is Knowledge's navigation: every Knowledge
+ * page, as mikro's home lists the rest of mikro's.
  */
 export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
   const { openDialog } = useDialog();
@@ -128,6 +131,8 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
           title="Knowledge"
           description="What there is: what is measured, what is found in it, and what is applied to it."
         />
+        <PinnedProjects />
+        <PinnedKinds />
         <div className="flex flex-wrap items-center gap-3">
           <Tabs value={category} onValueChange={(next) => navigate(TABS[next as KindCategory].route)}>
             <TabsList>

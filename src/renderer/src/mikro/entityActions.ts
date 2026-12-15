@@ -302,8 +302,8 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
     },
   },
   "pin-project": {
-    title: "Pin / Unpin on Home",
-    description: "Show the project on the Mikro home, or take it off",
+    title: "Pin / Unpin on Knowledge",
+    description: "Show the project on the Knowledge page, or take it off",
     icon: Pin,
     conditions: [{ type: "identifier", identifier: "@mikro/project" }, { type: "nopartner" }],
     execute: async ({ state, services }) => {
