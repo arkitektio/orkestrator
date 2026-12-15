@@ -19377,6 +19377,11 @@ type Query {
   readoutTable(
     """Start after this entity: steady paging while members come and go"""
     after: ID = null
+
+    """
+    Read these rules instead of a saved version: checked as setProjectReadout would, stored nowhere
+    """
+    draft: ReadoutDraftInput = null
     limit: Int! = 200
     offset: Int! = 0
     project: ID!
@@ -19549,8 +19554,30 @@ enum ReadoutAggregate {
   SUM
 }
 
+"""
+A table under a row's data, and the path to it: the measurement, the measured image, the mask that keys it
+"""
+type ReadoutCandidate {
+  """The measurement the data was taken in"""
+  event: Event
+
+  """
+  The measured image the walk started from; none when the table itself was measured
+  """
+  image: ArrayDataset
+
+  """The mask whose labels key the table, when it was reached through one"""
+  mask: ArrayDataset
+  table: TableDataset!
+}
+
 """One measure's value for one row, with what is wrong with it"""
 type ReadoutCell {
+  """
+  (TABLE) Every table its rule matched, oldest first, the planned one included
+  """
+  candidates: [ReadoutCandidate!]!
+
   """Its code, where it is one"""
   code: String
 
@@ -19559,6 +19586,11 @@ type ReadoutCell {
 
   """The measure's key"""
   measure: String!
+
+  """
+  (TABLE) What the client runs to fill it: the value fields stay empty until it does
+  """
+  plan: ReadoutPlan
 
   """The scalars it was made of"""
   scalars: [ID!]!
@@ -19571,6 +19603,26 @@ type ReadoutCell {
   Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range
   """
   warnings: [String!]!
+}
+
+"""An entity kind's feature a mask is said to show"""
+type ReadoutClassifies {
+  feature: String!
+  kind: ID!
+}
+
+"""A kind's feature the keying mask is said to show"""
+input ReadoutClassifiesInput {
+  feature: String! = "general"
+  kind: ID!
+}
+
+"""
+Readout rules nobody saved, to read before saving: its rows (a slot's members) and its measures
+"""
+input ReadoutDraftInput {
+  measures: [ReadoutMeasureInput!]!
+  slot: String = null
 }
 
 """
@@ -19588,21 +19640,80 @@ type ReadoutExport {
 }
 
 """
+Which tables under a row's data a TABLE measure reads: every condition must hold. A table must also hold the column it reads
+"""
+type ReadoutFind {
+  """
+  Only tables keyed by a mask whose labels are said (CLASSIFIES or MARKS) to be this kind's feature
+  """
+  classifies: ReadoutClassifies
+  madeWith: ReadoutMadeWith
+
+  """Only data from the row's n-th measurement, counted from 1 by start"""
+  measurement: Int
+
+  """Only tables of exactly this name"""
+  name: String
+}
+
+"""
+Which tables under a row's data a TABLE measure reads; every condition given must hold
+"""
+input ReadoutFindInput {
+  """
+  Keyed by a mask whose labels are said (CLASSIFIES or MARKS) to be this kind's feature
+  """
+  classifies: ReadoutClassifiesInput = null
+  madeWith: ReadoutMadeWithInput = null
+
+  """From the row's n-th measurement, counted from 1 by start"""
+  measurement: Int = null
+
+  """Exactly this table name"""
+  name: String = null
+}
+
+"""The app a table was made with, and optionally its release"""
+type ReadoutMadeWith {
+  """The app's identifier"""
+  app: String!
+
+  """Only this release of it"""
+  version: String
+}
+
+"""The app a table was made with, and optionally its release"""
+input ReadoutMadeWithInput {
+  """The app's identifier"""
+  app: String!
+  version: String = null
+}
+
+"""
 One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value
 """
 type ReadoutMeasure {
   aggregate: ReadoutAggregate!
   description: String
   feature: String!
+
+  """(TABLE) Which tables it reads"""
+  find: ReadoutFind
   key: String!
 
   """Within INSIDE: the kind whose feature the places are"""
   kind: ID
   label: String
 
+  """(TABLE) Which table when several match"""
+  pick: ReadoutPick
+
   """Only data recorded by a measurement following it"""
   protocol: ID
   range: ReadoutRange
+
+  """(TABLE) Which of the table's rows it reads"""
+  rows: [ReadoutRowFilter!]!
   source: ReadoutSource!
 
   """The scalars' key (`ais_suite/ais_length`) or the attribute's"""
@@ -19628,6 +19739,11 @@ input ReadoutMeasureInput {
   """The feature of the row's entity it reads: `ais`"""
   feature: String! = "general"
 
+  """
+  (TABLE) Which tables under the row's data it reads; every condition must hold
+  """
+  find: ReadoutFindInput = null
+
   """Its column: `ais_length`"""
   key: String!
 
@@ -19637,16 +19753,26 @@ input ReadoutMeasureInput {
   kind: ID = null
   label: String = null
 
+  """
+  (TABLE) Which table when several match: ONLY (the default) warns and reads none
+  """
+  pick: ReadoutPick = null
+
   """Only data recorded by a measurement following this protocol"""
   protocol: ID = null
   range: ReadoutRangeInput = null
 
+  """(TABLE) Read only the rows whose column equals a value (as text)"""
+  rows: [ReadoutRowFilterInput!]! = []
+
   """
-  SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it
+  SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it; TABLE: column `source_key` of a table under the row's data, found by `find`
   """
   source: ReadoutSource!
 
-  """The scalars' key (`ais_suite/ais_length`) or the attribute's"""
+  """
+  The scalars' key (`ais_suite/ais_length`), the attribute's, or (TABLE) the column's name as the table spells it
+  """
   sourceKey: String = null
 
   """The unit to give it in; the first value's when none"""
@@ -19656,6 +19782,33 @@ input ReadoutMeasureInput {
   SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s `feature` (an AIS on an image of the sample)
   """
   within: ReadoutWithin! = SELF
+}
+
+"""
+Which table a TABLE measure reads when several match: ONLY warns and reads none, FIRST the oldest, LATEST the newest
+"""
+enum ReadoutPick {
+  FIRST
+  LATEST
+  ONLY
+}
+
+"""
+What a client runs to fill a TABLE cell: `sql` over the table's Parquet, with the URL bound first and then `params`; the value is `value * factor`, in `unit`
+"""
+type ReadoutPlan {
+  aggregate: ReadoutAggregate!
+  column: String!
+  factor: Float!
+  found: ReadoutCandidate!
+  params: [String!]!
+
+  """Returns one row: value (DOUBLE), code (VARCHAR) and n (rows read)"""
+  sql: String!
+
+  """The table's Parquet store, for an access grant"""
+  store: ID!
+  unit: String
 }
 
 """A measure's plausible range: a value outside it is warned of"""
@@ -19681,18 +19834,38 @@ type ReadoutRow {
   groups: [String!]!
 }
 
+"""Read only the rows whose column equals a value (as text)"""
+type ReadoutRowFilter {
+  column: String!
+  equals: String!
+}
+
+"""Read only the rows whose column equals a value (as text)"""
+input ReadoutRowFilterInput {
+  column: String!
+  equals: String!
+}
+
 """Where a readout's values come from"""
 enum ReadoutSource {
   ATTRIBUTE
   MARKS
   SCALAR
+  TABLE
 }
 
 """
 A project's readout read now: one row per member, one cell per measure. Paged by entity id, as an export reads it
 """
 type ReadoutTable {
-  """The version read; none when the project has no readout yet"""
+  """
+  The measures read, in column order: the version's, or the draft's as checked
+  """
+  measures: [ReadoutMeasure!]!
+
+  """
+  The version read; none when the project has no readout yet, or a draft was read
+  """
   readout: ProjectReadout
   rows: [ReadoutRow!]!
 

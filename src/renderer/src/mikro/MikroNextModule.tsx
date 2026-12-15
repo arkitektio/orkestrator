@@ -63,6 +63,7 @@ import ScalarDatasetPage from "./pages/ScalarDatasetPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectPage from "./pages/ProjectPage";
 import ProjectDesignPage from "./pages/ProjectDesignPage";
+import ProjectTablePage from "./pages/ProjectTablePage";
 import { EditProtocolPage, NewProtocolPage } from "./pages/ProtocolEditPage";
 import SparseDatasetsPage from "./pages/SparseDatasetsPage";
 import FixturePage from "./pages/FixturePage";
@@ -160,6 +161,7 @@ export const MikroNextModule = () => {
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:id" element={<ProjectPage />} />
         <Route path="projects/:id/design" element={<ProjectDesignPage />} />
+        <Route path="projects/:id/table" element={<ProjectTablePage />} />
         <Route path="scalardatasets" element={<ScalarDatasetsPage />} />
         <Route path="scalardatasets/:id" element={<ScalarDatasetPage />} />
         {/* A mesh object lives in its collection; a peer's home and a lineage need their id. */}

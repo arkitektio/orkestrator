@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import {
   ReadoutAggregate,
+  ReadoutPick,
   ReadoutSource,
   ReadoutWithin,
   useEntityKindOptionsLazyQuery,
@@ -13,7 +14,7 @@ import {
   useProtocolOptionsLazyQuery,
 } from "../../api/graphql";
 import { featureLabel, GENERAL_FEATURE } from "./features";
-import { AGGREGATE_LABELS, blankMeasure, type MeasureRow, SOURCE_LABELS } from "./readouts";
+import { AGGREGATE_LABELS, blankMeasure, type MeasureRow, PICK_LABELS, SOURCE_LABELS } from "./readouts";
 
 export type FeatureChoice = { key: string; label?: string | null; general?: boolean };
 
@@ -104,11 +105,14 @@ const MeasureRowEditor = ({
         <Choose
           name={`${name}.source`}
           options={Object.values(ReadoutSource)
-            .filter((value) => !inside || value !== ReadoutSource.Attribute)
+            .filter((value) => !inside || (value !== ReadoutSource.Attribute && value !== ReadoutSource.Table))
             .map((value) => ({ value, label: inside && value === ReadoutSource.Marks ? "Count of them" : SOURCE_LABELS[value] }))}
         />
         {source === ReadoutSource.Scalar && (
           <Input className="h-8 w-60 font-mono" placeholder="ais_suite/ais_length" aria-label="Scalar key" {...register(`${name}.sourceKey`)} />
+        )}
+        {source === ReadoutSource.Table && (
+          <Input className="h-8 w-44 font-mono" placeholder="length_um" aria-label="Column" {...register(`${name}.sourceKey`)} />
         )}
         {source === ReadoutSource.Attribute &&
           (attributes.length ? (
@@ -122,7 +126,8 @@ const MeasureRowEditor = ({
               name={`${name}.aggregate`}
               className="h-8 w-36"
               options={Object.values(ReadoutAggregate)
-                .filter((value) => value !== ReadoutAggregate.Count || source === ReadoutSource.Scalar)
+                .filter((value) => value !== ReadoutAggregate.Count || source === ReadoutSource.Scalar || source === ReadoutSource.Table)
+                .filter((value) => value !== ReadoutAggregate.Latest || source !== ReadoutSource.Table)
                 .map((value) => ({ value, label: AGGREGATE_LABELS[value] }))}
             />
             <Input className="h-8 w-20" placeholder="unit" aria-label="Unit" {...register(`${name}.unit`)} />
@@ -133,7 +138,8 @@ const MeasureRowEditor = ({
         <span className="text-xs text-muted-foreground">to</span>
         <Input className="h-8 w-20" placeholder="max" inputMode="decimal" aria-label="Plausible maximum" {...register(`${name}.max`)} />
       </div>
-      {protocols && source === ReadoutSource.Scalar && !inside && (
+      {source === ReadoutSource.Table && <TableRule name={name} />}
+      {protocols && (source === ReadoutSource.Scalar || source === ReadoutSource.Table) && !inside && (
         <GraphQLSearchField
           name={`${name}.protocol`}
           label="Only from measurements following"
@@ -141,6 +147,48 @@ const MeasureRowEditor = ({
           searchQuery={searchProtocols}
         />
       )}
+    </div>
+  );
+};
+
+/** A TABLE measure's find rule: which tables under the row's data, which one, which rows. */
+const TableRule = ({ name }: { name: `measures.${number}` }) => {
+  const { register } = useFormContext<Values>();
+  const [searchKinds] = useEntityKindOptionsLazyQuery();
+  return (
+    <div className="grid gap-2 rounded-md bg-muted/40 p-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Find tables under its data</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input className="h-8 w-48" placeholder="made with app" aria-label="Made with app" {...register(`${name}.madeWithApp`)} />
+        <Input className="h-8 w-24" placeholder="release" aria-label="App release" {...register(`${name}.madeWithVersion`)} />
+        <Input className="h-8 w-48" placeholder="table name" aria-label="Table name" {...register(`${name}.tableName`)} />
+        <Input
+          className="h-8 w-36"
+          placeholder="n-th measurement"
+          inputMode="numeric"
+          aria-label="From the n-th measurement"
+          {...register(`${name}.measurement`)}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">keyed by a mask of</span>
+        <div className="w-44">
+          <GraphQLSearchField name={`${name}.classifiesKind`} label="" placeholder="a kind: Neuron" searchQuery={searchKinds} />
+        </div>
+        <Input className="h-8 w-28" placeholder="feature: ais" aria-label="Feature" {...register(`${name}.classifiesFeature`)} />
+        <span className="text-xs text-muted-foreground">when several match, read</span>
+        <Choose
+          name={`${name}.pick`}
+          className="h-8 w-44"
+          options={Object.values(ReadoutPick).map((value) => ({ value, label: PICK_LABELS[value] }))}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">only rows where</span>
+        <Input className="h-8 w-32 font-mono" placeholder="column" aria-label="Filter column" {...register(`${name}.filterColumn`)} />
+        <span className="text-xs text-muted-foreground">=</span>
+        <Input className="h-8 w-32" placeholder="value" aria-label="Filter value" {...register(`${name}.filterEquals`)} />
+      </div>
     </div>
   );
 };

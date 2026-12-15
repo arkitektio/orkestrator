@@ -6,24 +6,22 @@ import { Form } from "@/core/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { type KindMeasuresFragment, type ProjectReadoutsQuery, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
-import { type FeatureChoice, MeasureRows } from "../../components/entity/MeasureRows";
-import { defaultsMissing, filledRows, inputOf, type MeasureRow, rowOf } from "../../components/entity/readouts";
+import { type ProjectReadoutsQuery, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
+import { MeasureRows } from "../../components/entity/MeasureRows";
+import {
+  attributesOf,
+  defaultsMissing,
+  featuresOf,
+  filledRows,
+  FIRST_SLOT as FIRST,
+  inputOf,
+  kindsOf,
+  type MeasureRow,
+  rowOf,
+} from "../../components/entity/readouts";
 
 type Values = { slot: string; measures: MeasureRow[] };
 type Project = NonNullable<ProjectReadoutsQuery["project"]>;
-
-const FIRST = "__first__";
-
-/** The kinds a slot's rows are (every member's, with no layout), each once. */
-const kindsOf = (project: Project, slot: string): KindMeasuresFragment[] => {
-  const members =
-    project.layout.length === 0
-      ? project.entities
-      : (project.layout.find((s) => s.key === slot) ?? project.layout[0]).members;
-  const byId = new Map(members.map((member) => [member.kind.id, member.kind]));
-  return [...byId.values()];
-};
 
 const Editor = ({ project }: { project: Project }) => {
   const [setReadout] = useSetProjectReadoutMutation({ refetchQueries: ["ProjectReadouts", "ReadoutTable"] });
@@ -52,13 +50,8 @@ const Editor = ({ project }: { project: Project }) => {
   });
   const [slot, measures] = useWatch({ control: form.control, name: ["slot", "measures"] });
   const kinds = useMemo(() => kindsOf(project, slot), [project, slot]);
-  const features = useMemo(() => {
-    const seen = new Map<string, FeatureChoice>();
-    for (const kind of kinds) for (const feature of kind.features) if (!seen.has(feature.key)) seen.set(feature.key, feature);
-    if (seen.size === 0) seen.set("general", { key: "general", general: true });
-    return [...seen.values()];
-  }, [kinds]);
-  const attributes = useMemo(() => [...new Set(kinds.flatMap((kind) => kind.attributes.map((a) => a.key)))], [kinds]);
+  const features = useMemo(() => featuresOf(kinds), [kinds]);
+  const attributes = useMemo(() => attributesOf(kinds), [kinds]);
   const missing = defaultsMissing(measures, kinds);
 
   return (

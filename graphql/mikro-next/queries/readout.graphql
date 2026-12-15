@@ -1,5 +1,5 @@
-query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int) {
-  readoutTable(project: $project, version: $version, offset: $offset, limit: $limit) {
+query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int, $draft: ReadoutDraftInput) {
+  readoutTable(project: $project, version: $version, offset: $offset, limit: $limit, draft: $draft) {
     ...ReadoutTable
   }
 }

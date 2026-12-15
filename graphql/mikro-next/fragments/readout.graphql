@@ -16,6 +16,64 @@ fragment ReadoutMeasure on ReadoutMeasure {
   # SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s feature.
   within
   kind
+  # (TABLE) Which tables under the row's data it reads, which one when several match, which rows.
+  find {
+    madeWith {
+      app
+      version
+    }
+    name
+    classifies {
+      kind
+      feature
+    }
+    measurement
+  }
+  pick
+  rows {
+    column
+    equals
+  }
+}
+
+# A table under a row's data, and the path to it: measurement, measured image, keying mask.
+fragment ReadoutCandidate on ReadoutCandidate {
+  table {
+    id
+    name
+    createdAt
+    creatorClient {
+      app
+      version
+    }
+  }
+  event {
+    id
+    name
+    start
+  }
+  image {
+    id
+    name
+  }
+  mask {
+    id
+    name
+  }
+}
+
+# What the browser runs to fill a TABLE cell: `sql` over the table's Parquet (URL first, then `params`).
+fragment ReadoutPlan on ReadoutPlan {
+  found {
+    ...ReadoutCandidate
+  }
+  store
+  column
+  sql
+  params
+  factor
+  unit
+  aggregate
 }
 
 # One version of a project's readout.
@@ -56,6 +114,9 @@ fragment KindMeasures on EntityKind {
 fragment ReadoutTable on ReadoutTable {
   total
   withheld
+  measures {
+    ...ReadoutMeasure
+  }
   readout {
     ...ProjectReadout
   }
@@ -72,6 +133,12 @@ fragment ReadoutTable on ReadoutTable {
       count
       warnings
       scalars
+      plan {
+        ...ReadoutPlan
+      }
+      candidates {
+        ...ReadoutCandidate
+      }
     }
   }
 }

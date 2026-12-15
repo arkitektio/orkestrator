@@ -3,39 +3,18 @@ import { MikroEntity } from "@/core/linkers";
 import { MikroTableDataset } from "../../linkers";
 import { Button } from "@/core/ui/button";
 import { ErrorNote } from "@/core/ui/error-note";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
-import { AlertTriangle, Pencil, Table2 } from "lucide-react";
-import { ReadoutAggregate, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
-import { AGGREGATE_LABELS, cellText } from "../entity/readouts";
+import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
+import { Columns3, Pencil, Table2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ReadoutSource, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
+import { AGGREGATE_LABELS, findText } from "../entity/readouts";
 import { Chip, None, Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
+import { ReadoutCellValue, usePlannedCells } from "./readoutCells";
 
 type Row = ReadoutTableFragment["rows"][number];
-type Cell = Row["cells"][number];
 
-const CellValue = ({ cell, aggregate }: { cell: Cell | undefined; aggregate: ReadoutAggregate }) => {
-  if (!cell) return <None />;
-  const text = cellText(cell);
-  const many = cell.count > 1 && aggregate !== ReadoutAggregate.Count;
-  return (
-    <span className="inline-flex items-center gap-1.5 tabular-nums">
-      {text ?? <None />}
-      {many && text && <span className="text-[0.65rem] text-muted-foreground">of {cell.count}</span>}
-      {cell.warnings.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <AlertTriangle className="h-3.5 w-3.5 text-destructive" aria-label={cell.warnings.join("; ")} />
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">
-            {cell.warnings.map((warning) => (
-              <p key={warning}>{warning}</p>
-            ))}
-          </TooltipContent>
-        </Tooltip>
-      )}
-    </span>
-  );
-};
+const EMPTY: Row[] = [];
 
 /** The readout written out as tables: which version, how many members, when. */
 const Exports = ({ project }: { project: string }) => {
@@ -61,10 +40,18 @@ const Exports = ({ project }: { project: string }) => {
 };
 
 /** A project's readout read now: one row per member, one column per measure. Its owner sets it up. */
-export const ReadoutPanel = ({ project, owned }: { project: string; owned: boolean }) => {
+export const ReadoutPanel = (props: { project: string; owned: boolean }) => (
+  // TABLE cells are read in the browser, from their tables' Parquet.
+  <AttributeServiceProvider>
+    <Readout {...props} />
+  </AttributeServiceProvider>
+);
+
+const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
   const { openDialog } = useDialog();
   const { data, error } = useReadoutTableQuery({ variables: { project }, fetchPolicy: "cache-and-network" });
   const table = data?.readoutTable;
+  const planned = usePlannedCells(table?.rows ?? EMPTY);
   const readout = table?.readout;
   const edit = () => openDialog("editprojectreadout", { project });
 
@@ -76,9 +63,16 @@ export const ReadoutPanel = ({ project, owned }: { project: string; owned: boole
       <Panel
         title="Readout"
         actions={
-          <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
-            <Table2 className="mr-1 h-3 w-3" /> Set up
-          </Button>
+          <>
+            <Button variant="ghost" size="sm" className="h-7" asChild>
+              <Link to={`/mikro/projects/${project}/table`}>
+                <Columns3 className="mr-1 h-3 w-3" /> Build a table
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
+              <Table2 className="mr-1 h-3 w-3" /> Set up
+            </Button>
+          </>
         }
       >
         <p className="text-sm text-muted-foreground">
@@ -100,9 +94,16 @@ export const ReadoutPanel = ({ project, owned }: { project: string; owned: boole
       flush
       actions={
         owned && (
-          <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
-            <Pencil className="mr-1 h-3 w-3" /> Edit
-          </Button>
+          <>
+            <Button variant="ghost" size="sm" className="h-7" asChild>
+              <Link to={`/mikro/projects/${project}/table`}>
+                <Columns3 className="mr-1 h-3 w-3" /> Builder
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
+              <Pencil className="mr-1 h-3 w-3" /> Edit
+            </Button>
+          </>
         )
       }
     >
@@ -130,12 +131,21 @@ export const ReadoutPanel = ({ project, owned }: { project: string; owned: boole
               ...readout.measures.map((measure) => ({
                 key: `m:${measure.key}`,
                 header: (
-                  <span title={`${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`}>
+                  <span
+                    title={
+                      measure.source === ReadoutSource.Table
+                        ? `${AGGREGATE_LABELS[measure.aggregate]} of column ${measure.sourceKey}: ${findText(measure)}`
+                        : `${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
+                    }
+                  >
                     {measure.label || measure.key}
                     {measure.unit && <span className="normal-case"> ({measure.unit})</span>}
                   </span>
                 ),
-                cell: (row: Row) => <CellValue cell={row.cells.find((c) => c.measure === measure.key)} aggregate={measure.aggregate} />,
+                cell: (row: Row) => {
+                  const cell = row.cells.find((c) => c.measure === measure.key);
+                  return <ReadoutCellValue cell={cell} planned={cell ? planned(cell) : null} aggregate={measure.aggregate} />;
+                },
               })),
             ]}
           />

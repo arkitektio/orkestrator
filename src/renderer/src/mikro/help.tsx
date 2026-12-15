@@ -235,6 +235,17 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  projectTable: (
+    <PageHelp
+      intro="A table built from a project: one row per member, one column per rule. Each value is worked out whenever the table is read, so new data shows up without re-running anything."
+      steps={[
+        <>Under <b>Rows</b>, pick which slot's members make the rows.</>,
+        <>Under <b>Columns</b>, press <b>Add measure</b>. For a value a tool wrote into a table, pick <b>Table column</b>, type the column's name, and say which tables to look in: made with which app, named what, from which measurement.</>,
+        <>Click a cell to see where its value comes from in the <b>Where it comes from</b> tab. When several tables match, the buttons there turn your choice into a rule for the whole column.</>,
+        <>Press <b>Save</b> to keep the rules as the project's next readout version.</>,
+      ]}
+    />
+  ),
   entities: (
     <PageHelp
       intro="Entities are the things your data is about: animals, slices, cells, reagent lots. Data measures or marks them; protocol events happen to them."

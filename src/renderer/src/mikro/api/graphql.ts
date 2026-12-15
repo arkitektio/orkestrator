@@ -16202,6 +16202,7 @@ export type QueryProtocolsArgs = {
 
 export type QueryReadoutTableArgs = {
   after?: InputMaybe<Scalars['ID']['input']>;
+  draft?: InputMaybe<ReadoutDraftInput>;
   limit?: Scalars['Int']['input'];
   offset?: Scalars['Int']['input'];
   project: Scalars['ID']['input'];
@@ -16422,15 +16423,31 @@ export enum ReadoutAggregate {
   Sum = 'SUM'
 }
 
+/** A table under a row's data, and the path to it: the measurement, the measured image, the mask that keys it */
+export type ReadoutCandidate = {
+  __typename?: 'ReadoutCandidate';
+  /** The measurement the data was taken in */
+  event?: Maybe<Event>;
+  /** The measured image the walk started from; none when the table itself was measured */
+  image?: Maybe<ArrayDataset>;
+  /** The mask whose labels key the table, when it was reached through one */
+  mask?: Maybe<ArrayDataset>;
+  table: TableDataset;
+};
+
 /** One measure's value for one row, with what is wrong with it */
 export type ReadoutCell = {
   __typename?: 'ReadoutCell';
+  /** (TABLE) Every table its rule matched, oldest first, the planned one included */
+  candidates: Array<ReadoutCandidate>;
   /** Its code, where it is one */
   code?: Maybe<Scalars['String']['output']>;
   /** How many values were found */
   count: Scalars['Int']['output'];
   /** The measure's key */
   measure: Scalars['String']['output'];
+  /** (TABLE) What the client runs to fill it: the value fields stay empty until it does */
+  plan?: Maybe<ReadoutPlan>;
   /** The scalars it was made of */
   scalars: Array<Scalars['ID']['output']>;
   unit?: Maybe<Scalars['String']['output']>;
@@ -16438,6 +16455,25 @@ export type ReadoutCell = {
   value?: Maybe<Scalars['Float']['output']>;
   /** Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range */
   warnings: Array<Scalars['String']['output']>;
+};
+
+/** An entity kind's feature a mask is said to show */
+export type ReadoutClassifies = {
+  __typename?: 'ReadoutClassifies';
+  feature: Scalars['String']['output'];
+  kind: Scalars['ID']['output'];
+};
+
+/** A kind's feature the keying mask is said to show */
+export type ReadoutClassifiesInput = {
+  feature?: Scalars['String']['input'];
+  kind: Scalars['ID']['input'];
+};
+
+/** Readout rules nobody saved, to read before saving: its rows (a slot's members) and its measures */
+export type ReadoutDraftInput = {
+  measures: Array<ReadoutMeasureInput>;
+  slot?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** A readout written out as a table: which version, of how many members, into which table */
@@ -16452,19 +16488,64 @@ export type ReadoutExport = {
   table: TableDataset;
 };
 
+/** Which tables under a row's data a TABLE measure reads: every condition must hold. A table must also hold the column it reads */
+export type ReadoutFind = {
+  __typename?: 'ReadoutFind';
+  /** Only tables keyed by a mask whose labels are said (CLASSIFIES or MARKS) to be this kind's feature */
+  classifies?: Maybe<ReadoutClassifies>;
+  madeWith?: Maybe<ReadoutMadeWith>;
+  /** Only data from the row's n-th measurement, counted from 1 by start */
+  measurement?: Maybe<Scalars['Int']['output']>;
+  /** Only tables of exactly this name */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** Which tables under a row's data a TABLE measure reads; every condition given must hold */
+export type ReadoutFindInput = {
+  /** Keyed by a mask whose labels are said (CLASSIFIES or MARKS) to be this kind's feature */
+  classifies?: InputMaybe<ReadoutClassifiesInput>;
+  madeWith?: InputMaybe<ReadoutMadeWithInput>;
+  /** From the row's n-th measurement, counted from 1 by start */
+  measurement?: InputMaybe<Scalars['Int']['input']>;
+  /** Exactly this table name */
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The app a table was made with, and optionally its release */
+export type ReadoutMadeWith = {
+  __typename?: 'ReadoutMadeWith';
+  /** The app's identifier */
+  app: Scalars['String']['output'];
+  /** Only this release of it */
+  version?: Maybe<Scalars['String']['output']>;
+};
+
+/** The app a table was made with, and optionally its release */
+export type ReadoutMadeWithInput = {
+  /** The app's identifier */
+  app: Scalars['String']['input'];
+  version?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
 export type ReadoutMeasure = {
   __typename?: 'ReadoutMeasure';
   aggregate: ReadoutAggregate;
   description?: Maybe<Scalars['String']['output']>;
   feature: Scalars['String']['output'];
+  /** (TABLE) Which tables it reads */
+  find?: Maybe<ReadoutFind>;
   key: Scalars['String']['output'];
   /** Within INSIDE: the kind whose feature the places are */
   kind?: Maybe<Scalars['ID']['output']>;
   label?: Maybe<Scalars['String']['output']>;
+  /** (TABLE) Which table when several match */
+  pick?: Maybe<ReadoutPick>;
   /** Only data recorded by a measurement following it */
   protocol?: Maybe<Scalars['ID']['output']>;
   range?: Maybe<ReadoutRange>;
+  /** (TABLE) Which of the table's rows it reads */
+  rows: Array<ReadoutRowFilter>;
   source: ReadoutSource;
   /** The scalars' key (`ais_suite/ais_length`) or the attribute's */
   sourceKey?: Maybe<Scalars['String']['output']>;
@@ -16480,22 +16561,50 @@ export type ReadoutMeasureInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** The feature of the row's entity it reads: `ais` */
   feature?: Scalars['String']['input'];
+  /** (TABLE) Which tables under the row's data it reads; every condition must hold */
+  find?: InputMaybe<ReadoutFindInput>;
   /** Its column: `ais_length` */
   key: Scalars['String']['input'];
   /** Within INSIDE: the kind whose feature the places are (an AIS is a Neuron's) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
+  /** (TABLE) Which table when several match: ONLY (the default) warns and reads none */
+  pick?: InputMaybe<ReadoutPick>;
   /** Only data recorded by a measurement following this protocol */
   protocol?: InputMaybe<Scalars['ID']['input']>;
   range?: InputMaybe<ReadoutRangeInput>;
-  /** SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it */
+  /** (TABLE) Read only the rows whose column equals a value (as text) */
+  rows?: Array<ReadoutRowFilterInput>;
+  /** SCALAR: scalars of `source_key` about the feature (or derived from a shape that is it); ATTRIBUTE: the entity's attribute `source_key`; MARKS: how many places are it; TABLE: column `source_key` of a table under the row's data, found by `find` */
   source: ReadoutSource;
-  /** The scalars' key (`ais_suite/ais_length`) or the attribute's */
+  /** The scalars' key (`ais_suite/ais_length`), the attribute's, or (TABLE) the column's name as the table spells it */
   sourceKey?: InputMaybe<Scalars['String']['input']>;
   /** The unit to give it in; the first value's when none */
   unit?: InputMaybe<Scalars['String']['input']>;
   /** SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s `feature` (an AIS on an image of the sample) */
   within?: ReadoutWithin;
+};
+
+/** Which table a TABLE measure reads when several match: ONLY warns and reads none, FIRST the oldest, LATEST the newest */
+export enum ReadoutPick {
+  First = 'FIRST',
+  Latest = 'LATEST',
+  Only = 'ONLY'
+}
+
+/** What a client runs to fill a TABLE cell: `sql` over the table's Parquet, with the URL bound first and then `params`; the value is `value * factor`, in `unit` */
+export type ReadoutPlan = {
+  __typename?: 'ReadoutPlan';
+  aggregate: ReadoutAggregate;
+  column: Scalars['String']['output'];
+  factor: Scalars['Float']['output'];
+  found: ReadoutCandidate;
+  params: Array<Scalars['String']['output']>;
+  /** Returns one row: value (DOUBLE), code (VARCHAR) and n (rows read) */
+  sql: Scalars['String']['output'];
+  /** The table's Parquet store, for an access grant */
+  store: Scalars['ID']['output'];
+  unit?: Maybe<Scalars['String']['output']>;
 };
 
 /** A measure's plausible range: a value outside it is warned of */
@@ -16520,17 +16629,33 @@ export type ReadoutRow = {
   groups: Array<Scalars['String']['output']>;
 };
 
+/** Read only the rows whose column equals a value (as text) */
+export type ReadoutRowFilter = {
+  __typename?: 'ReadoutRowFilter';
+  column: Scalars['String']['output'];
+  equals: Scalars['String']['output'];
+};
+
+/** Read only the rows whose column equals a value (as text) */
+export type ReadoutRowFilterInput = {
+  column: Scalars['String']['input'];
+  equals: Scalars['String']['input'];
+};
+
 /** Where a readout's values come from */
 export enum ReadoutSource {
   Attribute = 'ATTRIBUTE',
   Marks = 'MARKS',
-  Scalar = 'SCALAR'
+  Scalar = 'SCALAR',
+  Table = 'TABLE'
 }
 
 /** A project's readout read now: one row per member, one cell per measure. Paged by entity id, as an export reads it */
 export type ReadoutTable = {
   __typename?: 'ReadoutTable';
-  /** The version read; none when the project has no readout yet */
+  /** The measures read, in column order: the version's, or the draft's as checked */
+  measures: Array<ReadoutMeasure>;
+  /** The version read; none when the project has no readout yet, or a draft was read */
   readout?: Maybe<ProjectReadout>;
   rows: Array<ReadoutRow>;
   /** How many rows it has in all */
@@ -23628,7 +23753,14 @@ export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: 
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
 
-export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
+export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, pick?: ReadoutPick | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null, find?: { __typename?: 'ReadoutFind', name?: string | null, measurement?: number | null, madeWith?: { __typename?: 'ReadoutMadeWith', app: string, version?: string | null } | null, classifies?: { __typename?: 'ReadoutClassifies', kind: string, feature: string } | null } | null, rows: Array<{ __typename?: 'ReadoutRowFilter', column: string, equals: string }> };
+
+export type ReadoutCandidateFragment = { __typename?: 'ReadoutCandidate', table: { __typename?: 'TableDataset', id: string, name: string, createdAt: any, creatorClient?: { __typename?: 'Client', app?: string | null, version?: string | null } | null }, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, image?: { __typename?: 'ArrayDataset', id: string, name: string } | null, mask?: { __typename?: 'ArrayDataset', id: string, name: string } | null };
+
+export type ReadoutPlanFragment = { __typename?: 'ReadoutPlan', store: string, column: string, sql: string, params: Array<string>, factor: number, unit?: string | null, aggregate: ReadoutAggregate, found: (
+    { __typename?: 'ReadoutCandidate' }
+    & ReadoutCandidateFragment
+  ) };
 
 export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
@@ -23640,13 +23772,22 @@ export type KindMeasuresFragment = { __typename?: 'EntityKind', id: string, key:
     & ReadoutMeasureFragment
   )> };
 
-export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number, withheld: boolean, readout?: (
+export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number, withheld: boolean, measures: Array<(
+    { __typename?: 'ReadoutMeasure' }
+    & ReadoutMeasureFragment
+  )>, readout?: (
     { __typename?: 'ProjectReadout' }
     & ProjectReadoutFragment
   ) | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, entity: (
       { __typename?: 'Entity' }
       & ListEntityFragment
-    ), cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }> }> };
+    ), cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string>, plan?: (
+        { __typename?: 'ReadoutPlan' }
+        & ReadoutPlanFragment
+      ) | null, candidates: Array<(
+        { __typename?: 'ReadoutCandidate' }
+        & ReadoutCandidateFragment
+      )> }> }> };
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<(
     { __typename?: 'EntityKind' }
@@ -29948,6 +30089,7 @@ export type ReadoutTableQueryVariables = Exact<{
   version?: InputMaybe<Scalars['Int']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
+  draft?: InputMaybe<ReadoutDraftInput>;
 }>;
 
 
@@ -33023,6 +33165,23 @@ export const ReadoutMeasureFragmentDoc = gql`
   }
   within
   kind
+  find {
+    madeWith {
+      app
+      version
+    }
+    name
+    classifies {
+      kind
+      feature
+    }
+    measurement
+  }
+  pick
+  rows {
+    column
+    equals
+  }
 }
     `;
 export const RelationTypeRefFragmentDoc = gql`
@@ -34444,10 +34603,53 @@ export const ProjectReadoutFragmentDoc = gql`
   }
 }
     ${ReadoutMeasureFragmentDoc}`;
+export const ReadoutCandidateFragmentDoc = gql`
+    fragment ReadoutCandidate on ReadoutCandidate {
+  table {
+    id
+    name
+    createdAt
+    creatorClient {
+      app
+      version
+    }
+  }
+  event {
+    id
+    name
+    start
+  }
+  image {
+    id
+    name
+  }
+  mask {
+    id
+    name
+  }
+}
+    `;
+export const ReadoutPlanFragmentDoc = gql`
+    fragment ReadoutPlan on ReadoutPlan {
+  found {
+    ...ReadoutCandidate
+  }
+  store
+  column
+  sql
+  params
+  factor
+  unit
+  aggregate
+}
+    ${ReadoutCandidateFragmentDoc}`;
 export const ReadoutTableFragmentDoc = gql`
     fragment ReadoutTable on ReadoutTable {
   total
   withheld
+  measures {
+    ...ReadoutMeasure
+  }
   readout {
     ...ProjectReadout
   }
@@ -34464,11 +34666,20 @@ export const ReadoutTableFragmentDoc = gql`
       count
       warnings
       scalars
+      plan {
+        ...ReadoutPlan
+      }
+      candidates {
+        ...ReadoutCandidate
+      }
     }
   }
 }
-    ${ProjectReadoutFragmentDoc}
-${ListEntityFragmentDoc}`;
+    ${ReadoutMeasureFragmentDoc}
+${ProjectReadoutFragmentDoc}
+${ListEntityFragmentDoc}
+${ReadoutPlanFragmentDoc}
+${ReadoutCandidateFragmentDoc}`;
 export const ListRelationFragmentDoc = gql`
     fragment ListRelation on Relation {
   id
@@ -51268,12 +51479,13 @@ export type ProfileFeedRootsQueryHookResult = ReturnType<typeof useProfileFeedRo
 export type ProfileFeedRootsLazyQueryHookResult = ReturnType<typeof useProfileFeedRootsLazyQuery>;
 export type ProfileFeedRootsQueryResult = Apollo.QueryResult<ProfileFeedRootsQuery, ProfileFeedRootsQueryVariables>;
 export const ReadoutTableDocument = gql`
-    query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int) {
+    query ReadoutTable($project: ID!, $version: Int, $offset: Int, $limit: Int, $draft: ReadoutDraftInput) {
   readoutTable(
     project: $project
     version: $version
     offset: $offset
     limit: $limit
+    draft: $draft
   ) {
     ...ReadoutTable
   }
@@ -51296,6 +51508,7 @@ export const ReadoutTableDocument = gql`
  *      version: // value for 'version'
  *      offset: // value for 'offset'
  *      limit: // value for 'limit'
+ *      draft: // value for 'draft'
  *   },
  * });
  */
