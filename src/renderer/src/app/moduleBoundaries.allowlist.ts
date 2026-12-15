@@ -18,5 +18,5 @@ export const EDGE_ALLOWLIST: Record<string, string> = {
   "host:connection -> lok": "kept: hub health and the connection doctor ask lok (session service)",
   "host:modules -> rekuest": "kept: task hooks run on rekuest task events",
   "kabinet -> rekuest": "kept: kabinet declares requires.services [\"rekuest\"] (its smart section installs definitions through rekuest)",
-  "mikro -> rekuest": "open: behaviour suggestions assign and track rekuest suggester actions",
+  "mikro -> rekuest": "kept: mikro declares requires.services [\"rekuest\"] (planning a protocol on the calendar, behaviour suggestions assign and track rekuest actions)",
 };

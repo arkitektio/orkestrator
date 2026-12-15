@@ -1,0 +1,36 @@
+query LabCalendar($start: DateTime!, $end: DateTime!, $agents: [ID!], $agentKinds: [AgentKind!], $identifier: String, $object: ID) {
+  calendar(start: $start, end: $end, agents: $agents, agentKinds: $agentKinds, identifier: $identifier, object: $object) {
+    ...CalendarTask
+  }
+}
+
+# People and apps apart: the server returns at most 100 agents, and old app versions would push
+# people out of one list. Apps most recently seen first (people among them are dropped by the
+# client: the kind filter does not negate).
+query PlannableAgents {
+  people: agents(filters: { kind: HUMAN }, pagination: { limit: 100 }) {
+    ...PlannableAgent
+  }
+  apps: agents(ordering: [{ lastSeen: DESC }], pagination: { limit: 100 }) {
+    ...PlannableAgent
+  }
+}
+
+# The bookings overlapping [start, end): of one thing (identifier and object), or of all.
+query ResourceBookings($start: DateTime!, $end: DateTime!, $identifier: String, $object: ID) {
+  bookings(start: $start, end: $end, identifier: $identifier, object: $object) {
+    ...ResourceBooking
+  }
+}
+
+# What people started in [start, end): root tasks only (no children), no schedule or trigger runs;
+# one person's with `user` (their sub).
+query CalendarRuns($start: DateTime!, $end: DateTime!, $user: ID, $limit: Int = 1000) {
+  tasks(
+    filters: { rootIsnull: true, humanInduced: true, createdAfter: $start, createdBefore: $end, user: $user }
+    ordering: [{ createdAt: ASC }]
+    pagination: { limit: $limit }
+  ) {
+    ...CalendarRun
+  }
+}

@@ -35,10 +35,17 @@ import {
   type WireTaskEvent,
 } from "../../session/frames";
 import { useRekuestSession } from "../../session/hooks";
+import { remindBefore, startsLater } from "../../lib/upcoming";
 import {
   notify as notifyTask,
   notifyMany as notifyTasks,
 } from "../../lib/taskNotifications";
+
+/** The task as the rail's list holds it now, while it is still live: what a reminder re-reads. */
+const liveTask = (client: Parameters<typeof hydrateAndInsertMyTask>[0] | undefined, id: string) => {
+  const task = client?.readQuery<MyTasksQuery>({ query: MyTasksDocument })?.myTasks.find((candidate) => candidate.id === id);
+  return task && isTaskLive(task) ? task : null;
+};
 
 export { registeredCallbacks } from "../../lib/taskTracker";
 
@@ -65,15 +72,19 @@ export const TaskUpdater = () => {
   useEffect(() => {
     if (seeded.current || loading || !data) return;
     seeded.current = true;
+    // Planned ones wait for their reminder.
+    for (const task of data.myTasks.filter((task) => isTaskLive(task) && startsLater(task))) {
+      remindBefore(task.id, () => liveTask(client, task.id), notifyTask);
+    }
     const running = data.myTasks
-      .filter(isTaskLive)
+      .filter((task) => isTaskLive(task) && !startsLater(task))
       .sort(
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       )
       .map((task) => task.id);
     notifyTasks(running);
-  }, [data, loading]);
+  }, [data, loading, client]);
 
   useEffect(() => {
     if (!client) return undefined;
@@ -137,7 +148,9 @@ export const TaskUpdater = () => {
             // closes (the command palette) does.
             return;
           }
-          notifyTask(create.id);
+          // Planned: shown shortly before its time, not now.
+          if (startsLater(task)) remindBefore(task.id, () => liveTask(client, task.id), notifyTask);
+          else notifyTask(create.id);
         });
       }
     };

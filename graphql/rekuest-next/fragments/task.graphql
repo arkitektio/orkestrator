@@ -61,6 +61,9 @@ fragment PostmanTask on Task {
 # `PostmanTask`'s full history, so detail views keep every event.
 fragment LiveTask on Task {
   id
+  # A planned one: the rail shows it only shortly before (lib/upcoming.ts).
+  notBefore
+  remindBeforeSeconds
   latestEventKind
   latestProgress
   latestMessage
@@ -496,6 +499,8 @@ fragment HoverTask on Task {
 fragment InboxTask on Task {
   id
   createdAt
+  notBefore
+  remindedAt
   finishedAt
   isDone
   latestEventKind

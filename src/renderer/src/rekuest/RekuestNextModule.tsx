@@ -42,6 +42,8 @@ import StructuresPage from "./pages/StructuresPage";
 import TaskLogPage from "./pages/task/TaskLogPage";
 import TasksPage from "./pages/TasksPage";
 import OrgTasksPage from "./pages/OrgTasksPage";
+import CalendarPage from "./pages/CalendarPage";
+import ResourcesPage from "./pages/ResourcesPage";
 import InboxPage from "./human/InboxPage";
 import ImplementationsPage from "./pages/ImplementationsPage";
 import { ResolutionPage } from "./pages/ResolutionPage";
@@ -135,6 +137,8 @@ const Module: React.FC = () => {
         <Route path="states/:id" element={<StatePage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="org-tasks" element={<OrgTasksPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="resources" element={<ResourcesPage />} />
         <Route path="inbox" element={<InboxPage />} />
         <Route path="tasks/:id" element={<TaskPage />} />
         <Route path="tasks/:id/log" element={<TaskLogPage />} />

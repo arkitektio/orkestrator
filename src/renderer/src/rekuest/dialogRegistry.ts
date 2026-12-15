@@ -26,6 +26,7 @@ import { ExportWiregramDialog, ImportWiregramDialog } from "./dialogs/WiregramDi
 import { UpdateAgentForm } from "./forms/UpdateAgentForm";
 import { AskPerformDialog, AskReviewDialog, NewTodoDialog } from "./human/AskPerson";
 import { AssignToDialog } from "./human/AssignTo";
+import { PlanDialog } from "./components/calendar/PlanDialog";
 
 /**
  * rekuest's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -39,6 +40,8 @@ export const REKUEST_DIALOGS = {
   // a person and one of the things they do that takes the object
   assignto: prefersSize("medium", AssignToDialog),
   newtodo: NewTodoDialog,
+  // the calendar: when, who, then what (the assign form follows)
+  plantask: prefersSize("medium", PlanDialog),
   // an action or one implementation (`target`); a stacked form: one argument
   // per row reads better than a page-wide strip
   assign: prefersSize("medium", AssignDialog),

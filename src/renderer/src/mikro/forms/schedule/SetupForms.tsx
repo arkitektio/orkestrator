@@ -107,7 +107,7 @@ const SetupFields = ({ initial, onSave, title, description, submitLabel }: {
   );
 };
 
-/** Add a setup: a physical machine protocols run on, booked on the lab calendar. */
+/** Add a setup: a physical machine protocols run on, booked on the calendar. */
 export const CreateSetupForm = () => {
   const navigate = useNavigate();
   const [create] = useCreateSetupMutation({ refetchQueries: ["GetSetups", "SetupOptions"] });

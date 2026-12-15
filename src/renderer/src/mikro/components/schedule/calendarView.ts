@@ -1,5 +1,5 @@
 /**
- * The lab calendar's views: which days a month, week or day shows, how to
+ * The calendar's views: which days a month, week or day shows, how to
  * step between them, where overlapping things sit side by side on a time
  * axis, and what a drag along that axis plans. Pure, so the grids only draw.
  */

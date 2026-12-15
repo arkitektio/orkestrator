@@ -26,13 +26,13 @@ const STEP_LABEL: Record<CalendarView, [string, string]> = {
 };
 
 /**
- * The lab calendar: what is planned beside what was done, as a month, a week
+ * The calendar: what is planned beside what was done, as a month, a week
  * or a day. Double-clicking a month's day plans on it; dragging along a week's
  * or day's time axis plans that stretch. A plan whose protocol runs on a
  * setup and has none booked is flagged "To book a setup"; the flag opens it
  * to book one. Narrowed to one setup, the time axis greys its closed hours.
  */
-const LabCalendarPage = () => {
+const CalendarPage = () => {
   const { openDialog } = useDialog();
   const [view, setView] = useQueryState("view", parseAsStringLiteral(CALENDAR_VIEWS).withDefault("week"));
   const [date, setDate] = useQueryState("date", parseAsString);
@@ -73,7 +73,7 @@ const LabCalendarPage = () => {
 
   return (
     <PageLayout
-      title="Lab Calendar"
+      title="Calendar"
       help={MIKRO_HELP.calendar}
       overlay
       pageActions={
@@ -139,4 +139,4 @@ const LabCalendarPage = () => {
   );
 };
 
-export default LabCalendarPage;
+export default CalendarPage;

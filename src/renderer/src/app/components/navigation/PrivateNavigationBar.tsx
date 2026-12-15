@@ -12,6 +12,7 @@ import {
   XCircle,
   Clock,
   Settings,
+  CalendarDays,
 } from "lucide-react";
 import React from "react";
 import { useLocation, useMatch } from "react-router-dom";
@@ -331,6 +332,42 @@ const KnowledgeNavItem = () => {
   );
 };
 
+/** rekuest's nav group the Calendar tile is made of, and where a click on it lands. */
+const CALENDAR_GROUP = "Calendar";
+const CALENDAR_HOME = "/rekuest/calendar";
+
+/** rekuest's Calendar pages, from its `navLinks`: the tile's card, and the routes it is active under (and rekuest's own tile is not). */
+const useCalendarNav = () => {
+  const nav = useModuleNav("rekuest");
+  return React.useMemo(() => {
+    const links = nav.groups.find((group) => group.title === CALENDAR_GROUP)?.links ?? [];
+    return {
+      nav: { home: links.find((link) => link.route === CALENDAR_HOME), groups: links.length ? [{ title: CALENDAR_GROUP, links }] : [] },
+      routes: links.map((link) => link.route),
+    };
+  }, [nav]);
+};
+
+/**
+ * The calendar as a tile of its own: planned tasks and what they book. It leads into
+ * rekuest, which holds the plans (tasks with a time). Shown wherever rekuest is.
+ */
+const CalendarNavItem = () => {
+  const rekuest = Arkitekt.useModuleState("rekuest");
+  const { nav, routes } = useCalendarNav();
+  const ready = rekuest?.status === "ready";
+  const shown = React.useMemo(() => (ready ? nav : { home: nav.home, groups: [] }), [ready, nav]);
+  if (!rekuest || rekuest.status === "hidden" || routes.length === 0) return null;
+  const icon = <CalendarDays className="h-4 w-4" />;
+  return (
+    <NavCardMenu nav={shown} to={CALENDAR_HOME} label="Calendar" icon={icon}>
+      <ModuleTile route={CALENDAR_HOME} home={CALENDAR_HOME} label="Calendar" under={routes}>
+        <div className={cn("flex items-center justify-center", rekuest.status === "invalid" && "opacity-35 grayscale")}>{icon}</div>
+      </ModuleTile>
+    </NavCardMenu>
+  );
+};
+
 /**
  * Team — the lok module — as a tile of its own.
  *
@@ -375,6 +412,8 @@ const ModuleNavItem = ({ moduleKey }: { moduleKey: string }) => {
   const home = useModuleHome(moduleKey, moduleState?.route ?? `/${moduleKey}`);
   // mikro's Knowledge pages light the Knowledge tile, not mikro's.
   const knowledge = useKnowledgeNav().routes;
+  // rekuest's Calendar pages light the Calendar tile, not rekuest's.
+  const calendar = useCalendarNav().routes;
 
   /**
    * Every module the rail shows is navigable, including a broken one.
@@ -411,7 +450,7 @@ const ModuleNavItem = ({ moduleKey }: { moduleKey: string }) => {
         home={home}
         label={label}
         className={cn(moduleState.status === "checking" && "opacity-80")}
-        except={moduleKey === "mikro" ? knowledge : undefined}
+        except={moduleKey === "mikro" ? knowledge : moduleKey === "rekuest" ? calendar : undefined}
       >
         <div
           className={cn(
@@ -484,6 +523,7 @@ const PrivateNavigationBar: React.FC<INavigationBarProps> = () => {
             <ModuleNavItem moduleKey={moduleKey} />
             {/* The knowledge graph, right after the module that holds it. */}
             {moduleKey === "mikro" && <KnowledgeNavItem />}
+            {moduleKey === "rekuest" && <CalendarNavItem />}
           </React.Fragment>
         ))}
         {/* Last: about the app itself, after everything that is in it. */}

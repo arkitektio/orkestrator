@@ -1,5 +1,5 @@
 /**
- * Time on the lab calendar: weeks start on Monday, days are local days, and a
+ * Time on the calendar: weeks start on Monday, days are local days, and a
  * window from the server (`{ start, end }`, ISO) is cut into the days it
  * touches as minutes past local midnight. Pure, so the strip and the
  * calendar only draw.

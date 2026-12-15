@@ -5,6 +5,7 @@ import { DialogErrorScope } from "@/core/dialogs/DialogError";
 import { usePageDialogHost } from "@/core/dialogs/PageDialogHost";
 import { dialogPreferredSize } from "@/core/modules/host/dialogNeeds";
 import { Dialog, DialogContent } from "@/core/ui/dialog";
+import { Popover, PopoverAnchor, PopoverContent } from "@/core/ui/popover";
 import { Sheet, SheetContent } from "@/core/ui/sheet";
 import { cn } from "@/core/util/utils";
 import React, {
@@ -117,11 +118,16 @@ const useGrowOnlyWidth = (key: unknown, enabled: boolean) => {
   return setNode;
 };
 
+/** A box on screen, in client pixels: what a floating dialog stands beside. */
+export type ScreenBox = { x: number; y: number; width: number; height: number };
+
 // Dialog/Sheet state type
 type ModalState = {
   id: string | null;
   props: Record<string, unknown>;
-  type: "dialog" | "sheet";
+  type: "dialog" | "sheet" | "floating";
+  /** A floating one's anchor. */
+  at?: ScreenBox;
   className?: string;
   side?: "top" | "bottom" | "left" | "right";
   size?: DialogSize;
@@ -191,6 +197,14 @@ type OpenOptions = {
   container?: HTMLElement | null;
 };
 
+/** A dialog beside a box on screen (a selection), not over the page; never forwarded. */
+type FloatingOptions = {
+  at: ScreenBox;
+  className?: string;
+  /** Told once it goes away; carried on to the next open, it is not told then. */
+  onClose?: () => void;
+};
+
 // --- 2. Factory Function ---
 
 export function createDialogProvider<
@@ -212,6 +226,8 @@ export function createDialogProvider<
       props: DialogPropsMap[K],
       options?: OpenOptions,
     ) => void;
+    /** The dialog beside `at`, not over the page: for what was just selected there. */
+    openFloating: <K extends DialogId>(id: K, props: DialogPropsMap[K], options: FloatingOptions) => void;
     closeDialog: () => void;
     /** Open a dialog and wait for its answer: `onResolve(value)` resolves, a close rejects. */
     awaitDialog: <T, K extends DialogId = DialogId>(
@@ -222,6 +238,7 @@ export function createDialogProvider<
   }>({
     openDialog: () => { },
     openSheet: () => { },
+    openFloating: () => { },
     closeDialog: () => { },
     awaitDialog: () => Promise.reject(new DialogDismissedError()),
   });
@@ -272,11 +289,12 @@ export function createDialogProvider<
     const dismissRef = useRef<(() => void) | undefined>(undefined);
 
     const show = useCallback((next: ModalState) => {
-      if (next.id) recordStep(next.type, next.id);
+      if (next.id) recordStep(next.type === "sheet" ? "sheet" : "dialog", next.id);
       const dismiss = dismissRef.current;
       dismissRef.current = next.onDismiss;
       setModalState(next);
-      dismiss?.();
+      // The same callback carried on to the next dialog: nothing went away for it.
+      if (dismiss !== next.onDismiss) dismiss?.();
     }, []);
 
     const tryForward = (type: DialogRequest["type"], id: string, props: unknown, options?: OpenOptions) => {
@@ -345,6 +363,20 @@ export function createDialogProvider<
       [show],
     );
 
+    const openFloating = useCallback(
+      <K extends DialogId>(id: K, props: DialogPropsMap[K], options: FloatingOptions) => {
+        show({
+          id: id as string,
+          props,
+          type: "floating",
+          at: options.at,
+          className: options.className,
+          onDismiss: options.onClose,
+        });
+      },
+      [show],
+    );
+
     const closeDialog = useCallback(() => {
       show({ id: null, props: {}, type: "dialog" });
     }, [show]);
@@ -400,8 +432,8 @@ export function createDialogProvider<
     // otherwise every dialog open/close republishes and rerenders all
     // `useDialog()` consumers (mostly list cards).
     const contextValue = useMemo(
-      () => ({ openDialog, openSheet, closeDialog, awaitDialog }),
-      [openDialog, openSheet, closeDialog, awaitDialog],
+      () => ({ openDialog, openSheet, openFloating, closeDialog, awaitDialog }),
+      [openDialog, openSheet, openFloating, closeDialog, awaitDialog],
     );
 
     return (
@@ -454,6 +486,26 @@ export function createDialogProvider<
             </SheetContent>
           )}
         </Sheet>
+
+        {/* Floating: a popover at the box, inside a non-modal Dialog so the
+            dialog's own DialogTitle/Description still have their context. */}
+        <Dialog open={!!Component && modalState.type === "floating"} onOpenChange={closeDialog} modal={false}>
+          <Popover open={!!Component && modalState.type === "floating"} onOpenChange={(open) => !open && closeDialog()}>
+            {modalState.at && <PopoverAnchor virtualRef={{ current: { getBoundingClientRect: () => DOMRect.fromRect(modalState.at) } }} />}
+            {Component && modalState.type === "floating" && (
+              <PopoverContent
+                side="right"
+                align="start"
+                sideOffset={10}
+                className={cn("text-foreground w-[26rem] gap-4 p-4 text-sm", modalState.className)}
+              >
+                <DialogErrorScope key={modalState.id}>
+                  <Component {...modalState.props} />
+                </DialogErrorScope>
+              </PopoverContent>
+            )}
+          </Popover>
+        </Dialog>
 
         {children}
       </DialogContext.Provider>

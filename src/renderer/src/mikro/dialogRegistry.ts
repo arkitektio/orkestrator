@@ -49,6 +49,7 @@ import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
 import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
 import { PlanEventForm } from "./forms/schedule/PlanEventForm";
 import { BlockSetupForm, CreateSetupForm, EditSetupForm, SetupHoursForm } from "./forms/schedule/SetupForms";
+import { PlanProtocolDialog } from "./components/protocol/PlanProtocolDialog";
 
 /**
  * mikro's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -125,10 +126,12 @@ export const MIKRO_DIALOGS = {
   // atlases (RFC-14): the region tier, a CONSTANT key into the structure space
   registerinatlas: RegisterInAtlasForm,
   editatlas: EditAtlasForm,
-  // The lab calendar: plans, and the setups they book.
+  // The calendar: plans, and the setups they book.
   planevent: prefersSize("large", PlanEventForm),
   createsetup: prefersSize("small", CreateSetupForm),
   editsetup: prefersSize("small", EditSetupForm),
   setsetuphours: SetupHoursForm,
   blocksetup: prefersSize("small", BlockSetupForm),
+  // a protocol for a person, at a time, on a setup: a rekuest task (needs rekuest)
+  planprotocol: prefersSize("medium", PlanProtocolDialog),
 };

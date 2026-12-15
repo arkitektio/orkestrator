@@ -61,6 +61,34 @@ export const REKUEST_HELP = {
       ]}
     />
   ),
+  calendar: (
+    <PageHelp
+      intro="The calendar: tasks planned for a time, and tasks that book something (a setup), as a month, a week or a day. Each block opens its task."
+      steps={[
+        <>Drag along a day's time, or double-click it, to plan a task there: pick who, then what they should do.</>,
+        <>Click <b>Plan</b> to plan one at any time.</>,
+        <>Use <b>Person</b> and <b>App</b> to show one person's or one app's tasks (or all people's, all apps'). Set both to see the two together.</>,
+        <>Use <b>Booking</b> to show only the tasks that book one thing (a setup).</>,
+        <>With <b>Runs</b> on, each day shows how many runs people started then (never their child tasks); click it for the list. With a person picked, only theirs.</>,
+      ]}
+      tips={[
+        <>A task waits until its time, then goes to its agent. A held one (amber) waits for your decision in the inbox.</>,
+        <>A warning sign means something it books is booked by another task at the same time.</>,
+        <>What a task is about (a protocol, a sample) is shown by the app that owns it, so blinded things stay hidden.</>,
+      ]}
+    />
+  ),
+  resources: (
+    <PageHelp
+      intro="Everything booked in a week, one row per thing (a setup): when it is taken, and by which task. Booking is scheduling: nothing stops a task that runs anyway."
+      steps={[
+        <>Click a bar to open its task, a thing's name to open the thing.</>,
+        <><b>Calendar</b> under a thing shows the calendar with only what books it.</>,
+        <>Use <b>Kind</b> to show one kind of thing only.</>,
+      ]}
+      tips={[<>Bars that stack, in red, overlap: two tasks book the same thing at once.</>]}
+    />
+  ),
   agents: (
     <PageHelp
       intro="Agents are the apps that connected to this server and can run actions. This page lists all of them, online or not."

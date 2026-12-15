@@ -193,7 +193,7 @@ export const MIKRO_HELP = {
       steps={[
         <>Press <b>New Project</b>, name it and press <b>Create and design</b>: its design page opens, where you say what may be in it, how it is grouped and who is kept blind.</>,
         <>Select entities and choose <b>Add to Project…</b> in their menu, or drag them onto a project.</>,
-        <>Choose <b>Pin / Unpin on Home</b> in a project’s menu to keep it on the Mikro home; <b>Pinned</b> lists yours.</>,
+        <>Choose <b>Pin / Unpin on Knowledge</b> in a project’s menu to keep it on the Knowledge page; <b>Pinned</b> lists yours.</>,
       ]}
     />
   ),
@@ -202,7 +202,7 @@ export const MIKRO_HELP = {
       intro="One piece of work: its samples, what was done to them, and the data about them."
       steps={[
         <>Its samples come in one section per slot its design names (Mice, Slices), each saying what it takes and how full it is. Without a design there is one <b>Samples</b> section; turn on <b>with their parts</b> there to list everything they are made of.</>,
-        <>Press <b>Pin to Home</b> to keep it on the Mikro home. Press <b>Add samples</b>, or <b>Add</b> on a section, to add more.</>,
+        <>Press <b>Pin to Knowledge</b> to keep it on the Knowledge page. Press <b>Add samples</b>, or <b>Add</b> on a section, to add more.</>,
         <>Press × on a card to take a sample out of the project; the sample itself stays. One a rule brought in has none.</>,
         <><b>Events</b> and <b>Measurements</b> list what was done to its samples and their parts.</>,
         <>Press <b>Design</b> (your own projects only) to open its design page.</>,
@@ -452,7 +452,7 @@ export const MIKRO_HELP = {
   ),
   calendar: (
     <PageHelp
-      intro="The schedule: what is planned beside what was done, as a month, a week or a day. Plans are in the brand colour, recorded events are grey. A plan whose protocol runs on a setup, with none booked yet, is dashed amber and flagged To book a setup."
+      intro="The calendar: what is planned beside what was done, as a month, a week or a day. Plans are in the brand colour, recorded events are grey. A plan whose protocol runs on a setup, with none booked yet, is dashed amber and flagged To book a setup."
       steps={[
         <>Press <b>Plan</b> to plan an event: pick the protocol, who takes part, its setup and a free slot in the setup’s week.</>,
         <>In <b>Week</b> or <b>Day</b>, drag along a day’s time to plan that stretch, or double-click a time to plan from it for the protocol’s duration. <b>Esc</b> lets go of a drag.</>,
@@ -486,7 +486,7 @@ export const MIKRO_HELP = {
   ),
   plans: (
     <PageHelp
-      intro="Every plan as a list, day by day. Upcoming plans are shown soonest first; past ones latest first. The Schedule shows the same plans laid out in time."
+      intro="Every plan as a list, day by day. Upcoming plans are shown soonest first; past ones latest first. The Calendar shows the same plans laid out in time."
       steps={[
         <>Pick <b>When</b> to see what is overdue (still to do, its time past), what is past, or everything.</>,
         <>Narrow by <b>State</b>, <b>Protocol</b>, <b>Setup</b> or <b>Project</b>. <b>To book</b> shows only the plans still without a setup, across every week.</>,

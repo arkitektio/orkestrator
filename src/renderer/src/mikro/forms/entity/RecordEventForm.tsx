@@ -424,7 +424,7 @@ export const RecordEventForm = ({
   participants?: readonly Prefill[]
   note?: string
   task?: RecordForTask
-  /** The plan it does (recorded from the lab calendar). */
+  /** The plan it does (recorded from the calendar). */
   plan?: string
 }) => {
   const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })

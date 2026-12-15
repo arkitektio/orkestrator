@@ -342,7 +342,7 @@ const ProtocolChooser = ({ onPick, setup }: { onPick: (protocol: string) => void
 };
 
 /**
- * Plan an event on the lab calendar, or change a plan (`plan`). `protocol`
+ * Plan an event on the calendar, or change a plan (`plan`). `protocol`
  * prefills what will be done (asked for first when left out); `setup` and
  * `start` (and `end`, else its duration) the slot; `entity` takes part in `role`. A save that clashes stays
  * open to say with what.

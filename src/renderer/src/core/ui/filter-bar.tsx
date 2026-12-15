@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/core/ui/button";
 import {
@@ -106,7 +106,8 @@ export const FilterSearchField = ({
   </div>
 );
 
-export type FilterOption = { value: string; label: string };
+/** `label` is what search matches; `display`, when given, is what is drawn (a person by their lok name). */
+export type FilterOption = { value: string; label: string; display?: ReactNode };
 
 /**
  * A pick-one filter: the pill opens a list with the default first (`null`,
@@ -144,7 +145,7 @@ export const FilterPicker = ({
   };
   const row = (option: FilterOption) => (
     <CommandItem key={option.value} value={`${option.label} ${option.value}`} onSelect={() => pick(option.value)}>
-      <span className="truncate">{option.label}</span>
+      <span className="truncate">{option.display ?? option.label}</span>
       {value === option.value && <Check className="ml-auto h-4 w-4" />}
     </CommandItem>
   );
@@ -154,7 +155,7 @@ export const FilterPicker = ({
       <PopoverTrigger asChild>
         <FilterTrigger active={value !== null} icon={icon} aria-label={label}>
           {/* A value with no option behind it (a link, a list still loading) shows as itself. */}
-          <span className="max-w-40 truncate">{value === null ? defaultLabel : (picked?.label ?? value)}</span>
+          <span className="max-w-40 truncate">{value === null ? defaultLabel : (picked?.display ?? picked?.label ?? value)}</span>
         </FilterTrigger>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">

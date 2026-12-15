@@ -9,7 +9,7 @@ import {
 } from "@/rekuest/api/graphql";
 import { deriveLiveState } from "@/rekuest/hooks/useTasks";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, Loader, Square, X } from "lucide-react";
+import { ArrowUpRight, Clock, Loader, Square, X } from "lucide-react";
 import { reportErrorAs } from "@/core/notify";
 import { memo, useMemo, useState } from "react";
 import {
@@ -19,6 +19,9 @@ import {
 } from "../../lib/taskStatus";
 import { formatDuration } from "../../lib/taskTimeline";
 import { failureFallback, isTaskLive } from "../../lib/taskTracker";
+import { startText, startsLater } from "../../lib/upcoming";
+
+/** When a planned task starts: today by the clock, else with its day. */
 import { TaskProgressRing } from "../task/TaskProgressRing";
 import { DynamicYieldDisplay } from "../task/YieldDisplay";
 
@@ -110,6 +113,7 @@ const RowDetail = ({
   live: ReturnType<typeof deriveLiveState>;
   onDismiss: () => void;
 }) => {
+  const upcoming = startsLater(task);
   const working = isTaskLive(task);
   const failed = !working && live.error != undefined;
   const lost = task.latestEventKind === TaskEventKind.Lost;
@@ -172,7 +176,7 @@ const RowDetail = ({
         </motion.div>
       )}
 
-      {working &&
+      {working && !upcoming &&
         (live.progress != null ? (
           <Progress value={live.progress} className="h-1" />
         ) : (
@@ -196,7 +200,7 @@ const RowDetail = ({
             statusTextColor(task.latestEventKind, task.isDone),
           )}
         >
-          {formatEventKind(task.latestEventKind)}
+          {upcoming ? `Upcoming · starts ${startText(task.notBefore!)}` : formatEventKind(task.latestEventKind)}
           {duration && (
             <span className="text-muted-foreground"> · {duration}</span>
           )}
@@ -330,11 +334,15 @@ export const TaskIslandRow = memo(function TaskIslandRow({
           onClick={() => onTogglePin(id)}
           className="relative flex w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden px-2.5 py-2 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <TaskProgressRing
-            kind={task.latestEventKind}
-            isDone={task.isDone}
-            progress={live.progress}
-          />
+          {startsLater(task) ? (
+            <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Upcoming" />
+          ) : (
+            <TaskProgressRing
+              kind={task.latestEventKind}
+              isDone={task.isDone}
+              progress={live.progress}
+            />
+          )}
           <span
             className={cn(
               "min-w-0 flex-1 truncate text-xs font-medium",

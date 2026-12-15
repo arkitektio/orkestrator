@@ -80,6 +80,8 @@ export type AssignFormProps = {
   /** `dialog` has a header and closes on success; `inline` sits on a page. */
   layout?: "dialog" | "inline";
   className?: string;
+  /** Run later (a planned task): when, and for how long it takes its time. */
+  schedule?: { notBefore: string; durationSeconds?: number | null; remindBeforeSeconds?: number | null };
 };
 
 /**
@@ -107,6 +109,7 @@ export const AssignForm = ({
   leading,
   layout = "dialog",
   className,
+  schedule,
 }: AssignFormProps) => {
   const { action, implementation, latestTask, assign, error } = useAssignTarget(target);
   // Off, what this task's agents ask other actions to do waits for approval.
@@ -214,7 +217,15 @@ export const AssignForm = ({
         reference,
         hooks: [],
         policy: autoMode.policy,
-        deadman,
+        // A planned task outlives this window: closing it must not cancel the plan.
+        deadman: schedule ? null : deadman,
+        ...(schedule
+          ? {
+              notBefore: schedule.notBefore,
+              durationSeconds: schedule.durationSeconds ?? undefined,
+              remindBeforeSeconds: schedule.remindBeforeSeconds ?? undefined,
+            }
+          : {}),
         // A resolution has bound its agents already.
         ...(named
           ? { implementation: named.id }
@@ -484,7 +495,7 @@ export const AssignForm = ({
           {workflow && (
             <AutoModeToggle auto={autoMode.auto} onChange={autoMode.setAuto} className="shrink-0" tooltip={false} />
           )}
-          <DeadmanToggle seconds={deadman} onChange={setDeadman} className="shrink-0" />
+          {!schedule && <DeadmanToggle seconds={deadman} onChange={setDeadman} className="shrink-0" />}
           {/* An assign blok that starts the run itself (`assign.start()`) is the start button. */}
           {!(assignBloks && (setup.starts || setup.bare)) && (
             <Tooltip>

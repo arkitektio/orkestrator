@@ -3,6 +3,15 @@ import {
   GetArrayDatasetsDocument,
   type GetArrayDatasetsQuery,
   type GetArrayDatasetsQueryVariables,
+  GetEntitiesDocument,
+  type GetEntitiesQuery,
+  type GetEntitiesQueryVariables,
+  GetProtocolsDocument,
+  type GetProtocolsQuery,
+  type GetProtocolsQueryVariables,
+  GetSetupsDocument,
+  type GetSetupsQuery,
+  type GetSetupsQueryVariables,
   GetScenesDocument,
   type GetScenesQuery,
   type GetScenesQueryVariables,
@@ -53,6 +62,44 @@ export const MIKRO_OPTION_SOURCES: OptionSource[] = [
         value: scene.id,
         label: scene.name || `Unnamed scene (${scene.id})`,
       }));
+    },
+  },
+  // What a planned protocol task names (rekuest's calendar): the protocol, who or what
+  // takes part, and where. Entities come as mikro names them for this viewer (blinding).
+  {
+    identifier: "@mikro/protocol",
+    service: "mikro",
+    search: async (client, args) => {
+      const { data } = await client.query<GetProtocolsQuery, GetProtocolsQueryVariables>({
+        query: GetProtocolsDocument,
+        variables: { filters: filtersFor(args), pagination: PAGE, ordering: [{ name: Ordering.Asc }] },
+        fetchPolicy: "no-cache",
+      });
+      return (data?.protocols ?? []).map((protocol) => ({ value: protocol.id, label: protocol.name }));
+    },
+  },
+  {
+    identifier: "@mikro/setup",
+    service: "mikro",
+    search: async (client, args) => {
+      const { data } = await client.query<GetSetupsQuery, GetSetupsQueryVariables>({
+        query: GetSetupsDocument,
+        variables: { filters: filtersFor(args), pagination: PAGE, ordering: [{ name: Ordering.Asc }] },
+        fetchPolicy: "no-cache",
+      });
+      return (data?.setups ?? []).map((setup) => ({ value: setup.id, label: setup.name }));
+    },
+  },
+  {
+    identifier: "@mikro/entity",
+    service: "mikro",
+    search: async (client, args) => {
+      const { data } = await client.query<GetEntitiesQuery, GetEntitiesQueryVariables>({
+        query: GetEntitiesDocument,
+        variables: { filters: filtersFor(args), pagination: PAGE, ordering: [{ createdAt: Ordering.Desc }] },
+        fetchPolicy: "no-cache",
+      });
+      return (data?.entities ?? []).map((entity) => ({ value: entity.id, label: entity.name || `Entity ${entity.id}` }));
     },
   },
 ];

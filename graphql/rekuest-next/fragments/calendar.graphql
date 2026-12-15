@@ -1,0 +1,108 @@
+# A task as the lab calendar draws it: when it takes its time, whose it is, and what it books.
+fragment CalendarTask on Task {
+  id
+  reference
+  isDone
+  latestEventKind
+  notBefore
+  durationSeconds
+  durationExplicit
+  occupiesFrom
+  occupiesUntil
+  args
+  action {
+    id
+    name
+  }
+  agent {
+    id
+    name
+    kind
+    user {
+      sub
+    }
+  }
+  bookings {
+    id
+    identifier
+    object
+    clashes {
+      id
+      task {
+        id
+      }
+    }
+  }
+}
+
+fragment PlannableAgent on Agent {
+  id
+  name
+  kind
+  active
+  blocked
+  user {
+    sub
+  }
+  implementations {
+    id
+    interface
+    action {
+      id
+      name
+      description
+      args {
+        key
+      }
+    }
+  }
+}
+
+# A booking as the resources page and a thing's own page list it: when, by which task, and whether it clashes.
+fragment ResourceBooking on Booking {
+  id
+  identifier
+  object
+  start
+  end
+  clashes {
+    id
+  }
+  task {
+    id
+    isDone
+    latestEventKind
+    action {
+      id
+      name
+    }
+    agent {
+      id
+      name
+      kind
+      user {
+        sub
+      }
+    }
+  }
+}
+
+# A run a person started (a root task, never a child), as the calendar lists it under its day.
+fragment CalendarRun on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  notBefore
+  action {
+    id
+    name
+  }
+  caller {
+    id
+    user {
+      sub
+    }
+  }
+}

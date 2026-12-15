@@ -12,6 +12,9 @@ export const manifest: ModuleManifest = {
   version: "0.0.0",
   label: "Mikro",
   icon: "database",
+  // planprotocol plans a protocol as a rekuest task; behaviour suggestions
+  // assign and track rekuest suggester actions
+  requires: { services: ["rekuest"] },
   models: [
     // Entities and protocols (RFC-13): things, their kinds, what was done to them. Not data:
     // data points at them (mentions), so they carry no Knowledge tab of their own.
@@ -23,9 +26,9 @@ export const manifest: ModuleManifest = {
     { identifier: "@mikro/storage", name: "Storage", datum: false, path: "storages/:id", description: "Where things are kept: a room, a freezer, a rack, a box. One with a layout has slots, like C4, and shows what sits in each." },
     { identifier: "@mikro/project", name: "Project", datum: false, path: "projects/:id", description: "One piece of work, such as a study: the entities added to it, and everything they are made of." },
     { identifier: "@mikro/event", name: "Event", datum: false, path: "events/:id", description: "One thing that happened: a protocol done to entities, data acquired of specimens (a measurement), or something no one did, such as a birth or a death." },
-    // The lab calendar: the machines protocols run on, and what is planned on them.
+    // The calendar: the machines protocols run on, and what is planned on them.
     { identifier: "@mikro/setup", name: "Setup", datum: false, path: "setups/:id", description: "A physical machine, such as a vibratome or a confocal, whatever its instruments became: its hours, the times it is blocked, and what is booked on it." },
-    { identifier: "@mikro/plannedevent", name: "Plan", datum: false, path: "plans/:id", description: "An event still to happen, on the lab calendar: a protocol to do, to whom, when, and on which setup. Recording the event does it." },
+    { identifier: "@mikro/plannedevent", name: "Plan", datum: false, path: "plans/:id", description: "An event still to happen, on the calendar: a protocol to do, to whom, when, and on which setup. Recording the event does it." },
     // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
     { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
     // A microscope by its optics. Reference, not data: data names the instrument it was acquired on.

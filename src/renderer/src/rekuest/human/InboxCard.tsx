@@ -8,11 +8,12 @@ import { Input } from "@/core/ui/input";
 import { Progress } from "@/core/ui/progress";
 import Timestamp from "@/core/ui/timestamp";
 import { cn } from "@/core/util/utils";
-import { ClipboardList, GripVertical, ListTodo, MoreHorizontal, Play, ScanEye, ThumbsDown, ThumbsUp, Check, X, type LucideIcon } from "lucide-react";
+import { Clock, ClipboardList, GripVertical, ListTodo, MoreHorizontal, Play, ScanEye, ThumbsDown, ThumbsUp, Check, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { InboxTaskFragment } from "../api/graphql";
 import { ActionLogo } from "../components/logo/ActionLogo";
 import { statusBucket, TaskStatusIcon } from "../lib/taskStatus";
+import { startText, startsLater } from "../lib/upcoming";
 import { type CardKind, cardKindOf, finishOf, type Lane, structureOf, structuresIn, textArg } from "./inboxLanes";
 import { useInboxActions } from "./useInboxActions";
 
@@ -149,6 +150,8 @@ export const InboxCard = ({ task, lane }: { task: InboxTaskFragment; lane: Lane 
   const from = task.caller?.user.sub;
   const glyph = kind === "action" ? null : GLYPH[kind];
   const ended = lane === "done" ? statusBucket(task.latestEventKind, task.isDone) : null;
+  // Planned: when it starts, called out once it reminded.
+  const planned = !task.isDone && startsLater(task);
 
   return (
     <div data-inbox-card={task.id} className="group/card has-[[data-dragging=true]]:opacity-40">
@@ -195,7 +198,13 @@ export const InboxCard = ({ task, lane }: { task: InboxTaskFragment; lane: Lane 
             </div>
           )}
           {lane === "doing" && task.latestProgress != null && <Progress value={task.latestProgress} className="h-1" />}
-          {lane !== "done" && task.latestMessage && <p className="truncate text-xs italic text-muted-foreground">{task.latestMessage}</p>}
+          {planned && (
+            <p className={cn("flex items-center gap-1 text-xs", task.remindedAt ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+              <Clock className="size-3.5 shrink-0" />
+              {task.remindedAt ? "Upcoming · starts" : "Starts"} {startText(task.notBefore!)}
+            </p>
+          )}
+          {lane !== "done" && !planned && task.latestMessage && <p className="truncate text-xs italic text-muted-foreground">{task.latestMessage}</p>}
           {declining ? (
             <DeclineRow
               onCancel={() => setDeclining(false)}

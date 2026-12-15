@@ -44,11 +44,11 @@ const closePlans = (status: PlanStatus.Skipped | PlanStatus.Cancelled): MikroAct
     await client.refetchQueries({ include: REFRESH });
   };
 
-/** The lab calendar: planning protocols, booking setups, and doing plans. Spread into `MIKRO_ACTIONS`. */
+/** The calendar: planning protocols, booking setups, and doing plans. Spread into `MIKRO_ACTIONS`. */
 export const SCHEDULE_ACTIONS: Record<string, MikroAction> = {
   "plan-protocol": {
     title: "Plan…",
-    description: "Put it on the lab calendar: when, to whom, on which setup",
+    description: "Put it on the calendar: when, to whom, on which setup",
     icon: CalendarPlus,
     conditions: [{ type: "identifier", identifier: "@mikro/protocol" }, ALONE],
     execute: async ({ state, dialog }) => {

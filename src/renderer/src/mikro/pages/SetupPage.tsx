@@ -17,6 +17,8 @@ import { ScheduleStrip } from "../components/schedule/ScheduleStrip";
 import { hoursText, rangeText } from "../components/schedule/scheduleTime";
 import { SCHEDULE_REFRESH } from "../forms/schedule/SetupForms";
 import { MIKRO_HELP } from "../help";
+import { RekuestGuard } from "@/rekuest/api/hooks";
+import { BookingRow, CalendarOfThing, useThingBookings } from "@/rekuest/components/calendar/Bookings";
 
 const SOONEST = [{ start: Ordering.Asc }];
 
@@ -31,6 +33,25 @@ const Upcoming = ({ setup }: { setup: string }) => {
   return (
     <Panel title="Planned on it" count={plans.length} flush>
       <PlanList plans={plans} showSetup={false} />
+    </Panel>
+  );
+};
+
+/** What tasks book it in the next two weeks (rekuest's calendar); mounted under `RekuestGuard`. */
+const Booked = ({ setup }: { setup: string }) => {
+  const thing = { identifier: "@mikro/setup", object: setup };
+  const { bookings } = useThingBookings(thing);
+  return (
+    <Panel title="Booked" count={bookings.length} actions={<CalendarOfThing thing={thing} />} flush>
+      {bookings.length === 0 ? (
+        <p className="px-3 py-2 text-sm text-muted-foreground">No task books it in the next two weeks.</p>
+      ) : (
+        <div className="divide-y divide-border/50">
+          {bookings.map((booking) => (
+            <BookingRow key={booking.id} booking={booking} />
+          ))}
+        </div>
+      )}
     </Panel>
   );
 };
@@ -131,6 +152,9 @@ export const SetupPage = asDetailQueryRoute(useGetSetupQuery, ({ data }) => {
             </div>
           </Panel>
         )}
+        <RekuestGuard>
+          <Booked setup={setup.id} />
+        </RekuestGuard>
         <Upcoming setup={setup.id} />
       </PageBody>
     </MikroSetup.ModelPage>

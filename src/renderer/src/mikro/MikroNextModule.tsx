@@ -55,7 +55,7 @@ import SetupsPage from "./pages/SetupsPage";
 import SetupPage from "./pages/SetupPage";
 import PlanPage from "./pages/PlanPage";
 import PlansPage from "./pages/PlansPage";
-import LabCalendarPage from "./pages/LabCalendarPage";
+import CalendarPage from "./pages/CalendarPage";
 import EventPage from "./pages/EventPage";
 import EventsPage from "./pages/EventsPage";
 import ScalarDatasetsPage from "./pages/ScalarDatasetsPage";
@@ -152,7 +152,7 @@ export const MikroNextModule = () => {
         <Route path="setups/:id" element={<SetupPage />} />
         <Route path="plans" element={<PlansPage />} />
         <Route path="plans/:id" element={<PlanPage />} />
-        <Route path="calendar" element={<LabCalendarPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="protocols/new" element={<NewProtocolPage />} />
         <Route path="protocols/:id" element={<ProtocolPage />} />
         <Route path="protocols/:id/edit" element={<EditProtocolPage />} />

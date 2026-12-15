@@ -635,6 +635,13 @@ input AddManyToCollaborationInput {
   objects: [CollaborationObjectRef!]!
 }
 
+"""Add a trigger to a task."""
+input AddTaskTriggerInput {
+  """The task"""
+  task: ID!
+  trigger: TaskTriggerInput!
+}
+
 """Represents a compute agent that can execute implementations."""
 type Agent {
   """
@@ -1465,6 +1472,11 @@ input AssignInput {
   dependencies: [ResolvedDependencyInput!] = null
 
   """
+  How long the task is expected to take, in seconds. Not set, the implementation's estimate (else an hour) for a scheduled task.
+  """
+  durationSeconds: Int = null
+
+  """
   The hooks of the task. This is used to identify the task in the system.
   """
   hooks: [HookInput!] = null
@@ -1505,9 +1517,24 @@ input AssignInput {
   reference: String = null
 
   """
+  A scheduled task reminds this long before it starts (an UPCOMING log event its caller and doer see). Not set, 15 minutes; 0 never.
+  """
+  remindBeforeSeconds: Int = null
+
+  """
   The resolution ID to assign to when assining to a implementation with dependencies
   """
   resolution: ID = null
+
+  """
+  What the task occupies while it runs (e.g. a setup): booked for its time. A booking is scheduling, not enforcement.
+  """
+  resources: [ResourceInput!] = null
+
+  """
+  What to do when something it books is taken and it should run now: NOW_ONLY (the default) refuses, ALLOW_SCHEDULE schedules it at the first time everything is free.
+  """
+  schedulePolicy: SchedulePolicy = null
 
   """
   The space (in the caller's organization) the run is started in: where a client draws the action's overlay over the placed agents (`Task.space`). Only a UI reads it; nothing runs differently. Honoured on a root only.
@@ -1521,6 +1548,11 @@ input AssignInput {
 
   """Whether the task should step. Ie. go to the next breakpoint"""
   step: Boolean = null
+
+  """
+  What signals do to this task: hold it, reassign, cancel, interrupt or pause it. More can be added later.
+  """
+  triggers: [TaskTriggerInput!] = null
 }
 
 interface AssignWidget {
@@ -2242,6 +2274,34 @@ type BlokSubscription {
   key: String!
   service: String!
   variables: [ActionArgument!]!
+}
+
+"""
+A thing (e.g. a setup) a task occupies for its time: scheduling, not enforcement. Its times are its task's.
+"""
+type Booking {
+  """Other bookings of the same thing that overlap this one."""
+  clashes: [Booking!]!
+
+  """
+  When it ends: its task's end, else the later of now and start + duration (an hour when none).
+  """
+  end: DateTime!
+  id: ID!
+
+  """The thing's structure identifier, e.g. @mikro/setup"""
+  identifier: String!
+
+  """The thing's id within its structure"""
+  object: String!
+
+  """
+  When it starts: its task's notBefore, else its dispatch, else its creation.
+  """
+  start: DateTime!
+
+  """The task that occupies it."""
+  task: Task!
 }
 
 """The input for bouncing an agent."""
@@ -5137,6 +5197,11 @@ type Mutation {
   addManyToCollaboration(input: AddManyToCollaborationInput!): Collaboration!
 
   """
+  Add a trigger to a task that is not done: what a signal about its argument or booked thing does to it. Its caller may, and a coordinator (rekuest_coordinator) for anyone's.
+  """
+  addTaskTrigger(input: AddTaskTriggerInput!): TaskTrigger!
+
+  """
   Put a task in a collaboration (lok's, by its key), with what it needs to be seen: the action it ran, the tasks it caused as they are now, and the bloks it asked or informed with. Its events and logs are in with it, live. The collaboration's row here is made the first time something is put in
   """
   addToCollaboration(input: CollaborationObjectInput!): Collaboration!
@@ -5357,6 +5422,11 @@ type Mutation {
   probe(input: ProbeInput!): Probe!
 
   """
+  Give a scheduled task that has not been dispatched yet to another agent, checked as an assign to that agent would be. Its caller may, and a coordinator (rekuest_coordinator) for anyone's.
+  """
+  reassign(input: ReassignInput!): Task!
+
+  """
   Reissue upload credentials for a media upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit
   """
   refreshMediaUpload(input: RefreshUploadInput!): MediaUploadGrant!
@@ -5377,6 +5447,11 @@ type Mutation {
   removeFromCollaboration(input: CollaborationObjectInput!): Collaboration!
 
   """
+  Remove a task's trigger. Its caller may, and a coordinator for anyone's.
+  """
+  removeTaskTrigger(id: ID!): ID!
+
+  """
   A media upload grant for one asset. Issued for a file the caller's own agent declares (it registered with it), or, to an admin, for a file an agent of the organization names a source for; and only if its size passes the policy.
   """
   requestAssetUpload(input: RequestAssetUploadInput!): AssetUploadGrant!
@@ -5386,6 +5461,11 @@ type Mutation {
 
   """Upload media and return a URL for access"""
   requestMediaUpload(input: RequestMediaUploadInput!): MediaUploadGrant!
+
+  """
+  Move a scheduled task that has not been dispatched yet. Its caller may, and a coordinator (rekuest_coordinator) for anyone's.
+  """
+  reschedule(input: RescheduleInput!): Task!
 
   """
   Forget where an agent was left in a space, so the blok that places it decides again.
@@ -6049,6 +6129,16 @@ type Query {
   """
   bloksForModels(refs: [String!]!): [Blok!]!
 
+  """
+  When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object) or of all. A booking is scheduling, not enforcement; its times are its task's.
+  """
+  bookings(end: DateTime!, identifier: String = null, object: ID = null, start: DateTime!): [Booking!]!
+
+  """
+  The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), or to tasks booking one thing (identifier, object). At most 62 days.
+  """
+  calendar(agentKinds: [AgentKind!] = null, agents: [ID!] = null, end: DateTime!, identifier: String = null, object: ID = null, start: DateTime!): [Task!]!
+
   """Materialize the latest state for a specific agent"""
   checkout(backwardPatchCount: Int! = 0, forwardPatchCount: Int! = 0, globalRevision: Int = null, sessionId: ID = null, state: ID!, timestamp: DateTime = null): StateValue!
 
@@ -6367,6 +6457,20 @@ type Query {
   wiregrams(pagination: OffsetPaginationInput): [Wiregram!]!
 }
 
+"""
+Give a scheduled task to another agent (name an agent or an implementation).
+"""
+input ReassignInput {
+  """The agent to take it: its implementation of the task's action"""
+  agent: ID = null
+
+  """The implementation to take it, of the task's action"""
+  implementation: ID = null
+
+  """The scheduled task"""
+  task: ID!
+}
+
 input RefreshUploadInput {
   storeId: String!
 }
@@ -6469,6 +6573,18 @@ input RequiresInput {
   The value of the requirement. This can be any JSON serializable value; IN/NOT_IN take a list, LTE/GTE a number, EXISTS none
   """
   value: Arg = null
+}
+
+"""Move a scheduled task."""
+input RescheduleInput {
+  """A new duration, in seconds; not set keeps it"""
+  durationSeconds: Int = null
+
+  """When it should run instead"""
+  notBefore: DateTime!
+
+  """The scheduled task"""
+  task: ID!
 }
 
 """
@@ -6617,6 +6733,15 @@ input ResolvedDependencyInput {
   The list of mapped agents to map to implementations in agents. This is used to identify the mapped agents in the system.
   """
   mappedAgents: [MappedAgentInput!]!
+}
+
+"""A thing a task occupies while it runs."""
+input ResourceInput {
+  """The structure identifier, e.g. @mikro/setup"""
+  identifier: String!
+
+  """The object's id within its structure"""
+  object: ID!
 }
 
 """The input for resuming a task."""
@@ -6989,6 +7114,14 @@ Whether a schedule's run may start while its previous one is still open. SKIP: t
 enum ScheduleOverlap {
   ALLOW
   SKIP
+}
+
+"""
+What an assign does when what it books is taken. NOW_ONLY: refuse a task that should run now. ALLOW_SCHEDULE: schedule it at the first time everything it books is free. A task scheduled for later is never refused for a clash.
+"""
+enum SchedulePolicy {
+  ALLOW_SCHEDULE
+  NOW_ONLY
 }
 
 type SearchAssignWidget implements AssignWidget {
@@ -8193,6 +8326,9 @@ type Task {
   """
   bloks: [TaskBlok!]!
 
+  """What the task occupies for its time (e.g. a setup)."""
+  bookings: [Booking!]!
+
   """
   What the parent calls this child; null for roots and for keyless agents.
   """
@@ -8233,6 +8369,14 @@ type Task {
 
   """The method of the dependency that caused this task, if applicable."""
   dependencyMethod: String
+
+  """Whether a person gave the duration (otherwise it is the estimate)."""
+  durationExplicit: Boolean!
+
+  """
+  How long the task is expected to take, in seconds: given on assign or reschedule, else the implementation's estimate. Null: not worked out.
+  """
+  durationSeconds: Int
 
   """The events"""
   events(filters: TaskEventFilter, ordering: [TaskEventOrder!]! = [], pagination: OffsetPaginationInput): [TaskEvent!]!
@@ -8279,6 +8423,16 @@ type Task {
   """
   notBefore: DateTime
 
+  """
+  When the task takes its time on a calendar: notBefore, else its dispatch, else its creation (its bookings' start).
+  """
+  occupiesFrom: DateTime!
+
+  """
+  Until when: its end, else the later of now and occupiesFrom + duration (an hour when none) (its bookings' end).
+  """
+  occupiesUntil: DateTime!
+
   """Parent task that triggered this one."""
   parent: Task
 
@@ -8294,6 +8448,14 @@ type Task {
 
   """Optional external reference for tracking."""
   reference: String
+
+  """
+  A scheduled task reminds this long before it starts. Null: the server's default (15 minutes); 0: never.
+  """
+  remindBeforeSeconds: Int
+
+  """When the scheduled task reminded that it is upcoming; null until then."""
+  remindedAt: DateTime
 
   """Resolution used to resolve dependencies for this task."""
   resolution: Resolution
@@ -8322,6 +8484,9 @@ type Task {
 
   """The trigger that fired this task, if any."""
   trigger: Trigger
+
+  """What signals do to this task."""
+  triggers: [TaskTrigger!]!
 
   """Last update timestamp."""
   updatedAt: DateTime!
@@ -8773,6 +8938,57 @@ enum TaskStatus {
 """Datetime fields of Task for bucketing"""
 enum TaskTimestampField {
   CREATED_AT
+}
+
+"""
+What a signal does to one task: hold, reassign, cancel, interrupt or pause it. It changes only its own task, and lives as long as it.
+"""
+type TaskTrigger {
+  """What the signal must be about: `resource` or an argument key."""
+  about: String!
+  conditions: AnyDefault!
+  createdAt: DateTime!
+  id: ID!
+  identifier: String!
+  kind: SignalKind!
+  lastFiredAt: DateTime
+  reaction: TaskTriggerReaction!
+  task: Task!
+}
+
+"""
+What a signal does to the task: hold, reassign, cancel, interrupt or pause it.
+"""
+input TaskTriggerInput {
+  """
+  What the signal must be about: `resource` (a thing the task books) or an argument key (the object in it, also nested in a list or model)
+  """
+  about: String!
+
+  """
+  Descriptor conditions the signal must meet (requires-style: key, operator, value)
+  """
+  conditions: AnyDefault = null
+
+  """The structure identifier it reacts to, e.g. @mikro/entity"""
+  identifier: String!
+
+  """The signal kind it reacts to"""
+  kind: SignalKind!
+
+  """What it does to the task"""
+  reaction: TaskTriggerReaction!
+}
+
+"""
+What a task trigger does to its own task. HOLD: a scheduled task waits for a person's decision. REASSIGN_IF_POSSIBLE: a scheduled task goes to another available agent of its action. CANCEL: the task is cancelled. INTERRUPT, PAUSE: a running task is interrupted or paused. A reaction that does not fit the task's state is skipped, and said so in its log.
+"""
+enum TaskTriggerReaction {
+  CANCEL
+  HOLD
+  INTERRUPT
+  PAUSE
+  REASSIGN_IF_POSSIBLE
 }
 
 """Defines a test case comparing expected behavior for actions."""
