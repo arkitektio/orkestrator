@@ -437,6 +437,60 @@ export const MIKRO_HELP = {
       ]}
     />
   ),
+  calendar: (
+    <PageHelp
+      intro="The lab calendar: what is planned beside what was done, as a month, a week or a day. Plans are in the brand colour, recorded events are grey. A plan whose protocol runs on a setup, with none booked yet, is dashed amber and flagged To book a setup."
+      steps={[
+        <>Press <b>Plan</b> to plan an event: pick the protocol, who takes part, its setup and a free slot in the setup’s week.</>,
+        <>In <b>Week</b> or <b>Day</b>, drag along a day’s time to plan that stretch, or double-click a time to plan from it for the protocol’s duration. <b>Esc</b> lets go of a drag.</>,
+        <>In <b>Month</b>, double-click a day to plan on it from 09:00. Click a date to open that day.</>,
+        <>Click <b>To book a setup</b> on a plan to pick its setup and time.</>,
+        <>Pick a setup in <b>Every setup</b> to see only what is on it; in a week or a day its closed hours are greyed and its blocks hatched. <b>To book</b> shows only the plans still without a setup.</>,
+        <>Click a plan to open it, or right-click it to record, skip or cancel it.</>,
+      ]}
+      tips={[<>Clashes are warned of, never refused: a plan with a warning shows a triangle and how many.</>]}
+    />
+  ),
+  setups: (
+    <PageHelp
+      intro="Setups are the machines protocols run on, such as a vibratome or a confocal, whatever instruments they became. A plan of a protocol books one of them."
+      steps={[
+        <>Press <b>New Setup</b> to add one. Give it a category (vibratome, confocal) so a protocol can ask for any setup of it.</>,
+        <>Click a setup to see its week, set its hours and block time.</>,
+      ]}
+    />
+  ),
+  setup: (
+    <PageHelp
+      intro="One setup: its week, the times it is blocked, and what is planned on it."
+      steps={[
+        <>In <b>Week</b>, grey is closed, coloured is taken (a plan, a recorded event, a block) and green is free. Click a free stretch to plan there.</>,
+        <>Press <b>Hours</b> to say when it can be booked each week, in its own time zone. Without hours it can be booked any time.</>,
+        <>Press <b>Block Time</b> for maintenance or a service visit. Hover a block and press × to take it away.</>,
+      ]}
+      tips={[<>Plans booked outside its hours or into a block are warned, not refused.</>]}
+    />
+  ),
+  plans: (
+    <PageHelp
+      intro="Every plan as a list, day by day. Upcoming plans are shown soonest first; past ones latest first. The Lab Calendar shows the same plans laid out in time."
+      steps={[
+        <>Pick <b>When</b> to see what is overdue (still to do, its time past), what is past, or everything.</>,
+        <>Narrow by <b>State</b>, <b>Protocol</b>, <b>Setup</b> or <b>Project</b>. <b>To book</b> shows only the plans still without a setup, across every week.</>,
+        <>Click <b>To book a setup</b> on a plan to pick its setup and time; right-click a plan to record, skip or cancel it.</>,
+      ]}
+    />
+  ),
+  plan: (
+    <PageHelp
+      intro="One plan: what will be done, when, on which setup and to whom, and what it clashes with."
+      steps={[
+        <>Press <b>Record</b> once it is done: the event is recorded and the plan set done.</>,
+        <>Press <b>Change</b> to move it or book another setup.</>,
+        <>Right-click it, or use its menu, to skip or cancel it.</>,
+      ]}
+    />
+  ),
   protocol: (
     <PageHelp
       intro="A procedure, and every time it was done."

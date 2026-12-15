@@ -8007,6 +8007,11 @@ type EntityKind {
   label: String!
 
   """
+  When one of its entities, or a part of one, was last measured (the measurement's start); null when never
+  """
+  lastMeasured: DateTime
+
+  """
   Whether data may MEASURE its entities: a SPECIMEN. Others are MARKED in their specimen's data
   """
   measurable: Boolean!
@@ -8085,6 +8090,11 @@ input EntityKindFilter {
   key: StrFilterLookup
 
   """
+  true: only kinds with an entity measured, itself or through a part; false: only kinds never measured. A window is `having: {measuredAfter, measuredBefore}`
+  """
+  measured: Boolean
+
+  """
   Only kinds that can be ordered (or, false, that cannot): what has a vendor's offer
   """
   orderable: Boolean
@@ -8114,8 +8124,16 @@ input EntityKindFilter {
 
 input EntityKindOrder @oneOf {
   createdAt: Ordering
+
+  """By how many entities it has"""
+  entityCount: Ordering
   key: Ordering
   label: Ordering
+
+  """
+  By when one of its entities, or a part of one, was last measured; never measured last either way
+  """
+  lastMeasured: Ordering
 }
 
 input EntityOrder @oneOf {
@@ -17852,6 +17870,11 @@ input PlannedEventFilter {
   """Filter by list of IDs"""
   ids: [ID!]
 
+  """
+  true: only plans still to book a setup for (open, its protocol runs on a setup, none booked); false: the others
+  """
+  needsSetup: Boolean
+
   """true: only plans still to do whose time is past; false: the others"""
   overdue: Boolean
 
@@ -18649,6 +18672,11 @@ input ProtocolFilter {
   Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
   """
   requires: [DescriptorConstraintInput!]
+
+  """
+  Only protocols this setup meets the setup need of: named in it, or of a category it names (case-insensitive), or any setup
+  """
+  runsOn: ID
 
   """Search by name (case-insensitive substring)"""
   search: String

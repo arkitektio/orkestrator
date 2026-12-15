@@ -1,3 +1,4 @@
+import { SetupDisplay } from "./displays/SetupDisplay";
 import { MIKRO_BLOKS } from "./bloks";
 import { defineModule } from "@/core/modules/host/define";
 import { HeldInMikro } from "./components/collaboration/HeldInMikro";
@@ -75,6 +76,7 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/atlas": AtlasDisplay,
       "@mikro/instrument": InstrumentDisplay,
       "@mikro/storage": StorageDisplay,
+      "@mikro/setup": SetupDisplay,
     },
     viewers: {
       "@mikro/scene": SceneViewer,

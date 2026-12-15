@@ -51,6 +51,11 @@ import StoragesPage from "./pages/StoragesPage";
 import StoragePage from "./pages/StoragePage";
 import ProtocolsPage from "./pages/ProtocolsPage";
 import ProtocolPage from "./pages/ProtocolPage";
+import SetupsPage from "./pages/SetupsPage";
+import SetupPage from "./pages/SetupPage";
+import PlanPage from "./pages/PlanPage";
+import PlansPage from "./pages/PlansPage";
+import LabCalendarPage from "./pages/LabCalendarPage";
 import EventPage from "./pages/EventPage";
 import EventsPage from "./pages/EventsPage";
 import ScalarDatasetsPage from "./pages/ScalarDatasetsPage";
@@ -142,6 +147,11 @@ export const MikroNextModule = () => {
         <Route path="comments" element={<CommentsPage />} />
         <Route path="storages/:id" element={<StoragePage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
+        <Route path="setups" element={<SetupsPage />} />
+        <Route path="setups/:id" element={<SetupPage />} />
+        <Route path="plans" element={<PlansPage />} />
+        <Route path="plans/:id" element={<PlanPage />} />
+        <Route path="calendar" element={<LabCalendarPage />} />
         <Route path="protocols/new" element={<NewProtocolPage />} />
         <Route path="protocols/:id" element={<ProtocolPage />} />
         <Route path="protocols/:id/edit" element={<EditProtocolPage />} />

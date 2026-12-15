@@ -1,0 +1,59 @@
+mutation CreateSetup($input: CreateSetupInput!) {
+  createSetup(input: $input) {
+    ...DetailSetup
+  }
+}
+
+mutation UpdateSetup($input: UpdateSetupInput!) {
+  updateSetup(input: $input) {
+    ...DetailSetup
+  }
+}
+
+mutation DeleteSetup($id: ID!) {
+  deleteSetup(input: { id: $id })
+}
+
+mutation SetSetupHours($input: SetSetupHoursInput!) {
+  setSetupHours(input: $input) {
+    ...DetailSetup
+  }
+}
+
+mutation ClearSetupHours($setup: ID!) {
+  clearSetupHours(input: { setup: $setup }) {
+    ...DetailSetup
+  }
+}
+
+mutation CreateSetupBlock($input: CreateSetupBlockInput!) {
+  createSetupBlock(input: $input) {
+    ...SetupBlockRef
+  }
+}
+
+mutation DeleteSetupBlock($id: ID!) {
+  deleteSetupBlock(input: { id: $id })
+}
+
+mutation CreatePlannedEvent($input: CreatePlannedEventInput!) {
+  createPlannedEvent(input: $input) {
+    ...DetailPlan
+  }
+}
+
+mutation UpdatePlannedEvent($input: UpdatePlannedEventInput!) {
+  updatePlannedEvent(input: $input) {
+    ...DetailPlan
+  }
+}
+
+mutation DeletePlannedEvent($id: ID!) {
+  deletePlannedEvent(input: { id: $id })
+}
+
+mutation SetPlannedEventStatus($input: SetPlannedEventStatusInput!) {
+  setPlannedEventStatus(input: $input) {
+    ...DetailPlan
+  }
+}

@@ -32,6 +32,15 @@ Until then the tab opens on the newest room about the object, whoever opened it.
 
 ## mikro
 
+### A plan's category from its protocol (from 2026-12-14)
+
+The plan form (`mikro/forms/schedule/PlanEventForm.tsx`) plans a protocol, but
+`CreatePlannedEventInput.category` defaults to `PROCEDURE` and `Protocol` says
+nothing of whether it is a measurement. Ask: **default `category` from the
+protocol** (or a `Protocol.category`), so a planned imaging session is a
+MEASUREMENT plan. Until then every plan from the form is sent without a
+category (the PROCEDURE default).
+
 ### Atlas descriptors for registration functions (from 2026-12-14)
 
 The register dialog (`mikro/forms/atlas/RegisterInAtlasForm.tsx`) lists the rekuest

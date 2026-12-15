@@ -251,7 +251,8 @@ const EventForm = ({
   editing,
   prefill,
   note,
-  task
+  task,
+  plan
 }: {
   protocolId: string
   protocol: ProtocolVersionSpecFragment
@@ -259,6 +260,8 @@ const EventForm = ({
   prefill?: readonly Prefill[]
   note?: string
   task?: RecordForTask
+  /** The plan it does: recording it sets the plan done. */
+  plan?: string
 }) => {
   const form = useForm<Values>({ defaultValues: valuesOf(protocol, editing, prefill, note) })
   const rows = useFieldArray({ control: form.control, name: 'participants' })
@@ -274,7 +277,7 @@ const EventForm = ({
   )
 
   const [record] = useRecordEventMutation({
-    refetchQueries: ['GetEvents', 'GetEntity', 'GetEvent']
+    refetchQueries: ['GetEvents', 'GetEntity', 'GetEvent', 'GetPlannedEvents', 'GetPlannedEvent', 'GetSetupSchedule']
   })
   const [update] = useUpdateEventMutation({
     refetchQueries: ['GetEvents', 'GetEntity', 'GetEvent']
@@ -296,7 +299,7 @@ const EventForm = ({
       if (editing) {
         return update({ variables: { input: { id: editing.id, revision: editing.revision, ...fields } } })
       }
-      const variables = { input: { protocol: protocolId, ...fields } }
+      const variables = { input: { protocol: protocolId, ...(plan ? { plan } : {}), ...fields } }
       // Done for a task: the event says so (mikro stamps the task it was made through). A token
       // mikro will not take never stops the record: it goes without the stamp, and says so.
       const headers = task ? await task.headers().catch(() => ({})) : {}
@@ -411,7 +414,8 @@ export const RecordEventForm = ({
   role,
   participants,
   note,
-  task
+  task,
+  plan
 }: {
   protocol: string
   event?: string
@@ -420,6 +424,8 @@ export const RecordEventForm = ({
   participants?: readonly Prefill[]
   note?: string
   task?: RecordForTask
+  /** The plan it does (recorded from the lab calendar). */
+  plan?: string
 }) => {
   const protocolQuery = useGetProtocolQuery({ variables: { id: protocol } })
   const eventQuery = useGetEventQuery({
@@ -455,6 +461,7 @@ export const RecordEventForm = ({
       prefill={[...(entity && role ? [{ entity, role }] : []), ...(participants ?? [])]}
       note={note}
       task={task}
+      plan={plan}
     />
   )
 }

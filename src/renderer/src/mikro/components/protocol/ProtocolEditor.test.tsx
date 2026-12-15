@@ -40,6 +40,8 @@ vi.mock("../../api/graphql", async () => {
     useEnsureEntityKindMutation: () => [vi.fn(), { loading: false }],
     useRoleMentionOptionsQuery: () => ({ loading: false, data: { entityKinds: [], kindTags: [] } }),
     useKindsTaggedQuery: () => ({ data: undefined }),
+    useGetSetupsQuery: () => ({ data: undefined }),
+    useSetupOptionsLazyQuery: () => [vi.fn()],
   };
 });
 

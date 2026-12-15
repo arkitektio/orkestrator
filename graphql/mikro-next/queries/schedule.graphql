@@ -1,0 +1,62 @@
+query GetSetups($filters: SetupFilter, $ordering: [SetupOrder!], $pagination: OffsetPaginationInput) {
+  setups(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListSetup
+  }
+}
+
+query GetSetup($id: ID!) {
+  setup(id: $id) {
+    ...DetailSetup
+  }
+}
+
+query SetupOptions($search: String, $values: [ID!]) {
+  options: setups(filters: { search: $search, ids: $values }, pagination: { limit: 10 }) {
+    value: id
+    label: name
+  }
+}
+
+# A plan made on a setup offers only the protocols that run on it.
+query SetupProtocolOptions($search: String, $values: [ID!], $runsOn: ID) {
+  options: protocols(filters: { search: $search, ids: $values, runsOn: $runsOn }, pagination: { limit: 10 }) {
+    value: id
+    label: name
+  }
+}
+
+query GetSetupSchedule($setup: ID!, $start: DateTime!, $end: DateTime!, $minimumMinutes: Float) {
+  setupSchedule(setup: $setup, start: $start, end: $end, minimumMinutes: $minimumMinutes) {
+    ...SetupScheduleRef
+  }
+}
+
+query GetPlannedEvents($filters: PlannedEventFilter, $ordering: [PlannedEventOrder!], $pagination: OffsetPaginationInput) {
+  plannedEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListPlan
+  }
+}
+
+query GetPlannedEvent($id: ID!) {
+  plannedEvent(id: $id) {
+    ...DetailPlan
+  }
+}
+
+# What was done in a stretch of time, beside the plans: only what a calendar cell shows.
+query GetCalendarEvents($filters: EventFilter, $pagination: OffsetPaginationInput) {
+  events(filters: $filters, ordering: [{ start: ASC }], pagination: $pagination) {
+    id
+    name
+    category
+    start
+    end
+    protocol {
+      id
+      name
+    }
+    setup {
+      ...SetupRef
+    }
+  }
+}

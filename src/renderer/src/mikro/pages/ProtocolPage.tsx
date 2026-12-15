@@ -7,8 +7,11 @@ import { MikroProtocol } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_GRID } from "@/core/ui/card-frame";
 import { PageAction } from "@/core/ui/page-action";
-import { Pencil, PlusIcon } from "lucide-react";
-import { EventCategory, useGetEventsQuery, useGetProtocolQuery } from "../api/graphql";
+import { CalendarPlus, Pencil, PlusIcon } from "lucide-react";
+import { useMemo } from "react";
+import { EventCategory, Ordering, PlanStatus, useGetEventsQuery, useGetPlannedEventsQuery, useGetProtocolQuery } from "../api/graphql";
+import { PlanList } from "../components/schedule/PlanList";
+import { minutesText } from "../components/schedule/scheduleTime";
 import { EventCard } from "../components/cards/KnowledgeCards";
 import { ProtocolDocument, ProtocolSheet } from "../components/entity/ProtocolDocument";
 import { InfoRail } from "../components/knowledge/InfoRail";
@@ -53,6 +56,21 @@ const Runs = ({ protocol }: { protocol: string }) => {
   );
 };
 
+/** What is still planned of it, soonest first; nothing when there is none. */
+const Planned = ({ protocol }: { protocol: string }) => {
+  const from = useMemo(() => new Date().toISOString(), []);
+  const { data } = useGetPlannedEventsQuery({
+    variables: { filters: { protocols: [protocol], status: [PlanStatus.Planned], from_: from }, ordering: [{ start: Ordering.Asc }], pagination: { limit: 50 } },
+  });
+  const plans = data?.plannedEvents ?? [];
+  if (!plans.length) return null;
+  return (
+    <Panel title="Planned" count={plans.length} flush>
+      <PlanList plans={plans} />
+    </Panel>
+  );
+};
+
 export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) => {
   const protocol = data.protocol;
   const { openDialog } = useDialog();
@@ -71,6 +89,9 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
         <>
           <PageAction alwaysShow size="sm" icon={<Pencil className="h-4 w-4" />} onClick={edit}>
             Edit
+          </PageAction>
+          <PageAction size="sm" icon={<CalendarPlus className="h-4 w-4" />} onClick={() => openDialog("planevent", { protocol: protocol.id }, { size: "large" })}>
+            Plan
           </PageAction>
           <PageAction
             alwaysShow
@@ -94,6 +115,12 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
             rows={[
               ["Version", `v${protocol.version.number}`],
               ["Last edited", latest && latest.number > 1 && <span key="edited"><When at={latest.date} />{latest.user && <> by {who(latest.user)}</>}</span>],
+              ["Takes", protocol.durationMinutes != null && minutesText(protocol.durationMinutes)],
+              [
+                "Runs on",
+                protocol.setupNeed &&
+                  ([...protocol.setupNeed.setups.map((setup) => setup.name), ...protocol.setupNeed.categories.map((category) => `any ${category}`)].join(", ") || "any setup"),
+              ],
               ["Performed by", protocol.action && <span key="action" className="font-mono">{protocol.action}</span>],
               ["Made", <span key="made"><When at={protocol.createdAt} />{protocol.creator && <> by {who(protocol.creator)}</>}</span>],
             ]}
@@ -125,6 +152,7 @@ export const ProtocolPage = asDetailQueryRoute(useGetProtocolQuery, ({ data }) =
         <ProtocolSheet>
           <ProtocolDocument protocol={protocol} />
         </ProtocolSheet>
+        <Planned protocol={protocol.id} />
         <Runs protocol={protocol.id} />
       </PageBody>
     </MikroProtocol.ModelPage>

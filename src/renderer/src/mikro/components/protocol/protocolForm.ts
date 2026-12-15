@@ -1,5 +1,5 @@
 import { keyOf } from "../entity/parameterKeys";
-import { type DetailProtocolFragment, KindCategory, RoleDirection } from "../../api/graphql";
+import { type DetailProtocolFragment, KindCategory, RoleDirection, type SetupNeedInput } from "../../api/graphql";
 import { type DeclarationRow, declarationRows, declarationsOf } from "../../forms/entity/ParameterDeclarations";
 
 /** The protocol editor's values, and the input they become. */
@@ -19,7 +19,20 @@ export type RoleRow = {
   /** What is noted for each participant filling it: a reagent's volume, its dilution. */
   parameters: DeclarationRow[];
 };
-export type ProtocolValues = { name: string; change: string; roles: RoleRow[]; parameters: DeclarationRow[] };
+/** How long it takes and what it runs on: what a plan of it books. */
+export type BookingValues = {
+  /** Minutes, as typed; empty for unsaid. */
+  durationMinutes: string;
+  /** Whether it runs on a setup at all. */
+  runsOnSetup: boolean;
+  /** The setups it names (ids). */
+  setups: string[];
+  /** Setup categories it runs on: any setup of one. */
+  setupCategories: string[];
+};
+export const BOOKING_DEFAULTS: BookingValues = { durationMinutes: "", runsOnSetup: false, setups: [], setupCategories: [] };
+
+export type ProtocolValues = { name: string; change: string; roles: RoleRow[]; parameters: DeclarationRow[] } & BookingValues;
 
 /** The entity a new protocol is being written for, so it can be recorded right after: its first role admits that kind. */
 export type RecordAfter = { entity: string; kind: KindRef & { category: KindCategory } };
@@ -46,7 +59,25 @@ export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recor
         }))
     : [blankRole({ key: "subject", kinds: recordFor ? [kindRefOf(recordFor.kind)] : [] })],
   parameters: declarationRows(protocol?.parameters),
+  ...bookingValuesOf(protocol),
 });
+
+export const bookingValuesOf = (protocol?: DetailProtocolFragment | null): BookingValues => ({
+  durationMinutes: protocol?.durationMinutes != null ? String(protocol.durationMinutes) : "",
+  runsOnSetup: !!protocol?.setupNeed,
+  setups: protocol?.setupNeed?.setups.map((setup) => setup.id) ?? [],
+  setupCategories: protocol?.setupNeed?.categories ? [...protocol.setupNeed.categories] : [],
+});
+
+/** The minutes typed, or null for none (or not a positive number). */
+export const durationOf = (typed: string): number | null => {
+  const minutes = Number(typed.trim());
+  return typed.trim() && Number.isFinite(minutes) && minutes > 0 ? minutes : null;
+};
+
+/** What it runs on, as the input says it: null for no setup; neither setups nor categories is any setup. */
+export const setupNeedOf = (values: BookingValues): SetupNeedInput | null =>
+  values.runsOnSetup ? { setups: [...values.setups], categories: values.setupCategories.map((category) => category.trim()).filter(Boolean) } : null;
 
 export const rolesOf = (rows: RoleRow[]) =>
   rows

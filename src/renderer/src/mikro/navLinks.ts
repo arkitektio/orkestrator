@@ -1,4 +1,4 @@
-import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator, Trash2, MessageSquare } from "lucide-react";
+import { CircleDot, TestTube, Axis3d, BrainCircuit, Boxes, Briefcase, ChartSpline, ClipboardList, ScanLine, Shapes, Sigma, Clapperboard, Copy, File, Folder, Grid2x2, Grid3x3, Home, Microscope, PenTool, ScanSearch, Share2, Table2, FlaskConical, Refrigerator, Trash2, MessageSquare, CalendarDays, CalendarCheck, Wrench } from "lucide-react";
 
 import type { NavLinkDecl } from "@/core/modules/host/define";
 import { ADATASET_SPECS, arrayDatasetSpecLink } from "./specs";
@@ -42,6 +42,9 @@ export const MIKRO_NAV_LINKS: NavLinkDecl[] = [
   { label: "Reagents", route: "/mikro/reagents", keywords: ["antibodies", "dyes", "stains", "fluorophores", "compounds", "lots"], group: KNOWLEDGE_GROUP, icon: FlaskConical, description: "Antibodies, dyes and compounds" },
   { label: "Storage", route: "/mikro/storages", keywords: ["freezer", "fridge", "box", "rack", "where", "location", "slot", "cryobox"], group: KNOWLEDGE_GROUP, icon: Refrigerator, description: "Where things are kept" },
   { label: "Protocols", route: "/mikro/protocols", keywords: ["procedures", "events", "injection", "fixation", "history"], group: KNOWLEDGE_GROUP, icon: ClipboardList, description: "What was done to them, and when" },
+  { label: "Lab Calendar", route: "/mikro/calendar", keywords: ["plans", "schedule", "booking", "book", "agenda", "week", "planned"], group: KNOWLEDGE_GROUP, icon: CalendarDays, description: "What is planned, beside what was done" },
+  { label: "Plans", route: "/mikro/plans", keywords: ["planned", "upcoming", "todo", "to do", "agenda", "overdue", "schedule", "bookings"], group: KNOWLEDGE_GROUP, icon: CalendarCheck, description: "Every plan as a list: upcoming, overdue or past" },
+  { label: "Setups", route: "/mikro/setups", keywords: ["machines", "devices", "rigs", "booking", "hours", "vibratome", "confocal"], group: KNOWLEDGE_GROUP, icon: Wrench, description: "The machines protocols run on, and their hours" },
   { label: "Events", route: "/mikro/events", keywords: ["measurements", "acquisitions", "sessions", "scans", "imaging", "procedures", "occurrences", "births", "deaths"], group: KNOWLEDGE_GROUP, icon: ScanLine, description: "What happened: procedures, measurements, occurrences" },
   { label: "Atlases", route: "/mikro/atlases", keywords: ["allen", "ccf", "brain", "regions", "structures", "mni", "reference"], group: KNOWLEDGE_GROUP, icon: BrainCircuit, description: "Reference frames and their structure trees" },
   { label: "Instruments", route: "/mikro/instruments", keywords: ["microscopes", "optics", "light path", "objectives", "lasers", "detectors", "hardware"], group: KNOWLEDGE_GROUP, icon: Microscope, description: "Microscopes, by their optics" },

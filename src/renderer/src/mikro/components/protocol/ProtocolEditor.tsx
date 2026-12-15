@@ -16,7 +16,8 @@ import { Panel } from "../knowledge/parts";
 import { mentionedFromDeclarations, type ParameterMentionHost, ParameterMentionProvider, removeParameterMentions, renameParameterMentions } from "./parameterMentions";
 import { freshName, participantIcon, participantName, participantSentence, roleKeyOf } from "./participants";
 import { CountPills, KindPicker, Label } from "./parts";
-import { blankRole, type ProtocolValues, type RecordAfter, type RoleRow, protocolValuesOf, rolesOf } from "./protocolForm";
+import { blankRole, durationOf, type ProtocolValues, type RecordAfter, type RoleRow, protocolValuesOf, rolesOf, setupNeedOf } from "./protocolForm";
+import { BookingPanel } from "./BookingPanel";
 import { mentionedFromRows, mentionedKeys, type ParticipantDraft, removeRoleMentions, type RoleMentionHost, RoleMentionProvider, renameMentions } from "./roleMentions";
 
 /** The participants the steps name, or null while they name none (then nothing is "not mentioned"). */
@@ -325,12 +326,21 @@ export const ProtocolEditor = ({
       document,
       roles: rolesOf(values.roles),
       parameters: declarationsOf(values.parameters),
+      durationMinutes: durationOf(values.durationMinutes),
     };
+    const setupNeed = setupNeedOf(values);
     setSaving(true);
     try {
       const saved = protocol
-        ? (await update({ variables: { input: { id: protocol.id, ...fields, change: values.change || undefined } } })).data?.updateProtocol
-        : (await create({ variables: { input: fields } })).data?.createProtocol;
+        ? (
+            await update({
+              variables: {
+                // A need taken away is said so: left out, the one it had is kept.
+                input: { id: protocol.id, ...fields, change: values.change || undefined, setupNeed, needsNoSetup: !setupNeed && !!protocol.setupNeed },
+              },
+            })
+          ).data?.updateProtocol
+        : (await create({ variables: { input: { ...fields, setupNeed } } })).data?.createProtocol;
       if (saved) onSaved(saved);
     } catch (error) {
       reportError(error, "Couldn't save the protocol");
@@ -463,6 +473,7 @@ export const ProtocolEditorRail = () => {
         <p className="mb-2 text-xs text-muted-foreground">Name one in the steps with # (“keep it at #temperature”), or add it here.</p>
         <ParameterDeclarations name="parameters" empty="Nothing yet: a temperature, a duration." placeholder="duration" />
       </Panel>
+      <BookingPanel />
     </div>
   );
 };

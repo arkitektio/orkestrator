@@ -6030,6 +6030,8 @@ export type EntityKind = {
   identifiers: Array<KindIdentifier>;
   key: Scalars['String']['output'];
   label: Scalars['String']['output'];
+  /** When one of its entities, or a part of one, was last measured (the measurement's start); null when never */
+  lastMeasured?: Maybe<Scalars['DateTime']['output']>;
   /** Whether data may MEASURE its entities: a SPECIMEN. Others are MARKED in their specimen's data */
   measurable: Scalars['Boolean']['output'];
   /** Its default measures: what a project's readout of it starts from */
@@ -6080,6 +6082,8 @@ export type EntityKindFilter = {
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   key?: InputMaybe<StrFilterLookup>;
+  /** true: only kinds with an entity measured, itself or through a part; false: only kinds never measured. A window is `having: {measuredAfter, measuredBefore}` */
+  measured?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only kinds that can be ordered (or, false, that cannot): what has a vendor's offer */
   orderable?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter by the creator's subject ID */
@@ -6097,9 +6101,13 @@ export type EntityKindFilter = {
 };
 
 export type EntityKindOrder =
-  { createdAt: Ordering; key?: never; label?: never; }
-  |  { createdAt?: never; key: Ordering; label?: never; }
-  |  { createdAt?: never; key?: never; label: Ordering; };
+  { createdAt: Ordering; entityCount?: never; key?: never; label?: never; lastMeasured?: never; }
+  |  /** By how many entities it has */
+  { createdAt?: never; entityCount: Ordering; key?: never; label?: never; lastMeasured?: never; }
+  |  { createdAt?: never; entityCount?: never; key: Ordering; label?: never; lastMeasured?: never; }
+  |  { createdAt?: never; entityCount?: never; key?: never; label: Ordering; lastMeasured?: never; }
+  |  /** By when one of its entities, or a part of one, was last measured; never measured last either way */
+  { createdAt?: never; entityCount?: never; key?: never; label?: never; lastMeasured: Ordering; };
 
 export type EntityOrder =
   /** By the value it holds under `key`, as its kind declares it: a number as a number, a DATE as a date, a CHOICE in the order of its choices, other text by collation. Unset, archived or withheld values sort as null */
@@ -14340,6 +14348,8 @@ export type PlannedEventFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** true: only plans still to book a setup for (open, its protocol runs on a setup, none booked); false: the others */
+  needsSetup?: InputMaybe<Scalars['Boolean']['input']>;
   /** true: only plans still to do whose time is past; false: the others */
   overdue?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only plans of these projects */
@@ -14961,6 +14971,8 @@ export type ProtocolFilter = {
   playableBy?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
+  /** Only protocols this setup meets the setup need of: named in it, or of a category it names (case-insensitive), or any setup */
+  runsOn?: InputMaybe<Scalars['ID']['input']>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
   /** Only protocols with a role admitting kinds of this category (REAGENT: those using reagents) */
@@ -22283,9 +22295,15 @@ export type ProtocolVersionSpecFragment = { __typename?: 'ProtocolVersion', id: 
   )> };
 
 export type DetailProtocolFragment = (
-  { __typename?: 'Protocol', document?: any | null, action?: string | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, media: Array<(
+  { __typename?: 'Protocol', document?: any | null, action?: string | null, durationMinutes?: number | null, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, media: Array<(
     { __typename?: 'MediaStore' }
     & MediaStoreFragment
+  )>, setupNeed?: { __typename?: 'SetupNeed', categories: Array<string>, setups: Array<(
+      { __typename?: 'Setup' }
+      & SetupRefFragment
+    )> } | null, suitableSetups: Array<(
+    { __typename?: 'Setup' }
+    & SetupRefFragment
   )>, version: (
     { __typename?: 'ProtocolVersion' }
     & ProtocolVersionSpecFragment
@@ -23709,6 +23727,76 @@ export type SceneSnapshotFragment = { __typename?: 'SceneSnapshot', id: string, 
     { __typename?: 'MediaStore' }
     & MediaStoreFragment
   ) };
+
+export type SetupRefFragment = { __typename?: 'Setup', id: string, name: string, category?: string | null };
+
+export type SetupBlockRefFragment = { __typename?: 'SetupBlock', id: string, start: any, end: any, reason?: string | null, createdAt: any };
+
+export type SetupHoursRefFragment = { __typename?: 'SetupHours', timezone: string, weekly: Array<{ __typename?: 'SetupOpening', weekday: number, opens: string, closes: string }> };
+
+export type ListSetupFragment = (
+  { __typename?: 'Setup', description?: string | null, createdAt: any, datasetCount: number, hours?: (
+    { __typename?: 'SetupHours' }
+    & SetupHoursRefFragment
+  ) | null }
+  & SetupRefFragment
+);
+
+export type DetailSetupFragment = (
+  { __typename?: 'Setup', revisions: Array<{ __typename?: 'Instrument', id: string, ref: string, name?: string | null }>, blocks: Array<(
+    { __typename?: 'SetupBlock' }
+    & SetupBlockRefFragment
+  )> }
+  & ListSetupFragment
+);
+
+export type PlanRefFragment = { __typename?: 'PlannedEvent', id: string, name?: string | null, category: EventCategory, start: any, end?: any | null, status: PlanStatus, protocol?: { __typename?: 'Protocol', id: string, name: string } | null };
+
+export type BusyTimeRefFragment = { __typename?: 'BusyTime', kind: BusyKind, start: any, end: any, hidden: boolean, plan?: (
+    { __typename?: 'PlannedEvent' }
+    & PlanRefFragment
+  ) | null, event?: { __typename?: 'Event', id: string, name?: string | null, category: EventCategory, protocol?: { __typename?: 'Protocol', id: string, name: string } | null } | null, block?: (
+    { __typename?: 'SetupBlock' }
+    & SetupBlockRefFragment
+  ) | null };
+
+export type SetupScheduleRefFragment = { __typename?: 'SetupSchedule', open: Array<{ __typename?: 'TimeWindow', start: any, end: any }>, busy: Array<(
+    { __typename?: 'BusyTime' }
+    & BusyTimeRefFragment
+  )>, free: Array<{ __typename?: 'TimeWindow', start: any, end: any }> };
+
+export type PlannedParticipantRefFragment = { __typename?: 'PlannedParticipant', id: string, role: string, count: number, entity?: { __typename?: 'Entity', id: string, name: string } | null, kind?: { __typename?: 'EntityKind', id: string, label: string } | null };
+
+export type ListPlanFragment = (
+  { __typename?: 'PlannedEvent', note?: string | null, overdue: boolean, needsSetup: boolean, outsideHours: boolean, series?: string | null, protocol?: { __typename?: 'Protocol', id: string, name: string, durationMinutes?: number | null, symbol?: (
+      { __typename?: 'KindSymbol' }
+      & KindSymbolRefFragment
+    ) | null } | null, setup?: (
+    { __typename?: 'Setup' }
+    & SetupRefFragment
+  ) | null, assignee?: { __typename?: 'User', sub: string, preferredUsername: string } | null, project?: { __typename?: 'Project', id: string, name: string } | null, participants: Array<(
+    { __typename?: 'PlannedParticipant' }
+    & PlannedParticipantRefFragment
+  )>, event?: { __typename?: 'Event', id: string } | null, conflicts: Array<(
+    { __typename?: 'PlannedEvent' }
+    & PlanRefFragment
+  )>, blockedBy: Array<(
+    { __typename?: 'SetupBlock' }
+    & SetupBlockRefFragment
+  )> }
+  & PlanRefFragment
+);
+
+export type DetailPlanFragment = (
+  { __typename?: 'PlannedEvent', reason?: string | null, parameters: any, createdAt: any, offsetDays?: number | null, afterPlan?: (
+    { __typename?: 'PlannedEvent' }
+    & PlanRefFragment
+  ) | null, afterEvent?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, followers: Array<(
+    { __typename?: 'PlannedEvent' }
+    & PlanRefFragment
+  )> }
+  & ListPlanFragment
+);
 
 export type SparseLayoutReadFragment = { __typename?: 'SparseLayout', path: string, indexedAxis: number, indexOrder: Array<number>, nnz: number, dtype: string, chunks?: any | null, rangeReadable: boolean };
 
@@ -25596,6 +25684,107 @@ export type SetLensDefaultSceneMutation = { __typename?: 'Mutation', setLensDefa
       { __typename?: 'Scene' }
       & ListSceneFragment
     ) | null } };
+
+export type CreateSetupMutationVariables = Exact<{
+  input: CreateSetupInput;
+}>;
+
+
+export type CreateSetupMutation = { __typename?: 'Mutation', createSetup: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
+  ) };
+
+export type UpdateSetupMutationVariables = Exact<{
+  input: UpdateSetupInput;
+}>;
+
+
+export type UpdateSetupMutation = { __typename?: 'Mutation', updateSetup: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
+  ) };
+
+export type DeleteSetupMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteSetupMutation = { __typename?: 'Mutation', deleteSetup: string };
+
+export type SetSetupHoursMutationVariables = Exact<{
+  input: SetSetupHoursInput;
+}>;
+
+
+export type SetSetupHoursMutation = { __typename?: 'Mutation', setSetupHours: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
+  ) };
+
+export type ClearSetupHoursMutationVariables = Exact<{
+  setup: Scalars['ID']['input'];
+}>;
+
+
+export type ClearSetupHoursMutation = { __typename?: 'Mutation', clearSetupHours: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
+  ) };
+
+export type CreateSetupBlockMutationVariables = Exact<{
+  input: CreateSetupBlockInput;
+}>;
+
+
+export type CreateSetupBlockMutation = { __typename?: 'Mutation', createSetupBlock: (
+    { __typename?: 'SetupBlock' }
+    & SetupBlockRefFragment
+  ) };
+
+export type DeleteSetupBlockMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteSetupBlockMutation = { __typename?: 'Mutation', deleteSetupBlock: string };
+
+export type CreatePlannedEventMutationVariables = Exact<{
+  input: CreatePlannedEventInput;
+}>;
+
+
+export type CreatePlannedEventMutation = { __typename?: 'Mutation', createPlannedEvent: Array<(
+    { __typename?: 'PlannedEvent' }
+    & DetailPlanFragment
+  )> };
+
+export type UpdatePlannedEventMutationVariables = Exact<{
+  input: UpdatePlannedEventInput;
+}>;
+
+
+export type UpdatePlannedEventMutation = { __typename?: 'Mutation', updatePlannedEvent: (
+    { __typename?: 'PlannedEvent' }
+    & DetailPlanFragment
+  ) };
+
+export type DeletePlannedEventMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeletePlannedEventMutation = { __typename?: 'Mutation', deletePlannedEvent: string };
+
+export type SetPlannedEventStatusMutationVariables = Exact<{
+  input: SetPlannedEventStatusInput;
+}>;
+
+
+export type SetPlannedEventStatusMutation = { __typename?: 'Mutation', setPlannedEventStatus: (
+    { __typename?: 'PlannedEvent' }
+    & DetailPlanFragment
+  ) };
 
 export type ShareWorkflowMutationVariables = Exact<{
   input: ShareWorkflowInput;
@@ -29920,6 +30109,91 @@ export type PreviewSceneQuery = { __typename?: 'Query', previewScene: (
     & SceneFragment
   ) };
 
+export type GetSetupsQueryVariables = Exact<{
+  filters?: InputMaybe<SetupFilter>;
+  ordering?: InputMaybe<Array<SetupOrder> | SetupOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetSetupsQuery = { __typename?: 'Query', setups: Array<(
+    { __typename?: 'Setup' }
+    & ListSetupFragment
+  )> };
+
+export type GetSetupQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetSetupQuery = { __typename?: 'Query', setup: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
+  ) };
+
+export type SetupOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type SetupOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Setup', value: string, label: string }> };
+
+export type SetupProtocolOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  runsOn?: InputMaybe<Scalars['ID']['input']>;
+}>;
+
+
+export type SetupProtocolOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'Protocol', value: string, label: string }> };
+
+export type GetSetupScheduleQueryVariables = Exact<{
+  setup: Scalars['ID']['input'];
+  start: Scalars['DateTime']['input'];
+  end: Scalars['DateTime']['input'];
+  minimumMinutes?: InputMaybe<Scalars['Float']['input']>;
+}>;
+
+
+export type GetSetupScheduleQuery = { __typename?: 'Query', setupSchedule: (
+    { __typename?: 'SetupSchedule' }
+    & SetupScheduleRefFragment
+  ) };
+
+export type GetPlannedEventsQueryVariables = Exact<{
+  filters?: InputMaybe<PlannedEventFilter>;
+  ordering?: InputMaybe<Array<PlannedEventOrder> | PlannedEventOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetPlannedEventsQuery = { __typename?: 'Query', plannedEvents: Array<(
+    { __typename?: 'PlannedEvent' }
+    & ListPlanFragment
+  )> };
+
+export type GetPlannedEventQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetPlannedEventQuery = { __typename?: 'Query', plannedEvent: (
+    { __typename?: 'PlannedEvent' }
+    & DetailPlanFragment
+  ) };
+
+export type GetCalendarEventsQueryVariables = Exact<{
+  filters?: InputMaybe<EventFilter>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetCalendarEventsQuery = { __typename?: 'Query', events: Array<{ __typename?: 'Event', id: string, name?: string | null, category: EventCategory, start?: any | null, end?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, setup?: (
+      { __typename?: 'Setup' }
+      & SetupRefFragment
+    ) | null }> };
+
 export type GetSparseDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -32951,6 +33225,13 @@ export const ListProtocolFragmentDoc = gql`
     ${KindSymbolRefFragmentDoc}
 ${ProtocolRoleFragmentDoc}
 ${ParameterFragmentDoc}`;
+export const SetupRefFragmentDoc = gql`
+    fragment SetupRef on Setup {
+  id
+  name
+  category
+}
+    `;
 export const ProtocolVersionSpecFragmentDoc = gql`
     fragment ProtocolVersionSpec on ProtocolVersion {
   id
@@ -32985,6 +33266,16 @@ export const DetailProtocolFragmentDoc = gql`
     ...MediaStore
   }
   action
+  durationMinutes
+  setupNeed {
+    setups {
+      ...SetupRef
+    }
+    categories
+  }
+  suitableSetups {
+    ...SetupRef
+  }
   version {
     ...ProtocolVersionSpec
   }
@@ -33001,6 +33292,7 @@ export const DetailProtocolFragmentDoc = gql`
 }
     ${ListProtocolFragmentDoc}
 ${MediaStoreFragmentDoc}
+${SetupRefFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
 export const EventParticipantFragmentDoc = gql`
     fragment EventParticipant on Participant {
@@ -35014,6 +35306,185 @@ export const SceneFragmentDoc = gql`
 ${SceneSnapshotFragmentDoc}
 ${SpaceAxesFragmentDoc}
 ${SceneLayerFragmentDoc}`;
+export const SetupHoursRefFragmentDoc = gql`
+    fragment SetupHoursRef on SetupHours {
+  timezone
+  weekly {
+    weekday
+    opens
+    closes
+  }
+}
+    `;
+export const ListSetupFragmentDoc = gql`
+    fragment ListSetup on Setup {
+  ...SetupRef
+  description
+  createdAt
+  datasetCount
+  hours {
+    ...SetupHoursRef
+  }
+}
+    ${SetupRefFragmentDoc}
+${SetupHoursRefFragmentDoc}`;
+export const SetupBlockRefFragmentDoc = gql`
+    fragment SetupBlockRef on SetupBlock {
+  id
+  start
+  end
+  reason
+  createdAt
+}
+    `;
+export const DetailSetupFragmentDoc = gql`
+    fragment DetailSetup on Setup {
+  ...ListSetup
+  revisions {
+    id
+    ref
+    name
+  }
+  blocks {
+    ...SetupBlockRef
+  }
+}
+    ${ListSetupFragmentDoc}
+${SetupBlockRefFragmentDoc}`;
+export const PlanRefFragmentDoc = gql`
+    fragment PlanRef on PlannedEvent {
+  id
+  name
+  category
+  start
+  end
+  status
+  protocol {
+    id
+    name
+  }
+}
+    `;
+export const BusyTimeRefFragmentDoc = gql`
+    fragment BusyTimeRef on BusyTime {
+  kind
+  start
+  end
+  hidden
+  plan {
+    ...PlanRef
+  }
+  event {
+    id
+    name
+    category
+    protocol {
+      id
+      name
+    }
+  }
+  block {
+    ...SetupBlockRef
+  }
+}
+    ${PlanRefFragmentDoc}
+${SetupBlockRefFragmentDoc}`;
+export const SetupScheduleRefFragmentDoc = gql`
+    fragment SetupScheduleRef on SetupSchedule {
+  open {
+    start
+    end
+  }
+  busy {
+    ...BusyTimeRef
+  }
+  free {
+    start
+    end
+  }
+}
+    ${BusyTimeRefFragmentDoc}`;
+export const PlannedParticipantRefFragmentDoc = gql`
+    fragment PlannedParticipantRef on PlannedParticipant {
+  id
+  role
+  count
+  entity {
+    id
+    name
+  }
+  kind {
+    id
+    label
+  }
+}
+    `;
+export const ListPlanFragmentDoc = gql`
+    fragment ListPlan on PlannedEvent {
+  ...PlanRef
+  note
+  overdue
+  needsSetup
+  outsideHours
+  series
+  protocol {
+    id
+    name
+    durationMinutes
+    symbol {
+      ...KindSymbolRef
+    }
+  }
+  setup {
+    ...SetupRef
+  }
+  assignee {
+    sub
+    preferredUsername
+  }
+  project {
+    id
+    name
+  }
+  participants {
+    ...PlannedParticipantRef
+  }
+  event {
+    id
+  }
+  conflicts {
+    ...PlanRef
+  }
+  blockedBy {
+    ...SetupBlockRef
+  }
+}
+    ${PlanRefFragmentDoc}
+${KindSymbolRefFragmentDoc}
+${SetupRefFragmentDoc}
+${PlannedParticipantRefFragmentDoc}
+${SetupBlockRefFragmentDoc}`;
+export const DetailPlanFragmentDoc = gql`
+    fragment DetailPlan on PlannedEvent {
+  ...ListPlan
+  reason
+  parameters
+  createdAt
+  offsetDays
+  afterPlan {
+    ...PlanRef
+  }
+  afterEvent {
+    id
+    name
+    start
+  }
+  followers {
+    ...PlanRef
+  }
+}
+    ${ListPlanFragmentDoc}
+${PlanRefFragmentDoc}`;
 export const ListSparseDatasetFragmentDoc = gql`
     fragment ListSparseDataset on SparseDataset {
   id
@@ -41589,6 +42060,363 @@ export function useSetLensDefaultSceneMutation(baseOptions?: ApolloReactHooks.Mu
 export type SetLensDefaultSceneMutationHookResult = ReturnType<typeof useSetLensDefaultSceneMutation>;
 export type SetLensDefaultSceneMutationResult = Apollo.MutationResult<SetLensDefaultSceneMutation>;
 export type SetLensDefaultSceneMutationOptions = Apollo.BaseMutationOptions<SetLensDefaultSceneMutation, SetLensDefaultSceneMutationVariables>;
+export const CreateSetupDocument = gql`
+    mutation CreateSetup($input: CreateSetupInput!) {
+  createSetup(input: $input) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+export type CreateSetupMutationFn = Apollo.MutationFunction<CreateSetupMutation, CreateSetupMutationVariables>;
+
+/**
+ * __useCreateSetupMutation__
+ *
+ * To run a mutation, you first call `useCreateSetupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateSetupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createSetupMutation, { data, loading, error }] = useCreateSetupMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateSetupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateSetupMutation, CreateSetupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateSetupMutation, CreateSetupMutationVariables>(CreateSetupDocument, options);
+      }
+export type CreateSetupMutationHookResult = ReturnType<typeof useCreateSetupMutation>;
+export type CreateSetupMutationResult = Apollo.MutationResult<CreateSetupMutation>;
+export type CreateSetupMutationOptions = Apollo.BaseMutationOptions<CreateSetupMutation, CreateSetupMutationVariables>;
+export const UpdateSetupDocument = gql`
+    mutation UpdateSetup($input: UpdateSetupInput!) {
+  updateSetup(input: $input) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+export type UpdateSetupMutationFn = Apollo.MutationFunction<UpdateSetupMutation, UpdateSetupMutationVariables>;
+
+/**
+ * __useUpdateSetupMutation__
+ *
+ * To run a mutation, you first call `useUpdateSetupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateSetupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateSetupMutation, { data, loading, error }] = useUpdateSetupMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateSetupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateSetupMutation, UpdateSetupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateSetupMutation, UpdateSetupMutationVariables>(UpdateSetupDocument, options);
+      }
+export type UpdateSetupMutationHookResult = ReturnType<typeof useUpdateSetupMutation>;
+export type UpdateSetupMutationResult = Apollo.MutationResult<UpdateSetupMutation>;
+export type UpdateSetupMutationOptions = Apollo.BaseMutationOptions<UpdateSetupMutation, UpdateSetupMutationVariables>;
+export const DeleteSetupDocument = gql`
+    mutation DeleteSetup($id: ID!) {
+  deleteSetup(input: {id: $id})
+}
+    `;
+export type DeleteSetupMutationFn = Apollo.MutationFunction<DeleteSetupMutation, DeleteSetupMutationVariables>;
+
+/**
+ * __useDeleteSetupMutation__
+ *
+ * To run a mutation, you first call `useDeleteSetupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteSetupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteSetupMutation, { data, loading, error }] = useDeleteSetupMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteSetupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteSetupMutation, DeleteSetupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteSetupMutation, DeleteSetupMutationVariables>(DeleteSetupDocument, options);
+      }
+export type DeleteSetupMutationHookResult = ReturnType<typeof useDeleteSetupMutation>;
+export type DeleteSetupMutationResult = Apollo.MutationResult<DeleteSetupMutation>;
+export type DeleteSetupMutationOptions = Apollo.BaseMutationOptions<DeleteSetupMutation, DeleteSetupMutationVariables>;
+export const SetSetupHoursDocument = gql`
+    mutation SetSetupHours($input: SetSetupHoursInput!) {
+  setSetupHours(input: $input) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+export type SetSetupHoursMutationFn = Apollo.MutationFunction<SetSetupHoursMutation, SetSetupHoursMutationVariables>;
+
+/**
+ * __useSetSetupHoursMutation__
+ *
+ * To run a mutation, you first call `useSetSetupHoursMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetSetupHoursMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setSetupHoursMutation, { data, loading, error }] = useSetSetupHoursMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetSetupHoursMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetSetupHoursMutation, SetSetupHoursMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetSetupHoursMutation, SetSetupHoursMutationVariables>(SetSetupHoursDocument, options);
+      }
+export type SetSetupHoursMutationHookResult = ReturnType<typeof useSetSetupHoursMutation>;
+export type SetSetupHoursMutationResult = Apollo.MutationResult<SetSetupHoursMutation>;
+export type SetSetupHoursMutationOptions = Apollo.BaseMutationOptions<SetSetupHoursMutation, SetSetupHoursMutationVariables>;
+export const ClearSetupHoursDocument = gql`
+    mutation ClearSetupHours($setup: ID!) {
+  clearSetupHours(input: {setup: $setup}) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+export type ClearSetupHoursMutationFn = Apollo.MutationFunction<ClearSetupHoursMutation, ClearSetupHoursMutationVariables>;
+
+/**
+ * __useClearSetupHoursMutation__
+ *
+ * To run a mutation, you first call `useClearSetupHoursMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useClearSetupHoursMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [clearSetupHoursMutation, { data, loading, error }] = useClearSetupHoursMutation({
+ *   variables: {
+ *      setup: // value for 'setup'
+ *   },
+ * });
+ */
+export function useClearSetupHoursMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ClearSetupHoursMutation, ClearSetupHoursMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<ClearSetupHoursMutation, ClearSetupHoursMutationVariables>(ClearSetupHoursDocument, options);
+      }
+export type ClearSetupHoursMutationHookResult = ReturnType<typeof useClearSetupHoursMutation>;
+export type ClearSetupHoursMutationResult = Apollo.MutationResult<ClearSetupHoursMutation>;
+export type ClearSetupHoursMutationOptions = Apollo.BaseMutationOptions<ClearSetupHoursMutation, ClearSetupHoursMutationVariables>;
+export const CreateSetupBlockDocument = gql`
+    mutation CreateSetupBlock($input: CreateSetupBlockInput!) {
+  createSetupBlock(input: $input) {
+    ...SetupBlockRef
+  }
+}
+    ${SetupBlockRefFragmentDoc}`;
+export type CreateSetupBlockMutationFn = Apollo.MutationFunction<CreateSetupBlockMutation, CreateSetupBlockMutationVariables>;
+
+/**
+ * __useCreateSetupBlockMutation__
+ *
+ * To run a mutation, you first call `useCreateSetupBlockMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateSetupBlockMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createSetupBlockMutation, { data, loading, error }] = useCreateSetupBlockMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateSetupBlockMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateSetupBlockMutation, CreateSetupBlockMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateSetupBlockMutation, CreateSetupBlockMutationVariables>(CreateSetupBlockDocument, options);
+      }
+export type CreateSetupBlockMutationHookResult = ReturnType<typeof useCreateSetupBlockMutation>;
+export type CreateSetupBlockMutationResult = Apollo.MutationResult<CreateSetupBlockMutation>;
+export type CreateSetupBlockMutationOptions = Apollo.BaseMutationOptions<CreateSetupBlockMutation, CreateSetupBlockMutationVariables>;
+export const DeleteSetupBlockDocument = gql`
+    mutation DeleteSetupBlock($id: ID!) {
+  deleteSetupBlock(input: {id: $id})
+}
+    `;
+export type DeleteSetupBlockMutationFn = Apollo.MutationFunction<DeleteSetupBlockMutation, DeleteSetupBlockMutationVariables>;
+
+/**
+ * __useDeleteSetupBlockMutation__
+ *
+ * To run a mutation, you first call `useDeleteSetupBlockMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeleteSetupBlockMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deleteSetupBlockMutation, { data, loading, error }] = useDeleteSetupBlockMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeleteSetupBlockMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeleteSetupBlockMutation, DeleteSetupBlockMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeleteSetupBlockMutation, DeleteSetupBlockMutationVariables>(DeleteSetupBlockDocument, options);
+      }
+export type DeleteSetupBlockMutationHookResult = ReturnType<typeof useDeleteSetupBlockMutation>;
+export type DeleteSetupBlockMutationResult = Apollo.MutationResult<DeleteSetupBlockMutation>;
+export type DeleteSetupBlockMutationOptions = Apollo.BaseMutationOptions<DeleteSetupBlockMutation, DeleteSetupBlockMutationVariables>;
+export const CreatePlannedEventDocument = gql`
+    mutation CreatePlannedEvent($input: CreatePlannedEventInput!) {
+  createPlannedEvent(input: $input) {
+    ...DetailPlan
+  }
+}
+    ${DetailPlanFragmentDoc}`;
+export type CreatePlannedEventMutationFn = Apollo.MutationFunction<CreatePlannedEventMutation, CreatePlannedEventMutationVariables>;
+
+/**
+ * __useCreatePlannedEventMutation__
+ *
+ * To run a mutation, you first call `useCreatePlannedEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreatePlannedEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createPlannedEventMutation, { data, loading, error }] = useCreatePlannedEventMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreatePlannedEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreatePlannedEventMutation, CreatePlannedEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreatePlannedEventMutation, CreatePlannedEventMutationVariables>(CreatePlannedEventDocument, options);
+      }
+export type CreatePlannedEventMutationHookResult = ReturnType<typeof useCreatePlannedEventMutation>;
+export type CreatePlannedEventMutationResult = Apollo.MutationResult<CreatePlannedEventMutation>;
+export type CreatePlannedEventMutationOptions = Apollo.BaseMutationOptions<CreatePlannedEventMutation, CreatePlannedEventMutationVariables>;
+export const UpdatePlannedEventDocument = gql`
+    mutation UpdatePlannedEvent($input: UpdatePlannedEventInput!) {
+  updatePlannedEvent(input: $input) {
+    ...DetailPlan
+  }
+}
+    ${DetailPlanFragmentDoc}`;
+export type UpdatePlannedEventMutationFn = Apollo.MutationFunction<UpdatePlannedEventMutation, UpdatePlannedEventMutationVariables>;
+
+/**
+ * __useUpdatePlannedEventMutation__
+ *
+ * To run a mutation, you first call `useUpdatePlannedEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdatePlannedEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updatePlannedEventMutation, { data, loading, error }] = useUpdatePlannedEventMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdatePlannedEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdatePlannedEventMutation, UpdatePlannedEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdatePlannedEventMutation, UpdatePlannedEventMutationVariables>(UpdatePlannedEventDocument, options);
+      }
+export type UpdatePlannedEventMutationHookResult = ReturnType<typeof useUpdatePlannedEventMutation>;
+export type UpdatePlannedEventMutationResult = Apollo.MutationResult<UpdatePlannedEventMutation>;
+export type UpdatePlannedEventMutationOptions = Apollo.BaseMutationOptions<UpdatePlannedEventMutation, UpdatePlannedEventMutationVariables>;
+export const DeletePlannedEventDocument = gql`
+    mutation DeletePlannedEvent($id: ID!) {
+  deletePlannedEvent(input: {id: $id})
+}
+    `;
+export type DeletePlannedEventMutationFn = Apollo.MutationFunction<DeletePlannedEventMutation, DeletePlannedEventMutationVariables>;
+
+/**
+ * __useDeletePlannedEventMutation__
+ *
+ * To run a mutation, you first call `useDeletePlannedEventMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useDeletePlannedEventMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [deletePlannedEventMutation, { data, loading, error }] = useDeletePlannedEventMutation({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useDeletePlannedEventMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<DeletePlannedEventMutation, DeletePlannedEventMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<DeletePlannedEventMutation, DeletePlannedEventMutationVariables>(DeletePlannedEventDocument, options);
+      }
+export type DeletePlannedEventMutationHookResult = ReturnType<typeof useDeletePlannedEventMutation>;
+export type DeletePlannedEventMutationResult = Apollo.MutationResult<DeletePlannedEventMutation>;
+export type DeletePlannedEventMutationOptions = Apollo.BaseMutationOptions<DeletePlannedEventMutation, DeletePlannedEventMutationVariables>;
+export const SetPlannedEventStatusDocument = gql`
+    mutation SetPlannedEventStatus($input: SetPlannedEventStatusInput!) {
+  setPlannedEventStatus(input: $input) {
+    ...DetailPlan
+  }
+}
+    ${DetailPlanFragmentDoc}`;
+export type SetPlannedEventStatusMutationFn = Apollo.MutationFunction<SetPlannedEventStatusMutation, SetPlannedEventStatusMutationVariables>;
+
+/**
+ * __useSetPlannedEventStatusMutation__
+ *
+ * To run a mutation, you first call `useSetPlannedEventStatusMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetPlannedEventStatusMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setPlannedEventStatusMutation, { data, loading, error }] = useSetPlannedEventStatusMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetPlannedEventStatusMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetPlannedEventStatusMutation, SetPlannedEventStatusMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetPlannedEventStatusMutation, SetPlannedEventStatusMutationVariables>(SetPlannedEventStatusDocument, options);
+      }
+export type SetPlannedEventStatusMutationHookResult = ReturnType<typeof useSetPlannedEventStatusMutation>;
+export type SetPlannedEventStatusMutationResult = Apollo.MutationResult<SetPlannedEventStatusMutation>;
+export type SetPlannedEventStatusMutationOptions = Apollo.BaseMutationOptions<SetPlannedEventStatusMutation, SetPlannedEventStatusMutationVariables>;
 export const ShareWorkflowDocument = gql`
     mutation ShareWorkflow($input: ShareWorkflowInput!) {
   shareWorkflow(input: $input) {
@@ -51055,6 +51883,321 @@ export function usePreviewSceneLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type PreviewSceneQueryHookResult = ReturnType<typeof usePreviewSceneQuery>;
 export type PreviewSceneLazyQueryHookResult = ReturnType<typeof usePreviewSceneLazyQuery>;
 export type PreviewSceneQueryResult = Apollo.QueryResult<PreviewSceneQuery, PreviewSceneQueryVariables>;
+export const GetSetupsDocument = gql`
+    query GetSetups($filters: SetupFilter, $ordering: [SetupOrder!], $pagination: OffsetPaginationInput) {
+  setups(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListSetup
+  }
+}
+    ${ListSetupFragmentDoc}`;
+
+/**
+ * __useGetSetupsQuery__
+ *
+ * To run a query within a React component, call `useGetSetupsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSetupsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSetupsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetSetupsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetSetupsQuery, GetSetupsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetSetupsQuery, GetSetupsQueryVariables>(GetSetupsDocument, options);
+      }
+export function useGetSetupsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSetupsQuery, GetSetupsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetSetupsQuery, GetSetupsQueryVariables>(GetSetupsDocument, options);
+        }
+export type GetSetupsQueryHookResult = ReturnType<typeof useGetSetupsQuery>;
+export type GetSetupsLazyQueryHookResult = ReturnType<typeof useGetSetupsLazyQuery>;
+export type GetSetupsQueryResult = Apollo.QueryResult<GetSetupsQuery, GetSetupsQueryVariables>;
+export const GetSetupDocument = gql`
+    query GetSetup($id: ID!) {
+  setup(id: $id) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+
+/**
+ * __useGetSetupQuery__
+ *
+ * To run a query within a React component, call `useGetSetupQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSetupQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSetupQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetSetupQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetSetupQuery, GetSetupQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetSetupQuery, GetSetupQueryVariables>(GetSetupDocument, options);
+      }
+export function useGetSetupLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSetupQuery, GetSetupQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetSetupQuery, GetSetupQueryVariables>(GetSetupDocument, options);
+        }
+export type GetSetupQueryHookResult = ReturnType<typeof useGetSetupQuery>;
+export type GetSetupLazyQueryHookResult = ReturnType<typeof useGetSetupLazyQuery>;
+export type GetSetupQueryResult = Apollo.QueryResult<GetSetupQuery, GetSetupQueryVariables>;
+export const SetupOptionsDocument = gql`
+    query SetupOptions($search: String, $values: [ID!]) {
+  options: setups(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useSetupOptionsQuery__
+ *
+ * To run a query within a React component, call `useSetupOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSetupOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSetupOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useSetupOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SetupOptionsQuery, SetupOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SetupOptionsQuery, SetupOptionsQueryVariables>(SetupOptionsDocument, options);
+      }
+export function useSetupOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SetupOptionsQuery, SetupOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SetupOptionsQuery, SetupOptionsQueryVariables>(SetupOptionsDocument, options);
+        }
+export type SetupOptionsQueryHookResult = ReturnType<typeof useSetupOptionsQuery>;
+export type SetupOptionsLazyQueryHookResult = ReturnType<typeof useSetupOptionsLazyQuery>;
+export type SetupOptionsQueryResult = Apollo.QueryResult<SetupOptionsQuery, SetupOptionsQueryVariables>;
+export const SetupProtocolOptionsDocument = gql`
+    query SetupProtocolOptions($search: String, $values: [ID!], $runsOn: ID) {
+  options: protocols(
+    filters: {search: $search, ids: $values, runsOn: $runsOn}
+    pagination: {limit: 10}
+  ) {
+    value: id
+    label: name
+  }
+}
+    `;
+
+/**
+ * __useSetupProtocolOptionsQuery__
+ *
+ * To run a query within a React component, call `useSetupProtocolOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSetupProtocolOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSetupProtocolOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *      runsOn: // value for 'runsOn'
+ *   },
+ * });
+ */
+export function useSetupProtocolOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<SetupProtocolOptionsQuery, SetupProtocolOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SetupProtocolOptionsQuery, SetupProtocolOptionsQueryVariables>(SetupProtocolOptionsDocument, options);
+      }
+export function useSetupProtocolOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SetupProtocolOptionsQuery, SetupProtocolOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SetupProtocolOptionsQuery, SetupProtocolOptionsQueryVariables>(SetupProtocolOptionsDocument, options);
+        }
+export type SetupProtocolOptionsQueryHookResult = ReturnType<typeof useSetupProtocolOptionsQuery>;
+export type SetupProtocolOptionsLazyQueryHookResult = ReturnType<typeof useSetupProtocolOptionsLazyQuery>;
+export type SetupProtocolOptionsQueryResult = Apollo.QueryResult<SetupProtocolOptionsQuery, SetupProtocolOptionsQueryVariables>;
+export const GetSetupScheduleDocument = gql`
+    query GetSetupSchedule($setup: ID!, $start: DateTime!, $end: DateTime!, $minimumMinutes: Float) {
+  setupSchedule(
+    setup: $setup
+    start: $start
+    end: $end
+    minimumMinutes: $minimumMinutes
+  ) {
+    ...SetupScheduleRef
+  }
+}
+    ${SetupScheduleRefFragmentDoc}`;
+
+/**
+ * __useGetSetupScheduleQuery__
+ *
+ * To run a query within a React component, call `useGetSetupScheduleQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSetupScheduleQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSetupScheduleQuery({
+ *   variables: {
+ *      setup: // value for 'setup'
+ *      start: // value for 'start'
+ *      end: // value for 'end'
+ *      minimumMinutes: // value for 'minimumMinutes'
+ *   },
+ * });
+ */
+export function useGetSetupScheduleQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetSetupScheduleQuery, GetSetupScheduleQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetSetupScheduleQuery, GetSetupScheduleQueryVariables>(GetSetupScheduleDocument, options);
+      }
+export function useGetSetupScheduleLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSetupScheduleQuery, GetSetupScheduleQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetSetupScheduleQuery, GetSetupScheduleQueryVariables>(GetSetupScheduleDocument, options);
+        }
+export type GetSetupScheduleQueryHookResult = ReturnType<typeof useGetSetupScheduleQuery>;
+export type GetSetupScheduleLazyQueryHookResult = ReturnType<typeof useGetSetupScheduleLazyQuery>;
+export type GetSetupScheduleQueryResult = Apollo.QueryResult<GetSetupScheduleQuery, GetSetupScheduleQueryVariables>;
+export const GetPlannedEventsDocument = gql`
+    query GetPlannedEvents($filters: PlannedEventFilter, $ordering: [PlannedEventOrder!], $pagination: OffsetPaginationInput) {
+  plannedEvents(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListPlan
+  }
+}
+    ${ListPlanFragmentDoc}`;
+
+/**
+ * __useGetPlannedEventsQuery__
+ *
+ * To run a query within a React component, call `useGetPlannedEventsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPlannedEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPlannedEventsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetPlannedEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetPlannedEventsQuery, GetPlannedEventsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPlannedEventsQuery, GetPlannedEventsQueryVariables>(GetPlannedEventsDocument, options);
+      }
+export function useGetPlannedEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPlannedEventsQuery, GetPlannedEventsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPlannedEventsQuery, GetPlannedEventsQueryVariables>(GetPlannedEventsDocument, options);
+        }
+export type GetPlannedEventsQueryHookResult = ReturnType<typeof useGetPlannedEventsQuery>;
+export type GetPlannedEventsLazyQueryHookResult = ReturnType<typeof useGetPlannedEventsLazyQuery>;
+export type GetPlannedEventsQueryResult = Apollo.QueryResult<GetPlannedEventsQuery, GetPlannedEventsQueryVariables>;
+export const GetPlannedEventDocument = gql`
+    query GetPlannedEvent($id: ID!) {
+  plannedEvent(id: $id) {
+    ...DetailPlan
+  }
+}
+    ${DetailPlanFragmentDoc}`;
+
+/**
+ * __useGetPlannedEventQuery__
+ *
+ * To run a query within a React component, call `useGetPlannedEventQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPlannedEventQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPlannedEventQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetPlannedEventQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetPlannedEventQuery, GetPlannedEventQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPlannedEventQuery, GetPlannedEventQueryVariables>(GetPlannedEventDocument, options);
+      }
+export function useGetPlannedEventLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPlannedEventQuery, GetPlannedEventQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPlannedEventQuery, GetPlannedEventQueryVariables>(GetPlannedEventDocument, options);
+        }
+export type GetPlannedEventQueryHookResult = ReturnType<typeof useGetPlannedEventQuery>;
+export type GetPlannedEventLazyQueryHookResult = ReturnType<typeof useGetPlannedEventLazyQuery>;
+export type GetPlannedEventQueryResult = Apollo.QueryResult<GetPlannedEventQuery, GetPlannedEventQueryVariables>;
+export const GetCalendarEventsDocument = gql`
+    query GetCalendarEvents($filters: EventFilter, $pagination: OffsetPaginationInput) {
+  events(filters: $filters, ordering: [{start: ASC}], pagination: $pagination) {
+    id
+    name
+    category
+    start
+    end
+    protocol {
+      id
+      name
+    }
+    setup {
+      ...SetupRef
+    }
+  }
+}
+    ${SetupRefFragmentDoc}`;
+
+/**
+ * __useGetCalendarEventsQuery__
+ *
+ * To run a query within a React component, call `useGetCalendarEventsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetCalendarEventsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetCalendarEventsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetCalendarEventsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetCalendarEventsQuery, GetCalendarEventsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetCalendarEventsQuery, GetCalendarEventsQueryVariables>(GetCalendarEventsDocument, options);
+      }
+export function useGetCalendarEventsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetCalendarEventsQuery, GetCalendarEventsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetCalendarEventsQuery, GetCalendarEventsQueryVariables>(GetCalendarEventsDocument, options);
+        }
+export type GetCalendarEventsQueryHookResult = ReturnType<typeof useGetCalendarEventsQuery>;
+export type GetCalendarEventsLazyQueryHookResult = ReturnType<typeof useGetCalendarEventsLazyQuery>;
+export type GetCalendarEventsQueryResult = Apollo.QueryResult<GetCalendarEventsQuery, GetCalendarEventsQueryVariables>;
 export const GetSparseDatasetDocument = gql`
     query GetSparseDataset($id: ID!) {
   sparseDataset(id: $id) {

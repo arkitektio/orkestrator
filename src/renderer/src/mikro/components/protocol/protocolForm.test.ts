@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KindCategory, ParameterType, RoleDirection } from "../../api/graphql";
 import { blankDeclaration, type DeclarationRow, declarationsOf } from "../../forms/entity/ParameterDeclarations";
-import { blankRole, countOf, protocolValuesOf, rolesOf } from "./protocolForm";
+import { BOOKING_DEFAULTS, blankRole, countOf, durationOf, protocolValuesOf, rolesOf, setupNeedOf } from "./protocolForm";
 
 describe("protocol form", () => {
   it("starts a new protocol with one subject, admitting the kind it is written for", () => {
@@ -58,5 +58,23 @@ describe("protocol form", () => {
     const row = (over: Partial<DeclarationRow>): DeclarationRow => ({ ...blankDeclaration(), key: "age", type: ParameterType.Int, ...over });
     expect(() => declarationsOf([row({ min: "ten" })])).toThrow(/lowest value of age is a number/);
     expect(() => declarationsOf([row({ min: "10", max: "2" })])).toThrow(/lowest value of age is above its highest/);
+  });
+});
+
+describe("booking", () => {
+  it("reads minutes, or none", () => {
+    expect(durationOf("90")).toBe(90);
+    expect(durationOf(" 45 ")).toBe(45);
+    expect(durationOf("")).toBeNull();
+    expect(durationOf("0")).toBeNull();
+    expect(durationOf("soon")).toBeNull();
+  });
+  it("says what it runs on: no setup, any setup, or some", () => {
+    expect(setupNeedOf({ ...BOOKING_DEFAULTS })).toBeNull();
+    expect(setupNeedOf({ ...BOOKING_DEFAULTS, runsOnSetup: true })).toEqual({ setups: [], categories: [] });
+    expect(setupNeedOf({ ...BOOKING_DEFAULTS, runsOnSetup: true, setups: ["4"], setupCategories: [" vibratome ", ""] })).toEqual({ setups: ["4"], categories: ["vibratome"] });
+  });
+  it("starts a new protocol with no setup and no duration", () => {
+    expect(protocolValuesOf()).toMatchObject(BOOKING_DEFAULTS);
   });
 });

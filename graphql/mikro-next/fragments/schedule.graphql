@@ -1,0 +1,170 @@
+# Setups (the machines a protocol runs on) and the lab calendar: their hours,
+# their blocks, what is booked on them, and the plans still to do.
+
+fragment SetupRef on Setup {
+  id
+  name
+  category
+}
+
+fragment SetupBlockRef on SetupBlock {
+  id
+  start
+  end
+  reason
+  createdAt
+}
+
+fragment SetupHoursRef on SetupHours {
+  timezone
+  weekly {
+    weekday
+    opens
+    closes
+  }
+}
+
+fragment ListSetup on Setup {
+  ...SetupRef
+  description
+  createdAt
+  datasetCount
+  hours {
+    ...SetupHoursRef
+  }
+}
+
+fragment DetailSetup on Setup {
+  ...ListSetup
+  revisions {
+    id
+    ref
+    name
+  }
+  blocks {
+    ...SetupBlockRef
+  }
+}
+
+fragment PlanRef on PlannedEvent {
+  id
+  name
+  category
+  start
+  end
+  status
+  protocol {
+    id
+    name
+  }
+}
+
+fragment BusyTimeRef on BusyTime {
+  kind
+  start
+  end
+  hidden
+  plan {
+    ...PlanRef
+  }
+  event {
+    id
+    name
+    category
+    protocol {
+      id
+      name
+    }
+  }
+  block {
+    ...SetupBlockRef
+  }
+}
+
+fragment SetupScheduleRef on SetupSchedule {
+  open {
+    start
+    end
+  }
+  busy {
+    ...BusyTimeRef
+  }
+  free {
+    start
+    end
+  }
+}
+
+fragment PlannedParticipantRef on PlannedParticipant {
+  id
+  role
+  count
+  entity {
+    id
+    name
+  }
+  kind {
+    id
+    label
+  }
+}
+
+# A plan on the lab calendar, with what it warns of: clashes, blocks, hours.
+fragment ListPlan on PlannedEvent {
+  ...PlanRef
+  note
+  overdue
+  needsSetup
+  outsideHours
+  series
+  protocol {
+    id
+    name
+    durationMinutes
+    symbol {
+      ...KindSymbolRef
+    }
+  }
+  setup {
+    ...SetupRef
+  }
+  assignee {
+    sub
+    preferredUsername
+  }
+  project {
+    id
+    name
+  }
+  participants {
+    ...PlannedParticipantRef
+  }
+  event {
+    id
+  }
+  conflicts {
+    ...PlanRef
+  }
+  blockedBy {
+    ...SetupBlockRef
+  }
+}
+
+fragment DetailPlan on PlannedEvent {
+  ...ListPlan
+  reason
+  parameters
+  createdAt
+  offsetDays
+  afterPlan {
+    ...PlanRef
+  }
+  afterEvent {
+    id
+    name
+    start
+  }
+  followers {
+    ...PlanRef
+  }
+}

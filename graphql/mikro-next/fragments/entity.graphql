@@ -343,6 +343,17 @@ fragment DetailProtocol on Protocol {
     ...MediaStore
   }
   action
+  # What a plan of it books: how long, and on which setups.
+  durationMinutes
+  setupNeed {
+    setups {
+      ...SetupRef
+    }
+    categories
+  }
+  suitableSetups {
+    ...SetupRef
+  }
   version {
     ...ProtocolVersionSpec
   }
