@@ -1,10 +1,9 @@
-import { useDialog } from "@/core/dialogs/registry";
 import { MikroEntity } from "@/core/linkers";
 import { MikroTableDataset } from "../../linkers";
 import { Button } from "@/core/ui/button";
 import { ErrorNote } from "@/core/ui/error-note";
 import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
-import { Columns3, Pencil, Table2 } from "lucide-react";
+import { Columns3, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ReadoutSource, type ReadoutTableFragment, useBlindingLeaksQuery, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
 import { AGGREGATE_LABELS } from "../entity/readouts";
@@ -68,12 +67,10 @@ export const ReadoutPanel = (props: { project: string; owned: boolean }) => (
 );
 
 const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
-  const { openDialog } = useDialog();
   const { data, error } = useReadoutTableQuery({ variables: { project }, fetchPolicy: "cache-and-network" });
   const table = data?.readoutTable;
   const shown = useShownRows(table?.rows ?? EMPTY);
   const readout = table?.readout;
-  const edit = () => openDialog("editprojectreadout", { project });
 
   if (error) return <ErrorNote error={error} title="Couldn't read the readout" />;
   if (!table) return null;
@@ -88,9 +85,6 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
               <Link to={`/mikro/projects/${project}/table`}>
                 <Columns3 className="mr-1 h-3 w-3" /> Build a table
               </Link>
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
-              <Table2 className="mr-1 h-3 w-3" /> Set up
             </Button>
           </>
         }
@@ -119,11 +113,8 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
           <>
             <Button variant="ghost" size="sm" className="h-7" asChild>
               <Link to={`/mikro/projects/${project}/table`}>
-                <Columns3 className="mr-1 h-3 w-3" /> Builder
+                <Pencil className="mr-1 h-3 w-3" /> Edit
               </Link>
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7" onClick={edit}>
-              <Pencil className="mr-1 h-3 w-3" /> Edit
             </Button>
           </>
         )
@@ -161,9 +152,11 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
                 header: (
                   <span
                     title={
-                      measure.source === ReadoutSource.Table
-                        ? `Column ${measure.sourceKey} of the table the rows' path ends at`
-                        : `${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
+                      measure.path
+                        ? `${measure.sourceKey}, ${measure.path.steps.length} step(s) down from its ${measure.path.feature} data`
+                        : measure.source === ReadoutSource.Table
+                          ? `Column ${measure.sourceKey} of the rows' table, row by row`
+                          : `${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
                     }
                   >
                     {measure.label || measure.key}

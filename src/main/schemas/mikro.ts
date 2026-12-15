@@ -15328,7 +15328,7 @@ export type Query = {
   protocols: Array<Protocol>;
   /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful; TABLE columns come as each member's plan, whose rows are the table's rows. Values are worked out on every read; a blinded user reads it coded. Paged by member */
   readoutTable: ReadoutTable;
-  /** (Its owner) What a readout column down `path` can read for the slot's members: the scalar keys and table columns found where it ends (with how many members have each), and what its next step can ask */
+  /** What a readout column can read for the slot's members (up to 200 looked at): down `path`, the scalar keys and table columns found where it ends, and what its next step can ask; `inside` the data, the scalar keys of the shapes that are a kind's feature, and their count (MARKS). With how many members have each */
   readoutValues: ReadoutValues;
   /** Get a relation type by ID */
   relationType: RelationType;
@@ -16219,7 +16219,8 @@ export type QueryReadoutTableArgs = {
 
 
 export type QueryReadoutValuesArgs = {
-  path: ReadoutPathInput;
+  inside?: InputMaybe<ReadoutInsideInput>;
+  path?: InputMaybe<ReadoutPathInput>;
   project: Scalars['ID']['input'];
   slot?: InputMaybe<Scalars['String']['input']>;
 };
@@ -16507,6 +16508,12 @@ export type ReadoutExport = {
   readout: ProjectReadout;
   rows: Scalars['Int']['output'];
   table: TableDataset;
+};
+
+/** Inside the members' data: the shapes that are a `kind`'s `feature` (an AIS is a Neuron's), on data of one member */
+export type ReadoutInsideInput = {
+  feature: Scalars['String']['input'];
+  kind: Scalars['ID']['input'];
 };
 
 /** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
@@ -25283,7 +25290,8 @@ export type BlindingLeaksQuery = { __typename?: 'Query', blindingLeaks: Array<{ 
 export type ReadoutValuesQueryVariables = Exact<{
   project: Scalars['ID']['input'];
   slot?: InputMaybe<Scalars['String']['input']>;
-  path: ReadoutPathInput;
+  path?: InputMaybe<ReadoutPathInput>;
+  inside?: InputMaybe<ReadoutInsideInput>;
 }>;
 
 
@@ -35340,8 +35348,8 @@ export const BlindingLeaksDocument = gql`
 }
     `;
 export const ReadoutValuesDocument = gql`
-    query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput!) {
-  readoutValues(project: $project, slot: $slot, path: $path) {
+    query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput, $inside: ReadoutInsideInput) {
+  readoutValues(project: $project, slot: $slot, path: $path, inside: $inside) {
     options {
       apps
       kinds

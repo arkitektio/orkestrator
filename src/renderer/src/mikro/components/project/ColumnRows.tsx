@@ -1,3 +1,4 @@
+import { GraphQLSearchField } from "@/core/forms/GraphQLSearchField";
 import { Button } from "@/core/ui/button";
 import { Input } from "@/core/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
@@ -7,7 +8,16 @@ import { cn } from "@/core/util/utils";
 import { ChevronRight, Hash, MoreHorizontal, Plus, Tag, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
-import { ReadoutAggregate, ReadoutSource, ReadoutWithin, type ReadoutPathInput, useReadoutValuesQuery } from "../../api/graphql";
+import {
+  ReadoutAggregate,
+  type ReadoutPathInput,
+  ReadoutSource,
+  type ReadoutValuesQuery,
+  ReadoutWithin,
+  useEntityKindOptionsLazyQuery,
+  useKindFeaturesQuery,
+  useReadoutValuesQuery,
+} from "../../api/graphql";
 import { featureLabel, GENERAL_FEATURE } from "../entity/features";
 import { AGGREGATE_LABELS, blankMeasure, measureKeyOf, type MeasureRow, pathInputOf, type PathRow, samePath } from "../entity/readouts";
 import type { StepOptions } from "../lineage/derivedPath";
@@ -52,7 +62,7 @@ const ValuePicker = ({
   loading,
 }: {
   index: number;
-  values: { source: ReadoutSource; key: string; unit?: string | null; members: number; low?: number | null; high?: number | null }[];
+  values: ReadoutValuesQuery["readoutValues"]["values"];
   lookedAt: number;
   loading: boolean;
 }) => {
@@ -60,15 +70,19 @@ const ValuePicker = ({
   const name = `measures.${index}` as const;
   const [source, sourceKey] = useWatch<Values>({ name: [`${name}.source`, `${name}.sourceKey`] }) as [ReadoutSource, string];
   const [open, setOpen] = useState(false);
-  const picked = sourceKey ? values.find((v) => v.source === source && v.key === sourceKey) : undefined;
+  const counting = source === ReadoutSource.Marks;
+  const shownKey = counting ? "how many" : sourceKey;
+  const picked = counting || sourceKey ? values.find((v) => v.source === source && (counting || v.key === sourceKey)) : undefined;
   const choose = (value: (typeof values)[number]) => {
     const row = getValues(name);
+    const label = value.source === ReadoutSource.Marks ? `${row.feature} count` : labelOf(value.key);
     setValue(`${name}.source`, value.source, { shouldDirty: true });
     setValue(`${name}.sourceKey`, value.key, { shouldDirty: true });
-    if (!row.label.trim()) setValue(`${name}.label`, labelOf(value.key), { shouldDirty: true });
-    if (!row.key.trim()) setValue(`${name}.key`, measureKeyOf(labelOf(value.key)), { shouldDirty: true });
-    // A member-level table column makes many rows one: a mean, until someone says otherwise.
-    if (value.source === ReadoutSource.Table && row.aggregate === ReadoutAggregate.Latest) {
+    if (!row.label.trim()) setValue(`${name}.label`, label, { shouldDirty: true });
+    if (!row.key.trim()) setValue(`${name}.key`, measureKeyOf(label), { shouldDirty: true });
+    // A table read one value per member makes its many rows one: a mean, until someone says otherwise.
+    const rowByRow = value.source === ReadoutSource.Table && samePath(row.path, getValues("path"));
+    if (value.source === ReadoutSource.Table && !rowByRow && [ReadoutAggregate.Only, ReadoutAggregate.Latest].includes(row.aggregate)) {
       setValue(`${name}.aggregate`, ReadoutAggregate.Mean, { shouldDirty: true });
     }
     setOpen(false);
@@ -89,7 +103,7 @@ const ValuePicker = ({
             )}
             onClick={() => choose(value)}
           >
-            <span className="truncate font-mono">{value.key}</span>
+            <span className="truncate font-mono">{value.source === ReadoutSource.Marks ? "how many" : value.key}</span>
             <span className="shrink-0 text-muted-foreground">
               {[range(value.low, value.high), value.unit].filter(Boolean).join(" ")}
               {" · "}
@@ -110,9 +124,9 @@ const ValuePicker = ({
             sourceKey ? "border-primary bg-background" : "border-dashed text-muted-foreground",
           )}
         >
-          {source === ReadoutSource.Table ? <Hash className="h-3 w-3" /> : <Tag className="h-3 w-3" />}
-          <span className="truncate font-mono">{sourceKey || "pick a value"}</span>
-          {sourceKey && !picked && !loading && <span className="text-destructive">(not found here)</span>}
+          {source === ReadoutSource.Scalar ? <Tag className="h-3 w-3" /> : <Hash className="h-3 w-3" />}
+          <span className="truncate font-mono">{shownKey || "pick a value"}</span>
+          {shownKey && !picked && !loading && <span className="text-destructive">(not found here)</span>}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-96 p-2">
@@ -123,6 +137,7 @@ const ValuePicker = ({
           )}
           {group(ReadoutSource.Scalar, "Values")}
           {group(ReadoutSource.Table, "Table columns")}
+          {group(ReadoutSource.Marks, "Count")}
         </div>
       </PopoverContent>
     </Popover>
@@ -188,6 +203,90 @@ const More = ({ index, aggregates }: { index: number; aggregates: ReadoutAggrega
 const SCALAR_AGGREGATES = Object.values(ReadoutAggregate);
 const TABLE_AGGREGATES = SCALAR_AGGREGATES.filter((a) => a !== ReadoutAggregate.Latest);
 
+/** Where a column starts: the member's measured data (then steps down), or the shapes inside it that are a kind's feature. */
+const StartPicker = ({ index, inside }: { index: number; inside: boolean }) => {
+  const { setValue, getValues } = useFormContext<Values>();
+  const name = `measures.${index}` as const;
+  const change = (next: string) => {
+    const row = getValues(name);
+    const rows = getValues("path");
+    const fresh = { source: ReadoutSource.Scalar, sourceKey: "", aggregate: ReadoutAggregate.Only };
+    if (next === "INSIDE") {
+      setValue(name, { ...row, ...fresh, within: ReadoutWithin.Inside, kind: null, feature: GENERAL_FEATURE, path: null }, { shouldDirty: true });
+    } else {
+      setValue(
+        name,
+        { ...row, ...fresh, within: ReadoutWithin.Self, kind: null, feature: rows.feature, path: { ...rows, steps: rows.steps.map((s) => ({ ...s })) } },
+        { shouldDirty: true },
+      );
+    }
+  };
+  return (
+    <Select value={inside ? "INSIDE" : "DATA"} onValueChange={change}>
+      <SelectTrigger className="h-8 w-auto gap-1 rounded-full text-xs">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="DATA">its data</SelectItem>
+        <SelectItem value="INSIDE">inside its data</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+};
+
+/** A column inside the member's data: the shapes that are a kind's feature, and a value of theirs. */
+const useInsideColumn = (index: number, project: string) => {
+  const name = `measures.${index}` as const;
+  const [searchKinds] = useEntityKindOptionsLazyQuery();
+  const [kind, feature, source, slot] = useWatch<Values>({
+    name: [`${name}.kind`, `${name}.feature`, `${name}.source`, "slot"],
+  }) as [string | null, string, ReadoutSource, string];
+  const { setValue } = useFormContext<Values>();
+  const { data: kindData } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !kind });
+  const featuresOfKind = kindData?.entityKind.features ?? [];
+  const { data, previousData, loading } = useReadoutValuesQuery({
+    variables: { project, slot: slot === "__first__" ? undefined : slot, inside: { kind: kind ?? "", feature } },
+    skip: !kind,
+    fetchPolicy: "cache-and-network",
+  });
+  const got = (data ?? previousData)?.readoutValues;
+  return {
+    aggregates: source === ReadoutSource.Marks ? [] : SCALAR_AGGREGATES,
+    line: (
+      <div className="flex flex-wrap items-center gap-1.5 text-sm">
+        <StartPicker index={index} inside />
+        <Arrow />
+        <Pill>
+          the
+          <div className="w-36">
+            <GraphQLSearchField name={`${name}.kind`} label="" placeholder="a kind: Neuron" searchQuery={searchKinds} />
+          </div>
+          &apos;s
+          <Select value={feature} onValueChange={(next) => setValue(`${name}.feature`, next, { shouldDirty: true })}>
+            <SelectTrigger className="h-6 w-28 border-0 px-1 text-xs">
+              <SelectValue placeholder="feature" />
+            </SelectTrigger>
+            <SelectContent>
+              {featuresOfKind.map((f) => (
+                <SelectItem key={f.key} value={f.key}>
+                  {featureLabel({ key: f.key, label: f.label, general: f.general ?? f.key === GENERAL_FEATURE })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          marked there
+        </Pill>
+        <Arrow />
+        {kind ? (
+          <ValuePicker index={index} values={got?.values ?? []} lookedAt={got?.lookedAt ?? 0} loading={loading} />
+        ) : (
+          <Pill dashed>pick a kind first</Pill>
+        )}
+      </div>
+    ),
+  };
+};
+
 /** A column that lies down a path: its data, the steps, and the value found at the end. */
 const usePathColumn = (index: number, project: string, features: Feature[]) => {
   const { control, setValue } = useFormContext<Values>();
@@ -215,8 +314,9 @@ const usePathColumn = (index: number, project: string, features: Feature[]) => {
     aggregates: rowByRow ? [] : source === ReadoutSource.Table ? TABLE_AGGREGATES : SCALAR_AGGREGATES,
     line: (
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
+        <StartPicker index={index} inside={false} />
         <Pill>
-          its data measuring
+          measuring
           <Select value={path.feature} onValueChange={(feature) => setValue(`${name}.path`, { ...path, feature }, { shouldDirty: true })}>
             <SelectTrigger className="h-6 w-32 border-0 px-1 text-xs">
               <SelectValue />
@@ -304,22 +404,32 @@ const Column = ({
       </div>,
     );
   }
-  if (source === ReadoutSource.Marks || within === ReadoutWithin.Inside || !hasPath) {
+  if (within === ReadoutWithin.Inside) return <InsideColumnShell index={index} project={project} head={head} />;
+  if (source === ReadoutSource.Marks || !hasPath) {
     // Read as it was set up on the project page; a path column says it plainer.
     return head(
       [],
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         <Pill dashed>
-          {source === ReadoutSource.Marks
-            ? `how many places mark its ${feature}`
-            : within === ReadoutWithin.Inside
-              ? `inside its data, of ${feature}`
-              : `${source.toLowerCase()} about its ${feature}`}
+          {source === ReadoutSource.Marks ? `how many places mark its ${feature}` : `${source.toLowerCase()} about its ${feature}`}
         </Pill>
       </div>,
     );
   }
   return <PathColumnShell index={index} project={project} features={features} head={head} />;
+};
+
+const InsideColumnShell = ({
+  index,
+  project,
+  head,
+}: {
+  index: number;
+  project: string;
+  head: (aggregates: ReadoutAggregate[], line: ReactNode) => ReactNode;
+}) => {
+  const { aggregates, line } = useInsideColumn(index, project);
+  return <>{head(aggregates, line)}</>;
 };
 
 const PathColumnShell = ({

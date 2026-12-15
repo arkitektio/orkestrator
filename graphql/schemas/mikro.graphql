@@ -19412,9 +19412,9 @@ type Query {
   ): ReadoutTable!
 
   """
-  (Its owner) What a readout column down `path` can read for the slot's members: the scalar keys and table columns found where it ends (with how many members have each), and what its next step can ask
+  What a readout column can read for the slot's members (up to 200 looked at): down `path`, the scalar keys and table columns found where it ends, and what its next step can ask; `inside` the data, the scalar keys of the shapes that are a kind's feature, and their count (MARKS). With how many members have each
   """
-  readoutValues(path: ReadoutPathInput!, project: ID!, slot: String = null): ReadoutValues!
+  readoutValues(inside: ReadoutInsideInput = null, path: ReadoutPathInput = null, project: ID!, slot: String = null): ReadoutValues!
 
   """Get a relation type by ID"""
   relationType(id: ID!): RelationType!
@@ -19670,6 +19670,14 @@ type ReadoutExport {
   readout: ProjectReadout!
   rows: Int!
   table: TableDataset!
+}
+
+"""
+Inside the members' data: the shapes that are a `kind`'s `feature` (an AIS is a Neuron's), on data of one member
+"""
+input ReadoutInsideInput {
+  feature: String!
+  kind: ID!
 }
 
 """

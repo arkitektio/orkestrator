@@ -68,9 +68,9 @@ query BlindingLeaks($project: ID!) {
   }
 }
 
-# What a readout column down `path` can read: the scalar keys and table columns found where it ends, and the next step's options.
-query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput!) {
-  readoutValues(project: $project, slot: $slot, path: $path) {
+# What a readout column can read: down `path` (scalar keys, table columns, next step's options) or `inside` the data (scalar keys of a kind's feature's shapes, their count).
+query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput, $inside: ReadoutInsideInput) {
+  readoutValues(project: $project, slot: $slot, path: $path, inside: $inside) {
     options {
       apps
       kinds
