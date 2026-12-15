@@ -1,3 +1,22 @@
+# [8.72.0](https://github.com/arkitektio/orkestrator/compare/v8.71.0...v8.72.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* a column switched to a table column starts as the mean ([e0acb06](https://github.com/arkitektio/orkestrator/commit/e0acb065d8bb29638a871bcb1dba33ec1e3bc41d))
+* escape the readout help's apostrophe ([161eec7](https://github.com/arkitektio/orkestrator/commit/161eec7068ad0c715f17cf256d3484d79fb08041))
+
+
+### Features
+
+* a column can start inside the member's data; Edit opens the table builder ([39d2edd](https://github.com/arkitektio/orkestrator/commit/39d2eddc373bf326ef3f4a2a13f99cac58337761))
+* a project's readout is one table, read coded by whoever is blind to it ([7aaece8](https://github.com/arkitektio/orkestrator/commit/7aaece8115c326984930a817d6e1de884b66f002))
+* a table's columns are paths down the member's data, ending at a value found there ([d90d0a4](https://github.com/arkitektio/orkestrator/commit/d90d0a442f609a594f7997111a91b5e6b92e7f77))
+* **mikro:** pinned projects and kinds live on the Knowledge page ([aaad3ed](https://github.com/arkitektio/orkestrator/commit/aaad3ed0017f4568d4f161206754612357cc531e))
+* project table builder with TABLE columns read in the browser ([f608aa3](https://github.com/arkitektio/orkestrator/commit/f608aa316643014ae46ace07dc3b1f3715295eab))
+* **rekuest:** a calendar of planned tasks, and what they book ([ab0d8eb](https://github.com/arkitektio/orkestrator/commit/ab0d8eb82184b250c609a4cdd9634f39a7321a89))
+* table builder rows as a lineage step path ([5617db5](https://github.com/arkitektio/orkestrator/commit/5617db5e92372e9cdbed6e5dacd2b52abfb84e0e))
+
 # [8.71.0](https://github.com/arkitektio/orkestrator/compare/v8.70.0...v8.71.0) (2026-12-15)
 
 
