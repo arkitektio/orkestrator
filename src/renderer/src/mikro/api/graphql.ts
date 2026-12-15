@@ -15342,6 +15342,8 @@ export type Query = {
   protocols: Array<Protocol>;
   /** A project's readout read now: one row per member (a slot's), one value per measure, with warnings where a value is missing or doubtful; TABLE columns come as each member's plan, whose rows are the table's rows. Values are worked out on every read; a blinded user reads it coded. Paged by member */
   readoutTable: ReadoutTable;
+  /** (Its owner) What a readout column down `path` can read for the slot's members: the scalar keys and table columns found where it ends (with how many members have each), and what its next step can ask */
+  readoutValues: ReadoutValues;
   /** Get a relation type by ID */
   relationType: RelationType;
   /** List relation types: the curated ways entities relate (Synapses onto, Littermate of) */
@@ -16230,6 +16232,13 @@ export type QueryReadoutTableArgs = {
 };
 
 
+export type QueryReadoutValuesArgs = {
+  path: ReadoutPathInput;
+  project: Scalars['ID']['input'];
+  slot?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryRelationTypeArgs = {
   id: Scalars['ID']['input'];
 };
@@ -16472,6 +16481,8 @@ export type ReadoutCell = {
   count: Scalars['Int']['output'];
   /** The measure's key */
   measure: Scalars['String']['output'];
+  /** (A TABLE column down its own path) What the client runs for its value */
+  plan?: Maybe<ReadoutCellPlan>;
   /** The scalars it was made of */
   scalars: Array<Scalars['ID']['output']>;
   unit?: Maybe<Scalars['String']['output']>;
@@ -16479,6 +16490,18 @@ export type ReadoutCell = {
   value?: Maybe<Scalars['Float']['output']>;
   /** Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range */
   warnings: Array<Scalars['String']['output']>;
+};
+
+/** What a client runs for one member's TABLE column down its own path: `sql` over the table's Parquet, its URL the one parameter; one result row, `v0` the value (`v0 * factor` in `unit`), `c0` its text, `n` the rows read */
+export type ReadoutCellPlan = {
+  __typename?: 'ReadoutCellPlan';
+  aggregate: ReadoutAggregate;
+  column: Scalars['String']['output'];
+  factor: Scalars['Float']['output'];
+  found: ReadoutCandidate;
+  sql: Scalars['String']['output'];
+  store: Scalars['ID']['output'];
+  unit?: Maybe<Scalars['String']['output']>;
 };
 
 /** Readout rules nobody saved, to read before saving: its rows (a slot's members, down `path`) and its measures */
@@ -16510,6 +16533,8 @@ export type ReadoutMeasure = {
   /** Within INSIDE: the kind whose feature the places are */
   kind?: Maybe<Scalars['ID']['output']>;
   label?: Maybe<Scalars['String']['output']>;
+  /** (SCALAR, TABLE) Where its value lies, down from the data measuring its feature; none: about the feature itself, or (TABLE) the rows' table, row by row */
+  path?: Maybe<ReadoutPath>;
   /** Only data recorded by a measurement following it */
   protocol?: Maybe<Scalars['ID']['output']>;
   range?: Maybe<ReadoutRange>;
@@ -16533,6 +16558,8 @@ export type ReadoutMeasureInput = {
   /** Within INSIDE: the kind whose feature the places are (an AIS is a Neuron's) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
+  /** (SCALAR, TABLE) Where its value lies: from the data measuring its feature, down these steps (the feature and protocol are the path's). A TABLE column without one, or down the rows' own path, reads the rows' table row by row */
+  path?: InputMaybe<ReadoutPathInput>;
   /** Only data recorded by a measurement following this protocol */
   protocol?: InputMaybe<Scalars['ID']['input']>;
   range?: InputMaybe<ReadoutRangeInput>;
@@ -16673,6 +16700,31 @@ export type ReadoutTrailNode = {
   id: Scalars['ID']['output'];
   kind: LineageNodeKind;
   name: Scalars['String']['output'];
+};
+
+/** A value found where a column's path ends: a scalar key, or a column of a table */
+export type ReadoutValueOption = {
+  __typename?: 'ReadoutValueOption';
+  /** (SCALAR) The most found */
+  high?: Maybe<Scalars['Float']['output']>;
+  /** The scalars' key, or the column's name */
+  key: Scalars['String']['output'];
+  /** (SCALAR) The least found */
+  low?: Maybe<Scalars['Float']['output']>;
+  /** How many members looked at have it */
+  members: Scalars['Int']['output'];
+  /** SCALAR or TABLE */
+  source: ReadoutSource;
+  unit?: Maybe<Scalars['String']['output']>;
+};
+
+/** What a column down a path can read, and where it can go next */
+export type ReadoutValues = {
+  __typename?: 'ReadoutValues';
+  /** How many members were looked at */
+  lookedAt: Scalars['Int']['output'];
+  options: ReadoutPathOptions;
+  values: Array<ReadoutValueOption>;
 };
 
 /** Whose a readout measure reads: SELF, the row's own feature; INSIDE, the places inside the data it is of (an AIS marked on an image of the sample), by their kind and feature */
@@ -23766,7 +23818,10 @@ export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: 
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
 
-export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null };
+export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null, path?: (
+    { __typename?: 'ReadoutPath' }
+    & ReadoutPathFragment
+  ) | null };
 
 export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
@@ -23785,6 +23840,11 @@ export type ReadoutRowPlanFragment = { __typename?: 'ReadoutRowPlan', store: str
     & ReadoutCandidateFragment
   ), columns: Array<{ __typename?: 'ReadoutPlanColumn', measure: string, column: string, factor: number, unit?: string | null }> };
 
+export type ReadoutCellPlanFragment = { __typename?: 'ReadoutCellPlan', store: string, sql: string, column: string, factor: number, unit?: string | null, aggregate: ReadoutAggregate, found: (
+    { __typename?: 'ReadoutCandidate' }
+    & ReadoutCandidateFragment
+  ) };
+
 export type KindMeasuresFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, features: Array<{ __typename?: 'KindFeature', key: string, label?: string | null, general: boolean }>, attributes: Array<{ __typename?: 'Parameter', key: string, type: ParameterType, unit?: string | null }>, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
@@ -23802,7 +23862,10 @@ export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number,
   ) | null, rows: Array<{ __typename?: 'ReadoutRow', groups: Array<string>, warnings: Array<string>, entity: (
       { __typename?: 'Entity' }
       & ListEntityFragment
-    ), cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string> }>, plan?: (
+    ), cells: Array<{ __typename?: 'ReadoutCell', measure: string, value?: number | null, unit?: string | null, code?: string | null, count: number, warnings: Array<string>, scalars: Array<string>, plan?: (
+        { __typename?: 'ReadoutCellPlan' }
+        & ReadoutCellPlanFragment
+      ) | null }>, plan?: (
       { __typename?: 'ReadoutRowPlan' }
       & ReadoutRowPlanFragment
     ) | null, candidates: Array<(
@@ -30149,6 +30212,15 @@ export type BlindingLeaksQueryVariables = Exact<{
 
 export type BlindingLeaksQuery = { __typename?: 'Query', blindingLeaks: Array<{ __typename?: 'BlindingLeak', kind: LineageNodeKind, id: string, name: string, word: string, why: string }> };
 
+export type ReadoutValuesQueryVariables = Exact<{
+  project: Scalars['ID']['input'];
+  slot?: InputMaybe<Scalars['String']['input']>;
+  path: ReadoutPathInput;
+}>;
+
+
+export type ReadoutValuesQuery = { __typename?: 'Query', readoutValues: { __typename?: 'ReadoutValues', lookedAt: number, options: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> }, values: Array<{ __typename?: 'ReadoutValueOption', source: ReadoutSource, key: string, unit?: string | null, members: number, low?: number | null, high?: number | null }> } };
+
 export type RelationTypesQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -33176,6 +33248,19 @@ export const ListEntityKindFragmentDoc = gql`
   }
 }
     ${KindSymbolRefFragmentDoc}`;
+export const ReadoutPathFragmentDoc = gql`
+    fragment ReadoutPath on ReadoutPath {
+  feature
+  protocol
+  steps {
+    app
+    action
+    kinds
+    direct
+  }
+  pick
+}
+    `;
 export const ReadoutMeasureFragmentDoc = gql`
     fragment ReadoutMeasure on ReadoutMeasure {
   key
@@ -33193,8 +33278,11 @@ export const ReadoutMeasureFragmentDoc = gql`
   }
   within
   kind
+  path {
+    ...ReadoutPath
+  }
 }
-    `;
+    ${ReadoutPathFragmentDoc}`;
 export const RelationTypeRefFragmentDoc = gql`
     fragment RelationTypeRef on RelationType {
   id
@@ -34600,19 +34688,6 @@ export const KindMeasuresFragmentDoc = gql`
   }
 }
     ${ReadoutMeasureFragmentDoc}`;
-export const ReadoutPathFragmentDoc = gql`
-    fragment ReadoutPath on ReadoutPath {
-  feature
-  protocol
-  steps {
-    app
-    action
-    kinds
-    direct
-  }
-  pick
-}
-    `;
 export const ProjectReadoutFragmentDoc = gql`
     fragment ProjectReadout on ProjectReadout {
   id
@@ -34660,6 +34735,19 @@ export const ReadoutCandidateFragmentDoc = gql`
   }
 }
     `;
+export const ReadoutCellPlanFragmentDoc = gql`
+    fragment ReadoutCellPlan on ReadoutCellPlan {
+  found {
+    ...ReadoutCandidate
+  }
+  store
+  sql
+  column
+  factor
+  unit
+  aggregate
+}
+    ${ReadoutCandidateFragmentDoc}`;
 export const ReadoutRowPlanFragmentDoc = gql`
     fragment ReadoutRowPlan on ReadoutRowPlan {
   found {
@@ -34705,6 +34793,9 @@ export const ReadoutTableFragmentDoc = gql`
       count
       warnings
       scalars
+      plan {
+        ...ReadoutCellPlan
+      }
     }
     plan {
       ...ReadoutRowPlan
@@ -34719,6 +34810,7 @@ export const ReadoutTableFragmentDoc = gql`
 ${ReadoutPathFragmentDoc}
 ${ProjectReadoutFragmentDoc}
 ${ListEntityFragmentDoc}
+${ReadoutCellPlanFragmentDoc}
 ${ReadoutRowPlanFragmentDoc}
 ${ReadoutCandidateFragmentDoc}`;
 export const ListRelationFragmentDoc = gql`
@@ -51713,6 +51805,55 @@ export function useBlindingLeaksLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type BlindingLeaksQueryHookResult = ReturnType<typeof useBlindingLeaksQuery>;
 export type BlindingLeaksLazyQueryHookResult = ReturnType<typeof useBlindingLeaksLazyQuery>;
 export type BlindingLeaksQueryResult = Apollo.QueryResult<BlindingLeaksQuery, BlindingLeaksQueryVariables>;
+export const ReadoutValuesDocument = gql`
+    query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput!) {
+  readoutValues(project: $project, slot: $slot, path: $path) {
+    options {
+      apps
+      kinds
+    }
+    values {
+      source
+      key
+      unit
+      members
+      low
+      high
+    }
+    lookedAt
+  }
+}
+    `;
+
+/**
+ * __useReadoutValuesQuery__
+ *
+ * To run a query within a React component, call `useReadoutValuesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useReadoutValuesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useReadoutValuesQuery({
+ *   variables: {
+ *      project: // value for 'project'
+ *      slot: // value for 'slot'
+ *      path: // value for 'path'
+ *   },
+ * });
+ */
+export function useReadoutValuesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ReadoutValuesQuery, ReadoutValuesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ReadoutValuesQuery, ReadoutValuesQueryVariables>(ReadoutValuesDocument, options);
+      }
+export function useReadoutValuesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ReadoutValuesQuery, ReadoutValuesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ReadoutValuesQuery, ReadoutValuesQueryVariables>(ReadoutValuesDocument, options);
+        }
+export type ReadoutValuesQueryHookResult = ReturnType<typeof useReadoutValuesQuery>;
+export type ReadoutValuesLazyQueryHookResult = ReturnType<typeof useReadoutValuesLazyQuery>;
+export type ReadoutValuesQueryResult = Apollo.QueryResult<ReadoutValuesQuery, ReadoutValuesQueryVariables>;
 export const RelationTypesDocument = gql`
     query RelationTypes($search: String, $pagination: OffsetPaginationInput) {
   relationTypes(filters: {search: $search}, pagination: $pagination) {

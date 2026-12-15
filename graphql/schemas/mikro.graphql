@@ -19411,6 +19411,11 @@ type Query {
     version: Int = null
   ): ReadoutTable!
 
+  """
+  (Its owner) What a readout column down `path` can read for the slot's members: the scalar keys and table columns found where it ends (with how many members have each), and what its next step can ask
+  """
+  readoutValues(path: ReadoutPathInput!, project: ID!, slot: String = null): ReadoutValues!
+
   """Get a relation type by ID"""
   relationType(id: ID!): RelationType!
 
@@ -19615,6 +19620,9 @@ type ReadoutCell {
   """The measure's key"""
   measure: String!
 
+  """(A TABLE column down its own path) What the client runs for its value"""
+  plan: ReadoutCellPlan
+
   """The scalars it was made of"""
   scalars: [ID!]!
   unit: String
@@ -19626,6 +19634,19 @@ type ReadoutCell {
   Why it has no value or one to doubt: several where it takes one, a unit that does not convert, outside the plausible range
   """
   warnings: [String!]!
+}
+
+"""
+What a client runs for one member's TABLE column down its own path: `sql` over the table's Parquet, its URL the one parameter; one result row, `v0` the value (`v0 * factor` in `unit`), `c0` its text, `n` the rows read
+"""
+type ReadoutCellPlan {
+  aggregate: ReadoutAggregate!
+  column: String!
+  factor: Float!
+  found: ReadoutCandidate!
+  sql: String!
+  store: ID!
+  unit: String
 }
 
 """
@@ -19664,6 +19685,11 @@ type ReadoutMeasure {
   kind: ID
   label: String
 
+  """
+  (SCALAR, TABLE) Where its value lies, down from the data measuring its feature; none: about the feature itself, or (TABLE) the rows' table, row by row
+  """
+  path: ReadoutPath
+
   """Only data recorded by a measurement following it"""
   protocol: ID
   range: ReadoutRange
@@ -19700,6 +19726,11 @@ input ReadoutMeasureInput {
   """
   kind: ID = null
   label: String = null
+
+  """
+  (SCALAR, TABLE) Where its value lies: from the data measuring its feature, down these steps (the feature and protocol are the path's). A TABLE column without one, or down the rows' own path, reads the rows' table row by row
+  """
+  path: ReadoutPathInput = null
 
   """Only data recorded by a measurement following this protocol"""
   protocol: ID = null
@@ -19884,6 +19915,35 @@ type ReadoutTrailNode {
   id: ID!
   kind: LineageNodeKind!
   name: String!
+}
+
+"""
+A value found where a column's path ends: a scalar key, or a column of a table
+"""
+type ReadoutValueOption {
+  """(SCALAR) The most found"""
+  high: Float
+
+  """The scalars' key, or the column's name"""
+  key: String!
+
+  """(SCALAR) The least found"""
+  low: Float
+
+  """How many members looked at have it"""
+  members: Int!
+
+  """SCALAR or TABLE"""
+  source: ReadoutSource!
+  unit: String
+}
+
+"""What a column down a path can read, and where it can go next"""
+type ReadoutValues {
+  """How many members were looked at"""
+  lookedAt: Int!
+  options: ReadoutPathOptions!
+  values: [ReadoutValueOption!]!
 }
 
 """

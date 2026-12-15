@@ -23,12 +23,12 @@ import {
   type ReadoutMeasureFragment,
   ReadoutPick,
   ReadoutSource,
+  ReadoutWithin,
   useProjectReadoutsQuery,
   useProtocolOptionsLazyQuery,
   useReadoutTableQuery,
   useSetProjectReadoutMutation,
 } from "../api/graphql";
-import { MeasureRows } from "../components/entity/MeasureRows";
 import {
   attributesOf,
   blankPath,
@@ -43,6 +43,7 @@ import {
   pathRowOf,
   PICK_LABELS,
   rowOf,
+  samePath,
 } from "../components/entity/readouts";
 import { featureLabel, GENERAL_FEATURE } from "../components/entity/features";
 import { IconTile, OBJECT_ICON } from "../components/knowledge/icons";
@@ -52,6 +53,7 @@ import { RegistryTable } from "../components/knowledge/RegistryTable";
 import type { PathStep, StepOptions } from "../components/lineage/derivedPath";
 import { KIND_LABEL } from "../components/lineage/lineageGraph";
 import { PathEditor } from "../components/lineage/PathEditor";
+import { ColumnRows } from "../components/project/ColumnRows";
 import { cellShown, ReadoutCellValue, RowWarnings, type ShownRow, useShownRows } from "../components/project/readoutCells";
 import { MIKRO_HELP } from "../help";
 import { MikroArrayDataset, MikroEvent, MikroTableDataset } from "../linkers";
@@ -62,9 +64,23 @@ type Picked = { entity: string; index: number; measure: string | null };
 
 const PREVIEW_ROWS = 50;
 
-/** Whether the rules need a path: a step, or a column reading the table it ends at. */
+/** Whether the rows need their path: a step, or a column of the table it ends at, row by row. */
 const usesPath = (values: Values) =>
-  values.path.steps.length > 0 || values.measures.some((m) => m.source === ReadoutSource.Table);
+  values.path.steps.length > 0 || values.measures.some((m) => m.source === ReadoutSource.Table && samePath(m.path, values.path));
+
+/** The columns that say what they read: a picked value, an attribute, a count of marks. */
+const readyColumns = (values: Values): MeasureRow[] =>
+  filledRows(values.measures).filter((m) => m.source === ReadoutSource.Marks || m.sourceKey.trim() !== "");
+
+/** A saved measure as a column: one with no path lies about its feature (a scalar) or down the rows' path (a table). */
+const columnOf = (measure: ReadoutMeasureFragment, rows: PathRow): MeasureRow => {
+  const row = rowOf(measure);
+  if (row.path || row.within === ReadoutWithin.Inside) return row;
+  if (measure.source === ReadoutSource.Scalar)
+    return { ...row, path: { feature: row.feature, protocol: row.protocol, steps: [], pick: ReadoutPick.Only } };
+  if (measure.source === ReadoutSource.Table) return { ...row, path: { ...rows, steps: rows.steps.map((s) => ({ ...s })) } };
+  return row;
+};
 
 /** The draft the server previews, or why the rules can't be sent yet. */
 const draftOf = (values: Values): { draft?: ReadoutDraftInput; problem?: string } => {
@@ -72,7 +88,7 @@ const draftOf = (values: Values): { draft?: ReadoutDraftInput; problem?: string 
     return {
       draft: {
         slot: values.slot === FIRST_SLOT ? undefined : values.slot,
-        measures: filledRows(values.measures).map(inputOf),
+        measures: readyColumns(values).map(inputOf),
         path: usesPath(values) ? pathInputOf(values.path) : undefined,
       },
     };
@@ -205,9 +221,11 @@ const Provenance = ({ shown, picked, form }: { shown: ShownRow[]; picked: Picked
 const ColumnHeader = ({ measure }: { measure: ReadoutMeasureFragment }) => (
   <span
     title={
-      measure.source === ReadoutSource.Table
-        ? `Column ${measure.sourceKey} of the table the path ends at, row by row`
-        : measure.feature
+      measure.path
+        ? `${measure.sourceKey}, ${measure.path.steps.length} step(s) down from its ${measure.path.feature} data`
+        : measure.source === ReadoutSource.Table
+          ? `Column ${measure.sourceKey} of the rows' table, row by row`
+          : `${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
     }
   >
     {measure.label || measure.key}
@@ -239,8 +257,6 @@ const RowRule = ({
   options: StepOptions;
 }) => {
   const [searchProtocols] = useProtocolOptionsLazyQuery();
-  const steps = useWatch({ control: form.control, name: "path.steps" });
-  const last = steps[steps.length - 1];
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -299,14 +315,10 @@ const RowRule = ({
           name="path.steps"
           render={({ field }) => <PathEditor rootName="its data" steps={field.value} options={options} onChange={field.onChange} />}
         />
-        {!isTableStep(last) && (
-          <>
-            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <Pill dashed>
-              <Table2 className="h-3 w-3" /> {steps.length === 0 ? "a table measured, or keyed by it" : "a table it is, or its labels key"}
-            </Pill>
-          </>
-        )}
+        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+        <Pill dashed>
+          <Table2 className="h-3 w-3" /> one row per member, or per row of the table it ends at
+        </Pill>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <span className="flex items-center gap-2">
@@ -349,11 +361,12 @@ const Builder = ({ project }: { project: Project }) => {
   const current = project.readout;
   const startSlot = current?.slot ?? project.layout[0]?.key ?? FIRST_SLOT;
   const startKinds = kindsOf(project, startSlot);
+  const startPath = current?.path ? pathRowOf(current.path) : blankPath(featuresOf(startKinds)[0]?.key);
   const form = useForm<Values>({
     defaultValues: {
       slot: startSlot,
-      path: current?.path ? pathRowOf(current.path) : blankPath(featuresOf(startKinds)[0]?.key),
-      measures: current ? current.measures.map(rowOf) : [],
+      path: startPath,
+      measures: current ? current.measures.map((m) => columnOf(m, startPath)) : [],
     },
   });
   const values = useWatch({ control: form.control }) as Values;
@@ -382,16 +395,6 @@ const Builder = ({ project }: { project: Project }) => {
     }),
     [table?.options],
   );
-  // The columns a TABLE column can read: every table the preview's rows end at.
-  const tableColumns = useMemo(() => {
-    const seen = new Map<string, { name: string; unit?: string | null }>();
-    for (const row of table?.rows ?? []) {
-      for (const candidate of row.candidates) {
-        for (const column of candidate.table?.columns ?? []) if (!seen.has(column.name)) seen.set(column.name, column);
-      }
-    }
-    return [...seen.values()];
-  }, [table?.rows]);
 
   const [setReadout] = useSetProjectReadoutMutation({ refetchQueries: ["ProjectReadouts", "ReadoutTable"] });
   const [saving, setSaving] = useState(false);
@@ -449,7 +452,7 @@ const Builder = ({ project }: { project: Project }) => {
           <ObjectHeader
             tile={<IconTile icon={OBJECT_ICON.project} size="lg" />}
             title={`Table of ${project.name}`}
-            meta="Rows follow a path down each member's data, as the lineage page walks it; columns read what the path ends at. Values are worked out whenever the table is read; saving keeps the rules, as a new version."
+            meta="Rows and columns are paths down each member's data, as the lineage page walks it: the rows end at a table (or stay one per member), each column at a value found there. Values are worked out whenever the table is read; saving keeps the rules, as a new version."
           />
           <Panel
             title={
@@ -469,7 +472,7 @@ const Builder = ({ project }: { project: Project }) => {
               </span>
             }
           >
-            <MeasureRows features={features} attributes={attributes} table={{ columns: tableColumns }} />
+            <ColumnRows project={project.id} features={features} attributes={attributes} />
           </Panel>
           <Panel title="Table" count={table?.total} flush>
             {problem && <p className="px-3 py-2 text-sm text-destructive">{problem}</p>}

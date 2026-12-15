@@ -242,7 +242,7 @@ export const MIKRO_HELP = {
         <>Under <b>Rows</b>, pick the feature whose measured data the path starts at, then press <b>Step</b> for each hop down: a mask made with your segmentation app, then the table your analysis app keyed to it.</>,
         <>Each row of that table is a row here, its member&apos;s own values beside it; a member whose path finds no table keeps one row, with a warning. Summaries per member or group are a view over this one table.</>,
         <>Someone blind to the project reads the same table by code, without groups or columns that give the condition away; the owner sees which data names would.</>,
-        <>Under <b>Columns</b>, press <b>Add measure</b> and pick <b>Table column</b> to read one of that table's columns, or keep a member's scalars and attributes beside it.</>,
+        <>Under <b>Columns</b>, press <b>Column</b>: it starts where the rows end. Step further down if the value lies elsewhere (a scalar your analysis app made), then pick it from what was actually found there. <b>Attribute</b> adds a member&apos;s own attribute; the <b>…</b> on a column holds its unit, plausible range and what to do with several values.</>,
         <>Click a row to see its way down in the <b>Where it comes from</b> tab. When the path ends at several tables, the buttons there narrow the path or say which one to read.</>,
         <>Press <b>Save</b> to keep the rules as the project's next readout version.</>,
       ]}
@@ -452,7 +452,7 @@ export const MIKRO_HELP = {
   ),
   calendar: (
     <PageHelp
-      intro="The lab calendar: what is planned beside what was done, as a month, a week or a day. Plans are in the brand colour, recorded events are grey. A plan whose protocol runs on a setup, with none booked yet, is dashed amber and flagged To book a setup."
+      intro="The schedule: what is planned beside what was done, as a month, a week or a day. Plans are in the brand colour, recorded events are grey. A plan whose protocol runs on a setup, with none booked yet, is dashed amber and flagged To book a setup."
       steps={[
         <>Press <b>Plan</b> to plan an event: pick the protocol, who takes part, its setup and a free slot in the setup’s week.</>,
         <>In <b>Week</b> or <b>Day</b>, drag along a day’s time to plan that stretch, or double-click a time to plan from it for the protocol’s duration. <b>Esc</b> lets go of a drag.</>,
@@ -486,7 +486,7 @@ export const MIKRO_HELP = {
   ),
   plans: (
     <PageHelp
-      intro="Every plan as a list, day by day. Upcoming plans are shown soonest first; past ones latest first. The Lab Calendar shows the same plans laid out in time."
+      intro="Every plan as a list, day by day. Upcoming plans are shown soonest first; past ones latest first. The Schedule shows the same plans laid out in time."
       steps={[
         <>Pick <b>When</b> to see what is overdue (still to do, its time past), what is past, or everything.</>,
         <>Narrow by <b>State</b>, <b>Protocol</b>, <b>Setup</b> or <b>Project</b>. <b>To book</b> shows only the plans still without a setup, across every week.</>,

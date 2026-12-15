@@ -6,6 +6,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   ReadoutAggregate,
+  type ReadoutCellPlanFragment,
   type ReadoutMeasureFragment,
   type ReadoutRowPlanFragment,
   ReadoutSource,
@@ -18,7 +19,7 @@ export type ReadoutRowData = ReadoutTableFragment["rows"][number];
 export type ReadoutCellData = ReadoutRowData["cells"][number];
 
 /** One TABLE column's value, in the plan's unit; `code` when it is text, not a number. */
-export type PlannedValue = { value: number | null; unit: string | null; code: string | null };
+export type PlannedValue = { value: number | null; unit: string | null; code: string | null; warnings?: string[]; pending?: boolean };
 /** One row of the table a plan reads: its key, each measure's value. */
 export type PlannedRow = { key: string | null; values: Record<string, PlannedValue> };
 
@@ -54,6 +55,31 @@ export const runPlan = (engine: AttributeLookupEngine, plan: ReadoutRowPlanFragm
   return running;
 };
 
+const cellKey = (plan: ReadoutCellPlanFragment): string => ["cell", plan.store, plan.sql, plan.factor].join("\u0001");
+const cellResults = new Map<string, Promise<PlannedValue>>();
+
+/** Run one member's TABLE column down its own path: the table made one value. */
+export const runCellPlan = (engine: AttributeLookupEngine, plan: ReadoutCellPlanFragment): Promise<PlannedValue> => {
+  const key = cellKey(plan);
+  const known = cellResults.get(key);
+  if (known) return known;
+  const running = engine
+    .readAcross([{ id: plan.store }], (urlOf) => bindSqlLiteral(plan.sql, [urlOf(plan.store)]))
+    .then(([record]) => {
+      const n = asNumber(record?.n) ?? 0;
+      const warnings: string[] = [];
+      if (n === 0) warnings.push("Its table has no rows");
+      if (plan.aggregate === ReadoutAggregate.Only && n > 1) warnings.push(`${n} rows of \`${plan.column}\` where it takes one: aggregate it`);
+      const raw = asNumber(record?.v0);
+      const value = raw == null ? null : plan.aggregate === ReadoutAggregate.Count ? raw : raw * plan.factor;
+      const text = record?.c0;
+      return { value, unit: plan.unit ?? null, code: value == null && text != null ? String(text) : null, warnings };
+    });
+  cellResults.set(key, running);
+  running.catch(() => cellResults.delete(key));
+  return running;
+};
+
 /** One row as shown: one row of a member's table, or the member alone when it has none. */
 export type ShownRow = {
   row: ReadoutRowData;
@@ -72,7 +98,28 @@ type Settled = { rows?: PlannedRow[]; error?: string };
 export const useShownRows = (rows: ReadoutRowData[]): ShownRow[] => {
   const service = useAttributeServiceOrNull();
   const plans = useMemo(() => rows.flatMap((row) => (row.plan ? [row.plan] : [])), [rows]);
+  const cellPlans = useMemo(() => rows.flatMap((row) => row.cells.flatMap((c) => (c.plan ? [c.plan] : []))), [rows]);
   const [settled, setSettled] = useState<Record<string, Settled>>({});
+  const [cells, setCells] = useState<Record<string, PlannedValue>>({});
+  useEffect(() => {
+    if (!service) return;
+    let live = true;
+    for (const plan of cellPlans) {
+      const key = cellKey(plan);
+      runCellPlan(service.engine, plan).then(
+        (value) => live && setCells((was) => (was[key] === value ? was : { ...was, [key]: value })),
+        (error: unknown) =>
+          live &&
+          setCells((was) => ({
+            ...was,
+            [key]: { value: null, unit: null, code: null, warnings: [error instanceof Error ? error.message : String(error)] },
+          })),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [service, cellPlans]);
   useEffect(() => {
     if (!service) return;
     let live = true;
@@ -91,16 +138,22 @@ export const useShownRows = (rows: ReadoutRowData[]): ShownRow[] => {
   return useMemo(
     () =>
       rows.flatMap((row): ShownRow[] => {
-        const base = { row, key: null, values: {}, warnings: row.warnings, pending: false, index: 0 };
+        // A member's own columns down their own paths: one value, the same on each of its rows.
+        const own: Record<string, PlannedValue> = {};
+        for (const c of row.cells) {
+          if (!c.plan) continue;
+          own[c.measure] = cells[cellKey(c.plan)] ?? { value: null, unit: null, code: null, pending: true };
+        }
+        const base = { row, key: null, values: own, warnings: row.warnings, pending: false, index: 0 };
         if (!row.plan) return [base];
         const done = settled[planKey(row.plan)];
         if (!done) return [{ ...base, pending: true }];
         if (done.error) return [{ ...base, warnings: [...row.warnings, done.error] }];
         const planned = done.rows ?? [];
         if (planned.length === 0) return [{ ...base, warnings: [...row.warnings, "The table has no rows"] }];
-        return planned.map((p, index) => ({ row, key: p.key, values: p.values, warnings: row.warnings, pending: false, index }));
+        return planned.map((p, index) => ({ row, key: p.key, values: { ...own, ...p.values }, warnings: row.warnings, pending: false, index }));
       }),
-    [rows, settled],
+    [rows, settled, cells],
   );
 };
 
@@ -114,7 +167,8 @@ export const cellShown = (
     return { cell, text: cell ? cellText(cell) : null, warnings: cell?.warnings ?? [], pending: false };
   }
   const planned = shown.values[measure.key];
-  return { cell, text: planned ? cellText(planned) : null, warnings: cell?.warnings ?? [], pending: shown.pending };
+  const pending = cell?.plan ? !!planned?.pending : shown.pending;
+  return { cell, text: planned ? cellText(planned) : null, warnings: [...(cell?.warnings ?? []), ...(planned?.warnings ?? [])], pending };
 };
 
 const Warnings = ({ warnings }: { warnings: string[] }) =>

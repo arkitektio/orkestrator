@@ -28,6 +28,8 @@ export type MeasureRow = {
   /** SELF: the row's own feature; INSIDE: places inside its data, of `kind`'s feature. */
   within: ReadoutWithin;
   kind: string | null;
+  /** (SCALAR, TABLE) Where its value lies, down from the member's measured data; null: about the feature itself. */
+  path: PathRow | null;
 };
 
 export const blankMeasure = (): MeasureRow => ({
@@ -43,6 +45,7 @@ export const blankMeasure = (): MeasureRow => ({
   max: "",
   within: ReadoutWithin.Self,
   kind: null,
+  path: null,
 });
 
 export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
@@ -58,6 +61,7 @@ export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
   max: measure.range?.max == null ? "" : String(measure.range.max),
   within: measure.within,
   kind: measure.kind ?? null,
+  path: measure.path ? pathRowOf(measure.path) : null,
 });
 
 const numberOf = (typed: string): number | null => {
@@ -81,21 +85,24 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
   const max = numberOf(row.max);
   const marks = row.source === ReadoutSource.Marks;
   const inside = row.within === ReadoutWithin.Inside;
+  // A path carries the feature and protocol the value is found by.
+  const path = (row.source === ReadoutSource.Scalar || row.source === ReadoutSource.Table) && !inside ? row.path : null;
   if (inside && !row.kind) throw new Error(`${row.label || row.key || "A measure"}: what kind of thing is inside? (an AIS is a Neuron's)`);
   return {
     key: measureKeyOf(row.key || row.label),
     label: row.label.trim() || undefined,
-    feature: row.source === ReadoutSource.Attribute ? GENERAL_FEATURE : row.feature || GENERAL_FEATURE,
+    feature: row.source === ReadoutSource.Attribute ? GENERAL_FEATURE : path?.feature || row.feature || GENERAL_FEATURE,
     // A table column reads what the rows' path ends at; its feature is the path's.
     source: row.source,
     sourceKey: marks ? undefined : row.sourceKey.trim() || undefined,
     // Only scalars carry their own protocol; a table column follows the rows' path.
-    protocol: row.source === ReadoutSource.Scalar && !inside ? row.protocol || undefined : undefined,
+    protocol: row.source === ReadoutSource.Scalar && !inside && !path ? row.protocol || undefined : undefined,
     unit: marks ? undefined : row.unit.trim() || undefined,
     aggregate: marks ? ReadoutAggregate.Count : row.aggregate,
     range: min === null && max === null ? undefined : { min, max },
     within: row.within,
     kind: inside ? row.kind : undefined,
+    path: path ? pathInputOf(path) : undefined,
   };
 };
 
@@ -167,6 +174,14 @@ export const pathRowOf = (path: ReadoutPathFragment): PathRow => ({
   })),
   pick: path.pick,
 });
+
+/** Whether two paths walk the same way: a TABLE column down the rows' own path is read row by row. */
+export const samePath = (one: PathRow | null, other: PathRow | null): boolean =>
+  !!one &&
+  !!other &&
+  one.feature === other.feature &&
+  (one.protocol ?? null) === (other.protocol ?? null) &&
+  JSON.stringify(stepInputs(one.steps)) === JSON.stringify(stepInputs(other.steps));
 
 export const pathInputOf = (path: PathRow): ReadoutPathInput => ({
   feature: path.feature || GENERAL_FEATURE,

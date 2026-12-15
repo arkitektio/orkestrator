@@ -16,6 +16,10 @@ fragment ReadoutMeasure on ReadoutMeasure {
   # SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s feature.
   within
   kind
+  # (SCALAR, TABLE) where its value lies, down from the member's measured data.
+  path {
+    ...ReadoutPath
+  }
 }
 
 # One version of a project's readout.
@@ -92,6 +96,19 @@ fragment ReadoutRowPlan on ReadoutRowPlan {
   }
 }
 
+# What the browser runs for one member's TABLE column down its own path: one result row, `v0`, `c0`, `n`.
+fragment ReadoutCellPlan on ReadoutCellPlan {
+  found {
+    ...ReadoutCandidate
+  }
+  store
+  sql
+  column
+  factor
+  unit
+  aggregate
+}
+
 # A kind's default measures: what a project's readout of it starts from.
 fragment KindMeasures on EntityKind {
   id
@@ -142,6 +159,9 @@ fragment ReadoutTable on ReadoutTable {
       count
       warnings
       scalars
+      plan {
+        ...ReadoutCellPlan
+      }
     }
     plan {
       ...ReadoutRowPlan
