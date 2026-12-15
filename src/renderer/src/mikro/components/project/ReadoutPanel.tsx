@@ -6,11 +6,11 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import { Columns3, Pencil, Table2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { ReadoutSource, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
-import { AGGREGATE_LABELS, findText } from "../entity/readouts";
+import { ReadoutGrain, ReadoutSource, type ReadoutTableFragment, useReadoutExportsQuery, useReadoutTableQuery } from "../../api/graphql";
+import { AGGREGATE_LABELS } from "../entity/readouts";
 import { Chip, None, Panel, When } from "../knowledge/parts";
 import { RegistryTable } from "../knowledge/RegistryTable";
-import { ReadoutCellValue, usePlannedCells } from "./readoutCells";
+import { ReadoutCellValue, RowWarnings, type ShownRow, useShownRows } from "./readoutCells";
 
 type Row = ReadoutTableFragment["rows"][number];
 
@@ -51,7 +51,7 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
   const { openDialog } = useDialog();
   const { data, error } = useReadoutTableQuery({ variables: { project }, fetchPolicy: "cache-and-network" });
   const table = data?.readoutTable;
-  const planned = usePlannedCells(table?.rows ?? EMPTY);
+  const shown = useShownRows(table?.rows ?? EMPTY);
   const readout = table?.readout;
   const edit = () => openDialog("editprojectreadout", { project });
 
@@ -83,6 +83,7 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
     );
   }
   const anyGroups = table.rows.some((row) => row.groups.length > 0);
+  const instances = table.path?.grain === ReadoutGrain.Instance;
   return (
     <Panel
       title={
@@ -112,21 +113,25 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
       ) : (
         <>
           <RegistryTable
-            rows={table.rows}
-            rowKey={(row) => row.entity.id}
+            rows={shown}
+            rowKey={(s) => `${s.row.entity.id}:${s.index}`}
             empty="No members to read."
             columns={[
               {
                 key: "entity",
                 header: "Member",
-                cell: (row) => (
-                  <MikroEntity.DetailLink object={row.entity} className="hover:underline">
-                    {row.entity.name}
-                  </MikroEntity.DetailLink>
+                cell: (s: ShownRow) => (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MikroEntity.DetailLink object={s.row.entity} className="hover:underline">
+                      {s.row.entity.name}
+                    </MikroEntity.DetailLink>
+                    <RowWarnings shown={s} />
+                  </span>
                 ),
               },
+              ...(instances ? [{ key: "instance", header: "Instance", cell: (s: ShownRow) => s.key ?? <None /> }] : []),
               ...(anyGroups
-                ? [{ key: "groups", header: "Group", cell: (row: Row) => (row.groups.length ? row.groups.join(", ") : <None />) }]
+                ? [{ key: "groups", header: "Group", cell: (s: ShownRow) => (s.row.groups.length ? s.row.groups.join(", ") : <None />) }]
                 : []),
               ...readout.measures.map((measure) => ({
                 key: `m:${measure.key}`,
@@ -134,7 +139,7 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
                   <span
                     title={
                       measure.source === ReadoutSource.Table
-                        ? `${AGGREGATE_LABELS[measure.aggregate]} of column ${measure.sourceKey}: ${findText(measure)}`
+                        ? `${instances ? "" : `${AGGREGATE_LABELS[measure.aggregate]} of `}column ${measure.sourceKey} of the table the rows' path ends at`
                         : `${AGGREGATE_LABELS[measure.aggregate]} of ${measure.sourceKey ?? measure.source.toLowerCase()} on ${measure.feature}`
                     }
                   >
@@ -142,16 +147,13 @@ const Readout = ({ project, owned }: { project: string; owned: boolean }) => {
                     {measure.unit && <span className="normal-case"> ({measure.unit})</span>}
                   </span>
                 ),
-                cell: (row: Row) => {
-                  const cell = row.cells.find((c) => c.measure === measure.key);
-                  return <ReadoutCellValue cell={cell} planned={cell ? planned(cell) : null} aggregate={measure.aggregate} />;
-                },
+                cell: (s: ShownRow) => <ReadoutCellValue measure={measure} shown={s} />,
               })),
             ]}
           />
           {table.total > table.rows.length && (
             <p className="px-3 py-2 text-xs text-muted-foreground">
-              The first {table.rows.length} of {table.total}; an export writes them all.
+              The first {table.rows.length} of {table.total} members; an export writes them all.
             </p>
           )}
           <Exports project={project} />

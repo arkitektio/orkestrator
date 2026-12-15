@@ -6,7 +6,7 @@ import { Form } from "@/core/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { type ProjectReadoutsQuery, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
+import { type ProjectReadoutsQuery, ReadoutGrain, useProjectReadoutsQuery, useSetProjectReadoutMutation } from "../../api/graphql";
 import { MeasureRows } from "../../components/entity/MeasureRows";
 import {
   attributesOf,
@@ -17,6 +17,8 @@ import {
   inputOf,
   kindsOf,
   type MeasureRow,
+  pathInputOf,
+  pathRowOf,
   rowOf,
 } from "../../components/entity/readouts";
 
@@ -34,6 +36,8 @@ const Editor = ({ project }: { project: Project }) => {
             project: project.id,
             slot: values.slot === FIRST ? undefined : values.slot,
             measures: filledRows(values.measures).map(inputOf),
+            // The rows' path is built on the table page; this keeps it.
+            path: project.readout?.path ? pathInputOf(pathRowOf(project.readout.path)) : undefined,
           },
         },
       }),
@@ -99,7 +103,11 @@ const Editor = ({ project }: { project: Project }) => {
               </Button>
             </div>
           )}
-          <MeasureRows features={features} attributes={attributes} />
+          <MeasureRows
+            features={features}
+            attributes={attributes}
+            table={current?.path ? { columns: [], instance: current.path.grain === ReadoutGrain.Instance } : undefined}
+          />
         </DialogBody>
         <DialogFooter>
           <Button type="submit">Save as new version</Button>

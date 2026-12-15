@@ -3,11 +3,15 @@ import {
   type ProjectReadoutsQuery,
   ReadoutAggregate,
   type ReadoutMeasureFragment,
+  ReadoutGrain,
   type ReadoutMeasureInput,
+  type ReadoutPathFragment,
+  type ReadoutPathInput,
   ReadoutPick,
   ReadoutSource,
   ReadoutWithin,
 } from "../../api/graphql";
+import { type PathStep, stepInputs } from "../lineage/derivedPath";
 import { GENERAL_FEATURE } from "./features";
 
 /** One measure as its editor holds it: numbers as typed, empty strings for nothing. */
@@ -25,30 +29,6 @@ export type MeasureRow = {
   /** SELF: the row's own feature; INSIDE: places inside its data, of `kind`'s feature. */
   within: ReadoutWithin;
   kind: string | null;
-  /** (TABLE) The find rule: every condition given must hold. `sourceKey` is the column. */
-  madeWithApp: string;
-  madeWithVersion: string;
-  tableName: string;
-  classifiesKind: string | null;
-  classifiesFeature: string;
-  /** The row's n-th measurement, as typed. */
-  measurement: string;
-  pick: ReadoutPick;
-  /** One row filter: `column = equals`. */
-  filterColumn: string;
-  filterEquals: string;
-};
-
-const NO_TABLE_RULE = {
-  madeWithApp: "",
-  madeWithVersion: "",
-  tableName: "",
-  classifiesKind: null,
-  classifiesFeature: "",
-  measurement: "",
-  pick: ReadoutPick.Only,
-  filterColumn: "",
-  filterEquals: "",
 };
 
 export const blankMeasure = (): MeasureRow => ({
@@ -64,7 +44,6 @@ export const blankMeasure = (): MeasureRow => ({
   max: "",
   within: ReadoutWithin.Self,
   kind: null,
-  ...NO_TABLE_RULE,
 });
 
 export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
@@ -80,15 +59,6 @@ export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
   max: measure.range?.max == null ? "" : String(measure.range.max),
   within: measure.within,
   kind: measure.kind ?? null,
-  madeWithApp: measure.find?.madeWith?.app ?? "",
-  madeWithVersion: measure.find?.madeWith?.version ?? "",
-  tableName: measure.find?.name ?? "",
-  classifiesKind: measure.find?.classifies?.kind ?? null,
-  classifiesFeature: measure.find?.classifies?.feature ?? "",
-  measurement: measure.find?.measurement == null ? "" : String(measure.find.measurement),
-  pick: measure.pick ?? ReadoutPick.Only,
-  filterColumn: measure.rows[0]?.column ?? "",
-  filterEquals: measure.rows[0]?.equals ?? "",
 });
 
 const numberOf = (typed: string): number | null => {
@@ -111,39 +81,22 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
   const min = numberOf(row.min);
   const max = numberOf(row.max);
   const marks = row.source === ReadoutSource.Marks;
-  const table = row.source === ReadoutSource.Table;
   const inside = row.within === ReadoutWithin.Inside;
-  const measurement = numberOf(row.measurement);
   if (inside && !row.kind) throw new Error(`${row.label || row.key || "A measure"}: what kind of thing is inside? (an AIS is a Neuron's)`);
   return {
     key: measureKeyOf(row.key || row.label),
     label: row.label.trim() || undefined,
     feature: row.source === ReadoutSource.Attribute ? GENERAL_FEATURE : row.feature || GENERAL_FEATURE,
+    // A table column reads what the rows' path ends at; its feature is the path's.
     source: row.source,
     sourceKey: marks ? undefined : row.sourceKey.trim() || undefined,
-    // Only data a measurement recorded carries a protocol: scalars and tables, not attributes or marks.
-    protocol: (row.source === ReadoutSource.Scalar || table) && !inside ? row.protocol || undefined : undefined,
+    // Only scalars carry their own protocol; a table column follows the rows' path.
+    protocol: row.source === ReadoutSource.Scalar && !inside ? row.protocol || undefined : undefined,
     unit: marks ? undefined : row.unit.trim() || undefined,
     aggregate: marks ? ReadoutAggregate.Count : row.aggregate,
     range: min === null && max === null ? undefined : { min, max },
     within: row.within,
     kind: inside ? row.kind : undefined,
-    ...(table
-      ? {
-          find: {
-            madeWith: row.madeWithApp.trim()
-              ? { app: row.madeWithApp.trim(), version: row.madeWithVersion.trim() || undefined }
-              : undefined,
-            name: row.tableName.trim() || undefined,
-            classifies: row.classifiesKind
-              ? { kind: row.classifiesKind, feature: row.classifiesFeature.trim() || GENERAL_FEATURE }
-              : undefined,
-            measurement: measurement ?? undefined,
-          },
-          pick: row.pick,
-          rows: row.filterColumn.trim() ? [{ column: row.filterColumn.trim(), equals: row.filterEquals }] : [],
-        }
-      : {}),
   };
 };
 
@@ -184,23 +137,49 @@ export const SOURCE_LABELS: Record<ReadoutSource, string> = {
 };
 
 export const PICK_LABELS: Record<ReadoutPick, string> = {
-  [ReadoutPick.Only]: "only one table",
-  [ReadoutPick.First]: "the oldest table",
-  [ReadoutPick.Latest]: "the newest table",
+  [ReadoutPick.Only]: "read none, and say so",
+  [ReadoutPick.First]: "read the oldest",
+  [ReadoutPick.Latest]: "read the newest",
 };
 
-/** A TABLE measure's find rule in words: `made with x 0.5 · named "Organelles" · 2nd measurement`. */
-export const findText = (measure: ReadoutMeasureFragment): string => {
-  const find = measure.find;
-  const parts = [
-    find?.madeWith ? `made with ${find.madeWith.app}${find.madeWith.version ? ` ${find.madeWith.version}` : ""}` : null,
-    find?.name ? `named “${find.name}”` : null,
-    find?.classifies ? `keyed by a mask of ${find.classifies.feature}` : null,
-    find?.measurement ? `measurement ${find.measurement}` : null,
-    ...measure.rows.map((r) => `${r.column} = ${r.equals}`),
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "any table under its data";
+/** The rows' path as its editor holds it: the lineage page's steps, from each member's measured data. */
+export type PathRow = {
+  feature: string;
+  protocol: string | null;
+  steps: PathStep[];
+  grain: ReadoutGrain;
+  pick: ReadoutPick;
 };
+
+export const blankPath = (feature: string = GENERAL_FEATURE): PathRow => ({
+  feature,
+  protocol: null,
+  steps: [],
+  grain: ReadoutGrain.Member,
+  pick: ReadoutPick.Only,
+});
+
+export const pathRowOf = (path: ReadoutPathFragment): PathRow => ({
+  feature: path.feature,
+  protocol: path.protocol ?? null,
+  steps: path.steps.map((step) => ({
+    ...(step.app ? { app: step.app } : {}),
+    ...(step.action ? { action: step.action } : {}),
+    ...(step.kinds?.length ? { kinds: step.kinds } : {}),
+    ...(step.direct ? { direct: true } : {}),
+  })),
+  grain: path.grain,
+  pick: path.pick,
+});
+
+export const pathInputOf = (path: PathRow): ReadoutPathInput => ({
+  feature: path.feature || GENERAL_FEATURE,
+  protocol: path.protocol || undefined,
+  steps: stepInputs(path.steps),
+  grain: path.grain,
+  pick: path.pick,
+});
+
 
 /** A cell as text: `31.2 µm`, a code, or nothing. */
 export const cellText = (cell: { value?: number | null; unit?: string | null; code?: string | null }): string | null => {

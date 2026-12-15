@@ -237,11 +237,12 @@ export const MIKRO_HELP = {
   ),
   projectTable: (
     <PageHelp
-      intro="A table built from a project: one row per member, one column per rule. Each value is worked out whenever the table is read, so new data shows up without re-running anything."
+      intro="A table built from a project. The rows follow a path down each member's data, the way the lineage page walks it; the columns read what the path ends at. Values are worked out whenever the table is read, so new data shows up without re-running anything."
       steps={[
-        <>Under <b>Rows</b>, pick which slot's members make the rows.</>,
-        <>Under <b>Columns</b>, press <b>Add measure</b>. For a value a tool wrote into a table, pick <b>Table column</b>, type the column's name, and say which tables to look in: made with which app, named what, from which measurement.</>,
-        <>Click a cell to see where its value comes from in the <b>Where it comes from</b> tab. When several tables match, the buttons there turn your choice into a rule for the whole column.</>,
+        <>Under <b>Rows</b>, pick the feature whose measured data the path starts at, then press <b>Step</b> for each hop down: a mask made with your segmentation app, then the table your analysis app keyed to it.</>,
+        <>Say what a row is: one per <b>member</b> (a table's column is aggregated), or one per <b>row of that table</b> (each segmented instance).</>,
+        <>Under <b>Columns</b>, press <b>Add measure</b> and pick <b>Table column</b> to read one of that table's columns, or keep a member's scalars and attributes beside it.</>,
+        <>Click a row to see its way down in the <b>Where it comes from</b> tab. When the path ends at several tables, the buttons there narrow the path or say which one to read.</>,
         <>Press <b>Save</b> to keep the rules as the project's next readout version.</>,
       ]}
     />

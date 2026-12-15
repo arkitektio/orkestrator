@@ -1,59 +1,84 @@
 import { bindSqlLiteral } from "@/core/data/parquet/sqlBind";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
-import type { AttributeLookupEngine } from "@/mikro/lib/attributes/lookupEngine";
 import { useAttributeServiceOrNull } from "@/mikro/lib/attributes/AttributeServiceProvider";
+import type { AttributeLookupEngine } from "@/mikro/lib/attributes/lookupEngine";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { ReadoutAggregate, type ReadoutPlanFragment, type ReadoutTableFragment } from "../../api/graphql";
+import {
+  ReadoutAggregate,
+  ReadoutGrain,
+  type ReadoutMeasureFragment,
+  type ReadoutRowPlanFragment,
+  ReadoutSource,
+  type ReadoutTableFragment,
+} from "../../api/graphql";
 import { cellText } from "../entity/readouts";
 import { None } from "../knowledge/parts";
 
-export type ReadoutCellData = ReadoutTableFragment["rows"][number]["cells"][number];
+export type ReadoutRowData = ReadoutTableFragment["rows"][number];
+export type ReadoutCellData = ReadoutRowData["cells"][number];
 
-/** A planned cell, read: the value in the plan's unit, or what went wrong. */
-export type PlanResult = { value: number | null; code: string | null; unit: string | null; warnings: string[] };
+/** One TABLE column's value, in the plan's unit; `code` when it is text, not a number. */
+export type PlannedValue = { value: number | null; unit: string | null; code: string | null };
+/** One result row of a plan: the instance key (INSTANCE grain), each measure's value, warnings. */
+export type PlannedRow = { key: string | null; values: Record<string, PlannedValue>; warnings: string[] };
 
-/** Keyed by everything the statement depends on: tables never change, so a result never goes stale. */
-const planKey = (plan: ReadoutPlanFragment): string =>
-  [plan.store, plan.sql, plan.factor, ...plan.params].join("\u0001");
+/** Tables never change, so a plan's result never goes stale. */
+const planKey = (plan: ReadoutRowPlanFragment): string => [plan.store, plan.sql, ...plan.columns.map((c) => c.factor)].join("\u0001");
 
-const results = new Map<string, Promise<PlanResult>>();
+const results = new Map<string, Promise<PlannedRow[]>>();
 
-const asNumber = (value: unknown): number | null =>
-  value == null ? null : typeof value === "bigint" ? Number(value) : Number(value);
+const asNumber = (value: unknown): number | null => (value == null ? null : Number(value));
 
-/** Run a plan's SQL over its table's Parquet: the URL bound first, then its params. */
-export const runPlan = (engine: AttributeLookupEngine, plan: ReadoutPlanFragment): Promise<PlanResult> => {
+/** Run a row's plan over its table's Parquet, the grant URL its one parameter. */
+export const runPlan = (engine: AttributeLookupEngine, plan: ReadoutRowPlanFragment): Promise<PlannedRow[]> => {
   const key = planKey(plan);
   const known = results.get(key);
   if (known) return known;
+  const member = plan.grain === ReadoutGrain.Member;
   const running = engine
-    .readAcross([{ id: plan.store }], (urlOf) => bindSqlLiteral(plan.sql, [urlOf(plan.store), ...plan.params]))
-    .then(([row]) => {
-      const raw = asNumber(row?.value);
-      const n = asNumber(row?.n) ?? 0;
-      const warnings: string[] = [];
-      if (plan.aggregate === ReadoutAggregate.Only && n > 1) warnings.push(`${n} rows where it takes one: filter the rows, or aggregate`);
-      else if (n === 0) warnings.push("No rows to read");
-      const value = raw == null ? null : plan.aggregate === ReadoutAggregate.Count ? raw : raw * plan.factor;
-      const code = value == null && row?.code != null ? String(row.code) : null;
-      return { value, code, unit: plan.aggregate === ReadoutAggregate.Count ? null : (plan.unit ?? null), warnings };
-    });
+    .readAcross([{ id: plan.store }], (urlOf) => bindSqlLiteral(plan.sql, [urlOf(plan.store)]))
+    .then((records) =>
+      records.map((record) => {
+        const n = member ? (asNumber(record.n) ?? 0) : 1;
+        const warnings: string[] = member && n === 0 ? ["The table has no rows"] : [];
+        const values: Record<string, PlannedValue> = {};
+        plan.columns.forEach((column, index) => {
+          const raw = asNumber(record[`v${index}`]);
+          const text = record[`c${index}`];
+          if (member && column.aggregate === ReadoutAggregate.Only && n > 1) {
+            warnings.push(`\`${column.column}\`: ${n} rows where it takes one: aggregate it`);
+          }
+          const value = raw == null ? null : column.aggregate === ReadoutAggregate.Count ? raw : raw * column.factor;
+          values[column.measure] = { value, unit: column.unit ?? null, code: value == null && text != null ? String(text) : null };
+        });
+        return { key: record.k == null ? null : String(record.k), values, warnings };
+      }),
+    );
   results.set(key, running);
   // A failed read (an expired grant, a network blip) is not remembered: the next look retries.
   running.catch(() => results.delete(key));
   return running;
 };
 
-type Settled = { result?: PlanResult; error?: string };
+/** One row as shown: a member, or (INSTANCE grain) one row of its table. */
+export type ShownRow = {
+  row: ReadoutRowData;
+  /** The instance's key in its table; null for a member row. */
+  key: string | null;
+  values: Record<string, PlannedValue>;
+  warnings: string[];
+  pending: boolean;
+  /** Its index among the rows its member expands to. */
+  index: number;
+};
 
-/** Every planned cell of `rows`, run in the browser; keyed by `planKey`. */
-export const usePlannedCells = (rows: ReadoutTableFragment["rows"]) => {
+type Settled = { rows?: PlannedRow[]; error?: string };
+
+/** Every member row's plan run in the browser, expanded into the rows shown. */
+export const useShownRows = (rows: ReadoutRowData[]): ShownRow[] => {
   const service = useAttributeServiceOrNull();
-  const plans = useMemo(
-    () => rows.flatMap((row) => row.cells.flatMap((cell) => (cell.plan ? [cell.plan] : []))),
-    [rows],
-  );
+  const plans = useMemo(() => rows.flatMap((row) => (row.plan ? [row.plan] : [])), [rows]);
   const [settled, setSettled] = useState<Record<string, Settled>>({});
   useEffect(() => {
     if (!service) return;
@@ -61,60 +86,70 @@ export const usePlannedCells = (rows: ReadoutTableFragment["rows"]) => {
     for (const plan of plans) {
       const key = planKey(plan);
       runPlan(service.engine, plan).then(
-        (result) => live && setSettled((was) => (was[key]?.result === result ? was : { ...was, [key]: { result } })),
-        (error: unknown) =>
-          live && setSettled((was) => ({ ...was, [key]: { error: error instanceof Error ? error.message : String(error) } })),
+        (planned) => live && setSettled((was) => (was[key]?.rows === planned ? was : { ...was, [key]: { rows: planned } })),
+        (error: unknown) => live && setSettled((was) => ({ ...was, [key]: { error: error instanceof Error ? error.message : String(error) } })),
       );
     }
     return () => {
       live = false;
     };
   }, [service, plans]);
-  return (cell: ReadoutCellData): Settled | "pending" | null =>
-    cell.plan ? (settled[planKey(cell.plan)] ?? "pending") : null;
+
+  return useMemo(
+    () =>
+      rows.flatMap((row): ShownRow[] => {
+        const base = { row, key: null, values: {}, warnings: row.warnings, pending: false, index: 0 };
+        if (!row.plan) return [base];
+        const done = settled[planKey(row.plan)];
+        if (!done) return [{ ...base, pending: true }];
+        if (done.error) return [{ ...base, warnings: [...row.warnings, done.error] }];
+        const planned = done.rows ?? [];
+        if (planned.length === 0) return [{ ...base, warnings: [...row.warnings, "The table has no rows"] }];
+        return planned.map((p, index) => ({ row, key: p.key, values: p.values, warnings: [...row.warnings, ...p.warnings], pending: false, index }));
+      }),
+    [rows, settled],
+  );
 };
 
-/** What a cell shows, planned or not: its value (or code), and every warning. */
+/** What one cell shows: a TABLE column's planned value, else the server's. */
 export const cellShown = (
-  cell: ReadoutCellData,
-  planned: Settled | "pending" | null,
-): { text: string | null; warnings: string[]; pending: boolean } => {
-  if (planned === "pending") return { text: null, warnings: cell.warnings, pending: true };
-  if (planned?.error) return { text: null, warnings: [...cell.warnings, planned.error], pending: false };
-  const result = planned?.result;
-  const shown = result ? { value: result.value, unit: result.unit, code: result.code } : cell;
-  return { text: cellText(shown), warnings: [...cell.warnings, ...(result?.warnings ?? [])], pending: false };
+  measure: ReadoutMeasureFragment,
+  shown: ShownRow,
+): { cell?: ReadoutCellData; text: string | null; warnings: string[]; pending: boolean } => {
+  const cell = shown.row.cells.find((c) => c.measure === measure.key);
+  if (measure.source !== ReadoutSource.Table) {
+    return { cell, text: cell ? cellText(cell) : null, warnings: cell?.warnings ?? [], pending: false };
+  }
+  const planned = shown.values[measure.key];
+  return { cell, text: planned ? cellText(planned) : null, warnings: cell?.warnings ?? [], pending: shown.pending };
 };
+
+const Warnings = ({ warnings }: { warnings: string[] }) =>
+  warnings.length === 0 ? null : (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-label={warnings.join("; ")} />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        {[...new Set(warnings)].map((warning) => (
+          <p key={warning}>{warning}</p>
+        ))}
+      </TooltipContent>
+    </Tooltip>
+  );
+
+/** A row's own warnings (its path's), beside its name. */
+export const RowWarnings = ({ shown }: { shown: ShownRow }) => <Warnings warnings={shown.warnings} />;
 
 /** One readout cell: the value, `of n` when several made it, a warning mark with every warning. */
-export const ReadoutCellValue = ({
-  cell,
-  planned,
-  aggregate,
-}: {
-  cell: ReadoutCellData | undefined;
-  planned: Settled | "pending" | null;
-  aggregate: ReadoutAggregate;
-}) => {
-  if (!cell) return <None />;
-  const { text, warnings, pending } = cellShown(cell, planned);
-  const many = !cell.plan && cell.count > 1 && aggregate !== ReadoutAggregate.Count;
+export const ReadoutCellValue = ({ measure, shown }: { measure: ReadoutMeasureFragment; shown: ShownRow }) => {
+  const { cell, text, warnings, pending } = cellShown(measure, shown);
+  const many = measure.source !== ReadoutSource.Table && cell && cell.count > 1 && measure.aggregate !== ReadoutAggregate.Count;
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums">
       {pending ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label="Reading" /> : (text ?? <None />)}
       {many && text && <span className="text-[0.65rem] text-muted-foreground">of {cell.count}</span>}
-      {warnings.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <AlertTriangle className="h-3.5 w-3.5 text-destructive" aria-label={warnings.join("; ")} />
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">
-            {warnings.map((warning) => (
-              <p key={warning}>{warning}</p>
-            ))}
-          </TooltipContent>
-        </Tooltip>
-      )}
+      <Warnings warnings={warnings} />
     </span>
   );
 };

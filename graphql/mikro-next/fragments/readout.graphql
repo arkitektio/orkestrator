@@ -16,64 +16,6 @@ fragment ReadoutMeasure on ReadoutMeasure {
   # SELF: the row's own feature; INSIDE: places inside the data the row is of, of `kind`'s feature.
   within
   kind
-  # (TABLE) Which tables under the row's data it reads, which one when several match, which rows.
-  find {
-    madeWith {
-      app
-      version
-    }
-    name
-    classifies {
-      kind
-      feature
-    }
-    measurement
-  }
-  pick
-  rows {
-    column
-    equals
-  }
-}
-
-# A table under a row's data, and the path to it: measurement, measured image, keying mask.
-fragment ReadoutCandidate on ReadoutCandidate {
-  table {
-    id
-    name
-    createdAt
-    creatorClient {
-      app
-      version
-    }
-  }
-  event {
-    id
-    name
-    start
-  }
-  image {
-    id
-    name
-  }
-  mask {
-    id
-    name
-  }
-}
-
-# What the browser runs to fill a TABLE cell: `sql` over the table's Parquet (URL first, then `params`).
-fragment ReadoutPlan on ReadoutPlan {
-  found {
-    ...ReadoutCandidate
-  }
-  store
-  column
-  sql
-  params
-  factor
-  unit
-  aggregate
 }
 
 # One version of a project's readout.
@@ -87,6 +29,69 @@ fragment ProjectReadout on ProjectReadout {
   }
   measures {
     ...ReadoutMeasure
+  }
+  path {
+    ...ReadoutPath
+  }
+}
+
+# A readout's rows as a path: from the data measuring each member's feature, down its lineage, to a table.
+fragment ReadoutPath on ReadoutPath {
+  feature
+  protocol
+  steps {
+    app
+    action
+    kinds
+    direct
+  }
+  grain
+  pick
+}
+
+# A table a row's path ends at, and the way down to it (the measured data first, the table last).
+fragment ReadoutCandidate on ReadoutCandidate {
+  table {
+    id
+    name
+    createdAt
+    creatorClient {
+      app
+      version
+    }
+    columns {
+      name
+      unit
+      role
+      axisType
+    }
+  }
+  event {
+    id
+    name
+    start
+  }
+  trail {
+    kind
+    id
+    name
+  }
+}
+
+# What the browser runs for a row's TABLE columns: `sql` over the table's Parquet, its URL the one parameter.
+fragment ReadoutRowPlan on ReadoutRowPlan {
+  found {
+    ...ReadoutCandidate
+  }
+  store
+  sql
+  grain
+  columns {
+    measure
+    column
+    factor
+    unit
+    aggregate
   }
 }
 
@@ -117,6 +122,13 @@ fragment ReadoutTable on ReadoutTable {
   measures {
     ...ReadoutMeasure
   }
+  path {
+    ...ReadoutPath
+  }
+  options {
+    apps
+    kinds
+  }
   readout {
     ...ProjectReadout
   }
@@ -133,12 +145,13 @@ fragment ReadoutTable on ReadoutTable {
       count
       warnings
       scalars
-      plan {
-        ...ReadoutPlan
-      }
-      candidates {
-        ...ReadoutCandidate
-      }
     }
+    plan {
+      ...ReadoutRowPlan
+    }
+    candidates {
+      ...ReadoutCandidate
+    }
+    warnings
   }
 }
