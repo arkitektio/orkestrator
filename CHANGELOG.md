@@ -1,3 +1,10 @@
+# [8.71.0](https://github.com/arkitektio/orkestrator/compare/v8.70.0...v8.71.0) (2026-12-15)
+
+
+### Features
+
+* **mikro:** lab calendar, setups and plans ([b393dc9](https://github.com/arkitektio/orkestrator/commit/b393dc97c4c99ad0a0df2cb503b7a15a5e28b3fc))
+
 # [8.70.0](https://github.com/arkitektio/orkestrator/compare/v8.69.0...v8.70.0) (2026-12-14)
 
 
