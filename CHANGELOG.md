@@ -1,3 +1,22 @@
+# [8.73.0](https://github.com/arkitektio/orkestrator/compare/v8.72.0...v8.73.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* a CAD asset is not offered by the asset host until the blok package knows the kind ([431753c](https://github.com/arkitektio/orkestrator/commit/431753cd695a320b8f6f76112e17c29ccb28232f))
+* **comments:** a mention names the user under `user`, as kursiv reads it ([0cc8e11](https://github.com/arkitektio/orkestrator/commit/0cc8e11b1e81c7b93ee3aa252af39cc91911430e))
+
+
+### Features
+
+* **mikro:** derived data by key, judged data and a Judge… action ([65c4436](https://github.com/arkitektio/orkestrator/commit/65c443673302b79e03ceb4b62b18dc313e24976f))
+* no slot picker when assigning: slot parameters are gone (RFC-2) ([9e729df](https://github.com/arkitektio/orkestrator/commit/9e729df776e42c07ab8f4a8046fadd7aee5b4b53))
+* **rekuest:** a room's 3D stage, thing and person pages, calendar filters by thing and person (RFC-2) ([4732183](https://github.com/arkitektio/orkestrator/commit/473218395a9d8a3869a85c3e2a32e004ffd4e2ba))
+* **rekuest:** place any agent in a space; scene bloks fitted into an agent's extent (RFC-2) ([8233c47](https://github.com/arkitektio/orkestrator/commit/8233c47b4fb30ba2b0cdd02bec77d52a7dccf332))
+* **rekuest:** teach a held route from the forecast; draw taught routes in a space (RFC-2) ([d3ee770](https://github.com/arkitektio/orkestrator/commit/d3ee770280cb918343e3dfe8f23ebb96ac927790))
+* **rekuest:** the calendar pages list Calendar, Schedules and Resources in their sidebar ([02cf849](https://github.com/arkitektio/orkestrator/commit/02cf849bb3615d06f05d2bb0cf204434cbd48c48))
+* **rekuest:** things page, booking requests, slot pickers and route forecasts when assigning (RFC-2) ([1c6c4a4](https://github.com/arkitektio/orkestrator/commit/1c6c4a4f66da661d8c7e88bb3089326fc627c172))
+
 # [8.72.0](https://github.com/arkitektio/orkestrator/compare/v8.71.0...v8.72.0) (2026-12-15)
 
 
