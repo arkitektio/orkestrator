@@ -72,7 +72,7 @@ export const AddModelDialog = (props: { space: string; room: string; taken: unkn
     async () => {
       if (!picked || !endpoint) return;
       const { data } = await create({
-        variables: { input: { name: name.trim(), label: SURFACE_LABEL, model: picked.ref, footprint: picked.footprint, dynamicSlots: true, space: props.space } },
+        variables: { input: { name: name.trim(), label: SURFACE_LABEL, model: picked.ref, extent: picked.footprint, dynamicSlots: true, space: props.space } },
       });
       const thing = data?.createThing.id;
       if (!thing) return;

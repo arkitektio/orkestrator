@@ -3,15 +3,20 @@ fragment ThingAgent on Agent {
   id
   name
   kind
-  # Whether it can be put in a room: it has a size, a model or a 3D view.
+  # Whether it can be put in a room: it has an extent.
   placeable
+  # The box it takes, its origin the base centre.
+  extent
+  # How it looks: its uploaded model, as its default scene blok.
+  defaultBlok(context: SCENE) {
+    id
+  }
   thing {
     id
     label
     description
     model
     madeFrom
-    footprint
     createdAt
     source {
       print

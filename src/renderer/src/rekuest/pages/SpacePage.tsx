@@ -5,7 +5,7 @@ import { RekuestAgent, RekuestSpace } from "@/core/linkers";
 import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { AgentKind, type SpacePlacementFragment, type ThingAgentFragment, useSpaceQuery, useThingsQuery, useUpdateThingMutation } from "@/rekuest/api/graphql";
-import { GripVertical, Plus, RotateCcw } from "lucide-react";
+import { GripVertical, MapPin, Plus, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { SpaceStage } from "../components/space/SpaceStage";
@@ -47,7 +47,7 @@ const DragRow = ({ agent, hint, blocked }: { agent: { id: string; name: string }
           className="ml-auto h-6 shrink-0 px-1.5 text-xs"
           disabled={loading}
           title="Give it a 20 cm box to place it, then double-click it on the stage and Resize it"
-          onClick={() => void updateThing({ variables: { input: { agent: agent.id, footprint: [...DEFAULT_BOX] } } }).catch(reportErrorAs(`Couldn't give ${agent.name} a size`))}
+          onClick={() => void updateThing({ variables: { input: { agent: agent.id, extent: [...DEFAULT_BOX] } } }).catch(reportErrorAs(`Couldn't give ${agent.name} a size`))}
         >
           Give it a size
         </Button>
@@ -69,6 +69,7 @@ const DragRow = ({ agent, hint, blocked }: { agent: { id: string; name: string }
 /** What can be put down in the room: its things not positioned yet, then the lab's other things. */
 const ToPlace = ({ spaceId, placements }: { spaceId: string; placements: readonly SpacePlacementFragment[] }) => {
   const navigate = useNavigate();
+  const { openDialog } = useDialog();
   const { data } = useThingsQuery({ fetchPolicy: "cache-and-network" });
   const here = useMemo(() => new Set(placements.map((placement) => placement.agent.id)), [placements]);
   const waiting = placements.filter((placement) => !localPose(placement));
@@ -95,6 +96,10 @@ const ToPlace = ({ spaceId, placements }: { spaceId: string; placements: readonl
         <Button size="sm" variant="ghost" className="-ml-2 self-start" onClick={() => navigate(`/rekuest/things/new?space=${encodeURIComponent(spaceId)}`)}>
           <Plus className="size-4" />
           New thing here
+        </Button>
+        <Button size="sm" variant="ghost" className="-ml-2 -mt-1.5 self-start" onClick={() => openDialog("placeinspace", { space: spaceId })}>
+          <MapPin className="size-4" />
+          Add a person or app
         </Button>
       </section>
       <p className="text-xs text-muted-foreground">
@@ -180,6 +185,7 @@ export const SpacePage = asDetailQueryRoute(useSpaceQuery, ({ data }) => {
       <div className="h-full overflow-hidden rounded-md border bg-background">
         <SpaceStage space={space} room={room} onAddSurface={() => openDialog("addsurface", { space: space.id, room, taken })}
           onAddModel={() => openDialog("addmodel", { space: space.id, room, taken })}
+          onAddAgent={() => openDialog("placeinspace", { space: space.id })}
         />
       </div>
     </RekuestSpace.ModelPage>

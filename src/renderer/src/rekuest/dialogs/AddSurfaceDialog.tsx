@@ -36,7 +36,7 @@ export const AddSurfaceDialog = (props: { space: string; room: string; taken: un
       if (!ready) return;
       const { data } = await create({
         variables: {
-          input: { name: name.trim(), label: SURFACE_LABEL, footprint: [meters.width!, meters.height!, meters.depth!], dynamicSlots: true, space: props.space },
+          input: { name: name.trim(), label: SURFACE_LABEL, extent: [meters.width!, meters.height!, meters.depth!], dynamicSlots: true, space: props.space },
         },
       });
       const thing = data?.createThing.id;

@@ -118,7 +118,7 @@ const ThingCard = ({ item }: { item: ThingAgentFragment }) => {
       ? [{ icon: ShoppingCart, content: [thing.source.vendor, thing.source.part].filter(Boolean).join(" · "), title: "Vendor" }]
       : []),
     ...(thing?.source?.print ? [{ icon: Printer, content: "Printed", title: thing.source.print }] : []),
-    ...(thing?.footprint ? [{ icon: Ruler, content: mm(thing.footprint), title: "Footprint" }] : []),
+    ...(item.extent ? [{ icon: Ruler, content: mm(item.extent), title: "Size" }] : []),
     ...(item.slots.length
       ? [
           {

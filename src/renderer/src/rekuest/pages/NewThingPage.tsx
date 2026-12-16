@@ -85,7 +85,7 @@ const NewThingPage = () => {
             label: form.label.trim() || null,
             description: form.description.trim() || null,
             source,
-            footprint: boxOf(form.footprint),
+            extent: boxOf(form.footprint),
           },
         },
       });

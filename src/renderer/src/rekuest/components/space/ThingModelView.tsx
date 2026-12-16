@@ -10,11 +10,12 @@ import * as THREE from "three";
 import { SlotMark } from "./SlotMark";
 import { boxOf, isAffine } from "./stageMath";
 import { useThingModel } from "./useThingModel";
+import { AgentBlok, BlokStageScope, FitToExtent } from "./AgentLook";
 
 /** The thing view's renderer: as the room stage's, WebGPU with WebGL2 where there is none. */
 const thingRenderer = createWebGPURendererFactory({ label: "thing", allowWebGLFallback: true, antialias: true });
 
-type ThingLike = { model?: string | null; footprint?: readonly number[] | null };
+type ThingLike = { model?: string | null; extent?: readonly number[] | null; blok?: string | null };
 type SlotLike = { id: string; affineMatrix: unknown; extent?: readonly number[] | null; dynamic: boolean };
 
 /** A floor under the thing: 10 cm cells, a little wider than it is. */
@@ -32,25 +33,30 @@ const Floor = ({ size }: { size: number }) => {
   return <primitive object={grid} raycast={() => null} />;
 };
 
-/** The thing itself: its model, else the box of its footprint, with its fixed slots outlined. */
+/** The thing itself: its scene blok (its uploaded model) fitted into its extent, else the box of its extent, with its fixed slots outlined. */
 const Body = ({ thing, slots }: { thing: ThingLike; slots: readonly SlotLike[] }) => {
-  const model = useThingModel(thing.model);
-  const [width, height, depth] = boxOf(thing.footprint);
+  const model = useThingModel(thing.blok ? null : thing.model);
+  const [width, height, depth] = boxOf(thing.extent);
   const colour = useThemeColour("chart-2");
   const edges = React.useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth)), [width, height, depth]);
   React.useEffect(() => () => edges.dispose(), [edges]);
+  const box = (
+    <mesh position={[0, height / 2, 0]}>
+      <boxGeometry args={[width, height, depth]} />
+      <meshStandardMaterial color={colour} />
+      <lineSegments geometry={edges} raycast={() => null}>
+        <lineBasicMaterial color={colour} />
+      </lineSegments>
+    </mesh>
+  );
   return (
     <>
-      {model ? (
-        <primitive object={model} />
+      {thing.blok || model ? (
+        <FitToExtent extent={thing.extent} fallback={box}>
+          {thing.blok ? <AgentBlok id={thing.blok} /> : model ? <primitive object={model} /> : null}
+        </FitToExtent>
       ) : (
-        <mesh position={[0, height / 2, 0]}>
-          <boxGeometry args={[width, height, depth]} />
-          <meshStandardMaterial color={colour} />
-          <lineSegments geometry={edges} raycast={() => null}>
-            <lineBasicMaterial color={colour} />
-          </lineSegments>
-        </mesh>
+        box
       )}
       {slots
         .filter((slot) => !slot.dynamic && isAffine(slot.affineMatrix))
@@ -68,7 +74,7 @@ const Body = ({ thing, slots }: { thing: ThingLike; slots: readonly SlotLike[] }
 export const ThingModelView = ({ thing, slots }: { thing: ThingLike; slots: readonly SlotLike[] }) => {
   useKeepTabLive();
   const visible = useTabVisible();
-  const [width, height, depth] = boxOf(thing.footprint);
+  const [width, height, depth] = boxOf(thing.extent);
   const size = Math.max(width, height, depth);
   // Far enough to see all of it, from a little above and to the side.
   const distance = Math.max(0.6, size * 2.2);
@@ -82,7 +88,9 @@ export const ThingModelView = ({ thing, slots }: { thing: ThingLike; slots: read
       <directionalLight position={[3, 6, 4]} intensity={1.5} />
       <directionalLight position={[-4, 3, -2]} intensity={0.5} />
       <Floor size={size} />
-      <Body thing={thing} slots={slots} />
+      <BlokStageScope>
+        <Body thing={thing} slots={slots} />
+      </BlokStageScope>
       <OrbitControls makeDefault enableDamping target={[0, height / 2, 0]} mouseButtons={NAVIGATE_BUTTONS_3D} />
     </Canvas>
   );

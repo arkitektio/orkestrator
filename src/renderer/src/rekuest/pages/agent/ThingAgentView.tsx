@@ -1,3 +1,4 @@
+import { useDialog } from "@/core/dialogs/registry";
 import { RekuestAgent, RekuestSpace, RekuestTask } from "@/core/linkers";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
@@ -39,13 +40,13 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 /** The thing's design and where it comes from, in the Info tab. */
 const ThingFacts = ({ agent, thing }: { agent: AgentFragment; thing: ThingAgentFragment | undefined }) => {
   const design = thing?.thing;
-  const [width, height, depth] = boxOf(design?.footprint);
+  const [width, height, depth] = boxOf(thing?.extent);
   return (
     <div className="flex flex-col gap-4">
       {design?.label && <Fact label="Label">{design.label}</Fact>}
       {design?.description && <Fact label="Description">{design.description}</Fact>}
       <Fact label="Size">
-        {design?.footprint ? `${mm(width)} × ${mm(depth)} × ${mm(height)} mm (width × depth × height)` : "Not known yet: give it one on a room's stage"}
+        {thing?.extent ? `${mm(width)} × ${mm(depth)} × ${mm(height)} mm (width × depth × height)` : "Not known yet: give it one on a room's stage"}
       </Fact>
       {design?.model && <Fact label="Model">A 3D model is uploaded</Fact>}
       {(design?.source?.vendor || design?.source?.part) && (
@@ -80,8 +81,18 @@ const ThingFacts = ({ agent, thing }: { agent: AgentFragment; thing: ThingAgentF
 const AgentName = ({ id }: { id: string }) => <StructureDisplay identifier="@rekuest/agent" id={id} variant="inline" />;
 
 /** Where the thing is now: the room, what carries it and in which slot, and whether a move is under way. */
-export const WhereNow = ({ placement }: { placement: AgentPlacementFragment | undefined }) => {
-  if (!placement) return <p className="text-sm text-muted-foreground">Not in any room yet.</p>;
+export const WhereNow = ({ placement, agent }: { placement: AgentPlacementFragment | undefined; agent: { id: string; name: string } }) => {
+  const { openDialog } = useDialog();
+  if (!placement) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Not in any room yet.{" "}
+        <button type="button" className="text-foreground underline-offset-2 hover:underline" onClick={() => openDialog("placeinspace", { agent })}>
+          Place in a space…
+        </button>
+      </p>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
       <MapPin className="size-4 text-muted-foreground" />
@@ -247,7 +258,7 @@ export const ThingAgentView = ({ agent, actions }: { agent: AgentFragment; actio
       <div className="relative h-full w-full overflow-hidden">
         {thing && (
           <div className="absolute inset-y-0 right-0 left-[min(540px,45%)] z-0">
-            <ThingModelView thing={{ model: design?.model, footprint: design?.footprint }} slots={thing.slots} />
+            <ThingModelView thing={{ model: design?.model, extent: thing.extent, blok: thing.defaultBlok?.id }} slots={thing.slots} />
             <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-32 bg-linear-to-r from-background to-transparent" />
           </div>
         )}
@@ -257,7 +268,7 @@ export const ThingAgentView = ({ agent, actions }: { agent: AgentFragment; actio
               <h1 className="scroll-m-20 text-2xl font-bold tracking-tight lg:text-4xl">{agent.name}</h1>
               {design?.label && <Badge variant="outline">{design.label}</Badge>}
             </div>
-            <WhereNow placement={thing?.placements[0]} />
+            <WhereNow placement={thing?.placements[0]} agent={agent} />
           </div>
           <UpcomingBookings agent={agent.id} resource={thing?.resource?.id} />
           <Moves agent={agent} />

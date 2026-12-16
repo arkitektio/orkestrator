@@ -18,13 +18,17 @@ fragment SpacePlacement on Placement {
     name
     connected
     kind
-    # Whether it can be put down: it has a size, a model or a 3D view.
+    # Whether it can be put down: it has an extent.
     placeable
-    # A thing is drawn on the room's stage by its model, else as the box of its footprint.
+    # The box it takes, its origin the base centre: its scene blok is drawn fitted into it.
+    extent
+    # How it looks: its default scene blok (a thing's uploaded model is one), else its box.
+    defaultBlok(context: SCENE) {
+      id
+    }
     thing {
       id
       label
-      footprint
       model
       dynamicSlots
     }

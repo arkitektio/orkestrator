@@ -12,12 +12,14 @@ import {
   useResetPlacementMutation,
   useSavePlacementMutation,
   useSpaceByReferenceQuery,
+  useAgentExtentQuery,
   type ListMaterializedBlokFragment,
 } from '@/rekuest/api/graphql';
 import MaterializedBlokRenderer from '@/rekuest/components/MaterializedBlokRenderer';
 import {useAllOffsetPages} from '@/rekuest/hooks/useOffsetPages';
 import {fromMatrix4} from '@/core/model/affine';
 import {worldPoses} from '@/rekuest/components/space/stageMath';
+import {FitToExtent} from '@/rekuest/components/space/AgentLook';
 
 /**
  * The rooms an action's `<Space room=...>` blok places its run's dependencies
@@ -75,15 +77,21 @@ const PlacedView = ({id, name}: {id: string; name: string}) => {
   return <MaterializedBlokRenderer embedded surfaceId={`room-${id}`} materializedBlok={data.materializedBlok} />;
 };
 
-/** An agent drawn by its own scene blok, inside the scene that is open. */
+/** An agent drawn by its own scene blok, inside the scene that is open, fitted into its extent (RFC-2). */
 const AgentScene = ({agentId, named}: {agentId: string; named: string | null}) => {
   const views = useSceneViews();
+  const {data: extent} = useAgentExtentQuery({variables: {id: agentId}});
   const view = agentSceneView(agentId, views, named);
   useSceneNotice(
     views !== NO_VIEWS && !view ? (named ? `No scene blok "${named}"` : 'A device without a 3D view') : null,
     named ? `The agent ${agentId} declares no scene blok named "${named}".` : `The agent ${agentId} declares no scene blok to draw it with.`,
   );
-  return view ? <PlacedView id={view.id} name={view.name || view.blok.name} /> : null;
+  if (!view) return null;
+  return (
+    <FitToExtent extent={extent?.agent.extent}>
+      <PlacedView id={view.id} name={view.name || view.blok.name} />
+    </FitToExtent>
+  );
 };
 
 /** The room a `Space` names, as the server keeps it; a viewer who keeps a pose keeps it for everyone. */

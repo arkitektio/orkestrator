@@ -575,7 +575,12 @@ export type Agent = {
   description?: Maybe<Scalars['String']['output']>;
   /** Device associated with the agent, via its client (if any). */
   device?: Maybe<Device>;
-  /** [x, y, z] in meters: the box it takes in a room, as its app declared it. */
+  /** [x, y, z] in meters: the box it takes in a room, its origin the base centre of its frame (Y up, +Z front). As its app declared it, as it was given (a thing), or a person's. Its default scene blok is drawn fitted into it. Null: it cannot be placed. */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /**
+   * The box its app declared: its extent.
+   * @deprecated Read extent, which is also a thing's and a person's.
+   */
   footprint?: Maybe<Array<Scalars['Float']['output']>>;
   /** What this agent's machine has, as stated on its last registration; null for an agent that never said. */
   hardware?: Maybe<AgentHardware>;
@@ -607,7 +612,7 @@ export type Agent = {
   organization: Organization;
   /** Check if this agent is pinned by the current user. */
   pinned: Scalars['Boolean']['output'];
-  /** Whether it can be put in a room: it has a footprint or a default scene blok (a thing: a model or a footprint). */
+  /** Whether it can be put in a room: it has an extent. */
   placeable: Scalars['Boolean']['output'];
   /** Placements associated with this agent. */
   placements: Array<Placement>;
@@ -841,6 +846,8 @@ export type AgentFilter = {
   madeFrom?: InputMaybe<Scalars['String']['input']>;
   /** Filter by pinned agents */
   pinned?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Agents that can be put in a room (true): they have an extent, a person always; or those that cannot (false). */
+  placeable?: InputMaybe<Scalars['Boolean']['input']>;
   /** Agents meeting a port's descriptor constraints (a picker hands them in as $requires). The only descriptor of @rekuest/agent is @rekuest/supervisor; any other key is refused. */
   requires?: InputMaybe<Array<RequiresInput>>;
   /** Filter by name of the agents */
@@ -2444,6 +2451,8 @@ export type CreateThingInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** Things are put down anywhere on it (a bench top): each makes a slot where it lands */
   dynamicSlots?: InputMaybe<Scalars['Boolean']['input']>;
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** @deprecated Give extent. */
   footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
   /** Free text that filters lists and pickers ('holder') */
   label?: InputMaybe<Scalars['String']['input']>;
@@ -8312,7 +8321,10 @@ export type Thing = {
   description?: Maybe<Scalars['String']['output']>;
   /** Things are put down anywhere on it (a bench top): each makes a slot where it lands */
   dynamicSlots: Scalars['Boolean']['output'];
-  /** [x, y, z] in meters: the box it takes. Null: fit unchecked */
+  /**
+   * [x, y, z] in meters: the box it takes. Null: fit unchecked
+   * @deprecated Read its agent's extent.
+   */
   footprint?: Maybe<Array<Scalars['Float']['output']>>;
   id: Scalars['ID']['output'];
   /** Free text that filters lists and pickers ('holder') */
@@ -8330,7 +8342,12 @@ export type ThingDesign = {
   __typename?: 'ThingDesign';
   /** What a thing made from it remembers (createThing madeFrom; filter agents by madeFrom) */
   designHash: Scalars['String']['output'];
-  /** [x, y, z] in meters: the box it takes */
+  /** [x, y, z] in meters: the box it takes, its origin the base centre */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /**
+   * [x, y, z] in meters: the box it takes
+   * @deprecated Read extent.
+   */
   footprint?: Maybe<Array<Scalars['Float']['output']>>;
   /** Filters pickers ('holder') */
   label?: Maybe<Scalars['String']['output']>;
@@ -8650,6 +8667,8 @@ export type UpdateThingInput = {
   agent: Scalars['ID']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   dynamicSlots?: InputMaybe<Scalars['Boolean']['input']>;
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** @deprecated Give extent. */
   footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
   label?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
@@ -9117,7 +9136,7 @@ export type ListMemoryShelveFragment = { __typename?: 'MemoryShelve', id: string
 
 export type PlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string } };
 
-export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null };
+export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null };
 
 export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
 
@@ -9247,7 +9266,7 @@ export type ListShortcutFragment = { __typename?: 'Shortcut', id: string, name: 
 
 export type ShortcutPinFragment = { __typename?: 'Shortcut', id: string, pinned: boolean };
 
-export type SpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> };
+export type SpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> };
 
 export type ListSpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null };
 
@@ -9325,7 +9344,7 @@ export type TestResultFragment = { __typename?: 'TestResult', id: string, passed
 
 export type ListTestResultFragment = { __typename?: 'TestResult', id: string, passed: boolean, implementation: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, tester: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, case: { __typename?: 'TestCase', id: string } };
 
-export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> };
+export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> };
 
 export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
 
@@ -9839,7 +9858,7 @@ export type SavePlacementMutationVariables = Exact<{
 }>;
 
 
-export type SavePlacementMutation = { __typename?: 'Mutation', savePlacement: { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null } };
+export type SavePlacementMutation = { __typename?: 'Mutation', savePlacement: { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null } };
 
 export type ResetPlacementMutationVariables = Exact<{
   input: ResetPlacementInput;
@@ -9874,14 +9893,14 @@ export type CreateThingMutationVariables = Exact<{
 }>;
 
 
-export type CreateThingMutation = { __typename?: 'Mutation', createThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type CreateThingMutation = { __typename?: 'Mutation', createThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type UpdateThingMutationVariables = Exact<{
   input: UpdateThingInput;
 }>;
 
 
-export type UpdateThingMutation = { __typename?: 'Mutation', updateThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type UpdateThingMutation = { __typename?: 'Mutation', updateThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type AnswerBookingMutationVariables = Exact<{
   input: AnswerBookingInput;
@@ -10110,6 +10129,13 @@ export type AgentOpenTasksQueryVariables = Exact<{
 
 
 export type AgentOpenTasksQuery = { __typename?: 'Query', taskStats: { __typename?: 'TaskStats', count: number } };
+
+export type AgentExtentQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AgentExtentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, extent?: Array<number> | null } };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -10737,14 +10763,14 @@ export type SpaceQueryVariables = Exact<{
 }>;
 
 
-export type SpaceQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> } };
+export type SpaceQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> } };
 
 export type SpaceByReferenceQueryVariables = Exact<{
   room: Scalars['String']['input'];
 }>;
 
 
-export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> } | null };
+export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null }> } | null };
 
 export type GetStateQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -10920,7 +10946,7 @@ export type ThingsQueryVariables = Exact<{
 }>;
 
 
-export type ThingsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> }> };
+export type ThingsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> }> };
 
 export type MyBookingsQueryVariables = Exact<{
   openOnly?: Scalars['Boolean']['input'];
@@ -10934,7 +10960,7 @@ export type ThingAgentQueryVariables = Exact<{
 }>;
 
 
-export type ThingAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type ThingAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type ThingMovesQueryVariables = Exact<{
   agent: Scalars['ID']['input'];
@@ -14270,10 +14296,13 @@ export const SpacePlacementFragmentDoc = gql`
     connected
     kind
     placeable
+    extent
+    defaultBlok(context: SCENE) {
+      id
+    }
     thing {
       id
       label
-      footprint
       model
       dynamicSlots
     }
@@ -15010,13 +15039,16 @@ export const ThingAgentFragmentDoc = gql`
   name
   kind
   placeable
+  extent
+  defaultBlok(context: SCENE) {
+    id
+  }
   thing {
     id
     label
     description
     model
     madeFrom
-    footprint
     createdAt
     source {
       print
@@ -16066,6 +16098,14 @@ export const AgentOpenTasksDocument = gql`
     query AgentOpenTasks($agent: ID!) {
   taskStats(filters: {agent: $agent, isDone: false}) {
     count
+  }
+}
+    `;
+export const AgentExtentDocument = gql`
+    query AgentExtent($id: ID!) {
+  agent(id: $id) {
+    id
+    extent
   }
 }
     `;
@@ -17697,6 +17737,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     AgentOpenTasks(variables: AgentOpenTasksQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AgentOpenTasksQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<AgentOpenTasksQuery>({ document: AgentOpenTasksDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AgentOpenTasks', 'query', variables);
+    },
+    AgentExtent(variables: AgentExtentQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<AgentExtentQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<AgentExtentQuery>({ document: AgentExtentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'AgentExtent', 'query', variables);
     },
     MyAllowances(variables?: MyAllowancesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MyAllowancesQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MyAllowancesQuery>({ document: MyAllowancesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MyAllowances', 'query', variables);

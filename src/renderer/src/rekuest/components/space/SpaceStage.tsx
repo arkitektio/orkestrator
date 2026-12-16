@@ -15,7 +15,7 @@ import { cn } from "@/core/util/utils";
 import { useThemeColour } from "@arkitektio/bsx/renderer/bloks/scene/colour";
 import { Html, OrbitControls, TransformControls } from "@react-three/drei";
 import { Canvas, type ThreeEvent, createPortal, useThree } from "@react-three/fiber";
-import { ArrowDownToLine, Box, Check, ExternalLink, FileBox, Grid2x2, Move3d, RotateCcw, RotateCw, Scaling, Unlink, X } from "lucide-react";
+import { ArrowDownToLine, Box, Check, ExternalLink, FileBox, Grid2x2, MapPin, Move3d, RotateCcw, RotateCw, Scaling, Unlink, X } from "lucide-react";
 import * as React from "react";
 import * as THREE from "three";
 import { type SpaceFragment, type SpacePlacementFragment, useUpdateThingMutation } from "../../api/graphql";
@@ -41,10 +41,12 @@ import { TaughtRoutes } from "./TaughtRoutes";
 import { useRoomPlacing, whereaboutsOf } from "./useRoomPlacing";
 import { SlotMark } from "./SlotMark";
 import { useThingModel } from "./useThingModel";
+import { AgentBlok, BlokStageScope, FitToExtent } from "./AgentLook";
 
 /**
- * A room as a stage: what is positioned in it stands where it was left, a thing drawn as
- * its model, else the box of its footprint (a surface is a thing too).
+ * A room as a stage: what is positioned in it stands where it was left, each agent drawn by
+ * its default scene blok (a thing's uploaded model is one) fitted into its extent, else as the
+ * box of its extent (a surface is a thing too). Its origin is the base centre of the box.
  *
  * Everything rests by gravity: on the floor, or on the thing under it, sitting in one of its
  * slots. A thing with dynamic slots (a bench, a box) takes things anywhere on its top, each
@@ -139,7 +141,8 @@ type StageCallbacks = {
 };
 
 /** Whether a placement's size can be changed on the stage: a thing drawn as its box (a model has the size it was made with). */
-const resizable = (placement: Placement) => !!placement.agent.thing && !placement.agent.thing.model;
+/** A thing drawn as its box: one with a model or a scene blok is fitted into its extent instead. */
+const resizable = (placement: Placement) => !!placement.agent.thing && !placement.agent.thing.model && !placement.agent.defaultBlok;
 
 /** A gizmo at the scene's root: the stage's groups nest in what carries them, a gizmo must not. */
 const RootGizmo = (props: React.ComponentProps<typeof TransformControls>) => {
@@ -180,7 +183,7 @@ const StagedPlacement = ({
   }, [group, matrix]);
 
   const thing = placement.agent.thing;
-  const [width, height, depthSide] = boxOf(thing?.footprint);
+  const [width, height, depthSide] = boxOf(placement.agent.extent);
   // A new size is drawn by the box itself: the resize gizmo's stretch is let go.
   React.useLayoutEffect(() => {
     body?.scale.set(1, 1, 1);
@@ -190,14 +193,16 @@ const StagedPlacement = ({
   const colour = useThemeColour(armed ? "primary" : surface ? "muted-foreground" : "chart-2");
   const edges = React.useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depthSide)), [width, height, depthSide]);
   React.useEffect(() => () => edges.dispose(), [edges]);
-  const model = useThingModel(thing?.model);
+  const blok = placement.agent.defaultBlok?.id;
+  // A model that is no stored file has no blok: it is still drawn, fitted the same way.
+  const model = useThingModel(blok ? null : thing?.model);
   const mark = React.useMemo<CarrierMark>(() => ({ agent: placement.agent.id, carries }), [placement.agent.id, carries]);
-  // Its model's meshes are what a drop lands on, as the box is.
-  React.useEffect(() => {
-    model?.traverse((object) => {
-      if ((object as THREE.Mesh).isMesh) object.userData = { ...object.userData, ...mark };
-    });
-  }, [model, mark]);
+  // Its look's meshes are what a drop lands on, as the box is.
+  const marked = React.useCallback(
+    (meshes: readonly THREE.Mesh[]) => meshes.forEach((mesh) => (mesh.userData = { ...mesh.userData, ...mark })),
+    [mark],
+  );
+  const looks = !!blok || !!model;
 
   const doubleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
@@ -225,6 +230,16 @@ const StagedPlacement = ({
       if (!kept) body.scale.set(1, 1, 1);
     });
   };
+  const box = (
+    <mesh ref={setBody} position={[0, height / 2, 0]} onDoubleClick={doubleClick} onPointerDown={press} userData={mark}>
+      <boxGeometry args={[width, height, depthSide]} />
+      <meshStandardMaterial color={colour} transparent={surface || free} opacity={free ? 0.7 : surface ? 0.85 : 1} />
+      {/* A box's edges stretch with it while it is resized. */}
+      <lineSegments geometry={edges} raycast={() => null}>
+        <lineBasicMaterial color={colour} />
+      </lineSegments>
+    </mesh>
+  );
 
   // With "Show slots" every slot it has (an app's, a person's, a thing's, the spots made on a
   // bench); otherwise a carrier's fixed slots, only while something is dragged toward them.
@@ -238,20 +253,18 @@ const StagedPlacement = ({
   return (
     <>
       <group ref={setGroup} name={`placement:${placement.id}`}>
-        {model ? (
-          <primitive object={model} onDoubleClick={doubleClick} onPointerDown={press} />
+        {looks ? (
+          <group onDoubleClick={doubleClick} onPointerDown={press}>
+            {/* Its box stands in until its look has loaded (or when its model cannot be had). */}
+            <FitToExtent extent={placement.agent.extent} onFitted={marked} fallback={box}>
+              {blok ? <AgentBlok id={blok} /> : model ? <primitive object={model} /> : null}
+            </FitToExtent>
+          </group>
         ) : (
-          <mesh ref={setBody} position={[0, height / 2, 0]} onDoubleClick={doubleClick} onPointerDown={press} userData={mark}>
-            <boxGeometry args={[width, height, depthSide]} />
-            <meshStandardMaterial color={colour} transparent={surface || free} opacity={free ? 0.7 : surface ? 0.85 : 1} />
-            {/* A box's edges stretch with it while it is resized. */}
-            <lineSegments geometry={edges} raycast={() => null}>
-              <lineBasicMaterial color={colour} />
-            </lineSegments>
-          </mesh>
+          box
         )}
-        {/* A model shows its outline only while armed. */}
-        {model && armed && (
+        {/* A look shows its box's outline only while armed. */}
+        {looks && armed && (
           <lineSegments geometry={edges} position={[0, height / 2, 0]} raycast={() => null}>
             <lineBasicMaterial color={colour} />
           </lineSegments>
@@ -328,7 +341,7 @@ const useGrab = ({
         if (!moved && Math.hypot(pointer.clientX - start.x, pointer.clientY - start.y) < CLICK_SLOP_PX) return;
         moved = true;
         const hit = landing(stage.current, pointer, exclude);
-        seat = seatFor(placement.agent.id, placement.agent.thing?.footprint, hit, turn);
+        seat = seatFor(placement.agent.id, placement.agent.extent, hit, turn);
         const world = typeof seat === "string" ? new THREE.Matrix4().compose(hit.point, turn, new THREE.Vector3(1, 1, 1)) : seat.world;
         const parent = group.parent;
         parent?.updateWorldMatrix(true, false);
@@ -392,11 +405,13 @@ export const SpaceStage = ({
   room,
   onAddSurface,
   onAddModel,
+  onAddAgent,
 }: {
   space: SpaceFragment;
   room: string;
   onAddSurface: () => void;
   onAddModel: () => void;
+  onAddAgent: () => void;
 }) => {
   useKeepTabLive();
   const visible = useTabVisible();
@@ -524,7 +539,7 @@ export const SpaceStage = ({
   const resize = React.useCallback(
     async (placement: Placement, footprint: [number, number, number]) => {
       try {
-        await updateThing({ variables: { input: { agent: placement.agent.id, footprint } } });
+        await updateThing({ variables: { input: { agent: placement.agent.id, extent: footprint } } });
         return true;
       } catch (error) {
         reportErrorAs(`Couldn't resize ${placement.agent.name}`)(error);
@@ -550,7 +565,7 @@ export const SpaceStage = ({
         const here = space.placements.find((placement) => placement.agent.id === agent.id);
         // A thing from elsewhere: its size is checked by the server, as it is not known here.
         const at = { ...hit, point: new THREE.Vector3().copy(spread(hit.point, index)) };
-        const seat = seatFor(agent.id, here?.agent.thing?.footprint, at, yawOf(world.get(agent.id)), claimed);
+        const seat = seatFor(agent.id, here?.agent.extent, at, yawOf(world.get(agent.id)), claimed);
         if (typeof seat === "string") {
           toast.error(`${agent.label ?? "It"}: ${seat}`);
           return;
@@ -584,7 +599,7 @@ export const SpaceStage = ({
         const kept = seatFromLocal(placement, local);
         void place(placement.agent.id, kept.pose, placement.role, kept.seat).catch(reportErrorAs(`Couldn't move ${placement.agent.name}`));
       },
-      onResized: (placement, scale) => resize(placement, resized(placement.agent.thing?.footprint, scale)),
+      onResized: (placement, scale) => resize(placement, resized(placement.agent.extent, scale)),
     }),
     [armed, held, isFree, isOver, place, resize, showSlots, target],
   );
@@ -621,7 +636,7 @@ export const SpaceStage = ({
     if (!pose || !stage.current) return;
     const base = new THREE.Vector3().setFromMatrixPosition(pose);
     const hit = settle(stage.current.scene, base, carriedBy(staged, placement.agent.id));
-    const seat = seatFor(placement.agent.id, placement.agent.thing?.footprint, hit, yawOf(pose));
+    const seat = seatFor(placement.agent.id, placement.agent.extent, hit, yawOf(pose));
     if (typeof seat === "string") {
       toast.error(seat);
       return;
@@ -680,7 +695,7 @@ export const SpaceStage = ({
       } else if (armed.tool === "resize" && resizable(chosen) && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         event.preventDefault();
         const factor = 1 + sign * (event.shiftKey ? 0.25 : 0.05);
-        const footprint = resized(chosen.agent.thing?.footprint, { x: factor, y: factor, z: factor });
+        const footprint = resized(chosen.agent.extent, { x: factor, y: factor, z: factor });
         once(() => resize(chosen, footprint));
       }
       return;
@@ -728,7 +743,9 @@ export const SpaceStage = ({
         <directionalLight position={[-4, 3, -2]} intensity={0.5} />
         <RoomGrid />
         <OrbitControls makeDefault enableDamping mouseButtons={NAVIGATE_BUTTONS_3D} />
-        <StagedRoom roots={roots} childrenOf={childrenOf} callbacks={callbacks} grab={{ stage, placements: staged, seatFor, onSeat, setTarget, setHeld }} />
+        <BlokStageScope>
+          <StagedRoom roots={roots} childrenOf={childrenOf} callbacks={callbacks} grab={{ stage, placements: staged, seatFor, onSeat, setTarget, setHeld }} />
+        </BlokStageScope>
         <TaughtRoutes space={space.id} world={world} />
       </Canvas>
 
@@ -740,6 +757,10 @@ export const SpaceStage = ({
         <Button size="sm" variant="outline" className="h-8 bg-background/90" onClick={onAddModel}>
           <FileBox className="size-4" />
           Add from model
+        </Button>
+        <Button size="sm" variant="outline" className="h-8 bg-background/90" title="Put a thing, a person or an app of the lab in this room" onClick={onAddAgent}>
+          <MapPin className="size-4" />
+          Add agent
         </Button>
         <Button
           size="sm"
@@ -768,7 +789,7 @@ export const SpaceStage = ({
 
       {staged.length === 0 ? (
         <p className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-sm text-muted-foreground">
-          Drag a thing here from the sidebar or the Things page, or add a box.
+          Drag a thing here from the sidebar or the Things page, add a box, or add an agent.
         </p>
       ) : (
         !chosen && <p className="pointer-events-none absolute bottom-3 left-3 text-xs text-muted-foreground">Double-click a thing to move, turn or resize it.</p>
@@ -849,7 +870,7 @@ export const SpaceStage = ({
               </Button>
             </>
           )}
-          {armed.tool === "resize" && <SizeFields key={chosen.agent.id} footprint={chosen.agent.thing?.footprint} onSize={(footprint) => void resize(chosen, footprint)} />}
+          {armed.tool === "resize" && <SizeFields key={chosen.agent.id} footprint={chosen.agent.extent} onSize={(footprint) => void resize(chosen, footprint)} />}
           <span className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex" aria-hidden>
             <Kbd>M</Kbd>
             <Kbd>R</Kbd>

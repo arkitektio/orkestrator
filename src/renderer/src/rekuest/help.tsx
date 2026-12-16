@@ -153,7 +153,7 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="One person in the lab, as tasks see them: what is waiting on them, what they are booked for, and what they did and started lately."
       steps={[
-        <>Read where they are under their name, when they were put in a room. Click the room to open it.</>,
+        <>Read where they are under their name, when they were put in a room. Click the room to open it. To put them in one, choose <b>Place in a space…</b> from their menu and pick the space.</>,
         <>Under <b>Waiting on them</b> are the tasks given to them and not done yet: planned for later, waiting for their answer, or under way. Click one to open it.</>,
         <>Under <b>Coming up</b> are the tasks that book them in the next 60 days, with how they answered: <b>Accepted</b>, <b>Declined</b>, or <b>Not answered</b>. "The task waits" means it does not start until they accept. Nothing is shown when nothing books them.</>,
         <><b>Done lately</b> lists the tasks they finished, the last first. <b>Started lately</b> lists what they started themselves, and on which app or person.</>,
@@ -170,6 +170,7 @@ export const REKUEST_HELP = {
         <>Under <b>Latest moves</b>, each row is one move: put down by a person on a room's stage, or carried by a workflow. Click a move to open it, or the workflow's name to see the run that moved it.</>,
         <>Drag in the view on the right to turn the thing and look at it. A thing with a model shows it; one without shows its box, with its fixed slots outlined.</>,
         <>Open the <b>Info</b> tab of the sidebar for its size, label, vendor and slots, and the links to its actions and all its tasks.</>,
+        <>To put it in a room, choose <b>Place in a space…</b> from its menu, pick the space (or make a <b>New space</b>) and press <b>Place</b>. It is put down on a free spot of the floor there, and the room opens.</>,
         <>To move it, open its room from the top and use the stage there. Each time you are done with a thing on the stage, the move is added here.</>,
       ]}
     />
@@ -791,6 +792,8 @@ export const REKUEST_HELP = {
         <>Drag a thing from the <b>Things</b> tab of the sidebar (or a thing's card on the Things page) onto the stage. It lands where you let go: on the floor, or on the thing under it, and moves with that thing from then on.</>,
         <>Press <b>Add box</b> for a surface such as a bench or a shelf: give its name and size in millimeters. Things can be put down anywhere on its top.</>,
         <>Press <b>Add from model</b> to add one drawn by a 3D model instead: choose a .glb file (in meters), check its size, and press <b>Add</b>. The file is uploaded as the thing's model, and things can be put down on it as on a box.</>,
+        <>Press <b>Add agent</b> (or <b>Add a person or app</b> in the sidebar) to put any agent of the lab in this room: a thing, a person or an app. Search for it by name, pick it, and press <b>Place</b>. It is put down on a free spot of the floor, from where you move it. Only agents with a size are listed, a person always; an agent is in one room at a time, so it leaves the room it was in.</>,
+        <>Each agent is drawn by its 3D view (a thing's uploaded model is one), scaled to fit its size, standing on the middle of its base. One without a 3D view is drawn as its box.</>,
         <>Click and drag anywhere to look around: a single click never changes anything.</>,
         <>Double-click a thing to open its menu: <b>Move</b>, <b>Turn</b>, <b>Resize</b> (a box without a model), <b>Detach</b>, <b>Open its page</b> or <b>Take out</b>. Press <b>Done</b> or Escape when you are finished.</>,
         <>In <b>Move</b>, drag the thing onto another spot, another thing or the floor. While you drag, a thing with fixed slots, such as a rack, shows them as outlines: what you drop on it goes into the nearest free slot it fits, and that slot is drawn bold.</>,

@@ -165,7 +165,7 @@ export const PersonAgentView = ({ agent, actions }: { agent: AgentFragment; acti
           <StructureDisplay identifier="@lok/user" id={agent.user.sub} variant="avatar" />
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="scroll-m-20 truncate text-2xl font-bold tracking-tight lg:text-4xl">{agent.name}</h1>
-            {data && <WhereNow placement={data.agent.placements[0]} />}
+            {data && <WhereNow placement={data.agent.placements[0]} agent={agent} />}
           </div>
         </div>
         <div className="grid grid-cols-1 gap-x-10 gap-y-6 xl:grid-cols-2">

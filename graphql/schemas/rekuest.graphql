@@ -689,9 +689,12 @@ type Agent {
   device: Device
 
   """
-  [x, y, z] in meters: the box it takes in a room, as its app declared it.
+  [x, y, z] in meters: the box it takes in a room, its origin the base centre of its frame (Y up, +Z front). As its app declared it, as it was given (a thing), or a person's. Its default scene blok is drawn fitted into it. Null: it cannot be placed.
   """
-  footprint: [Float!]
+  extent: [Float!]
+
+  """The box its app declared: its extent."""
+  footprint: [Float!] @deprecated(reason: "Read extent, which is also a thing's and a person's.")
 
   """
   What this agent's machine has, as stated on its last registration; null for an agent that never said.
@@ -742,9 +745,7 @@ type Agent {
   """Check if this agent is pinned by the current user."""
   pinned: Boolean!
 
-  """
-  Whether it can be put in a room: it has a footprint or a default scene blok (a thing: a model or a footprint).
-  """
+  """Whether it can be put in a room: it has an extent."""
   placeable: Boolean!
 
   """Placements associated with this agent."""
@@ -1003,6 +1004,11 @@ input AgentFilter {
 
   """Filter by pinned agents"""
   pinned: Boolean
+
+  """
+  Agents that can be put in a room (true): they have an extent, a person always; or those that cannot (false).
+  """
+  placeable: Boolean
 
   """
   Agents meeting a port's descriptor constraints (a picker hands them in as $requires). The only descriptor of @rekuest/agent is @rekuest/supervisor; any other key is refused.
@@ -3300,7 +3306,8 @@ input CreateThingInput {
   Things are put down anywhere on it (a bench top): each makes a slot where it lands
   """
   dynamicSlots: Boolean = false
-  footprint: [Float!] = null
+  extent: [Float!] = null
+  footprint: [Float!] = null @deprecated(reason: "Give extent.")
 
   """Free text that filters lists and pickers ('holder')"""
   label: String = null
@@ -9857,7 +9864,7 @@ type Thing {
   dynamicSlots: Boolean!
 
   """[x, y, z] in meters: the box it takes. Null: fit unchecked"""
-  footprint: [Float!]
+  footprint: [Float!] @deprecated(reason: "Read its agent's extent.")
   id: ID!
 
   """Free text that filters lists and pickers ('holder')"""
@@ -9882,8 +9889,11 @@ type ThingDesign {
   """
   designHash: String!
 
+  """[x, y, z] in meters: the box it takes, its origin the base centre"""
+  extent: [Float!]
+
   """[x, y, z] in meters: the box it takes"""
-  footprint: [Float!]
+  footprint: [Float!] @deprecated(reason: "Read extent.")
 
   """Filters pickers ('holder')"""
   label: String
@@ -10268,7 +10278,8 @@ input UpdateThingInput {
   agent: ID!
   description: String = null
   dynamicSlots: Boolean = null
-  footprint: [Float!] = null
+  extent: [Float!] = null
+  footprint: [Float!] = null @deprecated(reason: "Give extent.")
   label: String = null
   model: String = null
   name: String = null

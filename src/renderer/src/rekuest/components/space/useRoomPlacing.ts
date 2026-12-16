@@ -41,9 +41,9 @@ export const whereaboutsOf = (placement: Pick<SpacePlacementFragment, "affineMat
   placement ? JSON.stringify([placement.on?.id ?? null, placement.slot?.id ?? null, placement.affineMatrix ?? null]) : "";
 
 /**
- * Putting agents down in one room, and taking them out. The server keeps a thing in one
- * place (put down here, it leaves every other room) and takes what sits on a thing out
- * with it.
+ * Putting agents down in one room, and taking them out. The server keeps every agent in one
+ * room at a time (put down here, it leaves every other room) and takes what sits on a thing
+ * out with it.
  *
  * A hand move is written live (`place`, so the stage follows every drag and nudge) and kept
  * in the thing's history once it is done (`record`): a `place` task on the thing, as a robot's

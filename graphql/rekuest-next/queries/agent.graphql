@@ -81,3 +81,11 @@ query AgentOpenTasks($agent: ID!) {
     count
   }
 }
+
+# The box an agent takes in a room, its origin the base centre: its scene blok is drawn fitted into it.
+query AgentExtent($id: ID!) {
+  agent(id: $id) {
+    id
+    extent
+  }
+}

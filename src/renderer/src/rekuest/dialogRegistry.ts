@@ -30,6 +30,7 @@ import { PlanDialog } from "./components/calendar/PlanDialog";
 import { CreateSpaceDialog } from "./dialogs/CreateSpaceDialog";
 import { AddSurfaceDialog } from "./dialogs/AddSurfaceDialog";
 import { AddModelDialog } from "./dialogs/AddModelDialog";
+import { PlaceInSpaceDialog } from "./dialogs/PlaceInSpaceDialog";
 
 /**
  * rekuest's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -51,6 +52,8 @@ export const REKUEST_DIALOGS = {
   addsurface: AddSurfaceDialog,
   // a thing of a room drawn by a .glb model, uploaded as the thing's model
   addmodel: AddModelDialog,
+  // an agent (a thing, a person, an app) put down in a room: the room picked from the agent, or the agent from the room
+  placeinspace: PlaceInSpaceDialog,
   // an action or one implementation (`target`); a stacked form: one argument
   // per row reads better than a page-wide strip
   assign: prefersSize("medium", AssignDialog),

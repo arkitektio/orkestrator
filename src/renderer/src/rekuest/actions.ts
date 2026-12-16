@@ -96,7 +96,7 @@ import { createBlokFromAgents } from './lib/createBlokFromAgents'
 import type { ModuleServices } from '@/core/connection/arkitekt/host'
 import { buildDeleteAction } from '@/core/smart/localactions/builders/deleteAction'
 import { Action } from '@/core/smart/localactions/LocalActionProvider'
-import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, Shuffle, ShieldCheck, ToggleLeft, Trash2, Upload, UserCheck, Zap } from 'lucide-react'
+import { AlarmClock, Ban, Unplug, Blocks, Bookmark, Code, Copy, Download, Eraser, FastForward, Hash, History, LogOut, MapPin, PauseCircle, Pencil, Pin, Play, RefreshCw, RotateCcw, Share, Share2, Shuffle, ShieldCheck, ToggleLeft, Trash2, Upload, UserCheck, Zap } from 'lucide-react'
 import { toast } from "@/core/notify";
 import { REKUEST_ADMIN } from './roles'
 import { isPausable, isResumable } from '@/rekuest/lib/taskStatus'
@@ -154,6 +154,17 @@ export const REKUEST_ACTIONS: Record<string, RekuestAction> = {
       dialog.openDialog('askreview', {
         subjects: state.left.map((item) => ({ identifier: item.identifier, id: item.id })),
       })
+    },
+  },
+  'rekuest-place-in-space': {
+    title: 'Place in a space…',
+    description: 'Put it down in a room of the lab (a thing, a person or an app), then move it where it belongs on the stage',
+    icon: MapPin,
+    conditions: only('@rekuest/agent'),
+    execute: async ({ state, dialog }) => {
+      const agent = state.left.find((item) => item.identifier === '@rekuest/agent')
+      if (!agent?.id) throw new Error('No agent selected')
+      dialog.openDialog('placeinspace', { agent: { id: agent.id, name: agent.label } })
     },
   },
   'rekuest-update-agent': {
