@@ -16,6 +16,8 @@ import {
 } from '@/rekuest/api/graphql';
 import MaterializedBlokRenderer from '@/rekuest/components/MaterializedBlokRenderer';
 import {useAllOffsetPages} from '@/rekuest/hooks/useOffsetPages';
+import {fromMatrix4} from '@/core/model/affine';
+import {worldPoses} from '@/rekuest/components/space/stageMath';
 
 /**
  * The rooms an action's `<Space room=...>` blok places its run's dependencies
@@ -33,11 +35,6 @@ const URI = /^[a-z][a-z0-9+.-]*:/;
 /** The reference a blok's `room` is kept under: as written for a URI, else scoped to `app` (`app/<identifier>/<key>`). */
 export const roomReference = (room: string, app: string | null | undefined): string =>
   URI.test(room) ? room : `app/${app ?? 'unknown'}/${room}`;
-
-const isPose = (value: unknown): value is BlokPose =>
-  Array.isArray(value) &&
-  value.length === 4 &&
-  value.every(row => Array.isArray(row) && row.length === 4 && row.every(cell => typeof cell === 'number'));
 
 const NO_VIEWS: readonly ListMaterializedBlokFragment[] = [];
 
@@ -96,8 +93,11 @@ const useServerRoom = (reference: string): BlokRoom => {
   const [save] = useSavePlacementMutation({refetchQueries, awaitRefetchQueries: true});
   const [reset] = useResetPlacementMutation({refetchQueries});
   const placements = data?.spaceByReference?.placements;
+  // Where each stands in the room: a thing in a slot of another is posed from that one, so
+  // its pose is composed through what carries it. A blok's gizmo keeps a room pose again
+  // (savePlacement without a slot takes it out of the slot).
   const poses = React.useMemo(
-    () => new Map((placements ?? []).flatMap(placement => (isPose(placement.affineMatrix) ? [[placement.agent.id, placement.affineMatrix] as const] : []))),
+    () => new Map([...worldPoses(placements ?? [])].map(([agent, pose]) => [agent, fromMatrix4(pose) as BlokPose] as const)),
     [placements],
   );
   return React.useMemo<BlokRoom>(

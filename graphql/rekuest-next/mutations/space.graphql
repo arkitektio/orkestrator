@@ -10,3 +10,10 @@ mutation SavePlacement($input: SavePlacementInput!) {
 mutation ResetPlacement($input: ResetPlacementInput!) {
   resetPlacement(input: $input)
 }
+
+# A new room, empty until something is placed in it; its reference is made from the name.
+mutation CreateSpace($input: CreateSpaceInput!) {
+  createSpace(input: $input) {
+    ...ListSpace
+  }
+}

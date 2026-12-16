@@ -67,7 +67,8 @@ export const REKUEST_HELP = {
       steps={[
         <>Drag along a day's time, or double-click it, to plan a task there: pick who, then what they should do.</>,
         <>Click <b>Plan</b> to plan one at any time.</>,
-        <>Use <b>Person</b> and <b>App</b> to show one person's or one app's tasks (or all people's, all apps'). Set both to see the two together.</>,
+        <>Use <b>Person</b> and <b>App</b> to show the tasks one person or one app is in (or all people's, all apps'): the tasks they run, and those that book them, name them in a setting or need them. Set both to see the two together.</>,
+        <>Use <b>Thing</b> to show only the tasks a thing of the lab is in, such as a bench or a vibratome: those that book it, name it in a setting or need it. It narrows the other filters: with a person picked as well, you see that person's tasks with that thing.</>,
         <>Use <b>Booking</b> to show only the tasks that book one thing (a setup).</>,
         <>With <b>Runs</b> on, each day shows how many runs people started then (never their child tasks); click it for the list. With a person picked, only theirs.</>,
       ]}
@@ -93,9 +94,20 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="The lab's physical things: holders, benches, instruments. Each can be booked, carried and placed in a room; none of them acts."
       steps={[
-        <><b>New thing</b> adds one: a name, a label that groups it (“holder”), and how to get another (a vendor, or a file to print).</>,
+        <><b>New thing</b> opens a page to add one: its name and the space it is in.</>,
         <>Use <b>Label</b> to show one kind of thing only.</>,
-        <>Click a thing to open it: its bookings, and where it was placed last.</>,
+        <>Click a thing to open it: its bookings, and where it was placed last. The space it is in shows on its card.</>,
+      ]}
+    />
+  ),
+  newThing: (
+    <PageHelp
+      intro="Add a physical thing of the lab: a holder, a bench, an instrument. It can be booked and placed, and never acts."
+      steps={[
+        <>Type its <b>Name</b>, what the lab calls it (“Vibratome 2”).</>,
+        <>Pick the <b>Space</b> it is in, or press <b>New space</b> to make the room first. Where in the room it stands is not known yet: say it later.</>,
+        <>Open <b>More about it</b> for a label that groups it (“holder”), its slots, its size, and how to get another (a vendor and part, or a file to print).</>,
+        <>Press <b>Create</b>: the new thing opens.</>,
       ]}
     />
   ),
@@ -134,6 +146,31 @@ export const REKUEST_HELP = {
         <>The dot next to the name is green when the agent is online and red when it is offline, with the time it was last seen.</>,
         <>A <b>Blocked</b> badge means the agent has been blocked. <b>Unblock Agent</b> in the menu at the right end of the header lifts it.</>,
         <>A <b>Supervised by</b> badge names the app that controls the agent’s lifecycle, for example the plugin engine that started its container. Its actions on the agent (stop, start, restart, …) are under <b>Supervisor</b> in the menu at the right end of the header. The agent says this about itself; the supervisor checks before it acts.</>,
+      ]}
+    />
+  ),
+  person: (
+    <PageHelp
+      intro="One person in the lab, as tasks see them: what is waiting on them, what they are booked for, and what they did and started lately."
+      steps={[
+        <>Read where they are under their name, when they were put in a room. Click the room to open it.</>,
+        <>Under <b>Waiting on them</b> are the tasks given to them and not done yet: planned for later, waiting for their answer, or under way. Click one to open it.</>,
+        <>Under <b>Coming up</b> are the tasks that book them in the next 60 days, with how they answered: <b>Accepted</b>, <b>Declined</b>, or <b>Not answered</b>. "The task waits" means it does not start until they accept. Nothing is shown when nothing books them.</>,
+        <><b>Done lately</b> lists the tasks they finished, the last first. <b>Started lately</b> lists what they started themselves, and on which app or person.</>,
+        <>Open the <b>Info</b> tab of the sidebar for their account and the links to what can be asked of them and all their tasks.</>,
+      ]}
+    />
+  ),
+  thing: (
+    <PageHelp
+      intro="One thing in the lab, such as a bench, a rack or a vibratome: where it is now, how it got there, and what it looks like."
+      steps={[
+        <>Read where it is at the top: its room, and what it sits on. Click either to open it.</>,
+        <>Under <b>Coming up</b> are the tasks that will take it in the next 60 days, a workflow's step that needs it included, with when and for whom. A <b>Clashes</b> badge means something else takes it at the same time. Nothing is shown when nothing is booked.</>,
+        <>Under <b>Latest moves</b>, each row is one move: put down by a person on a room's stage, or carried by a workflow. Click a move to open it, or the workflow's name to see the run that moved it.</>,
+        <>Drag in the view on the right to turn the thing and look at it. A thing with a model shows it; one without shows its box, with its fixed slots outlined.</>,
+        <>Open the <b>Info</b> tab of the sidebar for its size, label, vendor and slots, and the links to its actions and all its tasks.</>,
+        <>To move it, open its room from the top and use the stage there. Each time you are done with a thing on the stage, the move is added here.</>,
       ]}
     />
   ),
@@ -741,16 +778,29 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="A space is a room: where people left each device of the lab, the same for everyone. An action's 3D view places its devices in a room it names."
       steps={[
-        <>Open a run of an action that draws the lab in 3D, right-click the scene, choose <b>Arrange devices</b> and move a device. The room is made then, and lists here.</>,
+        <>Press <b>New space</b> to make a room: give it a name. It starts empty.</>,
+        <>A room is also made when you open a run of an action that draws the lab in 3D, right-click the scene, choose <b>Arrange devices</b> and move a device.</>,
         <>Click a space to see which devices were moved in it, and where they stand.</>,
       ]}
     />
   ),
   space: (
     <PageHelp
-      intro="One room: the devices people moved in it, and where they stand. A device nobody moved stands where its action's 3D view places it."
+      intro="One room as a 3D stage: the things in it and where they stand, the same for everyone. A device nobody moved stands where its action's 3D view places it."
       steps={[
-        <>Press <b>Reset</b> on a row to forget where that device was left: its action's 3D view places it again, for everyone.</>,
+        <>Drag a thing from the <b>Things</b> tab of the sidebar (or a thing's card on the Things page) onto the stage. It lands where you let go: on the floor, or on the thing under it, and moves with that thing from then on.</>,
+        <>Press <b>Add box</b> for a surface such as a bench or a shelf: give its name and size in millimeters. Things can be put down anywhere on its top.</>,
+        <>Press <b>Add from model</b> to add one drawn by a 3D model instead: choose a .glb file (in meters), check its size, and press <b>Add</b>. The file is uploaded as the thing's model, and things can be put down on it as on a box.</>,
+        <>Click and drag anywhere to look around: a single click never changes anything.</>,
+        <>Double-click a thing to open its menu: <b>Move</b>, <b>Turn</b>, <b>Resize</b> (a box without a model), <b>Detach</b>, <b>Open its page</b> or <b>Take out</b>. Press <b>Done</b> or Escape when you are finished.</>,
+        <>In <b>Move</b>, drag the thing onto another spot, another thing or the floor. While you drag, a thing with fixed slots, such as a rack, shows them as outlines: what you drop on it goes into the nearest free slot it fits, and that slot is drawn bold.</>,
+        <>Press <b>Show slots</b> (or <b>L</b>) to see every slot in the room: those of things, apps and people, and the spots made where things were put down on a bench or a box. Each is named, and a taken one says so. Press <b>Hide slots</b> (or <b>L</b> again) to hide them; the choice is kept for your next visit.</>,
+        <>In <b>Turn</b>, drag the ring or press the turn buttons. In <b>Resize</b>, drag the handles or type the width, depth and height in millimeters: use it to give a new thing, such as a vibratome without a model yet, its real size.</>,
+        <>While a thing is armed, keys do the same: <b>M</b> move, <b>R</b> turn, <b>S</b> resize, <b>D</b> detach or attach, <b>Esc</b> done. In Move the arrow keys nudge it 1 cm (10 cm with Shift) along the view; in Turn ← → turn it 15° (90° with Shift); in Resize ↑ ↓ grow or shrink it.</>,
+        <><b>Detach</b> frees a thing from what it rests on: it floats, and the arrows and rings move and turn it anywhere. <b>Attach</b> lets it fall onto what is under it.</>,
+        <>Press <b>Take out</b>, or the reset button on its row in the <b>Placed</b> tab, to take it out of the room. What sits on it is taken out with it.</>,
+        <>Things added to the room without a position are listed under <b>In this space, not positioned</b>: drag them onto the stage. A thing with no size or model yet shows <b>Give it a size</b>: press it to give it a 20 cm box, place it, then double-click it and use <b>Resize</b>.</>,
+        <>A thing is in one room at a time: put down here, it leaves the room it was in.</>,
       ]}
     />
   ),

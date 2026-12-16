@@ -10,3 +10,29 @@ query MyBookings($openOnly: Boolean! = true) {
     ...MyBooking
   }
 }
+
+# One thing, for its page: its design, its slots and where it is.
+query ThingAgent($id: ID!) {
+  agent(id: $id) {
+    ...ThingAgent
+  }
+}
+
+# A thing's moves, newest first: its tasks, as a thing does nothing but place and move. A person's
+# move on a room's stage is a `place` task too, recorded when they are done with it.
+query ThingMoves($agent: ID!, $limit: Int = 20) {
+  tasks(filters: { agent: $agent }, pagination: { limit: $limit }, ordering: [{ createdAt: DESC }]) {
+    ...ThingMove
+  }
+}
+
+# What will take a thing from `start` to `end`: the tasks booking it, a workflow's dependency on it
+# included. A thing is booked as `@rekuest/agent:<id>`, or through its booking profile.
+query ThingBookings($start: DateTime!, $end: DateTime!, $agent: ID!, $resource: ID, $hasResource: Boolean!) {
+  byAgent: bookings(start: $start, end: $end, identifier: "@rekuest/agent", object: $agent) {
+    ...ThingBooking
+  }
+  byResource: bookings(start: $start, end: $end, resource: $resource) @include(if: $hasResource) {
+    ...ThingBooking
+  }
+}

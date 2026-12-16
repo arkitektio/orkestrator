@@ -1,0 +1,25 @@
+# A person's page: where they are, their booking profile (what bookings name them by), and their
+# work: what waits on them, what they did, what they started.
+query PersonAgent($id: ID!, $sub: ID!, $limit: Int = 15) {
+  agent(id: $id) {
+    id
+    resource {
+      id
+    }
+    placements(pagination: { limit: 1 }, ordering: { createdAt: DESC }) {
+      ...AgentPlacement
+    }
+  }
+  # Tasks given to them, not done yet: asked of them, planned for them, or under way.
+  waiting: tasks(filters: { agent: $id, isDone: false }, ordering: [{ createdAt: DESC }], pagination: { limit: $limit }) {
+    ...PersonTask
+  }
+  # Tasks they did, the last finished first.
+  done: tasks(filters: { agent: $id, isDone: true }, ordering: [{ finishedAt: DESC }], pagination: { limit: $limit }) {
+    ...PersonTask
+  }
+  # What they started themselves (root tasks, by hand), on any app or person.
+  started: tasks(filters: { user: $sub, rootIsnull: true, humanInduced: true }, ordering: [{ createdAt: DESC }], pagination: { limit: $limit }) {
+    ...PersonTask
+  }
+}

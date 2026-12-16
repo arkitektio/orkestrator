@@ -59,6 +59,7 @@ import StatesPage from "./pages/StatesPage";
 import ImplementationDependenciesPage from "./pages/implementation/ImplementationDependenciesPage";
 import SpacePage from "./pages/SpacePage";
 import SpacesPage from "./pages/SpacesPage";
+import NewThingPage from "./pages/NewThingPage";
 import { NotFound } from "@/core/layout/fallbacks/NotFound";
 import MemoryShelves from "./pages/MemoryShelves";
 import ResolutionsPage from "./pages/ResolutionsPage";
@@ -141,6 +142,7 @@ const Module: React.FC = () => {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="resources" element={<ResourcesPage />} />
         <Route path="things" element={<ThingsPage />} />
+        <Route path="things/new" element={<NewThingPage />} />
         <Route path="inbox" element={<InboxPage />} />
         <Route path="tasks/:id" element={<TaskPage />} />
         <Route path="tasks/:id/log" element={<TaskLogPage />} />

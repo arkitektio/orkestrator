@@ -1,7 +1,7 @@
 import type { ScreenBox } from "@/core/dialogs/DialogProvider";
 import { cn } from "@/core/util/utils";
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { atMinutes, dateKey, dragSpan, placeInColumns } from "./calendarView";
+import { atMinutes, dateKey, dragSpan, openFrom, pastMinutes, placeInColumns } from "./calendarView";
 import { DAY_MINUTES, SNAP_MINUTES, type Span, clipToDay, clockOf, rangeText, sameDay } from "./scheduleTime";
 
 /** What a calendar grid draws: anything with a key and a span. */
@@ -47,7 +47,8 @@ const useNow = () => {
 /**
  * Days side by side on a time axis, for the week and day views. Dragging
  * along a day's empty time plans that stretch (snapped to 15 minutes);
- * double-clicking plans from that time. `backdrop` draws behind a day's items
+ * double-clicking plans from that time. Time gone by is greyed and plans
+ * nothing: a drag stops at now, and a plan starts at the next step. `backdrop` draws behind a day's items
  * (opening hours, blocks); `shaded` greys the day where the backdrop does not
  * open it.
  */
@@ -117,11 +118,15 @@ export const TimeGrid = <T extends GridItem>({
   const columns = `3.5rem repeat(${days.length}, minmax(0, 1fr))`;
   const isOn = (event: ReactMouseEvent) => !!(event.target as HTMLElement).closest("[data-calendar-item]");
 
+  // Whether a press at `minute` on day `index` is in time gone by, where nothing is planned.
+  const isPast = (index: number, minute: number) => minute < pastMinutes(days[index]!, new Date()) || openFrom(days[index]!, new Date()) >= DAY_MINUTES;
+
   const onDown = (event: ReactPointerEvent<HTMLDivElement>, index: number) => {
     if (!onPlan || event.button !== 0 || isOn(event)) return;
+    const minute = minuteAt(event);
+    if (isPast(index, minute)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const minute = minuteAt(event);
     setDragging({ day: index, from: minute, to: minute, y: event.clientY, moved: false });
   };
   const onMove = (event: ReactPointerEvent<HTMLDivElement>, index: number) => {
@@ -131,13 +136,15 @@ export const TimeGrid = <T extends GridItem>({
     const box = scroller.current?.getBoundingClientRect();
     if (box && event.clientY < box.top + 56) scroller.current!.scrollBy(0, -12);
     else if (box && event.clientY > box.bottom - 24) scroller.current!.scrollBy(0, 12);
-    setDragging({ ...current, to: minuteAt(event), moved: current.moved || Math.abs(event.clientY - current.y) > DRAG_PX });
+    // Dragged up past now, the stretch stops at now.
+    const to = Math.max(minuteAt(event), pastMinutes(days[index]!, new Date()));
+    setDragging({ ...current, to, moved: current.moved || Math.abs(event.clientY - current.y) > DRAG_PX });
   };
   const onUp = (event: ReactPointerEvent<HTMLDivElement>, index: number) => {
     const current = dragRef.current;
     setDragging(null);
     if (!current?.moved || current.day !== index) return;
-    const span = dragSpan(days[index]!, current.from, current.to);
+    const span = dragSpan(days[index]!, current.from, current.to, SNAP_MINUTES, openFrom(days[index]!, new Date()));
     onPlan?.(span.start, span.end, boxOf(event.currentTarget, days[index]!, span));
   };
 
@@ -186,7 +193,8 @@ export const TimeGrid = <T extends GridItem>({
           </div>
 
           {days.map((day, index) => {
-            const preview = drag?.day === index && drag.moved ? dragSpan(day, drag.from, drag.to) : !drag && pending ? pending : null;
+            const preview = drag?.day === index && drag.moved ? dragSpan(day, drag.from, drag.to, SNAP_MINUTES, openFrom(day, now)) : !drag && pending ? pending : null;
+            const past = onPlan ? pastMinutes(day, now) : 0;
             const previewPart = preview && clipToDay({ start: preview.start.getTime(), end: preview.end.getTime() }, day);
             const nowAt = sameDay(day, now) ? clipToDay({ start: now.getTime(), end: now.getTime() + 1 }, day) : null;
             return (
@@ -198,12 +206,14 @@ export const TimeGrid = <T extends GridItem>({
                 onPointerUp={(event) => onUp(event, index)}
                 onPointerCancel={() => setDragging(null)}
                 onDoubleClick={(event) => {
-                  if (!onPlan || isOn(event)) return;
-                  const start = atMinutes(day, Math.floor(minuteAt(event) / SNAP_MINUTES) * SNAP_MINUTES);
+                  const minute = minuteAt(event);
+                  if (!onPlan || isOn(event) || isPast(index, minute)) return;
+                  const start = atMinutes(day, Math.max(openFrom(day, new Date()), Math.floor(minute / SNAP_MINUTES) * SNAP_MINUTES));
                   onPlan(start, undefined, boxOf(event.currentTarget, day, { start, end: new Date(start.getTime() + 60 * 60_000) }));
                 }}
               >
                 {backdrop?.(day)}
+                {past > 0 && <div className="absolute inset-x-0 top-0 cursor-not-allowed bg-muted-foreground/[0.06]" style={{ height: pxOf(past) }} />}
                 <div
                   className="pointer-events-none absolute inset-0"
                   style={{ backgroundImage: "linear-gradient(to bottom, var(--color-border) 1px, transparent 1px)", backgroundSize: `100% ${HOUR_PX}px` }}

@@ -1,8 +1,8 @@
 import type { ScreenBox } from "@/core/dialogs/DialogProvider";
 import { cn } from "@/core/util/utils";
 import { type ReactNode, useMemo } from "react";
-import { atMinutes } from "./calendarView";
-import { WEEKDAY_SHORT, clipToDay, sameDay } from "./scheduleTime";
+import { atMinutes, openFrom } from "./calendarView";
+import { DAY_MINUTES, WEEKDAY_SHORT, clipToDay, sameDay } from "./scheduleTime";
 import type { GridItem } from "./TimeGrid";
 
 /** The lines a day shows before "N more". */
@@ -13,7 +13,8 @@ const DAY_START_MINUTES = 9 * 60;
 /**
  * A month as whole weeks, Monday first. Each day lists what is on it, soonest
  * first, one line each (`renderLine`); double-clicking a day plans on it from
- * 09:00, and its date (or "N more") opens the day.
+ * 09:00 (today: from the next quarter hour, once 09:00 has passed; a day gone
+ * by plans nothing), and its date (or "N more") opens the day.
  */
 export const MonthGrid = <T extends GridItem>({
   days,
@@ -51,16 +52,20 @@ export const MonthGrid = <T extends GridItem>({
         {days.map((day, index) => {
           const inMonth = day.getMonth() === month.getMonth() && day.getFullYear() === month.getFullYear();
           const isToday = sameDay(day, today);
+          const canPlan = !!onPlan && openFrom(day, today) < DAY_MINUTES;
           const dayItems = byDay[index]!;
           const hidden = dayItems.length - SHOWN;
           return (
             <div
               key={day.toISOString()}
-              className={cn("flex min-w-0 select-none flex-col gap-px p-1", index % 7 > 0 && "border-l", index >= 7 && "border-t", !inMonth && "bg-muted/30")}
+              className={cn("flex min-w-0 select-none flex-col gap-px p-1", index % 7 > 0 && "border-l", index >= 7 && "border-t", !inMonth && "bg-muted/30", onPlan && !canPlan && "cursor-not-allowed")}
               onDoubleClick={(event) => {
                 if (!onPlan || (event.target as HTMLElement).closest("a, button")) return;
+                // A day gone by plans nothing; today plans from now on.
+                const from = openFrom(day, new Date());
+                if (from >= DAY_MINUTES) return;
                 const rect = event.currentTarget.getBoundingClientRect();
-                onPlan(atMinutes(day, DAY_START_MINUTES), undefined, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+                onPlan(atMinutes(day, Math.max(DAY_START_MINUTES, from)), undefined, { x: rect.left, y: rect.top, width: rect.width, height: rect.height });
               }}
             >
               <div className="mb-0.5 flex items-center justify-between">

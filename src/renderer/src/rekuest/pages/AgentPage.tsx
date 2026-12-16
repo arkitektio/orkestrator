@@ -14,6 +14,8 @@ import { ObjectButton } from "@/core/smart/ObjectButton";
 import { agentStructure } from "@/rekuest/smart/agent";
 import {
   AgentFragment,
+  AgentKind,
+  type AgentQuery,
   ComponentContext,
   ListMaterializedBlokFragment,
   useAgentQuery,
@@ -30,6 +32,7 @@ import { useRekuestSession } from "@/rekuest/session/hooks";
 import { Pin, PinOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageAction } from "@/core/ui/page-action";
+import type React from "react";
 import { useEffect, useMemo } from "react";
 import Timestamp from "@/core/ui/timestamp";
 import {
@@ -46,6 +49,8 @@ import { REKUEST_HELP } from "../help";
 import { agentPanelLink } from "./agent/AgentPanelPage";
 import { OwnBlokLogo } from "../components/logo/OwnBlokLogo";
 import { StopAgentTasks } from "../components/agent/StopAgentTasks";
+import { PersonAgentView } from "./agent/PersonAgentView";
+import { ThingAgentView } from "./agent/ThingAgentView";
 
 export const PinAgent = (props: { agent: AgentFragment }) => {
   const [pin] = usePinAgentMutation({ refetchQueries: ["Pinned"] });
@@ -145,9 +150,11 @@ const AgentBackgroundScene = (props: { materializedBlok: string }) => (
   </div>
 );
 
-export const AgentPage = asDetailQueryRoute(
-  useAgentQuery,
-  ({ data, subscribeToMore }) => {
+/** What the route builder hands the page: the agent, and how to follow its changes. */
+type AgentViewProps = Pick<React.ComponentProps<Parameters<typeof asDetailQueryRoute<AgentQuery>>[1]>, "data" | "subscribeToMore">;
+
+/** An app's page: what it can do (its actions), what it did lately, and its own 3D view. */
+const AppAgentView = ({ data, subscribeToMore }: AgentViewProps) => {
     useEffect(() => {
       return subscribeToMore<
         WatchImplementationsSubscription,
@@ -414,7 +421,17 @@ export const AgentPage = asDetailQueryRoute(
       </RekuestAgent.ModelPage>
      </BlokDebugTab.Scope>
     );
-  },
+};
+
+/** An agent's page: an app's (its actions up front), a thing's (where it is and its moves), or a person's (their work). */
+export const AgentPage = asDetailQueryRoute(useAgentQuery, ({ data, subscribeToMore }) =>
+  data.agent.kind === AgentKind.Thing ? (
+    <ThingAgentView agent={data.agent} actions={<PinAgent agent={data.agent} />} />
+  ) : data.agent.kind === AgentKind.Human ? (
+    <PersonAgentView agent={data.agent} actions={<PinAgent agent={data.agent} />} />
+  ) : (
+    <AppAgentView data={data} subscribeToMore={subscribeToMore} />
+  ),
 );
 
 

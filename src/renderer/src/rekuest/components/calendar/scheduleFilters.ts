@@ -5,19 +5,22 @@ export const ALL = "all";
 /** What "All apps" covers: apps people run, and server agents. */
 const APP_KINDS = [AgentKind.Websocket, AgentKind.Webhook];
 
-type CalendarFilter = { agents?: string[]; agentKinds?: AgentKind[] };
+type CalendarFilter = { agentKinds?: AgentKind[]; involving?: string[] };
 
 /**
- * The calendar queries for a Person and an App filter. A task has one agent, so the two
- * add up rather than narrow each other (the server ANDs `agents` and `agentKinds`): with
- * neither set, everything; with one, only that side; with both, the person's and the app's.
+ * The calendar queries for the Person, App and Thing filters.
+ *
+ * One person or app picked means the tasks that involve them (`involving`): run on them, booking
+ * them, naming them in an arg, or depending on them. A person is in the work they are booked
+ * for as much as in their own tasks. Person and App add up (a task is in either), so each is a
+ * query of its own. A Thing narrows: it is added to every query, and the server keeps only
+ * tasks that involve all the agents it is given.
  */
-export const scheduleFilters = (person: string | null, app: string | null): CalendarFilter[] => {
+export const scheduleFilters = (person: string | null, app: string | null, thing: string | null = null): CalendarFilter[] => {
   const side = (value: string | null, kinds: AgentKind[]): CalendarFilter | null =>
-    value === ALL ? { agentKinds: kinds } : value ? { agents: [value] } : null;
+    value === ALL ? { agentKinds: kinds } : value ? { involving: [value] } : null;
   const parts = [side(person, [AgentKind.Human]), side(app, APP_KINDS)].filter((part): part is CalendarFilter => part != null);
-  if (parts.length === 0) return [{}];
-  // Two single agents fit one query.
-  if (parts.length === 2 && parts.every((part) => part.agents)) return [{ agents: parts.flatMap((part) => part.agents!) }];
-  return parts;
+  const queries = parts.length === 0 ? [{}] : parts;
+  if (!thing) return queries;
+  return queries.map((query) => ({ ...query, involving: [...(query.involving ?? []), thing] }));
 };

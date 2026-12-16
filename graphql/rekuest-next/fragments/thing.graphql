@@ -3,6 +3,8 @@ fragment ThingAgent on Agent {
   id
   name
   kind
+  # Whether it can be put in a room: it has a size, a model or a 3D view.
+  placeable
   thing {
     id
     label
@@ -24,12 +26,19 @@ fragment ThingAgent on Agent {
   slots {
     ...ThingSlot
   }
+  # Where it is: the room it was last placed in (no pose until someone says where in it).
+  placements(pagination: { limit: 1 }, ordering: { createdAt: DESC }) {
+    ...AgentPlacement
+  }
 }
 
 # One place on a thing for one occupant: a thing placed in it, or a label filling it.
 fragment ThingSlot on Slot {
   id
   name
+  # Where a thing's base centre goes in its owner's frame: drawn on the thing's page.
+  affineMatrix
+  dynamic
   extent
   seatTolerance
   declared
@@ -67,6 +76,102 @@ fragment MyBooking on Booking {
       user {
         sub
       }
+    }
+  }
+}
+
+# One move of a thing: a place (by a person or a workflow), or a route's depart, arrive or failure.
+fragment ThingMove on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  latestMessage
+  args
+  action {
+    id
+    key
+    name
+  }
+  caller {
+    id
+    user {
+      sub
+    }
+  }
+  # The workflow that moved it, when one did.
+  root {
+    id
+    action {
+      id
+      name
+    }
+  }
+}
+
+# One booking of a thing, as its page lists what is coming up: the task (and the workflow it
+# belongs to), when, who asked for it, and whether it clashes.
+fragment ThingBooking on Booking {
+  id
+  start
+  end
+  # A person's answer (REQUESTED, ACCEPTED, DECLINED), shown on their page.
+  answer
+  answerReason
+  mustConfirm
+  overbooked
+  outsideHours
+  clashes {
+    id
+  }
+  task {
+    id
+    isDone
+    latestEventKind
+    notBefore
+    action {
+      id
+      name
+    }
+    caller {
+      id
+      user {
+        sub
+      }
+    }
+    root {
+      id
+      action {
+        id
+        name
+      }
+    }
+  }
+}
+
+# A task on a person's page: what, on which agent, asked by whom, and how far it got.
+fragment PersonTask on Task {
+  id
+  createdAt
+  finishedAt
+  notBefore
+  isDone
+  latestEventKind
+  latestMessage
+  action {
+    id
+    name
+  }
+  agent {
+    id
+    name
+    kind
+  }
+  caller {
+    id
+    user {
+      sub
     }
   }
 }

@@ -78,9 +78,12 @@ export const PlanDialog = (props: {
   const chosen = agents.find((candidate) => candidate.id === agent);
   const shown = forWhom ? agents.filter((candidate) => isPerson(candidate) === (forWhom === "person")) : [];
   const at = fromLocalInput(start);
+  // A plan waits for its time, so it cannot start in the past (a minute's grace for the time it took to pick).
+  const passed = !!at && at.getTime() < Date.now() - MINUTE_MS;
+  const ready = !!at && !passed;
 
   const plan = (implementation: string) => {
-    if (!at) return;
+    if (!ready) return;
     openDialog("assign", {
       target: { implementation },
       bloks: false,
@@ -100,7 +103,15 @@ export const PlanDialog = (props: {
       <div className="grid grid-cols-[1fr_8rem] gap-3">
         <div className="space-y-1">
           <Label htmlFor="plan-start">When</Label>
-          <Input id="plan-start" type="datetime-local" value={start} onChange={(event) => setStart(event.target.value)} />
+          <Input
+            id="plan-start"
+            type="datetime-local"
+            value={start}
+            min={toLocalInput(new Date())}
+            aria-invalid={passed || undefined}
+            onChange={(event) => setStart(event.target.value)}
+          />
+          {passed && <p className="text-xs text-destructive">That time has passed: pick a later one.</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="plan-minutes">Minutes</Label>
@@ -116,7 +127,7 @@ export const PlanDialog = (props: {
         </Button>
       )}
 
-      <div className={cn("flex max-h-80 flex-col gap-1.5 overflow-auto", !at && "pointer-events-none opacity-50")}>
+      <div className={cn("flex max-h-80 flex-col gap-1.5 overflow-auto", !ready && "pointer-events-none opacity-50")}>
         {chosen ? (
           <>
             <Label className="text-muted-foreground">
@@ -154,6 +165,7 @@ export const PlanDialog = (props: {
                 icon={<FlaskConical className="size-4" />}
                 hint="Someone does a protocol, maybe on a setup (booked for the time)"
                 onClick={() => {
+                  if (!ready) return;
                   const span = at ? { start: at.toISOString(), end: new Date(at.getTime() + minutes * MINUTE_MS).toISOString() } : {};
                   if (props.at) openFloating("planprotocol", span, { at: props.at, onClose: props.onGone });
                   else openDialog("planprotocol", span);

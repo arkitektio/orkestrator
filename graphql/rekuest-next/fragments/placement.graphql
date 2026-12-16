@@ -17,8 +17,53 @@ fragment SpacePlacement on Placement {
     id
     name
     connected
+    kind
+    # Whether it can be put down: it has a size, a model or a 3D view.
+    placeable
+    # A thing is drawn on the room's stage by its model, else as the box of its footprint.
+    thing {
+      id
+      label
+      footprint
+      model
+      dynamicSlots
+    }
+    # Its slots: where things sit on it (fixed), or the spots things were put down on it (dynamic).
+    slots {
+      ...StageSlot
+    }
+  }
+  # Set when it sits in a slot of another agent: its pose is then from that slot's origin.
+  on {
+    id
+    name
+  }
+  slot {
+    id
+    name
+    affineMatrix
+    dynamic
   }
   affineMatrix
+}
+
+# A slot as the room's stage draws it: where it is on its agent, how big, and whether it is free.
+fragment StageSlot on Slot {
+  id
+  name
+  affineMatrix
+  extent
+  seatTolerance
+  dynamic
+  placements {
+    id
+    agent {
+      id
+    }
+  }
+  fill {
+    id
+  }
 }
 
 fragment AgentPlacement on Placement {
@@ -27,9 +72,24 @@ fragment AgentPlacement on Placement {
   space {
     id
     name
+    reference
   }
-
-
+  # What carries it, and in which of its slots: a thing's page says where it is by these.
+  on {
+    id
+    name
+  }
+  slot {
+    id
+    name
+    dynamic
+  }
+  # PLACED, MOVING (being carried to `movingTo`) or UNSURE (a move failed).
+  state
+  movingTo {
+    id
+    name
+  }
   affineMatrix
 }
 

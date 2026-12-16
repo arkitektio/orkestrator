@@ -1,5 +1,7 @@
-query LabCalendar($start: DateTime!, $end: DateTime!, $agents: [ID!], $agentKinds: [AgentKind!], $identifier: String, $object: ID) {
-  calendar(start: $start, end: $end, agents: $agents, agentKinds: $agentKinds, identifier: $identifier, object: $object) {
+# `involving`: only tasks that involve every one of these agents (run on it, book it, name it in an
+# arg, or depend on it): the Person, App and Thing filters.
+query LabCalendar($start: DateTime!, $end: DateTime!, $agents: [ID!], $agentKinds: [AgentKind!], $identifier: String, $object: ID, $involving: [ID!]) {
+  calendar(start: $start, end: $end, agents: $agents, agentKinds: $agentKinds, identifier: $identifier, object: $object, involving: $involving) {
     ...CalendarTask
   }
 }

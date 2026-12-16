@@ -1,24 +1,21 @@
-import { RekuestAgent } from "@/core/linkers";
+import { RekuestAgent, RekuestSpace } from "@/core/linkers";
 import { QueryError } from "@/core/layout/fallbacks/ErrorPage";
 import { PageLayout } from "@/core/layout/PageLayout";
-import { reportErrorAs, toast } from "@/core/notify";
+import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_SIZE, CardFrame, type CardFact } from "@/core/ui/card-frame";
 import { FilterPicker } from "@/core/ui/filter-bar";
 import { Input } from "@/core/ui/input";
-import { Label } from "@/core/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
-import { Textarea } from "@/core/ui/textarea";
 import { parseAsString, useQueryState } from "@/core/util/hooks/use-search-param-state";
 import { cn } from "@/core/util/utils";
-import { Box, LayoutGrid, Plus, Printer, Ruler, ShoppingCart, Tag, Users } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { Box, LayoutGrid, MapPin, Plus, Printer, Ruler, ShoppingCart, Tag, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   type ThingAgentFragment,
   type ThingSlotFragment,
   ThingsDocument,
-  useCreateSlotMutation,
-  useCreateThingMutation,
   useEmptySlotMutation,
   useFillSlotMutation,
   useThingsQuery,
@@ -101,7 +98,21 @@ const SlotChip = ({ slot }: { slot: ThingSlotFragment }) => {
 /** A thing in the card frame: its label, how to get one, how many may book it at once. */
 const ThingCard = ({ item }: { item: ThingAgentFragment }) => {
   const thing = item.thing;
+  const placed = item.placements[0];
   const facts: CardFact[] = [
+    ...(placed
+      ? [
+          {
+            icon: MapPin,
+            title: placed.affineMatrix ? "Space" : "Space (where in it is not known yet)",
+            content: (
+              <RekuestSpace.DetailLink object={placed.space} className="hover:underline" onClick={(event) => event.stopPropagation()}>
+                {placed.space.name}
+              </RekuestSpace.DetailLink>
+            ),
+          },
+        ]
+      : []),
     ...(thing?.label ? [{ icon: Tag, content: thing.label, title: "Label" }] : []),
     ...(thing?.source?.vendor
       ? [{ icon: ShoppingCart, content: [thing.source.vendor, thing.source.part].filter(Boolean).join(" · "), title: "Vendor" }]
@@ -143,99 +154,13 @@ const ThingCard = ({ item }: { item: ThingAgentFragment }) => {
   );
 };
 
-/** Millimeters typed as "80 x 30 x 100" → meters, or null when not three numbers. */
-const boxOf = (text: string) => {
-  const values = text
-    .split(/[x×,\s]+/)
-    .filter(Boolean)
-    .map(Number);
-  return values.length === 3 && values.every((value) => Number.isFinite(value) && value >= 0) ? values.map((value) => value / 1000) : null;
-};
-
-/** A new thing: a name, a label to filter by, how to get another one, its size and its slots. */
-const NewThing = ({ onDone, refetch }: { onDone: () => void; refetch: () => Promise<unknown> }) => {
-  const [create, { loading }] = useCreateThingMutation({ refetchQueries: [ThingsDocument] });
-  const [createSlot] = useCreateSlotMutation();
-  const [form, setForm] = useState({ name: "", label: "", description: "", vendor: "", part: "", print: "", footprint: "", slots: "" });
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const source = form.vendor || form.print ? { vendor: form.vendor || null, part: form.part || null, print: form.print || null } : null;
-    const footprint = boxOf(form.footprint);
-    const slots = [...new Set(form.slots.split(",").map((name) => name.trim()).filter(Boolean))];
-    void create({
-      variables: {
-        input: { name: form.name.trim(), label: form.label.trim() || null, description: form.description.trim() || null, source, footprint },
-      },
-    })
-      .then(async (result) => {
-        const thing = result.data?.createThing.id;
-        if (thing) for (const name of slots) await createSlot({ variables: { input: { thing, name } } });
-        if (slots.length) await refetch();
-        toast.success(`${form.name} is a thing now`);
-        onDone();
-      })
-      .catch(reportErrorAs("Couldn't create the thing"));
-  };
-  return (
-    <form onSubmit={submit} className="grid max-w-2xl grid-cols-2 gap-3 rounded-md border p-3">
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-name">Name</Label>
-        <Input id="thing-name" required value={form.name} onChange={set("name")} placeholder="Vibratome 2" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-label">Label</Label>
-        <Input id="thing-label" value={form.label} onChange={set("label")} placeholder="vibratome" />
-      </div>
-      <div className="col-span-2 flex flex-col gap-1">
-        <Label htmlFor="thing-description">Description</Label>
-        <Textarea id="thing-description" rows={2} value={form.description} onChange={set("description")} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-vendor">Vendor</Label>
-        <Input id="thing-vendor" value={form.vendor} onChange={set("vendor")} placeholder="Leica" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-part">Part</Label>
-        <Input id="thing-part" value={form.part} onChange={set("part")} placeholder="VT1200 S" />
-      </div>
-      <div className="col-span-2 flex flex-col gap-1">
-        <Label htmlFor="thing-print">Print from</Label>
-        <Input id="thing-print" value={form.print} onChange={set("print")} placeholder="https://… or sha256:…" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-footprint">Size (mm)</Label>
-        <Input
-          id="thing-footprint"
-          value={form.footprint}
-          onChange={set("footprint")}
-          placeholder="80 × 30 × 100"
-          aria-invalid={!!form.footprint.trim() && !boxOf(form.footprint)}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="thing-slots">Slots</Label>
-        <Input id="thing-slots" value={form.slots} onChange={set("slots")} placeholder="1, 2, 3" />
-      </div>
-      <div className="col-span-2 flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" disabled={loading || !form.name.trim()}>
-          Create
-        </Button>
-      </div>
-    </form>
-  );
-};
-
 /**
  * The physical things of the lab (agents of kind THING): what can be booked, carried and
  * placed. A label groups them ('holder'); pickers for a declared thing filter by it.
  */
 const ThingsPage = () => {
   const [label, setLabel] = useQueryState("label", parseAsString);
-  const [adding, setAdding] = useState(false);
+  const navigate = useNavigate();
   const { data, previousData, error, refetch } = useThingsQuery({ variables: { label: label ?? undefined }, fetchPolicy: "cache-and-network" });
   const things = (data ?? previousData)?.agents;
   const labels = useMemo(
@@ -254,7 +179,7 @@ const ThingsPage = () => {
       pageActions={
         <>
           <FilterPicker icon={Tag} label="Label" defaultLabel="Any" value={label} onChange={setLabel} options={labels} />
-          <Button size="sm" variant="outline" className="h-8" onClick={() => setAdding(true)} disabled={adding}>
+          <Button size="sm" variant="outline" className="h-8" onClick={() => navigate("/rekuest/things/new")}>
             <Plus className="mr-1 size-4" />
             New thing
           </Button>
@@ -262,7 +187,6 @@ const ThingsPage = () => {
       }
     >
       <div className="flex flex-col gap-3 p-3">
-        {adding && <NewThing onDone={() => setAdding(false)} refetch={refetch} />}
         {things && things.length === 0 && <p className="text-sm text-muted-foreground">No things yet{label ? ` labelled ${label}` : ""}.</p>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
           {things?.map((item) => (

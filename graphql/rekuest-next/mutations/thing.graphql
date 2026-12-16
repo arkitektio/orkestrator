@@ -4,6 +4,13 @@ mutation CreateThing($input: CreateThingInput!) {
   }
 }
 
+# Rename a thing or change its label, size or model (the room's stage resizes a box this way).
+mutation UpdateThing($input: UpdateThingInput!) {
+  updateThing(input: $input) {
+    ...ThingAgent
+  }
+}
+
 mutation AnswerBooking($input: AnswerBookingInput!) {
   answerBooking(input: $input) {
     ...MyBooking

@@ -9,10 +9,10 @@ import { PageAction } from "@/core/ui/page-action";
 import { Toggle } from "@/core/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group";
 import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryState } from "@/core/util/hooks/use-search-param-state";
-import { AppWindow, Boxes, CalendarPlus, ChevronLeft, ChevronRight, Play, User } from "lucide-react";
+import { AppWindow, Box, Boxes, CalendarPlus, ChevronLeft, ChevronRight, Play, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AgentKind, type PlannableAgentFragment, useCalendarRunsQuery, useLabCalendarQuery, usePlannableAgentsQuery, useResourceBookingsQuery } from "../api/graphql";
+import { AgentKind, type PlannableAgentFragment, useCalendarRunsQuery, useLabCalendarQuery, usePlannableAgentsQuery, useResourceBookingsQuery, useThingsQuery } from "../api/graphql";
 import { BookingRequests } from "../components/calendar/BookingRequests";
 import { DayRuns, runsByDay } from "../components/calendar/Runs";
 import { ThingName, thingKey, thingOfKey } from "../components/calendar/Bookings";
@@ -52,6 +52,8 @@ const CalendarPage = () => {
   // `identifier:object`: only the tasks that book that thing.
   const [resource, setResource] = useQueryState("resource", parseAsString);
   const thing = thingOfKey(resource);
+  // A thing of the lab (an agent of kind THING): only the tasks that involve it.
+  const [labThing, setLabThing] = useQueryState("thing", parseAsString);
   const [showRuns, setShowRuns] = useQueryState("runs", parseAsBoolean.withDefault(true));
   const [params, setParams] = useSearchParams();
   const asked = params.has("plan");
@@ -71,7 +73,8 @@ const CalendarPage = () => {
   const range = useMemo(() => ({ start: days[0]!.toISOString(), end: addDays(days[days.length - 1]!, 1).toISOString() }), [days]);
 
   const agents = usePlannableAgentsQuery();
-  const [first, second] = scheduleFilters(person, app);
+  const [first, second] = scheduleFilters(person, app, labThing);
+  const labThings = useThingsQuery();
   const calendar = useLabCalendarQuery({ variables: { ...range, ...first, ...thing } });
   const more = useLabCalendarQuery({ variables: { ...range, ...second, ...thing }, skip: !second });
   // What can be picked: whatever is booked in view, and the thing picked.
@@ -86,6 +89,10 @@ const CalendarPage = () => {
     const candidates = plannable(agents.data);
     return [candidates.filter((candidate) => candidate.kind === AgentKind.Human).map(option), candidates.filter((candidate) => candidate.kind !== AgentKind.Human).map(option)];
   }, [agents.data]);
+  const labThingOptions = useMemo(
+    () => (labThings.data?.agents ?? []).map((candidate) => ({ value: candidate.id, label: `${candidate.name} ${candidate.thing?.label ?? ""}`, display: <span className="truncate">{candidate.name}</span> })),
+    [labThings.data],
+  );
   const firstTasks = (calendar.data ?? calendar.previousData)?.calendar;
   const secondTasks = second ? (more.data ?? more.previousData)?.calendar : undefined;
   const tasks = useMemo(() => {
@@ -198,6 +205,7 @@ const CalendarPage = () => {
             <Play className="size-3.5" />
             Runs
           </Toggle>
+          <FilterPicker icon={Box} label="Thing" defaultLabel="Any" searchable value={labThing} onChange={setLabThing} options={labThingOptions} />
           <FilterPicker icon={Boxes} label="Booking" defaultLabel="Anything" searchable value={resource} onChange={setResource} options={thingOptions} />
           <PageAction alwaysShow size="sm" icon={<CalendarPlus className="h-4 w-4" />} onClick={() => plan()}>
             Plan

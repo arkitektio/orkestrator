@@ -27,6 +27,9 @@ import { UpdateAgentForm } from "./forms/UpdateAgentForm";
 import { AskPerformDialog, AskReviewDialog, NewTodoDialog } from "./human/AskPerson";
 import { AssignToDialog } from "./human/AssignTo";
 import { PlanDialog } from "./components/calendar/PlanDialog";
+import { CreateSpaceDialog } from "./dialogs/CreateSpaceDialog";
+import { AddSurfaceDialog } from "./dialogs/AddSurfaceDialog";
+import { AddModelDialog } from "./dialogs/AddModelDialog";
 
 /**
  * rekuest's dialogs, by id (a `dialogs` builtin). Its own file, apart from
@@ -42,6 +45,12 @@ export const REKUEST_DIALOGS = {
   newtodo: NewTodoDialog,
   // the calendar: when, who, then what (the assign form follows)
   plantask: prefersSize("medium", PlanDialog),
+  // a room of the lab, empty until things are placed in it
+  createspace: CreateSpaceDialog,
+  // a box in a room (a bench, a shelf): a surface thing, put down on the floor
+  addsurface: AddSurfaceDialog,
+  // a thing of a room drawn by a .glb model, uploaded as the thing's model
+  addmodel: AddModelDialog,
   // an action or one implementation (`target`); a stacked form: one argument
   // per row reads better than a page-wide strip
   assign: prefersSize("medium", AssignDialog),

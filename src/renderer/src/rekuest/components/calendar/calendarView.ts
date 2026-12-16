@@ -59,12 +59,25 @@ export const atMinutes = (day: Date, minutes: number): Date => {
 };
 
 /**
+ * How far into `day` it is at `now`, in minutes: 0 for a day still to come,
+ * the whole day for one gone by. Nothing can be planned before it.
+ */
+export const pastMinutes = (day: Date, now: Date): number => {
+  if (sameDay(day, now)) return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  return startOfDay(day) < startOfDay(now) ? DAY_MINUTES : 0;
+};
+
+/** The first step on `day`'s axis still to come at `now`: where a plan may start (the whole day when none is left). */
+export const openFrom = (day: Date, now: Date, step = SNAP_MINUTES): number => Math.min(DAY_MINUTES, Math.ceil(pastMinutes(day, now) / step) * step);
+
+/**
  * What a drag on `day` from minute `a` to minute `b` plans: its earlier end
  * snapped down, its later end snapped up, at least one step long, inside the
- * day. Either direction works.
+ * day, and starting no earlier than `earliest` (see `openFrom`). Either
+ * direction works.
  */
-export const dragSpan = (day: Date, a: number, b: number, step = SNAP_MINUTES): { start: Date; end: Date } => {
-  const from = Math.max(0, Math.floor(Math.min(a, b) / step) * step);
+export const dragSpan = (day: Date, a: number, b: number, step = SNAP_MINUTES, earliest = 0): { start: Date; end: Date } => {
+  const from = Math.max(earliest, Math.floor(Math.min(a, b) / step) * step);
   let to = Math.min(DAY_MINUTES, Math.ceil(Math.max(a, b) / step) * step);
   if (to <= from) to = Math.min(DAY_MINUTES, from + step);
   const start = Math.min(from, to - step);

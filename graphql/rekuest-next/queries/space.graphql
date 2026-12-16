@@ -20,3 +20,4 @@ query SpaceByReference($room: String!) {
     ...Space
   }
 }
+
