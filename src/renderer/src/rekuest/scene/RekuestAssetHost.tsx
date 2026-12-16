@@ -11,6 +11,7 @@ import {DEFAULT_MODEL_POLICY} from '@/core/model/glb';
 import {describeError} from '@/core/notify';
 import {
   AgentAssetsDocument,
+  AssetKind,
   AssetPolicyDocument,
   CreateAssetDocument,
   RequestAssetUploadDocument,
@@ -193,8 +194,13 @@ const useAsset = (dependency: string, name: string): BlokAsset => {
   return React.useMemo<BlokAsset>(() => {
     if (!name) return {status: 'unknown', reason: 'No asset is named.'};
     if (!agent) return {status: 'unknown', reason: `"${dependency}" is not bound to an agent.`};
-    if (declared?.asset) return {status: 'ready', ref: declared.asset.ref, kind: declared.asset.kind, load};
-    if (declared) return {status: 'awaited', kind: declared.kind, source};
+    // The installed blok package has no kind for a CAD file yet (bsx with `Printable` has).
+    const cad = {status: 'unknown', reason: 'A CAD file: this view cannot offer it yet.'} as const;
+    if (declared?.asset) {
+      const {kind, ref} = declared.asset;
+      return kind === AssetKind.Cad ? cad : {status: 'ready', ref, kind, load};
+    }
+    if (declared) return declared.kind === AssetKind.Cad ? cad : {status: 'awaited', kind: declared.kind, source};
     if (loading) return {status: 'loading'};
     if (error) return {status: 'unknown', reason: `The asset store could not be asked: ${error.message}`};
     return {status: 'unknown', reason: `Its app registers no asset named "${name}".`};
