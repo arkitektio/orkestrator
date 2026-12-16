@@ -286,8 +286,9 @@ export const PageLayout = ({
             order={2}
             // A token of its own (`--page-rail`, index.css): darker than
             // the page in light mode, lifted off the black in dark mode,
-            // tuned without touching `--muted` everywhere else.
-            className="bg-page-rail"
+            // tuned without touching `--muted` everywhere else. The brand
+            // washes in, ever so slightly, from the lower right corner.
+            className="bg-page-rail bg-[linear-gradient(to_top_left,var(--page-rail-glow),transparent_75%)]"
             id="sidebar"
 
           >

@@ -337,6 +337,8 @@
   /* The page's own right-hand rail (PageLayout), set off from the page:
      a touch darker and more tinted than `--muted`. */
   --page-rail: oklch(0.92 0.008 var(--brand-hue));
+  /* The brand washing into the rail from its lower right corner (PageLayout): barely there. */
+  --page-rail-glow: oklch(0.62 var(--brand-chroma) var(--brand-hue) / 0.07);
   /* The page card's edge against the window chrome (AppLayout, split panes,
      the welcome card). Firmer than `--border`: the card's clip-path clips its
      own shadow, so this line is all that sets it off. */
@@ -460,6 +462,7 @@
 
   /* Lifted off the black page, but well under the cards (0.205). */
   --page-rail: oklch(0.13 0.006 var(--brand-hue));
+  --page-rail-glow: oklch(0.55 var(--brand-chroma) var(--brand-hue) / 0.1);
   --page-edge: oklch(1 0 0 / 14%);
 
   --sidebar: var(--card);

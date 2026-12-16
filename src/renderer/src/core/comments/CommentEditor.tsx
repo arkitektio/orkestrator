@@ -92,6 +92,9 @@ export const CommentEditor = ({
           placeholder={collapsible ? `${placeholder.replace(/…$/, "")}… (@ to mention)` : placeholder}
           className={cn(
             "max-h-[220px] w-full min-w-0 overflow-y-auto px-4 focus-visible:outline-none",
+            // The placeholder is drawn absolutely, so a wrapped one spills out of a narrow box
+            // (a sidebar) and scrolls it: one line, cut with an ellipsis.
+            "[&_[data-slate-placeholder]]:truncate",
             PROSE,
             !expanded ? "py-2" : compact ? "min-h-10 py-2" : "min-h-[72px] py-3",
           )}

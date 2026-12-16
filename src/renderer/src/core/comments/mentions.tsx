@@ -3,10 +3,10 @@ import type { StructureOption } from "@/core/modules/host/options";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { cn } from "@/core/util/utils";
 import { MentionPlugin } from "@platejs/mention/react";
-import type { TMentionElement, TRange, TText } from "platejs";
+import type { TElement, TMentionElement, TRange, TText } from "platejs";
 import { PlateElement, type PlateEditor, type PlateElementProps } from "platejs/react";
 import { useEffect, useRef, useState } from "react";
-import { MENTION } from "./body";
+import { mentionNode, mentionOf } from "./body";
 
 /** A mention while writing: `@name`, one inline unit the caret steps over. */
 const EditMention = (props: PlateElementProps<TMentionElement>) => (
@@ -16,20 +16,25 @@ const EditMention = (props: PlateElementProps<TMentionElement>) => (
     className="mx-0.5 inline-block rounded bg-secondary px-1 align-baseline font-medium text-secondary-foreground"
     attributes={{ ...props.attributes, contentEditable: false, draggable: true }}
   >
-    {props.children}@{props.element.value}
+    {props.children}@{mentionOf(props.element)?.label ?? mentionOf(props.element)?.user}
   </PlateElement>
 );
 
 /** A mention as read: the person as lok knows them now, the name written as the fallback. */
-const ViewMention = (props: PlateElementProps<TMentionElement>) => (
-  <PlateElement {...props} as="span" className="inline font-medium" attributes={{ ...props.attributes, contentEditable: false }}>
-    {props.children}
-    <span className="text-primary">
-      @
-      <StructureDisplay identifier="@lok/user" id={String(props.element.key)} variant="inline" fallback={<>{props.element.value}</>} />
-    </span>
-  </PlateElement>
-);
+const ViewMention = (props: PlateElementProps<TMentionElement>) => {
+  const mention = mentionOf(props.element);
+  return (
+    <PlateElement {...props} as="span" className="inline font-medium" attributes={{ ...props.attributes, contentEditable: false }}>
+      {props.children}
+      {mention && (
+        <span className="text-primary">
+          @
+          <StructureDisplay identifier="@lok/user" id={mention.user} variant="inline" fallback={<>{mention.label ?? mention.user}</>} />
+        </span>
+      )}
+    </PlateElement>
+  );
+};
 
 /**
  * Plate's mention node, drawn as a chip. The plugin's own `@` trigger needs its
@@ -101,7 +106,8 @@ export const useMentionPicker = (editor: PlateEditor) => {
     if (!query) return;
     editor.tf.select(query.range);
     editor.tf.delete();
-    editor.tf.insertNodes({ type: MENTION, key: String(option.value), value: option.label, children: [{ text: "" }] }, { select: true });
+    // lok's user id is the user's sub: what kursiv names a person by.
+    editor.tf.insertNodes(mentionNode(String(option.value), option.label) as unknown as TElement, { select: true });
     editor.tf.move({ unit: "offset" });
     editor.tf.insertText(" ");
     editor.tf.focus();

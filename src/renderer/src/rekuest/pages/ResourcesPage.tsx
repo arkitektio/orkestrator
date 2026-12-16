@@ -1,6 +1,7 @@
 import { RekuestTask } from "@/core/linkers";
 import { QueryError } from "@/core/layout/fallbacks/ErrorPage";
 import { PageLayout } from "@/core/layout/PageLayout";
+import { Sidebars } from "@/core/layout/Sidebars";
 import { Button } from "@/core/ui/button";
 import { FilterPicker } from "@/core/ui/filter-bar";
 import { cn } from "@/core/util/utils";
@@ -12,6 +13,7 @@ import { CalendarOfThing, type Thing, ThingName, thingKey } from "../components/
 import { dateKey, dateOfKey, placeInColumns, stepAnchor, viewDays, viewHolds, viewTitle } from "../components/calendar/calendarView";
 import { WEEKDAY_SHORT, addDays, rangeText, sameDay, startOfDay } from "../components/calendar/scheduleTime";
 import { REKUEST_HELP } from "../help";
+import { CalendarNavSidebar } from "../sidebars/CalendarNavSidebar";
 
 /** One lane of a thing's timeline, in rem. */
 const LANE_REM = 1.5;
@@ -97,6 +99,13 @@ const ResourcesPage = () => {
     <PageLayout
       title="Resources"
       help={REKUEST_HELP.resources}
+      sidebars={
+        <Sidebars defaultTab="Pages">
+          <Sidebars.Tab label="Pages">
+            <CalendarNavSidebar />
+          </Sidebars.Tab>
+        </Sidebars>
+      }
       pageActions={
         <>
           <div className="flex items-center gap-0.5">

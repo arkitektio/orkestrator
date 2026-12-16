@@ -2,6 +2,7 @@ import type { ScreenBox } from "@/core/dialogs/DialogProvider";
 import { useDialog } from "@/core/dialogs/registry";
 import { QueryError } from "@/core/layout/fallbacks/ErrorPage";
 import { PageLayout } from "@/core/layout/PageLayout";
+import { Sidebars } from "@/core/layout/Sidebars";
 import { Button } from "@/core/ui/button";
 import { FilterPicker } from "@/core/ui/filter-bar";
 import { PageAction } from "@/core/ui/page-action";
@@ -23,6 +24,7 @@ import { addDays, startOfDay } from "../components/calendar/scheduleTime";
 import { ALL, scheduleFilters } from "../components/calendar/scheduleFilters";
 import { TimeGrid } from "../components/calendar/TimeGrid";
 import { REKUEST_HELP } from "../help";
+import { CalendarNavSidebar } from "../sidebars/CalendarNavSidebar";
 
 
 const VIEW_LABEL: Record<CalendarView, string> = { month: "Month", week: "Week", day: "Day" };
@@ -130,6 +132,13 @@ const CalendarPage = () => {
     <PageLayout
       title="Calendar"
       help={REKUEST_HELP.calendar}
+      sidebars={
+        <Sidebars defaultTab="Pages">
+          <Sidebars.Tab label="Pages">
+            <CalendarNavSidebar />
+          </Sidebars.Tab>
+        </Sidebars>
+      }
       overlay
       pageActions={
         <>
