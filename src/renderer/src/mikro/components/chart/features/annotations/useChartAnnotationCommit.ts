@@ -30,6 +30,8 @@ export const useChartAnnotationCommit = () => {
               collection: marks.collectionId,
               kind: chartToolSpec(tool).kind as AnnotationKind,
               vectors: points.map((point) => vectorOf(point, space, marks.axisCount)),
+              // A person marked it: JUDGED, looking at the chart (no lens to name).
+              judgedFrom: [],
             },
           },
           update: (cache, { data }) => {

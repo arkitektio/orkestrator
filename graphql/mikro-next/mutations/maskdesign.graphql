@@ -1,8 +1,8 @@
 # The mask designer's commit (scene/features/maskDesign/commit): register the
-# uploaded level stores as one label dataset. Answers the whole lens, which is
-# what the new label layer draws.
-mutation CreateMaskDataset($input: CreateArrayDatasetInput!) {
-  createArrayDataset(input: $input) {
+# uploaded level stores as one label dataset, derived from the image (key
+# `mask`). Answers the whole lens, which is what the new label layer draws.
+mutation CreateMaskDataset($input: CreateDerivedArrayDatasetInput!) {
+  createDerivedArrayDataset(input: $input) {
     id
     name
     fullLens {

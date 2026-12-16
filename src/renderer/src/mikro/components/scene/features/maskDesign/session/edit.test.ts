@@ -157,13 +157,13 @@ describe("baking an edited mask", () => {
   });
 
   it("names the image first and the edited mask after it, or the mask alone", () => {
-    const both = maskDatasetInput({ grid, levelStores: ["a", "b"], name: "m", imageDatasetId: "img", baseDatasetId: "old" });
-    expect(both.derivedFrom).toEqual([
+    const both = maskDatasetInput({ grid, levelStores: ["a", "b"], imageDatasetId: "img", baseDatasetId: "old" });
+    expect(both.judgedFrom).toEqual([
       expect.objectContaining({ dataset: "img", valueRelation: "CATEGORIZED" }),
       { kind: "DATASET", dataset: "old" },
     ]);
-    const alone = maskDatasetInput({ grid, levelStores: ["a", "b"], name: "m", imageDatasetId: null, baseDatasetId: "old" });
-    expect(alone.derivedFrom).toEqual([expect.objectContaining({ dataset: "old", valueRelation: "CATEGORIZED" })]);
+    const alone = maskDatasetInput({ grid, levelStores: ["a", "b"], imageDatasetId: null, baseDatasetId: "old" });
+    expect(alone.judgedFrom).toEqual([expect.objectContaining({ dataset: "old", valueRelation: "CATEGORIZED" })]);
   });
 });
 

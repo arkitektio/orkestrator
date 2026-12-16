@@ -1,7 +1,7 @@
 import type { ModuleServices } from "@/core/connection/arkitekt/host";
 import { buildDeleteAction } from "@/core/smart/localactions/builders/deleteAction";
 import type { Action } from "@/core/smart/localactions/LocalActionProvider";
-import { BrainCircuit, Briefcase, ClipboardPlus, Clock, Columns3, Database, History, Link2, ListTree, Network, Pencil, Pin, Plus, ScanLine, Sparkles, Tag, Trash2 } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardPlus, Clock, Columns3, Database, History, Link2, ListTree, Network, Pencil, Pin, Plus, Scale, ScanLine, Sparkles, Tag, Trash2 } from "lucide-react";
 import { CURATOR_ROLES } from "./components/entity/features";
 import { kindDataLink, kindSchemaLink } from "./components/entity/links";
 import { projectDesignLink } from "./components/project/links";
@@ -97,6 +97,17 @@ export const ENTITY_ACTIONS: Record<string, MikroAction> = {
       const target = item && targetOf(item.identifier, item.id);
       if (!target) throw new Error("Mention from what?");
       dialog.openDialog("mentionentity", { target }, { size: "medium" });
+    },
+  },
+  "judge-annotation": {
+    title: "Judge…",
+    description: "Say what you see in this shape (5 clusters, a grade): stored as your judgement",
+    icon: Scale,
+    conditions: [{ type: "identifier", identifier: "@mikro/annotation" }, { type: "nopartner" }],
+    execute: async ({ state, dialog }) => {
+      const [item] = state.left;
+      if (!item) throw new Error("Judge which shape?");
+      dialog.openDialog("judgeannotation", { annotation: item.id }, { size: "medium" });
     },
   },
   "classify-as": {

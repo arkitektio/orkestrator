@@ -3,7 +3,7 @@
  *
  * A refinement (a path smoothed, a rectangle converted to a polygon, the pieces
  * a shape was split into) is its own annotation naming its sources
- * (`sourceIds`, the server's `AnnotationDerivation` rows). Drawn beside its
+ * (`sourceIds`, the server's `AnnotationSource` rows). Drawn beside its
  * source it doubles every outline, so a layer hides it by default
  * (`SceneLayer.showDerivedAnnotations`) and draws it as an overlay while its
  * source's card is open.

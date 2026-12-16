@@ -6,17 +6,19 @@ import {
   ScaleMethod,
   SegmentationKind,
   ValueRelation,
-  type CreateArrayDatasetInput,
+  type CreateDerivedArrayDatasetInput,
   type DerivedFromInput,
 } from "@/mikro/api/graphql";
 import type { MaskGrid } from "../grid/maskGrid";
 
 /**
- * The `createArrayDataset` input a committed mask registers with. Every part
- * was checked against mikro's own input models and label-pyramid guard
+ * The `createDerivedArrayDataset` input a committed mask registers with. Every
+ * part was checked against mikro's own input models and label-pyramid guard
  * (2026-12-03, dry run in the container):
  *
- * - `derivedFrom` names the image FIRST — the primary derivation — as a
+ * - `key` is `mask`, new or edited: the server names the dataset
+ *   "<primary source> › mask" and files it with that source.
+ * - `judgedFrom` (a person painted it) names the image FIRST — the primary derivation — as a
  *   DATASET with an IDENTITY over the axes the two share (the mask is the
  *   image's grid minus its channel) and `valueRelation: CATEGORIZED`. That
  *   is what makes a scene draw it as labels, and what makes mikro insist every
@@ -57,22 +59,19 @@ export const maskDatasetInput = (opts: {
   grid: MaskGrid;
   /** The datalayer store of each level, level 0 first. */
   levelStores: readonly string[];
-  name: string;
   /** The image the mask was drawn on, when known. */
   imageDatasetId: string | null;
   /** Editing: the mask this one was made from. */
   baseDatasetId?: string | null;
-  folder?: string | null;
-}): CreateArrayDatasetInput => {
+}): CreateDerivedArrayDatasetInput => {
   const { grid, levelStores } = opts;
   if (levelStores.length !== grid.levels.length) {
     throw new Error(`The mask has ${grid.levels.length} levels but ${levelStores.length} stores.`);
   }
   const axisNames = grid.axes.map((axis) => axis.name);
   return {
-    name: opts.name,
+    key: "mask",
     data: levelStores[0],
-    folder: opts.folder ?? undefined,
     axes: grid.axes.map((axis) => ({ name: axis.name, type: axis.type as AxisType })),
     scales: grid.levels.slice(1).map((level) => ({
       level: level.level,
@@ -82,6 +81,7 @@ export const maskDatasetInput = (opts: {
       translation: level.translation,
     })),
     anchors: [{ axisAnchors: [], segmentation: { kind: SegmentationKind.Instance } }],
-    derivedFrom: derivations(axisNames, opts.imageDatasetId, opts.baseDatasetId ?? null),
+    // Painted by a person: the same edges, stored as their judgement.
+    judgedFrom: derivations(axisNames, opts.imageDatasetId, opts.baseDatasetId ?? null),
   };
 };

@@ -45,6 +45,8 @@ export type Scalars = {
   Date: { input: any; output: any; }
   /** Date with time (isoformat) */
   DateTime: { input: any; output: any; }
+  /** What the app that made a derived container calls this output: `mask`, `stitched`, `tracks`. Required on every `createDerived*` mutation and only there -- a root carries `root`, which no app may choose. **A literal the app chooses once, never built from data**: not `f"mask_{filename}"`, not a channel name or a count. Together with the app, its release and the action (the made-by columns), the keys an app uses are its vocabulary, and a filter or a lineage step names an output by it. Two outputs of one action differ by key */
+  DerivationKey: { input: string; output: string; }
   /** A quantity of time (``"5 ms"``, ``"2 s"``, ``"1 hour"``). */
   Duration: { input: Duration; output: Duration; }
   /** An electric charge (``"5 pC"``, ``"2 nC"``). */
@@ -228,6 +230,8 @@ export type AffineTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -409,7 +413,7 @@ export type Annotation = {
   /** The shapes made from this one -- refined, converted, split out of it or merged from it -- oldest first, in any collection. How each was made is on its own `derivedFrom`. Shapes, never containers: data computed from this shape is `derivedResidents` */
   derivedAnnotations: Array<Annotation>;
   /** The shapes this one was made from, and how, in the order its creator named them: the other end of `derivedAnnotations`. Empty for a shape drawn from nothing. Shape to shape only -- what *data* a shape was computed from is its collection's `derivedFrom`, and what was computed from it is `derivedResidents` */
-  derivedFrom: Array<AnnotationDerivation>;
+  derivedFrom: Array<AnnotationSource>;
   /** The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {relatedTo: {annotation, relation: OVERLAPS}})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents` */
   derivedLenses: Array<ArrayLens>;
   /** Everything computed from this annotation, whatever kind of container it is: the data whose `derivedFrom` named this shape as an ANNOTATION source -- a crop written out as a dataset, an image straightened along a path, a table measured inside an ROI. The other end of those edges, exactly as `ArrayDataset.derivedResidents` is, and as kind-blind: the shape is usually named with no transform. A record of the act: editing the shape afterwards changes none of it. The edge itself, with the lens the pixels came from beside it, is on each child's own `derivedFrom` */
@@ -430,8 +434,12 @@ export type Annotation = {
   index?: Maybe<Scalars['Int']['output']>;
   /** The annotation's bounding box in the nearest intrinsic space its collection's chain reaches, derived from every corner of its geometry (an affine-transformed box is not a box: min/max alone gives a strictly too-small answer under rotation or shear). Intrinsic, not world: world is scene-owned, and one collection can sit in two scenes under two registrations. **Not always a dataset's pixel grid**: a registration, or a derivation that changes rank, is not something a box can be pushed across -- it says nothing about the axes it does not name, so there is no extent to give them -- and the box then stays in the collection's own drawing space. Boxes compare only within one frame, which is why the spatial filters require a collection or coordinate system alongside */
   intrinsicBbox?: Maybe<BoundingBox>;
+  /** (JUDGED shapes) The lenses the person judged the shape on, in declared order: the channels or layers they looked at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges) */
+  judgedOn: Array<Lens>;
   kind: AnnotationKind;
   name: Scalars['String']['output'];
+  /** JUDGED: a person drew it, looking at `judgedOn` (and any `derivedFrom` shapes). COMPUTED: a function made it */
+  origin: Origin;
   /** Where this annotation's vertices land on a lens: the route from its drawing space into the lens' space, composed. The one destination a client names, so the server can answer it -- what every app placing a traced path on an image used to walk itself. Null when the two never meet */
   placementOn?: Maybe<LensPlacement>;
   /** Provenance entries for this annotation */
@@ -442,8 +450,6 @@ export type Annotation = {
   strokeColor?: Maybe<Array<Scalars['Int']['output']>>;
   /** The stroke width of the geometry, in the drawing space's units. One number for every direction, so it is a well-defined length only where that space's axes share a scale */
   strokeWidth: Scalars['Float']['output'];
-  /** The lens the shape was traced on -- the channel or layer the person was looking at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges). Null when the drawer did not say, or the lens is gone */
-  tracedOn?: Maybe<Lens>;
   vectors: Array<Array<Scalars['Float']['output']>>;
 };
 
@@ -574,6 +580,8 @@ export type AnnotationCollection = {
   /** The lens that selects this whole annotation collection: what a viewer opens for it, and the handle to pass wherever a `Lens` is asked for and all of it is meant. Every annotation collection is created with one */
   fullLens?: Maybe<AnnotationLens>;
   id: Scalars['ID']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** The lenses over this annotation collection, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens` */
   lenses: Array<AnnotationLens>;
   name: Scalars['String']['output'];
@@ -666,6 +674,8 @@ export type AnnotationCollectionFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -689,24 +699,6 @@ export type AnnotationCollectionOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; id?: never; name: Ordering; };
-
-/** That a shape was made from another shape, and how: a path refined, a rectangle converted to a polygon, a shape split or merged. A record of the act, never an edge in space -- both shapes are placed by their collections, and editing either afterwards changes nothing here */
-export type AnnotationDerivation = {
-  __typename?: 'AnnotationDerivation';
-  /** The shape that was made */
-  child: Annotation;
-  /** When the child was made from the source */
-  createdAt: Scalars['DateTime']['output'];
-  /** Who made the child, or null when that user is gone */
-  creator?: Maybe<User>;
-  id: Scalars['ID']['output'];
-  /** A free-form note on why or how, if one was given */
-  reason?: Maybe<Scalars['String']['output']>;
-  /** How the child came from the source */
-  relation: AnnotationRelation;
-  /** The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it */
-  source: Annotation;
-};
 
 /** The fields an ANNOTATION derivation reads. Published for codegen; the wire type is the flat DerivedFromInput */
 export type AnnotationDerivedFromInput = {
@@ -766,8 +758,12 @@ export type AnnotationFilter = {
   indices?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates */
   intersects?: InputMaybe<BoundingBoxInput>;
+  /** Filter to the shapes judged on this lens: the channel or layer a person drew them over. A stored fact, not geometry; `relatedTo` asks where shapes lie */
+  judgedOn?: InputMaybe<Scalars['ID']['input']>;
   kind?: InputMaybe<AnnotationKindChoices>;
   name?: InputMaybe<StrFilterLookup>;
+  /** Only shapes a person drew (JUDGED) or a function made (COMPUTED) */
+  origin?: InputMaybe<Origin>;
   /** Filter to annotations pinned to every one of these coordinates, e.g. [{name: 't', value: 3}]. GIN-backed containment on the stored coordinate dict; an annotation that spans a coordinate does not match a pin on it */
   pinnedTo?: InputMaybe<Array<CoordinateInput>>;
   /** Filter to the annotations related to a lens, or to a dataset's whole lens, by `relation`. The mirror of `LensFilter.relatedTo` */
@@ -776,8 +772,6 @@ export type AnnotationFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) */
   search?: InputMaybe<Scalars['String']['input']>;
-  /** Filter to the shapes traced on this lens: the channel or layer they were drawn over, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where shapes lie */
-  tracedOn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** The physical unit used to express spatial dimensions, e.g. of pixel sizes or stage positions. */
@@ -969,12 +963,7 @@ export enum AnnotationLensRelation {
   /** Co-registered, and the shape's box meets the lens' extent in the nearest space both reach. */
   Overlaps = 'OVERLAPS',
   /** Co-registered: the lens lives in a space the collection's drawing space composes into. Geometry is not compared. */
-  Reachable = 'REACHABLE',
-  /**
-   * The annotation's `tracedOn` is the lens.
-   * @deprecated Not a relation of spaces but what the shape was drawn over: filter annotations by `tracedOn`, lenses by `traced`.
-   */
-  TracedOn = 'TRACED_ON'
+  Reachable = 'REACHABLE'
 }
 
 export type AnnotationOrder =
@@ -1016,11 +1005,32 @@ export type AnnotationSample = SampleStep & {
   system: CoordinateSystem;
 };
 
-/** One shape a new shape was made from, and how */
+/** One thing a shape was made from: a shape (refined, converted, split, merged) or, for a JUDGED shape, a lens the person looked at. A record of the act, never an edge in space -- both shapes are placed by their collections, and editing either afterwards changes nothing here */
+export type AnnotationSource = {
+  __typename?: 'AnnotationSource';
+  /** The shape that was made */
+  child: Annotation;
+  /** When the child was made from the source */
+  createdAt: Scalars['DateTime']['output'];
+  /** Who made the child, or null when that user is gone */
+  creator?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  /** (JUDGED shapes) The lens the person judged the shape on: the channel or layer they looked at */
+  lens?: Maybe<Lens>;
+  /** A free-form note on why or how, if one was given */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** How the child came from the source shape. Null on a lens source */
+  relation?: Maybe<AnnotationRelation>;
+  /** The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it. Null on a lens source */
+  source?: Maybe<Annotation>;
+};
+
+/** One thing a new shape was made from: a shape and how, or (`judgedFrom`) a lens it was judged on */
 export type AnnotationSourceInput = {
-  annotation: Scalars['ID']['input'];
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  lens?: InputMaybe<Scalars['ID']['input']>;
   reason?: InputMaybe<Scalars['String']['input']>;
-  relation: AnnotationRelation;
+  relation?: InputMaybe<AnnotationRelation>;
 };
 
 /** One shape of a bulk draw: the per-annotation subset of CreateAnnotationInput, without the collection/scene target */
@@ -1031,11 +1041,11 @@ export type AnnotationSpecInput = {
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
   index?: InputMaybe<Scalars['Int']['input']>;
+  judgedFrom?: InputMaybe<Array<AnnotationSourceInput>>;
   kind: AnnotationKind;
   name?: InputMaybe<Scalars['String']['input']>;
   strokeColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   strokeWidth?: InputMaybe<Scalars['Float']['input']>;
-  tracedOn?: InputMaybe<Scalars['ID']['input']>;
   vectors: Array<Scalars['ThreeDVector']['input']>;
 };
 
@@ -1235,6 +1245,8 @@ export type ArrayDataset = {
   intrinsicSystem?: Maybe<CoordinateSystem>;
   /** Whether its lineage starts here: no derivation edge from another container above it. A file it was converted out of does not count -- the file is the bytes the lineage came in as, and its series are the roots. Where `derivedLineage` asks from */
   isLineageRoot: Scalars['Boolean']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** The most recent picture of this dataset's `defaultScene`, for previewing it without loading the array. Null when no default scene is set. **A picture of the scene, not of the dataset**: snapshots are taken of compositions, so if the nominated scene stages other data too, the tile shows that data as well. This used to answer instead from *sole occupancy* -- the newest picture of a scene whose only anchored dataset was this one -- which guaranteed the picture showed nothing else but returned null for every dataset staged alongside another, and cost a five-query graph walk per request to decide */
   latestSnapshot?: Maybe<SceneSnapshot>;
   /** The array lenses over this dataset, oldest first. `sliced: true` keeps the ones that cut something out -- the crops and sub-volumes people work on; `sliced: false` the one that selects everything, which is `fullLens`. A list for people wants `sliced: true` and `fullLens` beside it */
@@ -1390,6 +1402,8 @@ export type ArrayDatasetFilter = {
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it */
   instrument?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
   labelledBy?: InputMaybe<AnnotationKind>;
   /** Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level */
@@ -2224,6 +2238,8 @@ export type ByDimensionTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -3634,7 +3650,6 @@ export type CreateAnnotationChartLayerInput = {
 /** Input for creating an annotation collection. The collection gets a coordinate system of its own, and an edge relates it to the space the shapes are drawn over */
 export type CreateAnnotationCollectionInput = {
   axes: Array<AxisInput>;
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
@@ -3650,12 +3665,12 @@ export type CreateAnnotationInput = {
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
   index?: InputMaybe<Scalars['Int']['input']>;
+  judgedFrom?: InputMaybe<Array<AnnotationSourceInput>>;
   kind: AnnotationKind;
   name?: InputMaybe<Scalars['String']['input']>;
   scene?: InputMaybe<Scalars['ID']['input']>;
   strokeColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   strokeWidth?: InputMaybe<Scalars['Float']['input']>;
-  tracedOn?: InputMaybe<Scalars['ID']['input']>;
   vectors: Array<Scalars['ThreeDVector']['input']>;
 };
 
@@ -3688,12 +3703,11 @@ export type CreateAnnotationsInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** Input type for creating an array dataset. Its axes are structural (name and kind); physical units, if known, arrive afterwards through createCoordinateSystem with a registrations entry naming the dataset */
+/** Input type for creating a root array dataset: an acquisition or an import. Data computed from other data is created with `createDerivedArrayDataset`. Its axes are structural (name and kind); physical units, if known, arrive afterwards through createCoordinateSystem with a registrations entry naming the dataset */
 export type CreateArrayDatasetInput = {
   anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
   axes: Array<AxisInput>;
   data: Scalars['ArrayLike']['input'];
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
   scales?: Array<ScaleInput>;
@@ -3786,6 +3800,78 @@ export type CreateCoordinateSystemInput = {
   registrations?: Array<RegistrationPathInput>;
 };
 
+/** Input for creating an annotation collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateAnnotationCollectionInput` */
+export type CreateDerivedAnnotationCollectionInput = {
+  axes: Array<AxisInput>;
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+};
+
+/** Input type for creating an array dataset computed from other data. It has no name of its own -- it is named `<primary source> › <key>` and filed with its primary source -- and says what its app calls it through `key` */
+export type CreateDerivedArrayDatasetInput = {
+  anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
+  axes: Array<AxisInput>;
+  data: Scalars['ArrayLike']['input'];
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+  scales?: Array<ScaleInput>;
+};
+
+/** Input for creating a fixture computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateFixtureInput` */
+export type CreateDerivedFixtureInput = {
+  axes: Array<PhysicalAxisInput>;
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+  provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
+  store: Scalars['KulisseLike']['input'];
+};
+
+/** Input for creating a mesh collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateMeshCollectionInput` */
+export type CreateDerivedMeshCollectionInput = {
+  axes: Array<AxisInput>;
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+  provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
+  store: Scalars['FabriksLike']['input'];
+};
+
+/** Input for creating a network collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateNetworkCollectionInput` */
+export type CreateDerivedNetworkCollectionInput = {
+  axes: Array<AxisInput>;
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+  provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
+  store: Scalars['KonnektionLike']['input'];
+};
+
+/** Input for creating a sparse dataset computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateSparseDatasetInput` */
+export type CreateDerivedSparseDatasetInput = {
+  anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
+  axes?: Array<SparseAxisInput>;
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+  store: Scalars['SporadikLike']['input'];
+};
+
+/** Input for creating a table dataset computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateTableDatasetInput` */
+export type CreateDerivedTableDatasetInput = {
+  anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
+  columns?: Array<ColumnInput>;
+  data: Scalars['ParquetLike']['input'];
+  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  key: Scalars['DerivationKey']['input'];
+};
+
 /** Input for summarising the values of one column of a table's rows in a chart: a HISTOGRAM or a BOX, over every row or once per value of `groupColumn` -- the `area` of nuclei, one histogram per `condition`. The rows are placed in the chart's world (whose rows). Writes no edge */
 export type CreateDistributionChartLayerInput = {
   bins?: InputMaybe<Scalars['Int']['input']>;
@@ -3831,7 +3917,6 @@ export type CreateEntityInput = {
 /** Input for registering a fixture: one binary glTF, in a unit-carrying coordinate system of its own */
 export type CreateFixtureInput = {
   axes: Array<PhysicalAxisInput>;
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
@@ -3965,7 +4050,6 @@ export type CreateLensInput = {
 /** Input for registering an immutable mesh collection. The collection gets a coordinate system of its own, and an edge relates it to the space the meshes were extracted from */
 export type CreateMeshCollectionInput = {
   axes: Array<AxisInput>;
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
@@ -4004,7 +4088,6 @@ export type CreateMeshLensInput = {
 /** Input for registering an immutable network collection. The collection gets a coordinate system of its own, and an edge relates it to the space the network was traced in */
 export type CreateNetworkCollectionInput = {
   axes: Array<AxisInput>;
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   provenanceMetadata?: InputMaybe<Scalars['Any']['input']>;
@@ -4176,6 +4259,7 @@ export type CreateProtocolInput = {
   roles?: InputMaybe<Array<RoleInput>>;
   setupNeed?: InputMaybe<SetupNeedInput>;
   symbol?: InputMaybe<Scalars['String']['input']>;
+  thingSlots?: InputMaybe<Array<ThingSlotInput>>;
 };
 
 /** Relate one entity to another: its kind must relate by the type, each its own; at a feature of either, if named */
@@ -4290,13 +4374,13 @@ export type CreateSetupInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   instruments?: Array<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
+  thing?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Create a sparse dataset from one uploaded sparse store, which holds the matrix in one or more layouts. A sparse matrix is a grid of numbers with no row labels and no column labels, so **every axis says what its positions are** through its own `identifiedBy` -- a source whose contents are the ids, or the table whose rows they are. Carried on the axis, identified-exactly-once is a property of this input rather than a rule the server enforces. Nothing about the matrix itself is declared: the spec, shape, each layout's encoding and its chunking were read from the store when its upload was finished, and are checked against these axes rather than taken from them */
 export type CreateSparseDatasetInput = {
   anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
   axes?: Array<SparseAxisInput>;
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
@@ -4343,7 +4427,6 @@ export type CreateTableDatasetInput = {
   anchors?: InputMaybe<Array<CoordinateAnchorInput>>;
   columns?: Array<ColumnInput>;
   data: Scalars['ParquetLike']['input'];
-  derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
@@ -5000,6 +5083,23 @@ export type DerivationConflict = {
   id: Scalars['ID']['output'];
   /** What the anchors say that cannot all be true */
   reason: Scalars['String']['output'];
+};
+
+/** A key an app release has created derived data with: one word of its vocabulary */
+export type DerivationKeyUse = {
+  __typename?: 'DerivationKeyUse';
+  /** The actions whose tasks made it, by name; empty when made without a task */
+  actions: Array<Scalars['String']['output']>;
+  /** The app's identifier; null for data made through no known client */
+  app?: Maybe<Scalars['String']['output']>;
+  /** How many it made */
+  count: Scalars['Int']['output'];
+  /** The key */
+  key: Scalars['DerivationKey']['output'];
+  /** What it made under this key, by type name (`ArrayDataset`) */
+  kinds: Array<Scalars['String']['output']>;
+  /** The app's release */
+  release?: Maybe<Scalars['String']['output']>;
 };
 
 /** One shape a derivation edge names, and the label value it became */
@@ -6970,6 +7070,8 @@ export type Fixture = {
   /** The lens that selects this whole model: what a layer draws through, and the handle to pass wherever a `Lens` is asked for. Every model is created with one */
   fullLens?: Maybe<FixtureLens>;
   id: Scalars['ID']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** What to call this model: its name, or its file's original name when it has none */
   label: Scalars['String']['output'];
   /** The lenses over this model, oldest first: its whole lens and every clip box someone has cut. `windowed: true` keeps the clip boxes, `windowed: false` the whole lens, which is also `fullLens` */
@@ -7007,6 +7109,8 @@ export type FixtureFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -8009,6 +8113,8 @@ export type IdentityTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -9402,6 +9508,8 @@ export type LensFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Filter to the lenses this annotation was judged on: what a person drew it over. A stored fact, not geometry; `relatedTo` asks where the shape lies */
+  judged?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the kind of container the lens selects over */
   kind?: InputMaybe<LensKind>;
   /** Filter to the array lenses over data that measured the same specimen in the same session (MEASUREMENT event) as this lens' dataset: the other contrasts of one MRI session. Nothing when that dataset measured nothing */
@@ -9442,8 +9550,6 @@ export type LensFilter = {
   tableDataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED] */
   tableSpec?: InputMaybe<Array<TableDatasetSpec>>;
-  /** Filter to the lens this annotation was traced on, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where the shape lies */
-  traced?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** What a lens selects over: an array (by index slices, re-indexing into a space of its own), or a table, a sparse dataset, a mesh collection, a network collection, an annotation collection or a fixture (by value windows, in the container's own space). */
@@ -9673,6 +9779,8 @@ export type LineageEdge = {
   kind: LineageEdgeKind;
   /** (DERIVATION from a shape) The label value the shape became in the child, when the child is a label map of shapes */
   label?: Maybe<Scalars['Int']['output']>;
+  /** (DERIVATION, SHAPE_DERIVATION) COMPUTED by a function or JUDGED by a person */
+  origin?: Maybe<Origin>;
   /** (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it */
   primary: Scalars['Boolean']['output'];
   /** The parent's node key */
@@ -9820,6 +9928,8 @@ export type LineageStepInput = {
   app?: InputMaybe<Scalars['String']['input']>;
   /** The very next hop below the node the previous step matched (the root, for the first) rather than any number of hops below it, past nodes that match nothing */
   direct?: Scalars['Boolean']['input'];
+  /** Created with this key: what its app called the output (`mask`). Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   /** Of one of these kinds */
   kinds?: InputMaybe<Array<LineageNodeKind>>;
 };
@@ -9916,6 +10026,8 @@ export type MapAxisTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes, positionally matched to `inputAxes` */
@@ -10032,6 +10144,8 @@ export type MeasuredArrayDatasetFilter = {
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it */
   instrument?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   /** Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path */
   labelledBy?: InputMaybe<AnnotationKind>;
   /** Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level */
@@ -10271,6 +10385,8 @@ export type MeshCollection = {
   /** The octree grid, as read from the store's manifest. Its `cellSize` is in voxels, one size per vertex component -- the same order the catalog's bbox columns use, which is not necessarily the coordinate system's axis order */
   grid: Scalars['Any']['output'];
   id: Scalars['ID']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** What to call this collection: its name, or its store's key when it has none */
   label: Scalars['String']['output'];
   /** The lenses over this mesh collection, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens` */
@@ -10350,6 +10466,8 @@ export type MeshCollectionFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -10864,7 +10982,7 @@ export type Mutation = {
   clearSetupHours: Setup;
   /** Author a named camera tour of a scene */
   createAnimation: Animation;
-  /** Draw an annotation into a collection, or onto a scene (exactly one of the two). Drawing on a scene finds its annotation collection or mints it on first use: a coordinate system copying the world's axes, an identity registration into the world, and one annotation layer */
+  /** Draw an annotation into a collection, or onto a scene (exactly one of the two). Drawing on a scene finds its annotation collection or mints it on first use: a coordinate system copying the world's axes, an identity registration into the world, and one annotation layer. A shape a person drew passes `judgedFrom` (the lenses looked at, or empty); that needs `mikro_judge` */
   createAnnotation: Annotation;
   /** Draw an annotation collection's marks in a chart, or make a new drawing surface for the chart when no collection is named */
   createAnnotationChartLayer: AnnotationChartLayer;
@@ -10876,7 +10994,7 @@ export type Mutation = {
   createAnnotationLens: AnnotationLens;
   /** Draw many annotations in one call, into a collection or onto a scene (exactly one of the two, same semantics as createAnnotation). The transform chain and version resolve once for the whole batch, and the rows insert in bulk */
   createAnnotations: Array<Annotation>;
-  /** Create a new dataset from array-like data with optional coordinate anchors and OME metadata */
+  /** Create a root dataset -- an acquisition or an import -- from array-like data with optional coordinate anchors and OME metadata. Data computed from other data goes through `createDerivedArrayDataset` */
   createArrayDataset: ArrayDataset;
   /** Create an atlas over a structure table; with a `reference`, return the one holding it */
   createAtlas: Atlas;
@@ -10894,6 +11012,20 @@ export type Mutation = {
   createCoordinateAnchor: CoordinateAnchor;
   /** Create a SHARED coordinate system (an ownerless space) and, in one call, author the edges registering any number of sources (datasets, table datasets, mesh collections, coordinate systems) into it */
   createCoordinateSystem: CoordinateSystem;
+  /** Create an annotation collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived annotation collection; `createAnnotationCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedAnnotationCollection: AnnotationCollection;
+  /** Create a dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived array dataset. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedArrayDataset: ArrayDataset;
+  /** Create a fixture computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived fixture; `createFixture` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedFixture: Fixture;
+  /** Create a mesh collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived mesh collection; `createMeshCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedMeshCollection: MeshCollection;
+  /** Create a network collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived network collection; `createNetworkCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedNetworkCollection: NetworkCollection;
+  /** Create a sparse dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived sparse dataset; `createSparseDataset` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedSparseDataset: SparseDataset;
+  /** Create a table dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived table dataset; `createTableDataset` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge` */
+  createDerivedTableDataset: TableDataset;
   /** Summarise the values of one column of a table lens' rows in a chart: a histogram or a box, over every row or once per value of a grouping column such as a condition */
   createDistributionChartLayer: DistributionChartLayer;
   /** Create an entity; with a `reference`, return the one holding it */
@@ -10958,7 +11090,7 @@ export type Mutation = {
   createRelationType: RelationType;
   /** Create an RGB layer: three channels of a lens as the red, green and blue components of one picture -- a photograph, a brightfield slide -- sharing one pair of contrast limits. Its own kind rather than a three-channel render graph, because as a graph it is indistinguishable from three fluorescence markers somebody tinted red, green and blue, which is the commoner reading. Never inferred from that shape: a bootstrapped scene reaches this kind only on evidence ingest recorded -- channels labelled red, green and blue, or arrays read out of a PNG -- so state it here for a photograph that arrived with neither */
   createRgbLayer: RgbLayer;
-  /** Record one value (a quantity or a code) in a space of its own with no axes, derived from what it was computed from */
+  /** Record one value (a quantity or a code) in a space of its own with no axes, derived from what it was computed from. A value a person states (`org/cluster_count`) passes `judgedFrom` instead; that needs `mikro_judge` */
   createScalarDataset: ScalarDataset;
   /** Record many scalars in one transaction */
   createScalarDatasets: Array<ScalarDataset>;
@@ -11568,6 +11700,41 @@ export type MutationCreateCoordinateAnchorArgs = {
 
 export type MutationCreateCoordinateSystemArgs = {
   input: CreateCoordinateSystemInput;
+};
+
+
+export type MutationCreateDerivedAnnotationCollectionArgs = {
+  input: CreateDerivedAnnotationCollectionInput;
+};
+
+
+export type MutationCreateDerivedArrayDatasetArgs = {
+  input: CreateDerivedArrayDatasetInput;
+};
+
+
+export type MutationCreateDerivedFixtureArgs = {
+  input: CreateDerivedFixtureInput;
+};
+
+
+export type MutationCreateDerivedMeshCollectionArgs = {
+  input: CreateDerivedMeshCollectionInput;
+};
+
+
+export type MutationCreateDerivedNetworkCollectionArgs = {
+  input: CreateDerivedNetworkCollectionInput;
+};
+
+
+export type MutationCreateDerivedSparseDatasetArgs = {
+  input: CreateDerivedSparseDatasetInput;
+};
+
+
+export type MutationCreateDerivedTableDatasetArgs = {
+  input: CreateDerivedTableDatasetInput;
 };
 
 
@@ -12840,6 +13007,8 @@ export type NetworkCollection = {
   /** The octree grid, as read from the store's manifest. Its `cellSize` is in voxels, one size per position component -- the same order the catalog's bbox columns use, which is not necessarily the coordinate system's axis order */
   grid: Scalars['Any']['output'];
   id: Scalars['ID']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** What to call this collection: its name, or its store's key when it has none */
   label: Scalars['String']['output'];
   /** The lenses over this network collection, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens` */
@@ -12903,6 +13072,8 @@ export type NetworkCollectionFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -13488,6 +13659,12 @@ export type Organization = {
   /** The organization across issuers and services: `<issuer>#<org>`. */
   identifier: Scalars['String']['output'];
 };
+
+/** Who made data from its sources: COMPUTED by a function (rerun it to check), or JUDGED by a person looking at them (a statement, not reproducible). One per object: its edges or sources all say the same */
+export enum Origin {
+  Computed = 'COMPUTED',
+  Judged = 'JUDGED'
+}
 
 /** An element no kind names */
 export type OtherElement = OpticalElement & {
@@ -14949,6 +15126,8 @@ export type Protocol = {
   suitableSetups: Array<Setup>;
   /** What it is drawn as, as a kind is; null: drawn by its name */
   symbol?: Maybe<KindSymbol>;
+  /** The things (rekuest agents of kind THING) a plan of it binds, each with its design */
+  thingSlots: Array<ThingSlot>;
   /** Its current version: what an event recorded now follows */
   version: ProtocolVersion;
   /** Every version, newest first: who changed what, when */
@@ -15154,6 +15333,8 @@ export type Query = {
   dataArray: DataArray;
   /** List data arrays (the multiscale zarr arrays backing array datasets) */
   dataArrays: Array<DataArray>;
+  /** The keys apps created derived data with, per app release, with the kinds and actions behind each: the vocabulary a filter's or a lineage step's `key` names. Computed from the data on every read */
+  derivationKeys: Array<DerivationKeyUse>;
   /** What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so) */
   derivedLineage: Lineage;
   /** Pairs of a source dataset and a dataset made from it -- an image and its segmentation, for training. From every dataset `sources` admits, one direct derivation hop per step, each into a dataset that step's filter admits (its app, its task, its segmentation...): the last step's datasets are the pairs. `pick` says what one source with several matches keeps. Refuses rather than cuts a pair short: too many sources or ways is an error */
@@ -15358,6 +15539,8 @@ export type Query = {
   scalarDataset: ScalarDataset;
   /** List scalar datasets: single values (a quantity or a code), each derived from what it was computed from */
   scalarDatasets: Array<ScalarDataset>;
+  /** The scalar keys in use in the organization, one option per key, unit and quantity-or-code, with how often, how often judged, which apps and which codes. Near `annotation` first (on it, on shapes that are the same kind's feature, in its collection), then most used. What a person picks a key from */
+  scalarKeys: Array<ScalarKeyOption>;
   /** Get a single scene by ID */
   scene: Scene;
   /** Get a single scene snapshot by ID */
@@ -15657,6 +15840,12 @@ export type QueryDataArraysArgs = {
   filters?: InputMaybe<DataArrayFilter>;
   ordering?: Array<DataArrayOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryDerivationKeysArgs = {
+  app?: InputMaybe<Scalars['String']['input']>;
+  release?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -16281,6 +16470,13 @@ export type QueryScalarDatasetsArgs = {
 };
 
 
+export type QueryScalarKeysArgs = {
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  limit?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QuerySceneArgs = {
   id: Scalars['ID']['input'];
 };
@@ -16533,6 +16729,8 @@ export type ReadoutInsideInput = {
 /** One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value */
 export type ReadoutMeasure = {
   __typename?: 'ReadoutMeasure';
+  /** (SCALAR) The variants it reads: `sourceKey` alone unless it accepts several */
+  accepts: Array<ReadoutScalarVariant>;
   aggregate: ReadoutAggregate;
   description?: Maybe<Scalars['String']['output']>;
   feature: Scalars['String']['output'];
@@ -16555,6 +16753,8 @@ export type ReadoutMeasure = {
 
 /** One measure of a readout: what it reads, on which feature, and how it makes one value */
 export type ReadoutMeasureInput = {
+  /** (SCALAR) Instead of `sourceKey`: every variant the column reads, converted to its `unit`. The first names it */
+  accepts?: InputMaybe<Array<ReadoutScalarVariantInput>>;
   /** How many values make one: ONLY refuses more than one, LATEST takes the newest, MEAN… */
   aggregate?: ReadoutAggregate;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -16675,6 +16875,27 @@ export type ReadoutRowPlan = {
   store: Scalars['ID']['output'];
 };
 
+/** One scalar variant a SCALAR column accepts */
+export type ReadoutScalarVariant = {
+  __typename?: 'ReadoutScalarVariant';
+  app?: Maybe<Scalars['String']['output']>;
+  creator?: Maybe<Scalars['ID']['output']>;
+  key: Scalars['String']['output'];
+  origin?: Maybe<Origin>;
+};
+
+/** One scalar variant a SCALAR column accepts: its key, and optionally only one origin, person or app */
+export type ReadoutScalarVariantInput = {
+  /** Only scalars recorded through this app (its identifier) */
+  app?: InputMaybe<Scalars['String']['input']>;
+  /** Only scalars this user recorded */
+  creator?: InputMaybe<Scalars['ID']['input']>;
+  /** The scalars' key: `ais_suite/n_clusters`, `org/cluster_count` */
+  key: Scalars['String']['input'];
+  /** Only COMPUTED or only JUDGED scalars */
+  origin?: InputMaybe<Origin>;
+};
+
 /** Where a readout's values come from */
 export enum ReadoutSource {
   Attribute = 'ATTRIBUTE',
@@ -16720,6 +16941,8 @@ export type ReadoutValueOption = {
   low?: Maybe<Scalars['Float']['output']>;
   /** How many members looked at have it */
   members: Scalars['Int']['output'];
+  /** (SCALAR) COMPUTED or JUDGED: one option per key, unit and origin */
+  origin?: Maybe<Origin>;
   /** SCALAR or TABLE */
   source: ReadoutSource;
   unit?: Maybe<Scalars['String']['output']>;
@@ -17273,6 +17496,8 @@ export type RotationTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -17400,11 +17625,13 @@ export type ScalarDataset = {
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
   id: Scalars['ID']['output'];
-  /** What was measured, namespaced by who measured it: `ais_suite/ais_length` */
+  /** What was measured, namespaced by who measured it: `ais_suite/ais_length`, or `org/cluster_count` for what people enter */
   key: Scalars['String']['output'];
   /** (quantity) The number, in `unit` */
   magnitude?: Maybe<Scalars['Float']['output']>;
   name: Scalars['String']['output'];
+  /** JUDGED when a person said it (`judgedFrom`), COMPUTED otherwise */
+  origin: Origin;
   /** The corrections of this scalar; empty for a current one */
   supersededBy: Array<ScalarDataset>;
   /** The scalar this one corrects */
@@ -17454,6 +17681,8 @@ export type ScalarDatasetFilter = {
   key?: InputMaybe<StrFilterLookup>;
   /** The scalars measured from this data (its MEASURED derivation edges), and by default from what was made from it */
   measuredFrom?: InputMaybe<MeasuredFromInput>;
+  /** Only scalars a person judged (JUDGED: `judgedFrom`) or not (COMPUTED) */
+  origin?: InputMaybe<Origin>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
@@ -17466,12 +17695,40 @@ export type ScalarDatasetFilter = {
 export type ScalarInput = {
   code?: InputMaybe<Scalars['String']['input']>;
   derivedFrom?: InputMaybe<Array<DerivedFromInput>>;
+  judgedFrom?: InputMaybe<Array<DerivedFromInput>>;
   key: Scalars['String']['input'];
   magnitude?: InputMaybe<Scalars['Float']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   supersedes?: InputMaybe<Scalars['ID']['input']>;
   unit?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** One scalar key in use: a key with its unit (quantities) or as a code, how often, by whom, and how near the asking shape */
+export type ScalarKeyOption = {
+  __typename?: 'ScalarKeyOption';
+  /** The apps that recorded it */
+  apps: Array<Scalars['String']['output']>;
+  /** Whether its values are codes, not quantities */
+  code: Scalars['Boolean']['output'];
+  /** (code) The codes recorded, at most 50 */
+  codes: Array<Scalars['String']['output']>;
+  /** How many scalars in the organization use it */
+  count: Scalars['Int']['output'];
+  /** How many of them a person judged */
+  judged: Scalars['Int']['output'];
+  key: Scalars['String']['output'];
+  tier: ScalarKeyTier;
+  /** (quantity) Its unit, as pint reads it */
+  unit?: Maybe<Scalars['String']['output']>;
+};
+
+/** How near a shape a scalar key was used */
+export enum ScalarKeyTier {
+  Collection = 'COLLECTION',
+  Kind = 'KIND',
+  Organization = 'ORGANIZATION',
+  Shape = 'SHAPE'
+}
 
 /** A lineage node: what a scalar was derived from */
 export type ScalarSourceInput = {
@@ -17541,6 +17798,8 @@ export type ScaleTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -17960,6 +18219,8 @@ export type SequenceTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -18235,6 +18496,8 @@ export type Setup = {
   name: Scalars['String']['output'];
   /** Its instruments, oldest revision first: by when their datasets were first acquired, else by when they were stored */
   revisions: Array<Instrument>;
+  /** The rekuest agent (kind THING) it is: what books, places and carries it (@rekuest/agent) */
+  thing?: Maybe<Scalars['ID']['output']>;
 };
 
 
@@ -18617,6 +18880,8 @@ export type SparseDataset = {
   id: Scalars['ID']['output'];
   /** The axes this dataset can select a single position along in one contiguous read -- one per stored layout. An axis absent here is one it holds, but can only answer about by scanning every byte, so a surface needing that answer will not offer this dataset */
   indexableAxes: Array<Scalars['String']['output']>;
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** The lenses over this sparse dataset, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens` */
   lenses: Array<SparseLens>;
   name: Scalars['String']['output'];
@@ -18693,6 +18958,8 @@ export type SparseDatasetFilter = {
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to datasets holding a layout indexed on this axis -- the ones that can answer about it in one contiguous read rather than by scanning */
   indexesAxis?: InputMaybe<Scalars['String']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   name?: InputMaybe<StrFilterLookup>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -19285,6 +19552,8 @@ export type TableDataset = {
   /** The lens that selects this whole table dataset: what a viewer opens for it, and the handle to pass wherever a `Lens` is asked for and all of it is meant. Every table dataset is created with one */
   fullLens?: Maybe<TableLens>;
   id: Scalars['ID']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey` */
+  key: Scalars['DerivationKey']['output'];
   /** What this table describes: the containers whose contents ARE its row ids -- a label mask whose pixel values are the ids, a mesh collection whose objects are -- each with the table axis its ids land on (`produces`, the id column) and the axes that pass through by name. The other end of `keyedBy` at creation, and of `attributePlans` from the source's side. Empty for a table nothing keys: localizations placed by their own coordinates, or a table of per-dataset values */
   keyedBy: Array<TableKey>;
   /** The lenses over this table dataset, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens` */
@@ -19408,6 +19677,8 @@ export type TableDatasetFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root` */
+  key?: InputMaybe<Scalars['DerivationKey']['input']>;
   /** Filter to the tables this dataset keys: a label mask whose pixel values are their row ids (a DATASET identification at creation). Not `dataset`, which follows derivation edges */
   keyedBy?: InputMaybe<Scalars['ID']['input']>;
   /** The tables measured from this data (its MEASURED derivation edges), and by default from what was made from it */
@@ -19698,6 +19969,31 @@ export type ThingOption = {
   label: Scalars['String']['output'];
   /** The entity's id */
   value: Scalars['ID']['output'];
+};
+
+/** A thing (a rekuest agent of kind THING) a plan of a protocol binds, and its design, shown when binding */
+export type ThingSlot = {
+  __typename?: 'ThingSlot';
+  description?: Maybe<Scalars['String']['output']>;
+  key: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  /** How it looks: a 3D model's 'sha256:' ref */
+  model?: Maybe<Scalars['String']['output']>;
+  part?: Maybe<Scalars['String']['output']>;
+  /** What to print it from */
+  print?: Maybe<Scalars['String']['output']>;
+  vendor?: Maybe<Scalars['String']['output']>;
+};
+
+/** A thing (a rekuest agent of kind THING) a plan of the protocol binds: a key, and its design, shown when binding */
+export type ThingSlotInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  model?: InputMaybe<Scalars['String']['input']>;
+  part?: InputMaybe<Scalars['String']['input']>;
+  print?: InputMaybe<Scalars['String']['input']>;
+  vendor?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type TimeBucket = {
@@ -20004,6 +20300,8 @@ export type Transformation = {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -20053,6 +20351,8 @@ export type TransformationFilter = {
   /** Filter by the coordinate system this transformation maps from */
   input?: InputMaybe<Scalars['ID']['input']>;
   kind?: InputMaybe<TransformKindChoices>;
+  /** Only derivation edges a function (COMPUTED) or a person (JUDGED) made */
+  origin?: InputMaybe<Origin>;
   /** Filter by the coordinate system this transformation maps to */
   output?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the creator's subject ID */
@@ -20131,6 +20431,8 @@ export type TranslationTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -20243,6 +20545,8 @@ export type UnmappableTransformation = Transformation & {
   invariance: TransformInvariance;
   kind: TransformKind;
   name?: Maybe<Scalars['String']['output']>;
+  /** (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same */
+  origin: Origin;
   /** The system this edge maps to */
   output: CoordinateSystem;
   /** The names of the output axes this edge produces. A BY_DIMENSION's are its parts' output axes, in part order: placing a (c,y,x) dataset into a (t,z,y,x) world names y and x, and says nothing about t and z */
@@ -20316,11 +20620,11 @@ export type UpdateAnnotationInput = {
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['ID']['input'];
+  judgedOn?: InputMaybe<Array<Scalars['ID']['input']>>;
   kind?: InputMaybe<AnnotationKind>;
   name?: InputMaybe<Scalars['String']['input']>;
   strokeColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   strokeWidth?: InputMaybe<Scalars['Float']['input']>;
-  tracedOn?: InputMaybe<Scalars['ID']['input']>;
   vectors?: InputMaybe<Array<Scalars['ThreeDVector']['input']>>;
 };
 
@@ -20708,6 +21012,7 @@ export type UpdateProtocolInput = {
   roles?: InputMaybe<Array<RoleInput>>;
   setupNeed?: InputMaybe<SetupNeedInput>;
   symbol?: InputMaybe<Scalars['String']['input']>;
+  thingSlots?: InputMaybe<Array<ThingSlotInput>>;
 };
 
 /** Relabel a relation type or change what it may point to (curators) */
@@ -20776,6 +21081,7 @@ export type UpdateSetupInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+  thing?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Input for renaming or redescribing a sparse dataset */
@@ -21234,7 +21540,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -21698,7 +22004,7 @@ export type DetailAnnotationFragment = (
   & AnnotationShapeLineageFragment
 );
 
-export type AnnotationShapeLineageFragment = { __typename?: 'Annotation', derivedFrom: Array<{ __typename?: 'AnnotationDerivation', id: string, relation: AnnotationRelation, reason?: string | null, source: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind } }>, derivedAnnotations: Array<{ __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind }> };
+export type AnnotationShapeLineageFragment = { __typename?: 'Annotation', derivedFrom: Array<{ __typename?: 'AnnotationSource', id: string, relation?: AnnotationRelation | null, reason?: string | null, source?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind } | null }>, derivedAnnotations: Array<{ __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind }> };
 
 export type AnnotationCollectionFragment = { __typename?: 'AnnotationCollection', id: string, name: string, description?: string | null, coordinateSystem: (
     { __typename?: 'CoordinateSystem' }
@@ -23896,7 +24202,7 @@ export type ListRelationFragment = { __typename?: 'Relation', id: string, source
       & KindRefFragment
     ) }, event?: { __typename?: 'Event', id: string } | null };
 
-export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
+export type ListScalarDatasetFragment = { __typename?: 'ScalarDataset', id: string, name: string, key: string, magnitude?: number | null, unit?: string | null, code?: string | null, origin: Origin, createdAt: any, supersedes?: { __typename?: 'ScalarDataset', id: string } | null };
 
 export type DetailScalarDatasetFragment = (
   { __typename?: 'ScalarDataset', supersededBy: Array<{ __typename?: 'ScalarDataset', id: string, magnitude?: number | null, unit?: string | null, code?: string | null }>, coordinateSystem?: { __typename?: 'CoordinateSystem', id: string } | null }
@@ -25738,11 +26044,11 @@ export type EnsureAnnotationLensMutation = { __typename?: 'Mutation', createAnno
   ) };
 
 export type CreateMaskDatasetMutationVariables = Exact<{
-  input: CreateArrayDatasetInput;
+  input: CreateDerivedArrayDatasetInput;
 }>;
 
 
-export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
+export type CreateMaskDatasetMutation = { __typename?: 'Mutation', createDerivedArrayDataset: { __typename?: 'ArrayDataset', id: string, name: string, fullLens?: { __typename?: 'ArrayLens', id: string } | null } };
 
 export type RefreshMaskZarrUploadMutationVariables = Exact<{
   input: RefreshUploadInput;
@@ -25760,6 +26066,16 @@ export type CreateMeshCollectionMutationVariables = Exact<{
 
 
 export type CreateMeshCollectionMutation = { __typename?: 'Mutation', createMeshCollection: (
+    { __typename?: 'MeshCollection', fullLens?: { __typename?: 'MeshLens', id: string } | null }
+    & MeshCollectionFragment
+  ) };
+
+export type CreateDerivedMeshCollectionMutationVariables = Exact<{
+  input: CreateDerivedMeshCollectionInput;
+}>;
+
+
+export type CreateDerivedMeshCollectionMutation = { __typename?: 'Mutation', createDerivedMeshCollection: (
     { __typename?: 'MeshCollection', fullLens?: { __typename?: 'MeshLens', id: string } | null }
     & MeshCollectionFragment
   ) };
@@ -25819,6 +26135,16 @@ export type DeleteScalarDatasetMutationVariables = Exact<{
 
 
 export type DeleteScalarDatasetMutation = { __typename?: 'Mutation', deleteScalarDataset: string };
+
+export type CreateScalarDatasetMutationVariables = Exact<{
+  input: ScalarInput;
+}>;
+
+
+export type CreateScalarDatasetMutation = { __typename?: 'Mutation', createScalarDataset: (
+    { __typename?: 'ScalarDataset' }
+    & ListScalarDatasetFragment
+  ) };
 
 export type DeleteSceneMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -30316,6 +30642,15 @@ export type GetScalarDatasetQuery = { __typename?: 'Query', scalarDataset: (
     { __typename?: 'ScalarDataset' }
     & DetailScalarDatasetFragment
   ) };
+
+export type ScalarKeysQueryVariables = Exact<{
+  annotation?: InputMaybe<Scalars['ID']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type ScalarKeysQuery = { __typename?: 'Query', scalarKeys: Array<{ __typename?: 'ScalarKeyOption', key: string, unit?: string | null, code: boolean, count: number, judged: number, apps: Array<string>, codes: Array<string>, tier: ScalarKeyTier }> };
 
 export type GetSceneQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -34858,6 +35193,7 @@ export const ListScalarDatasetFragmentDoc = gql`
   magnitude
   unit
   code
+  origin
   createdAt
   supersedes {
     id
@@ -41848,8 +42184,8 @@ export type EnsureAnnotationLensMutationHookResult = ReturnType<typeof useEnsure
 export type EnsureAnnotationLensMutationResult = Apollo.MutationResult<EnsureAnnotationLensMutation>;
 export type EnsureAnnotationLensMutationOptions = Apollo.BaseMutationOptions<EnsureAnnotationLensMutation, EnsureAnnotationLensMutationVariables>;
 export const CreateMaskDatasetDocument = gql`
-    mutation CreateMaskDataset($input: CreateArrayDatasetInput!) {
-  createArrayDataset(input: $input) {
+    mutation CreateMaskDataset($input: CreateDerivedArrayDatasetInput!) {
+  createDerivedArrayDataset(input: $input) {
     id
     name
     fullLens {
@@ -41953,6 +42289,42 @@ export function useCreateMeshCollectionMutation(baseOptions?: ApolloReactHooks.M
 export type CreateMeshCollectionMutationHookResult = ReturnType<typeof useCreateMeshCollectionMutation>;
 export type CreateMeshCollectionMutationResult = Apollo.MutationResult<CreateMeshCollectionMutation>;
 export type CreateMeshCollectionMutationOptions = Apollo.BaseMutationOptions<CreateMeshCollectionMutation, CreateMeshCollectionMutationVariables>;
+export const CreateDerivedMeshCollectionDocument = gql`
+    mutation CreateDerivedMeshCollection($input: CreateDerivedMeshCollectionInput!) {
+  createDerivedMeshCollection(input: $input) {
+    ...MeshCollection
+    fullLens {
+      id
+    }
+  }
+}
+    ${MeshCollectionFragmentDoc}`;
+export type CreateDerivedMeshCollectionMutationFn = Apollo.MutationFunction<CreateDerivedMeshCollectionMutation, CreateDerivedMeshCollectionMutationVariables>;
+
+/**
+ * __useCreateDerivedMeshCollectionMutation__
+ *
+ * To run a mutation, you first call `useCreateDerivedMeshCollectionMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateDerivedMeshCollectionMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createDerivedMeshCollectionMutation, { data, loading, error }] = useCreateDerivedMeshCollectionMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateDerivedMeshCollectionMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateDerivedMeshCollectionMutation, CreateDerivedMeshCollectionMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateDerivedMeshCollectionMutation, CreateDerivedMeshCollectionMutationVariables>(CreateDerivedMeshCollectionDocument, options);
+      }
+export type CreateDerivedMeshCollectionMutationHookResult = ReturnType<typeof useCreateDerivedMeshCollectionMutation>;
+export type CreateDerivedMeshCollectionMutationResult = Apollo.MutationResult<CreateDerivedMeshCollectionMutation>;
+export type CreateDerivedMeshCollectionMutationOptions = Apollo.BaseMutationOptions<CreateDerivedMeshCollectionMutation, CreateDerivedMeshCollectionMutationVariables>;
 export const SetProjectReadoutDocument = gql`
     mutation SetProjectReadout($input: SetProjectReadoutInput!) {
   setProjectReadout(input: $input) {
@@ -42149,6 +42521,39 @@ export function useDeleteScalarDatasetMutation(baseOptions?: ApolloReactHooks.Mu
 export type DeleteScalarDatasetMutationHookResult = ReturnType<typeof useDeleteScalarDatasetMutation>;
 export type DeleteScalarDatasetMutationResult = Apollo.MutationResult<DeleteScalarDatasetMutation>;
 export type DeleteScalarDatasetMutationOptions = Apollo.BaseMutationOptions<DeleteScalarDatasetMutation, DeleteScalarDatasetMutationVariables>;
+export const CreateScalarDatasetDocument = gql`
+    mutation CreateScalarDataset($input: ScalarInput!) {
+  createScalarDataset(input: $input) {
+    ...ListScalarDataset
+  }
+}
+    ${ListScalarDatasetFragmentDoc}`;
+export type CreateScalarDatasetMutationFn = Apollo.MutationFunction<CreateScalarDatasetMutation, CreateScalarDatasetMutationVariables>;
+
+/**
+ * __useCreateScalarDatasetMutation__
+ *
+ * To run a mutation, you first call `useCreateScalarDatasetMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateScalarDatasetMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createScalarDatasetMutation, { data, loading, error }] = useCreateScalarDatasetMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateScalarDatasetMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateScalarDatasetMutation, CreateScalarDatasetMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateScalarDatasetMutation, CreateScalarDatasetMutationVariables>(CreateScalarDatasetDocument, options);
+      }
+export type CreateScalarDatasetMutationHookResult = ReturnType<typeof useCreateScalarDatasetMutation>;
+export type CreateScalarDatasetMutationResult = Apollo.MutationResult<CreateScalarDatasetMutation>;
+export type CreateScalarDatasetMutationOptions = Apollo.BaseMutationOptions<CreateScalarDatasetMutation, CreateScalarDatasetMutationVariables>;
 export const DeleteSceneDocument = gql`
     mutation DeleteScene($id: ID!) {
   deleteScene(input: {id: $id})
@@ -52184,6 +52589,50 @@ export function useGetScalarDatasetLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type GetScalarDatasetQueryHookResult = ReturnType<typeof useGetScalarDatasetQuery>;
 export type GetScalarDatasetLazyQueryHookResult = ReturnType<typeof useGetScalarDatasetLazyQuery>;
 export type GetScalarDatasetQueryResult = Apollo.QueryResult<GetScalarDatasetQuery, GetScalarDatasetQueryVariables>;
+export const ScalarKeysDocument = gql`
+    query ScalarKeys($annotation: ID, $search: String, $limit: Int) {
+  scalarKeys(annotation: $annotation, search: $search, limit: $limit) {
+    key
+    unit
+    code
+    count
+    judged
+    apps
+    codes
+    tier
+  }
+}
+    `;
+
+/**
+ * __useScalarKeysQuery__
+ *
+ * To run a query within a React component, call `useScalarKeysQuery` and pass it any options that fit your needs.
+ * When your component renders, `useScalarKeysQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useScalarKeysQuery({
+ *   variables: {
+ *      annotation: // value for 'annotation'
+ *      search: // value for 'search'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useScalarKeysQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ScalarKeysQuery, ScalarKeysQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ScalarKeysQuery, ScalarKeysQueryVariables>(ScalarKeysDocument, options);
+      }
+export function useScalarKeysLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ScalarKeysQuery, ScalarKeysQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ScalarKeysQuery, ScalarKeysQueryVariables>(ScalarKeysDocument, options);
+        }
+export type ScalarKeysQueryHookResult = ReturnType<typeof useScalarKeysQuery>;
+export type ScalarKeysLazyQueryHookResult = ReturnType<typeof useScalarKeysLazyQuery>;
+export type ScalarKeysQueryResult = Apollo.QueryResult<ScalarKeysQuery, ScalarKeysQueryVariables>;
 export const GetSceneDocument = gql`
     query GetScene($id: ID!) {
   scene(id: $id) {

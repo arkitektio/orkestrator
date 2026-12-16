@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/core/ui/dialog";
-import { Input } from "@/core/ui/input";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useMikro } from "@/mikro/api/funcs";
 import { useDialog } from "@/core/dialogs/registry";
@@ -38,7 +37,6 @@ export const CommitMeshDesignDialog = ({ sceneId, world, meshes, origin, onProgr
   const client = useMikro();
   const datalayer = useDatalayerEndpoint();
   const { closeDialog } = useDialog();
-  const [name, setName] = useState("");
   const [progress, setProgress] = useState<CommitProgress | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -62,7 +60,6 @@ export const CommitMeshDesignDialog = ({ sceneId, world, meshes, origin, onProgr
           world,
           meshes,
           origin,
-          name,
           onProgress: report,
           signal: abort.current.signal,
         });
@@ -95,15 +92,6 @@ export const CommitMeshDesignDialog = ({ sceneId, world, meshes, origin, onProgr
         )}
       </DialogHeader>
       <DialogBody>
-      <label className="flex flex-col gap-1 text-xs">
-        Name
-        <Input
-          value={name}
-          placeholder="Optional"
-          onChange={(event) => setName(event.target.value)}
-          disabled={busy}
-        />
-      </label>
       <div className="rounded border text-xs">
         {meshes.map((mesh) => (
           <div key={mesh.id} className="flex items-center gap-2 px-2 py-0.5">

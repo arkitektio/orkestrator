@@ -19,9 +19,10 @@ import { ZarrLevelUpload, type ZarrUploadProgress } from "./uploadZarr";
  *
  * Every level is its own datalayer store (level 0 is the dataset's `data`,
  * the rest its `scales`), uploaded sparse: only chunks holding an object.
- * The dataset is registered `derivedFrom` the image it was drawn on
- * (`maskDatasetInput.ts`), and a label layer over its whole lens joins the
- * scene the same way the mesh designer's commit adds its layer.
+ * The dataset is registered with `createDerivedArrayDataset`, derived from the
+ * image it was drawn on (`maskDatasetInput.ts`); the server names it. A label
+ * layer over its whole lens joins the scene the same way the mesh designer's
+ * commit adds its layer.
  *
  * Nothing is registered until every level has landed, so a failure leaves
  * at most unfinished stores, never a dataset with a missing level.
@@ -48,8 +49,6 @@ export const commitMask = async (opts: {
   imageDatasetId: string | null;
   /** Editing: the mask the session started from. */
   base?: CommitBase | null;
-  name: string;
-  folder?: string | null;
   onProgress?: (progress: MaskCommitProgress) => void;
   signal?: AbortSignal;
 }): Promise<MaskCommitResult> => {
@@ -95,14 +94,12 @@ export const commitMask = async (opts: {
       input: maskDatasetInput({
         grid,
         levelStores,
-        name: opts.name,
         imageDatasetId: opts.imageDatasetId,
         baseDatasetId: opts.base?.datasetId ?? null,
-        folder: opts.folder,
       }),
     },
   })) as { data?: CreateMaskDatasetMutation };
-  const dataset = created.data?.createArrayDataset;
+  const dataset = created.data?.createDerivedArrayDataset;
   if (!dataset) throw new Error("The server did not register the mask.");
 
   // A layer draws a LENS: the dataset's whole one, which the create answers

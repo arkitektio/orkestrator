@@ -104,10 +104,9 @@ describe("maskDatasetInput", () => {
       ],
       chunks: [1, 1, 8, 64, 64],
     });
-    expect(maskDatasetInput({ grid, levelStores: ["s0", "s1", "s2"], name: "mask", imageDatasetId: "5" })).toEqual({
-      name: "mask",
+    expect(maskDatasetInput({ grid, levelStores: ["s0", "s1", "s2"], imageDatasetId: "5" })).toEqual({
+      key: "mask",
       data: "s0",
-      folder: undefined,
       axes: [
         { name: "t", type: "TIME" },
         { name: "z", type: "SPACE" },
@@ -119,7 +118,7 @@ describe("maskDatasetInput", () => {
         { level: 2, array: "s2", scaleMethod: "MODE", scale: [1, 1, 4, 4], translation: [0, 0, 1.5, 1.5] },
       ],
       anchors: [{ axisAnchors: [], segmentation: { kind: "INSTANCE" } }],
-      derivedFrom: [
+      judgedFrom: [
         {
           kind: "DATASET",
           dataset: "5",
@@ -131,6 +130,6 @@ describe("maskDatasetInput", () => {
         },
       ],
     });
-    expect(() => maskDatasetInput({ grid, levelStores: ["s0"], name: "m", imageDatasetId: "5" })).toThrow(/3 levels/);
+    expect(() => maskDatasetInput({ grid, levelStores: ["s0"], imageDatasetId: "5" })).toThrow(/3 levels/);
   });
 });

@@ -4,11 +4,11 @@ import {
   CreatableTransformKind,
   PartKind,
   MeshShading,
-  CreateMeshCollectionDocument,
+  CreateDerivedMeshCollectionDocument,
   CreateMeshLayerDocument,
   DerivationSourceKind,
   ValueRelation,
-  type CreateMeshCollectionMutation,
+  type CreateDerivedMeshCollectionMutation,
   type CreateMeshLayerMutation,
 } from "@/mikro/api/graphql";
 import type { MikroClient } from "@/core/data/zarr/store/types";
@@ -40,6 +40,9 @@ import type { DesignBakeMesh } from "./bakeDesign";
  *    space axes on both sides, the offsets in slot order (`placementTransform`).
  *  - An edit-and-commit adds a second, lineage-only edge to the collection
  *    it was loaded from.
+ *
+ * It is a derived collection (`createDerivedMeshCollection`, key `surface`):
+ * the server names it "<world> › surface" and files it with the world.
  *
  * `provenanceMetadata` flags the collection for the server-side job that
  * builds a real LOD pyramid later (`lod: "none"`, `needsConsolidation`).
@@ -112,8 +115,6 @@ export async function commitMeshDesign(opts: {
   world: WorldSystemLike;
   meshes: readonly DesignMesh[];
   origin: DesignOrigin | null;
-  /** What to call the collection. Optional: unnamed, it is labelled by its store's key. */
-  name?: string;
   onProgress?: (progress: CommitProgress) => void;
   signal?: AbortSignal;
 }): Promise<CommitResult> {
@@ -133,12 +134,12 @@ export async function commitMeshDesign(opts: {
 
   onProgress?.({ status: "committing", message: "Registering the collection…" });
   const created = (await client.mutate({
-    mutation: CreateMeshCollectionDocument,
+    mutation: CreateDerivedMeshCollectionDocument,
     variables: {
       input: {
         axes: slotAxes.map((name) => ({ name, type: AxisType.Space })),
         store: storeId,
-        name: opts.name?.trim() || undefined,
+        key: "surface",
         derivedFrom: [
           {
             kind: DerivationSourceKind.CoordinateSystem,
@@ -169,8 +170,8 @@ export async function commitMeshDesign(opts: {
         },
       },
     },
-  })) as { data?: CreateMeshCollectionMutation };
-  const collection = created.data?.createMeshCollection;
+  })) as { data?: CreateDerivedMeshCollectionMutation };
+  const collection = created.data?.createDerivedMeshCollection;
   if (!collection) throw new Error("The server did not register the mesh collection.");
 
   onProgress?.({ status: "committing", message: "Adding the layer to the scene…" });

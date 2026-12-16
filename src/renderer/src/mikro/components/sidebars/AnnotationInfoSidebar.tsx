@@ -2,7 +2,9 @@ import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { Badge } from "@/core/ui/badge";
 import { MikroAnnotation, MikroCoordinateSystem, MikroScene } from "@/core/linkers";
 
-import { GetAnnotationQuery, LineageNodeKind } from "../../api/graphql";
+import { useDialog } from "@/core/dialogs/registry";
+import { Button } from "@/core/ui/button";
+import { GetAnnotationQuery, LineageNodeKind, Origin, useGetScalarDatasetsQuery } from "../../api/graphql";
 import { AnnotationGlyph } from "../annotations/AnnotationGlyph";
 import { residentLabel } from "../coordinates/residents";
 import { LineageLink } from "../lineage/LineageLink";
@@ -168,18 +170,52 @@ export const AnnotationInfoSidebar = ({
         )}
       </div>
 
+      <ShapeValues annotation={annotation.id} />
       <ShapeLineage annotation={annotation} />
+    </div>
+  );
+};
+
+/** The values recorded about this shape, judged or computed, and a way to judge it. */
+const ShapeValues = ({ annotation }: { annotation: string }) => {
+  const { openDialog } = useDialog();
+  const { data } = useGetScalarDatasetsQuery({
+    variables: { filters: { derivedFrom: { kind: "annotation", id: annotation }, current: true } },
+  });
+  const values = data?.scalarDatasets ?? [];
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-row items-center justify-between">
+        <span className="text-xs font-semibold">Values</span>
+        <Button size="sm" variant="outline" onClick={() => openDialog("judgeannotation", { annotation }, { size: "medium" })}>
+          Judge…
+        </Button>
+      </div>
+      {values.map((value) => (
+        <div key={value.id} className="flex min-w-0 flex-row items-baseline gap-2 text-sm">
+          <span className="min-w-0 truncate text-muted-foreground">{value.key}</span>
+          <span className="shrink-0">{value.code ?? `${value.magnitude ?? ""}${value.unit ? ` ${value.unit}` : ""}`}</span>
+          {value.origin === Origin.Judged && (
+            <Badge variant="outline" className="shrink-0 text-[0.625rem]">
+              judged
+            </Badge>
+          )}
+        </div>
+      ))}
     </div>
   );
 };
 
 /**
  * The shapes this one was made from, and the shapes made from it: one hop each
- * way, with the graph a click away. A record of the act (`AnnotationDerivation`),
+ * way, with the graph a click away. A record of the act (`AnnotationSource`),
  * not of geometry: both shapes are placed by their own collections.
  */
 const ShapeLineage = ({ annotation }: { annotation: PageAnnotation }) => {
-  const sources = annotation.derivedFrom;
+  // `derivedFrom` lists shape sources only, so both are set.
+  const sources = annotation.derivedFrom.flatMap((link) =>
+    link.source && link.relation ? [{ ...link, source: link.source, relation: link.relation }] : [],
+  );
   const made = annotation.derivedAnnotations;
   if (sources.length === 0 && made.length === 0) return null;
 

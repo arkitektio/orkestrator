@@ -1,3 +1,10 @@
 mutation DeleteScalarDataset($id: ID!, $cascade: Boolean! = false) {
   deleteScalarDataset(input: { id: $id, cascade: $cascade })
 }
+
+# One value; `judgedFrom` instead of `derivedFrom` when a person states it.
+mutation CreateScalarDataset($input: ScalarInput!) {
+  createScalarDataset(input: $input) {
+    ...ListScalarDataset
+  }
+}

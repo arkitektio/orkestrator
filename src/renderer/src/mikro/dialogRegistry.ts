@@ -40,6 +40,7 @@ import { MentionEntityForm } from "./forms/entity/MentionEntityForm";
 import { RecordEventForm } from "./forms/entity/RecordEventForm";
 import { RecordEventForEntityForm } from "./forms/entity/RecordEventForEntityForm";
 import { RecordMeasurementForm } from "./forms/entity/RecordMeasurementForm";
+import { JudgeAnnotationForm } from "./forms/JudgeAnnotationForm";
 import { RecordOccurrenceForm } from "./forms/entity/RecordOccurrenceForm";
 import { EditEntityKindForm } from "./forms/entity/CreateEntityKindForm";
 import { EditEntityAttributesForm } from "./forms/entity/EditEntityAttributesForm";
@@ -120,6 +121,8 @@ export const MIKRO_DIALOGS = {
   editentityattributes: EditEntityAttributesForm,
   mentionentity: MentionEntityForm,
   classifyas: ClassifyForm,
+  // a person's value about one shape ("5 clusters"): a judged scalar
+  judgeannotation: JudgeAnnotationForm,
   addparticipant: AddParticipantForm,
   createmikroproject: prefersSize("small", CreateProjectForm),
   addtoproject: AddToProjectForm,

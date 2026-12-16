@@ -46,6 +46,8 @@ generates:
         ByteCount: "number"
         # 64-bit row and value counts (a parquet's rows, a column's nulls): a JSON number.
         RowCount: "number"
+        # What an app calls a derived output ("mask"): a literal, never built from data.
+        DerivationKey: "string"
   src/main/schemas/mikro.ts:
     plugins:
       - "typescript"

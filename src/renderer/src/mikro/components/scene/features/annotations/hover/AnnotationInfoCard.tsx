@@ -156,7 +156,10 @@ const ShownRefinedItem = ({
 /** What the shape says about itself: its description, where it is pinned, what it was made from. */
 export const AnnotationDetails = ({ info }: { info: Info }) => {
   if (!hasDetails(info)) return null;
-  const sources = info.derivedFrom;
+  // `derivedFrom` lists shape sources only, so both are set.
+  const sources = info.derivedFrom.flatMap((link) =>
+    link.source && link.relation ? [{ ...link, source: link.source, relation: link.relation }] : [],
+  );
   return (
     <div className="flex flex-col gap-2.5 px-3 pb-3 pt-1.5 text-xs">
       {info.description && <p className="whitespace-pre-wrap break-words">{info.description}</p>}

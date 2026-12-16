@@ -167,6 +167,11 @@ type AffineTransformation implements Transformation {
   kind: TransformKind!
   name: String
 
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
+
   """The system this edge maps to"""
   output: CoordinateSystem!
 
@@ -439,7 +444,7 @@ type Annotation {
   """
   The shapes this one was made from, and how, in the order its creator named them: the other end of `derivedAnnotations`. Empty for a shape drawn from nothing. Shape to shape only -- what *data* a shape was computed from is its collection's `derivedFrom`, and what was computed from it is `derivedResidents`
   """
-  derivedFrom: [AnnotationDerivation!]!
+  derivedFrom: [AnnotationSource!]!
 
   """
   The lenses cut to this annotation with `createLens(annotation:)`, oldest cut first. A record of the act, not a relation in space: a lens is immutable and a shape is not, so moving the shape afterwards leaves these where they were cut -- `lenses(filters: {relatedTo: {annotation, relation: OVERLAPS}})` is the question about where things are now. One lens may be listed by several shapes, since a lens is one row per selection. What was *computed* from the shape is `derivedResidents`
@@ -483,8 +488,18 @@ type Annotation {
   The annotation's bounding box in the nearest intrinsic space its collection's chain reaches, derived from every corner of its geometry (an affine-transformed box is not a box: min/max alone gives a strictly too-small answer under rotation or shear). Intrinsic, not world: world is scene-owned, and one collection can sit in two scenes under two registrations. **Not always a dataset's pixel grid**: a registration, or a derivation that changes rank, is not something a box can be pushed across -- it says nothing about the axes it does not name, so there is no extent to give them -- and the box then stays in the collection's own drawing space. Boxes compare only within one frame, which is why the spatial filters require a collection or coordinate system alongside
   """
   intrinsicBbox: BoundingBox
+
+  """
+  (JUDGED shapes) The lenses the person judged the shape on, in declared order: the channels or layers they looked at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges)
+  """
+  judgedOn: [Lens!]!
   kind: AnnotationKind!
   name: String!
+
+  """
+  JUDGED: a person drew it, looking at `judgedOn` (and any `derivedFrom` shapes). COMPUTED: a function made it
+  """
+  origin: Origin!
 
   """
   Where this annotation's vertices land on a lens: the route from its drawing space into the lens' space, composed. The one destination a client names, so the server can answer it -- what every app placing a traced path on an image used to walk itself. Null when the two never meet
@@ -506,11 +521,6 @@ type Annotation {
   The stroke width of the geometry, in the drawing space's units. One number for every direction, so it is a well-defined length only where that space's axes share a scale
   """
   strokeWidth: Float!
-
-  """
-  The lens the shape was traced on -- the channel or layer the person was looking at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges). Null when the drawer did not say, or the lens is gone
-  """
-  tracedOn: Lens
   vectors: [[Float!]!]!
 }
 
@@ -654,6 +664,11 @@ type AnnotationCollection {
   id: ID!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   The lenses over this annotation collection, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens`
   """
   lenses(windowed: Boolean = null): [AnnotationLens!]!
@@ -738,6 +753,11 @@ input AnnotationCollectionFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -771,32 +791,6 @@ input AnnotationCollectionOrder @oneOf {
   createdAt: Ordering
   id: Ordering
   name: Ordering
-}
-
-"""
-That a shape was made from another shape, and how: a path refined, a rectangle converted to a polygon, a shape split or merged. A record of the act, never an edge in space -- both shapes are placed by their collections, and editing either afterwards changes nothing here
-"""
-type AnnotationDerivation {
-  """The shape that was made"""
-  child: Annotation!
-
-  """When the child was made from the source"""
-  createdAt: DateTime!
-
-  """Who made the child, or null when that user is gone"""
-  creator: User
-  id: ID!
-
-  """A free-form note on why or how, if one was given"""
-  reason: String
-
-  """How the child came from the source"""
-  relation: AnnotationRelation!
-
-  """
-  The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it
-  """
-  source: Annotation!
 }
 
 """
@@ -885,8 +879,16 @@ input AnnotationFilter {
   Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates
   """
   intersects: BoundingBoxInput
+
+  """
+  Filter to the shapes judged on this lens: the channel or layer a person drew them over. A stored fact, not geometry; `relatedTo` asks where shapes lie
+  """
+  judgedOn: ID
   kind: AnnotationKindChoices
   name: StrFilterLookup
+
+  """Only shapes a person drew (JUDGED) or a function made (COMPUTED)"""
+  origin: Origin
 
   """
   Filter to annotations pinned to every one of these coordinates, e.g. [{name: 't', value: 3}]. GIN-backed containment on the stored coordinate dict; an annotation that spans a coordinate does not match a pin on it
@@ -905,11 +907,6 @@ input AnnotationFilter {
 
   """Search by name (case-insensitive substring)"""
   search: String
-
-  """
-  Filter to the shapes traced on this lens: the channel or layer they were drawn over, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where shapes lie
-  """
-  tracedOn: ID
 }
 
 """
@@ -1199,9 +1196,6 @@ enum AnnotationLensRelation {
   Co-registered: the lens lives in a space the collection's drawing space composes into. Geometry is not compared.
   """
   REACHABLE
-
-  """The annotation's `tracedOn` is the lens."""
-  TRACED_ON @deprecated(reason: "Not a relation of spaces but what the shape was drawn over: filter annotations by `tracedOn`, lenses by `traced`.")
 }
 
 input AnnotationOrder @oneOf {
@@ -1272,11 +1266,45 @@ type AnnotationSample implements SampleStep {
   system: CoordinateSystem!
 }
 
-"""One shape a new shape was made from, and how"""
+"""
+One thing a shape was made from: a shape (refined, converted, split, merged) or, for a JUDGED shape, a lens the person looked at. A record of the act, never an edge in space -- both shapes are placed by their collections, and editing either afterwards changes nothing here
+"""
+type AnnotationSource {
+  """The shape that was made"""
+  child: Annotation!
+
+  """When the child was made from the source"""
+  createdAt: DateTime!
+
+  """Who made the child, or null when that user is gone"""
+  creator: User
+  id: ID!
+
+  """
+  (JUDGED shapes) The lens the person judged the shape on: the channel or layer they looked at
+  """
+  lens: Lens
+
+  """A free-form note on why or how, if one was given"""
+  reason: String
+
+  """How the child came from the source shape. Null on a lens source"""
+  relation: AnnotationRelation
+
+  """
+  The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it. Null on a lens source
+  """
+  source: Annotation
+}
+
+"""
+One thing a new shape was made from: a shape and how, or (`judgedFrom`) a lens it was judged on
+"""
 input AnnotationSourceInput {
-  annotation: ID!
+  annotation: ID = null
+  lens: ID = null
   reason: String = null
-  relation: AnnotationRelation!
+  relation: AnnotationRelation = null
 }
 
 """
@@ -1289,11 +1317,11 @@ input AnnotationSpecInput {
   fillColor: [Int!] = null
   filled: Boolean = null
   index: Int = null
+  judgedFrom: [AnnotationSourceInput!] = null
   kind: AnnotationKind!
   name: String = null
   strokeColor: [Int!] = null
   strokeWidth: Float = null
-  tracedOn: ID = null
   vectors: [ThreeDVector!]!
 }
 
@@ -1564,6 +1592,11 @@ type ArrayDataset {
   isLineageRoot: Boolean!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   The most recent picture of this dataset's `defaultScene`, for previewing it without loading the array. Null when no default scene is set. **A picture of the scene, not of the dataset**: snapshots are taken of compositions, so if the nominated scene stages other data too, the tile shows that data as well. This used to answer instead from *sole occupancy* -- the newest picture of a scene whose only anchored dataset was this one -- which guaranteed the picture showed nothing else but returned null for every dataset staged alongside another, and cost a five-query graph walk per request to decide
   """
   latestSnapshot: SceneSnapshot
@@ -1753,6 +1786,11 @@ input ArrayDatasetFilter {
   Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it
   """
   instrument: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
 
   """
   Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
@@ -2939,6 +2977,11 @@ type ByDimensionTransformation implements Transformation {
   invariance: TransformInvariance!
   kind: TransformKind!
   name: String
+
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
 
   """The system this edge maps to"""
   output: CoordinateSystem!
@@ -4800,7 +4843,6 @@ Input for creating an annotation collection. The collection gets a coordinate sy
 """
 input CreateAnnotationCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!] = null
   description: String = null
   folder: ID = null
   name: String!
@@ -4818,12 +4860,12 @@ input CreateAnnotationInput {
   fillColor: [Int!] = null
   filled: Boolean = null
   index: Int = null
+  judgedFrom: [AnnotationSourceInput!] = null
   kind: AnnotationKind!
   name: String = null
   scene: ID = null
   strokeColor: [Int!] = null
   strokeWidth: Float = null
-  tracedOn: ID = null
   vectors: [ThreeDVector!]!
 }
 
@@ -4871,13 +4913,12 @@ input CreateAnnotationsInput {
 }
 
 """
-Input type for creating an array dataset. Its axes are structural (name and kind); physical units, if known, arrive afterwards through createCoordinateSystem with a registrations entry naming the dataset
+Input type for creating a root array dataset: an acquisition or an import. Data computed from other data is created with `createDerivedArrayDataset`. Its axes are structural (name and kind); physical units, if known, arrive afterwards through createCoordinateSystem with a registrations entry naming the dataset
 """
 input CreateArrayDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   axes: [AxisInput!]!
   data: ArrayLike!
-  derivedFrom: [DerivedFromInput!] = null
   folder: ID = null
   name: String!
   scales: [ScaleInput!]! = []
@@ -5000,6 +5041,92 @@ input CreateCoordinateSystemInput {
 }
 
 """
+Input for creating an annotation collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateAnnotationCollectionInput`
+"""
+input CreateDerivedAnnotationCollectionInput {
+  axes: [AxisInput!]!
+  derivedFrom: [DerivedFromInput!]
+  description: String = null
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+}
+
+"""
+Input type for creating an array dataset computed from other data. It has no name of its own -- it is named `<primary source> › <key>` and filed with its primary source -- and says what its app calls it through `key`
+"""
+input CreateDerivedArrayDatasetInput {
+  anchors: [CoordinateAnchorInput!] = null
+  axes: [AxisInput!]!
+  data: ArrayLike!
+  derivedFrom: [DerivedFromInput!]
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+  scales: [ScaleInput!]! = []
+}
+
+"""
+Input for creating a fixture computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateFixtureInput`
+"""
+input CreateDerivedFixtureInput {
+  axes: [PhysicalAxisInput!]!
+  derivedFrom: [DerivedFromInput!]
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+  provenanceMetadata: Any = null
+  store: KulisseLike!
+}
+
+"""
+Input for creating a mesh collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateMeshCollectionInput`
+"""
+input CreateDerivedMeshCollectionInput {
+  axes: [AxisInput!]!
+  derivedFrom: [DerivedFromInput!]
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+  provenanceMetadata: Any = null
+  store: FabriksLike!
+}
+
+"""
+Input for creating a network collection computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateNetworkCollectionInput`
+"""
+input CreateDerivedNetworkCollectionInput {
+  axes: [AxisInput!]!
+  derivedFrom: [DerivedFromInput!]
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+  provenanceMetadata: Any = null
+  store: KonnektionLike!
+}
+
+"""
+Input for creating a sparse dataset computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateSparseDatasetInput`
+"""
+input CreateDerivedSparseDatasetInput {
+  anchors: [CoordinateAnchorInput!] = null
+  axes: [SparseAxisInput!]! = []
+  derivedFrom: [DerivedFromInput!]
+  description: String = null
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+  store: SporadikLike!
+}
+
+"""
+Input for creating a table dataset computed from other data: named `<primary source> › <key>` and filed with its primary source. Otherwise as `CreateTableDatasetInput`
+"""
+input CreateDerivedTableDatasetInput {
+  anchors: [CoordinateAnchorInput!] = null
+  columns: [ColumnInput!]! = []
+  data: ParquetLike!
+  derivedFrom: [DerivedFromInput!]
+  description: String = null
+  judgedFrom: [DerivedFromInput!] = null
+  key: DerivationKey!
+}
+
+"""
 Input for summarising the values of one column of a table's rows in a chart: a HISTOGRAM or a BOX, over every row or once per value of `groupColumn` -- the `area` of nuclei, one histogram per `condition`. The rows are placed in the chart's world (whose rows). Writes no edge
 """
 input CreateDistributionChartLayerInput {
@@ -5059,7 +5186,6 @@ Input for registering a fixture: one binary glTF, in a unit-carrying coordinate 
 """
 input CreateFixtureInput {
   axes: [PhysicalAxisInput!]!
-  derivedFrom: [DerivedFromInput!] = null
   folder: ID = null
   name: String = null
   provenanceMetadata: Any = null
@@ -5244,7 +5370,6 @@ Input for registering an immutable mesh collection. The collection gets a coordi
 """
 input CreateMeshCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!] = null
   folder: ID = null
   name: String = null
   provenanceMetadata: Any = null
@@ -5295,7 +5420,6 @@ Input for registering an immutable network collection. The collection gets a coo
 """
 input CreateNetworkCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!] = null
   folder: ID = null
   name: String = null
   provenanceMetadata: Any = null
@@ -5504,6 +5628,7 @@ input CreateProtocolInput {
   roles: [RoleInput!] = null
   setupNeed: SetupNeedInput = null
   symbol: String = null
+  thingSlots: [ThingSlotInput!] = null
 }
 
 """
@@ -5642,6 +5767,7 @@ input CreateSetupInput {
   description: String = null
   instruments: [ID!]! = []
   name: String!
+  thing: ID = null
 }
 
 """
@@ -5650,7 +5776,6 @@ Create a sparse dataset from one uploaded sparse store, which holds the matrix i
 input CreateSparseDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   axes: [SparseAxisInput!]! = []
-  derivedFrom: [DerivedFromInput!] = null
   description: String = null
   folder: ID = null
   name: String!
@@ -5715,7 +5840,6 @@ input CreateTableDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   columns: [ColumnInput!]! = []
   data: ParquetLike!
-  derivedFrom: [DerivedFromInput!] = null
   description: String = null
   folder: ID = null
   name: String!
@@ -6545,6 +6669,36 @@ type DerivationConflict {
 
   """What the anchors say that cannot all be true"""
   reason: String!
+}
+
+"""
+What the app that made a derived container calls this output: `mask`, `stitched`, `tracks`. Required on every `createDerived*` mutation and only there -- a root carries `root`, which no app may choose. **A literal the app chooses once, never built from data**: not `f"mask_{filename}"`, not a channel name or a count. Together with the app, its release and the action (the made-by columns), the keys an app uses are its vocabulary, and a filter or a lineage step names an output by it. Two outputs of one action differ by key
+"""
+scalar DerivationKey
+
+"""
+A key an app release has created derived data with: one word of its vocabulary
+"""
+type DerivationKeyUse {
+  """
+  The actions whose tasks made it, by name; empty when made without a task
+  """
+  actions: [String!]!
+
+  """The app's identifier; null for data made through no known client"""
+  app: String
+
+  """How many it made"""
+  count: Int!
+
+  """The key"""
+  key: DerivationKey!
+
+  """What it made under this key, by type name (`ArrayDataset`)"""
+  kinds: [String!]!
+
+  """The app's release"""
+  release: String
 }
 
 """One shape a derivation edge names, and the label value it became"""
@@ -9361,6 +9515,11 @@ type Fixture {
   id: ID!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   What to call this model: its name, or its file's original name when it has none
   """
   label: String!
@@ -9413,6 +9572,11 @@ input FixtureFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -10629,6 +10793,11 @@ type IdentityTransformation implements Transformation {
   invariance: TransformInvariance!
   kind: TransformKind!
   name: String
+
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
 
   """The system this edge maps to"""
   output: CoordinateSystem!
@@ -12487,6 +12656,11 @@ input LensFilter {
   """
   inCollaboration: ID
 
+  """
+  Filter to the lenses this annotation was judged on: what a person drew it over. A stored fact, not geometry; `relatedTo` asks where the shape lies
+  """
+  judged: ID
+
   """Filter by the kind of container the lens selects over"""
   kind: LensKind
 
@@ -12557,11 +12731,6 @@ input LensFilter {
   Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED]
   """
   tableSpec: [TableDatasetSpec!]
-
-  """
-  Filter to the lens this annotation was traced on, as the drawing client recorded it. A stored fact, not geometry; `relatedTo` asks where the shape lies
-  """
-  traced: ID
 }
 
 """
@@ -12829,6 +12998,11 @@ type LineageEdge {
   label: Int
 
   """
+  (DERIVATION, SHAPE_DERIVATION) COMPUTED by a function or JUDGED by a person
+  """
+  origin: Origin
+
+  """
   (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it
   """
   primary: Boolean!
@@ -13066,6 +13240,11 @@ input LineageStepInput {
   """
   direct: Boolean! = false
 
+  """
+  Created with this key: what its app called the output (`mask`). Roots carry `root`
+  """
+  key: DerivationKey = null
+
   """Of one of these kinds"""
   kinds: [LineageNodeKind!] = null
 }
@@ -13218,6 +13397,11 @@ type MapAxisTransformation implements Transformation {
   invariance: TransformInvariance!
   kind: TransformKind!
   name: String
+
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
 
   """The system this edge maps to"""
   output: CoordinateSystem!
@@ -13432,6 +13616,11 @@ input MeasuredArrayDatasetFilter {
   Only the datasets acquired on this instrument: a state of its modality at one of their anchors names it
   """
   instrument: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
 
   """
   Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
@@ -13809,6 +13998,11 @@ type MeshCollection {
   id: ID!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   What to call this collection: its name, or its store's key when it has none
   """
   label: String!
@@ -13899,6 +14093,11 @@ input MeshCollectionFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -14617,7 +14816,7 @@ type Mutation {
   createAnimation(input: CreateAnimationInput!): Animation!
 
   """
-  Draw an annotation into a collection, or onto a scene (exactly one of the two). Drawing on a scene finds its annotation collection or mints it on first use: a coordinate system copying the world's axes, an identity registration into the world, and one annotation layer
+  Draw an annotation into a collection, or onto a scene (exactly one of the two). Drawing on a scene finds its annotation collection or mints it on first use: a coordinate system copying the world's axes, an identity registration into the world, and one annotation layer. A shape a person drew passes `judgedFrom` (the lenses looked at, or empty); that needs `mikro_judge`
   """
   createAnnotation(input: CreateAnnotationInput!): Annotation!
 
@@ -14647,7 +14846,7 @@ type Mutation {
   createAnnotations(input: CreateAnnotationsInput!): [Annotation!]!
 
   """
-  Create a new dataset from array-like data with optional coordinate anchors and OME metadata
+  Create a root dataset -- an acquisition or an import -- from array-like data with optional coordinate anchors and OME metadata. Data computed from other data goes through `createDerivedArrayDataset`
   """
   createArrayDataset(input: CreateArrayDatasetInput!): ArrayDataset!
 
@@ -14688,6 +14887,41 @@ type Mutation {
   Create a SHARED coordinate system (an ownerless space) and, in one call, author the edges registering any number of sources (datasets, table datasets, mesh collections, coordinate systems) into it
   """
   createCoordinateSystem(input: CreateCoordinateSystemInput!): CoordinateSystem!
+
+  """
+  Create an annotation collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived annotation collection; `createAnnotationCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedAnnotationCollection(input: CreateDerivedAnnotationCollectionInput!): AnnotationCollection!
+
+  """
+  Create a dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived array dataset. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedArrayDataset(input: CreateDerivedArrayDatasetInput!): ArrayDataset!
+
+  """
+  Create a fixture computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived fixture; `createFixture` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedFixture(input: CreateDerivedFixtureInput!): Fixture!
+
+  """
+  Create a mesh collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived mesh collection; `createMeshCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedMeshCollection(input: CreateDerivedMeshCollectionInput!): MeshCollection!
+
+  """
+  Create a network collection computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived network collection; `createNetworkCollection` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedNetworkCollection(input: CreateDerivedNetworkCollectionInput!): NetworkCollection!
+
+  """
+  Create a sparse dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived sparse dataset; `createSparseDataset` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedSparseDataset(input: CreateDerivedSparseDatasetInput!): SparseDataset!
+
+  """
+  Create a table dataset computed from other data: named by its primary source and `key`, filed with that source, placed through its derivation edges. The only way to make a derived table dataset; `createTableDataset` makes roots. A person's version (a mask corrected by hand) passes `judgedFrom` instead of `derivedFrom`; that needs `mikro_judge`
+  """
+  createDerivedTableDataset(input: CreateDerivedTableDatasetInput!): TableDataset!
 
   """
   Summarise the values of one column of a table lens' rows in a chart: a histogram or a box, over every row or once per value of a grouping column such as a condition
@@ -14832,7 +15066,7 @@ type Mutation {
   createRgbLayer(input: CreateRgbLayerInput!): RgbLayer!
 
   """
-  Record one value (a quantity or a code) in a space of its own with no axes, derived from what it was computed from
+  Record one value (a quantity or a code) in a space of its own with no axes, derived from what it was computed from. A value a person states (`org/cluster_count`) passes `judgedFrom` instead; that needs `mikro_judge`
   """
   createScalarDataset(input: ScalarInput!): ScalarDataset!
 
@@ -15809,6 +16043,11 @@ type NetworkCollection {
   id: ID!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   What to call this collection: its name, or its store's key when it has none
   """
   label: String!
@@ -15879,6 +16118,11 @@ input NetworkCollectionFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -16695,6 +16939,14 @@ type Organization {
 
   """The organization across issuers and services: `<issuer>#<org>`."""
   identifier: String!
+}
+
+"""
+Who made data from its sources: COMPUTED by a function (rerun it to check), or JUDGED by a person looking at them (a statement, not reproducible). One per object: its edges or sources all say the same
+"""
+enum Origin {
+  COMPUTED
+  JUDGED
 }
 
 """An element no kind names"""
@@ -18649,6 +18901,11 @@ type Protocol {
   """What it is drawn as, as a kind is; null: drawn by its name"""
   symbol: KindSymbol
 
+  """
+  The things (rekuest agents of kind THING) a plan of it binds, each with its design
+  """
+  thingSlots: [ThingSlot!]!
+
   """Its current version: what an event recorded now follows"""
   version: ProtocolVersion!
 
@@ -18976,6 +19233,11 @@ type Query {
 
   """List data arrays (the multiscale zarr arrays backing array datasets)"""
   dataArrays(filters: DataArrayFilter, ordering: [DataArrayOrder!]! = [], pagination: OffsetPaginationInput): [DataArray!]!
+
+  """
+  The keys apps created derived data with, per app release, with the kinds and actions behind each: the vocabulary a filter's or a lineage step's `key` names. Computed from the data on every read
+  """
+  derivationKeys(app: String = null, release: String = null): [DerivationKeyUse!]!
 
   """
   What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so)
@@ -19447,6 +19709,11 @@ type Query {
   """
   scalarDatasets(filters: ScalarDatasetFilter, pagination: OffsetPaginationInput): [ScalarDataset!]!
 
+  """
+  The scalar keys in use in the organization, one option per key, unit and quantity-or-code, with how often, how often judged, which apps and which codes. Near `annotation` first (on it, on shapes that are the same kind's feature, in its collection), then most used. What a person picks a key from
+  """
+  scalarKeys(annotation: ID = null, limit: Int! = 50, search: String = null): [ScalarKeyOption!]!
+
   """Get a single scene by ID"""
   scene(id: ID!): Scene!
 
@@ -19684,6 +19951,10 @@ input ReadoutInsideInput {
 One measure of a readout (or a kind's default): what it reads, on which feature, and how it makes one value
 """
 type ReadoutMeasure {
+  """
+  (SCALAR) The variants it reads: `sourceKey` alone unless it accepts several
+  """
+  accepts: [ReadoutScalarVariant!]!
   aggregate: ReadoutAggregate!
   description: String
   feature: String!
@@ -19717,6 +19988,11 @@ type ReadoutMeasure {
 One measure of a readout: what it reads, on which feature, and how it makes one value
 """
 input ReadoutMeasureInput {
+  """
+  (SCALAR) Instead of `sourceKey`: every variant the column reads, converted to its `unit`. The first names it
+  """
+  accepts: [ReadoutScalarVariantInput!] = null
+
   """
   How many values make one: ONLY refuses more than one, LATEST takes the newest, MEAN…
   """
@@ -19880,6 +20156,31 @@ type ReadoutRowPlan {
   store: ID!
 }
 
+"""One scalar variant a SCALAR column accepts"""
+type ReadoutScalarVariant {
+  app: String
+  creator: ID
+  key: String!
+  origin: Origin
+}
+
+"""
+One scalar variant a SCALAR column accepts: its key, and optionally only one origin, person or app
+"""
+input ReadoutScalarVariantInput {
+  """Only scalars recorded through this app (its identifier)"""
+  app: String = null
+
+  """Only scalars this user recorded"""
+  creator: ID = null
+
+  """The scalars' key: `ais_suite/n_clusters`, `org/cluster_count`"""
+  key: String!
+
+  """Only COMPUTED or only JUDGED scalars"""
+  origin: Origin = null
+}
+
 """Where a readout's values come from"""
 enum ReadoutSource {
   ATTRIBUTE
@@ -19940,6 +20241,9 @@ type ReadoutValueOption {
 
   """How many members looked at have it"""
   members: Int!
+
+  """(SCALAR) COMPUTED or JUDGED: one option per key, unit and origin"""
+  origin: Origin
 
   """SCALAR or TABLE"""
   source: ReadoutSource!
@@ -20647,6 +20951,11 @@ type RotationTransformation implements Transformation {
   kind: TransformKind!
   name: String
 
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
+
   """The system this edge maps to"""
   output: CoordinateSystem!
 
@@ -20845,13 +21154,16 @@ type ScalarDataset {
   id: ID!
 
   """
-  What was measured, namespaced by who measured it: `ais_suite/ais_length`
+  What was measured, namespaced by who measured it: `ais_suite/ais_length`, or `org/cluster_count` for what people enter
   """
   key: String!
 
   """(quantity) The number, in `unit`"""
   magnitude: Float
   name: String!
+
+  """JUDGED when a person said it (`judgedFrom`), COMPUTED otherwise"""
+  origin: Origin!
 
   """The corrections of this scalar; empty for a current one"""
   supersededBy(filters: ScalarDatasetFilter, pagination: OffsetPaginationInput): [ScalarDataset!]!
@@ -20925,6 +21237,9 @@ input ScalarDatasetFilter {
   """
   measuredFrom: MeasuredFromInput
 
+  """Only scalars a person judged (JUDGED: `judgedFrom`) or not (COMPUTED)"""
+  origin: Origin
+
   """Filter by the creator's subject ID"""
   owner: ID
 
@@ -20943,11 +21258,45 @@ One value: a quantity (magnitude and unit) or a code, exactly one, and what it w
 input ScalarInput {
   code: String = null
   derivedFrom: [DerivedFromInput!] = null
+  judgedFrom: [DerivedFromInput!] = null
   key: String!
   magnitude: Float = null
   name: String = null
   supersedes: ID = null
   unit: String = null
+}
+
+"""
+One scalar key in use: a key with its unit (quantities) or as a code, how often, by whom, and how near the asking shape
+"""
+type ScalarKeyOption {
+  """The apps that recorded it"""
+  apps: [String!]!
+
+  """Whether its values are codes, not quantities"""
+  code: Boolean!
+
+  """(code) The codes recorded, at most 50"""
+  codes: [String!]!
+
+  """How many scalars in the organization use it"""
+  count: Int!
+
+  """How many of them a person judged"""
+  judged: Int!
+  key: String!
+  tier: ScalarKeyTier!
+
+  """(quantity) Its unit, as pint reads it"""
+  unit: String
+}
+
+"""How near a shape a scalar key was used"""
+enum ScalarKeyTier {
+  COLLECTION
+  KIND
+  ORGANIZATION
+  SHAPE
 }
 
 """A lineage node: what a scalar was derived from"""
@@ -21067,6 +21416,11 @@ type ScaleTransformation implements Transformation {
   invariance: TransformInvariance!
   kind: TransformKind!
   name: String
+
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
 
   """The system this edge maps to"""
   output: CoordinateSystem!
@@ -21593,6 +21947,11 @@ type SequenceTransformation implements Transformation {
   kind: TransformKind!
   name: String
 
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
+
   """The system this edge maps to"""
   output: CoordinateSystem!
 
@@ -21961,6 +22320,11 @@ type Setup {
   Its instruments, oldest revision first: by when their datasets were first acquired, else by when they were stored
   """
   revisions: [Instrument!]!
+
+  """
+  The rekuest agent (kind THING) it is: what books, places and carries it (@rekuest/agent)
+  """
+  thing: ID
 }
 
 """
@@ -22477,6 +22841,11 @@ type SparseDataset {
   indexableAxes: [String!]!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   The lenses over this sparse dataset, oldest first: its whole lens and every window someone has cut. `windowed: true` keeps the windows, `windowed: false` the whole lens, which is also `fullLens`
   """
   lenses(windowed: Boolean = null): [SparseLens!]!
@@ -22562,6 +22931,11 @@ input SparseDatasetFilter {
   Filter to datasets holding a layout indexed on this axis -- the ones that can answer about it in one contiguous read rather than by scanning
   """
   indexesAxis: String
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -23336,6 +23710,11 @@ type TableDataset {
   id: ID!
 
   """
+  What the app that made it calls this output (`mask`); `root` on a root. See `DerivationKey`
+  """
+  key: DerivationKey!
+
+  """
   What this table describes: the containers whose contents ARE its row ids -- a label mask whose pixel values are the ids, a mesh collection whose objects are -- each with the table axis its ids land on (`produces`, the id column) and the axes that pass through by name. The other end of `keyedBy` at creation, and of `attributePlans` from the source's side. Empty for a table nothing keys: localizations placed by their own coordinates, or a table of per-dataset values
   """
   keyedBy: [TableKey!]!
@@ -23488,6 +23867,11 @@ input TableDatasetFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
+  """
+  key: DerivationKey
 
   """
   Filter to the tables this dataset keys: a label mask whose pixel values are their row ids (a DATASET identification at creation). Not `dataset`, which follows derivation edges
@@ -23870,6 +24254,36 @@ type ThingOption {
 
   """The entity's id"""
   value: ID!
+}
+
+"""
+A thing (a rekuest agent of kind THING) a plan of a protocol binds, and its design, shown when binding
+"""
+type ThingSlot {
+  description: String
+  key: String!
+  label: String
+
+  """How it looks: a 3D model's 'sha256:' ref"""
+  model: String
+  part: String
+
+  """What to print it from"""
+  print: String
+  vendor: String
+}
+
+"""
+A thing (a rekuest agent of kind THING) a plan of the protocol binds: a key, and its design, shown when binding
+"""
+input ThingSlotInput {
+  description: String = null
+  key: String!
+  label: String = null
+  model: String = null
+  part: String = null
+  print: String = null
+  vendor: String = null
 }
 
 """The `Vector` scalar type represents a matrix values as specified by"""
@@ -24259,6 +24673,11 @@ interface Transformation {
   kind: TransformKind!
   name: String
 
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
+
   """The system this edge maps to"""
   output: CoordinateSystem!
 
@@ -24340,6 +24759,9 @@ input TransformationFilter {
   """Filter by the coordinate system this transformation maps from"""
   input: ID
   kind: TransformKindChoices
+
+  """Only derivation edges a function (COMPUTED) or a person (JUDGED) made"""
+  origin: Origin
 
   """Filter by the coordinate system this transformation maps to"""
   output: ID
@@ -24473,6 +24895,11 @@ type TranslationTransformation implements Transformation {
   invariance: TransformInvariance!
   kind: TransformKind!
   name: String
+
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
 
   """The system this edge maps to"""
   output: CoordinateSystem!
@@ -24649,6 +25076,11 @@ type UnmappableTransformation implements Transformation {
   kind: TransformKind!
   name: String
 
+  """
+  (derivation edges) COMPUTED: a function made the child from this source. JUDGED: a person did, looking at it. Every derivation edge of one child says the same
+  """
+  origin: Origin!
+
   """The system this edge maps to"""
   output: CoordinateSystem!
 
@@ -24752,11 +25184,11 @@ input UpdateAnnotationInput {
   fillColor: [Int!] = null
   filled: Boolean = null
   id: ID!
+  judgedOn: [ID!] = null
   kind: AnnotationKind = null
   name: String = null
   strokeColor: [Int!] = null
   strokeWidth: Float = null
-  tracedOn: ID = null
   vectors: [ThreeDVector!] = null
 }
 
@@ -25291,6 +25723,7 @@ input UpdateProtocolInput {
   roles: [RoleInput!] = null
   setupNeed: SetupNeedInput = null
   symbol: String = null
+  thingSlots: [ThingSlotInput!] = null
 }
 
 """Relabel a relation type or change what it may point to (curators)"""
@@ -25367,6 +25800,7 @@ input UpdateSetupInput {
   description: String = null
   id: ID!
   name: String = null
+  thing: String = null
 }
 
 """Input for renaming or redescribing a sparse dataset"""
@@ -25953,7 +26387,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationDerivation | AnnotationLayer | AnnotationLens | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

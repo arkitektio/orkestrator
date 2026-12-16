@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/core/ui/button";
 import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/core/ui/dialog";
-import { Input } from "@/core/ui/input";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useDialog } from "@/core/dialogs/registry";
 import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
@@ -66,7 +65,6 @@ export const CommitMaskDesignDialog = ({
   );
   useEffect(() => () => reader.dispose(), [reader]);
   const { closeDialog } = useDialog();
-  const [name, setName] = useState("");
   const [progress, setProgress] = useState<MaskCommitProgress | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -95,7 +93,6 @@ export const CommitMaskDesignDialog = ({
           remap,
           imageDatasetId,
           base: commitBase,
-          name: name.trim() || defaultName,
           onProgress: setProgress,
           signal: abort.current.signal,
         });
@@ -107,7 +104,6 @@ export const CommitMaskDesignDialog = ({
   );
 
   const levels = grid.levels.length;
-  const defaultName = base ? `${sourceLabel} (edited)` : `Mask of ${sourceLabel}`;
   return (
     <>
       <DialogHeader>
@@ -128,15 +124,6 @@ export const CommitMaskDesignDialog = ({
         )}
       </DialogHeader>
       <DialogBody>
-        <label className="flex flex-col gap-1 text-xs">
-          Name
-          <Input
-            value={name}
-            placeholder={defaultName}
-            onChange={(event) => setName(event.target.value)}
-            disabled={submitting}
-          />
-        </label>
         {progress && submitting && <div className="text-xs text-muted-foreground">{progressLine(progress)}</div>}
       </DialogBody>
       <DialogFooter>

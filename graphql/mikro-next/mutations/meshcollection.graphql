@@ -1,10 +1,20 @@
-# Register an uploaded fabriks prefix as a mesh collection. `store` is the
-# finished FabriksStore id; grid and encoding are read from the manifest
-# server-side and never declared here. `derivedFrom` places the collection:
-# the browser-side designer records a TRANSLATION into the scene's world
-# coordinate system (features/meshDesign/commitDesign.ts).
+# Register an uploaded fabriks prefix as a root mesh collection. `store` is
+# the finished FabriksStore id; grid and encoding are read from the manifest
+# server-side and never declared here.
 mutation CreateMeshCollection($input: CreateMeshCollectionInput!) {
   createMeshCollection(input: $input) {
+    ...MeshCollection
+    fullLens {
+      id
+    }
+  }
+}
+
+# The same, for a collection computed from other data. `derivedFrom` places
+# it: the designer records a translation into the scene's world coordinate
+# system (features/meshDesign/commit/commitDesign.ts).
+mutation CreateDerivedMeshCollection($input: CreateDerivedMeshCollectionInput!) {
+  createDerivedMeshCollection(input: $input) {
     ...MeshCollection
     # The collection's whole lens: what the designer makes its layer from.
     fullLens {

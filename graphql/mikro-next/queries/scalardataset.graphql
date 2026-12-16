@@ -9,3 +9,17 @@ query GetScalarDataset($id: ID!) {
     ...DetailScalarDataset
   }
 }
+
+# The keys in use, nearest a shape first (this shape, its kind and feature, its collection, the org).
+query ScalarKeys($annotation: ID, $search: String, $limit: Int) {
+  scalarKeys(annotation: $annotation, search: $search, limit: $limit) {
+    key
+    unit
+    code
+    count
+    judged
+    apps
+    codes
+    tier
+  }
+}

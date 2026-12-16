@@ -6,6 +6,7 @@ fragment ListScalarDataset on ScalarDataset {
   magnitude
   unit
   code
+  origin
   createdAt
   supersedes {
     id
