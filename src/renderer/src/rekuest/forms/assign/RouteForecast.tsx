@@ -1,43 +1,28 @@
 import { toPins, type ResolvedDependencyInput } from "@arkitektio/bsx/ports/dependencies/tree";
-import {
-  useImplementationSlotParamsQuery,
-  useRouteForecastQuery,
-  type RouteForecastQuery,
-} from "@/rekuest/api/graphql";
+import { useRouteForecastQuery, type RouteForecastQuery } from "@/rekuest/api/graphql";
 import { Route } from "lucide-react";
 import { useWatch, type Control, type FieldValues } from "react-hook-form";
-import { toSlotBindings, type SlotBindings } from "./SlotParams";
 
 const POLL_MS = 10_000;
 
 type Forecast = RouteForecastQuery["dependencyTree"];
 
 /**
- * The dry run of the form's pins and picked slots, apart from the tree bsx polls (a
- * server without routes refuses this alone): what each route will do, and what is wrong
- * with the picked slots.
+ * The dry run of the form's pins, apart from the tree bsx polls (a server without routes
+ * refuses this alone): what each route will do.
  */
 export const useRouteForecast = (
   implementation: { id: string; dependencies: readonly unknown[] } | null | undefined,
   control: Control<FieldValues>,
-  slots: SlotBindings,
 ): Forecast | undefined => {
   const watched = useWatch({ control, name: "dependencies" }) as ResolvedDependencyInput[] | undefined;
-  // Shared with the slot pickers (cached): nothing to forecast without dependencies or slot params.
-  const params = useImplementationSlotParamsQuery({
-    variables: { id: implementation?.id ?? "" },
-    skip: !implementation,
-  });
-  const idle =
-    !implementation ||
-    (implementation.dependencies.length === 0 &&
-      (!params.data || params.data.implementation.slotParams.length === 0));
+  // Nothing to forecast without dependencies: routes are carried by them.
+  const idle = !implementation || implementation.dependencies.length === 0;
   const { data } = useRouteForecastQuery({
     variables: {
       input: {
         implementation: implementation?.id ?? "",
         dependencies: toPins(watched),
-        slotBindings: toSlotBindings(slots),
       },
     },
     skip: idle,

@@ -2,10 +2,6 @@
 # routes then refuses this alone, and the tree still shows.
 query RouteForecast($input: DependencyTreeInput!) {
   dependencyTree(input: $input) {
-    slots {
-      key
-      unmet
-    }
     routes {
       key
       mover
