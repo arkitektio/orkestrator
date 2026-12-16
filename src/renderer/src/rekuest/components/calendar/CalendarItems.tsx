@@ -2,7 +2,7 @@ import { RekuestTask } from "@/core/linkers";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { cn } from "@/core/util/utils";
 import { AgentKind, type CalendarTaskFragment, TaskEventKind } from "@/rekuest/api/graphql";
-import { AlertTriangle, Check, PauseCircle } from "lucide-react";
+import { AlertTriangle, Check, Clock, MapPinned, PauseCircle } from "lucide-react";
 import { rangeText, timeText } from "./scheduleTime";
 import type { GridItem } from "./TimeGrid";
 
@@ -84,14 +84,29 @@ const Title = ({ task }: { task: CalendarTaskFragment }) => {
           </>
         )}
       </span>
-      {clashes(task) && (
-        <span className="ml-auto shrink-0 text-amber-600 dark:text-amber-400" title="Something it books is booked by another task at the same time">
-          <AlertTriangle className="size-3" />
-        </span>
-      )}
+      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        {task.overdue && (
+          <span className="text-destructive" title="Past its time and not started: only the person ends it">
+            <Clock className="size-3" />
+          </span>
+        )}
+        {task.splitAcrossRooms && (
+          <span className="text-amber-600 dark:text-amber-400" title="What it uses is placed in more than one room">
+            <MapPinned className="size-3" />
+          </span>
+        )}
+        {clashes(task) && (
+          <span className="text-amber-600 dark:text-amber-400" title="Something it books is booked by another task at the same time">
+            <AlertTriangle className="size-3" />
+          </span>
+        )}
+      </span>
     </span>
   );
 };
+
+/** A person's answer to being booked, when it is not yes. */
+const ANSWER_TEXT: Record<string, string> = { REQUESTED: "not answered", DECLINED: "declined" };
 
 /** A task as a block on the time axis: what, when, who, and (with room) what it books. */
 export const TaskBlock = ({ item, tall }: { item: CalendarItem; tall: boolean }) => {
@@ -114,6 +129,7 @@ export const TaskBlock = ({ item, tall }: { item: CalendarItem; tall: boolean })
           task.bookings.map((booking) => (
             <span key={booking.id} className="truncate text-muted-foreground">
               <Ref value={booking} />
+              {booking.answer && ANSWER_TEXT[booking.answer] && <span className="italic"> · {ANSWER_TEXT[booking.answer]}</span>}
             </span>
           ))}
       </RekuestTask.DetailLink>

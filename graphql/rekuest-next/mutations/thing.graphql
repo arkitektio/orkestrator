@@ -1,0 +1,30 @@
+mutation CreateThing($input: CreateThingInput!) {
+  createThing(input: $input) {
+    ...ThingAgent
+  }
+}
+
+mutation AnswerBooking($input: AnswerBookingInput!) {
+  answerBooking(input: $input) {
+    ...MyBooking
+  }
+}
+
+mutation CreateSlot($input: CreateSlotInput!) {
+  createSlot(input: $input) {
+    ...ThingSlot
+  }
+}
+
+mutation FillSlot($input: FillSlotInput!) {
+  fillSlot(input: $input) {
+    id
+    label
+  }
+}
+
+mutation EmptySlot($input: EmptySlotInput!) {
+  emptySlot(input: $input) {
+    ...ThingSlot
+  }
+}

@@ -1,0 +1,12 @@
+query Things($search: String, $label: String) {
+  agents(filters: { kind: THING, search: $search, label: $label }, pagination: { limit: 200 }) {
+    ...ThingAgent
+  }
+}
+
+# What I am booked for and have not answered, or have, still ahead.
+query MyBookings($openOnly: Boolean! = true) {
+  myBookings(openOnly: $openOnly) {
+    ...MyBooking
+  }
+}

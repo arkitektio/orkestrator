@@ -15,6 +15,7 @@ const KIND_LABELS: Record<AgentKind, string> = {
   [AgentKind.Websocket]: "Apps",
   [AgentKind.Webhook]: "Webhooks",
   [AgentKind.Human]: "People",
+  [AgentKind.Thing]: "Things",
 };
 
 /**

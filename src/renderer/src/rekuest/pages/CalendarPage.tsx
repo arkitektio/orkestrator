@@ -12,6 +12,7 @@ import { AppWindow, Boxes, CalendarPlus, ChevronLeft, ChevronRight, Play, User }
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AgentKind, type PlannableAgentFragment, useCalendarRunsQuery, useLabCalendarQuery, usePlannableAgentsQuery, useResourceBookingsQuery } from "../api/graphql";
+import { BookingRequests } from "../components/calendar/BookingRequests";
 import { DayRuns, runsByDay } from "../components/calendar/Runs";
 import { ThingName, thingKey, thingOfKey } from "../components/calendar/Bookings";
 import { Doer, TaskBlock, TaskLine, calendarItems } from "../components/calendar/CalendarItems";
@@ -195,6 +196,7 @@ const CalendarPage = () => {
         </>
       }
     >
+      <BookingRequests />
       {view === "month" ? (
         <MonthGrid days={days} month={anchor} items={items} renderLine={(item) => <TaskLine item={item} />} onPlan={plan} onOpenDay={openDay} dayExtra={dayExtra} />
       ) : (

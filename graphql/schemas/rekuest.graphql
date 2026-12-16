@@ -743,11 +743,17 @@ type Agent {
   """The release this agent belongs to."""
   release: Release!
 
+  """Its booking profile, if it can be booked (capacity, hours, closures)."""
+  resource: Resource
+
   """The schedules whose runs are pinned to this agent."""
   schedules(filters: ScheduleFilter, ordering: [ScheduleOrder!]! = [], pagination: OffsetPaginationInput): [Schedule!]!
 
   """Sessions associated with this agent."""
   sessions(filters: SessionFilter, ordering: [SessionOrder!]! = [], pagination: OffsetPaginationInput): [Session!]!
+
+  """Its slots: places to put one thing each, moving with it."""
+  slots: [Slot!]!
 
   """
   The arkitekt-spec this agent said on its last registration it runs (e.g. '8.0.0'). Null for an agent that sends no REGISTER, such as a hook agent. What may be sent to it is decided by its features, not by this.
@@ -764,6 +770,12 @@ type Agent {
 
   """Tasks executed by this agent."""
   tasks(filters: TaskFilter, ordering: [TaskOrder!]! = [], pagination: OffsetPaginationInput): [Task!]!
+
+  """The routes it was taught to carry things along, if it moves things."""
+  taughtRoutes: [TaughtRoute!]!
+
+  """What makes it a thing (kind THING): label, design."""
+  thing: Thing
 
   """The triggers whose runs are pinned to this agent."""
   triggers(filters: TriggerFilter, ordering: [TriggerOrder!]! = [], pagination: OffsetPaginationInput): [Trigger!]!
@@ -895,10 +907,18 @@ input AgentDependencyInput {
   """
   preferedInstances: Int = null
 
+  """Slots the bound agent must have"""
+  slots: [SlotDemandInput!] = null
+
   """
   The named state requirements of the agent — each a slot key plus the demand the agent's state must satisfy.
   """
   stateDependencies: [StateDependencyInput!] = null
+
+  """
+  A thing (kind THING) is depended on: its design, shown when binding one; never matched.
+  """
+  thing: ThingDesignInput = null
 
   """The version of the app this dependency corresponds to."""
   version: String = null
@@ -945,6 +965,9 @@ input AgentFilter {
   deviceId: ID
   distinct: Boolean
 
+  """Leave out agents of these kinds (THING: things)"""
+  excludeKinds: [AgentKind!]
+
   """Filter by implementations of the agents"""
   hasImplementations: [String!]
 
@@ -961,6 +984,12 @@ input AgentFilter {
 
   """Filter by the kind of agent (websocket, webhook, ...)"""
   kind: AgentKind
+
+  """Things whose label contains this (case-insensitive)"""
+  label: String
+
+  """Things made from the design with this hash"""
+  madeFrom: String
 
   """Filter by pinned agents"""
   pinned: Boolean
@@ -1041,6 +1070,7 @@ input AgentInput {
 
 enum AgentKind {
   HUMAN
+  THING
   WEBHOOK
   WEBSOCKET
 }
@@ -1073,6 +1103,27 @@ input AgentProbeInput {
 
   """The action called, by its key in the dependency's action demands."""
   operation: String!
+}
+
+"""A slot an agent's app declares: one place on it to put one thing."""
+input AgentSlotInput {
+  """
+  Its origin relative to the agent: a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's
+  """
+  affineMatrix: [[Float!]!] = null
+
+  """
+  [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point
+  """
+  extent: [Float!] = null
+
+  """'in', 'out', 'tips'"""
+  name: String!
+
+  """
+  Set: a thing seats in it, its width and depth matching the box's within this many meters, no taller. Null: whatever fits in the box
+  """
+  seatTolerance: Float = null
 }
 
 """A plain snapshot of a state's current value."""
@@ -1156,6 +1207,15 @@ input AllowActionInput {
   The action that may ask for it, in every version of it; none for whoever asks
   """
   asker: ID = null
+}
+
+"""
+Answer being booked: accept or decline, with a reason. Advisory: the task runs at its time either way.
+"""
+input AnswerBookingInput {
+  accept: Boolean!
+  booking: ID!
+  reason: String = null
 }
 
 """
@@ -1537,6 +1597,11 @@ input AssignInput {
   schedulePolicy: SchedulePolicy = null
 
   """
+  The slot picked for each slot param of the implementation; every one must be.
+  """
+  slotBindings: [SlotBindingInput!] = null
+
+  """
   The space (in the caller's organization) the run is started in: where a client draws the action's overlay over the placed agents (`Task.space`). Only a UI reads it; nothing runs differently. Honoured on a root only.
   """
   space: ID = null
@@ -1742,6 +1807,14 @@ input BlockInput {
 
   """The reason for kicking the agent."""
   reason: String = null
+}
+
+"""Close a profile for a span (repairs, holidays)."""
+input BlockResourceInput {
+  end: DateTime!
+  reason: String = null
+  resource: ID!
+  start: DateTime!
 }
 
 type Blok {
@@ -2280,7 +2353,23 @@ type BlokSubscription {
 A thing (e.g. a setup) a task occupies for its time: scheduling, not enforcement. Its times are its task's.
 """
 type Booking {
-  """Other bookings of the same thing that overlap this one."""
+  """
+  A person's answer: REQUESTED, ACCEPTED or DECLINED; null for things. Advisory, never a gate.
+  """
+  answer: String
+
+  """Why, when they declined."""
+  answerReason: String
+  answeredAt: DateTime
+
+  """
+  When its resource is closed during it (repairs, holidays, its person busy).
+  """
+  blockedBy: [ResourceBlock!]!
+
+  """
+  Other bookings of the same thing (its resource, or the same identifier and object) that overlap this one; overbooked says whether that is more than it holds.
+  """
   clashes: [Booking!]!
 
   """
@@ -2292,8 +2381,24 @@ type Booking {
   """The thing's structure identifier, e.g. @mikro/setup"""
   identifier: String!
 
+  """The task is held at its time unless this person accepted."""
+  mustConfirm: Boolean!
+
   """The thing's id within its structure"""
   object: String!
+
+  """
+  Whether it falls outside its resource's opening hours. False without a resource.
+  """
+  outsideHours: Boolean!
+
+  """
+  Whether more bookings than its resource's capacity (one, without a resource) hold it at once, this one included.
+  """
+  overbooked: Boolean!
+
+  """The booking profile booked, when one is it."""
+  resource: Resource
 
   """
   When it starts: its task's notBefore, else its dispatch, else its creation.
@@ -2308,6 +2413,12 @@ type Booking {
 input BounceInput {
   """The agent ID to bounce."""
   agent: ID!
+}
+
+"""A span someone is busy, nothing else."""
+input BusySpanInput {
+  end: DateTime!
+  start: DateTime!
 }
 
 """
@@ -3005,6 +3116,27 @@ input CreateHigherOrderImplementationInput {
   lower: ID!
 }
 
+"""A booking profile for an agent."""
+input CreateResourceInput {
+  """The agent this profile makes bookable"""
+  agent: ID!
+
+  """How many tasks may hold it at once"""
+  capacity: Int = 1
+
+  """What it is in its own service (@mikro/setup)"""
+  linkIdentifier: String = null
+
+  """That object's id"""
+  linkObject: ID = null
+
+  """The wall clock its hours are on"""
+  timezone: String = "UTC"
+
+  """When it can be booked; none: any time"""
+  weekly: [OpeningInput!] = null
+}
+
 """
 Create a schedule. Give exactly one of intervalSeconds or cron; pin an agent with agent + interface, or leave both empty to resolve one per run.
 """
@@ -3093,6 +3225,24 @@ input CreateShortcutInput {
   useReturns: Boolean! = false
 }
 
+"""
+A slot of a room or of a thing: one place to put one thing. An app's agents declare their own.
+"""
+input CreateSlotInput {
+  affineMatrix: [[Float!]!] = null
+  extent: [Float!] = null
+
+  """'in', '3', 'bench-a'"""
+  name: String!
+
+  """The room's reference, for a bench position"""
+  room: String = null
+  seatTolerance: Float = null
+
+  """The thing it belongs to (a rack)"""
+  thing: ID = null
+}
+
 """Declare that one action tests another."""
 input CreateTestCaseInput {
   """The action under test."""
@@ -3120,6 +3270,29 @@ input CreateTestResultInput {
 
   """The implementation that ran the test."""
   tester: ID!
+}
+
+"""
+A new thing: something physical that never acts, booked and placed like any agent.
+"""
+input CreateThingInput {
+  description: String = null
+  footprint: [Float!] = null
+
+  """
+  It is made from this design (label, description, model, source): remember the design
+  """
+  fromDesign: Boolean = false
+
+  """Free text that filters lists and pickers ('holder')"""
+  label: String = null
+
+  """How it looks: an asset (a GLB)"""
+  model: String = null
+
+  """What the lab calls it ('holder 3')"""
+  name: String!
+  source: ThingSourceInput = null
 }
 
 """
@@ -3449,6 +3622,11 @@ type Dependency {
   stateDependencies: [StateDependency!]!
 
   """
+  A thing (kind THING) is depended on: its design, shown when binding one; never matched.
+  """
+  thing: ThingDesign
+
+  """
   Optional filter string to limit which agents can be bound to this dependency based on the version of the app they belong to. The filter string should be in the format 'version' where version can be a specific version or a wildcard '*'. For example, '*' would allow any version, while '1.0.0' would only allow agents with that specific version.
   """
   versionFilter: String
@@ -3472,9 +3650,19 @@ type DependencyTree {
   dependencies: [ResolvedAgentDependency!]!
 
   """
+  The routes it moves things along, under these bindings: a move along one that is unmet holds until a person sees to it (teaches it, clears the way). Never part of `satisfied`.
+  """
+  routes: [RouteForecast!]!
+
+  """
   Whether an assign with these overwrites would go through: nothing in the tree is unmet.
   """
   satisfied: Boolean!
+
+  """
+  Its slot params not picked, or picked wrong: an assign refuses until none is left. Never part of `satisfied` (the tree does not carry slots).
+  """
+  slots: [SlotIssue!]!
 }
 
 """An assign's dependencies, to resolve without assigning."""
@@ -3484,6 +3672,9 @@ input DependencyTreeInput {
 
   """The implementation an assign would target."""
   implementation: ID!
+
+  """The slots it would carry for its slot params."""
+  slotBindings: [SlotBindingInput!] = null
 }
 
 """
@@ -3706,6 +3897,12 @@ A stored vector, as `<model id>:<comma-separated floats>` -- e.g. `potion-base-8
 """
 scalar Embedding
 
+"""Empty a slot filled with a label."""
+input EmptySlotInput {
+  slot: ID!
+  task: ID = null
+}
+
 """
 A formula for how long an implementation runs, in seconds. The action query filters and sorts by it.
 """
@@ -3777,6 +3974,16 @@ input ExportWiregramInput {
   name: String!
   schedules: [ID!] = null
   triggers: [ID!] = null
+}
+
+"""
+Fill a slot with something nobody tells apart ('tips'): a label, not a thing.
+"""
+input FillSlotInput {
+  label: String!
+  note: String = null
+  slot: ID!
+  task: ID = null
 }
 
 input FinishMediaUploadInput {
@@ -4067,6 +4274,11 @@ input ImplementAgentInput {
   name: String = null
 
   """
+  Its slots: places on it to put one thing each. Replaces the ones it declared before.
+  """
+  slots: [AgentSlotInput!] = null
+
+  """
   The states of the agent. This is used to specify the initial states of the agent
   """
   states: [StateImplementationInput!] = null
@@ -4184,6 +4396,11 @@ type Implementation {
 
   """The resolved dependencies"""
   resolutions(filters: ResolutionFilter, pagination: OffsetPaginationInput): [Resolution!]!
+
+  """
+  Slots a person picks when assigning it: a workflow's `Slot` parameters. Requirements and routes name them by key.
+  """
+  slotParams: [SlotParam!]!
 
   """
   Implementations on this agent whose action is a test for this implementation's action.
@@ -4397,9 +4614,24 @@ input ImplementationInput {
   params: AnyDefault = null
 
   """
+  Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it.
+  """
+  placeRequires: [PlaceRequirementInput!] = null
+
+  """
   The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on.
   """
   provenanceAudience: [String!] = null
+
+  """
+  The routes it moves things along: bound when used (a thing's `depart`), shown as a forecast.
+  """
+  routes: [RouteDeclarationInput!] = null
+
+  """
+  Slots a person picks when assigning it (a workflow's `Slot` parameters).
+  """
+  slotParams: [SlotParamInput!] = null
 }
 
 """
@@ -5211,6 +5443,11 @@ type Mutation {
   """
   allowAction(input: AllowActionInput!): ActionAllowance!
 
+  """
+  Accept or decline being booked, as the person booked. Advisory: the task runs at its time either way, unless the booking must be confirmed.
+  """
+  answerBooking(input: AnswerBookingInput!): Booking!
+
   """Assign a task to an agent."""
   assign(input: AssignInput!): Task!
 
@@ -5224,6 +5461,11 @@ type Mutation {
 
   """Block an agent from connecting."""
   block(input: BlockInput!): Agent!
+
+  """
+  Close a booking profile for a span (repairs, holidays): bookings in it are flagged, and takt schedules around it. Coordinators only.
+  """
+  blockResource(input: BlockResourceInput!): ResourceBlock!
 
   """Bounce an agent so it reconnects."""
   bounce(input: BounceInput!): Agent!
@@ -5266,6 +5508,11 @@ type Mutation {
   createHigherOrderImplementation(input: CreateHigherOrderImplementationInput!): Implementation!
 
   """
+  Make an agent bookable: a booking profile (capacity, hours). Linked to what it is in another service (@mikro/setup), it takes that thing's bookings. People and things get one on their first booking. Coordinators only (rekuest_coordinator).
+  """
+  createResource(input: CreateResourceInput!): Resource!
+
+  """
   Create a recurring assignment of an action. Its next run is planned immediately.
   """
   createSchedule(input: CreateScheduleInput!): Schedule!
@@ -5273,11 +5520,21 @@ type Mutation {
   """Create a shortcut to an action."""
   createShortcut(input: CreateShortcutInput!): Shortcut!
 
+  """
+  A slot of a room (a bench position) or of a thing (a rack's 3); replaces one of that name. An app's agents declare theirs. Coordinators only.
+  """
+  createSlot(input: CreateSlotInput!): Slot!
+
   """Create a new test case."""
   createTestCase(input: CreateTestCaseInput!): TestCase!
 
   """Create a test result record."""
   createTestResult(input: CreateTestResultInput!): TestResult!
+
+  """
+  Make a thing: an agent of kind THING that never acts (a holder, a bench), booked and placed like any agent; its builtin `place` says where it is. fromDesign remembers the design it was made from. Coordinators only.
+  """
+  createThing(input: CreateThingInput!): Agent!
 
   """
   Create a trigger: run an action when a service signals a matching object.
@@ -5309,11 +5566,21 @@ type Mutation {
   """Delete a materialized blok by ID."""
   deleteMaterializedBlok(input: DeleteMaterializedBlokInput!): Boolean!
 
+  """
+  Make an agent unbookable again. Its bookings stay, of the thing they name. Coordinators only.
+  """
+  deleteResource(id: ID!): ID!
+
   """Delete a schedule. Its waiting run is cancelled; history is kept."""
   deleteSchedule(input: ScheduleIdInput!): ID!
 
   """Delete a shortcut."""
   deleteShortcut(input: DeleteShortcutInput!): ID!
+
+  """
+  Forget a room's or a thing's slot. What was in it keeps its pose. Coordinators only.
+  """
+  deleteSlot(id: ID!): ID!
 
   """Delete a trigger; its runs are kept."""
   deleteTrigger(input: TriggerIdInput!): ID!
@@ -5331,6 +5598,9 @@ type Mutation {
   """
   editBlok(input: EditBlokInput!): BlokEdit!
 
+  """Empty a slot of its labels."""
+  emptySlot(input: EmptySlotInput!): Slot!
+
   """Ensure agent record exists or is up to date."""
   ensureAgent(input: AgentInput!): Agent!
 
@@ -5344,6 +5614,11 @@ type Mutation {
   """
   exportWiregram(input: ExportWiregramInput!): AnyDefault!
 
+  """
+  Fill a slot with something nobody tells apart ('tips'): a label, not a thing. A second occupant is flagged, never refused.
+  """
+  fillSlot(input: FillSlotInput!): Occupancy!
+
   """Finalize a media upload after the client has written the object"""
   finishMediaUpload(input: FinishMediaUploadInput!): MediaStore!
 
@@ -5354,6 +5629,9 @@ type Mutation {
 
   """Drop something you took on by hand. Review and to-do stay."""
   forgetByHand(input: ForgetByHandInput!): Agent!
+
+  """Forget a taught route."""
+  forgetRoute(id: ID!): ID!
 
   """
   Copy a blok an app provides into a custom blok, to edit it or bind other agents to it. The copy lives on whatever the providing agents do.
@@ -5494,6 +5772,11 @@ type Mutation {
   savePlacement(input: SavePlacementInput!): Placement!
 
   """
+  Replace the caller's busy spans from one feed inside [start, end): times they are busy in their own calendar, pushed by an app acting for them. Start and end only; others see busy.
+  """
+  setBusy(input: SetBusyInput!): [ResourceBlock!]!
+
+  """
   Put a workflow (a root task of the organization: one someone started, or a schedule or trigger did) in a collaboration, as it is now: the root and every task it caused, with their actions, events and logs. Tasks it causes later are not; `dryRun` only says what would be put in
   """
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
@@ -5505,6 +5788,11 @@ type Mutation {
   startHumanTask(input: HumanTaskInput!): Task!
 
   """
+  Record what a mover was taught: it carries things from one slot to another. Its app calls it after teaching; teaching again replaces it.
+  """
+  teachRoute(input: TeachRouteInput!): TaughtRoute!
+
+  """
   Run a schedule now: its waiting run is moved to now. Refused while a run is executing.
   """
   triggerSchedule(input: ScheduleIdInput!): Task!
@@ -5514,6 +5802,9 @@ type Mutation {
 
   """Unblock a previously blocked agent."""
   unblock(input: UnblockInput!): Agent!
+
+  """Reopen a span closed here. Coordinators only."""
+  unblockResource(id: ID!): ID!
 
   """Unshelve data from a memory drawer."""
   unshelveMemoryDrawer(input: UnshelveMemoryDrawerInput!): ID!
@@ -5529,11 +5820,33 @@ type Mutation {
   """Update properties of a materialized blok such as its agent mappings."""
   updateMaterializedBlok(input: UpdateMaterializedBlokInput!): MaterializedBlok!
 
+  """
+  Change a booking profile: its capacity, hours or link. Coordinators only.
+  """
+  updateResource(input: UpdateResourceInput!): Resource!
+
   """Change a schedule; a waiting run is re-planned."""
   updateSchedule(input: UpdateScheduleInput!): Schedule!
 
+  """
+  Rename a thing, or change its label, description or model. Coordinators only.
+  """
+  updateThing(input: UpdateThingInput!): Agent!
+
   """Change a trigger."""
   updateTrigger(input: UpdateTriggerInput!): Trigger!
+}
+
+"""
+A slot filled with something nobody tells apart ('tips'): a label, not a thing.
+"""
+type Occupancy {
+  """When it was emptied; null while it fills the slot."""
+  emptiedAt: DateTime
+  filledAt: DateTime!
+  id: ID!
+  label: String!
+  note: String
 }
 
 input OffsetPaginationInput {
@@ -5548,6 +5861,32 @@ enum OnLost {
   FAIL
   RESTART
   RESUME
+}
+
+"""One opening of a resource's week, on its own clock."""
+type Opening {
+  """HH:MM; 24:00 for midnight"""
+  closes: String!
+
+  """HH:MM"""
+  opens: String!
+
+  """0 (Monday) to 6 (Sunday)"""
+  weekday: Int!
+}
+
+"""One opening of a week."""
+input OpeningInput {
+  """
+  Local time, HH:MM; 24:00 for midnight, earlier than opens for overnight
+  """
+  closes: String!
+
+  """Local time, HH:MM"""
+  opens: String!
+
+  """0 (Monday) to 6 (Sunday)"""
+  weekday: Int!
 }
 
 " An optimistic is used to optimistically set state values when the action is assigned. This is used to provide a better user experience by optimistically setting state values when the action is assigned, instead of waiting for the action to be executed and the state to be updated. This will only ever happen on the frontend.\n\n"
@@ -5670,22 +6009,67 @@ input PinMaterializedBlokRevisionInput {
 }
 
 """
+Where something must be before an implementation runs: a thing in a slot (AT), a slot filled (FILLED). Unmet holds the task.
+"""
+input PlaceRequirementInput {
+  """
+  AT: the thing `thing` is in the slot; FILLED: the slot is filled with `label`
+  """
+  kind: String!
+
+  """FILLED: what fills it"""
+  label: String = null
+
+  """
+  Whose slot: a dependency key, `self` (the agent that runs it), or a slot param (then no `slot`)
+  """
+  owner: String!
+
+  """The slot's name; none when `owner` is a slot param"""
+  slot: String = null
+
+  """AT: the dependency key of the thing"""
+  thing: String = null
+}
+
+"""
 Where someone left an agent in a space: its pose, the same for every viewer.
 """
 type Placement {
   """
-  Where the agent stands: a 4x4 affine matrix, row-major, in meters with Y up.
+  Where the agent stands: a 4x4 affine matrix, row-major, in meters with Y up; relative to `on` when it sits on another agent.
   """
   affineMatrix: Args
   agent: Agent!
   id: ID!
 
+  """
+  Why it does not fit its slot: 'crowded', 'too big', 'not accepted'. Flagged, never refused.
+  """
+  misfit: [String!]!
+
+  """While MOVING: the slot it is being carried to."""
+  movingTo: Slot
+
   """Get the agent associated with this placement."""
   name: String!
 
+  """The agent it sits on (a gripper, a rack): it moves with it."""
+  on: Agent
+
   """The dependency key the agent was placed under when its pose was kept."""
   role: String!
+
+  """
+  The slot it was put in, if any: its pose is relative to the slot's origin.
+  """
+  slot: Slot
   space: Space!
+
+  """
+  PLACED: last known here; MOVING: being carried to `movingTo`; UNSURE: a move into or out of here failed.
+  """
+  state: String!
   updatedAt: DateTime!
 }
 
@@ -6130,9 +6514,9 @@ type Query {
   bloksForModels(refs: [String!]!): [Blok!]!
 
   """
-  When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object) or of all. A booking is scheduling, not enforcement; its times are its task's.
+  When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object), of one resource, or of all. A booking is scheduling, not enforcement; its times are its task's.
   """
-  bookings(end: DateTime!, identifier: String = null, object: ID = null, start: DateTime!): [Booking!]!
+  bookings(end: DateTime!, identifier: String = null, object: ID = null, resource: ID = null, start: DateTime!): [Booking!]!
 
   """
   The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), or to tasks booking one thing (identifier, object). At most 62 days.
@@ -6265,6 +6649,11 @@ type Query {
   myAllowances(action: ID = null): [ActionAllowance!]!
 
   """
+  Where the caller is needed: their bookings as a person from `after` (now) on, earliest first; openOnly: those still to answer.
+  """
+  myBookings(after: DateTime = null, openOnly: Boolean! = false): [Booking!]!
+
+  """
   Your own agent as a person (kind HUMAN), if you have one: what is given to it waits in your inbox.
   """
   myHumanAgent: Agent
@@ -6305,6 +6694,14 @@ type Query {
 
   """Fetch resolved dependencies for a resolution."""
   resolvedImplementations(dependencyKey: String = null, methodKey: String = null, resolution: ID!): [Implementation!]!
+
+  """Fetch a specific booking profile by ID."""
+  resource(id: ID!): Resource!
+
+  """
+  Booking profiles: what can be booked (setups, things, robots, people), with when.
+  """
+  resources(filters: ResourceFilter, ordering: [ResourceOrder!]! = [], pagination: OffsetPaginationInput): [Resource!]!
 
   """
   The latest completed run of a PURE action with these exact args, or null — the replay primitive. Reuse decisions belong to the orchestrator.
@@ -6364,6 +6761,11 @@ type Query {
   Actions whose name and description mean roughly what this action's do, nearest first: the org's other actions ranked by cosine distance between their embeddings. `filters` narrows the candidates like `actions` does; `maxDistance` (0 identical, 1 unrelated) cuts the tail, otherwise the nearest `limit` come back. Empty while the action has no vector yet or embeddings are off.
   """
   similarActions(action: ID!, filters: ActionFilter = null, limit: Int! = 10, maxDistance: Float = null): [Action!]!
+
+  """
+  The organization's slots (a room's or an agent's), optionally only those a thing or footprint fits: what a slot param is picked from.
+  """
+  slots(footprint: [Float!] = null, thing: ID = null): [Slot!]!
 
   """Get snapshots around revision."""
   snapshotsAroundRev(after: Int! = 1, before: Int! = 1, revision: Int!, sessionId: String = null, stateId: ID = null): [Snapshot!]!
@@ -6735,13 +7137,105 @@ input ResolvedDependencyInput {
   mappedAgents: [MappedAgentInput!]!
 }
 
-"""A thing a task occupies while it runs."""
+"""
+The booking profile of an agent (a vibratome, a holder, a robot, a person): how many tasks it holds at once and when it can be booked. Booking is scheduling, not enforcement.
+"""
+type Resource {
+  """
+  The agent it makes bookable; its own planned and started work occupies it too
+  """
+  agent: Agent!
+
+  """When it is closed, overlapping [start, end)."""
+  blocks(end: DateTime!, start: DateTime!): [ResourceBlock!]!
+
+  """Its bookings overlapping [start, end), earliest first."""
+  bookings(end: DateTime!, start: DateTime!): [Booking!]!
+
+  """How many tasks may hold it at once"""
+  capacity: Int!
+  createdAt: DateTime!
+  creator: User
+  id: ID!
+
+  """What it is in its own service (@mikro/setup)"""
+  linkIdentifier: String
+
+  """That object's id"""
+  linkObject: String
+
+  """The wall clock its hours are on"""
+  timezone: String!
+
+  """When it can be booked; null: any time."""
+  weekly: [Opening!]
+}
+
+"""
+A span a resource cannot be booked: closed (repairs, holidays), or its person busy.
+"""
+type ResourceBlock {
+  createdAt: DateTime!
+  creator: User
+  end: DateTime!
+  id: ID!
+  reason: String
+  resource: Resource!
+
+  """Null: made here. Else the busy feed it came from."""
+  source: String
+  start: DateTime!
+}
+
+"""A way to filter booking profiles"""
+input ResourceFilter {
+  AND: ResourceFilter
+  DISTINCT: Boolean
+  NOT: ResourceFilter
+  OR: ResourceFilter
+
+  """Of agents of these kinds (THING, HUMAN, WEBSOCKET)"""
+  agentKinds: [String!]
+
+  """The ones these agents are"""
+  agents: [ID!]
+
+  """Filter by IDs"""
+  ids: [ID!]
+
+  """The one that links this structure object (@mikro/setup, 12)"""
+  linked: [String!]
+
+  """Search its agent's name, or its thing's label"""
+  search: String
+}
+
+"""
+What a task occupies while it runs: a booking profile, an agent (a person: asked; a thing), or a structure object (the profile linking it, if one does).
+"""
 input ResourceInput {
+  """A person: book them as accepted (coordinators only: a roster)"""
+  accepted: Boolean = false
+
+  """An agent by id: a person, a thing, an instrument"""
+  agent: ID = null
+
   """The structure identifier, e.g. @mikro/setup"""
-  identifier: String!
+  identifier: String = null
+
+  """A person: hold the task at its time unless they accepted"""
+  mustConfirm: Boolean = false
 
   """The object's id within its structure"""
-  object: ID!
+  object: ID = null
+
+  """A booking profile by id"""
+  resource: ID = null
+}
+
+input ResourceOrder @oneOf {
+  capacity: Ordering
+  createdAt: Ordering
 }
 
 """The input for resuming a task."""
@@ -6909,6 +7403,42 @@ type RevisionDependency {
 input RevokeAllowanceInput {
   """The allowance to remove"""
   id: ID!
+}
+
+"""
+A route an implementation moves things along, over its dependency keys.
+"""
+input RouteDeclarationInput {
+  """The route parameter"""
+  key: String!
+
+  """The dependency that carries"""
+  mover: String!
+
+  """A family of routes"""
+  multi: Boolean! = false
+
+  """'<dependency>.<slot>', or a slot param ('bench')"""
+  source: String!
+
+  """The same; a family member as 'rack[*]'"""
+  target: String!
+}
+
+"""
+A route an implementation declares, as a dry run would bind it: `usable` of `total` member routes (one, unless multi) can be used now.
+"""
+type RouteForecast {
+  key: String!
+  mover: String!
+  multi: Boolean!
+  source: String!
+  target: String!
+  total: Int!
+
+  """Why moves along it will hold, per member."""
+  unmet: [String!]!
+  usable: Int!
 }
 
 """Slim snapshot of a schedule or trigger for the change feeds."""
@@ -7230,6 +7760,18 @@ input SessionFilter {
 input SessionOrder @oneOf {
   """When the session started."""
   startedAt: Ordering
+}
+
+"""
+Replace the caller's busy spans from one feed inside [start, end): busy times from their own calendar, pushed by an app acting for them.
+"""
+input SetBusyInput {
+  end: DateTime!
+
+  """The feed: 'outlook', 'ics:work'"""
+  source: String!
+  spans: [BusySpanInput!]!
+  start: DateTime!
 }
 
 """Put what a workflow created in a collaboration, as it is now"""
@@ -7630,6 +8172,104 @@ input SliderAssignWidgetInput {
   step: Float = null
 }
 
+"""
+One place to put one thing (RFC-2): an area of an agent, a thing or a room. A slot holds one occupant, a thing or a label; more is flagged.
+"""
+type Slot {
+  """
+  Its origin relative to its owner: a 4x4 affine matrix, row-major, in meters with Y up. A thing in it stands with its base centre there.
+  """
+  affineMatrix: Args!
+
+  """The agent or thing it belongs to."""
+  agent: Agent
+  createdAt: DateTime!
+
+  """Whether more than one occupant is in it."""
+  crowded: Boolean!
+
+  """Declared by its agent's app, which replaces it when it registers."""
+  declared: Boolean!
+
+  """
+  [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point.
+  """
+  extent: [Float!]
+
+  """What fills it now, when a label does."""
+  fill: Occupancy
+  id: ID!
+  name: String!
+
+  """The things placed in it now."""
+  placements: [Placement!]!
+
+  """
+  Set: a thing seats in it (width and depth within this many meters, no taller). Null: whatever fits in the box.
+  """
+  seatTolerance: Float
+
+  """The room it belongs to (a bench position)."""
+  space: Space
+}
+
+"""The slot picked for a slot param."""
+input SlotBindingInput {
+  """The slot param"""
+  key: String!
+
+  """The slot's id"""
+  slot: ID!
+}
+
+"""A slot the agent bound to a dependency must have."""
+input SlotDemandInput {
+  """At least this big: [x, y, z] in meters"""
+  extent: [Float!] = null
+
+  """A family of slots"""
+  family: Boolean! = false
+
+  """'sample'; a family's 'rack' matches 'rack[0]', …"""
+  name: String!
+}
+
+"""A slot param an assign could not take as given."""
+type SlotIssue {
+  """The slot param."""
+  key: String!
+
+  """What to do: pick one, or pick another."""
+  unmet: String!
+}
+
+"""
+A slot a person picks when assigning it (RFC-2): its `Slot` parameter. Never picked for them.
+"""
+type SlotParam {
+  """
+  Takes something this big: [x, y, z] in meters, besides what goes there.
+  """
+  extent: [Float!]
+
+  """
+  The thing dependencies its `At` puts there: a picked slot should fit them.
+  """
+  holds: [String!]!
+  key: String!
+}
+
+"""A slot a person picks when assigning a workflow."""
+input SlotParamInput {
+  """
+  Takes something this big: [x, y, z] in meters, besides what the workflow puts there
+  """
+  extent: [Float!] = null
+
+  """The parameter: what requirements and routes name ('bench')"""
+  key: String!
+}
+
 type Snapshot {
   """Global revision this snapshot represents (global_rev)."""
   globalRevision: Int!
@@ -7657,6 +8297,9 @@ type Space {
 
   """What finds the room again: a blok's `room`."""
   reference: String
+
+  """Its own slots: bench positions ('bench-a')."""
+  slots: [Slot!]!
   updatedAt: DateTime!
 }
 
@@ -8433,6 +9076,11 @@ type Task {
   """
   occupiesUntil: DateTime!
 
+  """
+  A person's planned task past its time and not started: flagged, never failed; only a person ends it.
+  """
+  overdue: Boolean!
+
   """Parent task that triggered this one."""
   parent: Task
 
@@ -8468,6 +9116,11 @@ type Task {
   """
   revision: Int!
 
+  """
+  The rooms its agent, its bound dependencies and what it books are placed in.
+  """
+  rooms: [Space!]!
+
   """Root task in the creation chain."""
   root: Task
 
@@ -8481,6 +9134,11 @@ type Task {
   The space the caller started this run in (the assign's `space`): where a client draws the action's overlay. Null when none was named, or the space is gone.
   """
   space: Space
+
+  """
+  Whether what it binds and books is placed in more than one room: flagged, never refused.
+  """
+  splitAcrossRooms: Boolean!
 
   """The trigger that fired this task, if any."""
   trigger: Trigger
@@ -8991,6 +9649,38 @@ enum TaskTriggerReaction {
   REASSIGN_IF_POSSIBLE
 }
 
+"""
+How a mover carries a thing from one slot to another, as its app was taught (RFC-2).
+"""
+type TaughtRoute {
+  """What must hold to use it: {empty: [slot ids]}."""
+  conditions: Args
+  fromSlot: Slot!
+
+  """The app's own name for it (a trajectory), handed back when it is used."""
+  handle: String!
+  id: ID!
+  mover: Agent!
+
+  """
+  The mover, or an owner of either slot, was placed anew since: teach it again.
+  """
+  stale: Boolean!
+  taughtAt: DateTime!
+  toSlot: Slot!
+}
+
+"""
+Say a mover can carry a thing from one slot to another; replaces what it was taught for that pair.
+"""
+input TeachRouteInput {
+  empty: [ID!] = null
+  fromSlot: ID!
+  handle: String!
+  mover: ID!
+  toSlot: ID!
+}
+
 """Defines a test case comparing expected behavior for actions."""
 type TestCase {
   """Target action under test."""
@@ -9090,6 +9780,95 @@ input TestTargetInput {
 
   """Restrict a key target to one specific version."""
   version: String = null
+}
+
+"""
+What makes an agent a thing: its label and design. Never interpreted by rekuest.
+"""
+type Thing {
+  createdAt: DateTime!
+  creator: User
+  description: String
+
+  """[x, y, z] in meters: the box it takes. Null: fit unchecked"""
+  footprint: [Float!]
+  id: ID!
+
+  """Free text that filters lists and pickers ('holder')"""
+  label: String
+
+  """The hash of the design it was made from, if any"""
+  madeFrom: String
+
+  """How it looks: an asset (a GLB)"""
+  model: String
+
+  """How to get one."""
+  source: ThingSource
+}
+
+"""A depended-on thing's design: shown when binding one, never matched."""
+type ThingDesign {
+  """
+  What a thing made from it remembers (Thing.madeFrom; filter agents by madeFrom)
+  """
+  designHash: String!
+
+  """Filters pickers ('holder')"""
+  label: String
+
+  """How it looks: an asset (a GLB)"""
+  model: String
+
+  """How to get one"""
+  source: ThingSource
+}
+
+"""A thing's design: shown when binding one, never matched."""
+input ThingDesignInput {
+  """[x, y, z] in meters: the box it takes"""
+  footprint: [Float!] = null
+
+  """Filters pickers ('holder')"""
+  label: String = null
+
+  """How it looks: an asset (a GLB)"""
+  model: String = null
+
+  """How to get one"""
+  source: ThingSourceDesignInput = null
+}
+
+"""How to get one: print it, or order it."""
+type ThingSource {
+  """The vendor's part number"""
+  part: String
+
+  """An asset to print it from (an STL)"""
+  print: String
+  vendor: String
+}
+
+"""How to get a thing."""
+input ThingSourceDesignInput {
+  """The vendor's part number"""
+  part: String = null
+
+  """An asset to print it from (an STL)"""
+  print: String = null
+
+  """Who sells it"""
+  vendor: String = null
+}
+
+"""How to get one: print it, or order it."""
+input ThingSourceInput {
+  """The vendor's part number"""
+  part: String = null
+
+  """An asset to print it from (an STL)"""
+  print: String = null
+  vendor: String = null
 }
 
 type TimeBucket {
@@ -9363,6 +10142,21 @@ input UpdateMaterializedBlokInput {
 }
 
 """
+Change a booking profile: what is given is set, what `clear` names is emptied.
+"""
+input UpdateResourceInput {
+  capacity: Int = null
+
+  """Fields to empty: link, weekly"""
+  clear: [String!] = null
+  id: ID!
+  linkIdentifier: String = null
+  linkObject: ID = null
+  timezone: String = null
+  weekly: [OpeningInput!] = null
+}
+
+"""
 Change a schedule. Giving intervalSeconds clears cron and vice versa. Give `agent: null` (with `interface: null`) to unpin it; give `endsAt` or `maxRuns` as null to lift it. A waiting run is re-planned; an executing one finishes first.
 """
 input UpdateScheduleInput {
@@ -9387,6 +10181,16 @@ input UpdateScheduleInput {
   """
   policy: TaskPolicy = null
   timezone: String = null
+}
+
+"""Rename a thing, or change its label."""
+input UpdateThingInput {
+  agent: ID!
+  description: String = null
+  footprint: [Float!] = null
+  label: String = null
+  model: String = null
+  name: String = null
 }
 
 """

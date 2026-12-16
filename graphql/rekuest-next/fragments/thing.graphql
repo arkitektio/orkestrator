@@ -1,0 +1,72 @@
+# A thing (an agent of kind THING): what it is, how to get one, and where it stands.
+fragment ThingAgent on Agent {
+  id
+  name
+  kind
+  thing {
+    id
+    label
+    description
+    model
+    madeFrom
+    footprint
+    createdAt
+    source {
+      print
+      vendor
+      part
+    }
+  }
+  resource {
+    id
+    capacity
+  }
+  slots {
+    ...ThingSlot
+  }
+}
+
+# One place on a thing for one occupant: a thing placed in it, or a label filling it.
+fragment ThingSlot on Slot {
+  id
+  name
+  extent
+  seatTolerance
+  declared
+  crowded
+  fill {
+    id
+    label
+  }
+  placements {
+    id
+    misfit
+    agent {
+      id
+      name
+    }
+  }
+}
+
+# A booking of me, as I answer it.
+fragment MyBooking on Booking {
+  id
+  start
+  end
+  answer
+  answerReason
+  mustConfirm
+  task {
+    id
+    action {
+      id
+      name
+    }
+    caller {
+      id
+      user {
+        sub
+      }
+    }
+  }
+}

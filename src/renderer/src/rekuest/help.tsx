@@ -89,6 +89,16 @@ export const REKUEST_HELP = {
       tips={[<>Bars that stack, in red, overlap: two tasks book the same thing at once.</>]}
     />
   ),
+  things: (
+    <PageHelp
+      intro="The lab's physical things: holders, benches, instruments. Each can be booked, carried and placed in a room; none of them acts."
+      steps={[
+        <><b>New thing</b> adds one: a name, a label that groups it (“holder”), and how to get another (a vendor, or a file to print).</>,
+        <>Use <b>Label</b> to show one kind of thing only.</>,
+        <>Click a thing to open it: its bookings, and where it was placed last.</>,
+      ]}
+    />
+  ),
   agents: (
     <PageHelp
       intro="Agents are the apps that connected to this server and can run actions. This page lists all of them, online or not."

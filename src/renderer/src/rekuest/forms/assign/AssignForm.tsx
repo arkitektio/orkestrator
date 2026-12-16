@@ -37,6 +37,8 @@ import { DeadmanToggle } from "../../components/DeadmanToggle";
 import { DependencyTreeNotice } from "@arkitektio/bsx/ports/dependencies/DependencyTreeNotice";
 import { ActionLogo } from "../../components/logo/ActionLogo";
 import { useDependencyTree } from "@arkitektio/bsx/ports/dependencies/useDependencyTree";
+import { RouteForecast, useRouteForecast } from "./RouteForecast";
+import { SlotParams, toSlotBindings, type SlotBindings } from "./SlotParams";
 import { EstimatedRuntimeHint } from "./EstimatedRuntimeHint";
 import { FitsGuard, portFitsOf, type FitDecision } from "./FitsGuard";
 import { RunsOn } from "./RunsOn";
@@ -194,6 +196,18 @@ export const AssignForm = ({
   const setup = useAssignBloks(bloks ? action?.id : undefined, chosen, pinning ? watchedPins : undefined, portBloks);
   const assignBloks = setup.bloks.length > 0;
 
+  // Slots a person picks (a workflow's slot params): apart from the ports, never preselected,
+  // for the implementation the assign will name (as `onSubmit` decides it).
+  const slotTarget = implementation?.id ?? named?.id ?? (assignBloks ? chosen?.id : fit.pin) ?? undefined;
+  const [pickedSlots, setSlots] = useState<{ for?: string; slots: SlotBindings }>({ slots: {} });
+  const slots = pickedSlots.for === slotTarget ? pickedSlots.slots : {};
+  const [slotsMissing, setSlotsMissing] = useState<string[]>([]);
+  const forecast = useRouteForecast(
+    slotTarget ? { id: slotTarget, dependencies: pinning?.dependencies ?? [] } : undefined,
+    fieldsControl,
+    slots,
+  );
+
   const onSubmit = async (data: {
     args: Record<string, unknown>;
     dependencies: ResolvedDependencyInput[];
@@ -214,6 +228,7 @@ export const AssignForm = ({
         args: assignArgs,
         // An assign blok was shown agents (and may have prepared them): the run gets exactly those.
         dependencies: assignBloks && setup.pins ? setup.pins : pinning ? data.dependencies : undefined,
+        ...(Object.keys(slots).length > 0 ? { slotBindings: toSlotBindings(slots) } : {}),
         reference,
         hooks: [],
         policy: autoMode.policy,
@@ -325,7 +340,9 @@ export const AssignForm = ({
       ? tree.unmet.length > 1
         ? `${tree.unmet.length} dependencies are not met`
         : "A dependency is not met"
-      : naming && !named
+      : slotsMissing.length > 0
+        ? `Pick a slot for ${slotsMissing.join(", ")}`
+        : naming && !named
         ? live.length === 0
           ? "No agent that runs this is online"
           : "Choose which agent runs this"
@@ -462,6 +479,15 @@ export const AssignForm = ({
         </PortBlokRunProvider>
         </PortFitsContext.Provider>
         <DependencyTreeNotice tree={tree} />
+        <SlotParams
+          implementation={slotTarget}
+          value={slots}
+          onChange={(next) => setSlots({ for: slotTarget, slots: next })}
+          issues={forecast?.slots}
+          onMissing={setSlotsMissing}
+          pins={watchedPins}
+        />
+        <RouteForecast forecast={forecast} />
 
         <FitsGuard
           control={fieldsControl}

@@ -11,7 +11,7 @@ query PlannableAgents {
   people: agents(filters: { kind: HUMAN }, pagination: { limit: 100 }) {
     ...PlannableAgent
   }
-  apps: agents(ordering: [{ lastSeen: DESC }], pagination: { limit: 100 }) {
+  apps: agents(filters: { excludeKinds: [HUMAN, THING] }, ordering: [{ lastSeen: DESC }], pagination: { limit: 100 }) {
     ...PlannableAgent
   }
 }

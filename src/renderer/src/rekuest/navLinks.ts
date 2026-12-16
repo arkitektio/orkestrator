@@ -1,5 +1,6 @@
 import {
   Archive,
+  Box,
   Building2,
   Boxes,
   CalendarDays,
@@ -33,6 +34,7 @@ export const REKUEST_NAV_LINKS: NavLinkDecl[] = [
   { label: "Inbox", route: "/rekuest/inbox", keywords: ["todo", "to-do", "review", "approvals", "human"], group: "Run", icon: Inbox, description: "What waits on you" },
   { label: "Calendar", route: "/rekuest/calendar", keywords: ["calendar", "plans", "planned", "schedule", "booking", "book", "agenda", "week", "setup"], group: "Calendar", icon: CalendarDays, description: "Planned tasks and what they book" },
   { label: "Resources", route: "/rekuest/resources", keywords: ["bookings", "booked", "setups", "machines", "free", "taken", "clashes"], group: "Calendar", icon: Boxes, description: "What is booked, thing by thing" },
+  { label: "Things", route: "/rekuest/things", keywords: ["things", "holders", "setups", "instruments", "vibratome", "physical", "equipment"], group: "Calendar", icon: Box, description: "The lab's physical things" },
   { label: "Plan", route: "/rekuest/calendar?plan", keywords: ["plan", "schedule", "book", "later", "task for a person", "task for an app"], group: "Calendar", icon: CalendarPlus, description: "A task for a person or an app, at a time" },
   { label: "Org Tasks", route: "/rekuest/org-tasks", keywords: ["organization"], group: "Run", icon: Building2, description: "Tasks across the team" },
   { label: "Automations", route: "/rekuest/automations", keywords: ["schedules", "cron", "jobs", "recurring", "timer", "triggers", "rules", "on create", "events"], group: "Automate", icon: Zap, description: "Actions that run on a clock or when data changes" },

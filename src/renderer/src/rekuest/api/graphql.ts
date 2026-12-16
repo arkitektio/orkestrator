@@ -616,10 +616,14 @@ export type Agent = {
   placements: Array<Placement>;
   /** The release this agent belongs to. */
   release: Release;
+  /** Its booking profile, if it can be booked (capacity, hours, closures). */
+  resource?: Maybe<Resource>;
   /** The schedules whose runs are pinned to this agent. */
   schedules: Array<Schedule>;
   /** Sessions associated with this agent. */
   sessions: Array<Session>;
+  /** Its slots: places to put one thing each, moving with it. */
+  slots: Array<Slot>;
   /** The arkitekt-spec this agent said on its last registration it runs (e.g. '8.0.0'). Null for an agent that sends no REGISTER, such as a hook agent. What may be sent to it is decided by its features, not by this. */
   specVersion?: Maybe<Scalars['String']['output']>;
   /** Current and historical states associated with the agent. */
@@ -628,6 +632,10 @@ export type Agent = {
   supervisor?: Maybe<Scalars['String']['output']>;
   /** Tasks executed by this agent. */
   tasks: Array<Task>;
+  /** The routes it was taught to carry things along, if it moves things. */
+  taughtRoutes: Array<TaughtRoute>;
+  /** What makes it a thing (kind THING): label, design. */
+  thing?: Maybe<Thing>;
   /** The triggers whose runs are pinned to this agent. */
   triggers: Array<Trigger>;
   /** The user this agent belongs to. */
@@ -780,8 +788,12 @@ export type AgentDependencyInput = {
   optional?: Scalars['Boolean']['input'];
   /** The prefered amount of instances for the agent. This is used to identify the demand in the system. */
   preferedInstances?: InputMaybe<Scalars['Int']['input']>;
+  /** Slots the bound agent must have */
+  slots?: InputMaybe<Array<SlotDemandInput>>;
   /** The named state requirements of the agent — each a slot key plus the demand the agent's state must satisfy. */
   stateDependencies?: InputMaybe<Array<StateDependencyInput>>;
+  /** A thing (kind THING) is depended on: its design, shown when binding one; never matched. */
+  thing?: InputMaybe<ThingDesignInput>;
   /** The version of the app this dependency corresponds to. */
   version?: InputMaybe<Scalars['String']['input']>;
 };
@@ -814,6 +826,8 @@ export type AgentFilter = {
   /** Filter based on device */
   deviceId?: InputMaybe<Scalars['ID']['input']>;
   distinct?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Leave out agents of these kinds (THING: things) */
+  excludeKinds?: InputMaybe<Array<AgentKind>>;
   /** Filter by implementations of the agents */
   hasImplementations?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Filter by states of the agents */
@@ -824,6 +838,10 @@ export type AgentFilter = {
   implementsProtocols?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Filter by the kind of agent (websocket, webhook, ...) */
   kind?: InputMaybe<AgentKind>;
+  /** Things whose label contains this (case-insensitive) */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Things made from the design with this hash */
+  madeFrom?: InputMaybe<Scalars['String']['input']>;
   /** Filter by pinned agents */
   pinned?: InputMaybe<Scalars['Boolean']['input']>;
   /** Agents meeting a port's descriptor constraints (a picker hands them in as $requires). The only descriptor of @rekuest/agent is @rekuest/supervisor; any other key is refused. */
@@ -876,6 +894,7 @@ export type AgentInput = {
 
 export enum AgentKind {
   Human = 'HUMAN',
+  Thing = 'THING',
   Webhook = 'WEBHOOK',
   Websocket = 'WEBSOCKET'
 }
@@ -902,6 +921,18 @@ export type AgentProbeInput = {
   dependency: Scalars['String']['input'];
   /** The action called, by its key in the dependency's action demands. */
   operation: Scalars['String']['input'];
+};
+
+/** A slot an agent's app declares: one place on it to put one thing. */
+export type AgentSlotInput = {
+  /** Its origin relative to the agent: a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's */
+  affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
+  /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point */
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** 'in', 'out', 'tips' */
+  name: Scalars['String']['input'];
+  /** Set: a thing seats in it, its width and depth matching the box's within this many meters, no taller. Null: whatever fits in the box */
+  seatTolerance?: InputMaybe<Scalars['Float']['input']>;
 };
 
 /** A plain snapshot of a state's current value. */
@@ -1004,6 +1035,13 @@ export type AllowActionInput = {
   action: Scalars['ID']['input'];
   /** The action that may ask for it, in every version of it; none for whoever asks */
   asker?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Answer being booked: accept or decline, with a reason. Advisory: the task runs at its time either way. */
+export type AnswerBookingInput = {
+  accept: Scalars['Boolean']['input'];
+  booking: Scalars['ID']['input'];
+  reason?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Profile information for a user. */
@@ -1233,6 +1271,8 @@ export type AssignInput = {
   resources?: InputMaybe<Array<ResourceInput>>;
   /** What to do when something it books is taken and it should run now: NOW_ONLY (the default) refuses, ALLOW_SCHEDULE schedules it at the first time everything is free. */
   schedulePolicy?: InputMaybe<SchedulePolicy>;
+  /** The slot picked for each slot param of the implementation; every one must be. */
+  slotBindings?: InputMaybe<Array<SlotBindingInput>>;
   /** The space (in the caller's organization) the run is started in: where a client draws the action's overlay over the placed agents (`Task.space`). Only a UI reads it; nothing runs differently. Honoured on a root only. */
   space?: InputMaybe<Scalars['ID']['input']>;
   /** What the agent's state must hold for the task to run. Refused unless the agent says it tests them, and for a state or path its declaration does not have. */
@@ -1341,6 +1381,14 @@ export type BlockInput = {
   agent: Scalars['ID']['input'];
   /** The reason for kicking the agent. */
   reason?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Close a profile for a span (repairs, holidays). */
+export type BlockResourceInput = {
+  end: Scalars['DateTime']['input'];
+  reason?: InputMaybe<Scalars['String']['input']>;
+  resource: Scalars['ID']['input'];
+  start: Scalars['DateTime']['input'];
 };
 
 export type Blok = {
@@ -1690,15 +1738,30 @@ export type BlokSubscription = {
 /** A thing (e.g. a setup) a task occupies for its time: scheduling, not enforcement. Its times are its task's. */
 export type Booking = {
   __typename?: 'Booking';
-  /** Other bookings of the same thing that overlap this one. */
+  /** A person's answer: REQUESTED, ACCEPTED or DECLINED; null for things. Advisory, never a gate. */
+  answer?: Maybe<Scalars['String']['output']>;
+  /** Why, when they declined. */
+  answerReason?: Maybe<Scalars['String']['output']>;
+  answeredAt?: Maybe<Scalars['DateTime']['output']>;
+  /** When its resource is closed during it (repairs, holidays, its person busy). */
+  blockedBy: Array<ResourceBlock>;
+  /** Other bookings of the same thing (its resource, or the same identifier and object) that overlap this one; overbooked says whether that is more than it holds. */
   clashes: Array<Booking>;
   /** When it ends: its task's end, else the later of now and start + duration (an hour when none). */
   end: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
   /** The thing's structure identifier, e.g. @mikro/setup */
   identifier: Scalars['String']['output'];
+  /** The task is held at its time unless this person accepted. */
+  mustConfirm: Scalars['Boolean']['output'];
   /** The thing's id within its structure */
   object: Scalars['String']['output'];
+  /** Whether it falls outside its resource's opening hours. False without a resource. */
+  outsideHours: Scalars['Boolean']['output'];
+  /** Whether more bookings than its resource's capacity (one, without a resource) hold it at once, this one included. */
+  overbooked: Scalars['Boolean']['output'];
+  /** The booking profile booked, when one is it. */
+  resource?: Maybe<Resource>;
   /** When it starts: its task's notBefore, else its dispatch, else its creation. */
   start: Scalars['DateTime']['output'];
   /** The task that occupies it. */
@@ -1709,6 +1772,12 @@ export type Booking = {
 export type BounceInput = {
   /** The agent ID to bounce. */
   agent: Scalars['ID']['input'];
+};
+
+/** A span someone is busy, nothing else. */
+export type BusySpanInput = {
+  end: Scalars['DateTime']['input'];
+  start: Scalars['DateTime']['input'];
 };
 
 /** The (client, user, organization) identity that requests work. */
@@ -2251,6 +2320,22 @@ export type CreateHigherOrderImplementationInput = {
   lower: Scalars['ID']['input'];
 };
 
+/** A booking profile for an agent. */
+export type CreateResourceInput = {
+  /** The agent this profile makes bookable */
+  agent: Scalars['ID']['input'];
+  /** How many tasks may hold it at once */
+  capacity?: InputMaybe<Scalars['Int']['input']>;
+  /** What it is in its own service (@mikro/setup) */
+  linkIdentifier?: InputMaybe<Scalars['String']['input']>;
+  /** That object's id */
+  linkObject?: InputMaybe<Scalars['ID']['input']>;
+  /** The wall clock its hours are on */
+  timezone?: InputMaybe<Scalars['String']['input']>;
+  /** When it can be booked; none: any time */
+  weekly?: InputMaybe<Array<OpeningInput>>;
+};
+
 /** Create a schedule. Give exactly one of intervalSeconds or cron; pin an agent with agent + interface, or leave both empty to resolve one per run. */
 export type CreateScheduleInput = {
   action: Scalars['ID']['input'];
@@ -2302,6 +2387,19 @@ export type CreateShortcutInput = {
   useReturns?: Scalars['Boolean']['input'];
 };
 
+/** A slot of a room or of a thing: one place to put one thing. An app's agents declare their own. */
+export type CreateSlotInput = {
+  affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** 'in', '3', 'bench-a' */
+  name: Scalars['String']['input'];
+  /** The room's reference, for a bench position */
+  room?: InputMaybe<Scalars['String']['input']>;
+  seatTolerance?: InputMaybe<Scalars['Float']['input']>;
+  /** The thing it belongs to (a rack) */
+  thing?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** Declare that one action tests another. */
 export type CreateTestCaseInput = {
   /** The action under test. */
@@ -2324,6 +2422,21 @@ export type CreateTestResultInput = {
   result?: InputMaybe<Scalars['AnyDefault']['input']>;
   /** The implementation that ran the test. */
   tester: Scalars['ID']['input'];
+};
+
+/** A new thing: something physical that never acts, booked and placed like any agent. */
+export type CreateThingInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** It is made from this design (label, description, model, source): remember the design */
+  fromDesign?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Free text that filters lists and pickers ('holder') */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** How it looks: an asset (a GLB) */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What the lab calls it ('holder 3') */
+  name: Scalars['String']['input'];
+  source?: InputMaybe<ThingSourceInput>;
 };
 
 /** Create a trigger: on a signal of `kind` for `identifier` whose descriptors satisfy `conditions` (and the port's own requires), run `action` with the object in `port`. */
@@ -2541,6 +2654,8 @@ export type Dependency = {
   singular: Scalars['Boolean']['output'];
   /** The named state requirements of this dependency. */
   stateDependencies: Array<StateDependency>;
+  /** A thing (kind THING) is depended on: its design, shown when binding one; never matched. */
+  thing?: Maybe<ThingDesign>;
   /** Optional filter string to limit which agents can be bound to this dependency based on the version of the app they belong to. The filter string should be in the format 'version' where version can be a specific version or a wildcard '*'. For example, '*' would allow any version, while '1.0.0' would only allow agents with that specific version. */
   versionFilter?: Maybe<Scalars['String']['output']>;
 };
@@ -2558,8 +2673,12 @@ export type DependencyTree = {
   __typename?: 'DependencyTree';
   /** The implementation's dependencies, each with the agents it would bind and, below those, their own. */
   dependencies: Array<ResolvedAgentDependency>;
+  /** The routes it moves things along, under these bindings: a move along one that is unmet holds until a person sees to it (teaches it, clears the way). Never part of `satisfied`. */
+  routes: Array<RouteForecast>;
   /** Whether an assign with these overwrites would go through: nothing in the tree is unmet. */
   satisfied: Scalars['Boolean']['output'];
+  /** Its slot params not picked, or picked wrong: an assign refuses until none is left. Never part of `satisfied` (the tree does not carry slots). */
+  slots: Array<SlotIssue>;
 };
 
 /** An assign's dependencies, to resolve without assigning. */
@@ -2568,6 +2687,8 @@ export type DependencyTreeInput = {
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** The implementation an assign would target. */
   implementation: Scalars['ID']['input'];
+  /** The slots it would carry for its slot params. */
+  slotBindings?: InputMaybe<Array<SlotBindingInput>>;
 };
 
 /** A single runtime descriptor key/value pair carried by a candidate object. */
@@ -2704,6 +2825,12 @@ export enum Effects {
   Unknown = 'UNKNOWN'
 }
 
+/** Empty a slot filled with a label. */
+export type EmptySlotInput = {
+  slot: Scalars['ID']['input'];
+  task?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** A formula for how long an implementation runs, in seconds. The action query filters and sorts by it. */
 export type EstimatedRuntime = {
   __typename?: 'EstimatedRuntime';
@@ -2752,6 +2879,14 @@ export type ExportWiregramInput = {
   name: Scalars['String']['input'];
   schedules?: InputMaybe<Array<Scalars['ID']['input']>>;
   triggers?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** Fill a slot with something nobody tells apart ('tips'): a label, not a thing. */
+export type FillSlotInput = {
+  label: Scalars['String']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  slot: Scalars['ID']['input'];
+  task?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type FinishMediaUploadInput = {
@@ -2964,6 +3099,8 @@ export type ImplementAgentInput = {
   locks?: InputMaybe<Array<LockImplementationInput>>;
   /** The name of the agent. This is used to identify the agent in the system. */
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Its slots: places on it to put one thing each. Replaces the ones it declared before. */
+  slots?: InputMaybe<Array<AgentSlotInput>>;
   /** The states of the agent. This is used to specify the initial states of the agent */
   states?: InputMaybe<Array<StateImplementationInput>>;
 };
@@ -3025,6 +3162,8 @@ export type Implementation = {
   provenanceAudience?: Maybe<Array<Scalars['String']['output']>>;
   /** The resolved dependencies */
   resolutions: Array<Resolution>;
+  /** Slots a person picks when assigning it: a workflow's `Slot` parameters. Requirements and routes name them by key. */
+  slotParams: Array<SlotParam>;
   /** Implementations on this agent whose action is a test for this implementation's action. */
   tests: Array<Implementation>;
 };
@@ -3173,8 +3312,14 @@ export type ImplementationInput = {
   optimistics?: InputMaybe<Array<OptimisticInput>>;
   /** The params of the implementation. This is used to pass parameters to the implementation */
   params?: InputMaybe<Scalars['AnyDefault']['input']>;
+  /** Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it. */
+  placeRequires?: InputMaybe<Array<PlaceRequirementInput>>;
   /** The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on. */
   provenanceAudience?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** The routes it moves things along: bound when used (a thing's `depart`), shown as a forecast. */
+  routes?: InputMaybe<Array<RouteDeclarationInput>>;
+  /** Slots a person picks when assigning it (a workflow's `Slot` parameters). */
+  slotParams?: InputMaybe<Array<SlotParamInput>>;
 };
 
 /** A blok an implementation declared with it (an `@ask` or `@inform` method of an interactions protocol): what its tasks hold on until a person answers (ASK) or show while they go on (INFORM). A task names it by `key`. */
@@ -3753,6 +3898,8 @@ export type Mutation = {
   addToCollaboration: Collaboration;
   /** Put an action on your auto list: under your runs an agent that asks for it gets it without a hold. Optionally only when one action asks. Yours alone: it changes nothing for anyone else. */
   allowAction: ActionAllowance;
+  /** Accept or decline being booked, as the person booked. Advisory: the task runs at its time either way, unless the booking must be confirmed. */
+  answerBooking: Booking;
   /** Assign a task to an agent. */
   assign: Task;
   /** Automatically resolve dependencies for an implementation. */
@@ -3761,6 +3908,8 @@ export type Mutation = {
   bindShortcut: Shortcut;
   /** Block an agent from connecting. */
   block: Agent;
+  /** Close a booking profile for a span (repairs, holidays): bookings in it are flagged, and takt schedules around it. Coordinators only. */
+  blockResource: ResourceBlock;
   /** Bounce an agent so it reconnects. */
   bounce: Agent;
   /** Cancel an active task. */
@@ -3781,14 +3930,20 @@ export type Mutation = {
   createBlok: Blok;
   /** Deploy a higher-order implementation: a wrapper onto the agent of the implementation it wraps, linked to it. */
   createHigherOrderImplementation: Implementation;
+  /** Make an agent bookable: a booking profile (capacity, hours). Linked to what it is in another service (@mikro/setup), it takes that thing's bookings. People and things get one on their first booking. Coordinators only (rekuest_coordinator). */
+  createResource: Resource;
   /** Create a recurring assignment of an action. Its next run is planned immediately. */
   createSchedule: Schedule;
   /** Create a shortcut to an action. */
   createShortcut: Shortcut;
+  /** A slot of a room (a bench position) or of a thing (a rack's 3); replaces one of that name. An app's agents declare theirs. Coordinators only. */
+  createSlot: Slot;
   /** Create a new test case. */
   createTestCase: TestCase;
   /** Create a test result record. */
   createTestResult: TestResult;
+  /** Make a thing: an agent of kind THING that never acts (a holder, a bench), booked and placed like any agent; its builtin `place` says where it is. fromDesign remembers the design it was made from. Coordinators only. */
+  createThing: Agent;
   /** Create a trigger: run an action when a service signals a matching object. */
   createTrigger: Trigger;
   /** Answer a held task. A child an agent asked for runs once approved, or ends DENIED without running; a task that holds itself carries on with the decision. Only the user the task runs for may decide, and never from the client of the agent that asked. With `remember`, the approval of a child is kept as an allowance on their auto list. */
@@ -3805,10 +3960,14 @@ export type Mutation = {
   deleteImplementation: Scalars['String']['output'];
   /** Delete a materialized blok by ID. */
   deleteMaterializedBlok: Scalars['Boolean']['output'];
+  /** Make an agent unbookable again. Its bookings stay, of the thing they name. Coordinators only. */
+  deleteResource: Scalars['ID']['output'];
   /** Delete a schedule. Its waiting run is cancelled; history is kept. */
   deleteSchedule: Scalars['ID']['output'];
   /** Delete a shortcut. */
   deleteShortcut: Scalars['ID']['output'];
+  /** Forget a room's or a thing's slot. What was in it keeps its pose. Coordinators only. */
+  deleteSlot: Scalars['ID']['output'];
   /** Delete a trigger; its runs are kept. */
   deleteTrigger: Scalars['ID']['output'];
   /** Delete a wiregram and the rules it owns. */
@@ -3817,18 +3976,24 @@ export type Mutation = {
   doItMyself: Agent;
   /** Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant beside it). A provided blok is forked first. With dryRun, every check runs and nothing is kept. */
   editBlok: BlokEdit;
+  /** Empty a slot of its labels. */
+  emptySlot: Slot;
   /** Ensure agent record exists or is up to date. */
   ensureAgent: Agent;
   /** Your own agent as a person (kind HUMAN), created if missing: work given to it waits in your inbox. It comes with review and to-do. */
   ensureHumanAgent: Agent;
   /** Write existing schedules and triggers down as a wiregram document, to import elsewhere. Changes nothing. */
   exportWiregram: Scalars['AnyDefault']['output'];
+  /** Fill a slot with something nobody tells apart ('tips'): a label, not a thing. A second occupant is flagged, never refused. */
+  fillSlot: Occupancy;
   /** Finalize a media upload after the client has written the object */
   finishMediaUpload: MediaStore;
   /** Fire a trigger on a stored signal by hand (a replay). The run is created whether or not the signal satisfies the trigger, and logged as a firing of its own. */
   fireTrigger: Firing;
   /** Drop something you took on by hand. Review and to-do stay. */
   forgetByHand: Agent;
+  /** Forget a taught route. */
+  forgetRoute: Scalars['ID']['output'];
   /** Copy a blok an app provides into a custom blok, to edit it or bind other agents to it. The copy lives on whatever the providing agents do. */
   forkBlok: Blok;
   /** A token for a task in your inbox, to send to a service (mikro) as `rekuest-task` while doing it: what you make there records the task. Bound to the app you call from; short-lived; null when the task gets none. */
@@ -3893,18 +4058,24 @@ export type Mutation = {
   revokeAllowance: Scalars['ID']['output'];
   /** Keep where an agent stands in a space (a room), for everyone: the space a blok's `room` names, made when none has it yet. */
   savePlacement: Placement;
+  /** Replace the caller's busy spans from one feed inside [start, end): times they are busy in their own calendar, pushed by an app acting for them. Start and end only; others see busy. */
+  setBusy: Array<ResourceBlock>;
   /** Put a workflow (a root task of the organization: one someone started, or a schedule or trigger did) in a collaboration, as it is now: the root and every task it caused, with their actions, events and logs. Tasks it causes later are not; `dryRun` only says what would be put in */
   shareWorkflow: WorkflowShare;
   /** Shelve data into a memory drawer. */
   shelveInMemoryDrawer: MemoryDrawer;
   /** Say you are on a task in your inbox. */
   startHumanTask: Task;
+  /** Record what a mover was taught: it carries things from one slot to another. Its app calls it after teaching; teaching again replaces it. */
+  teachRoute: TaughtRoute;
   /** Run a schedule now: its waiting run is moved to now. Refused while a run is executing. */
   triggerSchedule: Task;
   /** Remove a shortcut's binding to a user. */
   unbindShortcut: Scalars['ID']['output'];
   /** Unblock a previously blocked agent. */
   unblock: Agent;
+  /** Reopen a span closed here. Coordinators only. */
+  unblockResource: Scalars['ID']['output'];
   /** Unshelve data from a memory drawer. */
   unshelveMemoryDrawer: Scalars['ID']['output'];
   /** Update properties of an agent such as its name. */
@@ -3913,8 +4084,12 @@ export type Mutation = {
   updateBlok: Blok;
   /** Update properties of a materialized blok such as its agent mappings. */
   updateMaterializedBlok: MaterializedBlok;
+  /** Change a booking profile: its capacity, hours or link. Coordinators only. */
+  updateResource: Resource;
   /** Change a schedule; a waiting run is re-planned. */
   updateSchedule: Schedule;
+  /** Rename a thing, or change its label, description or model. Coordinators only. */
+  updateThing: Agent;
   /** Change a trigger. */
   updateTrigger: Trigger;
 };
@@ -3945,6 +4120,12 @@ export type MutationAllowActionArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationAnswerBookingArgs = {
+  input: AnswerBookingInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationAssignArgs = {
   input: AssignInput;
 };
@@ -3965,6 +4146,12 @@ export type MutationBindShortcutArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationBlockArgs = {
   input: BlockInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationBlockResourceArgs = {
+  input: BlockResourceInput;
 };
 
 
@@ -4029,6 +4216,12 @@ export type MutationCreateHigherOrderImplementationArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationCreateResourceArgs = {
+  input: CreateResourceInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationCreateScheduleArgs = {
   input: CreateScheduleInput;
 };
@@ -4041,6 +4234,12 @@ export type MutationCreateShortcutArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationCreateSlotArgs = {
+  input: CreateSlotInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationCreateTestCaseArgs = {
   input: CreateTestCaseInput;
 };
@@ -4049,6 +4248,12 @@ export type MutationCreateTestCaseArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationCreateTestResultArgs = {
   input: CreateTestResultInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationCreateThingArgs = {
+  input: CreateThingInput;
 };
 
 
@@ -4101,6 +4306,12 @@ export type MutationDeleteMaterializedBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationDeleteResourceArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationDeleteScheduleArgs = {
   input: ScheduleIdInput;
 };
@@ -4109,6 +4320,12 @@ export type MutationDeleteScheduleArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationDeleteShortcutArgs = {
   input: DeleteShortcutInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationDeleteSlotArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4137,6 +4354,12 @@ export type MutationEditBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationEmptySlotArgs = {
+  input: EmptySlotInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationEnsureAgentArgs = {
   input: AgentInput;
 };
@@ -4145,6 +4368,12 @@ export type MutationEnsureAgentArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationExportWiregramArgs = {
   input: ExportWiregramInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationFillSlotArgs = {
+  input: FillSlotInput;
 };
 
 
@@ -4163,6 +4392,12 @@ export type MutationFireTriggerArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationForgetByHandArgs = {
   input: ForgetByHandInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationForgetRouteArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4359,6 +4594,12 @@ export type MutationSavePlacementArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationSetBusyArgs = {
+  input: SetBusyInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationShareWorkflowArgs = {
   input: ShareWorkflowInput;
 };
@@ -4377,6 +4618,12 @@ export type MutationStartHumanTaskArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationTeachRouteArgs = {
+  input: TeachRouteInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationTriggerScheduleArgs = {
   input: ScheduleIdInput;
 };
@@ -4391,6 +4638,12 @@ export type MutationUnbindShortcutArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationUnblockArgs = {
   input: UnblockInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationUnblockResourceArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4419,14 +4672,37 @@ export type MutationUpdateMaterializedBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationUpdateResourceArgs = {
+  input: UpdateResourceInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationUpdateScheduleArgs = {
   input: UpdateScheduleInput;
 };
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationUpdateThingArgs = {
+  input: UpdateThingInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationUpdateTriggerArgs = {
   input: UpdateTriggerInput;
+};
+
+/** A slot filled with something nobody tells apart ('tips'): a label, not a thing. */
+export type Occupancy = {
+  __typename?: 'Occupancy';
+  /** When it was emptied; null while it fills the slot. */
+  emptiedAt?: Maybe<Scalars['DateTime']['output']>;
+  filledAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  label: Scalars['String']['output'];
+  note?: Maybe<Scalars['String']['output']>;
 };
 
 export type OffsetPaginationInput = {
@@ -4440,6 +4716,27 @@ export enum OnLost {
   Restart = 'RESTART',
   Resume = 'RESUME'
 }
+
+/** One opening of a resource's week, on its own clock. */
+export type Opening = {
+  __typename?: 'Opening';
+  /** HH:MM; 24:00 for midnight */
+  closes: Scalars['String']['output'];
+  /** HH:MM */
+  opens: Scalars['String']['output'];
+  /** 0 (Monday) to 6 (Sunday) */
+  weekday: Scalars['Int']['output'];
+};
+
+/** One opening of a week. */
+export type OpeningInput = {
+  /** Local time, HH:MM; 24:00 for midnight, earlier than opens for overnight */
+  closes: Scalars['String']['input'];
+  /** Local time, HH:MM */
+  opens: Scalars['String']['input'];
+  /** 0 (Monday) to 6 (Sunday) */
+  weekday: Scalars['Int']['input'];
+};
 
 /**
  *  An optimistic is used to optimistically set state values when the action is assigned. This is used to provide a better user experience by optimistically setting state values when the action is assigned, instead of waiting for the action to be executed and the state to be updated. This will only ever happen on the frontend.
@@ -4532,18 +4829,42 @@ export type PinMaterializedBlokRevisionInput = {
   revision?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Where something must be before an implementation runs: a thing in a slot (AT), a slot filled (FILLED). Unmet holds the task. */
+export type PlaceRequirementInput = {
+  /** AT: the thing `thing` is in the slot; FILLED: the slot is filled with `label` */
+  kind: Scalars['String']['input'];
+  /** FILLED: what fills it */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Whose slot: a dependency key, `self` (the agent that runs it), or a slot param (then no `slot`) */
+  owner: Scalars['String']['input'];
+  /** The slot's name; none when `owner` is a slot param */
+  slot?: InputMaybe<Scalars['String']['input']>;
+  /** AT: the dependency key of the thing */
+  thing?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Where someone left an agent in a space: its pose, the same for every viewer. */
 export type Placement = {
   __typename?: 'Placement';
-  /** Where the agent stands: a 4x4 affine matrix, row-major, in meters with Y up. */
+  /** Where the agent stands: a 4x4 affine matrix, row-major, in meters with Y up; relative to `on` when it sits on another agent. */
   affineMatrix?: Maybe<Scalars['Args']['output']>;
   agent: Agent;
   id: Scalars['ID']['output'];
+  /** Why it does not fit its slot: 'crowded', 'too big', 'not accepted'. Flagged, never refused. */
+  misfit: Array<Scalars['String']['output']>;
+  /** While MOVING: the slot it is being carried to. */
+  movingTo?: Maybe<Slot>;
   /** Get the agent associated with this placement. */
   name: Scalars['String']['output'];
+  /** The agent it sits on (a gripper, a rack): it moves with it. */
+  on?: Maybe<Agent>;
   /** The dependency key the agent was placed under when its pose was kept. */
   role: Scalars['String']['output'];
+  /** The slot it was put in, if any: its pose is relative to the slot's origin. */
+  slot?: Maybe<Slot>;
   space: Space;
+  /** PLACED: last known here; MOVING: being carried to `movingTo`; UNSURE: a move into or out of here failed. */
+  state: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -4822,7 +5143,7 @@ export type Query = {
   bloksForModel: Array<Blok>;
   /** The html bloks registered to decorate any of these models (each names its own in `forModel`): one request for every model a scene shows. */
   bloksForModels: Array<Blok>;
-  /** When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object) or of all. A booking is scheduling, not enforcement; its times are its task's. */
+  /** When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object), of one resource, or of all. A booking is scheduling, not enforcement; its times are its task's. */
   bookings: Array<Booking>;
   /** The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), or to tasks booking one thing (identifier, object). At most 62 days. */
   calendar: Array<Task>;
@@ -4892,6 +5213,8 @@ export type Query = {
   modules: Array<Module>;
   /** Your auto list in this organization: the actions that run under your runs without asking you, newest first. With `action`, the entries for that action. An allowance of a single run is not listed. */
   myAllowances: Array<ActionAllowance>;
+  /** Where the caller is needed: their bookings as a person from `after` (now) on, earliest first; openOnly: those still to answer. */
+  myBookings: Array<Booking>;
   /** Your own agent as a person (kind HUMAN), if you have one: what is given to it waits in your inbox. */
   myHumanAgent?: Maybe<Agent>;
   /** Find your implementation at a specific interface. */
@@ -4916,6 +5239,10 @@ export type Query = {
   resolutions: Array<Resolution>;
   /** Fetch resolved dependencies for a resolution. */
   resolvedImplementations: Array<Implementation>;
+  /** Fetch a specific booking profile by ID. */
+  resource: Resource;
+  /** Booking profiles: what can be booked (setups, things, robots, people), with when. */
+  resources: Array<Resource>;
   /** The latest completed run of a PURE action with these exact args, or null — the replay primitive. Reuse decisions belong to the orchestrator. */
   reusableTaskFor?: Maybe<Task>;
   /** Fetch a schedule by ID. */
@@ -4944,6 +5271,8 @@ export type Query = {
   signals: Array<Signal>;
   /** Actions whose name and description mean roughly what this action's do, nearest first: the org's other actions ranked by cosine distance between their embeddings. `filters` narrows the candidates like `actions` does; `maxDistance` (0 identical, 1 unrelated) cuts the tail, otherwise the nearest `limit` come back. Empty while the action has no vector yet or embeddings are off. */
   similarActions: Array<Action>;
+  /** The organization's slots (a room's or an agent's), optionally only those a thing or footprint fits: what a slot param is picked from. */
+  slots: Array<Slot>;
   /** Get snapshots around revision. */
   snapshotsAroundRev: Array<Snapshot>;
   /** Fetch a specific space by ID. */
@@ -5079,6 +5408,7 @@ export type QueryBookingsArgs = {
   end: Scalars['DateTime']['input'];
   identifier?: InputMaybe<Scalars['String']['input']>;
   object?: InputMaybe<Scalars['ID']['input']>;
+  resource?: InputMaybe<Scalars['ID']['input']>;
   start: Scalars['DateTime']['input'];
 };
 
@@ -5280,6 +5610,12 @@ export type QueryMyAllowancesArgs = {
 };
 
 
+export type QueryMyBookingsArgs = {
+  after?: InputMaybe<Scalars['DateTime']['input']>;
+  openOnly?: Scalars['Boolean']['input'];
+};
+
+
 export type QueryMyImplementationAtArgs = {
   actionId?: InputMaybe<Scalars['ID']['input']>;
   interface?: InputMaybe<Scalars['String']['input']>;
@@ -5333,6 +5669,18 @@ export type QueryResolvedImplementationsArgs = {
   dependencyKey?: InputMaybe<Scalars['String']['input']>;
   methodKey?: InputMaybe<Scalars['String']['input']>;
   resolution: Scalars['ID']['input'];
+};
+
+
+export type QueryResourceArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryResourcesArgs = {
+  filters?: InputMaybe<ResourceFilter>;
+  ordering?: Array<ResourceOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
@@ -5417,6 +5765,12 @@ export type QuerySimilarActionsArgs = {
   filters?: InputMaybe<ActionFilter>;
   limit?: Scalars['Int']['input'];
   maxDistance?: InputMaybe<Scalars['Float']['input']>;
+};
+
+
+export type QuerySlotsArgs = {
+  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
+  thing?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -5790,13 +6144,95 @@ export type ResolvedDependencyInput = {
   mappedAgents: Array<MappedAgentInput>;
 };
 
-/** A thing a task occupies while it runs. */
-export type ResourceInput = {
-  /** The structure identifier, e.g. @mikro/setup */
-  identifier: Scalars['String']['input'];
-  /** The object's id within its structure */
-  object: Scalars['ID']['input'];
+/** The booking profile of an agent (a vibratome, a holder, a robot, a person): how many tasks it holds at once and when it can be booked. Booking is scheduling, not enforcement. */
+export type Resource = {
+  __typename?: 'Resource';
+  /** The agent it makes bookable; its own planned and started work occupies it too */
+  agent: Agent;
+  /** When it is closed, overlapping [start, end). */
+  blocks: Array<ResourceBlock>;
+  /** Its bookings overlapping [start, end), earliest first. */
+  bookings: Array<Booking>;
+  /** How many tasks may hold it at once */
+  capacity: Scalars['Int']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  id: Scalars['ID']['output'];
+  /** What it is in its own service (@mikro/setup) */
+  linkIdentifier?: Maybe<Scalars['String']['output']>;
+  /** That object's id */
+  linkObject?: Maybe<Scalars['String']['output']>;
+  /** The wall clock its hours are on */
+  timezone: Scalars['String']['output'];
+  /** When it can be booked; null: any time. */
+  weekly?: Maybe<Array<Opening>>;
 };
+
+
+/** The booking profile of an agent (a vibratome, a holder, a robot, a person): how many tasks it holds at once and when it can be booked. Booking is scheduling, not enforcement. */
+export type ResourceBlocksArgs = {
+  end: Scalars['DateTime']['input'];
+  start: Scalars['DateTime']['input'];
+};
+
+
+/** The booking profile of an agent (a vibratome, a holder, a robot, a person): how many tasks it holds at once and when it can be booked. Booking is scheduling, not enforcement. */
+export type ResourceBookingsArgs = {
+  end: Scalars['DateTime']['input'];
+  start: Scalars['DateTime']['input'];
+};
+
+/** A span a resource cannot be booked: closed (repairs, holidays), or its person busy. */
+export type ResourceBlock = {
+  __typename?: 'ResourceBlock';
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  end: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  reason?: Maybe<Scalars['String']['output']>;
+  resource: Resource;
+  /** Null: made here. Else the busy feed it came from. */
+  source?: Maybe<Scalars['String']['output']>;
+  start: Scalars['DateTime']['output'];
+};
+
+/** A way to filter booking profiles */
+export type ResourceFilter = {
+  AND?: InputMaybe<ResourceFilter>;
+  DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
+  NOT?: InputMaybe<ResourceFilter>;
+  OR?: InputMaybe<ResourceFilter>;
+  /** Of agents of these kinds (THING, HUMAN, WEBSOCKET) */
+  agentKinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** The ones these agents are */
+  agents?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Filter by IDs */
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The one that links this structure object (@mikro/setup, 12) */
+  linked?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Search its agent's name, or its thing's label */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What a task occupies while it runs: a booking profile, an agent (a person: asked; a thing), or a structure object (the profile linking it, if one does). */
+export type ResourceInput = {
+  /** A person: book them as accepted (coordinators only: a roster) */
+  accepted?: InputMaybe<Scalars['Boolean']['input']>;
+  /** An agent by id: a person, a thing, an instrument */
+  agent?: InputMaybe<Scalars['ID']['input']>;
+  /** The structure identifier, e.g. @mikro/setup */
+  identifier?: InputMaybe<Scalars['String']['input']>;
+  /** A person: hold the task at its time unless they accepted */
+  mustConfirm?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The object's id within its structure */
+  object?: InputMaybe<Scalars['ID']['input']>;
+  /** A booking profile by id */
+  resource?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type ResourceOrder =
+  { capacity: Ordering; createdAt?: never; }
+  |  { capacity?: never; createdAt: Ordering; };
 
 /** The input for resuming a task. */
 export type ResumeInput = {
@@ -5916,6 +6352,34 @@ export type RevisionDependency = {
 export type RevokeAllowanceInput = {
   /** The allowance to remove */
   id: Scalars['ID']['input'];
+};
+
+/** A route an implementation moves things along, over its dependency keys. */
+export type RouteDeclarationInput = {
+  /** The route parameter */
+  key: Scalars['String']['input'];
+  /** The dependency that carries */
+  mover: Scalars['String']['input'];
+  /** A family of routes */
+  multi?: Scalars['Boolean']['input'];
+  /** '<dependency>.<slot>', or a slot param ('bench') */
+  source: Scalars['String']['input'];
+  /** The same; a family member as 'rack[*]' */
+  target: Scalars['String']['input'];
+};
+
+/** A route an implementation declares, as a dry run would bind it: `usable` of `total` member routes (one, unless multi) can be used now. */
+export type RouteForecast = {
+  __typename?: 'RouteForecast';
+  key: Scalars['String']['output'];
+  mover: Scalars['String']['output'];
+  multi: Scalars['Boolean']['output'];
+  source: Scalars['String']['output'];
+  target: Scalars['String']['output'];
+  total: Scalars['Int']['output'];
+  /** Why moves along it will hold, per member. */
+  unmet: Array<Scalars['String']['output']>;
+  usable: Scalars['Int']['output'];
 };
 
 /** Slim snapshot of a schedule or trigger for the change feeds. */
@@ -6156,6 +6620,15 @@ export type SessionFilter = {
 export type SessionOrder =
   /** When the session started. */
   { startedAt: Ordering; };
+
+/** Replace the caller's busy spans from one feed inside [start, end): busy times from their own calendar, pushed by an app acting for them. */
+export type SetBusyInput = {
+  end: Scalars['DateTime']['input'];
+  /** The feed: 'outlook', 'ics:work' */
+  source: Scalars['String']['input'];
+  spans: Array<BusySpanInput>;
+  start: Scalars['DateTime']['input'];
+};
 
 /** Put what a workflow created in a collaboration, as it is now */
 export type ShareWorkflowInput = {
@@ -6430,6 +6903,77 @@ export type SliderAssignWidgetInput = {
   step?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** One place to put one thing (RFC-2): an area of an agent, a thing or a room. A slot holds one occupant, a thing or a label; more is flagged. */
+export type Slot = {
+  __typename?: 'Slot';
+  /** Its origin relative to its owner: a 4x4 affine matrix, row-major, in meters with Y up. A thing in it stands with its base centre there. */
+  affineMatrix: Scalars['Args']['output'];
+  /** The agent or thing it belongs to. */
+  agent?: Maybe<Agent>;
+  createdAt: Scalars['DateTime']['output'];
+  /** Whether more than one occupant is in it. */
+  crowded: Scalars['Boolean']['output'];
+  /** Declared by its agent's app, which replaces it when it registers. */
+  declared: Scalars['Boolean']['output'];
+  /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point. */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /** What fills it now, when a label does. */
+  fill?: Maybe<Occupancy>;
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  /** The things placed in it now. */
+  placements: Array<Placement>;
+  /** Set: a thing seats in it (width and depth within this many meters, no taller). Null: whatever fits in the box. */
+  seatTolerance?: Maybe<Scalars['Float']['output']>;
+  /** The room it belongs to (a bench position). */
+  space?: Maybe<Space>;
+};
+
+/** The slot picked for a slot param. */
+export type SlotBindingInput = {
+  /** The slot param */
+  key: Scalars['String']['input'];
+  /** The slot's id */
+  slot: Scalars['ID']['input'];
+};
+
+/** A slot the agent bound to a dependency must have. */
+export type SlotDemandInput = {
+  /** At least this big: [x, y, z] in meters */
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** A family of slots */
+  family?: Scalars['Boolean']['input'];
+  /** 'sample'; a family's 'rack' matches 'rack[0]', … */
+  name: Scalars['String']['input'];
+};
+
+/** A slot param an assign could not take as given. */
+export type SlotIssue = {
+  __typename?: 'SlotIssue';
+  /** The slot param. */
+  key: Scalars['String']['output'];
+  /** What to do: pick one, or pick another. */
+  unmet: Scalars['String']['output'];
+};
+
+/** A slot a person picks when assigning it (RFC-2): its `Slot` parameter. Never picked for them. */
+export type SlotParam = {
+  __typename?: 'SlotParam';
+  /** Takes something this big: [x, y, z] in meters, besides what goes there. */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /** The thing dependencies its `At` puts there: a picked slot should fit them. */
+  holds: Array<Scalars['String']['output']>;
+  key: Scalars['String']['output'];
+};
+
+/** A slot a person picks when assigning a workflow. */
+export type SlotParamInput = {
+  /** Takes something this big: [x, y, z] in meters, besides what the workflow puts there */
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** The parameter: what requirements and routes name ('bench') */
+  key: Scalars['String']['input'];
+};
+
 export type Snapshot = {
   __typename?: 'Snapshot';
   /** Global revision this snapshot represents (global_rev). */
@@ -6454,6 +6998,8 @@ export type Space = {
   placements: Array<Placement>;
   /** What finds the room again: a blok's `room`. */
   reference?: Maybe<Scalars['String']['output']>;
+  /** Its own slots: bench positions ('bench-a'). */
+  slots: Array<Slot>;
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -7084,6 +7630,8 @@ export type Task = {
   occupiesFrom: Scalars['DateTime']['output'];
   /** Until when: its end, else the later of now and occupiesFrom + duration (an hour when none) (its bookings' end). */
   occupiesUntil: Scalars['DateTime']['output'];
+  /** A person's planned task past its time and not started: flagged, never failed; only a person ends it. */
+  overdue: Scalars['Boolean']['output'];
   /** Parent task that triggered this one. */
   parent?: Maybe<Task>;
   /** The parent's step this child took; null for roots and for children of agents without numbering. */
@@ -7102,6 +7650,8 @@ export type Task = {
   resolvedDependencies: Array<ResolvedAgentDependency>;
   /** Monotonic per-task version, bumped by every write. Pairs with the change feeds: discard a TaskChange whose revision is not greater than the one you hold. */
   revision: Scalars['Int']['output'];
+  /** The rooms its agent, its bound dependencies and what it books are placed in. */
+  rooms: Array<Space>;
   /** Root task in the creation chain. */
   root?: Maybe<Task>;
   /** The schedule this task is a run of, if any. */
@@ -7110,6 +7660,8 @@ export type Task = {
   signal?: Maybe<Signal>;
   /** The space the caller started this run in (the assign's `space`): where a client draws the action's overlay. Null when none was named, or the space is gone. */
   space?: Maybe<Space>;
+  /** Whether what it binds and books is placed in more than one room: flagged, never refused. */
+  splitAcrossRooms: Scalars['Boolean']['output'];
   /** The trigger that fired this task, if any. */
   trigger?: Maybe<Trigger>;
   /** What signals do to this task. */
@@ -7541,6 +8093,31 @@ export enum TaskTriggerReaction {
   ReassignIfPossible = 'REASSIGN_IF_POSSIBLE'
 }
 
+/** How a mover carries a thing from one slot to another, as its app was taught (RFC-2). */
+export type TaughtRoute = {
+  __typename?: 'TaughtRoute';
+  /** What must hold to use it: {empty: [slot ids]}. */
+  conditions?: Maybe<Scalars['Args']['output']>;
+  fromSlot: Slot;
+  /** The app's own name for it (a trajectory), handed back when it is used. */
+  handle: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  mover: Agent;
+  /** The mover, or an owner of either slot, was placed anew since: teach it again. */
+  stale: Scalars['Boolean']['output'];
+  taughtAt: Scalars['DateTime']['output'];
+  toSlot: Slot;
+};
+
+/** Say a mover can carry a thing from one slot to another; replaces what it was taught for that pair. */
+export type TeachRouteInput = {
+  empty?: InputMaybe<Array<Scalars['ID']['input']>>;
+  fromSlot: Scalars['ID']['input'];
+  handle: Scalars['String']['input'];
+  mover: Scalars['ID']['input'];
+  toSlot: Scalars['ID']['input'];
+};
+
 /** Defines a test case comparing expected behavior for actions. */
 export type TestCase = {
   __typename?: 'TestCase';
@@ -7624,6 +8201,79 @@ export type TestTargetInput = {
   key?: InputMaybe<Scalars['String']['input']>;
   /** Restrict a key target to one specific version. */
   version?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What makes an agent a thing: its label and design. Never interpreted by rekuest. */
+export type Thing = {
+  __typename?: 'Thing';
+  createdAt: Scalars['DateTime']['output'];
+  creator?: Maybe<User>;
+  description?: Maybe<Scalars['String']['output']>;
+  /** [x, y, z] in meters: the box it takes. Null: fit unchecked */
+  footprint?: Maybe<Array<Scalars['Float']['output']>>;
+  id: Scalars['ID']['output'];
+  /** Free text that filters lists and pickers ('holder') */
+  label?: Maybe<Scalars['String']['output']>;
+  /** The hash of the design it was made from, if any */
+  madeFrom?: Maybe<Scalars['String']['output']>;
+  /** How it looks: an asset (a GLB) */
+  model?: Maybe<Scalars['String']['output']>;
+  /** How to get one. */
+  source?: Maybe<ThingSource>;
+};
+
+/** A depended-on thing's design: shown when binding one, never matched. */
+export type ThingDesign = {
+  __typename?: 'ThingDesign';
+  /** What a thing made from it remembers (Thing.madeFrom; filter agents by madeFrom) */
+  designHash: Scalars['String']['output'];
+  /** Filters pickers ('holder') */
+  label?: Maybe<Scalars['String']['output']>;
+  /** How it looks: an asset (a GLB) */
+  model?: Maybe<Scalars['String']['output']>;
+  /** How to get one */
+  source?: Maybe<ThingSource>;
+};
+
+/** A thing's design: shown when binding one, never matched. */
+export type ThingDesignInput = {
+  /** [x, y, z] in meters: the box it takes */
+  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** Filters pickers ('holder') */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** How it looks: an asset (a GLB) */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** How to get one */
+  source?: InputMaybe<ThingSourceDesignInput>;
+};
+
+/** How to get one: print it, or order it. */
+export type ThingSource = {
+  __typename?: 'ThingSource';
+  /** The vendor's part number */
+  part?: Maybe<Scalars['String']['output']>;
+  /** An asset to print it from (an STL) */
+  print?: Maybe<Scalars['String']['output']>;
+  vendor?: Maybe<Scalars['String']['output']>;
+};
+
+/** How to get a thing. */
+export type ThingSourceDesignInput = {
+  /** The vendor's part number */
+  part?: InputMaybe<Scalars['String']['input']>;
+  /** An asset to print it from (an STL) */
+  print?: InputMaybe<Scalars['String']['input']>;
+  /** Who sells it */
+  vendor?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** How to get one: print it, or order it. */
+export type ThingSourceInput = {
+  /** The vendor's part number */
+  part?: InputMaybe<Scalars['String']['input']>;
+  /** An asset to print it from (an STL) */
+  print?: InputMaybe<Scalars['String']['input']>;
+  vendor?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type TimeBucket = {
@@ -7854,6 +8504,18 @@ export type UpdateMaterializedBlokInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Change a booking profile: what is given is set, what `clear` names is emptied. */
+export type UpdateResourceInput = {
+  capacity?: InputMaybe<Scalars['Int']['input']>;
+  /** Fields to empty: link, weekly */
+  clear?: InputMaybe<Array<Scalars['String']['input']>>;
+  id: Scalars['ID']['input'];
+  linkIdentifier?: InputMaybe<Scalars['String']['input']>;
+  linkObject?: InputMaybe<Scalars['ID']['input']>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
+  weekly?: InputMaybe<Array<OpeningInput>>;
+};
+
 /** Change a schedule. Giving intervalSeconds clears cron and vice versa. Give `agent: null` (with `interface: null`) to unpin it; give `endsAt` or `maxRuns` as null to lift it. A waiting run is re-planned; an executing one finishes first. */
 export type UpdateScheduleInput = {
   action?: InputMaybe<Scalars['ID']['input']>;
@@ -7874,6 +8536,16 @@ export type UpdateScheduleInput = {
   /** The policy of every run it creates: ASK (the default) holds a child an agent asks for until a person approves it; AUTO runs it unattended. A waiting run is re-planned with it. */
   policy?: InputMaybe<TaskPolicy>;
   timezone?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Rename a thing, or change its label. */
+export type UpdateThingInput = {
+  agent: Scalars['ID']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  model?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Change a trigger. Omitted fields stay as they are; the result is checked as a whole, like a new trigger. Give `agent: null` (with `interface: null`) to unpin it; give a policy as null to lift it. */
@@ -8509,11 +9181,11 @@ export type RemixCandidateFragment = { __typename?: 'MaterializedBlok', id: stri
 
 export type RemixOfFragment = { __typename?: 'Blok', id: string, name: string, materializedBloks: Array<{ __typename?: 'MaterializedBlok', id: string }> };
 
-export type CalendarTaskFragment = { __typename?: 'Task', id: string, reference?: string | null, isDone: boolean, latestEventKind: TaskEventKind, notBefore?: any | null, durationSeconds?: number | null, durationExplicit: boolean, occupiesFrom: any, occupiesUntil: any, args: any, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null, bookings: Array<{ __typename?: 'Booking', id: string, identifier: string, object: string, clashes: Array<{ __typename?: 'Booking', id: string, task: { __typename?: 'Task', id: string } }> }> };
+export type CalendarTaskFragment = { __typename?: 'Task', id: string, reference?: string | null, isDone: boolean, latestEventKind: TaskEventKind, notBefore?: any | null, durationSeconds?: number | null, durationExplicit: boolean, occupiesFrom: any, occupiesUntil: any, overdue: boolean, splitAcrossRooms: boolean, args: any, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null, bookings: Array<{ __typename?: 'Booking', id: string, identifier: string, object: string, answer?: string | null, mustConfirm: boolean, clashes: Array<{ __typename?: 'Booking', id: string, task: { __typename?: 'Task', id: string } }> }> };
 
 export type PlannableAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, active: boolean, blocked: boolean, user: { __typename?: 'User', sub: string }, implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, action: { __typename?: 'Action', id: string, name: string, description?: string | null, args: Array<{ __typename?: 'ArgPort', key: string }> } }> };
 
-export type ResourceBookingFragment = { __typename?: 'Booking', id: string, identifier: string, object: string, start: any, end: any, clashes: Array<{ __typename?: 'Booking', id: string }>, task: { __typename?: 'Task', id: string, isDone: boolean, latestEventKind: TaskEventKind, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null } };
+export type ResourceBookingFragment = { __typename?: 'Booking', id: string, identifier: string, object: string, start: any, end: any, answer?: string | null, mustConfirm: boolean, clashes: Array<{ __typename?: 'Booking', id: string }>, task: { __typename?: 'Task', id: string, isDone: boolean, latestEventKind: TaskEventKind, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, user: { __typename?: 'User', sub: string } } | null } };
 
 export type CalendarRunFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, notBefore?: any | null, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null };
 
@@ -9422,6 +10094,15 @@ export type ListTestResultFragment = (
   & TestResultFragment
 );
 
+export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<(
+    { __typename?: 'Slot' }
+    & ThingSlotFragment
+  )> };
+
+export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
+
+export type MyBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, task: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null } };
+
 export type ToolboxFragment = { __typename?: 'Toolbox', id: string, name: string, description: string };
 
 export type ListToolboxFragment = { __typename?: 'Toolbox', id: string, name: string, description: string };
@@ -10125,6 +10806,53 @@ export type CreateHigherOrderImplementationMutationVariables = Exact<{
 export type CreateHigherOrderImplementationMutation = { __typename?: 'Mutation', createHigherOrderImplementation: (
     { __typename?: 'Implementation' }
     & ListImplementationFragment
+  ) };
+
+export type CreateThingMutationVariables = Exact<{
+  input: CreateThingInput;
+}>;
+
+
+export type CreateThingMutation = { __typename?: 'Mutation', createThing: (
+    { __typename?: 'Agent' }
+    & ThingAgentFragment
+  ) };
+
+export type AnswerBookingMutationVariables = Exact<{
+  input: AnswerBookingInput;
+}>;
+
+
+export type AnswerBookingMutation = { __typename?: 'Mutation', answerBooking: (
+    { __typename?: 'Booking' }
+    & MyBookingFragment
+  ) };
+
+export type CreateSlotMutationVariables = Exact<{
+  input: CreateSlotInput;
+}>;
+
+
+export type CreateSlotMutation = { __typename?: 'Mutation', createSlot: (
+    { __typename?: 'Slot' }
+    & ThingSlotFragment
+  ) };
+
+export type FillSlotMutationVariables = Exact<{
+  input: FillSlotInput;
+}>;
+
+
+export type FillSlotMutation = { __typename?: 'Mutation', fillSlot: { __typename?: 'Occupancy', id: string, label: string } };
+
+export type EmptySlotMutationVariables = Exact<{
+  input: EmptySlotInput;
+}>;
+
+
+export type EmptySlotMutation = { __typename?: 'Mutation', emptySlot: (
+    { __typename?: 'Slot' }
+    & ThingSlotFragment
   ) };
 
 export type RegisterModuleMutationVariables = Exact<{
@@ -11169,6 +11897,13 @@ export type ListResolutionsQuery = { __typename?: 'Query', resolutions: Array<(
     & ResolutionFragment
   )> };
 
+export type RouteForecastQueryVariables = Exact<{
+  input: DependencyTreeInput;
+}>;
+
+
+export type RouteForecastQuery = { __typename?: 'Query', dependencyTree: { __typename?: 'DependencyTree', slots: Array<{ __typename?: 'SlotIssue', key: string, unmet: string }>, routes: Array<{ __typename?: 'RouteForecast', key: string, mover: string, source: string, target: string, multi: boolean, total: number, usable: number, unmet: Array<string> }> } };
+
 export type ShareWorkflowTaskQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -11197,6 +11932,21 @@ export type ShortcutQuery = { __typename?: 'Query', shortcut: (
     { __typename?: 'Shortcut' }
     & ShortcutFragment
   ) };
+
+export type ImplementationSlotParamsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ImplementationSlotParamsQuery = { __typename?: 'Query', implementation: { __typename?: 'Implementation', id: string, slotParams: Array<{ __typename?: 'SlotParam', key: string, extent?: Array<number> | null, holds: Array<string> }> } };
+
+export type PickableSlotsQueryVariables = Exact<{
+  thing?: InputMaybe<Scalars['ID']['input']>;
+  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
+}>;
+
+
+export type PickableSlotsQuery = { __typename?: 'Query', slots: Array<{ __typename?: 'Slot', id: string, name: string, extent?: Array<number> | null, seatTolerance?: number | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, space?: { __typename?: 'Space', id: string, reference?: string | null } | null }> };
 
 export type SpacesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -11456,6 +12206,27 @@ export type TaskBloksQuery = { __typename?: 'Query', task: { __typename?: 'Task'
       { __typename?: 'TaskBlok' }
       & TaskBlokFragment
     )> } };
+
+export type ThingsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  label?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type ThingsQuery = { __typename?: 'Query', agents: Array<(
+    { __typename?: 'Agent' }
+    & ThingAgentFragment
+  )> };
+
+export type MyBookingsQueryVariables = Exact<{
+  openOnly?: Scalars['Boolean']['input'];
+}>;
+
+
+export type MyBookingsQuery = { __typename?: 'Query', myBookings: Array<(
+    { __typename?: 'Booking' }
+    & MyBookingFragment
+  )> };
 
 export type ToolboxesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -13720,6 +14491,8 @@ export const CalendarTaskFragmentDoc = gql`
   durationExplicit
   occupiesFrom
   occupiesUntil
+  overdue
+  splitAcrossRooms
   args
   action {
     id
@@ -13737,6 +14510,8 @@ export const CalendarTaskFragmentDoc = gql`
     id
     identifier
     object
+    answer
+    mustConfirm
     clashes {
       id
       task {
@@ -13777,6 +14552,8 @@ export const ResourceBookingFragmentDoc = gql`
   object
   start
   end
+  answer
+  mustConfirm
   clashes {
     id
   }
@@ -15456,6 +16233,79 @@ export const ListTestCaseFragmentDoc = gql`
   ...TestCase
 }
     ${TestCaseFragmentDoc}`;
+export const ThingSlotFragmentDoc = gql`
+    fragment ThingSlot on Slot {
+  id
+  name
+  extent
+  seatTolerance
+  declared
+  crowded
+  fill {
+    id
+    label
+  }
+  placements {
+    id
+    misfit
+    agent {
+      id
+      name
+    }
+  }
+}
+    `;
+export const ThingAgentFragmentDoc = gql`
+    fragment ThingAgent on Agent {
+  id
+  name
+  kind
+  thing {
+    id
+    label
+    description
+    model
+    madeFrom
+    footprint
+    createdAt
+    source {
+      print
+      vendor
+      part
+    }
+  }
+  resource {
+    id
+    capacity
+  }
+  slots {
+    ...ThingSlot
+  }
+}
+    ${ThingSlotFragmentDoc}`;
+export const MyBookingFragmentDoc = gql`
+    fragment MyBooking on Booking {
+  id
+  start
+  end
+  answer
+  answerReason
+  mustConfirm
+  task {
+    id
+    action {
+      id
+      name
+    }
+    caller {
+      id
+      user {
+        sub
+      }
+    }
+  }
+}
+    `;
 export const ToolboxFragmentDoc = gql`
     fragment Toolbox on Toolbox {
   id
@@ -18013,6 +18863,172 @@ export function useCreateHigherOrderImplementationMutation(baseOptions?: ApolloR
 export type CreateHigherOrderImplementationMutationHookResult = ReturnType<typeof useCreateHigherOrderImplementationMutation>;
 export type CreateHigherOrderImplementationMutationResult = Apollo.MutationResult<CreateHigherOrderImplementationMutation>;
 export type CreateHigherOrderImplementationMutationOptions = Apollo.BaseMutationOptions<CreateHigherOrderImplementationMutation, CreateHigherOrderImplementationMutationVariables>;
+export const CreateThingDocument = gql`
+    mutation CreateThing($input: CreateThingInput!) {
+  createThing(input: $input) {
+    ...ThingAgent
+  }
+}
+    ${ThingAgentFragmentDoc}`;
+export type CreateThingMutationFn = Apollo.MutationFunction<CreateThingMutation, CreateThingMutationVariables>;
+
+/**
+ * __useCreateThingMutation__
+ *
+ * To run a mutation, you first call `useCreateThingMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateThingMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createThingMutation, { data, loading, error }] = useCreateThingMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateThingMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateThingMutation, CreateThingMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateThingMutation, CreateThingMutationVariables>(CreateThingDocument, options);
+      }
+export type CreateThingMutationHookResult = ReturnType<typeof useCreateThingMutation>;
+export type CreateThingMutationResult = Apollo.MutationResult<CreateThingMutation>;
+export type CreateThingMutationOptions = Apollo.BaseMutationOptions<CreateThingMutation, CreateThingMutationVariables>;
+export const AnswerBookingDocument = gql`
+    mutation AnswerBooking($input: AnswerBookingInput!) {
+  answerBooking(input: $input) {
+    ...MyBooking
+  }
+}
+    ${MyBookingFragmentDoc}`;
+export type AnswerBookingMutationFn = Apollo.MutationFunction<AnswerBookingMutation, AnswerBookingMutationVariables>;
+
+/**
+ * __useAnswerBookingMutation__
+ *
+ * To run a mutation, you first call `useAnswerBookingMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useAnswerBookingMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [answerBookingMutation, { data, loading, error }] = useAnswerBookingMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useAnswerBookingMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<AnswerBookingMutation, AnswerBookingMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<AnswerBookingMutation, AnswerBookingMutationVariables>(AnswerBookingDocument, options);
+      }
+export type AnswerBookingMutationHookResult = ReturnType<typeof useAnswerBookingMutation>;
+export type AnswerBookingMutationResult = Apollo.MutationResult<AnswerBookingMutation>;
+export type AnswerBookingMutationOptions = Apollo.BaseMutationOptions<AnswerBookingMutation, AnswerBookingMutationVariables>;
+export const CreateSlotDocument = gql`
+    mutation CreateSlot($input: CreateSlotInput!) {
+  createSlot(input: $input) {
+    ...ThingSlot
+  }
+}
+    ${ThingSlotFragmentDoc}`;
+export type CreateSlotMutationFn = Apollo.MutationFunction<CreateSlotMutation, CreateSlotMutationVariables>;
+
+/**
+ * __useCreateSlotMutation__
+ *
+ * To run a mutation, you first call `useCreateSlotMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateSlotMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createSlotMutation, { data, loading, error }] = useCreateSlotMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateSlotMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateSlotMutation, CreateSlotMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateSlotMutation, CreateSlotMutationVariables>(CreateSlotDocument, options);
+      }
+export type CreateSlotMutationHookResult = ReturnType<typeof useCreateSlotMutation>;
+export type CreateSlotMutationResult = Apollo.MutationResult<CreateSlotMutation>;
+export type CreateSlotMutationOptions = Apollo.BaseMutationOptions<CreateSlotMutation, CreateSlotMutationVariables>;
+export const FillSlotDocument = gql`
+    mutation FillSlot($input: FillSlotInput!) {
+  fillSlot(input: $input) {
+    id
+    label
+  }
+}
+    `;
+export type FillSlotMutationFn = Apollo.MutationFunction<FillSlotMutation, FillSlotMutationVariables>;
+
+/**
+ * __useFillSlotMutation__
+ *
+ * To run a mutation, you first call `useFillSlotMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useFillSlotMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [fillSlotMutation, { data, loading, error }] = useFillSlotMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useFillSlotMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<FillSlotMutation, FillSlotMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<FillSlotMutation, FillSlotMutationVariables>(FillSlotDocument, options);
+      }
+export type FillSlotMutationHookResult = ReturnType<typeof useFillSlotMutation>;
+export type FillSlotMutationResult = Apollo.MutationResult<FillSlotMutation>;
+export type FillSlotMutationOptions = Apollo.BaseMutationOptions<FillSlotMutation, FillSlotMutationVariables>;
+export const EmptySlotDocument = gql`
+    mutation EmptySlot($input: EmptySlotInput!) {
+  emptySlot(input: $input) {
+    ...ThingSlot
+  }
+}
+    ${ThingSlotFragmentDoc}`;
+export type EmptySlotMutationFn = Apollo.MutationFunction<EmptySlotMutation, EmptySlotMutationVariables>;
+
+/**
+ * __useEmptySlotMutation__
+ *
+ * To run a mutation, you first call `useEmptySlotMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useEmptySlotMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [emptySlotMutation, { data, loading, error }] = useEmptySlotMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useEmptySlotMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<EmptySlotMutation, EmptySlotMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<EmptySlotMutation, EmptySlotMutationVariables>(EmptySlotDocument, options);
+      }
+export type EmptySlotMutationHookResult = ReturnType<typeof useEmptySlotMutation>;
+export type EmptySlotMutationResult = Apollo.MutationResult<EmptySlotMutation>;
+export type EmptySlotMutationOptions = Apollo.BaseMutationOptions<EmptySlotMutation, EmptySlotMutationVariables>;
 export const RegisterModuleDocument = gql`
     mutation RegisterModule($input: RegisterModuleInput!) {
   registerModule(input: $input) {
@@ -20238,7 +21254,11 @@ export const PlannableAgentsDocument = gql`
   people: agents(filters: {kind: HUMAN}, pagination: {limit: 100}) {
     ...PlannableAgent
   }
-  apps: agents(ordering: [{lastSeen: DESC}], pagination: {limit: 100}) {
+  apps: agents(
+    filters: {excludeKinds: [HUMAN, THING]}
+    ordering: [{lastSeen: DESC}]
+    pagination: {limit: 100}
+  ) {
     ...PlannableAgent
   }
 }
@@ -21991,6 +23011,54 @@ export function useListResolutionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type ListResolutionsQueryHookResult = ReturnType<typeof useListResolutionsQuery>;
 export type ListResolutionsLazyQueryHookResult = ReturnType<typeof useListResolutionsLazyQuery>;
 export type ListResolutionsQueryResult = Apollo.QueryResult<ListResolutionsQuery, ListResolutionsQueryVariables>;
+export const RouteForecastDocument = gql`
+    query RouteForecast($input: DependencyTreeInput!) {
+  dependencyTree(input: $input) {
+    slots {
+      key
+      unmet
+    }
+    routes {
+      key
+      mover
+      source
+      target
+      multi
+      total
+      usable
+      unmet
+    }
+  }
+}
+    `;
+
+/**
+ * __useRouteForecastQuery__
+ *
+ * To run a query within a React component, call `useRouteForecastQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRouteForecastQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRouteForecastQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useRouteForecastQuery(baseOptions: ApolloReactHooks.QueryHookOptions<RouteForecastQuery, RouteForecastQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RouteForecastQuery, RouteForecastQueryVariables>(RouteForecastDocument, options);
+      }
+export function useRouteForecastLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RouteForecastQuery, RouteForecastQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RouteForecastQuery, RouteForecastQueryVariables>(RouteForecastDocument, options);
+        }
+export type RouteForecastQueryHookResult = ReturnType<typeof useRouteForecastQuery>;
+export type RouteForecastLazyQueryHookResult = ReturnType<typeof useRouteForecastLazyQuery>;
+export type RouteForecastQueryResult = Apollo.QueryResult<RouteForecastQuery, RouteForecastQueryVariables>;
 export const ShareWorkflowTaskDocument = gql`
     query ShareWorkflowTask($id: ID!) {
   task(id: $id) {
@@ -22111,6 +23179,93 @@ export function useShortcutLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHoo
 export type ShortcutQueryHookResult = ReturnType<typeof useShortcutQuery>;
 export type ShortcutLazyQueryHookResult = ReturnType<typeof useShortcutLazyQuery>;
 export type ShortcutQueryResult = Apollo.QueryResult<ShortcutQuery, ShortcutQueryVariables>;
+export const ImplementationSlotParamsDocument = gql`
+    query ImplementationSlotParams($id: ID!) {
+  implementation(id: $id) {
+    id
+    slotParams {
+      key
+      extent
+      holds
+    }
+  }
+}
+    `;
+
+/**
+ * __useImplementationSlotParamsQuery__
+ *
+ * To run a query within a React component, call `useImplementationSlotParamsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useImplementationSlotParamsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useImplementationSlotParamsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useImplementationSlotParamsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>(ImplementationSlotParamsDocument, options);
+      }
+export function useImplementationSlotParamsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>(ImplementationSlotParamsDocument, options);
+        }
+export type ImplementationSlotParamsQueryHookResult = ReturnType<typeof useImplementationSlotParamsQuery>;
+export type ImplementationSlotParamsLazyQueryHookResult = ReturnType<typeof useImplementationSlotParamsLazyQuery>;
+export type ImplementationSlotParamsQueryResult = Apollo.QueryResult<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>;
+export const PickableSlotsDocument = gql`
+    query PickableSlots($thing: ID, $footprint: [Float!]) {
+  slots(thing: $thing, footprint: $footprint) {
+    id
+    name
+    extent
+    seatTolerance
+    agent {
+      id
+      name
+    }
+    space {
+      id
+      reference
+    }
+  }
+}
+    `;
+
+/**
+ * __usePickableSlotsQuery__
+ *
+ * To run a query within a React component, call `usePickableSlotsQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePickableSlotsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePickableSlotsQuery({
+ *   variables: {
+ *      thing: // value for 'thing'
+ *      footprint: // value for 'footprint'
+ *   },
+ * });
+ */
+export function usePickableSlotsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<PickableSlotsQuery, PickableSlotsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PickableSlotsQuery, PickableSlotsQueryVariables>(PickableSlotsDocument, options);
+      }
+export function usePickableSlotsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PickableSlotsQuery, PickableSlotsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PickableSlotsQuery, PickableSlotsQueryVariables>(PickableSlotsDocument, options);
+        }
+export type PickableSlotsQueryHookResult = ReturnType<typeof usePickableSlotsQuery>;
+export type PickableSlotsLazyQueryHookResult = ReturnType<typeof usePickableSlotsLazyQuery>;
+export type PickableSlotsQueryResult = Apollo.QueryResult<PickableSlotsQuery, PickableSlotsQueryVariables>;
 export const SpacesDocument = gql`
     query Spaces($pagination: OffsetPaginationInput, $filters: SpaceFilter, $ordering: [SpaceOrder!]) {
   spaces(ordering: $ordering, pagination: $pagination, filters: $filters) {
@@ -22994,6 +24149,80 @@ export function useTaskBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHo
 export type TaskBloksQueryHookResult = ReturnType<typeof useTaskBloksQuery>;
 export type TaskBloksLazyQueryHookResult = ReturnType<typeof useTaskBloksLazyQuery>;
 export type TaskBloksQueryResult = Apollo.QueryResult<TaskBloksQuery, TaskBloksQueryVariables>;
+export const ThingsDocument = gql`
+    query Things($search: String, $label: String) {
+  agents(
+    filters: {kind: THING, search: $search, label: $label}
+    pagination: {limit: 200}
+  ) {
+    ...ThingAgent
+  }
+}
+    ${ThingAgentFragmentDoc}`;
+
+/**
+ * __useThingsQuery__
+ *
+ * To run a query within a React component, call `useThingsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useThingsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useThingsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      label: // value for 'label'
+ *   },
+ * });
+ */
+export function useThingsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ThingsQuery, ThingsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ThingsQuery, ThingsQueryVariables>(ThingsDocument, options);
+      }
+export function useThingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ThingsQuery, ThingsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ThingsQuery, ThingsQueryVariables>(ThingsDocument, options);
+        }
+export type ThingsQueryHookResult = ReturnType<typeof useThingsQuery>;
+export type ThingsLazyQueryHookResult = ReturnType<typeof useThingsLazyQuery>;
+export type ThingsQueryResult = Apollo.QueryResult<ThingsQuery, ThingsQueryVariables>;
+export const MyBookingsDocument = gql`
+    query MyBookings($openOnly: Boolean! = true) {
+  myBookings(openOnly: $openOnly) {
+    ...MyBooking
+  }
+}
+    ${MyBookingFragmentDoc}`;
+
+/**
+ * __useMyBookingsQuery__
+ *
+ * To run a query within a React component, call `useMyBookingsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMyBookingsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMyBookingsQuery({
+ *   variables: {
+ *      openOnly: // value for 'openOnly'
+ *   },
+ * });
+ */
+export function useMyBookingsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<MyBookingsQuery, MyBookingsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MyBookingsQuery, MyBookingsQueryVariables>(MyBookingsDocument, options);
+      }
+export function useMyBookingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MyBookingsQuery, MyBookingsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MyBookingsQuery, MyBookingsQueryVariables>(MyBookingsDocument, options);
+        }
+export type MyBookingsQueryHookResult = ReturnType<typeof useMyBookingsQuery>;
+export type MyBookingsLazyQueryHookResult = ReturnType<typeof useMyBookingsLazyQuery>;
+export type MyBookingsQueryResult = Apollo.QueryResult<MyBookingsQuery, MyBookingsQueryVariables>;
 export const ToolboxesDocument = gql`
     query Toolboxes($pagination: OffsetPaginationInput, $filters: ToolboxFilter, $ordering: [ToolboxOrder!]) {
   toolboxes(ordering: $ordering, pagination: $pagination, filters: $filters) {

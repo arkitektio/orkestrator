@@ -12,6 +12,7 @@ const KIND_LABEL: Record<AgentKind, string> = {
   [AgentKind.Websocket]: "Websocket",
   [AgentKind.Webhook]: "Webhook",
   [AgentKind.Human]: "Person",
+  [AgentKind.Thing]: "Thing",
 };
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
