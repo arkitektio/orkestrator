@@ -1,0 +1,24 @@
+# The routes taught to the movers in a room, drawn over the stage.
+query SpaceTaughtRoutes($id: ID!) {
+  space(id: $id) {
+    id
+    taughtRoutes {
+      id
+      handle
+      points
+      stale
+      mover {
+        id
+        name
+      }
+      fromSlot {
+        id
+        name
+      }
+      toSlot {
+        id
+        name
+      }
+    }
+  }
+}

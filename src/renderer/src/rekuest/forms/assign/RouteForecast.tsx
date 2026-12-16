@@ -1,7 +1,12 @@
 import { toPins, type ResolvedDependencyInput } from "@arkitektio/bsx/ports/dependencies/tree";
+import { RekuestTask } from "@/core/linkers";
+import { reportErrorAs } from "@/core/notify";
+import { Button } from "@/core/ui/button";
 import { useRouteForecastQuery, type RouteForecastQuery } from "@/rekuest/api/graphql";
-import { Route } from "lucide-react";
+import { useAssign } from "@/rekuest/hooks/useAssign";
+import { GraduationCap, Route } from "lucide-react";
 import { useWatch, type Control, type FieldValues } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 
 const POLL_MS = 10_000;
 
@@ -34,8 +39,37 @@ export const useRouteForecast = (
 
 /**
  * The routes that will hold under the form's pins: a move along one that is unmet
- * (untaught, stale, in the way) waits until a person sees to it. Never blocks the start.
+ * (untaught, stale, in the way, the mover's state) waits until a person sees to it. Never
+ * blocks the start. A pair its mover can be taught offers Teach.
  */
+type Teach = NonNullable<Forecast>["routes"][number]["teach"][number];
+
+/** Teach the mover this pair: runs its teaching action, which asks for the way. The route is
+ *  recorded once that task completes. */
+const TeachButton = ({ teach }: { teach: Teach }) => {
+  const { assign } = useAssign();
+  const navigate = useNavigate();
+  const start = () =>
+    assign({
+      implementation: teach.implementation,
+      args: {
+        [teach.port]: {
+          from_slot: teach.fromSlot,
+          to_slot: teach.toSlot,
+          source: teach.source,
+          target: teach.target,
+        },
+      },
+      capture: false,
+    }).then((task) => navigate(RekuestTask.linkBuilder(task.id)), reportErrorAs("Couldn't start teaching"));
+  return (
+    <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={start}>
+      <GraduationCap className="mr-1 h-3 w-3" />
+      Teach {teach.source} → {teach.target}
+    </Button>
+  );
+};
+
 export const RouteForecast = ({ forecast }: { forecast?: Forecast }) => {
   const held = (forecast?.routes ?? []).filter((route) => route.unmet.length > 0);
   if (held.length === 0) return null;
@@ -53,6 +87,13 @@ export const RouteForecast = ({ forecast }: { forecast?: Forecast }) => {
             </span>{" "}
             will hold: {route.unmet[0]}
             {route.unmet.length > 1 ? ` (+${route.unmet.length - 1} more)` : ""}
+            {route.teach.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {route.teach.map((teach) => (
+                  <TeachButton key={`${teach.mover}:${teach.fromSlot}:${teach.toSlot}`} teach={teach} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ))}

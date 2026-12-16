@@ -689,6 +689,11 @@ type Agent {
   device: Device
 
   """
+  [x, y, z] in meters: the box it takes in a room, as its app declared it.
+  """
+  footprint: [Float!]
+
+  """
   What this agent's machine has, as stated on its last registration; null for an agent that never said.
   """
   hardware: AgentHardware
@@ -736,6 +741,11 @@ type Agent {
 
   """Check if this agent is pinned by the current user."""
   pinned: Boolean!
+
+  """
+  Whether it can be put in a room: it has a footprint or a default scene blok (a thing: a model or a footprint).
+  """
+  placeable: Boolean!
 
   """Placements associated with this agent."""
   placements(filters: PlacementFilter, ordering: [PlacementOrder!]! = [], pagination: OffsetPaginationInput): [Placement!]!
@@ -1108,7 +1118,7 @@ input AgentProbeInput {
 """A slot an agent's app declares: one place on it to put one thing."""
 input AgentSlotInput {
   """
-  Its origin relative to the agent: a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's
+  Where a thing's base centre goes, fixed in the agent's frame (a contract: the agent never moves it): a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's origin
   """
   affineMatrix: [[Float!]!] = null
 
@@ -1472,15 +1482,18 @@ input AssetInput {
 }
 
 """
-What a file an agent brings with it is: a 3D model (a binary glTF file) or an image (PNG, JPEG or WebP).
+What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), or a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn).
 """
 enum AssetKind {
+  CAD
   IMAGE
   MODEL_3D
 }
 
 """The limits each kind of asset is held to."""
 type AssetPolicy {
+  """The largest CAD file, in bytes."""
+  cadMaxSize: Int!
   image: ImagePolicy!
   model: ModelPolicy!
 }
@@ -1595,11 +1608,6 @@ input AssignInput {
   What to do when something it books is taken and it should run now: NOW_ONLY (the default) refuses, ALLOW_SCHEDULE schedules it at the first time everything is free.
   """
   schedulePolicy: SchedulePolicy = null
-
-  """
-  The slot picked for each slot param of the implementation; every one must be.
-  """
-  slotBindings: [SlotBindingInput!] = null
 
   """
   The space (in the caller's organization) the run is started in: where a client draws the action's overlay over the placed agents (`Task.space`). Only a UI reads it; nothing runs differently. Honoured on a root only.
@@ -3226,21 +3234,31 @@ input CreateShortcutInput {
 }
 
 """
-A slot of a room or of a thing: one place to put one thing. An app's agents declare their own.
+A slot of a thing: one place to put one thing. An app's agents declare their own; a room has none.
 """
 input CreateSlotInput {
   affineMatrix: [[Float!]!] = null
   extent: [Float!] = null
 
-  """'in', '3', 'bench-a'"""
+  """'in', '3', 'holder'"""
   name: String!
-
-  """The room's reference, for a bench position"""
-  room: String = null
   seatTolerance: Float = null
 
-  """The thing it belongs to (a rack)"""
-  thing: ID = null
+  """The thing it belongs to (a rack, a bench)"""
+  thing: ID!
+}
+
+"""A new room of the organization, empty until something is placed in it."""
+input CreateSpaceInput {
+  description: String = null
+
+  """What the lab calls the room ('Lab 2.14')."""
+  name: String!
+
+  """
+  What finds it again: a blok's `room` (`room:lab-214`). Left out, made from the name.
+  """
+  reference: String = null
 }
 
 """Declare that one action tests another."""
@@ -3277,22 +3295,31 @@ A new thing: something physical that never acts, booked and placed like any agen
 """
 input CreateThingInput {
   description: String = null
-  footprint: [Float!] = null
 
   """
-  It is made from this design (label, description, model, source): remember the design
+  Things are put down anywhere on it (a bench top): each makes a slot where it lands
   """
-  fromDesign: Boolean = false
+  dynamicSlots: Boolean = false
+  footprint: [Float!] = null
 
   """Free text that filters lists and pickers ('holder')"""
   label: String = null
+
+  """The design it is made from: a dependency's thing designHash"""
+  madeFrom: String = null
 
   """How it looks: an asset (a GLB)"""
   model: String = null
 
   """What the lab calls it ('holder 3')"""
   name: String!
+
+  """Its slots, posed in its frame: a design's"""
+  slots: [AgentSlotInput!] = null
   source: ThingSourceInput = null
+
+  """The room it is in: placed there, where in it not known yet"""
+  space: ID = null
 }
 
 """
@@ -3622,7 +3649,7 @@ type Dependency {
   stateDependencies: [StateDependency!]!
 
   """
-  A thing (kind THING) is depended on: its design, shown when binding one; never matched.
+  A thing (kind THING) is depended on: its design, what must hold of it (its slots are demanded).
   """
   thing: ThingDesign
 
@@ -3658,11 +3685,6 @@ type DependencyTree {
   Whether an assign with these overwrites would go through: nothing in the tree is unmet.
   """
   satisfied: Boolean!
-
-  """
-  Its slot params not picked, or picked wrong: an assign refuses until none is left. Never part of `satisfied` (the tree does not carry slots).
-  """
-  slots: [SlotIssue!]!
 }
 
 """An assign's dependencies, to resolve without assigning."""
@@ -3672,9 +3694,6 @@ input DependencyTreeInput {
 
   """The implementation an assign would target."""
   implementation: ID!
-
-  """The slots it would carry for its slot params."""
-  slotBindings: [SlotBindingInput!] = null
 }
 
 """
@@ -3701,6 +3720,19 @@ enum DescriptorOperator {
   MATCHES
   NOT_EQUALS
   NOT_IN
+}
+
+"""A slot of a thing design, posed in the thing's frame."""
+type DesignSlot {
+  """4x4, row-major, in meters with Y up"""
+  affineMatrix: [[Float!]!]
+
+  """[x, y, z] in meters: what goes in"""
+  extent: [Float!]
+  name: String!
+
+  """Set: a thing seats in it; unset: within"""
+  seatTolerance: Float
 }
 
 """Represents a device assigned to users within an organization."""
@@ -4398,9 +4430,9 @@ type Implementation {
   resolutions(filters: ResolutionFilter, pagination: OffsetPaginationInput): [Resolution!]!
 
   """
-  Slots a person picks when assigning it: a workflow's `Slot` parameters. Requirements and routes name them by key.
+  Set: it teaches its agent a route (RFC-2): {port, requires}. Its `port` argument takes the two slots; recorded when the task completes.
   """
-  slotParams: [SlotParam!]!
+  teaches: AnyDefault
 
   """
   Implementations on this agent whose action is a test for this implementation's action.
@@ -4629,9 +4661,9 @@ input ImplementationInput {
   routes: [RouteDeclarationInput!] = null
 
   """
-  Slots a person picks when assigning it (a workflow's `Slot` parameters).
+  Set: it teaches its agent a route between two slots, recorded when its task completes.
   """
-  slotParams: [SlotParamInput!] = null
+  teaches: TeachingInput = null
 }
 
 """
@@ -5525,6 +5557,11 @@ type Mutation {
   """
   createSlot(input: CreateSlotInput!): Slot!
 
+  """
+  Make a room: a name, and the reference a blok's `room` finds it by (made from the name when left out). Empty until something is placed in it. Coordinators only.
+  """
+  createSpace(input: CreateSpaceInput!): Space!
+
   """Create a new test case."""
   createTestCase(input: CreateTestCaseInput!): TestCase!
 
@@ -6020,13 +6057,11 @@ input PlaceRequirementInput {
   """FILLED: what fills it"""
   label: String = null
 
-  """
-  Whose slot: a dependency key, `self` (the agent that runs it), or a slot param (then no `slot`)
-  """
+  """Whose slot: a dependency key, or `self` (the agent that runs it)"""
   owner: String!
 
-  """The slot's name; none when `owner` is a slot param"""
-  slot: String = null
+  """The slot's name"""
+  slot: String!
 
   """AT: the dependency key of the thing"""
   thing: String = null
@@ -6519,9 +6554,9 @@ type Query {
   bookings(end: DateTime!, identifier: String = null, object: ID = null, resource: ID = null, start: DateTime!): [Booking!]!
 
   """
-  The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), or to tasks booking one thing (identifier, object). At most 62 days.
+  The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), to tasks booking one thing (identifier, object), or to tasks that involve every one of `involving` (agents: a task runs on it, books it, names it in an arg, or depends on it). At most 62 days.
   """
-  calendar(agentKinds: [AgentKind!] = null, agents: [ID!] = null, end: DateTime!, identifier: String = null, object: ID = null, start: DateTime!): [Task!]!
+  calendar(agentKinds: [AgentKind!] = null, agents: [ID!] = null, end: DateTime!, identifier: String = null, involving: [ID!] = null, object: ID = null, start: DateTime!): [Task!]!
 
   """Materialize the latest state for a specific agent"""
   checkout(backwardPatchCount: Int! = 0, forwardPatchCount: Int! = 0, globalRevision: Int = null, sessionId: ID = null, state: ID!, timestamp: DateTime = null): StateValue!
@@ -6761,11 +6796,6 @@ type Query {
   Actions whose name and description mean roughly what this action's do, nearest first: the org's other actions ranked by cosine distance between their embeddings. `filters` narrows the candidates like `actions` does; `maxDistance` (0 identical, 1 unrelated) cuts the tail, otherwise the nearest `limit` come back. Empty while the action has no vector yet or embeddings are off.
   """
   similarActions(action: ID!, filters: ActionFilter = null, limit: Int! = 10, maxDistance: Float = null): [Action!]!
-
-  """
-  The organization's slots (a room's or an agent's), optionally only those a thing or footprint fits: what a slot param is picked from.
-  """
-  slots(footprint: [Float!] = null, thing: ID = null): [Slot!]!
 
   """Get snapshots around revision."""
   snapshotsAroundRev(after: Int! = 1, before: Int! = 1, revision: Int!, sessionId: String = null, stateId: ID = null): [Snapshot!]!
@@ -7418,7 +7448,7 @@ input RouteDeclarationInput {
   """A family of routes"""
   multi: Boolean! = false
 
-  """'<dependency>.<slot>', or a slot param ('bench')"""
+  """'<dependency>.<slot>'"""
   source: String!
 
   """The same; a family member as 'rack[*]'"""
@@ -7434,11 +7464,52 @@ type RouteForecast {
   multi: Boolean!
   source: String!
   target: String!
+
+  """
+  The members its mover could be taught now: assign the implementation with the two slots.
+  """
+  teach: [RouteTeach!]!
   total: Int!
 
   """Why moves along it will hold, per member."""
   unmet: [String!]!
   usable: Int!
+}
+
+"""
+What the mover's own state must hold to carry along a route it was taught.
+"""
+input RouteStateRequirementInput {
+  """How the value at `path` compares"""
+  operator: DescriptorOperator!
+
+  """An RFC 6901 pointer into its value"""
+  path: String!
+
+  """The state's interface on the mover"""
+  state: String!
+
+  """What it is compared with"""
+  value: Arg = null
+}
+
+"""
+A pair of slots a route's mover could be taught now, through its teaching implementation (RFC-2).
+"""
+type RouteTeach {
+  fromSlot: ID!
+
+  """Its teaching implementation."""
+  implementation: ID!
+
+  """The mover to teach."""
+  mover: ID!
+
+  """The argument that takes the two slots."""
+  port: String!
+  source: String!
+  target: String!
+  toSlot: ID!
 }
 
 """Slim snapshot of a schedule or trigger for the change feeds."""
@@ -7472,6 +7543,11 @@ input SavePlacementInput {
   """The agent whose pose is kept."""
   agent: ID!
 
+  """
+  A thing with dynamic slots it is put down on: a slot is made where it lands, the pose relative to that thing.
+  """
+  on: ID = null
+
   """The dependency key it was placed under (`robot`)."""
   role: String!
 
@@ -7479,6 +7555,11 @@ input SavePlacementInput {
   The space's reference: a blok's `room` (a URI such as `room:helsinki-lab`, or `app/<identifier>/<key>`). The space is made when none has it yet.
   """
   room: String!
+
+  """
+  The slot it sits in (of an agent or thing standing in the room): the pose is then from the slot's origin.
+  """
+  slot: ID = null
 }
 
 """
@@ -8173,16 +8254,16 @@ input SliderAssignWidgetInput {
 }
 
 """
-One place to put one thing (RFC-2): an area of an agent, a thing or a room. A slot holds one occupant, a thing or a label; more is flagged.
+One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one occupant, a thing or a label; more is flagged.
 """
 type Slot {
   """
-  Its origin relative to its owner: a 4x4 affine matrix, row-major, in meters with Y up. A thing in it stands with its base centre there.
+  Where a thing's base centre goes, fixed in its owner's frame (a contract: never moved by its owner): a 4x4 affine matrix, row-major, in meters with Y up.
   """
   affineMatrix: Args!
 
   """The agent or thing it belongs to."""
-  agent: Agent
+  agent: Agent!
   createdAt: DateTime!
 
   """Whether more than one occupant is in it."""
@@ -8190,6 +8271,11 @@ type Slot {
 
   """Declared by its agent's app, which replaces it when it registers."""
   declared: Boolean!
+
+  """
+  Made where a thing was put down on a thing with dynamic slots; gone once nothing is in it.
+  """
+  dynamic: Boolean!
 
   """
   [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point.
@@ -8205,21 +8291,14 @@ type Slot {
   placements: [Placement!]!
 
   """
+  When its pose or extent last changed: a route taught before it is stale.
+  """
+  posedAt: DateTime!
+
+  """
   Set: a thing seats in it (width and depth within this many meters, no taller). Null: whatever fits in the box.
   """
   seatTolerance: Float
-
-  """The room it belongs to (a bench position)."""
-  space: Space
-}
-
-"""The slot picked for a slot param."""
-input SlotBindingInput {
-  """The slot param"""
-  key: String!
-
-  """The slot's id"""
-  slot: ID!
 }
 
 """A slot the agent bound to a dependency must have."""
@@ -8232,42 +8311,6 @@ input SlotDemandInput {
 
   """'sample'; a family's 'rack' matches 'rack[0]', …"""
   name: String!
-}
-
-"""A slot param an assign could not take as given."""
-type SlotIssue {
-  """The slot param."""
-  key: String!
-
-  """What to do: pick one, or pick another."""
-  unmet: String!
-}
-
-"""
-A slot a person picks when assigning it (RFC-2): its `Slot` parameter. Never picked for them.
-"""
-type SlotParam {
-  """
-  Takes something this big: [x, y, z] in meters, besides what goes there.
-  """
-  extent: [Float!]
-
-  """
-  The thing dependencies its `At` puts there: a picked slot should fit them.
-  """
-  holds: [String!]!
-  key: String!
-}
-
-"""A slot a person picks when assigning a workflow."""
-input SlotParamInput {
-  """
-  Takes something this big: [x, y, z] in meters, besides what the workflow puts there
-  """
-  extent: [Float!] = null
-
-  """The parameter: what requirements and routes name ('bench')"""
-  key: String!
 }
 
 type Snapshot {
@@ -8298,8 +8341,8 @@ type Space {
   """What finds the room again: a blok's `room`."""
   reference: String
 
-  """Its own slots: bench positions ('bench-a')."""
-  slots: [Slot!]!
+  """The routes taught to the movers placed in this room, to draw."""
+  taughtRoutes: [TaughtRoute!]!
   updatedAt: DateTime!
 }
 
@@ -9653,7 +9696,9 @@ enum TaskTriggerReaction {
 How a mover carries a thing from one slot to another, as its app was taught (RFC-2).
 """
 type TaughtRoute {
-  """What must hold to use it: {empty: [slot ids]}."""
+  """
+  What must hold to use it: {empty: [slot ids], state: [requirements on the mover's state]}.
+  """
   conditions: Args
   fromSlot: Slot!
 
@@ -9663,7 +9708,12 @@ type TaughtRoute {
   mover: Agent!
 
   """
-  The mover, or an owner of either slot, was placed anew since: teach it again.
+  The poses it passes, if its app said: row-major 4x4s (16 numbers) in the mover's frame, meters, Y up.
+  """
+  points: Args
+
+  """
+  The mover or an owner of either slot was placed anew, or either slot posed anew, since: teach it again.
   """
   stale: Boolean!
   taughtAt: DateTime!
@@ -9679,6 +9729,17 @@ input TeachRouteInput {
   handle: String!
   mover: ID!
   toSlot: ID!
+}
+
+"""
+An implementation that teaches its agent a route: recorded when its task completes.
+"""
+input TeachingInput {
+  """The `Teaching` parameter: the two slots"""
+  port: String!
+
+  """What its state must hold to carry along what it was taught"""
+  requires: [RouteStateRequirementInput!]! = []
 }
 
 """Defines a test case comparing expected behavior for actions."""
@@ -9790,6 +9851,11 @@ type Thing {
   creator: User
   description: String
 
+  """
+  Things are put down anywhere on it (a bench top): each makes a slot where it lands
+  """
+  dynamicSlots: Boolean!
+
   """[x, y, z] in meters: the box it takes. Null: fit unchecked"""
   footprint: [Float!]
   id: ID!
@@ -9807,24 +9873,36 @@ type Thing {
   source: ThingSource
 }
 
-"""A depended-on thing's design: shown when binding one, never matched."""
+"""
+A depended-on thing's design: what must hold of it. Its slots are demanded of the bound thing; the rest is shown.
+"""
 type ThingDesign {
   """
-  What a thing made from it remembers (Thing.madeFrom; filter agents by madeFrom)
+  What a thing made from it remembers (createThing madeFrom; filter agents by madeFrom)
   """
   designHash: String!
+
+  """[x, y, z] in meters: the box it takes"""
+  footprint: [Float!]
 
   """Filters pickers ('holder')"""
   label: String
 
-  """How it looks: an asset (a GLB)"""
-  model: String
+  """
+  One way to make it: a scene blok of the declaring agent, by name (its `Printable` parts are what to make)
+  """
+  reference: String
 
-  """How to get one"""
+  """Its slots: made with a thing made from it (pass them to createThing)"""
+  slots: [DesignSlot!]!
+
+  """Where to order one"""
   source: ThingSource
 }
 
-"""A thing's design: shown when binding one, never matched."""
+"""
+A thing's design: what must hold of it. Its slots are demanded of it; the rest is shown.
+"""
 input ThingDesignInput {
   """[x, y, z] in meters: the box it takes"""
   footprint: [Float!] = null
@@ -9832,8 +9910,13 @@ input ThingDesignInput {
   """Filters pickers ('holder')"""
   label: String = null
 
-  """How it looks: an asset (a GLB)"""
-  model: String = null
+  """
+  One way to make it: a scene blok of the declaring agent, by name. Shown, never matched
+  """
+  reference: String = null
+
+  """Its slots, posed in its frame: made with a thing made from it"""
+  slots: [AgentSlotInput!] = null
 
   """How to get one"""
   source: ThingSourceDesignInput = null
@@ -9849,13 +9932,10 @@ type ThingSource {
   vendor: String
 }
 
-"""How to get a thing."""
+"""Where to order a thing."""
 input ThingSourceDesignInput {
   """The vendor's part number"""
   part: String = null
-
-  """An asset to print it from (an STL)"""
-  print: String = null
 
   """Who sells it"""
   vendor: String = null
@@ -10187,6 +10267,7 @@ input UpdateScheduleInput {
 input UpdateThingInput {
   agent: ID!
   description: String = null
+  dynamicSlots: Boolean = null
   footprint: [Float!] = null
   label: String = null
   model: String = null

@@ -11,6 +11,15 @@ query RouteForecast($input: DependencyTreeInput!) {
       total
       usable
       unmet
+      teach {
+        mover
+        implementation
+        port
+        fromSlot
+        toSlot
+        source
+        target
+      }
     }
   }
 }

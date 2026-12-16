@@ -582,6 +582,8 @@ export type Agent = {
   description?: Maybe<Scalars['String']['output']>;
   /** Device associated with the agent, via its client (if any). */
   device?: Maybe<Device>;
+  /** [x, y, z] in meters: the box it takes in a room, as its app declared it. */
+  footprint?: Maybe<Array<Scalars['Float']['output']>>;
   /** What this agent's machine has, as stated on its last registration; null for an agent that never said. */
   hardware?: Maybe<AgentHardware>;
   /** Hash representing the agent's definition for change detection. */
@@ -612,6 +614,8 @@ export type Agent = {
   organization: Organization;
   /** Check if this agent is pinned by the current user. */
   pinned: Scalars['Boolean']['output'];
+  /** Whether it can be put in a room: it has a footprint or a default scene blok (a thing: a model or a footprint). */
+  placeable: Scalars['Boolean']['output'];
   /** Placements associated with this agent. */
   placements: Array<Placement>;
   /** The release this agent belongs to. */
@@ -925,7 +929,7 @@ export type AgentProbeInput = {
 
 /** A slot an agent's app declares: one place on it to put one thing. */
 export type AgentSlotInput = {
-  /** Its origin relative to the agent: a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's */
+  /** Where a thing's base centre goes, fixed in the agent's frame (a contract: the agent never moves it): a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's origin */
   affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
   /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point */
   extent?: InputMaybe<Array<Scalars['Float']['input']>>;
@@ -1199,8 +1203,9 @@ export type AssetInput = {
   source?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** What a file an agent brings with it is: a 3D model (a binary glTF file) or an image (PNG, JPEG or WebP). */
+/** What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), or a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn). */
 export enum AssetKind {
+  Cad = 'CAD',
   Image = 'IMAGE',
   Model_3D = 'MODEL_3D'
 }
@@ -1208,6 +1213,8 @@ export enum AssetKind {
 /** The limits each kind of asset is held to. */
 export type AssetPolicy = {
   __typename?: 'AssetPolicy';
+  /** The largest CAD file, in bytes. */
+  cadMaxSize: Scalars['Int']['output'];
   image: ImagePolicy;
   model: ModelPolicy;
 };
@@ -1271,8 +1278,6 @@ export type AssignInput = {
   resources?: InputMaybe<Array<ResourceInput>>;
   /** What to do when something it books is taken and it should run now: NOW_ONLY (the default) refuses, ALLOW_SCHEDULE schedules it at the first time everything is free. */
   schedulePolicy?: InputMaybe<SchedulePolicy>;
-  /** The slot picked for each slot param of the implementation; every one must be. */
-  slotBindings?: InputMaybe<Array<SlotBindingInput>>;
   /** The space (in the caller's organization) the run is started in: where a client draws the action's overlay over the placed agents (`Task.space`). Only a UI reads it; nothing runs differently. Honoured on a root only. */
   space?: InputMaybe<Scalars['ID']['input']>;
   /** What the agent's state must hold for the task to run. Refused unless the agent says it tests them, and for a state or path its declaration does not have. */
@@ -2387,17 +2392,24 @@ export type CreateShortcutInput = {
   useReturns?: Scalars['Boolean']['input'];
 };
 
-/** A slot of a room or of a thing: one place to put one thing. An app's agents declare their own. */
+/** A slot of a thing: one place to put one thing. An app's agents declare their own; a room has none. */
 export type CreateSlotInput = {
   affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
   extent?: InputMaybe<Array<Scalars['Float']['input']>>;
-  /** 'in', '3', 'bench-a' */
+  /** 'in', '3', 'holder' */
   name: Scalars['String']['input'];
-  /** The room's reference, for a bench position */
-  room?: InputMaybe<Scalars['String']['input']>;
   seatTolerance?: InputMaybe<Scalars['Float']['input']>;
-  /** The thing it belongs to (a rack) */
-  thing?: InputMaybe<Scalars['ID']['input']>;
+  /** The thing it belongs to (a rack, a bench) */
+  thing: Scalars['ID']['input'];
+};
+
+/** A new room of the organization, empty until something is placed in it. */
+export type CreateSpaceInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** What the lab calls the room ('Lab 2.14'). */
+  name: Scalars['String']['input'];
+  /** What finds it again: a blok's `room` (`room:lab-214`). Left out, made from the name. */
+  reference?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Declare that one action tests another. */
@@ -2427,16 +2439,22 @@ export type CreateTestResultInput = {
 /** A new thing: something physical that never acts, booked and placed like any agent. */
 export type CreateThingInput = {
   description?: InputMaybe<Scalars['String']['input']>;
+  /** Things are put down anywhere on it (a bench top): each makes a slot where it lands */
+  dynamicSlots?: InputMaybe<Scalars['Boolean']['input']>;
   footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
-  /** It is made from this design (label, description, model, source): remember the design */
-  fromDesign?: InputMaybe<Scalars['Boolean']['input']>;
   /** Free text that filters lists and pickers ('holder') */
   label?: InputMaybe<Scalars['String']['input']>;
+  /** The design it is made from: a dependency's thing designHash */
+  madeFrom?: InputMaybe<Scalars['String']['input']>;
   /** How it looks: an asset (a GLB) */
   model?: InputMaybe<Scalars['String']['input']>;
   /** What the lab calls it ('holder 3') */
   name: Scalars['String']['input'];
+  /** Its slots, posed in its frame: a design's */
+  slots?: InputMaybe<Array<AgentSlotInput>>;
   source?: InputMaybe<ThingSourceInput>;
+  /** The room it is in: placed there, where in it not known yet */
+  space?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Create a trigger: on a signal of `kind` for `identifier` whose descriptors satisfy `conditions` (and the port's own requires), run `action` with the object in `port`. */
@@ -2654,7 +2672,7 @@ export type Dependency = {
   singular: Scalars['Boolean']['output'];
   /** The named state requirements of this dependency. */
   stateDependencies: Array<StateDependency>;
-  /** A thing (kind THING) is depended on: its design, shown when binding one; never matched. */
+  /** A thing (kind THING) is depended on: its design, what must hold of it (its slots are demanded). */
   thing?: Maybe<ThingDesign>;
   /** Optional filter string to limit which agents can be bound to this dependency based on the version of the app they belong to. The filter string should be in the format 'version' where version can be a specific version or a wildcard '*'. For example, '*' would allow any version, while '1.0.0' would only allow agents with that specific version. */
   versionFilter?: Maybe<Scalars['String']['output']>;
@@ -2677,8 +2695,6 @@ export type DependencyTree = {
   routes: Array<RouteForecast>;
   /** Whether an assign with these overwrites would go through: nothing in the tree is unmet. */
   satisfied: Scalars['Boolean']['output'];
-  /** Its slot params not picked, or picked wrong: an assign refuses until none is left. Never part of `satisfied` (the tree does not carry slots). */
-  slots: Array<SlotIssue>;
 };
 
 /** An assign's dependencies, to resolve without assigning. */
@@ -2687,8 +2703,6 @@ export type DependencyTreeInput = {
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** The implementation an assign would target. */
   implementation: Scalars['ID']['input'];
-  /** The slots it would carry for its slot params. */
-  slotBindings?: InputMaybe<Array<SlotBindingInput>>;
 };
 
 /** A single runtime descriptor key/value pair carried by a candidate object. */
@@ -2700,6 +2714,18 @@ export type DescriptorInput = {
 };
 
 export { DescriptorOperator };
+
+/** A slot of a thing design, posed in the thing's frame. */
+export type DesignSlot = {
+  __typename?: 'DesignSlot';
+  /** 4x4, row-major, in meters with Y up */
+  affineMatrix?: Maybe<Array<Array<Scalars['Float']['output']>>>;
+  /** [x, y, z] in meters: what goes in */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  name: Scalars['String']['output'];
+  /** Set: a thing seats in it; unset: within */
+  seatTolerance?: Maybe<Scalars['Float']['output']>;
+};
 
 /** Represents a device assigned to users within an organization. */
 export type Device = {
@@ -3162,8 +3188,8 @@ export type Implementation = {
   provenanceAudience?: Maybe<Array<Scalars['String']['output']>>;
   /** The resolved dependencies */
   resolutions: Array<Resolution>;
-  /** Slots a person picks when assigning it: a workflow's `Slot` parameters. Requirements and routes name them by key. */
-  slotParams: Array<SlotParam>;
+  /** Set: it teaches its agent a route (RFC-2): {port, requires}. Its `port` argument takes the two slots; recorded when the task completes. */
+  teaches?: Maybe<Scalars['AnyDefault']['output']>;
   /** Implementations on this agent whose action is a test for this implementation's action. */
   tests: Array<Implementation>;
 };
@@ -3318,8 +3344,8 @@ export type ImplementationInput = {
   provenanceAudience?: InputMaybe<Array<Scalars['String']['input']>>;
   /** The routes it moves things along: bound when used (a thing's `depart`), shown as a forecast. */
   routes?: InputMaybe<Array<RouteDeclarationInput>>;
-  /** Slots a person picks when assigning it (a workflow's `Slot` parameters). */
-  slotParams?: InputMaybe<Array<SlotParamInput>>;
+  /** Set: it teaches its agent a route between two slots, recorded when its task completes. */
+  teaches?: InputMaybe<TeachingInput>;
 };
 
 /** A blok an implementation declared with it (an `@ask` or `@inform` method of an interactions protocol): what its tasks hold on until a person answers (ASK) or show while they go on (INFORM). A task names it by `key`. */
@@ -3938,6 +3964,8 @@ export type Mutation = {
   createShortcut: Shortcut;
   /** A slot of a room (a bench position) or of a thing (a rack's 3); replaces one of that name. An app's agents declare theirs. Coordinators only. */
   createSlot: Slot;
+  /** Make a room: a name, and the reference a blok's `room` finds it by (made from the name when left out). Empty until something is placed in it. Coordinators only. */
+  createSpace: Space;
   /** Create a new test case. */
   createTestCase: TestCase;
   /** Create a test result record. */
@@ -4236,6 +4264,12 @@ export type MutationCreateShortcutArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationCreateSlotArgs = {
   input: CreateSlotInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationCreateSpaceArgs = {
+  input: CreateSpaceInput;
 };
 
 
@@ -4835,10 +4869,10 @@ export type PlaceRequirementInput = {
   kind: Scalars['String']['input'];
   /** FILLED: what fills it */
   label?: InputMaybe<Scalars['String']['input']>;
-  /** Whose slot: a dependency key, `self` (the agent that runs it), or a slot param (then no `slot`) */
+  /** Whose slot: a dependency key, or `self` (the agent that runs it) */
   owner: Scalars['String']['input'];
-  /** The slot's name; none when `owner` is a slot param */
-  slot?: InputMaybe<Scalars['String']['input']>;
+  /** The slot's name */
+  slot: Scalars['String']['input'];
   /** AT: the dependency key of the thing */
   thing?: InputMaybe<Scalars['String']['input']>;
 };
@@ -5145,7 +5179,7 @@ export type Query = {
   bloksForModels: Array<Blok>;
   /** When things are taken: the bookings that overlap [start, end), earliest first, of one thing (identifier and object), of one resource, or of all. A booking is scheduling, not enforcement; its times are its task's. */
   bookings: Array<Booking>;
-  /** The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), or to tasks booking one thing (identifier, object). At most 62 days. */
+  /** The lab calendar: planned work that overlaps [start, end), earliest first. Root tasks scheduled for a time (notBefore) or booking something; runs started at once, booking nothing, are left out. Narrowed to agents, to kinds of agent (people HUMAN, apps WEBSOCKET, server agents WEBHOOK), to tasks booking one thing (identifier, object), or to tasks that involve every one of `involving` (agents: a task runs on it, books it, names it in an arg, or depends on it). At most 62 days. */
   calendar: Array<Task>;
   /** Materialize the latest state for a specific agent */
   checkout: StateValue;
@@ -5271,8 +5305,6 @@ export type Query = {
   signals: Array<Signal>;
   /** Actions whose name and description mean roughly what this action's do, nearest first: the org's other actions ranked by cosine distance between their embeddings. `filters` narrows the candidates like `actions` does; `maxDistance` (0 identical, 1 unrelated) cuts the tail, otherwise the nearest `limit` come back. Empty while the action has no vector yet or embeddings are off. */
   similarActions: Array<Action>;
-  /** The organization's slots (a room's or an agent's), optionally only those a thing or footprint fits: what a slot param is picked from. */
-  slots: Array<Slot>;
   /** Get snapshots around revision. */
   snapshotsAroundRev: Array<Snapshot>;
   /** Fetch a specific space by ID. */
@@ -5418,6 +5450,7 @@ export type QueryCalendarArgs = {
   agents?: InputMaybe<Array<Scalars['ID']['input']>>;
   end: Scalars['DateTime']['input'];
   identifier?: InputMaybe<Scalars['String']['input']>;
+  involving?: InputMaybe<Array<Scalars['ID']['input']>>;
   object?: InputMaybe<Scalars['ID']['input']>;
   start: Scalars['DateTime']['input'];
 };
@@ -5765,12 +5798,6 @@ export type QuerySimilarActionsArgs = {
   filters?: InputMaybe<ActionFilter>;
   limit?: Scalars['Int']['input'];
   maxDistance?: InputMaybe<Scalars['Float']['input']>;
-};
-
-
-export type QuerySlotsArgs = {
-  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
-  thing?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -6362,7 +6389,7 @@ export type RouteDeclarationInput = {
   mover: Scalars['String']['input'];
   /** A family of routes */
   multi?: Scalars['Boolean']['input'];
-  /** '<dependency>.<slot>', or a slot param ('bench') */
+  /** '<dependency>.<slot>' */
   source: Scalars['String']['input'];
   /** The same; a family member as 'rack[*]' */
   target: Scalars['String']['input'];
@@ -6376,10 +6403,39 @@ export type RouteForecast = {
   multi: Scalars['Boolean']['output'];
   source: Scalars['String']['output'];
   target: Scalars['String']['output'];
+  /** The members its mover could be taught now: assign the implementation with the two slots. */
+  teach: Array<RouteTeach>;
   total: Scalars['Int']['output'];
   /** Why moves along it will hold, per member. */
   unmet: Array<Scalars['String']['output']>;
   usable: Scalars['Int']['output'];
+};
+
+/** What the mover's own state must hold to carry along a route it was taught. */
+export type RouteStateRequirementInput = {
+  /** How the value at `path` compares */
+  operator: DescriptorOperator;
+  /** An RFC 6901 pointer into its value */
+  path: Scalars['String']['input'];
+  /** The state's interface on the mover */
+  state: Scalars['String']['input'];
+  /** What it is compared with */
+  value?: InputMaybe<Scalars['Arg']['input']>;
+};
+
+/** A pair of slots a route's mover could be taught now, through its teaching implementation (RFC-2). */
+export type RouteTeach = {
+  __typename?: 'RouteTeach';
+  fromSlot: Scalars['ID']['output'];
+  /** Its teaching implementation. */
+  implementation: Scalars['ID']['output'];
+  /** The mover to teach. */
+  mover: Scalars['ID']['output'];
+  /** The argument that takes the two slots. */
+  port: Scalars['String']['output'];
+  source: Scalars['String']['output'];
+  target: Scalars['String']['output'];
+  toSlot: Scalars['ID']['output'];
 };
 
 /** Slim snapshot of a schedule or trigger for the change feeds. */
@@ -6409,10 +6465,14 @@ export type SavePlacementInput = {
   affineMatrix: Array<Array<Scalars['Float']['input']>>;
   /** The agent whose pose is kept. */
   agent: Scalars['ID']['input'];
+  /** A thing with dynamic slots it is put down on: a slot is made where it lands, the pose relative to that thing. */
+  on?: InputMaybe<Scalars['ID']['input']>;
   /** The dependency key it was placed under (`robot`). */
   role: Scalars['String']['input'];
   /** The space's reference: a blok's `room` (a URI such as `room:helsinki-lab`, or `app/<identifier>/<key>`). The space is made when none has it yet. */
   room: Scalars['String']['input'];
+  /** The slot it sits in (of an agent or thing standing in the room): the pose is then from the slot's origin. */
+  slot?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** A recurring assignment of one action. It owns at most one waiting run at a time: the next one, a delayed task. */
@@ -6903,18 +6963,20 @@ export type SliderAssignWidgetInput = {
   step?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One place to put one thing (RFC-2): an area of an agent, a thing or a room. A slot holds one occupant, a thing or a label; more is flagged. */
+/** One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one occupant, a thing or a label; more is flagged. */
 export type Slot = {
   __typename?: 'Slot';
-  /** Its origin relative to its owner: a 4x4 affine matrix, row-major, in meters with Y up. A thing in it stands with its base centre there. */
+  /** Where a thing's base centre goes, fixed in its owner's frame (a contract: never moved by its owner): a 4x4 affine matrix, row-major, in meters with Y up. */
   affineMatrix: Scalars['Args']['output'];
   /** The agent or thing it belongs to. */
-  agent?: Maybe<Agent>;
+  agent: Agent;
   createdAt: Scalars['DateTime']['output'];
   /** Whether more than one occupant is in it. */
   crowded: Scalars['Boolean']['output'];
   /** Declared by its agent's app, which replaces it when it registers. */
   declared: Scalars['Boolean']['output'];
+  /** Made where a thing was put down on a thing with dynamic slots; gone once nothing is in it. */
+  dynamic: Scalars['Boolean']['output'];
   /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point. */
   extent?: Maybe<Array<Scalars['Float']['output']>>;
   /** What fills it now, when a label does. */
@@ -6923,18 +6985,10 @@ export type Slot = {
   name: Scalars['String']['output'];
   /** The things placed in it now. */
   placements: Array<Placement>;
+  /** When its pose or extent last changed: a route taught before it is stale. */
+  posedAt: Scalars['DateTime']['output'];
   /** Set: a thing seats in it (width and depth within this many meters, no taller). Null: whatever fits in the box. */
   seatTolerance?: Maybe<Scalars['Float']['output']>;
-  /** The room it belongs to (a bench position). */
-  space?: Maybe<Space>;
-};
-
-/** The slot picked for a slot param. */
-export type SlotBindingInput = {
-  /** The slot param */
-  key: Scalars['String']['input'];
-  /** The slot's id */
-  slot: Scalars['ID']['input'];
 };
 
 /** A slot the agent bound to a dependency must have. */
@@ -6945,33 +6999,6 @@ export type SlotDemandInput = {
   family?: Scalars['Boolean']['input'];
   /** 'sample'; a family's 'rack' matches 'rack[0]', … */
   name: Scalars['String']['input'];
-};
-
-/** A slot param an assign could not take as given. */
-export type SlotIssue = {
-  __typename?: 'SlotIssue';
-  /** The slot param. */
-  key: Scalars['String']['output'];
-  /** What to do: pick one, or pick another. */
-  unmet: Scalars['String']['output'];
-};
-
-/** A slot a person picks when assigning it (RFC-2): its `Slot` parameter. Never picked for them. */
-export type SlotParam = {
-  __typename?: 'SlotParam';
-  /** Takes something this big: [x, y, z] in meters, besides what goes there. */
-  extent?: Maybe<Array<Scalars['Float']['output']>>;
-  /** The thing dependencies its `At` puts there: a picked slot should fit them. */
-  holds: Array<Scalars['String']['output']>;
-  key: Scalars['String']['output'];
-};
-
-/** A slot a person picks when assigning a workflow. */
-export type SlotParamInput = {
-  /** Takes something this big: [x, y, z] in meters, besides what the workflow puts there */
-  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
-  /** The parameter: what requirements and routes name ('bench') */
-  key: Scalars['String']['input'];
 };
 
 export type Snapshot = {
@@ -6998,8 +7025,8 @@ export type Space = {
   placements: Array<Placement>;
   /** What finds the room again: a blok's `room`. */
   reference?: Maybe<Scalars['String']['output']>;
-  /** Its own slots: bench positions ('bench-a'). */
-  slots: Array<Slot>;
+  /** The routes taught to the movers placed in this room, to draw. */
+  taughtRoutes: Array<TaughtRoute>;
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -8096,14 +8123,16 @@ export enum TaskTriggerReaction {
 /** How a mover carries a thing from one slot to another, as its app was taught (RFC-2). */
 export type TaughtRoute = {
   __typename?: 'TaughtRoute';
-  /** What must hold to use it: {empty: [slot ids]}. */
+  /** What must hold to use it: {empty: [slot ids], state: [requirements on the mover's state]}. */
   conditions?: Maybe<Scalars['Args']['output']>;
   fromSlot: Slot;
   /** The app's own name for it (a trajectory), handed back when it is used. */
   handle: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   mover: Agent;
-  /** The mover, or an owner of either slot, was placed anew since: teach it again. */
+  /** The poses it passes, if its app said: row-major 4x4s (16 numbers) in the mover's frame, meters, Y up. */
+  points?: Maybe<Scalars['Args']['output']>;
+  /** The mover or an owner of either slot was placed anew, or either slot posed anew, since: teach it again. */
   stale: Scalars['Boolean']['output'];
   taughtAt: Scalars['DateTime']['output'];
   toSlot: Slot;
@@ -8116,6 +8145,14 @@ export type TeachRouteInput = {
   handle: Scalars['String']['input'];
   mover: Scalars['ID']['input'];
   toSlot: Scalars['ID']['input'];
+};
+
+/** An implementation that teaches its agent a route: recorded when its task completes. */
+export type TeachingInput = {
+  /** The `Teaching` parameter: the two slots */
+  port: Scalars['String']['input'];
+  /** What its state must hold to carry along what it was taught */
+  requires?: Array<RouteStateRequirementInput>;
 };
 
 /** Defines a test case comparing expected behavior for actions. */
@@ -8209,6 +8246,8 @@ export type Thing = {
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
   description?: Maybe<Scalars['String']['output']>;
+  /** Things are put down anywhere on it (a bench top): each makes a slot where it lands */
+  dynamicSlots: Scalars['Boolean']['output'];
   /** [x, y, z] in meters: the box it takes. Null: fit unchecked */
   footprint?: Maybe<Array<Scalars['Float']['output']>>;
   id: Scalars['ID']['output'];
@@ -8222,27 +8261,33 @@ export type Thing = {
   source?: Maybe<ThingSource>;
 };
 
-/** A depended-on thing's design: shown when binding one, never matched. */
+/** A depended-on thing's design: what must hold of it. Its slots are demanded of the bound thing; the rest is shown. */
 export type ThingDesign = {
   __typename?: 'ThingDesign';
-  /** What a thing made from it remembers (Thing.madeFrom; filter agents by madeFrom) */
+  /** What a thing made from it remembers (createThing madeFrom; filter agents by madeFrom) */
   designHash: Scalars['String']['output'];
+  /** [x, y, z] in meters: the box it takes */
+  footprint?: Maybe<Array<Scalars['Float']['output']>>;
   /** Filters pickers ('holder') */
   label?: Maybe<Scalars['String']['output']>;
-  /** How it looks: an asset (a GLB) */
-  model?: Maybe<Scalars['String']['output']>;
-  /** How to get one */
+  /** One way to make it: a scene blok of the declaring agent, by name (its `Printable` parts are what to make) */
+  reference?: Maybe<Scalars['String']['output']>;
+  /** Its slots: made with a thing made from it (pass them to createThing) */
+  slots: Array<DesignSlot>;
+  /** Where to order one */
   source?: Maybe<ThingSource>;
 };
 
-/** A thing's design: shown when binding one, never matched. */
+/** A thing's design: what must hold of it. Its slots are demanded of it; the rest is shown. */
 export type ThingDesignInput = {
   /** [x, y, z] in meters: the box it takes */
   footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
   /** Filters pickers ('holder') */
   label?: InputMaybe<Scalars['String']['input']>;
-  /** How it looks: an asset (a GLB) */
-  model?: InputMaybe<Scalars['String']['input']>;
+  /** One way to make it: a scene blok of the declaring agent, by name. Shown, never matched */
+  reference?: InputMaybe<Scalars['String']['input']>;
+  /** Its slots, posed in its frame: made with a thing made from it */
+  slots?: InputMaybe<Array<AgentSlotInput>>;
   /** How to get one */
   source?: InputMaybe<ThingSourceDesignInput>;
 };
@@ -8257,12 +8302,10 @@ export type ThingSource = {
   vendor?: Maybe<Scalars['String']['output']>;
 };
 
-/** How to get a thing. */
+/** Where to order a thing. */
 export type ThingSourceDesignInput = {
   /** The vendor's part number */
   part?: InputMaybe<Scalars['String']['input']>;
-  /** An asset to print it from (an STL) */
-  print?: InputMaybe<Scalars['String']['input']>;
   /** Who sells it */
   vendor?: InputMaybe<Scalars['String']['input']>;
 };
@@ -8542,6 +8585,7 @@ export type UpdateScheduleInput = {
 export type UpdateThingInput = {
   agent: Scalars['ID']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
+  dynamicSlots?: InputMaybe<Scalars['Boolean']['input']>;
   footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
   label?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
@@ -9369,9 +9413,14 @@ export type ListMemoryShelveFragment = { __typename?: 'MemoryShelve', id: string
 
 export type PlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string } };
 
-export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean } };
+export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, footprint?: Array<number> | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<(
+      { __typename?: 'Slot' }
+      & StageSlotFragment
+    )> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null };
 
-export type AgentPlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string } };
+export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
+
+export type AgentPlacementFragment = { __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null };
 
 export type ListPlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null };
 
@@ -10094,14 +10143,23 @@ export type ListTestResultFragment = (
   & TestResultFragment
 );
 
-export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<(
+export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, footprint?: Array<number> | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<(
     { __typename?: 'Slot' }
     & ThingSlotFragment
+  )>, placements: Array<(
+    { __typename?: 'Placement' }
+    & AgentPlacementFragment
   )> };
 
-export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
+export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
 
 export type MyBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, task: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null } };
+
+export type ThingMoveFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, root?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null };
+
+export type ThingBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, overbooked: boolean, outsideHours: boolean, clashes: Array<{ __typename?: 'Booking', id: string }>, task: { __typename?: 'Task', id: string, isDone: boolean, latestEventKind: TaskEventKind, notBefore?: any | null, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, root?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null } };
+
+export type PersonTaskFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, notBefore?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null };
 
 export type ToolboxFragment = { __typename?: 'Toolbox', id: string, name: string, description: string };
 
@@ -10791,6 +10849,16 @@ export type ResetPlacementMutationVariables = Exact<{
 
 export type ResetPlacementMutation = { __typename?: 'Mutation', resetPlacement?: string | null };
 
+export type CreateSpaceMutationVariables = Exact<{
+  input: CreateSpaceInput;
+}>;
+
+
+export type CreateSpaceMutation = { __typename?: 'Mutation', createSpace: (
+    { __typename?: 'Space' }
+    & ListSpaceFragment
+  ) };
+
 export type DeleteImplementationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -10814,6 +10882,16 @@ export type CreateThingMutationVariables = Exact<{
 
 
 export type CreateThingMutation = { __typename?: 'Mutation', createThing: (
+    { __typename?: 'Agent' }
+    & ThingAgentFragment
+  ) };
+
+export type UpdateThingMutationVariables = Exact<{
+  input: UpdateThingInput;
+}>;
+
+
+export type UpdateThingMutation = { __typename?: 'Mutation', updateThing: (
     { __typename?: 'Agent' }
     & ThingAgentFragment
   ) };
@@ -11440,6 +11518,7 @@ export type LabCalendarQueryVariables = Exact<{
   agentKinds?: InputMaybe<Array<AgentKind>>;
   identifier?: InputMaybe<Scalars['String']['input']>;
   object?: InputMaybe<Scalars['ID']['input']>;
+  involving?: InputMaybe<Array<Scalars['ID']['input']>>;
 }>;
 
 
@@ -11860,6 +11939,27 @@ export type MemoryShelveQuery = { __typename?: 'Query', memoryShelve: (
     & MemoryShelveFragment
   ) };
 
+export type PersonAgentQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  sub: Scalars['ID']['input'];
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type PersonAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, resource?: { __typename?: 'Resource', id: string } | null, placements: Array<(
+      { __typename?: 'Placement' }
+      & AgentPlacementFragment
+    )> }, waiting: Array<(
+    { __typename?: 'Task' }
+    & PersonTaskFragment
+  )>, done: Array<(
+    { __typename?: 'Task' }
+    & PersonTaskFragment
+  )>, started: Array<(
+    { __typename?: 'Task' }
+    & PersonTaskFragment
+  )> };
+
 export type PinnedQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -11902,7 +12002,7 @@ export type RouteForecastQueryVariables = Exact<{
 }>;
 
 
-export type RouteForecastQuery = { __typename?: 'Query', dependencyTree: { __typename?: 'DependencyTree', slots: Array<{ __typename?: 'SlotIssue', key: string, unmet: string }>, routes: Array<{ __typename?: 'RouteForecast', key: string, mover: string, source: string, target: string, multi: boolean, total: number, usable: number, unmet: Array<string> }> } };
+export type RouteForecastQuery = { __typename?: 'Query', dependencyTree: { __typename?: 'DependencyTree', routes: Array<{ __typename?: 'RouteForecast', key: string, mover: string, source: string, target: string, multi: boolean, total: number, usable: number, unmet: Array<string>, teach: Array<{ __typename?: 'RouteTeach', mover: string, implementation: string, port: string, fromSlot: string, toSlot: string, source: string, target: string }> }> } };
 
 export type ShareWorkflowTaskQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -11932,21 +12032,6 @@ export type ShortcutQuery = { __typename?: 'Query', shortcut: (
     { __typename?: 'Shortcut' }
     & ShortcutFragment
   ) };
-
-export type ImplementationSlotParamsQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type ImplementationSlotParamsQuery = { __typename?: 'Query', implementation: { __typename?: 'Implementation', id: string, slotParams: Array<{ __typename?: 'SlotParam', key: string, extent?: Array<number> | null, holds: Array<string> }> } };
-
-export type PickableSlotsQueryVariables = Exact<{
-  thing?: InputMaybe<Scalars['ID']['input']>;
-  footprint?: InputMaybe<Array<Scalars['Float']['input']>>;
-}>;
-
-
-export type PickableSlotsQuery = { __typename?: 'Query', slots: Array<{ __typename?: 'Slot', id: string, name: string, extent?: Array<number> | null, seatTolerance?: number | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, space?: { __typename?: 'Space', id: string, reference?: string | null } | null }> };
 
 export type SpacesQueryVariables = Exact<{
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -12207,6 +12292,13 @@ export type TaskBloksQuery = { __typename?: 'Query', task: { __typename?: 'Task'
       & TaskBlokFragment
     )> } };
 
+export type SpaceTaughtRoutesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type SpaceTaughtRoutesQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, taughtRoutes: Array<{ __typename?: 'TaughtRoute', id: string, handle: string, points?: any | null, stale: boolean, mover: { __typename?: 'Agent', id: string, name: string }, fromSlot: { __typename?: 'Slot', id: string, name: string }, toSlot: { __typename?: 'Slot', id: string, name: string } }> } };
+
 export type ThingsQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -12226,6 +12318,44 @@ export type MyBookingsQueryVariables = Exact<{
 export type MyBookingsQuery = { __typename?: 'Query', myBookings: Array<(
     { __typename?: 'Booking' }
     & MyBookingFragment
+  )> };
+
+export type ThingAgentQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ThingAgentQuery = { __typename?: 'Query', agent: (
+    { __typename?: 'Agent' }
+    & ThingAgentFragment
+  ) };
+
+export type ThingMovesQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type ThingMovesQuery = { __typename?: 'Query', tasks: Array<(
+    { __typename?: 'Task' }
+    & ThingMoveFragment
+  )> };
+
+export type ThingBookingsQueryVariables = Exact<{
+  start: Scalars['DateTime']['input'];
+  end: Scalars['DateTime']['input'];
+  agent: Scalars['ID']['input'];
+  resource?: InputMaybe<Scalars['ID']['input']>;
+  hasResource: Scalars['Boolean']['input'];
+}>;
+
+
+export type ThingBookingsQuery = { __typename?: 'Query', byAgent: Array<(
+    { __typename?: 'Booking' }
+    & ThingBookingFragment
+  )>, byResource?: Array<(
+    { __typename?: 'Booking' }
+    & ThingBookingFragment
   )> };
 
 export type ToolboxesQueryVariables = Exact<{
@@ -13521,6 +13651,21 @@ export const AgentPlacementFragmentDoc = gql`
   id
   name
   space {
+    id
+    name
+    reference
+  }
+  on {
+    id
+    name
+  }
+  slot {
+    id
+    name
+    dynamic
+  }
+  state
+  movingTo {
     id
     name
   }
@@ -15534,6 +15679,25 @@ export const ShortcutPinFragmentDoc = gql`
   pinned
 }
     `;
+export const StageSlotFragmentDoc = gql`
+    fragment StageSlot on Slot {
+  id
+  name
+  affineMatrix
+  extent
+  seatTolerance
+  dynamic
+  placements {
+    id
+    agent {
+      id
+    }
+  }
+  fill {
+    id
+  }
+}
+    `;
 export const SpacePlacementFragmentDoc = gql`
     fragment SpacePlacement on Placement {
   id
@@ -15543,10 +15707,32 @@ export const SpacePlacementFragmentDoc = gql`
     id
     name
     connected
+    kind
+    placeable
+    thing {
+      id
+      label
+      footprint
+      model
+      dynamicSlots
+    }
+    slots {
+      ...StageSlot
+    }
+  }
+  on {
+    id
+    name
+  }
+  slot {
+    id
+    name
+    affineMatrix
+    dynamic
   }
   affineMatrix
 }
-    `;
+    ${StageSlotFragmentDoc}`;
 export const SpaceFragmentDoc = gql`
     fragment Space on Space {
   id
@@ -16237,6 +16423,8 @@ export const ThingSlotFragmentDoc = gql`
     fragment ThingSlot on Slot {
   id
   name
+  affineMatrix
+  dynamic
   extent
   seatTolerance
   declared
@@ -16260,6 +16448,7 @@ export const ThingAgentFragmentDoc = gql`
   id
   name
   kind
+  placeable
   thing {
     id
     label
@@ -16281,8 +16470,12 @@ export const ThingAgentFragmentDoc = gql`
   slots {
     ...ThingSlot
   }
+  placements(pagination: {limit: 1}, ordering: {createdAt: DESC}) {
+    ...AgentPlacement
+  }
 }
-    ${ThingSlotFragmentDoc}`;
+    ${ThingSlotFragmentDoc}
+${AgentPlacementFragmentDoc}`;
 export const MyBookingFragmentDoc = gql`
     fragment MyBooking on Booking {
   id
@@ -16302,6 +16495,99 @@ export const MyBookingFragmentDoc = gql`
       user {
         sub
       }
+    }
+  }
+}
+    `;
+export const ThingMoveFragmentDoc = gql`
+    fragment ThingMove on Task {
+  id
+  createdAt
+  finishedAt
+  isDone
+  latestEventKind
+  latestMessage
+  args
+  action {
+    id
+    key
+    name
+  }
+  caller {
+    id
+    user {
+      sub
+    }
+  }
+  root {
+    id
+    action {
+      id
+      name
+    }
+  }
+}
+    `;
+export const ThingBookingFragmentDoc = gql`
+    fragment ThingBooking on Booking {
+  id
+  start
+  end
+  answer
+  answerReason
+  mustConfirm
+  overbooked
+  outsideHours
+  clashes {
+    id
+  }
+  task {
+    id
+    isDone
+    latestEventKind
+    notBefore
+    action {
+      id
+      name
+    }
+    caller {
+      id
+      user {
+        sub
+      }
+    }
+    root {
+      id
+      action {
+        id
+        name
+      }
+    }
+  }
+}
+    `;
+export const PersonTaskFragmentDoc = gql`
+    fragment PersonTask on Task {
+  id
+  createdAt
+  finishedAt
+  notBefore
+  isDone
+  latestEventKind
+  latestMessage
+  action {
+    id
+    name
+  }
+  agent {
+    id
+    name
+    kind
+  }
+  caller {
+    id
+    user {
+      sub
     }
   }
 }
@@ -18799,6 +19085,39 @@ export function useResetPlacementMutation(baseOptions?: ApolloReactHooks.Mutatio
 export type ResetPlacementMutationHookResult = ReturnType<typeof useResetPlacementMutation>;
 export type ResetPlacementMutationResult = Apollo.MutationResult<ResetPlacementMutation>;
 export type ResetPlacementMutationOptions = Apollo.BaseMutationOptions<ResetPlacementMutation, ResetPlacementMutationVariables>;
+export const CreateSpaceDocument = gql`
+    mutation CreateSpace($input: CreateSpaceInput!) {
+  createSpace(input: $input) {
+    ...ListSpace
+  }
+}
+    ${ListSpaceFragmentDoc}`;
+export type CreateSpaceMutationFn = Apollo.MutationFunction<CreateSpaceMutation, CreateSpaceMutationVariables>;
+
+/**
+ * __useCreateSpaceMutation__
+ *
+ * To run a mutation, you first call `useCreateSpaceMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useCreateSpaceMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [createSpaceMutation, { data, loading, error }] = useCreateSpaceMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useCreateSpaceMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CreateSpaceMutation, CreateSpaceMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<CreateSpaceMutation, CreateSpaceMutationVariables>(CreateSpaceDocument, options);
+      }
+export type CreateSpaceMutationHookResult = ReturnType<typeof useCreateSpaceMutation>;
+export type CreateSpaceMutationResult = Apollo.MutationResult<CreateSpaceMutation>;
+export type CreateSpaceMutationOptions = Apollo.BaseMutationOptions<CreateSpaceMutation, CreateSpaceMutationVariables>;
 export const DeleteImplementationDocument = gql`
     mutation DeleteImplementation($id: ID!) {
   deleteImplementation(input: {implementation: $id})
@@ -18896,6 +19215,39 @@ export function useCreateThingMutation(baseOptions?: ApolloReactHooks.MutationHo
 export type CreateThingMutationHookResult = ReturnType<typeof useCreateThingMutation>;
 export type CreateThingMutationResult = Apollo.MutationResult<CreateThingMutation>;
 export type CreateThingMutationOptions = Apollo.BaseMutationOptions<CreateThingMutation, CreateThingMutationVariables>;
+export const UpdateThingDocument = gql`
+    mutation UpdateThing($input: UpdateThingInput!) {
+  updateThing(input: $input) {
+    ...ThingAgent
+  }
+}
+    ${ThingAgentFragmentDoc}`;
+export type UpdateThingMutationFn = Apollo.MutationFunction<UpdateThingMutation, UpdateThingMutationVariables>;
+
+/**
+ * __useUpdateThingMutation__
+ *
+ * To run a mutation, you first call `useUpdateThingMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useUpdateThingMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [updateThingMutation, { data, loading, error }] = useUpdateThingMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useUpdateThingMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<UpdateThingMutation, UpdateThingMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<UpdateThingMutation, UpdateThingMutationVariables>(UpdateThingDocument, options);
+      }
+export type UpdateThingMutationHookResult = ReturnType<typeof useUpdateThingMutation>;
+export type UpdateThingMutationResult = Apollo.MutationResult<UpdateThingMutation>;
+export type UpdateThingMutationOptions = Apollo.BaseMutationOptions<UpdateThingMutation, UpdateThingMutationVariables>;
 export const AnswerBookingDocument = gql`
     mutation AnswerBooking($input: AnswerBookingInput!) {
   answerBooking(input: $input) {
@@ -21203,7 +21555,7 @@ export type BlokRevisionsQueryHookResult = ReturnType<typeof useBlokRevisionsQue
 export type BlokRevisionsLazyQueryHookResult = ReturnType<typeof useBlokRevisionsLazyQuery>;
 export type BlokRevisionsQueryResult = Apollo.QueryResult<BlokRevisionsQuery, BlokRevisionsQueryVariables>;
 export const LabCalendarDocument = gql`
-    query LabCalendar($start: DateTime!, $end: DateTime!, $agents: [ID!], $agentKinds: [AgentKind!], $identifier: String, $object: ID) {
+    query LabCalendar($start: DateTime!, $end: DateTime!, $agents: [ID!], $agentKinds: [AgentKind!], $identifier: String, $object: ID, $involving: [ID!]) {
   calendar(
     start: $start
     end: $end
@@ -21211,6 +21563,7 @@ export const LabCalendarDocument = gql`
     agentKinds: $agentKinds
     identifier: $identifier
     object: $object
+    involving: $involving
   ) {
     ...CalendarTask
   }
@@ -21235,6 +21588,7 @@ export const LabCalendarDocument = gql`
  *      agentKinds: // value for 'agentKinds'
  *      identifier: // value for 'identifier'
  *      object: // value for 'object'
+ *      involving: // value for 'involving'
  *   },
  * });
  */
@@ -22864,6 +23218,71 @@ export function useMemoryShelveLazyQuery(baseOptions?: ApolloReactHooks.LazyQuer
 export type MemoryShelveQueryHookResult = ReturnType<typeof useMemoryShelveQuery>;
 export type MemoryShelveLazyQueryHookResult = ReturnType<typeof useMemoryShelveLazyQuery>;
 export type MemoryShelveQueryResult = Apollo.QueryResult<MemoryShelveQuery, MemoryShelveQueryVariables>;
+export const PersonAgentDocument = gql`
+    query PersonAgent($id: ID!, $sub: ID!, $limit: Int = 15) {
+  agent(id: $id) {
+    id
+    resource {
+      id
+    }
+    placements(pagination: {limit: 1}, ordering: {createdAt: DESC}) {
+      ...AgentPlacement
+    }
+  }
+  waiting: tasks(
+    filters: {agent: $id, isDone: false}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    ...PersonTask
+  }
+  done: tasks(
+    filters: {agent: $id, isDone: true}
+    ordering: [{finishedAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    ...PersonTask
+  }
+  started: tasks(
+    filters: {user: $sub, rootIsnull: true, humanInduced: true}
+    ordering: [{createdAt: DESC}]
+    pagination: {limit: $limit}
+  ) {
+    ...PersonTask
+  }
+}
+    ${AgentPlacementFragmentDoc}
+${PersonTaskFragmentDoc}`;
+
+/**
+ * __usePersonAgentQuery__
+ *
+ * To run a query within a React component, call `usePersonAgentQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePersonAgentQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePersonAgentQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      sub: // value for 'sub'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function usePersonAgentQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PersonAgentQuery, PersonAgentQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PersonAgentQuery, PersonAgentQueryVariables>(PersonAgentDocument, options);
+      }
+export function usePersonAgentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PersonAgentQuery, PersonAgentQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PersonAgentQuery, PersonAgentQueryVariables>(PersonAgentDocument, options);
+        }
+export type PersonAgentQueryHookResult = ReturnType<typeof usePersonAgentQuery>;
+export type PersonAgentLazyQueryHookResult = ReturnType<typeof usePersonAgentLazyQuery>;
+export type PersonAgentQueryResult = Apollo.QueryResult<PersonAgentQuery, PersonAgentQueryVariables>;
 export const PinnedDocument = gql`
     query Pinned {
   agents(filters: {pinned: true}) {
@@ -23014,10 +23433,6 @@ export type ListResolutionsQueryResult = Apollo.QueryResult<ListResolutionsQuery
 export const RouteForecastDocument = gql`
     query RouteForecast($input: DependencyTreeInput!) {
   dependencyTree(input: $input) {
-    slots {
-      key
-      unmet
-    }
     routes {
       key
       mover
@@ -23027,6 +23442,15 @@ export const RouteForecastDocument = gql`
       total
       usable
       unmet
+      teach {
+        mover
+        implementation
+        port
+        fromSlot
+        toSlot
+        source
+        target
+      }
     }
   }
 }
@@ -23179,93 +23603,6 @@ export function useShortcutLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHoo
 export type ShortcutQueryHookResult = ReturnType<typeof useShortcutQuery>;
 export type ShortcutLazyQueryHookResult = ReturnType<typeof useShortcutLazyQuery>;
 export type ShortcutQueryResult = Apollo.QueryResult<ShortcutQuery, ShortcutQueryVariables>;
-export const ImplementationSlotParamsDocument = gql`
-    query ImplementationSlotParams($id: ID!) {
-  implementation(id: $id) {
-    id
-    slotParams {
-      key
-      extent
-      holds
-    }
-  }
-}
-    `;
-
-/**
- * __useImplementationSlotParamsQuery__
- *
- * To run a query within a React component, call `useImplementationSlotParamsQuery` and pass it any options that fit your needs.
- * When your component renders, `useImplementationSlotParamsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useImplementationSlotParamsQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useImplementationSlotParamsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>(ImplementationSlotParamsDocument, options);
-      }
-export function useImplementationSlotParamsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>(ImplementationSlotParamsDocument, options);
-        }
-export type ImplementationSlotParamsQueryHookResult = ReturnType<typeof useImplementationSlotParamsQuery>;
-export type ImplementationSlotParamsLazyQueryHookResult = ReturnType<typeof useImplementationSlotParamsLazyQuery>;
-export type ImplementationSlotParamsQueryResult = Apollo.QueryResult<ImplementationSlotParamsQuery, ImplementationSlotParamsQueryVariables>;
-export const PickableSlotsDocument = gql`
-    query PickableSlots($thing: ID, $footprint: [Float!]) {
-  slots(thing: $thing, footprint: $footprint) {
-    id
-    name
-    extent
-    seatTolerance
-    agent {
-      id
-      name
-    }
-    space {
-      id
-      reference
-    }
-  }
-}
-    `;
-
-/**
- * __usePickableSlotsQuery__
- *
- * To run a query within a React component, call `usePickableSlotsQuery` and pass it any options that fit your needs.
- * When your component renders, `usePickableSlotsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = usePickableSlotsQuery({
- *   variables: {
- *      thing: // value for 'thing'
- *      footprint: // value for 'footprint'
- *   },
- * });
- */
-export function usePickableSlotsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<PickableSlotsQuery, PickableSlotsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<PickableSlotsQuery, PickableSlotsQueryVariables>(PickableSlotsDocument, options);
-      }
-export function usePickableSlotsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PickableSlotsQuery, PickableSlotsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<PickableSlotsQuery, PickableSlotsQueryVariables>(PickableSlotsDocument, options);
-        }
-export type PickableSlotsQueryHookResult = ReturnType<typeof usePickableSlotsQuery>;
-export type PickableSlotsLazyQueryHookResult = ReturnType<typeof usePickableSlotsLazyQuery>;
-export type PickableSlotsQueryResult = Apollo.QueryResult<PickableSlotsQuery, PickableSlotsQueryVariables>;
 export const SpacesDocument = gql`
     query Spaces($pagination: OffsetPaginationInput, $filters: SpaceFilter, $ordering: [SpaceOrder!]) {
   spaces(ordering: $ordering, pagination: $pagination, filters: $filters) {
@@ -24149,6 +24486,59 @@ export function useTaskBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHo
 export type TaskBloksQueryHookResult = ReturnType<typeof useTaskBloksQuery>;
 export type TaskBloksLazyQueryHookResult = ReturnType<typeof useTaskBloksLazyQuery>;
 export type TaskBloksQueryResult = Apollo.QueryResult<TaskBloksQuery, TaskBloksQueryVariables>;
+export const SpaceTaughtRoutesDocument = gql`
+    query SpaceTaughtRoutes($id: ID!) {
+  space(id: $id) {
+    id
+    taughtRoutes {
+      id
+      handle
+      points
+      stale
+      mover {
+        id
+        name
+      }
+      fromSlot {
+        id
+        name
+      }
+      toSlot {
+        id
+        name
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useSpaceTaughtRoutesQuery__
+ *
+ * To run a query within a React component, call `useSpaceTaughtRoutesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSpaceTaughtRoutesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSpaceTaughtRoutesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useSpaceTaughtRoutesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SpaceTaughtRoutesQuery, SpaceTaughtRoutesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SpaceTaughtRoutesQuery, SpaceTaughtRoutesQueryVariables>(SpaceTaughtRoutesDocument, options);
+      }
+export function useSpaceTaughtRoutesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SpaceTaughtRoutesQuery, SpaceTaughtRoutesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SpaceTaughtRoutesQuery, SpaceTaughtRoutesQueryVariables>(SpaceTaughtRoutesDocument, options);
+        }
+export type SpaceTaughtRoutesQueryHookResult = ReturnType<typeof useSpaceTaughtRoutesQuery>;
+export type SpaceTaughtRoutesLazyQueryHookResult = ReturnType<typeof useSpaceTaughtRoutesLazyQuery>;
+export type SpaceTaughtRoutesQueryResult = Apollo.QueryResult<SpaceTaughtRoutesQuery, SpaceTaughtRoutesQueryVariables>;
 export const ThingsDocument = gql`
     query Things($search: String, $label: String) {
   agents(
@@ -24223,6 +24613,128 @@ export function useMyBookingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryH
 export type MyBookingsQueryHookResult = ReturnType<typeof useMyBookingsQuery>;
 export type MyBookingsLazyQueryHookResult = ReturnType<typeof useMyBookingsLazyQuery>;
 export type MyBookingsQueryResult = Apollo.QueryResult<MyBookingsQuery, MyBookingsQueryVariables>;
+export const ThingAgentDocument = gql`
+    query ThingAgent($id: ID!) {
+  agent(id: $id) {
+    ...ThingAgent
+  }
+}
+    ${ThingAgentFragmentDoc}`;
+
+/**
+ * __useThingAgentQuery__
+ *
+ * To run a query within a React component, call `useThingAgentQuery` and pass it any options that fit your needs.
+ * When your component renders, `useThingAgentQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useThingAgentQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useThingAgentQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ThingAgentQuery, ThingAgentQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ThingAgentQuery, ThingAgentQueryVariables>(ThingAgentDocument, options);
+      }
+export function useThingAgentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ThingAgentQuery, ThingAgentQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ThingAgentQuery, ThingAgentQueryVariables>(ThingAgentDocument, options);
+        }
+export type ThingAgentQueryHookResult = ReturnType<typeof useThingAgentQuery>;
+export type ThingAgentLazyQueryHookResult = ReturnType<typeof useThingAgentLazyQuery>;
+export type ThingAgentQueryResult = Apollo.QueryResult<ThingAgentQuery, ThingAgentQueryVariables>;
+export const ThingMovesDocument = gql`
+    query ThingMoves($agent: ID!, $limit: Int = 20) {
+  tasks(
+    filters: {agent: $agent}
+    pagination: {limit: $limit}
+    ordering: [{createdAt: DESC}]
+  ) {
+    ...ThingMove
+  }
+}
+    ${ThingMoveFragmentDoc}`;
+
+/**
+ * __useThingMovesQuery__
+ *
+ * To run a query within a React component, call `useThingMovesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useThingMovesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useThingMovesQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *      limit: // value for 'limit'
+ *   },
+ * });
+ */
+export function useThingMovesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ThingMovesQuery, ThingMovesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ThingMovesQuery, ThingMovesQueryVariables>(ThingMovesDocument, options);
+      }
+export function useThingMovesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ThingMovesQuery, ThingMovesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ThingMovesQuery, ThingMovesQueryVariables>(ThingMovesDocument, options);
+        }
+export type ThingMovesQueryHookResult = ReturnType<typeof useThingMovesQuery>;
+export type ThingMovesLazyQueryHookResult = ReturnType<typeof useThingMovesLazyQuery>;
+export type ThingMovesQueryResult = Apollo.QueryResult<ThingMovesQuery, ThingMovesQueryVariables>;
+export const ThingBookingsDocument = gql`
+    query ThingBookings($start: DateTime!, $end: DateTime!, $agent: ID!, $resource: ID, $hasResource: Boolean!) {
+  byAgent: bookings(
+    start: $start
+    end: $end
+    identifier: "@rekuest/agent"
+    object: $agent
+  ) {
+    ...ThingBooking
+  }
+  byResource: bookings(start: $start, end: $end, resource: $resource) @include(if: $hasResource) {
+    ...ThingBooking
+  }
+}
+    ${ThingBookingFragmentDoc}`;
+
+/**
+ * __useThingBookingsQuery__
+ *
+ * To run a query within a React component, call `useThingBookingsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useThingBookingsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useThingBookingsQuery({
+ *   variables: {
+ *      start: // value for 'start'
+ *      end: // value for 'end'
+ *      agent: // value for 'agent'
+ *      resource: // value for 'resource'
+ *      hasResource: // value for 'hasResource'
+ *   },
+ * });
+ */
+export function useThingBookingsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ThingBookingsQuery, ThingBookingsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ThingBookingsQuery, ThingBookingsQueryVariables>(ThingBookingsDocument, options);
+      }
+export function useThingBookingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ThingBookingsQuery, ThingBookingsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ThingBookingsQuery, ThingBookingsQueryVariables>(ThingBookingsDocument, options);
+        }
+export type ThingBookingsQueryHookResult = ReturnType<typeof useThingBookingsQuery>;
+export type ThingBookingsLazyQueryHookResult = ReturnType<typeof useThingBookingsLazyQuery>;
+export type ThingBookingsQueryResult = Apollo.QueryResult<ThingBookingsQuery, ThingBookingsQueryVariables>;
 export const ToolboxesDocument = gql`
     query Toolboxes($pagination: OffsetPaginationInput, $filters: ToolboxFilter, $ordering: [ToolboxOrder!]) {
   toolboxes(ordering: $ordering, pagination: $pagination, filters: $filters) {
