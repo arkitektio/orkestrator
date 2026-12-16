@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bodyOf, isBlank, mentionedIn } from "./body";
+import { bodyOf, isBlank, mentionNode, mentionedIn } from "./body";
 
-const mention = (key: string) => ({ type: "mention", key, value: key, children: [{ text: "" }] });
+const mention = (user: string) => mentionNode(user, user);
 
 describe("comment bodies", () => {
   it("keeps a Plate value as it is", () => {
@@ -23,6 +23,12 @@ describe("comment bodies", () => {
       { type: "blockquote", children: [mention("c")] },
     ];
     expect(mentionedIn(body)).toEqual(["b", "a", "c"]);
+  });
+
+  it("writes a mention as kursiv reads it: the sub under `user`", () => {
+    expect(mentionNode("2", "jhnnsrs")).toEqual({ type: "mention", user: "2", label: "jhnnsrs", children: [{ text: "" }] });
+    // Plate's own key/value shape names nobody: the service refuses it.
+    expect(mentionedIn([{ type: "p", children: [{ type: "mention", key: "2", value: "x", children: [{ text: "" }] }] }])).toEqual([]);
   });
 
   it("counts a mention alone as something to send", () => {
