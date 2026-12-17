@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LineageEdgeKind, LineageNodeKind, TransformKind } from "@/mikro/api/graphql";
+import { LineageEdgeKind, LineageNodeKind, Origin, TransformKind } from "@/mikro/api/graphql";
 import { LineageEdgeData, LineageNodeData, LineageState, toFlow } from "./lineageGraph";
 import { applyLineageFilter, EMPTY_FILTER, lineageFacets, NO_TASK, toggleHidden, UNKNOWN } from "./lineageFilter";
 
@@ -152,5 +152,18 @@ describe("applyLineageFilter", () => {
     expect(ids).toContain("task:1");
     expect(ids).not.toContain("task:2");
     expect(ids).not.toContain("dataset:b");
+  });
+});
+
+describe("the origin facet", () => {
+  it("tells judged, made from judged, computed and brought in apart, and hides by it", () => {
+    const state = graph();
+    state.nodes["dataset:a"] = { ...state.nodes["dataset:a"], origin: Origin.Judged, restsOnJudged: true };
+    state.nodes["dataset:b"] = { ...state.nodes["dataset:b"], origin: Origin.Computed, restsOnJudged: true };
+    const values = lineageFacets(state).find((facet) => facet.id === "origin")!.values;
+    expect(Object.fromEntries(values.map(({ value, count }) => [value, count]))).toEqual({ judged: 1, "rests-on-judged": 1, "brought-in": 2 });
+
+    const hidden = applyLineageFilter(state, toggleHidden({ ...EMPTY_FILTER, pruneUnconnected: false }, "origin", "rests-on-judged"));
+    expect(Object.keys(hidden.state.nodes).sort()).toEqual(["dataset:a", "dataset:root", "file:f"]);
   });
 });

@@ -12988,7 +12988,7 @@ type LineageEdge {
   key: ID!
 
   """
-  A derivation between containers or out of a shape, an ingest from a file, an export to one, or a shape made from a shape
+  A derivation between containers or out of a shape, an ingest from a file, an export to one, a shape made from a shape, or shapes judged on data
   """
   kind: LineageEdgeKind!
 
@@ -12998,7 +12998,7 @@ type LineageEdge {
   label: Int
 
   """
-  (DERIVATION, SHAPE_DERIVATION) COMPUTED by a function or JUDGED by a person
+  (DERIVATION, SHAPE_DERIVATION, JUDGED_ON) COMPUTED by a function or JUDGED by a person
   """
   origin: Origin
 
@@ -13006,6 +13006,9 @@ type LineageEdge {
   (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it
   """
   primary: Boolean!
+
+  """(JUDGED_ON) How many of the child's shapes were judged on the parent"""
+  shapeCount: Int
 
   """The parent's node key"""
   source: ID!
@@ -13033,12 +13036,13 @@ type LineageEdge {
 }
 
 """
-What a lineage edge records: a derivation (between containers, or from a shape to data computed along or within it), an ingest, an export, or a shape made from a shape
+What a lineage edge records: a derivation (between containers, or from a shape to data computed along or within it), an ingest, an export, a shape made from a shape, or shapes a person judged on data (only where `judgedShapes` asks)
 """
 enum LineageEdgeKind {
   DERIVATION
   EXPORT
   INGEST
+  JUDGED_ON
   SHAPE_DERIVATION
 }
 
@@ -13154,6 +13158,16 @@ type LineageNode {
   name: String!
 
   """
+  COMPUTED by a function or JUDGED by a person; a collection of drawn shapes is JUDGED. Null for what was brought in
+  """
+  origin: Origin
+
+  """
+  Whether it is JUDGED, or something it was made from is, any number of hops up -- past what this answer holds
+  """
+  restsOnJudged: Boolean!
+
+  """
   (`derivedLineage`) The steps of the path it matched, counted from 1: empty for a node a path only passes through, and for every node of `lineage`
   """
   steps: [Int!]!
@@ -13247,6 +13261,11 @@ input LineageStepInput {
 
   """Of one of these kinds"""
   kinds: [LineageNodeKind!] = null
+
+  """
+  Made from the step before it by a function (COMPUTED) or a person (JUDGED); a file's conversion is neither. A path asking for JUDGED anywhere also reaches the shapes judged on data, by their collection
+  """
+  origin: Origin = null
 }
 
 """What a step of a lineage path can ask anywhere in the organization"""
@@ -18750,6 +18769,10 @@ input ProjectOrder @oneOf {
 One version of a project's readout: its rows (a slot's members) and its measures. Values are read, never stored
 """
 type ProjectReadout {
+  """
+  Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were
+  """
+  computedOnly: Boolean!
   createdAt: DateTime!
   creator: User
   id: ID!
@@ -19240,9 +19263,9 @@ type Query {
   derivationKeys(app: String = null, release: String = null): [DerivationKeyUse!]!
 
   """
-  What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so)
+  What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so). `judgedShapes` as on `lineage`; a step asking for JUDGED implies it
   """
-  derivedLineage(depth: Int! = 8, fanout: Int! = 50, limit: Int! = 300, start: LineageRootInput!, steps: [LineageStepInput!] = null): Lineage!
+  derivedLineage(depth: Int! = 8, fanout: Int! = 50, judgedShapes: Boolean! = false, limit: Int! = 300, start: LineageRootInput!, steps: [LineageStepInput!] = null): Lineage!
 
   """
   Pairs of a source dataset and a dataset made from it -- an image and its segmentation, for training. From every dataset `sources` admits, one direct derivation hop per step, each into a dataset that step's filter admits (its app, its task, its segmentation...): the last step's datasets are the pairs. `pick` says what one source with several matches keeps. Refuses rather than cuts a pair short: too many sources or ways is an error
@@ -19436,9 +19459,9 @@ type Query {
   lensesStats(filters: LensFilter = null): LensStats!
 
   """
-  The directed lineage around one container or file: `up` hops of what it was made from and `down` hops of what was made from it, with the tasks that made each step and the files it was ingested from or exported to. One recursive walk per direction, so the cost follows the lineage and not the organization. A node whose hops were cut off -- by depth, by `fanout` per node or by `limit` overall -- says so in `hasMoreUp`/`hasMoreDown`; walk again rooted there to continue. Unlike `lineageGraph` it never turns sideways: a node's siblings appear once its parent is walked from
+  The directed lineage around one container or file: `up` hops of what it was made from and `down` hops of what was made from it, with the tasks that made each step and the files it was ingested from or exported to. One recursive walk per direction, so the cost follows the lineage and not the organization. A node whose hops were cut off -- by depth, by `fanout` per node or by `limit` overall -- says so in `hasMoreUp`/`hasMoreDown`; walk again rooted there to continue. Unlike `lineageGraph` it never turns sideways: a node's siblings appear once its parent is walked from. `judgedShapes` adds what a person drew on the data: one JUDGED_ON edge per collection holding shapes judged on one of its lenses
   """
-  lineage(down: Int! = 3, fanout: Int! = 50, limit: Int! = 300, start: LineageRootInput!, up: Int! = 1): Lineage!
+  lineage(down: Int! = 3, fanout: Int! = 50, judgedShapes: Boolean! = false, limit: Int! = 300, start: LineageRootInput!, up: Int! = 1): Lineage!
 
   """
   Walk the *derivation* edges out from one container and return its provenance component: everything this data was computed from, everything computed from it, transitively in both directions, and the edges between them. Distinct from `coordinateGraph`, which walks every edge touching a space -- a registration there drags in every other dataset registered into the same world, which is a neighbourhood rather than a lineage. Nodes are containers, not spaces: a dataset's grid, its levels and its lenses are one node in a provenance story. Kind-blind, so an UNMAPPABLE edge is included and is the point -- that is how a measurement table hangs off the mask it was measured from; filter on `kind` for the chain that actually places things. Root it at any container's coordinate system
@@ -19676,7 +19699,7 @@ type Query {
   """
   What a readout column can read for the slot's members (up to 200 looked at): down `path`, the scalar keys and table columns found where it ends, and what its next step can ask; `inside` the data, the scalar keys of the shapes that are a kind's feature, and their count (MARKS). With how many members have each
   """
-  readoutValues(inside: ReadoutInsideInput = null, path: ReadoutPathInput = null, project: ID!, slot: String = null): ReadoutValues!
+  readoutValues(computedOnly: Boolean! = false, inside: ReadoutInsideInput = null, path: ReadoutPathInput = null, project: ID!, slot: String = null): ReadoutValues!
 
   """Get a relation type by ID"""
   relationType(id: ID!): RelationType!
@@ -19920,6 +19943,10 @@ type ReadoutCellPlan {
 Readout rules nobody saved, to read before saving: its rows (a slot's members, down `path`) and its measures
 """
 input ReadoutDraftInput {
+  """
+  Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were
+  """
+  computedOnly: Boolean! = false
   measures: [ReadoutMeasureInput!]!
   path: ReadoutPathInput = null
   slot: String = null
@@ -20082,7 +20109,13 @@ type ReadoutPathStep {
 
   """The very next hop only"""
   direct: Boolean!
+
+  """What its app called the output"""
+  key: String
   kinds: [LineageNodeKind!]
+
+  """Only COMPUTED or only JUDGED"""
+  origin: Origin
 }
 
 """
@@ -20222,6 +20255,9 @@ type ReadoutTable {
 """One node on the way down a row's path"""
 type ReadoutTrailNode {
   id: ID!
+
+  """Whether a person judged it"""
+  judged: Boolean!
   kind: LineageNodeKind!
   name: String!
 }
@@ -22229,6 +22265,10 @@ input SetPositionLabelInput {
 A new version of a project's readout: its rows (a slot's members) and its measures. Its owner only
 """
 input SetProjectReadoutInput {
+  """
+  Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were
+  """
+  computedOnly: Boolean! = false
   measures: [ReadoutMeasureInput!]!
 
   """

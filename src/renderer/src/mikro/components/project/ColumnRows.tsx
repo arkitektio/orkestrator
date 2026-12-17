@@ -9,6 +9,7 @@ import { ChevronRight, Hash, MoreHorizontal, Plus, Tag, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import {
+  Origin,
   ReadoutAggregate,
   type ReadoutPathInput,
   ReadoutSource,
@@ -19,13 +20,26 @@ import {
   useReadoutValuesQuery,
 } from "../../api/graphql";
 import { featureLabel, GENERAL_FEATURE } from "../entity/features";
-import { AGGREGATE_LABELS, blankMeasure, measureKeyOf, type MeasureRow, pathInputOf, type PathRow, samePath } from "../entity/readouts";
-import type { StepOptions } from "../lineage/derivedPath";
+import {
+  acceptsFor,
+  AGGREGATE_LABELS,
+  blankMeasure,
+  measureKeyOf,
+  type MeasureRow,
+  originAsked,
+  pathInputOf,
+  type PathRow,
+  readsValue,
+  samePath,
+  variantsOf,
+  withOrigin,
+} from "../entity/readouts";
+import { ORIGIN_LABEL, type StepOptions } from "../lineage/derivedPath";
 import { KIND_LABEL } from "../lineage/lineageGraph";
 import { PathEditor } from "../lineage/PathEditor";
 
 type Feature = { key: string; label?: string | null; general?: boolean };
-type Values = { slot: string; path: PathRow; measures: MeasureRow[] };
+type Values = { slot: string; path: PathRow; measures: MeasureRow[]; computedOnly: boolean };
 
 const Pill = ({ children, dashed, className }: { children: ReactNode; dashed?: boolean; className?: string }) => (
   <span
@@ -68,16 +82,24 @@ const ValuePicker = ({
 }) => {
   const { setValue, getValues } = useFormContext<Values>();
   const name = `measures.${index}` as const;
-  const [source, sourceKey] = useWatch<Values>({ name: [`${name}.source`, `${name}.sourceKey`] }) as [ReadoutSource, string];
+  const [source, sourceKey, accepts] = useWatch<Values>({ name: [`${name}.source`, `${name}.sourceKey`, `${name}.accepts`] }) as [
+    ReadoutSource,
+    string,
+    MeasureRow["accepts"],
+  ];
+  const reads = { source, sourceKey, accepts };
+  const origin = originAsked(reads);
+  const others = variantsOf(reads).length - 1;
   const [open, setOpen] = useState(false);
   const counting = source === ReadoutSource.Marks;
   const shownKey = counting ? "how many" : sourceKey;
-  const picked = counting || sourceKey ? values.find((v) => v.source === source && (counting || v.key === sourceKey)) : undefined;
+  const picked = counting || sourceKey ? values.find((v) => readsValue(reads, v)) : undefined;
   const choose = (value: (typeof values)[number]) => {
     const row = getValues(name);
     const label = value.source === ReadoutSource.Marks ? `${row.feature} count` : labelOf(value.key);
     setValue(`${name}.source`, value.source, { shouldDirty: true });
     setValue(`${name}.sourceKey`, value.key, { shouldDirty: true });
+    setValue(`${name}.accepts`, acceptsFor(value, values), { shouldDirty: true });
     if (!row.label.trim()) setValue(`${name}.label`, label, { shouldDirty: true });
     if (!row.key.trim()) setValue(`${name}.key`, measureKeyOf(label), { shouldDirty: true });
     // A table read one value per member makes its many rows one: a mean, until someone says otherwise.
@@ -95,17 +117,18 @@ const ValuePicker = ({
         <span className="px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
         {shown.map((value) => (
           <button
-            key={`${value.source}:${value.key}`}
+            key={`${value.source}:${value.key}:${value.unit ?? ""}:${value.origin ?? ""}`}
             type="button"
             className={cn(
               "flex items-center justify-between gap-3 rounded px-2 py-1 text-left text-xs hover:bg-accent",
-              value.source === source && value.key === sourceKey && "bg-accent",
+              readsValue(reads, value) && "bg-accent",
             )}
             onClick={() => choose(value)}
           >
             <span className="truncate font-mono">{value.source === ReadoutSource.Marks ? "how many" : value.key}</span>
             <span className="shrink-0 text-muted-foreground">
               {[range(value.low, value.high), value.unit].filter(Boolean).join(" ")}
+              {value.origin && ` · ${ORIGIN_LABEL[value.origin].toLowerCase()}`}
               {" · "}
               {value.members}/{lookedAt}
             </span>
@@ -126,6 +149,8 @@ const ValuePicker = ({
         >
           {source === ReadoutSource.Scalar ? <Tag className="h-3 w-3" /> : <Hash className="h-3 w-3" />}
           <span className="truncate font-mono">{shownKey || "pick a value"}</span>
+          {origin && <span className="shrink-0 text-muted-foreground">{ORIGIN_LABEL[origin].toLowerCase()}</span>}
+          {others > 0 && <span className="shrink-0 text-muted-foreground">+{others} more</span>}
           {shownKey && !picked && !loading && <span className="text-destructive">(not found here)</span>}
         </button>
       </PopoverTrigger>
@@ -144,10 +169,18 @@ const ValuePicker = ({
   );
 };
 
-/** The rest of a column, out of the way: its key, unit, how many values make one, the plausible range. */
+const EITHER = "EITHER";
+
+/** The rest of a column, out of the way: its key, unit, how many values make one, who says so, the plausible range. */
 const More = ({ index, aggregates }: { index: number; aggregates: ReadoutAggregate[] }) => {
-  const { register, control } = useFormContext<Values>();
+  const { register, control, setValue } = useFormContext<Values>();
   const name = `measures.${index}` as const;
+  const [source, sourceKey, accepts] = useWatch<Values>({ name: [`${name}.source`, `${name}.sourceKey`, `${name}.accepts`] }) as [
+    ReadoutSource,
+    string,
+    MeasureRow["accepts"],
+  ];
+  const reads = { source, sourceKey, accepts };
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -187,6 +220,29 @@ const More = ({ index, aggregates }: { index: number; aggregates: ReadoutAggrega
             />
           </label>
         )}
+        {source === ReadoutSource.Scalar && sourceKey && (
+          <label className="grid gap-1">
+            <span className="text-muted-foreground">Who says so</span>
+            <Select
+              value={originAsked(reads) ?? EITHER}
+              onValueChange={(next) =>
+                setValue(`${name}.accepts`, withOrigin(reads, next === EITHER ? null : (next as Origin)), { shouldDirty: true })
+              }
+            >
+              <SelectTrigger className="h-8">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={EITHER}>Computed or judged</SelectItem>
+                {[Origin.Computed, Origin.Judged].map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {ORIGIN_LABEL[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+        )}
         <div className="grid gap-1">
           <span className="text-muted-foreground">Plausible from … to (warns outside)</span>
           <div className="flex items-center gap-1">
@@ -210,7 +266,7 @@ const StartPicker = ({ index, inside }: { index: number; inside: boolean }) => {
   const change = (next: string) => {
     const row = getValues(name);
     const rows = getValues("path");
-    const fresh = { source: ReadoutSource.Scalar, sourceKey: "", aggregate: ReadoutAggregate.Only };
+    const fresh = { source: ReadoutSource.Scalar, sourceKey: "", accepts: [], aggregate: ReadoutAggregate.Only };
     if (next === "INSIDE") {
       setValue(name, { ...row, ...fresh, within: ReadoutWithin.Inside, kind: null, feature: GENERAL_FEATURE, path: null }, { shouldDirty: true });
     } else {
@@ -238,14 +294,14 @@ const StartPicker = ({ index, inside }: { index: number; inside: boolean }) => {
 const useInsideColumn = (index: number, project: string) => {
   const name = `measures.${index}` as const;
   const [searchKinds] = useEntityKindOptionsLazyQuery();
-  const [kind, feature, source, slot] = useWatch<Values>({
-    name: [`${name}.kind`, `${name}.feature`, `${name}.source`, "slot"],
-  }) as [string | null, string, ReadoutSource, string];
+  const [kind, feature, source, slot, computedOnly] = useWatch<Values>({
+    name: [`${name}.kind`, `${name}.feature`, `${name}.source`, "slot", "computedOnly"],
+  }) as [string | null, string, ReadoutSource, string, boolean];
   const { setValue } = useFormContext<Values>();
   const { data: kindData } = useKindFeaturesQuery({ variables: { id: kind ?? "" }, skip: !kind });
   const featuresOfKind = kindData?.entityKind.features ?? [];
   const { data, previousData, loading } = useReadoutValuesQuery({
-    variables: { project, slot: slot === "__first__" ? undefined : slot, inside: { kind: kind ?? "", feature } },
+    variables: { project, slot: slot === "__first__" ? undefined : slot, inside: { kind: kind ?? "", feature }, computedOnly },
     skip: !kind,
     fetchPolicy: "cache-and-network",
   });
@@ -291,12 +347,12 @@ const useInsideColumn = (index: number, project: string) => {
 const usePathColumn = (index: number, project: string, features: Feature[]) => {
   const { control, setValue } = useFormContext<Values>();
   const name = `measures.${index}` as const;
-  const [rowPath, slot] = useWatch<Values>({ name: ["path", "slot"] }) as [PathRow, string];
+  const [rowPath, slot, computedOnly] = useWatch<Values>({ name: ["path", "slot", "computedOnly"] }) as [PathRow, string, boolean];
   const [path, source] = useWatch<Values>({ name: [`${name}.path`, `${name}.source`] }) as [PathRow, ReadoutSource];
   const input: ReadoutPathInput = useMemo(() => pathInputOf(path), [path]);
   const settled = useDebounce(JSON.stringify(input), 300);
   const { data, previousData, loading } = useReadoutValuesQuery({
-    variables: { project, slot: slot === "__first__" ? undefined : slot, path: JSON.parse(settled) as ReadoutPathInput },
+    variables: { project, slot: slot === "__first__" ? undefined : slot, path: JSON.parse(settled) as ReadoutPathInput, computedOnly },
     fetchPolicy: "cache-and-network",
   });
   const got = (data ?? previousData)?.readoutValues;

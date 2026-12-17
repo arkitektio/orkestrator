@@ -8,6 +8,7 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { Form } from "@/core/ui/form";
 import { PageAction } from "@/core/ui/page-action";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
+import { Switch } from "@/core/ui/switch";
 import { useDebounce } from "@/core/util/hooks/use-debounce";
 import { cn } from "@/core/util/utils";
 import { AttributeServiceProvider } from "@/mikro/lib/attributes/AttributeServiceProvider";
@@ -59,7 +60,7 @@ import { MIKRO_HELP } from "../help";
 import { MikroArrayDataset, MikroEvent, MikroTableDataset } from "../linkers";
 
 type Project = NonNullable<ProjectReadoutsQuery["project"]>;
-type Values = { slot: string; path: PathRow; measures: MeasureRow[] };
+type Values = { slot: string; path: PathRow; measures: MeasureRow[]; computedOnly: boolean };
 type Picked = { entity: string; index: number; measure: string | null };
 
 const PREVIEW_ROWS = 50;
@@ -90,6 +91,7 @@ const draftOf = (values: Values): { draft?: ReadoutDraftInput; problem?: string 
         slot: values.slot === FIRST_SLOT ? undefined : values.slot,
         measures: readyColumns(values).map(inputOf),
         path: usesPath(values) ? pathInputOf(values.path) : undefined,
+        computedOnly: values.computedOnly,
       },
     };
   } catch (error) {
@@ -170,6 +172,7 @@ const Provenance = ({ shown, picked, form }: { shown: ShownRow[]; picked: Picked
                 <span className="text-muted-foreground">{index === 0 ? "measured" : index === found.trail.length - 1 ? "read" : "then"}</span>
                 <TrailNode node={node} />
                 <span className="text-muted-foreground">({KIND_LABEL[node.kind]})</span>
+                {node.judged && <Chip title="A person judged it">judged</Chip>}
               </li>
             ))}
           </ol>
@@ -342,6 +345,15 @@ const RowRule = ({
             )}
           />
         </span>
+        <label className="flex items-center gap-2">
+          <Controller
+            control={form.control}
+            name="computedOnly"
+            render={({ field }) => <Switch size="sm" checked={field.value} onCheckedChange={field.onChange} />}
+          />
+          Leave out anything that rests on a judgement
+          <span className="text-xs text-muted-foreground">(every column too)</span>
+        </label>
       </div>
       <div className="max-w-md">
         <GraphQLSearchField
@@ -367,6 +379,7 @@ const Builder = ({ project }: { project: Project }) => {
       slot: startSlot,
       path: startPath,
       measures: current ? current.measures.map((m) => columnOf(m, startPath)) : [],
+      computedOnly: current?.computedOnly ?? false,
     },
   });
   const values = useWatch({ control: form.control }) as Values;

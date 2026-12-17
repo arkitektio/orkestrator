@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LineageEdgeKind, LineageNodeKind } from "@/mikro/api/graphql";
+import { LineageEdgeKind, LineageNodeKind, Origin } from "@/mikro/api/graphql";
 import { derivedLink, matchesOf, parsePath, serializePath, stepInputs, stepOptions, stepSummary } from "./derivedPath";
 import { LineageNodeData, LineageState } from "./lineageGraph";
 
@@ -22,20 +22,20 @@ const node = (key: string, kind: LineageNodeKind, app: string | null): LineageNo
 
 describe("the path in the URL", () => {
   it("survives a round trip and drops what it cannot read", () => {
-    const steps = [{ action: "sha-seg" }, { app: "openuc", kinds: [LineageNodeKind.TableDataset], direct: true }];
+    const steps = [{ action: "sha-seg" }, { app: "openuc", kinds: [LineageNodeKind.TableDataset], direct: true }, { origin: Origin.Judged, key: "mask" }];
     expect(parsePath(serializePath(steps))).toEqual(steps);
     expect(serializePath([])).toBeNull();
     expect(parsePath("not json")).toEqual([]);
     expect(parsePath('{"app":"x"}')).toEqual([]);
-    expect(parsePath('[{"kinds":["NOPE","TABLE_DATASET"],"direct":"yes"}]')).toEqual([
+    expect(parsePath('[{"kinds":["NOPE","TABLE_DATASET"],"direct":"yes","origin":"GUESSED"}]')).toEqual([
       { kinds: [LineageNodeKind.TableDataset] },
     ]);
   });
 
   it("asks the server with every field spelled out", () => {
     expect(stepInputs([{}, { action: "a", kinds: [], direct: true }])).toEqual([
-      { app: null, action: null, kinds: null, direct: false },
-      { app: null, action: "a", kinds: null, direct: true },
+      { app: null, action: null, kinds: null, direct: false, origin: null, key: null },
+      { app: null, action: "a", kinds: null, direct: true, origin: null, key: null },
     ]);
   });
 
@@ -82,6 +82,7 @@ describe("what a step can ask", () => {
     expect(stepSummary({}, options)).toBe("Anything");
     expect(stepSummary({ action: "sha-seg", kinds: [LineageNodeKind.TableDataset] }, options)).toBe("Segment cells · Table");
     expect(stepSummary({ app: "gone" }, options)).toBe("made with gone");
+    expect(stepSummary({ kinds: [LineageNodeKind.TableDataset], origin: Origin.Judged }, options)).toBe("Table · judged");
   });
 
   it("finds what the last step matched", () => {

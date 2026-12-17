@@ -1,5 +1,5 @@
 import type { FilterOption } from "@/core/ui/filter-bar";
-import { LineageNodeKind, type LineageStepInput } from "@/mikro/api/graphql";
+import { LineageNodeKind, Origin, type LineageStepInput } from "@/mikro/api/graphql";
 import { lineageFacets, UNKNOWN } from "./lineageFilter";
 import { KIND_LABEL, KIND_SEGMENT, type LineageState } from "./lineageGraph";
 
@@ -17,13 +17,22 @@ export type PathStep = {
   action?: string;
   kinds?: LineageNodeKind[];
   direct?: boolean;
+  /** Only what a function computed, or only what a person judged. */
+  origin?: Origin;
+  /** What its app called the output (`mask`). */
+  key?: string;
 };
 
 const KINDS = new Set<string>(Object.values(LineageNodeKind));
 
+export const ORIGIN_LABEL: Record<Origin, string> = {
+  [Origin.Computed]: "Computed",
+  [Origin.Judged]: "Judged",
+};
+
 const readStep = (raw: unknown): PathStep | null => {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const { app, action, kinds, direct } = raw as Record<string, unknown>;
+  const { app, action, kinds, direct, origin, key } = raw as Record<string, unknown>;
   const step: PathStep = {};
   if (typeof app === "string" && app) step.app = app;
   if (typeof action === "string" && action) step.action = action;
@@ -32,6 +41,8 @@ const readStep = (raw: unknown): PathStep | null => {
     if (known.length > 0) step.kinds = known;
   }
   if (direct === true) step.direct = true;
+  if (origin === Origin.Computed || origin === Origin.Judged) step.origin = origin;
+  if (typeof key === "string" && key) step.key = key;
   return step;
 };
 
@@ -58,6 +69,8 @@ export const stepInputs = (steps: PathStep[]): LineageStepInput[] =>
     action: step.action ?? null,
     kinds: step.kinds && step.kinds.length > 0 ? step.kinds : null,
     direct: step.direct ?? false,
+    origin: step.origin ?? null,
+    key: step.key ?? null,
   }));
 
 export type StepOptions = {
@@ -96,11 +109,14 @@ export const stepSummary = (step: PathStep, options: StepOptions): string => {
   if (step.kinds && step.kinds.length > 0) {
     parts.push(step.kinds.map((kind) => KIND_LABEL[kind] ?? kind).join(" or "));
   }
+  if (step.key) parts.push(`“${step.key}”`);
+  if (step.origin) parts.push(ORIGIN_LABEL[step.origin].toLowerCase());
   return parts.length > 0 ? parts.join(" · ") : "Anything";
 };
 
 /** Whether a step asks anything at all. */
-export const isOpenStep = (step: PathStep) => !step.app && !step.action && !(step.kinds && step.kinds.length > 0);
+export const isOpenStep = (step: PathStep) =>
+  !step.app && !step.action && !(step.kinds && step.kinds.length > 0) && !step.origin && !step.key;
 
 /** The nodes the last step matched: what the path finds. */
 export const matchesOf = (nodes: { key: string; steps: number[] }[], steps: PathStep[]) =>

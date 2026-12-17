@@ -9775,14 +9775,16 @@ export type LineageEdge = {
   annotationRelation?: Maybe<AnnotationRelation>;
   /** Unique within the lineage and stable across walks */
   key: Scalars['ID']['output'];
-  /** A derivation between containers or out of a shape, an ingest from a file, an export to one, or a shape made from a shape */
+  /** A derivation between containers or out of a shape, an ingest from a file, an export to one, a shape made from a shape, or shapes judged on data */
   kind: LineageEdgeKind;
   /** (DERIVATION from a shape) The label value the shape became in the child, when the child is a label map of shapes */
   label?: Maybe<Scalars['Int']['output']>;
-  /** (DERIVATION, SHAPE_DERIVATION) COMPUTED by a function or JUDGED by a person */
+  /** (DERIVATION, SHAPE_DERIVATION, JUDGED_ON) COMPUTED by a function or JUDGED by a person */
   origin?: Maybe<Origin>;
   /** (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it */
   primary: Scalars['Boolean']['output'];
+  /** (JUDGED_ON) How many of the child's shapes were judged on the parent */
+  shapeCount?: Maybe<Scalars['Int']['output']>;
   /** The parent's node key */
   source: Scalars['ID']['output'];
   /** The parent's lens this step was computed from -- the one whose space a derivation lands in, the whole lens for an export -- always one of the parent's `lenses`. Null when the parent is a file */
@@ -9797,11 +9799,12 @@ export type LineageEdge = {
   valueRelation?: Maybe<ValueRelation>;
 };
 
-/** What a lineage edge records: a derivation (between containers, or from a shape to data computed along or within it), an ingest, an export, or a shape made from a shape */
+/** What a lineage edge records: a derivation (between containers, or from a shape to data computed along or within it), an ingest, an export, a shape made from a shape, or shapes a person judged on data (only where `judgedShapes` asks) */
 export enum LineageEdgeKind {
   Derivation = 'DERIVATION',
   Export = 'EXPORT',
   Ingest = 'INGEST',
+  JudgedOn = 'JUDGED_ON',
   ShapeDerivation = 'SHAPE_DERIVATION'
 }
 
@@ -9864,6 +9867,10 @@ export type LineageNode = {
   levels: Scalars['Int']['output'];
   /** Its name; a mesh or network collection without one is named by its store's key */
   name: Scalars['String']['output'];
+  /** COMPUTED by a function or JUDGED by a person; a collection of drawn shapes is JUDGED. Null for what was brought in */
+  origin?: Maybe<Origin>;
+  /** Whether it is JUDGED, or something it was made from is, any number of hops up -- past what this answer holds */
+  restsOnJudged: Scalars['Boolean']['output'];
   /** (`derivedLineage`) The steps of the path it matched, counted from 1: empty for a node a path only passes through, and for every node of `lineage` */
   steps: Array<Scalars['Int']['output']>;
   /** The task it was created through, if any: a rekuest task ID. Null for a mesh or network collection, which do not record one */
@@ -9932,6 +9939,8 @@ export type LineageStepInput = {
   key?: InputMaybe<Scalars['DerivationKey']['input']>;
   /** Of one of these kinds */
   kinds?: InputMaybe<Array<LineageNodeKind>>;
+  /** Made from the step before it by a function (COMPUTED) or a person (JUDGED); a file's conversion is neither. A path asking for JUDGED anywhere also reaches the shapes judged on data, by their collection */
+  origin?: InputMaybe<Origin>;
 };
 
 /** What a step of a lineage path can ask anywhere in the organization */
@@ -15019,6 +15028,8 @@ export type ProjectOrder =
 /** One version of a project's readout: its rows (a slot's members) and its measures. Values are read, never stored */
 export type ProjectReadout = {
   __typename?: 'ProjectReadout';
+  /** Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were */
+  computedOnly: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   creator?: Maybe<User>;
   id: Scalars['ID']['output'];
@@ -15335,7 +15346,7 @@ export type Query = {
   dataArrays: Array<DataArray>;
   /** The keys apps created derived data with, per app release, with the kinds and actions behind each: the vocabulary a filter's or a lineage step's `key` names. Computed from the data on every read */
   derivationKeys: Array<DerivationKeyUse>;
-  /** What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so) */
+  /** What was made from one container or file along a path: the graph `lineage` draws (`up: 0`), of only the nodes on a way down from it that meets `steps` in order -- each step's matches (`LineageNode.steps`) and every node between them -- with every edge among them. A step matches a node any number of hops below the previous step's (unless `direct`), so a file's conversion or a pyramid level in between needs no step of its own. No steps: everything made from it. `depth` bounds the whole way, `limit` the nodes drawn (nearest first; `truncated` says so). `judgedShapes` as on `lineage`; a step asking for JUDGED implies it */
   derivedLineage: Lineage;
   /** Pairs of a source dataset and a dataset made from it -- an image and its segmentation, for training. From every dataset `sources` admits, one direct derivation hop per step, each into a dataset that step's filter admits (its app, its task, its segmentation...): the last step's datasets are the pairs. `pick` says what one source with several matches keeps. Refuses rather than cuts a pair short: too many sources or ways is an error */
   derivedPairs: Array<DerivedPair>;
@@ -15423,7 +15434,7 @@ export type Query = {
   lenses: Array<Lens>;
   /** Get statistics about lenses: counts and time-bucketed series over the lenses of the current organization */
   lensesStats: LensStats;
-  /** The directed lineage around one container or file: `up` hops of what it was made from and `down` hops of what was made from it, with the tasks that made each step and the files it was ingested from or exported to. One recursive walk per direction, so the cost follows the lineage and not the organization. A node whose hops were cut off -- by depth, by `fanout` per node or by `limit` overall -- says so in `hasMoreUp`/`hasMoreDown`; walk again rooted there to continue. Unlike `lineageGraph` it never turns sideways: a node's siblings appear once its parent is walked from */
+  /** The directed lineage around one container or file: `up` hops of what it was made from and `down` hops of what was made from it, with the tasks that made each step and the files it was ingested from or exported to. One recursive walk per direction, so the cost follows the lineage and not the organization. A node whose hops were cut off -- by depth, by `fanout` per node or by `limit` overall -- says so in `hasMoreUp`/`hasMoreDown`; walk again rooted there to continue. Unlike `lineageGraph` it never turns sideways: a node's siblings appear once its parent is walked from. `judgedShapes` adds what a person drew on the data: one JUDGED_ON edge per collection holding shapes judged on one of its lenses */
   lineage: Lineage;
   /** Walk the *derivation* edges out from one container and return its provenance component: everything this data was computed from, everything computed from it, transitively in both directions, and the edges between them. Distinct from `coordinateGraph`, which walks every edge touching a space -- a registration there drags in every other dataset registered into the same world, which is a neighbourhood rather than a lineage. Nodes are containers, not spaces: a dataset's grid, its levels and its lenses are one node in a provenance story. Kind-blind, so an UNMAPPABLE edge is included and is the point -- that is how a measurement table hangs off the mask it was measured from; filter on `kind` for the chain that actually places things. Root it at any container's coordinate system */
   lineageGraph: LineageGraph;
@@ -15852,6 +15863,7 @@ export type QueryDerivationKeysArgs = {
 export type QueryDerivedLineageArgs = {
   depth?: Scalars['Int']['input'];
   fanout?: Scalars['Int']['input'];
+  judgedShapes?: Scalars['Boolean']['input'];
   limit?: Scalars['Int']['input'];
   start: LineageRootInput;
   steps?: InputMaybe<Array<LineageStepInput>>;
@@ -16132,6 +16144,7 @@ export type QueryLensesStatsArgs = {
 export type QueryLineageArgs = {
   down?: Scalars['Int']['input'];
   fanout?: Scalars['Int']['input'];
+  judgedShapes?: Scalars['Boolean']['input'];
   limit?: Scalars['Int']['input'];
   start: LineageRootInput;
   up?: Scalars['Int']['input'];
@@ -16422,6 +16435,7 @@ export type QueryReadoutTableArgs = {
 
 
 export type QueryReadoutValuesArgs = {
+  computedOnly?: Scalars['Boolean']['input'];
   inside?: InputMaybe<ReadoutInsideInput>;
   path?: InputMaybe<ReadoutPathInput>;
   project: Scalars['ID']['input'];
@@ -16703,6 +16717,8 @@ export type ReadoutCellPlan = {
 
 /** Readout rules nobody saved, to read before saving: its rows (a slot's members, down `path`) and its measures */
 export type ReadoutDraftInput = {
+  /** Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were */
+  computedOnly?: Scalars['Boolean']['input'];
   measures: Array<ReadoutMeasureInput>;
   path?: InputMaybe<ReadoutPathInput>;
   slot?: InputMaybe<Scalars['String']['input']>;
@@ -16815,7 +16831,11 @@ export type ReadoutPathStep = {
   app?: Maybe<Scalars['String']['output']>;
   /** The very next hop only */
   direct: Scalars['Boolean']['output'];
+  /** What its app called the output */
+  key?: Maybe<Scalars['String']['output']>;
   kinds?: Maybe<Array<LineageNodeKind>>;
+  /** Only COMPUTED or only JUDGED */
+  origin?: Maybe<Origin>;
 };
 
 /** Which table a readout's row path reads when it ends at several: ONLY warns and reads none, FIRST the oldest, LATEST the newest */
@@ -16926,6 +16946,8 @@ export type ReadoutTable = {
 export type ReadoutTrailNode = {
   __typename?: 'ReadoutTrailNode';
   id: Scalars['ID']['output'];
+  /** Whether a person judged it */
+  judged: Scalars['Boolean']['output'];
   kind: LineageNodeKind;
   name: Scalars['String']['output'];
 };
@@ -18431,6 +18453,8 @@ export type SetPositionLabelInput = {
 
 /** A new version of a project's readout: its rows (a slot's members) and its measures. Its owner only */
 export type SetProjectReadoutInput = {
+  /** Leave out every value, table and mark a person judged or that was made from something judged, however far up. The cells and rows say how many were */
+  computedOnly?: Scalars['Boolean']['input'];
   measures: Array<ReadoutMeasureInput>;
   /** Its rows as a path down each member's measured data, to the table its TABLE columns read */
   path?: InputMaybe<ReadoutPathInput>;
@@ -24131,12 +24155,12 @@ export type NetworkCollectionFragment = { __typename?: 'NetworkCollection', id: 
 
 export type ProvenanceEntryFragment = { __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> };
 
-export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null, path?: (
+export type ReadoutMeasureFragment = { __typename?: 'ReadoutMeasure', key: string, label?: string | null, description?: string | null, feature: string, source: ReadoutSource, sourceKey?: string | null, protocol?: string | null, unit?: string | null, aggregate: ReadoutAggregate, within: ReadoutWithin, kind?: string | null, accepts: Array<{ __typename?: 'ReadoutScalarVariant', key: string, origin?: Origin | null, creator?: string | null, app?: string | null }>, range?: { __typename?: 'ReadoutRange', min?: number | null, max?: number | null } | null, path?: (
     { __typename?: 'ReadoutPath' }
     & ReadoutPathFragment
   ) | null };
 
-export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, creator?: { __typename?: 'User', sub: string } | null, measures: Array<(
+export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string, version: number, slot?: string | null, createdAt: any, computedOnly: boolean, creator?: { __typename?: 'User', sub: string } | null, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
   )>, path?: (
@@ -24144,9 +24168,9 @@ export type ProjectReadoutFragment = { __typename?: 'ProjectReadout', id: string
     & ReadoutPathFragment
   ) | null };
 
-export type ReadoutPathFragment = { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean }> };
+export type ReadoutPathFragment = { __typename?: 'ReadoutPath', feature: string, protocol?: string | null, pick: ReadoutPick, steps: Array<{ __typename?: 'ReadoutPathStep', app?: string | null, action?: string | null, kinds?: Array<LineageNodeKind> | null, direct: boolean, origin?: Origin | null, key?: string | null }> };
 
-export type ReadoutCandidateFragment = { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string }> };
+export type ReadoutCandidateFragment = { __typename?: 'ReadoutCandidate', id: string, name: string, app?: string | null, version?: string | null, createdAt: any, table?: { __typename?: 'TableDataset', id: string, name: string, columns: Array<{ __typename?: 'Column', name: string, unit?: any | null, role: ColumnRole, axisType?: AxisType | null }> } | null, event?: { __typename?: 'Event', id: string, name?: string | null, start?: any | null } | null, trail: Array<{ __typename?: 'ReadoutTrailNode', kind: LineageNodeKind, id: string, name: string, judged: boolean }> };
 
 export type ReadoutRowPlanFragment = { __typename?: 'ReadoutRowPlan', store: string, sql: string, found: (
     { __typename?: 'ReadoutCandidate' }
@@ -30271,7 +30295,7 @@ export type GetLensNamesQueryVariables = Exact<{
 
 export type GetLensNamesQuery = { __typename?: 'Query', lenses: Array<{ __typename?: 'AnnotationLens', id: string, name?: string | null } | { __typename?: 'ArrayLens', id: string, name?: string | null } | { __typename?: 'FixtureLens', id: string, name?: string | null } | { __typename?: 'MeshLens', id: string, name?: string | null } | { __typename?: 'NetworkLens', id: string, name?: string | null } | { __typename?: 'SparseLens', id: string, name?: string | null } | { __typename?: 'TableLens', id: string, name?: string | null }> };
 
-export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, steps: Array<number>, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
+export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, origin?: Origin | null, restsOnJudged: boolean, steps: Array<number>, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, origin?: Origin | null, shapeCount?: number | null, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
 
 export type GetLineageQueryVariables = Exact<{
   start: LineageRootInput;
@@ -30550,10 +30574,11 @@ export type ReadoutValuesQueryVariables = Exact<{
   slot?: InputMaybe<Scalars['String']['input']>;
   path?: InputMaybe<ReadoutPathInput>;
   inside?: InputMaybe<ReadoutInsideInput>;
+  computedOnly?: Scalars['Boolean']['input'];
 }>;
 
 
-export type ReadoutValuesQuery = { __typename?: 'Query', readoutValues: { __typename?: 'ReadoutValues', lookedAt: number, options: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> }, values: Array<{ __typename?: 'ReadoutValueOption', source: ReadoutSource, key: string, unit?: string | null, members: number, low?: number | null, high?: number | null }> } };
+export type ReadoutValuesQuery = { __typename?: 'Query', readoutValues: { __typename?: 'ReadoutValues', lookedAt: number, options: { __typename?: 'ReadoutPathOptions', apps: Array<string>, kinds: Array<LineageNodeKind> }, values: Array<{ __typename?: 'ReadoutValueOption', source: ReadoutSource, key: string, unit?: string | null, members: number, low?: number | null, high?: number | null, origin?: Origin | null }> } };
 
 export type RelationTypesQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
@@ -33600,6 +33625,8 @@ export const ReadoutPathFragmentDoc = gql`
     action
     kinds
     direct
+    origin
+    key
   }
   pick
 }
@@ -33612,6 +33639,12 @@ export const ReadoutMeasureFragmentDoc = gql`
   feature
   source
   sourceKey
+  accepts {
+    key
+    origin
+    creator
+    app
+  }
   protocol
   unit
   aggregate
@@ -35046,6 +35079,7 @@ export const ProjectReadoutFragmentDoc = gql`
   path {
     ...ReadoutPath
   }
+  computedOnly
 }
     ${ReadoutMeasureFragmentDoc}
 ${ReadoutPathFragmentDoc}`;
@@ -35075,6 +35109,7 @@ export const ReadoutCandidateFragmentDoc = gql`
     kind
     id
     name
+    judged
   }
 }
     `;
@@ -36621,6 +36656,8 @@ export const LineageGraphFragmentDoc = gql`
       clientId
     }
     creator
+    origin
+    restsOnJudged
     steps
   }
   edges {
@@ -36634,6 +36671,8 @@ export const LineageGraphFragmentDoc = gql`
     annotationId
     annotationRelation
     primary
+    origin
+    shapeCount
     sourceLens
     action {
       id
@@ -51500,7 +51539,14 @@ export type GetLensNamesLazyQueryHookResult = ReturnType<typeof useGetLensNamesL
 export type GetLensNamesQueryResult = Apollo.QueryResult<GetLensNamesQuery, GetLensNamesQueryVariables>;
 export const GetLineageDocument = gql`
     query GetLineage($start: LineageRootInput!, $up: Int! = 1, $down: Int! = 3, $limit: Int! = 300, $fanout: Int! = 50) {
-  lineage(start: $start, up: $up, down: $down, limit: $limit, fanout: $fanout) {
+  lineage(
+    start: $start
+    up: $up
+    down: $down
+    limit: $limit
+    fanout: $fanout
+    judgedShapes: true
+  ) {
     ...LineageGraph
   }
 }
@@ -51539,7 +51585,12 @@ export type GetLineageLazyQueryHookResult = ReturnType<typeof useGetLineageLazyQ
 export type GetLineageQueryResult = Apollo.QueryResult<GetLineageQuery, GetLineageQueryVariables>;
 export const DerivedLineageDocument = gql`
     query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8) {
-  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth) {
+  lineage: derivedLineage(
+    start: $start
+    steps: $steps
+    depth: $depth
+    judgedShapes: true
+  ) {
     ...LineageGraph
   }
 }
@@ -52219,8 +52270,14 @@ export type BlindingLeaksQueryHookResult = ReturnType<typeof useBlindingLeaksQue
 export type BlindingLeaksLazyQueryHookResult = ReturnType<typeof useBlindingLeaksLazyQuery>;
 export type BlindingLeaksQueryResult = Apollo.QueryResult<BlindingLeaksQuery, BlindingLeaksQueryVariables>;
 export const ReadoutValuesDocument = gql`
-    query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput, $inside: ReadoutInsideInput) {
-  readoutValues(project: $project, slot: $slot, path: $path, inside: $inside) {
+    query ReadoutValues($project: ID!, $slot: String, $path: ReadoutPathInput, $inside: ReadoutInsideInput, $computedOnly: Boolean! = false) {
+  readoutValues(
+    project: $project
+    slot: $slot
+    path: $path
+    inside: $inside
+    computedOnly: $computedOnly
+  ) {
     options {
       apps
       kinds
@@ -52232,6 +52289,7 @@ export const ReadoutValuesDocument = gql`
       members
       low
       high
+      origin
     }
     lookedAt
   }
@@ -52254,6 +52312,7 @@ export const ReadoutValuesDocument = gql`
  *      slot: // value for 'slot'
  *      path: // value for 'path'
  *      inside: // value for 'inside'
+ *      computedOnly: // value for 'computedOnly'
  *   },
  * });
  */

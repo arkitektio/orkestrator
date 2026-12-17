@@ -36,8 +36,9 @@ const Editor = ({ project }: { project: Project }) => {
             project: project.id,
             slot: values.slot === FIRST ? undefined : values.slot,
             measures: filledRows(values.measures).map(inputOf),
-            // The rows' path is built on the table page; this keeps it.
+            // The rows' path and what is left out are set on the table page; this keeps them.
             path: project.readout?.path ? pathInputOf(pathRowOf(project.readout.path)) : undefined,
+            computedOnly: project.readout?.computedOnly ?? false,
           },
         },
       }),

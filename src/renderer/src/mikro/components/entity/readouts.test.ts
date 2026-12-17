@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { ReadoutAggregate, ReadoutSource, ReadoutWithin } from "../../api/graphql";
-import { blankMeasure, cellText, defaultsMissing, filledRows, inputOf, measureKeyOf, rowOf } from "./readouts";
+import {
+  Origin,
+  ReadoutAggregate,
+  type ReadoutMeasureFragment,
+  ReadoutPick,
+  ReadoutSource,
+  ReadoutWithin,
+} from "../../api/graphql";
+import {
+  acceptsFor,
+  blankMeasure,
+  cellText,
+  defaultsMissing,
+  filledRows,
+  inputOf,
+  measureKeyOf,
+  originAsked,
+  readsValue,
+  rowOf,
+  withOrigin,
+} from "./readouts";
 
 describe("readout measures", () => {
   it("makes a key of what was typed, and an input of a row", () => {
@@ -49,24 +68,25 @@ describe("readout measures", () => {
       feature: "ais",
       source: ReadoutSource.Scalar,
       sourceKey: "ais_suite/ais_length",
+      accepts: [],
       protocol: "7",
       unit: "µm",
       aggregate: ReadoutAggregate.Mean,
       range: { min: 10, max: null },
     };
     const input = inputOf(rowOf(stored));
-    expect(input).toMatchObject({ ...stored, range: { min: 10, max: null } });
+    expect(input).toMatchObject({ ...stored, accepts: undefined, range: { min: 10, max: null } });
     expect(filledRows([blankMeasure(), rowOf(stored)])).toHaveLength(1);
   });
 
   it("suggests the kinds' defaults a readout lacks, each once", () => {
-    const length = { ...rowOf({ key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, aggregate: ReadoutAggregate.Only }) };
+    const length = { ...rowOf({ key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, accepts: [], aggregate: ReadoutAggregate.Only }) };
     const kinds = [
-      { measures: [{ key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, aggregate: ReadoutAggregate.Only }] },
+      { measures: [{ key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, accepts: [], aggregate: ReadoutAggregate.Only }] },
       {
         measures: [
-          { key: "soma_area", feature: "soma", source: ReadoutSource.Scalar, aggregate: ReadoutAggregate.Only },
-          { key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, aggregate: ReadoutAggregate.Mean },
+          { key: "soma_area", feature: "soma", source: ReadoutSource.Scalar, accepts: [], aggregate: ReadoutAggregate.Only },
+          { key: "ais_length", feature: "ais", source: ReadoutSource.Scalar, accepts: [], aggregate: ReadoutAggregate.Mean },
         ],
       },
     ];
@@ -80,5 +100,52 @@ describe("readout measures", () => {
     expect(cellText({ value: 3 })).toBe("3");
     expect(cellText({ code: "KO", value: null })).toBe("KO");
     expect(cellText({ value: null })).toBeNull();
+  });
+});
+
+const measure = (more: Partial<ReadoutMeasureFragment> = {}): ReadoutMeasureFragment => ({
+  key: "clusters",
+  feature: "ais",
+  source: ReadoutSource.Scalar,
+  sourceKey: "org/clusters",
+  accepts: [],
+  aggregate: ReadoutAggregate.Only,
+  within: ReadoutWithin.Self,
+  ...more,
+});
+const value = (origin: Origin, key = "org/clusters") => ({ source: ReadoutSource.Scalar, key, members: 1, origin });
+
+describe("saving a readout as it was read", () => {
+  it("keeps the variants a column reads, and what its path's steps ask", () => {
+    const accepts = [
+      { key: "org/clusters", origin: Origin.Judged, creator: "7" },
+      { key: "ais_suite/n_clusters", app: "ais" },
+    ];
+    const steps = [{ direct: false, origin: Origin.Judged, key: "mask" }];
+    const input = inputOf(rowOf(measure({ accepts, path: { feature: "ais", steps, pick: ReadoutPick.Only } })));
+    expect(input.accepts).toEqual(accepts);
+    expect(input.path?.steps?.[0]).toMatchObject({ origin: Origin.Judged, key: "mask" });
+    expect(inputOf(rowOf(measure())).accepts).toBeUndefined();
+  });
+
+  it("reads a key typed over its variants, not the variants", () => {
+    const row = { ...rowOf(measure({ accepts: [{ key: "org/clusters", origin: Origin.Judged }] })), sourceKey: "org/length" };
+    expect(inputOf(row)).toMatchObject({ sourceKey: "org/length", accepts: undefined });
+  });
+});
+
+describe("who says a column's value", () => {
+  it("is kept on picking a value only where the key was found both ways", () => {
+    const both = [value(Origin.Computed), value(Origin.Judged)];
+    expect(acceptsFor(both[1], both)).toEqual([{ key: "org/clusters", origin: Origin.Judged }]);
+    expect(acceptsFor(both[1], [both[1], value(Origin.Computed, "org/length")])).toEqual([]);
+  });
+
+  it("is set for every variant, and either way is no variant at all", () => {
+    const row = rowOf(measure());
+    const judged = { ...row, accepts: withOrigin(row, Origin.Judged) };
+    expect(originAsked(judged)).toBe(Origin.Judged);
+    expect([readsValue(judged, value(Origin.Judged)), readsValue(judged, value(Origin.Computed))]).toEqual([true, false]);
+    expect(withOrigin(judged, null)).toEqual([]);
   });
 });

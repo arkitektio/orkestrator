@@ -1,5 +1,6 @@
 import {
   type KindMeasuresFragment,
+  Origin,
   type ProjectReadoutsQuery,
   ReadoutAggregate,
   type ReadoutMeasureFragment,
@@ -7,11 +8,16 @@ import {
   type ReadoutPathFragment,
   type ReadoutPathInput,
   ReadoutPick,
+  type ReadoutScalarVariantInput,
   ReadoutSource,
+  type ReadoutValuesQuery,
   ReadoutWithin,
 } from "../../api/graphql";
 import { type PathStep, stepInputs } from "../lineage/derivedPath";
 import { GENERAL_FEATURE } from "./features";
+
+/** The scalars a column reads: a key, and maybe only one origin, person or app. */
+export type Variant = { key: string; origin?: Origin; creator?: string; app?: string };
 
 /** One measure as its editor holds it: numbers as typed, empty strings for nothing. */
 export type MeasureRow = {
@@ -20,6 +26,8 @@ export type MeasureRow = {
   feature: string;
   source: ReadoutSource;
   sourceKey: string;
+  /** (SCALAR) What it reads where `sourceKey` alone does not say it; empty: that key, whoever says so. */
+  accepts: Variant[];
   protocol: string | null;
   unit: string;
   aggregate: ReadoutAggregate;
@@ -38,6 +46,7 @@ export const blankMeasure = (): MeasureRow => ({
   feature: GENERAL_FEATURE,
   source: ReadoutSource.Scalar,
   sourceKey: "",
+  accepts: [],
   protocol: null,
   unit: "",
   aggregate: ReadoutAggregate.Only,
@@ -54,6 +63,12 @@ export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
   feature: measure.feature,
   source: measure.source,
   sourceKey: measure.sourceKey ?? "",
+  accepts: measure.accepts.map(({ key, origin, creator, app }) => ({
+    key,
+    ...(origin ? { origin } : {}),
+    ...(creator ? { creator } : {}),
+    ...(app ? { app } : {}),
+  })),
   protocol: measure.protocol ?? null,
   unit: measure.unit ?? "",
   aggregate: measure.aggregate,
@@ -63,6 +78,51 @@ export const rowOf = (measure: ReadoutMeasureFragment): MeasureRow => ({
   kind: measure.kind ?? null,
   path: measure.path ? pathRowOf(measure.path) : null,
 });
+
+/** The variants a row reads. The first names the column, so one whose key was typed over since reads the typed key. */
+export const variantsOf = (row: Pick<MeasureRow, "source" | "sourceKey" | "accepts">): Variant[] => {
+  if (row.source !== ReadoutSource.Scalar) return [];
+  const key = row.sourceKey.trim();
+  if (row.accepts.length > 0 && row.accepts[0].key === key) return row.accepts;
+  return key ? [{ key }] : [];
+};
+
+const isPlain = (variant: Variant) => !variant.origin && !variant.creator && !variant.app;
+
+const sameVariant = (one: Variant, other: Variant) =>
+  one.key === other.key && one.origin === other.origin && one.creator === other.creator && one.app === other.app;
+
+/** Variants as a row keeps them: each once, and none for one key whoever says so. */
+const kept = (variants: Variant[]): Variant[] => {
+  const once = variants.filter((variant, at) => variants.findIndex((other) => sameVariant(variant, other)) === at);
+  return once.length === 1 && isPlain(once[0]) ? [] : once;
+};
+
+/** The one origin every variant asks for; null: either, or not the same for all. */
+export const originAsked = (row: Pick<MeasureRow, "source" | "sourceKey" | "accepts">): Origin | null => {
+  const origins = new Set(variantsOf(row).map((variant) => variant.origin ?? null));
+  return origins.size === 1 ? [...origins][0] : null;
+};
+
+/** The row's variants, all of one origin (null: either). */
+export const withOrigin = (row: Pick<MeasureRow, "source" | "sourceKey" | "accepts">, origin: Origin | null): Variant[] =>
+  kept(variantsOf(row).map(({ origin: _, ...variant }) => (origin ? { ...variant, origin } : variant)));
+
+type FoundValue = ReadoutValuesQuery["readoutValues"]["values"][number];
+
+/** Whether a value found down the path is one the row reads. */
+export const readsValue = (row: Pick<MeasureRow, "source" | "sourceKey" | "accepts">, value: FoundValue): boolean => {
+  if (value.source !== row.source) return false;
+  if (row.source === ReadoutSource.Marks) return true;
+  if (row.source !== ReadoutSource.Scalar) return value.key === row.sourceKey;
+  return variantsOf(row).some((variant) => variant.key === value.key && (!variant.origin || variant.origin === value.origin));
+};
+
+/** What picking a value keeps: its origin only where the key was found both computed and judged. */
+export const acceptsFor = (value: FoundValue, values: readonly FoundValue[]): Variant[] =>
+  value.origin && values.some((v) => v.source === value.source && v.key === value.key && v.origin !== value.origin)
+    ? [{ key: value.key, origin: value.origin }]
+    : [];
 
 const numberOf = (typed: string): number | null => {
   const trimmed = typed.trim();
@@ -84,6 +144,7 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
   const min = numberOf(row.min);
   const max = numberOf(row.max);
   const marks = row.source === ReadoutSource.Marks;
+  const accepts: ReadoutScalarVariantInput[] = kept(variantsOf(row));
   const inside = row.within === ReadoutWithin.Inside;
   // A path carries the feature and protocol the value is found by.
   const path = (row.source === ReadoutSource.Scalar || row.source === ReadoutSource.Table) && !inside ? row.path : null;
@@ -95,6 +156,7 @@ export const inputOf = (row: MeasureRow): ReadoutMeasureInput => {
     // A table column reads what the rows' path ends at; its feature is the path's.
     source: row.source,
     sourceKey: marks ? undefined : row.sourceKey.trim() || undefined,
+    accepts: accepts.length > 0 ? accepts : undefined,
     // Only scalars carry their own protocol; a table column follows the rows' path.
     protocol: row.source === ReadoutSource.Scalar && !inside && !path ? row.protocol || undefined : undefined,
     unit: marks ? undefined : row.unit.trim() || undefined,
@@ -171,6 +233,8 @@ export const pathRowOf = (path: ReadoutPathFragment): PathRow => ({
     ...(step.action ? { action: step.action } : {}),
     ...(step.kinds?.length ? { kinds: step.kinds } : {}),
     ...(step.direct ? { direct: true } : {}),
+    ...(step.origin ? { origin: step.origin } : {}),
+    ...(step.key ? { key: step.key } : {}),
   })),
   pick: path.pick,
 });

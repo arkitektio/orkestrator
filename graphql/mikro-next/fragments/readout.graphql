@@ -6,6 +6,13 @@ fragment ReadoutMeasure on ReadoutMeasure {
   feature
   source
   sourceKey
+  # (SCALAR) The variants it reads, where it says more than `sourceKey`.
+  accepts {
+    key
+    origin
+    creator
+    app
+  }
   protocol
   unit
   aggregate
@@ -37,6 +44,7 @@ fragment ProjectReadout on ProjectReadout {
   path {
     ...ReadoutPath
   }
+  computedOnly
 }
 
 # A readout's rows as a path: from the data measuring each member's feature, down its lineage, to a table.
@@ -48,6 +56,8 @@ fragment ReadoutPath on ReadoutPath {
     action
     kinds
     direct
+    origin
+    key
   }
   pick
 }
@@ -78,6 +88,7 @@ fragment ReadoutCandidate on ReadoutCandidate {
     kind
     id
     name
+    judged
   }
 }
 

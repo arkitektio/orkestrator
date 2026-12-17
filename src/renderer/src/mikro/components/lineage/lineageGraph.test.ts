@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AnnotationRelation, LineageEdgeKind, LineageNodeKind, TransformKind } from "@/mikro/api/graphql";
+import { AnnotationRelation, LineageEdgeKind, LineageNodeKind, Origin, TransformKind } from "@/mikro/api/graphql";
 import { layoutLineage, DATA_NODE_SIZE, dataNodeHeight, LENS_ROW_HEIGHT, LENS_ROWS_PADDING, lensRowCentre, SCHEMATIC_HEIGHT, TASK_NODE_SIZE } from "./layout";
 import {
   LineageAnswer,
@@ -190,7 +190,7 @@ describe("toFlow", () => {
       answer("file:9", [node("file:9", 0), node("dataset:1", 1)], [edge("file:9", "dataset:1", null, { kind: LineageEdgeKind.Ingest, key: "F:1", transformationKind: null })]),
     );
     expect(toFlow(state).edges).toEqual([
-      { id: "F:1", source: "file:9", sourceHandle: "out", target: "dataset:1", label: "ingest", kind: LineageEdgeKind.Ingest, unmappable: false },
+      { id: "F:1", source: "file:9", sourceHandle: "out", target: "dataset:1", label: "ingest", kind: LineageEdgeKind.Ingest, unmappable: false, judged: false },
     ]);
   });
 });
@@ -295,5 +295,32 @@ describe("lens ports", () => {
     expect(lensRowCentre(1, SCHEMATIC_HEIGHT) - lensRowCentre(1)).toBe(SCHEMATIC_HEIGHT);
     // The last row's centre is half a row and the padding above the tile's bottom.
     expect(dataNodeHeight(2, false, SCHEMATIC_HEIGHT) - lensRowCentre(1, SCHEMATIC_HEIGHT)).toBe(LENS_ROW_HEIGHT / 2 + LENS_ROWS_PADDING);
+  });
+});
+
+describe("judged steps", () => {
+  it("marks the line of a judged step, a task's included, and counts the shapes judged on data", () => {
+    const state = mergeLineage(
+      null,
+      answer(
+        "dataset:1",
+        [node("dataset:1", 0), node("dataset:2", 1), node("dataset:3", 1), node("dataset:4", 1), node("dataset:5", 1)],
+        [
+          edge("dataset:1", "dataset:2", null, { kind: LineageEdgeKind.JudgedOn, origin: Origin.Judged, shapeCount: 42, primary: false }),
+          edge("dataset:1", "dataset:3", null, { origin: Origin.Judged }),
+          edge("dataset:1", "dataset:4", "t", { origin: Origin.Judged }),
+          edge("dataset:1", "dataset:5", null, { origin: Origin.Computed }),
+        ],
+      ),
+    );
+    const drawn = Object.fromEntries(toFlow(state).edges.map((e) => [`${e.source}>${e.target}`, [e.label, e.judged]]));
+    expect(drawn).toEqual({
+      "dataset:1>dataset:2": ["42 shapes judged", true],
+      "dataset:1>dataset:3": ["judged", true],
+      "dataset:1>dataset:5": ["derived", false],
+      // What the task read was not judged; what it wrote was.
+      [`dataset:1>${taskNodeId("t")}`]: [undefined, false],
+      [`${taskNodeId("t")}>dataset:4`]: [undefined, true],
+    });
   });
 });

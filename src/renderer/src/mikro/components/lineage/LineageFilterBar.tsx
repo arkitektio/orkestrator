@@ -3,7 +3,7 @@ import { FilterClear, FilterToggle, FilterTrigger } from "@/core/ui/filter-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
-import { AppWindow, Boxes, Check, FunctionSquare, Unlink, User, Workflow, type LucideIcon } from "lucide-react";
+import { AppWindow, Boxes, Check, FunctionSquare, Unlink, User, UserRoundPen, Workflow, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { EMPTY_FILTER, Facet, FacetId, hiddenCount, LineageFilter, toggleHidden, UNKNOWN } from "./lineageFilter";
 
@@ -13,6 +13,7 @@ const FACET_ICON: Record<FacetId, LucideIcon> = {
   user: User,
   step: Workflow,
   object: Boxes,
+  origin: UserRoundPen,
 };
 
 /** Long lists get a search field; a handful of switches do not need one. */
@@ -101,7 +102,7 @@ const FacetPicker = ({
 /**
  * The lineage canvas' filter row: one pill per facet of what is drawn
  * (the function each step ran, the app and user each object was made with,
- * kind of step, kind of object), and whether objects
+ * kind of step, kind of object, whether a person judged it), and whether objects
  * no shown step reaches any more are dropped too.
  */
 export const LineageFilterBar = ({

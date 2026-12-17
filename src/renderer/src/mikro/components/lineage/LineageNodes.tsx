@@ -13,7 +13,7 @@ import { structureTabTarget } from "@/core/smart/tabTargets";
 import { useTabActions } from "@/core/tabs/TabsProvider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
-import { LineageNodeKind } from "@/mikro/api/graphql";
+import { LineageNodeKind, Origin } from "@/mikro/api/graphql";
 import { dtypeBytes, formatBytes } from "@/mikro/specs";
 import {
   BaseEdge,
@@ -42,6 +42,7 @@ import {
   Shapes,
   Spline,
   Table2,
+  UserRound,
 } from "lucide-react";
 import { memo, useMemo, useState } from "react";
 import { ArraySchematic } from "../array/ArraySchematic";
@@ -120,7 +121,7 @@ export type TaskNodeType = Node<
   "task"
 >;
 
-export type LineageEdgeType = Edge<{ label?: string; unmappable: boolean }, "lineage">;
+export type LineageEdgeType = Edge<{ label?: string; unmappable: boolean; judged: boolean }, "lineage">;
 
 // Zero-size and invisible: the line ends on the tile's edge, and there is
 // nothing to grab — nothing here is connectable.
@@ -273,6 +274,23 @@ const SchematicFacts = ({ node, axes }: { node: LineageNodeData; axes: Schematic
   );
 };
 
+/** On the tile's top edge: a person judged it, or something it was made from. */
+const JudgedBadge = ({ node }: { node: LineageNodeData }) => {
+  const judged = node.origin === Origin.Judged;
+  if (!judged && !node.restsOnJudged) return null;
+  return (
+    <span
+      className={cn(
+        "pointer-events-none absolute -top-2 right-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide shadow-sm",
+        judged ? "border-foreground bg-foreground text-background" : "border-border bg-muted text-muted-foreground",
+      )}
+    >
+      <UserRound className="h-2.5 w-2.5" aria-hidden />
+      {judged ? "Judged" : "Rests on judged"}
+    </span>
+  );
+};
+
 /**
  * One container or file: a header, then every lens as a row. A lens is the
  * port its data is used through, so each row is its own handle and every edge
@@ -332,6 +350,8 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
           {node.steps.length === 1 ? `Step ${node.steps[0]}` : `Steps ${node.steps.join(", ")}`}
         </span>
       )}
+
+      <JudgedBadge node={node} />
 
       {axes && (
         <div className="border-t" style={{ height: SCHEMATIC_HEIGHT }}>
@@ -429,7 +449,8 @@ export const TaskNode = memo(({ data }: NodeProps<TaskNodeType>) => (
 
 /**
  * Parent to child. Dashed where no geometry survived the step (UNMAPPABLE):
- * the data came from there, but cannot be placed through it.
+ * the data came from there, but cannot be placed through it. A person on it
+ * where a person made the step.
  */
 export const LineageEdge = memo(
   ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps<LineageEdgeType>) => {
@@ -453,12 +474,13 @@ export const LineageEdge = memo(
             strokeDasharray: data?.unmappable ? "5 4" : undefined,
           }}
         />
-        {data?.label && (
+        {(data?.label || data?.judged) && (
           <EdgeLabelRenderer>
             <div
               style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-              className="pointer-events-none absolute rounded bg-background px-1 text-[10px] text-muted-foreground"
+              className="pointer-events-none absolute inline-flex items-center gap-1 rounded bg-background px-1 text-[10px] text-muted-foreground"
             >
+              {data.judged && <UserRound className="h-3 w-3" aria-label="judged by a person" />}
               {data.label}
             </div>
           </EdgeLabelRenderer>

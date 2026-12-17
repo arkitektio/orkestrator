@@ -2,10 +2,12 @@ import { Button } from "@/core/ui/button";
 import { FilterPicker, FilterToggle } from "@/core/ui/filter-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
-import { LineageNodeKind } from "@/mikro/api/graphql";
-import { AppWindow, Boxes, ChevronRight, CornerDownRight, FunctionSquare, Plus, Trash2 } from "lucide-react";
+import { LineageNodeKind, Origin } from "@/mikro/api/graphql";
+import { AppWindow, Boxes, ChevronRight, CornerDownRight, FunctionSquare, Plus, Trash2, UserRoundPen } from "lucide-react";
 import { useState } from "react";
-import { isOpenStep, PathStep, stepSummary, StepOptions } from "./derivedPath";
+import { isOpenStep, ORIGIN_LABEL, PathStep, stepSummary, StepOptions } from "./derivedPath";
+
+const ORIGINS = [Origin.Computed, Origin.Judged].map((value) => ({ value, label: ORIGIN_LABEL[value] }));
 
 /** One step's pill, and what it asks, in a popover. */
 const StepPill = ({
@@ -81,6 +83,15 @@ const StepPill = ({
               value={kind}
               options={options.kinds}
               onChange={(next) => onChange({ ...step, kinds: next ? [next as LineageNodeKind] : undefined })}
+            />
+            <FilterPicker
+              icon={UserRoundPen}
+              label="Who says so"
+              defaultLabel="Computed or judged"
+              heading="By a function, or a person"
+              value={step.origin ?? null}
+              options={ORIGINS}
+              onChange={(origin) => onChange({ ...step, origin: (origin as Origin | null) ?? undefined })}
             />
           </div>
           <FilterToggle

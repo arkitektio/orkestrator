@@ -243,6 +243,7 @@ export const MIKRO_HELP = {
         <>Each row of that table is a row here, its member&apos;s own values beside it; a member whose path finds no table keeps one row, with a warning. Summaries per member or group are a view over this one table.</>,
         <>Someone blind to the project reads the same table by code, without groups or columns that give the condition away; the owner sees which data names would.</>,
         <>Under <b>Columns</b>, press <b>Column</b>: it starts where the rows end. Step further down if the value lies elsewhere (a scalar your analysis app made), then pick it from what was actually found there. <b>Attribute</b> adds a member&apos;s own attribute; the <b>…</b> on a column holds its unit, plausible range and what to do with several values.</>,
+        <>A value found both computed and judged is listed once for each; pick the one you mean, or set <b>Who says so</b> under <b>…</b>. A step of a path can ask for either too. <b>Leave out anything that rests on a judgement</b>, under <b>Rows</b>, does it for the whole table and says on each row what was left out.</>,
         <>Click a row to see its way down in the <b>Where it comes from</b> tab. When the path ends at several tables, the buttons there narrow the path or say which one to read.</>,
         <>Press <b>Save</b> to keep the rules as the project's next readout version.</>,
       ]}
@@ -694,10 +695,13 @@ export const MIKRO_HELP = {
         <>Hover a tile for the buttons in its corner that open its page in a new tab or to the side.</>,
         <>Clicking a tile or a task also shows what it is. From there, its button lists what can be done with it, and <b>Lineage from here</b> makes it the centre of the picture.</>,
         <>Right-click a tile for the same menu as anywhere else in the app.</>,
+        <>A tile marked <b>Judged</b> is a person&apos;s work: shapes someone drew, or data they corrected. Shapes drawn on an image hang below it as one tile per collection, and the line says how many. <b>Rests on judged</b> marks what was made from any of it, however far down.</>,
+        <>Use <b>Origin</b> in the filter row to show only what was judged, made from judged, computed, or brought in.</>,
         <>Each tile lists its lenses under its name, the whole one first. A line leaves from the lens that step was computed from. Right-click a lens to run a task on just that lens.</>,
       ]}
       tips={[
-        <>A step with no task between two tiles was done by hand. Its line is labelled <b>ingest</b> (a file was read in), <b>export</b> (a file was written out) or <b>derived</b>.</>,
+        <>A step with no task between two tiles was done by hand. Its line is labelled <b>ingest</b> (a file was read in), <b>export</b> (a file was written out), <b>derived</b> or <b>judged</b>. A person on a line means someone judged that step.</>,
+        <>A shape hangs below an image only if it recorded what it was judged on; older shapes may not have.</>,
         <>A dashed line means the data came from there but cannot be placed through it, for example a table of measurements taken from an image.</>,
         <>The ring marks the object this page was opened for.</>,
         <>A <b>…</b> on a tile's edge means there are too many that way to draw, so some are left out.</>,

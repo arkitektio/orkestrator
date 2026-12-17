@@ -4,6 +4,8 @@ import {
   GetLineageDocument,
   GetLineageQuery,
   GetLineageQueryVariables,
+  LineageNodeKind,
+  Origin,
 } from "@/mikro/api/graphql";
 import { useMikro } from "@/mikro/api/funcs";
 import {
@@ -181,7 +183,7 @@ export const LineageFlow = ({ answer, openAll = false }: { answer: LineageAnswer
           target: edge.target,
           type: "lineage",
           markerEnd: marker,
-          data: { label: edge.label, unmappable: edge.unmappable },
+          data: { label: edge.label, unmappable: edge.unmappable, judged: edge.judged },
         })),
         origin,
       });
@@ -387,6 +389,9 @@ const SelectionPanel = ({
   const Icon = KIND_ICON[node.kind];
   const SmartObject = SMART_BY_KIND[node.kind];
   const identifier = IDENTIFIER_BY_KIND[node.kind];
+  const judged = node.origin === Origin.Judged;
+  // A collection's shapes may each be someone else's: its own creator judged none of them by making it.
+  const drawing = judged && node.kind === LineageNodeKind.AnnotationCollection;
 
   return (
     <div className="flex w-80 flex-col gap-3 rounded-md border bg-popover p-3 text-popover-foreground shadow-md">
@@ -420,11 +425,17 @@ const SelectionPanel = ({
           )}
           {node.creator && (
             <>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Made for</span>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{judged && !drawing ? "Judged by" : "Made for"}</span>
               <StructureDisplay identifier="@lok/user" id={node.creator} variant="inline" fallback={<span>{node.creator}</span>} />
             </>
           )}
         </div>
+      )}
+
+      {(drawing || (!judged && node.restsOnJudged)) && (
+        <p className="text-xs text-muted-foreground">
+          {drawing ? "Holds shapes a person judged." : "Made from something a person judged."}
+        </p>
       )}
 
       {taskId && (

@@ -30,6 +30,8 @@ const node = (kind: LineageNodeKind, id: string, depth: number) => ({
   levels: 0,
   app: null,
   creator: null,
+  origin: null,
+  restsOnJudged: false,
   steps: [],
 });
 

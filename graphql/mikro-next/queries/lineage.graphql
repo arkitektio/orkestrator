@@ -45,6 +45,9 @@ fragment LineageGraph on Lineage {
       clientId
     }
     creator
+    # COMPUTED or JUDGED; none for what was brought in. Whether it, or anything it was made from, is judged.
+    origin
+    restsOnJudged
     # (derivedLineage) Which steps of the path it matched, from 1.
     steps
   }
@@ -60,6 +63,9 @@ fragment LineageGraph on Lineage {
     # SHAPE_DERIVATION: how a shape was made from the shape above it.
     annotationRelation
     primary
+    origin
+    # JUDGED_ON: how many of the collection's shapes were judged on it.
+    shapeCount
     sourceLens
     # The function its task ran, from the task's provenance token: what the
     # page's Function filter groups by (hash) and shows (name).
@@ -86,7 +92,7 @@ query GetLineage(
   $limit: Int! = 300
   $fanout: Int! = 50
 ) {
-  lineage(start: $start, up: $up, down: $down, limit: $limit, fanout: $fanout) {
+  lineage(start: $start, up: $up, down: $down, limit: $limit, fanout: $fanout, judgedShapes: true) {
     ...LineageGraph
   }
 }
@@ -94,7 +100,7 @@ query GetLineage(
 # What was made from one root along a path of steps: only the ways down that
 # meet them in order. A node a step matched names it in `steps`.
 query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8) {
-  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth) {
+  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth, judgedShapes: true) {
     ...LineageGraph
   }
 }

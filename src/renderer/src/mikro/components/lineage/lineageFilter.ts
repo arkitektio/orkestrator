@@ -1,20 +1,20 @@
-import { LineageEdgeKind, LineageNodeKind } from "@/mikro/api/graphql";
+import { LineageEdgeKind, LineageNodeKind, Origin } from "@/mikro/api/graphql";
 import { KIND_LABEL, LineageEdgeData, LineageNodeData, LineageState } from "./lineageGraph";
 
 /**
  * What the filters group by. Two sorts:
  *
- * - **Object facets** (`app`, `user`, `object`) describe a node: the app it was
+ * - **Object facets** (`app`, `user`, `object`, `origin`) describe a node: the app it was
  *   made with and the user it was made for (its creation's provenance record,
- *   task or not, so an upload names its app too), and its kind. Hiding a value
+ *   task or not, so an upload names its app too), its kind, and whether a person judged it. Hiding a value
  *   hides those objects, and with them every step in or out of them.
  * - **Step facets** (`action`, `step`) describe an edge: the function its task
  *   ran (from the task's provenance token; a task recorded before rekuest named
  *   functions is "Unknown"), what kind of step, and whether a task made it.
  */
-export type FacetId = "action" | "app" | "user" | "step" | "object";
+export type FacetId = "action" | "app" | "user" | "step" | "object" | "origin";
 
-const NODE_FACETS = ["app", "user", "object"] as const;
+const NODE_FACETS = ["app", "user", "object", "origin"] as const;
 type NodeFacet = (typeof NODE_FACETS)[number];
 const EDGE_FACETS = ["action", "step"] as const;
 type EdgeFacet = (typeof EDGE_FACETS)[number];
@@ -45,6 +45,7 @@ const STEP_LABEL: Record<LineageEdgeKind, string> = {
   [LineageEdgeKind.Ingest]: "Ingest",
   [LineageEdgeKind.Export]: "Export",
   [LineageEdgeKind.ShapeDerivation]: "Shape from shape",
+  [LineageEdgeKind.JudgedOn]: "Judged on",
 };
 
 const FACET_LABEL: Record<FacetId, string> = {
@@ -53,9 +54,18 @@ const FACET_LABEL: Record<FacetId, string> = {
   user: "User",
   step: "Step",
   object: "Object",
+  origin: "Origin",
 };
 
 type Valued = { value: string; label: string };
+
+/** Judged itself wins over resting on something judged; a file or an upload was neither computed nor judged. */
+const originOf = (node: LineageNodeData): Valued => {
+  if (node.origin === Origin.Judged) return { value: "judged", label: "Judged" };
+  if (node.restsOnJudged) return { value: "rests-on-judged", label: "Made from judged" };
+  if (node.origin === Origin.Computed) return { value: "computed", label: "Computed" };
+  return { value: "brought-in", label: "Brought in or exported" };
+};
 
 /** A node's value for each object facet. */
 const nodeValues = (node: LineageNodeData): Record<NodeFacet, Valued> => ({
@@ -65,6 +75,7 @@ const nodeValues = (node: LineageNodeData): Record<NodeFacet, Valued> => ({
   // The label is the sub; the picker draws the user through lok's display.
   user: node.creator ? { value: node.creator, label: node.creator } : { value: UNKNOWN, label: "Unknown user" },
   object: { value: node.kind, label: KIND_LABEL[node.kind as LineageNodeKind] ?? node.kind },
+  origin: originOf(node),
 });
 
 /**
@@ -100,6 +111,7 @@ export const lineageFacets = (state: LineageState): Facet[] => {
     user: new Map(),
     step: new Map(),
     object: new Map(),
+    origin: new Map(),
   };
   const bump = (facet: FacetId, { value, label }: Valued) => {
     const known = counts[facet].get(value);
@@ -117,7 +129,7 @@ export const lineageFacets = (state: LineageState): Facet[] => {
     for (const facet of EDGE_FACETS) for (const valued of values[facet]) bump(facet, valued);
   }
 
-  return (["action", "app", "user", "step", "object"] as const)
+  return (["action", "app", "user", "step", "object", "origin"] as const)
     .map((id) => ({
       id,
       label: FACET_LABEL[id],

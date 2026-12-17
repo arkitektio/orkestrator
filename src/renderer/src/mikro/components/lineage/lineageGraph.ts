@@ -2,6 +2,7 @@ import {
   GetLineageQuery,
   LineageEdgeKind,
   LineageNodeKind,
+  Origin,
 } from "@/mikro/api/graphql";
 
 export type LineageAnswer = GetLineageQuery["lineage"];
@@ -229,16 +230,22 @@ export type FlowEdge = {
   kind: LineageEdgeKind;
   /** No geometry survived: drawn dashed. */
   unmappable: boolean;
+  /** A person made this step: drawn with a person on it. */
+  judged: boolean;
 };
 
 export const taskNodeId = (taskId: string) => `task:${taskId}`;
+
+const isJudged = (edge: LineageEdgeData) => edge.origin === Origin.Judged;
 
 const edgeLabel = (edge: LineageEdgeData): string => {
   if (edge.kind === LineageEdgeKind.Ingest) return "ingest";
   if (edge.kind === LineageEdgeKind.Export) return "export";
   // A shape made from a shape says how: refined, converted, split, merged.
   if (edge.kind === LineageEdgeKind.ShapeDerivation) return edge.annotationRelation?.toLowerCase() ?? "derived";
-  return "derived";
+  if (edge.kind === LineageEdgeKind.JudgedOn)
+    return edge.shapeCount == null ? "judged" : `${edge.shapeCount} ${edge.shapeCount === 1 ? "shape" : "shapes"} judged`;
+  return isJudged(edge) ? "judged" : "derived";
 };
 
 /**
@@ -287,6 +294,7 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
     label: edgeLabel(edge),
     kind: edge.kind,
     unmappable: edge.transformationKind === "UNMAPPABLE",
+    judged: isJudged(edge),
   }));
 
   const taskNodes: FlowTaskNode[] = [];
@@ -307,6 +315,7 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
           label: edgeLabel(edge),
           kind: edge.kind,
           unmappable: edge.transformationKind === "UNMAPPABLE",
+          judged: isJudged(edge),
         });
         continue;
       }
@@ -315,7 +324,7 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
       const into = `${edge.source}|${handle}->${id}`;
       if (!seen.has(into)) {
         seen.add(into);
-        flowEdges.push({ id: into, source: edge.source, sourceHandle: handle, target: id, kind: edge.kind, unmappable: false });
+        flowEdges.push({ id: into, source: edge.source, sourceHandle: handle, target: id, kind: edge.kind, unmappable: false, judged: false });
       }
       const out = `${id}->${edge.target}`;
       if (!seen.has(out)) {
@@ -326,6 +335,7 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
           target: edge.target,
           kind: edge.kind,
           unmappable: edge.transformationKind === "UNMAPPABLE",
+          judged: isJudged(edge),
         });
       }
     }
@@ -337,7 +347,7 @@ export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNo
       if (!seen.has(out)) {
         seen.add(out);
         const edge = group.find((candidate) => candidate.target === target)!;
-        flowEdges.push({ id: out, source: id, target, kind: edge.kind, unmappable: false });
+        flowEdges.push({ id: out, source: id, target, kind: edge.kind, unmappable: false, judged: isJudged(edge) });
       }
     }
 
