@@ -35,7 +35,6 @@ import { UploadDialog } from "../components/dialogs/UploadDialog";
 import { PinnedFolders } from "../components/folder/PinnedFolders";
 import { RecentData } from "../components/home/RecentData";
 import { HomeFilterBar, useHomeFilters } from "../components/home/HomeFilters";
-import { HomeResultsProvider } from "../components/home/homeResults";
 import { useLiveLenses } from "../lib/lenses/useLiveLenses";
 import { isWholeLens } from "../lenses";
 import { HomeOverviewSidebar } from "../components/sidebars/HomeOverviewSidebar";
@@ -142,15 +141,16 @@ const Page = asParamlessRoute(useHomePageQueryForRoute, ({ data }) => {
               in your first data.
             </HomeEmpty>
           ) : (
-            // Every tile below asks what was made from it through one query.
-            <HomeResultsProvider>
+            // No `HomeResultsProvider`: the home page shows the data, not what
+            // was made from it (that is on each card's page and its lineage).
+            <>
               {/* The filter row belongs to the grid it narrows, not to the page. */}
               <div className="flex flex-col gap-3">
                 <HomeFilterBar filters={homeFilters} />
                 <RecentData filters={homeFilters.filters} onClear={homeFilters.clear} />
               </div>
               <PinnedFolders />
-            </HomeResultsProvider>
+            </>
           )}
         </ModuleHome>
       </UploadWrapper>

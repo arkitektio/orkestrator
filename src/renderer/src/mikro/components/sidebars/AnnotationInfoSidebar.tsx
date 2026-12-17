@@ -1,10 +1,13 @@
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { Badge } from "@/core/ui/badge";
 import { MikroAnnotation, MikroCoordinateSystem, MikroScene } from "@/core/linkers";
+import Timestamp from "@/core/ui/timestamp";
 
 import { useDialog } from "@/core/dialogs/registry";
 import { Button } from "@/core/ui/button";
-import { GetAnnotationQuery, LineageNodeKind, Origin, useGetScalarDatasetsQuery } from "../../api/graphql";
+import { GetAnnotationQuery, LineageNodeKind, Origin, useGetSubjectValuesQuery } from "../../api/graphql";
+import { lensSmart } from "../../linkers";
+import { TRACED_ON, VISIBLE } from "../scene/platform/model/judgedRoles";
 import { AnnotationGlyph } from "../annotations/AnnotationGlyph";
 import { residentLabel } from "../coordinates/residents";
 import { LineageLink } from "../lineage/LineageLink";
@@ -56,15 +59,7 @@ export const AnnotationInfoSidebar = ({
         </div>
       </div>
 
-      {/* Absent rather than "unknown": the FK is SET_NULL, so a shape whose
-          author is gone (or that a client created without one) has no name
-          to show. */}
-      {annotation.creator && (
-        <div className="flex flex-col gap-1">
-          <div className="text-xs font-semibold">Drawn by</div>
-          <StructureDisplay identifier="@lok/user" id={annotation.creator.sub} />
-        </div>
-      )}
+      <ShapeJudgement annotation={annotation} />
 
       <div className="flex flex-col gap-1">
         <div className="text-xs font-semibold">Collection</div>
@@ -176,32 +171,172 @@ export const AnnotationInfoSidebar = ({
   );
 };
 
-/** The values recorded about this shape, judged or computed, and a way to judge it. */
+const HEADING = "text-xs font-semibold";
+
+/** An exact date for the title of a relative one. */
+const absolute = (date: unknown) => {
+  const parsed = new Date(String(date));
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toLocaleString();
+};
+
+/**
+ * How the shape came to be. A JUDGED shape is a person's statement about the
+ * data they looked at, not something a rerun reproduces, so the rail says who
+ * drew it, what they were looking at (`judgedSources`: the layer it was
+ * traced on and the others on screen), when, and through which app and task. A COMPUTED shape
+ * names the same facts about the run that made it.
+ *
+ * Rows are absent rather than "unknown": the user FKs are SET_NULL, a shape
+ * from before the time was kept has no date, and a shape drawn over nothing
+ * judged on no lens.
+ */
+const ShapeJudgement = ({ annotation }: { annotation: PageAnnotation }) => {
+  const judged = annotation.origin === Origin.Judged;
+  const by = annotation.creator?.sub;
+  // Only when someone else asked for it: an assigner who drew it themselves
+  // says nothing the "By" row has not.
+  const askedBy = annotation.assigner?.sub && annotation.assigner.sub !== by ? annotation.assigner.sub : undefined;
+  const client = annotation.creatorClient?.clientId;
+  const task = annotation.createdThrough;
+  const sources = annotation.judgedSources.flatMap((source) => (source.lens ? [{ ...source, lens: source.lens }] : []));
+  // The app's words for the part each lens played (`judgedRoles.ts`): the one
+  // the shape follows first, then what was merely on screen. A role this app
+  // does not know (or none) still lists, under a plain heading.
+  const groups = [
+    { label: "Traced on", lenses: sources.filter((source) => source.role === TRACED_ON) },
+    { label: "Also on screen", lenses: sources.filter((source) => source.role === VISIBLE) },
+    {
+      label: judged ? "Looking at" : "Made from",
+      lenses: sources.filter((source) => source.role !== TRACED_ON && source.role !== VISIBLE),
+    },
+  ].filter((group) => group.lenses.length > 0);
+
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="annotation-judgement">
+      <div className="flex flex-row items-center gap-2">
+        <span className={HEADING}>{judged ? "Judged" : "Computed"}</span>
+        <span className="text-[0.625rem] text-muted-foreground">
+          {judged ? "a person drew it" : "a function made it"}
+        </span>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-xs">
+        {by && (
+          <>
+            <dt className="text-muted-foreground">By</dt>
+            <dd className="min-w-0">
+              <StructureDisplay identifier="@lok/user" id={by} variant="inline" />
+            </dd>
+          </>
+        )}
+        {askedBy && (
+          <>
+            <dt className="text-muted-foreground">Asked by</dt>
+            <dd className="min-w-0">
+              <StructureDisplay identifier="@lok/user" id={askedBy} variant="inline" />
+            </dd>
+          </>
+        )}
+        {annotation.createdAt && (
+          <>
+            <dt className="text-muted-foreground">When</dt>
+            <dd className="min-w-0 tabular-nums" title={absolute(annotation.createdAt)}>
+              <Timestamp date={annotation.createdAt} relative />
+            </dd>
+          </>
+        )}
+        {client && (
+          <>
+            <dt className="text-muted-foreground">Via</dt>
+            <dd className="min-w-0">
+              <StructureDisplay identifier="@lok/client" by="clientId" id={client} />
+            </dd>
+          </>
+        )}
+        {task && (
+          <>
+            <dt className="text-muted-foreground">Through</dt>
+            <dd className="min-w-0">
+              <StructureDisplay identifier="@rekuest/task" id={task.taskId} variant="chip" />
+            </dd>
+          </>
+        )}
+      </dl>
+
+      {/* What the person had in front of them while drawing, in the order
+          they declared it: metadata only, it neither pins nor places the shape. */}
+      {groups.map((group) => (
+        <div key={group.label} className="flex flex-col gap-0.5">
+          <span className="text-xs text-muted-foreground">{group.label}</span>
+          {group.lenses.map(({ id, lens }) => {
+            const Smart = lensSmart(lens.__typename);
+            return (
+              <Smart.DetailLink
+                key={id}
+                object={lens}
+                className="flex min-w-0 flex-col rounded-md px-1.5 py-1 hover:bg-muted"
+              >
+                <span className="truncate text-sm">{lens.title}</span>
+                {/* The container, and what the lens selects in it that its
+                    title does not already say. */}
+                <span className="truncate text-[0.625rem] text-muted-foreground">
+                  {[lens.origin !== lens.title ? lens.origin : null, lens.detail || null].filter(Boolean).join(" · ") || "whole"}
+                </span>
+              </Smart.DetailLink>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * The values recorded about this shape, judged or computed, and a way to judge
+ * it. A judged value says who stated it; a computed one, the task that ran.
+ */
 const ShapeValues = ({ annotation }: { annotation: string }) => {
   const { openDialog } = useDialog();
-  const { data } = useGetScalarDatasetsQuery({
+  const { data } = useGetSubjectValuesQuery({
     variables: { filters: { derivedFrom: { kind: "annotation", id: annotation }, current: true } },
   });
   const values = data?.scalarDatasets ?? [];
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-row items-center justify-between">
-        <span className="text-xs font-semibold">Values</span>
+        <span className={HEADING}>Values</span>
         <Button size="sm" variant="outline" onClick={() => openDialog("judgeannotation", { annotation }, { size: "medium" })}>
           Judge…
         </Button>
       </div>
-      {values.map((value) => (
-        <div key={value.id} className="flex min-w-0 flex-row items-baseline gap-2 text-sm">
-          <span className="min-w-0 truncate text-muted-foreground">{value.key}</span>
-          <span className="shrink-0">{value.code ?? `${value.magnitude ?? ""}${value.unit ? ` ${value.unit}` : ""}`}</span>
-          {value.origin === Origin.Judged && (
-            <Badge variant="outline" className="shrink-0 text-[0.625rem]">
-              judged
-            </Badge>
-          )}
-        </div>
-      ))}
+      {values.map((value) => {
+        const judged = value.origin === Origin.Judged;
+        return (
+          <div key={value.id} className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-row items-baseline gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{value.key}</span>
+              <span className="shrink-0">{value.code ?? `${value.magnitude ?? ""}${value.unit ? ` ${value.unit}` : ""}`}</span>
+            </div>
+            <div className="flex min-w-0 flex-row flex-wrap items-center gap-x-1.5 text-[0.625rem] text-muted-foreground">
+              <span>{judged ? "judged" : "computed"}</span>
+              {judged && value.creator && (
+                <>
+                  <span>by</span>
+                  <StructureDisplay identifier="@lok/user" id={value.creator.sub} variant="inline" />
+                </>
+              )}
+              {!judged && value.createdThrough && (
+                <StructureDisplay identifier="@rekuest/task" id={value.createdThrough.taskId} variant="chip" />
+              )}
+              <span title={absolute(value.createdAt)}>
+                <Timestamp date={value.createdAt} relative />
+              </span>
+              {/* A restatement: someone (perhaps the same person) said it
+                  before and changed their mind. */}
+              {value.supersedes && <span>· revised</span>}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

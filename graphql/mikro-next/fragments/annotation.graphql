@@ -122,7 +122,37 @@ fragment DetailAnnotation on Annotation {
   creator {
     sub
   }
+  ...AnnotationJudgement
   ...AnnotationShapeLineage
+}
+
+# How a shape came to be, for the Info rail: a person (JUDGED) or a function
+# (COMPUTED), when, through which app and task, and -- for a judged shape --
+# the lenses the person looked at while drawing it, each with the part it
+# played (`traced_on`, `visible`: the app's words, `judgedRoles.ts`).
+fragment AnnotationJudgement on Annotation {
+  origin
+  createdAt
+  assigner {
+    sub
+  }
+  creatorClient {
+    clientId
+  }
+  createdThrough {
+    id
+    taskId
+  }
+  judgedSources {
+    id
+    role
+    lens {
+      id
+      title
+      origin
+      detail
+    }
+  }
 }
 
 # A shape's own lineage, one hop each way: the shapes it was made from (and

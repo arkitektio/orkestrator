@@ -48,6 +48,7 @@ vi.mock("@/core/agent/AgentEngageToggle", () => ({
   AgentEngageItem: () => <div>Agent</div>,
 }));
 
+import { ThemeProvider } from "@/core/settings/theme/ThemeProvider";
 import { RailFooter } from "./RailFooter";
 
 const profile = (label: Record<string, unknown>) => ({
@@ -182,6 +183,28 @@ describe("RailFooter", () => {
 
     expect(await screen.findByText("Agent")).toBeInTheDocument();
     expect(screen.queryByText("Settings")).toBeNull();
+  }, 20000);
+
+  it("switches the theme in place and stays open, so the change can be seen", async () => {
+    activeProfile.mockReturnValue(profile({ organizationName: "Acme Labs" }));
+    localStorage.removeItem("rail-footer-theme-test");
+    render(
+      <MemoryRouter>
+        <ThemeProvider storageKey="rail-footer-theme-test">
+          <RailFooter />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByText("Acme Labs"));
+    expect(await screen.findByTestId("rail-footer-theme-system")).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.click(screen.getByTestId("rail-footer-theme-dark"));
+
+    expect(screen.getByTestId("rail-footer-theme-dark")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("rail-footer-theme-system")).toHaveAttribute("aria-checked", "false");
+    expect(localStorage.getItem("rail-footer-theme-test")).toBe("dark");
+    expect(screen.getByText("Switch organization")).toBeInTheDocument();
   }, 20000);
 
   describe("how services are reached", () => {

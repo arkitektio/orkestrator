@@ -32,6 +32,24 @@ Until then the tab opens on the newest room about the object, whoever opened it.
 
 ## mikro
 
+### A picture on every lineage tile (from 2026-12-17)
+
+The lineage canvas (`mikro/components/lineage`) should show each tile as a
+picture of its data: an array dataset as its scene, a table as its chart.
+`LineageNode` carries no picture, and charts have no pictures at all. Ask:
+
+- **`LineageNode.snapshot: SceneSnapshot`**: for an array dataset, the same
+  answer as `ArrayDataset.latestSnapshot`; for any other container, the
+  picture of the scene or chart it nominates. Null without one. Answered in the
+  walk, so a graph of 40 tiles stays one request.
+- **Chart pictures**: `Chart.latestSnapshot` (and `createChartSnapshot`, like
+  `createSceneSnapshot`), plus a nomination on a table (`TableDataset.defaultChart`,
+  `setDefaultChart`), so a table has a chart to take its picture from.
+
+Until then only the one tile that is unfolded (selected) shows a picture,
+from the dataset's own `latestSnapshot` (`TileDetails.tsx`, `ScenePicture`).
+Every other tile draws its array schematic, and tables draw no picture.
+
 ### A plan's category from its protocol (from 2026-12-14)
 
 The plan form (`mikro/forms/schedule/PlanEventForm.tsx`) plans a protocol, but

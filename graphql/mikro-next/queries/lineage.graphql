@@ -58,7 +58,10 @@ fragment LineageGraph on Lineage {
     target
     taskId
     transformationKind
+    # What the step did to the values: with the kind, what the line says it is.
     valueRelation
+    # The part the parent played, in the word of the app that made the child.
+    role
     annotationId
     # SHAPE_DERIVATION: how a shape was made from the shape above it.
     annotationRelation

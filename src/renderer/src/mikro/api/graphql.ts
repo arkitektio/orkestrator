@@ -22090,8 +22090,11 @@ export type DetailAnnotationFragment = (
       & ListSceneFragment
     ) | null }, creator?: { __typename?: 'User', sub: string } | null }
   & AnnotationFragment
+  & AnnotationJudgementFragment
   & AnnotationShapeLineageFragment
 );
+
+export type AnnotationJudgementFragment = { __typename?: 'Annotation', origin: Origin, createdAt?: any | null, assigner?: { __typename?: 'User', sub: string } | null, creatorClient?: { __typename?: 'Client', clientId: string } | null, createdThrough?: { __typename?: 'Task', id: string, taskId: string } | null, judgedSources: Array<{ __typename?: 'AnnotationSource', id: string, role?: string | null, lens?: { __typename?: 'AnnotationLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'ArrayLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'FixtureLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'MeshLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'NetworkLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'SparseLens', id: string, title: string, origin: string, detail: string } | { __typename?: 'TableLens', id: string, title: string, origin: string, detail: string } | null }> };
 
 export type AnnotationShapeLineageFragment = { __typename?: 'Annotation', derivedFrom: Array<{ __typename?: 'AnnotationSource', id: string, relation?: AnnotationRelation | null, reason?: string | null, source?: { __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind } | null }>, derivedAnnotations: Array<{ __typename?: 'Annotation', id: string, name: string, kind: AnnotationKind }> };
 
@@ -30360,7 +30363,7 @@ export type GetLensNamesQueryVariables = Exact<{
 
 export type GetLensNamesQuery = { __typename?: 'Query', lenses: Array<{ __typename?: 'AnnotationLens', id: string, name?: string | null } | { __typename?: 'ArrayLens', id: string, name?: string | null } | { __typename?: 'FixtureLens', id: string, name?: string | null } | { __typename?: 'MeshLens', id: string, name?: string | null } | { __typename?: 'NetworkLens', id: string, name?: string | null } | { __typename?: 'SparseLens', id: string, name?: string | null } | { __typename?: 'TableLens', id: string, name?: string | null }> };
 
-export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, origin?: Origin | null, restsOnJudged: boolean, steps: Array<number>, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, origin?: Origin | null, shapeCount?: number | null, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
+export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, origin?: Origin | null, restsOnJudged: boolean, steps: Array<number>, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, role?: string | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, origin?: Origin | null, shapeCount?: number | null, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
 
 export type GetLineageQueryVariables = Exact<{
   start: LineageRootInput;
@@ -30742,6 +30745,16 @@ export type ScalarKeysQueryVariables = Exact<{
 
 
 export type ScalarKeysQuery = { __typename?: 'Query', scalarKeys: Array<{ __typename?: 'ScalarKeyOption', key: string, unit?: string | null, code: boolean, count: number, judged: number, apps: Array<string>, codes: Array<string>, tier: ScalarKeyTier }> };
+
+export type GetSubjectValuesQueryVariables = Exact<{
+  filters?: InputMaybe<ScalarDatasetFilter>;
+}>;
+
+
+export type GetSubjectValuesQuery = { __typename?: 'Query', scalarDatasets: Array<(
+    { __typename?: 'ScalarDataset', creator?: { __typename?: 'User', sub: string } | null, createdThrough?: { __typename?: 'Task', id: string, taskId: string } | null }
+    & ListScalarDatasetFragment
+  )> };
 
 export type GetSceneQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -32456,6 +32469,32 @@ export const ListSceneFragmentDoc = gql`
   }
 }
     ${SceneSnapshotFragmentDoc}`;
+export const AnnotationJudgementFragmentDoc = gql`
+    fragment AnnotationJudgement on Annotation {
+  origin
+  createdAt
+  assigner {
+    sub
+  }
+  creatorClient {
+    clientId
+  }
+  createdThrough {
+    id
+    taskId
+  }
+  judgedSources {
+    id
+    role
+    lens {
+      id
+      title
+      origin
+      detail
+    }
+  }
+}
+    `;
 export const AnnotationShapeLineageFragmentDoc = gql`
     fragment AnnotationShapeLineage on Annotation {
   derivedFrom {
@@ -32490,10 +32529,12 @@ export const DetailAnnotationFragmentDoc = gql`
   creator {
     sub
   }
+  ...AnnotationJudgement
   ...AnnotationShapeLineage
 }
     ${AnnotationFragmentDoc}
 ${ListSceneFragmentDoc}
+${AnnotationJudgementFragmentDoc}
 ${AnnotationShapeLineageFragmentDoc}`;
 export const SpaceAxesFragmentDoc = gql`
     fragment SpaceAxes on CoordinateSystem {
@@ -36741,6 +36782,7 @@ export const LineageGraphFragmentDoc = gql`
     taskId
     transformationKind
     valueRelation
+    role
     annotationId
     annotationRelation
     primary
@@ -52766,6 +52808,48 @@ export function useScalarKeysLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryH
 export type ScalarKeysQueryHookResult = ReturnType<typeof useScalarKeysQuery>;
 export type ScalarKeysLazyQueryHookResult = ReturnType<typeof useScalarKeysLazyQuery>;
 export type ScalarKeysQueryResult = Apollo.QueryResult<ScalarKeysQuery, ScalarKeysQueryVariables>;
+export const GetSubjectValuesDocument = gql`
+    query GetSubjectValues($filters: ScalarDatasetFilter) {
+  scalarDatasets(filters: $filters) {
+    ...ListScalarDataset
+    creator {
+      sub
+    }
+    createdThrough {
+      id
+      taskId
+    }
+  }
+}
+    ${ListScalarDatasetFragmentDoc}`;
+
+/**
+ * __useGetSubjectValuesQuery__
+ *
+ * To run a query within a React component, call `useGetSubjectValuesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSubjectValuesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSubjectValuesQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *   },
+ * });
+ */
+export function useGetSubjectValuesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetSubjectValuesQuery, GetSubjectValuesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetSubjectValuesQuery, GetSubjectValuesQueryVariables>(GetSubjectValuesDocument, options);
+      }
+export function useGetSubjectValuesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSubjectValuesQuery, GetSubjectValuesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetSubjectValuesQuery, GetSubjectValuesQueryVariables>(GetSubjectValuesDocument, options);
+        }
+export type GetSubjectValuesQueryHookResult = ReturnType<typeof useGetSubjectValuesQuery>;
+export type GetSubjectValuesLazyQueryHookResult = ReturnType<typeof useGetSubjectValuesLazyQuery>;
+export type GetSubjectValuesQueryResult = Apollo.QueryResult<GetSubjectValuesQuery, GetSubjectValuesQueryVariables>;
 export const GetSceneDocument = gql`
     query GetScene($id: ID!) {
   scene(id: $id) {

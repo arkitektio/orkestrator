@@ -44,7 +44,7 @@ export const JudgeAnnotationForm = ({ annotation }: { annotation: string }) => {
   const [picked, setPicked] = useState<KeyOption | null>(null);
   const search = useDebounce(typed, 250);
   const { data } = useScalarKeysQuery({ variables: { annotation, search: search || null, limit: 12 } });
-  const [create] = useCreateScalarDatasetMutation({ refetchQueries: ["GetScalarDatasets"] });
+  const [create] = useCreateScalarDatasetMutation({ refetchQueries: ["GetScalarDatasets", "GetSubjectValues"] });
   const key = picked?.key ?? orgKey(typed);
 
   const pick = (option: KeyOption) => {

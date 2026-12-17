@@ -4,6 +4,8 @@ import {Canvas, useFrame, useThree} from '@react-three/fiber';
 import {OrbitControls} from '@react-three/drei';
 import {Anchor, Crosshair, GripVertical, Grid3x3, Pin, RotateCw, Scan, Settings2, X} from 'lucide-react';
 import {NAVIGATE_BUTTONS_3D} from '@/core/data/scene/camera/navigateButtons';
+import {attachScrollNavigation} from '@/core/data/scene/camera/scrollNavigation';
+import {useSettings} from '@/core/settings/store/SettingsContext';
 import {VIEW_DIRECTIONS, VIEW_LABELS} from '@/core/data/scene/camera/viewPresets';
 import {Button} from '@/core/ui/button';
 import {ButtonGroup} from '@/core/ui/button-group';
@@ -222,6 +224,26 @@ const SceneOrbitControls = () => (
     autoRotateSpeed={0.8}
   />
 );
+
+/**
+ * The trackpad, as in mikro's scene and the room stage: a two-finger swipe
+ * turns the view around what it looks at, a pinch zooms, a mouse wheel zooms
+ * as the controls always did (`sceneScrollGesture` in Settings says which is
+ * which). Only where the scene has its controls: over a thumbnail or a preview
+ * the swipe keeps scrolling the page.
+ */
+const ScrollNavigation = () => {
+  const camera = useThree(state => state.camera);
+  const controls = useThree(state => state.controls);
+  const gl = useThree(state => state.gl);
+  const invalidate = useThree(state => state.invalidate);
+  const setting = useSettings().settings.sceneScrollGesture;
+  React.useEffect(
+    () => attachScrollNavigation({element: gl.domElement, camera, controls, setting, orbits: () => true, onMove: invalidate}),
+    [camera, controls, gl, invalidate, setting],
+  );
+  return null;
+};
 
 /** Inside the canvas an error cannot be a card; it is reported beside the scene. */
 const SceneErrorSurface = ({componentId, title, detail}: BlokNodeErrorProps) => {
@@ -1035,6 +1057,7 @@ export const SceneSurface = ({
                 <directionalLight position={[-3, 2, -2]} intensity={0.5} />
                 <SceneGrid />
                 <SceneOrbitControls />
+                {controls ? <ScrollNavigation /> : null}
                 <CameraRig pose={pose} />
                 {onPoseChange ? <PoseKeeper onPoseChange={onPoseChange} /> : null}
                 {children}

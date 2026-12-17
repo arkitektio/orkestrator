@@ -687,20 +687,24 @@ export const MIKRO_HELP = {
   ),
   lineage: (
     <PageHelp
-      intro="How one dataset, file, table or collection came to be and what was made from it. Files and data are tiles; the dashed pills between them are the tasks that made each step, named by the action they ran. Read it left to right: what something was made from is on its left, what was made from it on its right."
+      intro="How one dataset, file, table or collection came to be and what was made from it. Files and data are tiles. The word on each line between them is the kind of derivation: what happened to the data on the way. Read it left to right: what something was made from is on its left, what was made from it on its right."
       steps={[
         <>The picture opens with what the object was made from and what was made from it, one step each way. Click a tile to unfold it: what it was made from and what was made from it join the picture, and you can keep clicking outwards from there. The picture grows around the tile you clicked.</>,
         <>Click an unfolded tile again to fold it: what it brought in is hidden again, unless another unfolded tile shows it too. <b>Fold all</b>, at the bottom left, goes back to the start.</>,
+        <>Going back undoes the last unfold or fold. Open something from here and come back, and the picture is as you left it. A copied link to this page opens the same picture.</>,
+        <><b>Measured</b> means measurements were taken from the data, <b>Labelled</b> that the values became labels or classes, <b>Processed</b> that they are the same quantity with new numbers, and <b>Same values</b> that the numbers are unchanged, as in a crop. <b>Derived</b> means nobody recorded what happened to the values.</>,
+        <>The small text under that word is the function the task ran, and the app it belongs to. Click a line or its word for the details and the task itself.</>,
+        <>Pick a grouping at the top left (by kind, function, app, role, task or person) to give each group of lines its own colour. Lines of one group that join the same objects run together as one, and the word counts them. Point at a group in the list to make everything else step back; click it to keep it that way.</>,
         <>To unfold or fold only one way, press <b>+</b> or <b>−</b> on the left edge of a tile (what it was made from) or on its right edge (what was made from it).</>,
         <>Hover a tile for the buttons in its corner that open its page in a new tab or to the side.</>,
-        <>Clicking a tile or a task also shows what it is. From there, its button lists what can be done with it, and <b>Lineage from here</b> makes it the centre of the picture.</>,
+        <>Clicking a tile also shows what it is. From there, its button lists what can be done with it, and <b>Lineage from here</b> makes it the centre of the picture.</>,
         <>Right-click a tile for the same menu as anywhere else in the app.</>,
         <>A tile marked <b>Judged</b> is a person&apos;s work: shapes someone drew, or data they corrected. Shapes drawn on an image hang below it as one tile per collection, and the line says how many. <b>Rests on judged</b> marks what was made from any of it, however far down.</>,
         <>Use <b>Origin</b> in the filter row to show only what was judged, made from judged, computed, or brought in.</>,
         <>Each tile lists its lenses under its name, the whole one first. A line leaves from the lens that step was computed from. Right-click a lens to run a task on just that lens.</>,
       ]}
       tips={[
-        <>A step with no task between two tiles was done by hand. Its line is labelled <b>ingest</b> (a file was read in), <b>export</b> (a file was written out), <b>derived</b> or <b>judged</b>. A person on a line means someone judged that step.</>,
+        <>A step with only an app under its word was done without a task, for example an upload. A person beside the word means someone judged that step.</>,
         <>A shape hangs below an image only if it recorded what it was judged on; older shapes may not have.</>,
         <>A dashed line means the data came from there but cannot be placed through it, for example a table of measurements taken from an image.</>,
         <>The ring marks the object this page was opened for.</>,

@@ -23,3 +23,18 @@ query ScalarKeys($annotation: ID, $search: String, $limit: Int) {
     tier
   }
 }
+
+# The values recorded about one thing, with who stated or computed each: the
+# annotation rail says "judged by" beside a person's value.
+query GetSubjectValues($filters: ScalarDatasetFilter) {
+  scalarDatasets(filters: $filters) {
+    ...ListScalarDataset
+    creator {
+      sub
+    }
+    createdThrough {
+      id
+      taskId
+    }
+  }
+}

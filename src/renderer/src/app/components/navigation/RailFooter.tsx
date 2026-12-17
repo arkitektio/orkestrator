@@ -11,8 +11,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu";
+import { useTheme, type Theme } from "@/core/settings/theme/ThemeProvider";
 import { cn } from "@/core/util/utils";
-import { AlertTriangle, ChevronsUpDown, Laptop, Network, Server, ShieldCheck, UsersRound } from "lucide-react";
+import { AlertTriangle, ChevronsUpDown, Laptop, Moon, Network, Server, ShieldCheck, Sun, SunMoon, UsersRound } from "lucide-react";
 import React from "react";
 
 import { pathTitle, type TunnelPath } from "@/core/connection/mesh/connectionPath";
@@ -64,7 +65,7 @@ const PathNote = ({ path, directness }: { path: TunnelPath; directness?: Directn
               glyph,
             )}
           >
-            <Icon className="h-3 w-3" />
+            <Icon className="size-3" />
           </span>
           {warn && (
             <AlertTriangle
@@ -89,6 +90,52 @@ const PathNote = ({ path, directness }: { path: TunnelPath; directness?: Directn
           {line}
         </span>
       )}
+    </div>
+  );
+};
+
+const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "dark", label: "Dark", Icon: Moon },
+  { value: "system", label: "System", Icon: Laptop },
+];
+
+/**
+ * Light, dark or the OS's, one press away instead of in Settings → Appearance.
+ *
+ * Three segments, not a flip, because "follow the system" is a real third
+ * state (as in `ColorModeField`). Each segment is its own menu item, so the
+ * arrow keys reach it; choosing one keeps the menu open, so the change is seen
+ * in place and can be undone with the next press.
+ */
+const ThemeRow = () => {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex items-center gap-2 px-2 py-1 text-xs" role="group" aria-label="Theme">
+      <SunMoon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      <span className="flex-1">Theme</span>
+      <div className="flex items-center rounded border border-border">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <DropdownMenuItem
+            key={value}
+            role="menuitemradio"
+            aria-checked={theme === value}
+            aria-label={label}
+            title={label}
+            data-testid={`rail-footer-theme-${value}`}
+            className={cn(
+              "min-h-0 cursor-pointer rounded-[3px] p-0.5 text-muted-foreground focus:text-foreground",
+              theme === value && "bg-accent text-foreground",
+            )}
+            onSelect={(event) => {
+              event.preventDefault();
+              setTheme(value);
+            }}
+          >
+            <Icon className="size-3" />
+          </DropdownMenuItem>
+        ))}
+      </div>
     </div>
   );
 };
@@ -259,6 +306,8 @@ export const RailFooter = () => {
 
           {/* Whether apps you run may ask you something here (the agent). */}
           <AgentEngageItem />
+
+          <ThemeRow />
 
           {/* No Settings here: it is a tile among the modules, at the top of the rail. */}
 
