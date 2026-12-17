@@ -26,6 +26,10 @@ fragment DependencyTreeLevel4 on ResolvedAgentDependency {
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -39,6 +43,10 @@ fragment DependencyTreeLevel3 on ResolvedAgentDependency {
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -55,6 +63,10 @@ fragment DependencyTreeLevel2 on ResolvedAgentDependency {
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -71,6 +83,10 @@ fragment DependencyTreeLevel1 on ResolvedAgentDependency {
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -87,6 +103,10 @@ fragment DependencyTreeRoot on ResolvedAgentDependency {
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -104,6 +124,10 @@ fragment FrozenBinding on ResolvedAgentDependency {
   key
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       id
       name

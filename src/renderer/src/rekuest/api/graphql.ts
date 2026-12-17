@@ -9479,7 +9479,7 @@ export type DependencyTreeNodeFragment = { __typename?: 'ResolvedAgentDependency
 export type DependencyTreeBindingFragment = { __typename?: 'ImplementationMapping', key: string, implementation: { __typename?: 'Implementation', id: string, interface: string, action: { __typename?: 'Action', id: string, name: string } } };
 
 export type DependencyTreeLevel4Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9490,7 +9490,7 @@ export type DependencyTreeLevel4Fragment = (
 );
 
 export type DependencyTreeLevel3Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9504,7 +9504,7 @@ export type DependencyTreeLevel3Fragment = (
 );
 
 export type DependencyTreeLevel2Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9518,7 +9518,7 @@ export type DependencyTreeLevel2Fragment = (
 );
 
 export type DependencyTreeLevel1Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9532,7 +9532,7 @@ export type DependencyTreeLevel1Fragment = (
 );
 
 export type DependencyTreeRootFragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9545,7 +9545,7 @@ export type DependencyTreeRootFragment = (
   & DependencyTreeNodeFragment
 );
 
-export type FrozenBindingFragment = { __typename?: 'ResolvedAgentDependency', key: string, mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, agent: { __typename?: 'Agent', id: string, name: string, placements: Array<(
+export type FrozenBindingFragment = { __typename?: 'ResolvedAgentDependency', key: string, mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: { __typename?: 'Agent', id: string, name: string, placements: Array<(
         { __typename?: 'Placement' }
         & AgentPlacementFragment
       )> } }> };
@@ -15232,6 +15232,10 @@ export const DependencyTreeLevel4FragmentDoc = gql`
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -15248,6 +15252,10 @@ export const DependencyTreeLevel3FragmentDoc = gql`
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -15268,6 +15276,10 @@ export const DependencyTreeLevel2FragmentDoc = gql`
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -15288,6 +15300,10 @@ export const DependencyTreeLevel1FragmentDoc = gql`
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -15308,6 +15324,10 @@ export const DependencyTreeRootFragmentDoc = gql`
   ...DependencyTreeNode
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       ...ListAgent
     }
@@ -16458,6 +16478,10 @@ export const FrozenBindingFragmentDoc = gql`
   key
   mappedAgents {
     agentId
+    slots {
+      name
+      slot
+    }
     agent {
       id
       name
