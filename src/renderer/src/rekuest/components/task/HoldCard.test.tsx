@@ -3,11 +3,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const decide = vi.fn(() => Promise.resolve({}));
+const settleMove = vi.fn(() => Promise.resolve({}));
 const detailAction = vi.hoisted(() => ({ current: undefined as unknown }));
 
 vi.mock("@/rekuest/api/graphql", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/rekuest/api/graphql")>()),
   useDecideMutation: () => [decide, { loading: false }],
+  useSettleMoveMutation: () => [settleMove, { loading: false }],
   useDetailActionQuery: () => ({ data: detailAction.current }),
 }));
 // The call layer (session or mutation): handed to the mutation mock's shape.
@@ -38,7 +40,8 @@ vi.mock("../MaterializedBlokEmbed", () => ({
   ),
 }));
 
-import { HoldRemember, PortKind } from "@/rekuest/api/graphql";
+import { HoldRemember, PortKind, TaskEventKind } from "@/rekuest/api/graphql";
+import { holdFromEvent } from "@/rekuest/lib/holds";
 import { HoldCard, HoldDecisionLine } from "./HoldCard";
 
 const hold = {
@@ -141,6 +144,25 @@ describe("HoldDecisionLine", () => {
     expect(screen.getByText(/Ran without asking, always allowed/)).toBeTruthy();
     rerender(<HoldDecisionLine hold={hold} decision={{ task: "c7", approved: true, auto: false, remember: HoldRemember.Run }} />);
     expect(screen.getByText(/You allowed for this run/)).toBeTruthy();
+  });
+
+  it("asks where the thing is when a move failed halfway", () => {
+    const value = {
+      kind: "move",
+      thing: { id: "1", name: "holder 2" },
+      source: { id: "2", name: "bench.left" },
+      target: { id: "3", name: "scope.stage" },
+      agent: { id: "4", name: "arm" },
+      error: "It lost its grip",
+      by_hand: true,
+      held: "c9",
+    };
+    const asked = holdFromEvent({ kind: TaskEventKind.Held, value, message: "Where is holder 2?", task: { id: "run" } })!;
+    render(<HoldCard hold={asked} />);
+    expect(screen.getByText("It lost its grip")).toBeTruthy();
+    expect(screen.queryByText("Approve")).toBeNull();
+    fireEvent.click(screen.getByText("It's there now"));
+    expect(settleMove).toHaveBeenCalledWith({ variables: { input: { task: "c9", outcome: "THERE" } } });
   });
 
   it("says how it was answered", () => {

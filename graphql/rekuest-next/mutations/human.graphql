@@ -20,6 +20,13 @@ mutation TakeOver($input: TakeOverInput!) {
   }
 }
 
+mutation SettleMove($input: SettleMoveInput!) {
+  settleMove(input: $input) {
+    id
+    latestEventKind
+  }
+}
+
 mutation ForgetByHand($input: ForgetByHandInput!) {
   forgetByHand(input: $input) {
     ...ListAgent

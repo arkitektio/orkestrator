@@ -5588,6 +5588,15 @@ type Module {
   widgetDefaults: [WidgetDefault!]!
 }
 
+"""
+Where the thing of a move that failed halfway is now, and so how the move goes on. THERE: you put it in the target, the move is done and the run goes on. AGAIN: you put it back where it came from, its robot tries once more. GIVE_UP: neither, the move fails as its robot reported it.
+"""
+enum MoveOutcome {
+  AGAIN
+  GIVE_UP
+  THERE
+}
+
 """Root mutation type for executing write operations on the API."""
 type Mutation {
   """
@@ -5957,6 +5966,11 @@ type Mutation {
   Say where a movable agent's body may go from where it is placed (a free-driving robot's part of the room), or clear it.
   """
   setRange(input: SetRangeInput!): Placement!
+
+  """
+  Say where the thing of a move that failed halfway is now (a HELD event of kind `move`): in the target, back where it came from (its robot tries again), or neither (the move fails). For the user whose run it is, and coordinators.
+  """
+  settleMove(input: SettleMoveInput!): Task!
 
   """
   Put a workflow (a root task of the organization: one someone started, or a schedule or trigger did) in a collaboration, as it is now: the root and every task it caused, with their actions, events and logs. Tasks it causes later are not; `dryRun` only says what would be put in
@@ -8026,6 +8040,12 @@ input SetRangeInput {
   extent: [Float!] = null
 }
 
+"""Say how a move that failed halfway goes on."""
+input SettleMoveInput {
+  outcome: MoveOutcome!
+  task: ID!
+}
+
 """Put what a workflow created in a collaboration, as it is now"""
 input ShareWorkflowInput {
   """The collaboration's key (lok's)"""
@@ -9412,7 +9432,7 @@ type Task {
   waitsInCircle: [Task!]!
 
   """
-  What is in its way while it runs, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to.
+  What is in its way, or in that of a task under it, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to.
   """
   waitsUntil: String
 }

@@ -4017,6 +4017,13 @@ export type ModuleBloksArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
+/** Where the thing of a move that failed halfway is now, and so how the move goes on. THERE: you put it in the target, the move is done and the run goes on. AGAIN: you put it back where it came from, its robot tries once more. GIVE_UP: neither, the move fails as its robot reported it. */
+export enum MoveOutcome {
+  Again = 'AGAIN',
+  GiveUp = 'GIVE_UP',
+  There = 'THERE'
+}
+
 /** Root mutation type for executing write operations on the API. */
 export type Mutation = {
   __typename?: 'Mutation';
@@ -4196,6 +4203,8 @@ export type Mutation = {
   setBusy: Array<ResourceBlock>;
   /** Say where a movable agent's body may go from where it is placed (a free-driving robot's part of the room), or clear it. */
   setRange: Placement;
+  /** Say where the thing of a move that failed halfway is now (a HELD event of kind `move`): in the target, back where it came from (its robot tries again), or neither (the move fails). For the user whose run it is, and coordinators. */
+  settleMove: Task;
   /** Put a workflow (a root task of the organization: one someone started, or a schedule or trigger did) in a collaboration, as it is now: the root and every task it caused, with their actions, events and logs. Tasks it causes later are not; `dryRun` only says what would be put in */
   shareWorkflow: WorkflowShare;
   /** Shelve data into a memory drawer. */
@@ -4752,6 +4761,12 @@ export type MutationSetBusyArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationSetRangeArgs = {
   input: SetRangeInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationSettleMoveArgs = {
+  input: SettleMoveInput;
 };
 
 
@@ -6875,6 +6890,12 @@ export type SetRangeInput = {
   extent?: InputMaybe<Array<Scalars['Float']['input']>>;
 };
 
+/** Say how a move that failed halfway goes on. */
+export type SettleMoveInput = {
+  outcome: MoveOutcome;
+  task: Scalars['ID']['input'];
+};
+
 /** Put what a workflow created in a collaboration, as it is now */
 export type ShareWorkflowInput = {
   /** The collaboration's key (lok's) */
@@ -7905,7 +7926,7 @@ export type Task = {
   waitingFor: Array<AwaitedLock>;
   /** The tasks that wait for each other, this one among them: none can go on until one is stopped. */
   waitsInCircle: Array<Task>;
-  /** What is in its way while it runs, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to. */
+  /** What is in its way, or in that of a task under it, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to. */
   waitsUntil?: Maybe<Scalars['String']['output']>;
 };
 
@@ -9895,6 +9916,13 @@ export type TakeOverMutationVariables = Exact<{
 
 
 export type TakeOverMutation = { __typename?: 'Mutation', takeOver: { __typename?: 'Task', id: string, latestEventKind: TaskEventKind, canTakeOver: boolean } };
+
+export type SettleMoveMutationVariables = Exact<{
+  input: SettleMoveInput;
+}>;
+
+
+export type SettleMoveMutation = { __typename?: 'Mutation', settleMove: { __typename?: 'Task', id: string, latestEventKind: TaskEventKind } };
 
 export type ForgetByHandMutationVariables = Exact<{
   input: ForgetByHandInput;
@@ -15917,6 +15945,14 @@ export const TakeOverDocument = gql`
   }
 }
     `;
+export const SettleMoveDocument = gql`
+    mutation SettleMove($input: SettleMoveInput!) {
+  settleMove(input: $input) {
+    id
+    latestEventKind
+  }
+}
+    `;
 export const ForgetByHandDocument = gql`
     mutation ForgetByHand($input: ForgetByHandInput!) {
   forgetByHand(input: $input) {
@@ -17930,6 +17966,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     TakeOver(variables: TakeOverMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<TakeOverMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<TakeOverMutation>({ document: TakeOverDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'TakeOver', 'mutation', variables);
+    },
+    SettleMove(variables: SettleMoveMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SettleMoveMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SettleMoveMutation>({ document: SettleMoveDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SettleMove', 'mutation', variables);
     },
     ForgetByHand(variables: ForgetByHandMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ForgetByHandMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<ForgetByHandMutation>({ document: ForgetByHandDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ForgetByHand', 'mutation', variables);

@@ -19,7 +19,9 @@ export interface HoldRequest {
   id?: string;
   /** The held task: the one `decide` answers. */
   task: string;
-  kind: "assign" | "self";
+  kind: "assign" | "self" | "move";
+  /** A move that failed halfway (`move`): somebody says where the thing is now. */
+  move?: HeldMove;
   title: string;
   description?: string | null;
   action?: { id: string; name: string; hash?: string | null } | null;
@@ -30,6 +32,17 @@ export interface HoldRequest {
   args?: unknown;
   /** A task's hold through a blok (an ask): the materialization the person answers in. */
   blok?: string | null;
+}
+
+/** What a robot was moving when it stopped: from where, to where, and what it said. */
+export interface HeldMove {
+  thing: string;
+  source: string;
+  target: string;
+  agent: string;
+  error?: string | null;
+  /** A person can do it in its place: it returns nothing. */
+  byHand: boolean;
 }
 
 type HoldEvent = {
@@ -52,6 +65,15 @@ const named = (value: unknown): Named | null => {
   return r && r.id != null ? { id: String(r.id), name: String(r.name ?? r.id) } : null;
 };
 
+const moveOf = (value: Record<string, unknown>): HeldMove => ({
+  thing: named(value.thing)?.name ?? "It",
+  source: named(value.source)?.name ?? "where it came from",
+  target: named(value.target)?.name ?? "where it goes",
+  agent: named(value.agent)?.name ?? "The robot",
+  error: typeof value.error === "string" ? value.error : null,
+  byHand: value.by_hand === true,
+});
+
 /** The task a HELD or DECIDED event is about: `held` on a parent, else its own. */
 const heldTaskOf = (event: HoldEvent): string => {
   const held = record(event.value)?.held;
@@ -67,7 +89,8 @@ export const holdFromEvent = (event: HoldEvent): HoldRequest | null => {
   return {
     ...(event.id != null ? { id: String(event.id) } : {}),
     task: heldTaskOf(event),
-    kind: value.kind === "self" ? "self" : "assign",
+    kind: value.kind === "self" || value.kind === "move" ? value.kind : "assign",
+    ...(value.kind === "move" ? { move: moveOf(value) } : {}),
     title:
       (prompt?.title as string | undefined) ||
       event.message ||

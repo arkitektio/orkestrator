@@ -17,6 +17,7 @@ import { TakeOver } from "@/rekuest/human/TakeOver";
 import { AskClosed, askClosedText, HoldDecision, HoldRequest } from "@/rekuest/lib/holds";
 import { Check, CheckCircle2, ChevronDown, Hand, Loader2, MessageSquarePlus, X, XCircle, Zap } from "lucide-react";
 import { useState } from "react";
+import { MoveHoldCard } from "./MoveHoldCard";
 import { PortValue } from "./PortValue";
 import { MaterializedBlokEmbedById } from "../MaterializedBlokEmbed";
 import { TaskBlokStatus } from "@/rekuest/api/graphql";
@@ -78,18 +79,20 @@ const HoldBadge = ({ hold, logo }: { hold: HoldRequest; logo?: Parameters<typeof
  * the agent, the arguments) is shown beside them, the arguments as what they
  * are. Approve / Deny answer the held task with `decide`. Beside Approve, a
  * call an agent asked for can be approved for good: for the rest of the run,
- * or always (the user's auto list), so it is not asked for again. `closed`:
+ * or always (the user's auto list), so it is not asked for again. A move that
+ * failed halfway is answered with where the thing is instead. `closed`:
  * the task is being stopped (or ended), so the card is grayed and takes no answer.
  */
-export const HoldCard = ({
-  hold,
-  closed,
-  className,
-}: {
+export const HoldCard = (props: HoldCardProps) =>
+  props.hold.move ? <MoveHoldCard {...props} move={props.hold.move} /> : <DecisionCard {...props} />;
+
+export interface HoldCardProps {
   hold: HoldRequest;
   closed?: AskClosed | null;
   className?: string;
-}) => {
+}
+
+const DecisionCard = ({ hold, closed, className }: HoldCardProps) => {
   const {decide} = useTaskCalls();
   const [answer, setAnswer] = useState("");
   const [answering, setAnswering] = useState(false);
@@ -287,7 +290,11 @@ export const HoldDecisionLine = ({
   className?: string;
 }) => {
   const Icon = decision.auto ? Zap : decision.approved ? CheckCircle2 : XCircle;
-  const verb = decision.allowance
+  const verb = hold.move
+    ? decision.approved
+      ? "You said where it is"
+      : "You gave up"
+    : decision.allowance
     ? decision.allowance === "run"
       ? "Ran without asking, allowed for this run"
       : "Ran without asking, always allowed"
