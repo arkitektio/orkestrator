@@ -54,6 +54,13 @@ import {
   type TabsState,
 } from "./tabs";
 import { linkClickIntent, sidebarIntent } from "./linkClicks";
+import {
+  CloseGuardDialog,
+  CloseGuardsContext,
+  createCloseGuards,
+  type CloseGuard,
+  type PendingClose,
+} from "./closeGuard";
 
 /**
  * The open tabs, as a store the rest of the app subscribes to.
@@ -377,11 +384,66 @@ export const TabsProvider = ({
     },
     [store, focus],
   );
-  const close = useCallback((id: string) => store.set((s) => closeTab(s, id)), [store]);
-  const closeOthers = useCallback(
-    (id: string) => store.set((s) => closeOtherTabs(s, id)),
-    [store],
+  // A tab whose page holds unsaved work (`useTabCloseGuard`) asks before it goes.
+  const [guards] = useState(createCloseGuards);
+  const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
+  /** Go on once the unsaved work allows: saved by itself, or answered in the dialog. */
+  const askThen = useCallback((unsaved: CloseGuard[], proceed: () => void, leaving: boolean) => {
+    const ask = () => setPendingClose({ guards: unsaved, proceed, leaving });
+    // Pages that save by themselves save now; only a failed save asks.
+    if (!unsaved.every((guard) => guard.autoSave && guard.save)) return ask();
+    void Promise.all(unsaved.map((guard) => guard.save!()))
+      .then((saved) => (saved.every(Boolean) ? proceed() : ask()))
+      .catch(ask);
+  }, []);
+  const guardedClose = useCallback(
+    (next: (s: TabsState) => TabsState) => {
+      const state = store.getState();
+      const kept = new Set(next(state).tabs.map((tab) => tab.id));
+      const closing = state.tabs.filter((tab) => !kept.has(tab.id)).map((tab) => tab.id);
+      const unsaved = guards.of(closing);
+      const proceed = () => store.set(next);
+      if (unsaved.length === 0) return proceed();
+      askThen(unsaved, proceed, false);
+    },
+    [store, guards, askThen],
   );
+  // Leaving the page inside its tab (a link, Back, the palette) asks the same way.
+  useEffect(() => {
+    if (forward) return;
+    const armed = new WeakSet<object>();
+    const arm = () => {
+      for (const tab of store.getState().tabs) {
+        if (armed.has(tab.history)) continue;
+        armed.add(tab.history);
+        const id = tab.id;
+        tab.history.setBlocker((proceed) => {
+          const unsaved = guards.of([id]);
+          if (unsaved.length === 0) return false;
+          askThen(unsaved, proceed, true);
+          return true;
+        });
+      }
+    };
+    arm();
+    return store.subscribe(arm);
+  }, [store, guards, askThen, forward]);
+  const close = useCallback((id: string) => guardedClose((s) => closeTab(s, id)), [guardedClose]);
+  const closeOthers = useCallback(
+    (id: string) => guardedClose((s) => closeOtherTabs(s, id)),
+    [guardedClose],
+  );
+  // Closing the window, reloading or quitting with something unsaved: main asks (`UnloadGuard`).
+  useEffect(() => {
+    if (forward) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!guards.any()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [forward, guards]);
   const move = useCallback(
     (id: string, toIndex: number) => store.set((s) => moveTab(s, id, toIndex)),
     [store],
@@ -579,7 +641,12 @@ export const TabsProvider = ({
 
   return (
     <StoreContext.Provider value={store}>
-      <ActionsContext.Provider value={actions}>{children}</ActionsContext.Provider>
+      <ActionsContext.Provider value={actions}>
+        <CloseGuardsContext.Provider value={guards}>
+          {children}
+          <CloseGuardDialog pending={pendingClose} onDone={() => setPendingClose(null)} />
+        </CloseGuardsContext.Provider>
+      </ActionsContext.Provider>
     </StoreContext.Provider>
   );
 };

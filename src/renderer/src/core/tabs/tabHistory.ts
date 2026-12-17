@@ -46,7 +46,16 @@ export type SerializedHistory = {
   index: number;
 };
 
+/**
+ * Asked before the tab leaves its page (a push, replace or go to another
+ * pathname; a search or hash change stays on the page). True: it takes the
+ * navigation over and calls `proceed` once it may go on. False: go on now.
+ */
+export type NavigationBlocker = (proceed: () => void) => boolean;
+
 export type TabHistory = MemoryHistory & {
+  /** The page's unsaved work asks before the tab navigates away (`closeGuard.tsx`). */
+  setBlocker(blocker: NavigationBlocker | null): void;
   /** The mirrored stack — what the raw history will not tell us. */
   readonly entries: readonly Location[];
   readonly canGoBack: boolean;
@@ -104,6 +113,14 @@ export const createTabHistory = (initial?: SerializedHistory): TabHistory => {
 
   const listeners = new Set<Listener>();
 
+  let blocker: NavigationBlocker | null = null;
+  /** Run `navigate` now, or once the blocker lets it, when it leaves the page. */
+  const guarded = (pathname: string | undefined, navigate: () => void) => {
+    const leaves = !!pathname && pathname !== raw.location.pathname;
+    if (leaves && blocker?.(navigate)) return;
+    navigate();
+  };
+
   // The one and only subscription on the raw history.
   raw.listen((update: Update) => {
     switch (update.action) {
@@ -149,9 +166,12 @@ export const createTabHistory = (initial?: SerializedHistory): TabHistory => {
     createHref: (to: To) => raw.createHref(to),
     createURL: (to: To) => raw.createURL(to),
     encodeLocation: (to: To) => raw.encodeLocation(to),
-    push: (to: To, state?: unknown) => raw.push(to, state),
-    replace: (to: To, state?: unknown) => raw.replace(to, state),
-    go: (delta: number) => raw.go(delta),
+    push: (to: To, state?: unknown) => guarded(raw.encodeLocation(to).pathname, () => raw.push(to, state)),
+    replace: (to: To, state?: unknown) => guarded(raw.encodeLocation(to).pathname, () => raw.replace(to, state)),
+    go: (delta: number) => guarded(entries[raw.index + delta]?.pathname, () => raw.go(delta)),
+    setBlocker: (next: NavigationBlocker | null) => {
+      blocker = next;
+    },
     listen: (listener: Listener) => {
       listeners.add(listener);
       return () => {

@@ -5,6 +5,7 @@ import {
   useTabList,
 } from "@/core/tabs/TabsProvider";
 import { NEW_TAB_PATH, tabGlyphOf, type TabRecord } from "@/core/tabs/tabs";
+import { useTabHoldsUnsaved } from "@/core/tabs/closeGuard";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import {
   ContextMenu,
@@ -137,6 +138,8 @@ const TabCell = ({
   const { isOver, ref } = useSpringLoadedTab(tab.id, active, focus);
   const pinned = Boolean(tab.pinned);
   const togglePin = () => setPinned(tab.id, !pinned);
+  // Its page holds work that is not saved yet (`useTabCloseGuard`): a dot in the close's place.
+  const unsaved = useTabHoldsUnsaved(tab.id);
 
   return (
     <ContextMenu>
@@ -247,7 +250,9 @@ const TabCell = ({
               would otherwise put the close exactly where the next click
               lands. */}
           {pinned ? (
-            <span aria-hidden className="h-3 w-3 shrink-0" />
+            <span aria-hidden className="flex h-3 w-3 shrink-0 items-center justify-center">
+              {unsaved && <UnsavedDot />}
+            </span>
           ) : (
             <button
               type="button"
@@ -257,10 +262,15 @@ const TabCell = ({
                 close(tab.id);
               }}
               // Revealed on hover so the rail stays quiet at rest, but kept
-              // in the layout so labels do not shift under the pointer.
-              className="shrink-0 rounded opacity-0 transition-opacity group-hover:opacity-60 hover:!opacity-100 focus-visible:opacity-100"
+              // in the layout so labels do not shift under the pointer. With
+              // unsaved work the dot holds the place at rest, the X on hover.
+              className={cn(
+                "relative flex h-3 w-3 shrink-0 items-center justify-center rounded transition-opacity hover:!opacity-100 focus-visible:opacity-100",
+                unsaved ? "opacity-100" : "opacity-0 group-hover:opacity-60",
+              )}
             >
-              <X className="h-3 w-3" />
+              {unsaved && <UnsavedDot className="group-hover:hidden" />}
+              <X className={cn("h-3 w-3", unsaved && "hidden opacity-60 group-hover:block")} />
             </button>
           )}
         </div>
@@ -471,3 +481,12 @@ export const RailTabs = () => {
 };
 
 export default RailTabs;
+
+/** The tab's page holds unsaved work. */
+const UnsavedDot = ({ className }: { className?: string }) => (
+  <span
+    data-testid="tab-unsaved"
+    title="Unsaved changes"
+    className={cn("h-2 w-2 rounded-full bg-warning", className)}
+  />
+);

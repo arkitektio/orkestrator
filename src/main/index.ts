@@ -10,6 +10,7 @@ import { registerIssueIpc } from "./issue-reporter";
 import { registerDiagnosticsIpc } from "./diagnostics";
 import { IpcTransport } from "./modules/IpcTransport";
 import { WindowManager } from "./modules/WindowManager";
+import { UnloadGuard } from "./modules/UnloadGuard";
 import { GlobalShortcutService, electronGlobalShortcutDeps } from "./modules/GlobalShortcutService";
 import { QuickPaletteWindow, electronQuickPaletteDeps } from "./modules/QuickPaletteWindow";
 import { AppUpdater } from "./modules/AppUpdater";
@@ -241,6 +242,8 @@ const voiceService = new VoiceService(transport, windowManager, {
 });
 
 appManager.register(certificateTrust);
+// Before the windows: it hears every web contents made after its setup.
+appManager.register(new UnloadGuard());
 appManager.register(windowManager);
 appManager.register(globalShortcutService);
 appManager.register(quickPalette);
