@@ -1,3 +1,14 @@
+# [8.76.0](https://github.com/arkitektio/orkestrator/compare/v8.75.0...v8.76.0) (2026-12-17)
+
+
+### Features
+
+* **rekuest:** a task says what is in its way and what to do about it (RFC-2) ([ab13515](https://github.com/arkitektio/orkestrator/commit/ab13515130cc3c2513002c60c9da7a0aa0ecb5d5))
+* **rekuest:** do a waiting move yourself; carried things in their history; reach, ranges and anchors on the stage (RFC-2) ([fb2b943](https://github.com/arkitektio/orkestrator/commit/fb2b943f4ec07189a07ec63d8d3b21342ae913f8))
+* **rekuest:** say where the thing is when a robot stopped halfway (RFC-2) ([a22cc4e](https://github.com/arkitektio/orkestrator/commit/a22cc4ea35e7fd008e9ac55883ec2c8ce8752a95))
+* **rekuest:** who has a thing, a slot or a lock, what a task waits for, and stopping it (RFC-2) ([b2742be](https://github.com/arkitektio/orkestrator/commit/b2742bed8f8521bb2f8a23ea44c96ec5d851a943))
+* **things:** a thing's moves are its places and carries ([bf6084c](https://github.com/arkitektio/orkestrator/commit/bf6084ccfeaef905148dfa131df293e223943340))
+
 # [8.75.0](https://github.com/arkitektio/orkestrator/compare/v8.74.0...v8.75.0) (2026-12-17)
 
 
