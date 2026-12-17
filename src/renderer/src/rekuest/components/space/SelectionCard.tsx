@@ -4,6 +4,7 @@ import { ButtonGroup } from "@/core/ui/button-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/core/ui/dropdown-menu";
 import { Kbd } from "@/core/ui/kbd";
 import { ArrowDownToLine, Check, Ellipsis, type LucideIcon, Move3d, RotateCcw, RotateCw, Scaling, Unlink, X } from "lucide-react";
+import { TakenLock, useTakenLocks } from "../lock/TakenLocks";
 import { RangeFields } from "./RangeFields";
 import { SizeFields } from "./SizeFields";
 import { type ThingActions, ThingMenuItems } from "./StageMenu";
@@ -52,6 +53,16 @@ export const SelectionCard = ({
   const canResize = resizable(placement);
   const tool = chosen === "resize" && !canResize ? "move" : chosen;
   const quiet = "h-7 w-8 bg-background p-0";
+  // Whoever moves it says where it is: nothing to set until that stopped.
+  const moved = useTakenLocks(placement.agent.id).find((lock) => lock.key === "moving");
+  if (moved) {
+    return (
+      <div className="absolute bottom-14 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-background/10 bg-background/60 p-1 px-3 backdrop-blur-md">
+        <p className="truncate text-xs font-medium">{placement.agent.name}</p>
+        <TakenLock lock={moved} />
+      </div>
+    );
+  }
   return (
     <div className="absolute bottom-14 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-background/10 bg-background/60 p-1 pl-3 backdrop-blur-md">
       <div className="min-w-0 max-w-56">

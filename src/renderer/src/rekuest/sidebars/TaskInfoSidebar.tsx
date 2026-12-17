@@ -15,11 +15,13 @@ import Timestamp from "@/core/ui/timestamp";
 import { cn } from "@/core/util/utils";
 import type { ReactNode } from "react";
 import { TaskPolicy, type DetailTaskFragment } from "../api/graphql";
+import { TaskWaits } from "../components/lock/TaskWaits";
 import {
   eventKindColor,
   formatEventKind,
   TaskStatusIcon,
 } from "../lib/taskStatus";
+import { lockName } from "../lib/locks";
 import { saidByTask } from "../lib/taskMessage";
 import { formatDuration, getEndTime } from "../lib/taskTimeline";
 
@@ -209,12 +211,14 @@ export const TaskFacts = ({ task }: { task: DetailTaskFragment }) => {
         {task.children.length > 0 && <Row label="Calls">{task.children.length}</Row>}
       </Section>
 
+      {!task.isDone && <TaskWaits task={task.id} />}
+
       {task.heldLocks.length > 0 && (
         <Section title="Holds">
           <div className="flex flex-wrap gap-1">
             {task.heldLocks.map((lock) => (
-              <span key={lock.id} className="rounded-full border px-2 py-0.5 font-mono text-[10px]">
-                {lock.key}
+              <span key={lock.id} className="rounded-full border px-2 py-0.5 text-[10px]">
+                {lockName(lock.agent.name, lock.key)}
               </span>
             ))}
           </div>

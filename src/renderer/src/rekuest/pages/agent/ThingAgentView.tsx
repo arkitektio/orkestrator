@@ -19,6 +19,7 @@ import {
   useThingAgentQuery,
   useThingMovesQuery,
 } from "../../api/graphql";
+import { TakenLocks } from "../../components/lock/TakenLocks";
 import { byHand, isSpot, roomName, summarizeMove } from "../../components/space/moves";
 import { boxOf } from "../../components/space/stageMath";
 import { ThingModelView } from "../../components/space/ThingModelView";
@@ -277,6 +278,7 @@ export const ThingAgentView = ({ agent, actions }: { agent: AgentFragment; actio
               {design?.label && <Badge variant="outline">{design.label}</Badge>}
             </div>
             <WhereNow placement={thing?.placements[0]} agent={agent} />
+            <TakenLocks agent={agent.id} />
           </div>
           <UpcomingBookings agent={agent.id} resource={thing?.resource?.id} />
           <Moves agent={agent} />

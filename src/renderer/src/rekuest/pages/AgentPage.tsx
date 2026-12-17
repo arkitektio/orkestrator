@@ -49,6 +49,7 @@ import { REKUEST_HELP } from "../help";
 import { agentPanelLink } from "./agent/AgentPanelPage";
 import { OwnBlokLogo } from "../components/logo/OwnBlokLogo";
 import { StopAgentTasks } from "../components/agent/StopAgentTasks";
+import { TakenLocks } from "../components/lock/TakenLocks";
 import { PersonAgentView } from "./agent/PersonAgentView";
 import { ThingAgentView } from "./agent/ThingAgentView";
 
@@ -261,6 +262,7 @@ const AppAgentView = ({ data, subscribeToMore }: AgentViewProps) => {
             <Sidebars.Tab label="Info">
               <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
                 <AgentFacts agent={data.agent} />
+                <TakenLocks agent={data.agent.id} />
               </div>
             </Sidebars.Tab>
             <Sidebars.Tab label="Knowledge">

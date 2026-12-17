@@ -1,0 +1,74 @@
+# Who has an agent's locks (a thing's `moving`, a slot's, its own), as tasks asked for them.
+fragment TakenLock on Lock {
+  id
+  key
+  requested
+  # Its task is over, but nobody said that its work stopped.
+  unconfirmed
+  canBreak
+  agent {
+    id
+    name
+  }
+  heldBy {
+    id
+    isDone
+    action {
+      id
+      name
+    }
+    agent {
+      id
+      name
+    }
+  }
+}
+
+# Queries of their own: an older server has none of it.
+query AgentLocks($agent: ID!) {
+  agent(id: $agent) {
+    id
+    locks {
+      ...TakenLock
+    }
+  }
+}
+
+query TaskWaits($task: ID!) {
+  task(id: $task) {
+    id
+    endUnconfirmed
+    waitingFor {
+      key
+      agent {
+        id
+        name
+      }
+      heldBy {
+        id
+        action {
+          id
+          name
+        }
+        agent {
+          id
+          name
+        }
+      }
+    }
+    waitsInCircle {
+      id
+      action {
+        id
+        name
+      }
+    }
+  }
+}
+
+mutation BreakLock($input: BreakLockInput!) {
+  breakLock(input: $input) {
+    id
+    isDone
+  }
+}

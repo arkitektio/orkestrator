@@ -791,6 +791,8 @@ export type AgentDependencyInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** The key of this dependency, when assigning you can reference this key to specify which agent_dependency you are assigning to. */
   key: Scalars['String']['input'];
+  /** Locks of the bound agent a run may take, by key: it must have them, and lend them */
+  locks?: InputMaybe<Array<Scalars['String']['input']>>;
   /** False: never done by a person. Unset allows it. */
   manual?: InputMaybe<Scalars['Boolean']['input']>;
   /** The maximum amount of viable instances for the agent. This is used to identify the demand in the system. */
@@ -1392,6 +1394,16 @@ export type AutoResolveInput = {
   implementation: Scalars['ID']['input'];
 };
 
+/** A lock a task waits for (RFC-2, Part 6c). */
+export type AwaitedLock = {
+  __typename?: 'AwaitedLock';
+  agent: Agent;
+  /** Who has it; null where its agent uses it itself and does not say for what. */
+  heldBy?: Maybe<Task>;
+  /** `moving` (a thing), `slot:<name>`, or an agent's own lock. */
+  key: Scalars['String']['output'];
+};
+
 /** The built-in base catalog: the pure operations and control-flow components every UI implements, applied to every definition and blok before any registered UI catalog. Virtual: shipped with the server, not registered, identical in every organization. */
 export type BaseCatalog = {
   __typename?: 'BaseCatalog';
@@ -1833,6 +1845,13 @@ export type Booking = {
 export type BounceInput = {
   /** The agent ID to bounce. */
   agent: Scalars['ID']['input'];
+};
+
+/** Break a lock a task asked for. */
+export type BreakLockInput = {
+  /** You see that nothing moves any more: needed where an agent never said that it stopped. */
+  confirmed?: Scalars['Boolean']['input'];
+  lock: Scalars['ID']['input'];
 };
 
 /** A span someone is busy, nothing else. */
@@ -3640,6 +3659,8 @@ export type Lock = {
   __typename?: 'Lock';
   /** The agent the lock belongs to. */
   agent: Agent;
+  /** Whether you may break it (`breakLock`). */
+  canBreak: Scalars['Boolean']['output'];
   /** What the lock guards. */
   description?: Maybe<Scalars['String']['output']>;
   /** The task holding the lock right now, if any. */
@@ -3648,8 +3669,12 @@ export type Lock = {
   id: Scalars['ID']['output'];
   /** The lock's key, unique within its agent. */
   key: Scalars['String']['output'];
+  /** Whether its task asked for it across agents (RFC-2): a thing's `moving`, a slot (`slot:<name>`), or another agent's own lock. */
+  requested: Scalars['Boolean']['output'];
   /** The implementations that take this lock while they run. */
   requiredBy: Array<Implementation>;
+  /** The task that has it is over, but an agent never said that its work stopped: a person has to look and confirm (`breakLock`). */
+  unconfirmed: Scalars['Boolean']['output'];
   /** When the lock was last taken, released or redeclared. */
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -3996,6 +4021,8 @@ export type Mutation = {
   blockResource: ResourceBlock;
   /** Bounce an agent so it reconnects. */
   bounce: Agent;
+  /** Stop the task that has a lock it asked for (of a thing, a slot, an agent), so that the lock goes once it ended. Where its agent never said that it stopped, only with `confirmed`. For the user whose run it is, and coordinators. Returns the task. */
+  breakLock: Task;
   /** Cancel an active task. */
   cancel: Task;
   /** Cancel every unfinished task of an agent. Only its owner or an organization admin may. Returns the tasks asked to cancel. */
@@ -4248,6 +4275,12 @@ export type MutationBlockResourceArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationBounceArgs = {
   input: BounceInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationBreakLockArgs = {
+  input: BreakLockInput;
 };
 
 
@@ -7070,6 +7103,8 @@ export type Slot = {
   /** What fills it now, when a label does. */
   fill?: Maybe<Occupancy>;
   id: Scalars['ID']['output'];
+  /** Set while a task brings something there: the lock it has on it. */
+  lock?: Maybe<Lock>;
   name: Scalars['String']['output'];
   /** The things placed in it now. */
   placements: Array<Placement>;
@@ -7726,6 +7761,8 @@ export type Task = {
   durationExplicit: Scalars['Boolean']['output'];
   /** How long the task is expected to take, in seconds: given on assign or reschedule, else the implementation's estimate. Null: not worked out. */
   durationSeconds?: Maybe<Scalars['Int']['output']>;
+  /** The server ended it by itself and its agent has not said that its work stopped: locks over it stay. */
+  endUnconfirmed: Scalars['Boolean']['output'];
   /** The events */
   events: Array<TaskEvent>;
   /** Timestamp when the task was finished. */
@@ -7796,6 +7833,10 @@ export type Task = {
   triggers: Array<TaskTrigger>;
   /** Last update timestamp. */
   updatedAt: Scalars['DateTime']['output'];
+  /** The locks it waits for right now, while it runs. */
+  waitingFor: Array<AwaitedLock>;
+  /** The tasks that wait for each other, this one among them: none can go on until one is stopped. */
+  waitsInCircle: Array<Task>;
 };
 
 
@@ -10186,7 +10227,7 @@ export type DetailTaskFragment = (
   { __typename?: 'Task', deadmanSeconds?: number | null, deadmanArmed: boolean, capture: boolean, notBefore?: any | null, finishedAt?: any | null, schedule?: { __typename?: 'Schedule', id: string, name: string } | null, trigger?: { __typename?: 'Trigger', id: string, name: string } | null, signal?: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind } | null, children: Array<(
     { __typename?: 'Task' }
     & ChildTaskFragment
-  )>, parent?: { __typename?: 'Task', id: string } | null, root?: { __typename?: 'Task', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string }, client: { __typename?: 'Client', clientId: string } } | null, space?: { __typename?: 'Space', id: string, name: string } | null, resolution?: { __typename?: 'Resolution', id: string, name: string } | null, heldLocks: Array<{ __typename?: 'Lock', id: string, key: string }>, implementation?: { __typename?: 'Implementation', execution: Execution, effects: Effects, agent: { __typename?: 'Agent', id: string, name: string, client: { __typename?: 'Client', clientId: string, device?: { __typename?: 'Device', deviceId: string } | null }, placements: Array<(
+  )>, parent?: { __typename?: 'Task', id: string } | null, root?: { __typename?: 'Task', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string }, client: { __typename?: 'Client', clientId: string } } | null, space?: { __typename?: 'Space', id: string, name: string } | null, resolution?: { __typename?: 'Resolution', id: string, name: string } | null, heldLocks: Array<{ __typename?: 'Lock', id: string, key: string, agent: { __typename?: 'Agent', id: string, name: string } }>, implementation?: { __typename?: 'Implementation', execution: Execution, effects: Effects, agent: { __typename?: 'Agent', id: string, name: string, client: { __typename?: 'Client', clientId: string, device?: { __typename?: 'Device', deviceId: string } | null }, placements: Array<(
         { __typename?: 'Placement' }
         & AgentPlacementFragment
       )> }, dependencies: Array<{ __typename?: 'Dependency', id: string, key: string, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, actionDependencies: Array<{ __typename?: 'ActionDependency', key: string }> }> } | null, resolvedDependencies: Array<{ __typename?: 'ResolvedAgentDependency', key: string, values?: string | null, mappedAgents: Array<{ __typename?: 'AgentMapping', agent: { __typename?: 'Agent', id: string, name: string, placements: Array<(
@@ -11960,6 +12001,32 @@ export type ListInterfacesQuery = { __typename?: 'Query', interfaces: Array<(
     { __typename?: 'Interface' }
     & ListInterfaceFragment
   )> };
+
+export type TakenLockFragment = { __typename?: 'Lock', id: string, key: string, requested: boolean, unconfirmed: boolean, canBreak: boolean, agent: { __typename?: 'Agent', id: string, name: string }, heldBy?: { __typename?: 'Task', id: string, isDone: boolean, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } | null };
+
+export type AgentLocksQueryVariables = Exact<{
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type AgentLocksQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, locks: Array<(
+      { __typename?: 'Lock' }
+      & TakenLockFragment
+    )> } };
+
+export type TaskWaitsQueryVariables = Exact<{
+  task: Scalars['ID']['input'];
+}>;
+
+
+export type TaskWaitsQuery = { __typename?: 'Query', task: { __typename?: 'Task', id: string, endUnconfirmed: boolean, waitingFor: Array<{ __typename?: 'AwaitedLock', key: string, agent: { __typename?: 'Agent', id: string, name: string }, heldBy?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } | null }>, waitsInCircle: Array<{ __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } }> } };
+
+export type BreakLockMutationVariables = Exact<{
+  input: BreakLockInput;
+}>;
+
+
+export type BreakLockMutation = { __typename?: 'Mutation', breakLock: { __typename?: 'Task', id: string, isDone: boolean } };
 
 export type MaterializedBlokQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -16329,6 +16396,10 @@ export const DetailTaskFragmentDoc = gql`
   heldLocks {
     id
     key
+    agent {
+      id
+      name
+    }
   }
   capture
   notBefore
@@ -16856,6 +16927,31 @@ export const ActionAllowanceFragmentDoc = gql`
   asker {
     id
     name
+  }
+}
+    `;
+export const TakenLockFragmentDoc = gql`
+    fragment TakenLock on Lock {
+  id
+  key
+  requested
+  unconfirmed
+  canBreak
+  agent {
+    id
+    name
+  }
+  heldBy {
+    id
+    isDone
+    action {
+      id
+      name
+    }
+    agent {
+      id
+      name
+    }
   }
 }
     `;
@@ -23088,6 +23184,139 @@ export function useListInterfacesLazyQuery(baseOptions?: ApolloReactHooks.LazyQu
 export type ListInterfacesQueryHookResult = ReturnType<typeof useListInterfacesQuery>;
 export type ListInterfacesLazyQueryHookResult = ReturnType<typeof useListInterfacesLazyQuery>;
 export type ListInterfacesQueryResult = Apollo.QueryResult<ListInterfacesQuery, ListInterfacesQueryVariables>;
+export const AgentLocksDocument = gql`
+    query AgentLocks($agent: ID!) {
+  agent(id: $agent) {
+    id
+    locks {
+      ...TakenLock
+    }
+  }
+}
+    ${TakenLockFragmentDoc}`;
+
+/**
+ * __useAgentLocksQuery__
+ *
+ * To run a query within a React component, call `useAgentLocksQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentLocksQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentLocksQuery({
+ *   variables: {
+ *      agent: // value for 'agent'
+ *   },
+ * });
+ */
+export function useAgentLocksQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentLocksQuery, AgentLocksQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentLocksQuery, AgentLocksQueryVariables>(AgentLocksDocument, options);
+      }
+export function useAgentLocksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentLocksQuery, AgentLocksQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentLocksQuery, AgentLocksQueryVariables>(AgentLocksDocument, options);
+        }
+export type AgentLocksQueryHookResult = ReturnType<typeof useAgentLocksQuery>;
+export type AgentLocksLazyQueryHookResult = ReturnType<typeof useAgentLocksLazyQuery>;
+export type AgentLocksQueryResult = Apollo.QueryResult<AgentLocksQuery, AgentLocksQueryVariables>;
+export const TaskWaitsDocument = gql`
+    query TaskWaits($task: ID!) {
+  task(id: $task) {
+    id
+    endUnconfirmed
+    waitingFor {
+      key
+      agent {
+        id
+        name
+      }
+      heldBy {
+        id
+        action {
+          id
+          name
+        }
+        agent {
+          id
+          name
+        }
+      }
+    }
+    waitsInCircle {
+      id
+      action {
+        id
+        name
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useTaskWaitsQuery__
+ *
+ * To run a query within a React component, call `useTaskWaitsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useTaskWaitsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useTaskWaitsQuery({
+ *   variables: {
+ *      task: // value for 'task'
+ *   },
+ * });
+ */
+export function useTaskWaitsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<TaskWaitsQuery, TaskWaitsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<TaskWaitsQuery, TaskWaitsQueryVariables>(TaskWaitsDocument, options);
+      }
+export function useTaskWaitsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<TaskWaitsQuery, TaskWaitsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<TaskWaitsQuery, TaskWaitsQueryVariables>(TaskWaitsDocument, options);
+        }
+export type TaskWaitsQueryHookResult = ReturnType<typeof useTaskWaitsQuery>;
+export type TaskWaitsLazyQueryHookResult = ReturnType<typeof useTaskWaitsLazyQuery>;
+export type TaskWaitsQueryResult = Apollo.QueryResult<TaskWaitsQuery, TaskWaitsQueryVariables>;
+export const BreakLockDocument = gql`
+    mutation BreakLock($input: BreakLockInput!) {
+  breakLock(input: $input) {
+    id
+    isDone
+  }
+}
+    `;
+export type BreakLockMutationFn = Apollo.MutationFunction<BreakLockMutation, BreakLockMutationVariables>;
+
+/**
+ * __useBreakLockMutation__
+ *
+ * To run a mutation, you first call `useBreakLockMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useBreakLockMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [breakLockMutation, { data, loading, error }] = useBreakLockMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useBreakLockMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<BreakLockMutation, BreakLockMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<BreakLockMutation, BreakLockMutationVariables>(BreakLockDocument, options);
+      }
+export type BreakLockMutationHookResult = ReturnType<typeof useBreakLockMutation>;
+export type BreakLockMutationResult = Apollo.MutationResult<BreakLockMutation>;
+export type BreakLockMutationOptions = Apollo.BaseMutationOptions<BreakLockMutation, BreakLockMutationVariables>;
 export const MaterializedBlokDocument = gql`
     query MaterializedBlok($id: ID!) {
   materializedBlok(id: $id) {

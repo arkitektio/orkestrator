@@ -262,6 +262,10 @@ fragment DetailTask on Task {
   heldLocks {
     id
     key
+    agent {
+      id
+      name
+    }
   }
   capture
   notBefore

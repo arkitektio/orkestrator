@@ -903,6 +903,11 @@ input AgentDependencyInput {
   """
   key: String!
 
+  """
+  Locks of the bound agent a run may take, by key: it must have them, and lend them
+  """
+  locks: [String!] = null
+
   """False: never done by a person. Unset allows it."""
   manual: Boolean = null
 
@@ -1826,6 +1831,19 @@ input AutoResolveInput {
   implementation: ID!
 }
 
+"""A lock a task waits for (RFC-2, Part 6c)."""
+type AwaitedLock {
+  agent: Agent!
+
+  """
+  Who has it; null where its agent uses it itself and does not say for what.
+  """
+  heldBy: Task
+
+  """`moving` (a thing), `slot:<name>`, or an agent's own lock."""
+  key: String!
+}
+
 """
 The built-in base catalog: the pure operations and control-flow components every UI implements, applied to every definition and blok before any registered UI catalog. Virtual: shipped with the server, not registered, identical in every organization.
 """
@@ -2510,6 +2528,15 @@ type Booking {
 input BounceInput {
   """The agent ID to bounce."""
   agent: ID!
+}
+
+"""Break a lock a task asked for."""
+input BreakLockInput {
+  """
+  You see that nothing moves any more: needed where an agent never said that it stopped.
+  """
+  confirmed: Boolean! = false
+  lock: ID!
 }
 
 """A span someone is busy, nothing else."""
@@ -5120,6 +5147,9 @@ type Lock {
   """The agent the lock belongs to."""
   agent: Agent!
 
+  """Whether you may break it (`breakLock`)."""
+  canBreak: Boolean!
+
   """What the lock guards."""
   description: String
 
@@ -5132,8 +5162,18 @@ type Lock {
   """The lock's key, unique within its agent."""
   key: String!
 
+  """
+  Whether its task asked for it across agents (RFC-2): a thing's `moving`, a slot (`slot:<name>`), or another agent's own lock.
+  """
+  requested: Boolean!
+
   """The implementations that take this lock while they run."""
   requiredBy(filters: ImplementationFilter, ordering: [ImplementationOrder!]! = [], pagination: OffsetPaginationInput): [Implementation!]!
+
+  """
+  The task that has it is over, but an agent never said that its work stopped: a person has to look and confirm (`breakLock`).
+  """
+  unconfirmed: Boolean!
 
   """When the lock was last taken, released or redeclared."""
   updatedAt: DateTime!
@@ -5591,6 +5631,11 @@ type Mutation {
 
   """Bounce an agent so it reconnects."""
   bounce(input: BounceInput!): Agent!
+
+  """
+  Stop the task that has a lock it asked for (of a thing, a slot, an agent), so that the lock goes once it ended. Where its agent never said that it stopped, only with `confirmed`. For the user whose run it is, and coordinators. Returns the task.
+  """
+  breakLock(input: BreakLockInput!): Task!
 
   """Cancel an active task."""
   cancel(input: CancelInput!): Task!
@@ -8411,6 +8456,9 @@ type Slot {
   """What fills it now, when a label does."""
   fill: Occupancy
   id: ID!
+
+  """Set while a task brings something there: the lock it has on it."""
+  lock: Lock
   name: String!
 
   """The things placed in it now."""
@@ -9207,6 +9255,11 @@ type Task {
   """
   durationSeconds: Int
 
+  """
+  The server ended it by itself and its agent has not said that its work stopped: locks over it stay.
+  """
+  endUnconfirmed: Boolean!
+
   """The events"""
   events(filters: TaskEventFilter, ordering: [TaskEventOrder!]! = [], pagination: OffsetPaginationInput): [TaskEvent!]!
 
@@ -9339,6 +9392,14 @@ type Task {
 
   """Last update timestamp."""
   updatedAt: DateTime!
+
+  """The locks it waits for right now, while it runs."""
+  waitingFor: [AwaitedLock!]!
+
+  """
+  The tasks that wait for each other, this one among them: none can go on until one is stopped.
+  """
+  waitsInCircle: [Task!]!
 }
 
 """
