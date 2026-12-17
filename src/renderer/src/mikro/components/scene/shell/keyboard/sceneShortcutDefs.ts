@@ -1,3 +1,4 @@
+import type { SceneShortcutGroup } from "@/core/data/scene/chrome/ShortcutsSheet";
 import { DESIGN_TOOLS } from "../../features/meshDesign/tools/registry";
 import { MASK_TOOLS } from "../../features/maskDesign/tools/registry";
 
@@ -11,16 +12,7 @@ import { MASK_TOOLS } from "../../features/maskDesign/tools/registry";
  *
  * Adding a binding? Add it here in the same commit.
  */
-export type SceneShortcut = {
-  /** Rendered as separate keycaps. */
-  keys: string[];
-  description: string;
-};
-
-export type SceneShortcutGroup = {
-  title: string;
-  shortcuts: SceneShortcut[];
-};
+export type { SceneShortcut, SceneShortcutGroup } from "@/core/data/scene/chrome/ShortcutsSheet";
 
 export const SCENE_SHORTCUTS: SceneShortcutGroup[] = [
   {

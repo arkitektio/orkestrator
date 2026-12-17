@@ -1,4 +1,4 @@
-import { exceedsDragThreshold } from "../features/annotations/drawGesture";
+import { exceedsDragThreshold } from "./clickSlop";
 
 /**
  * When a pointer gesture in the viewport is a right-CLICK: the menu button

@@ -1,7 +1,7 @@
 /**
  * What one wheel event means in the scene: a ZOOM (a mouse wheel, a pinch,
  * Ctrl + wheel) or a SWIPE (two fingers on a trackpad — pans in 2D, orbits in
- * 3D; `platform/camera/ScrollGestureNavigation`).
+ * 3D; `./scrollNavigation`).
  *
  * The browser does not say which device sent a wheel event, so `"auto"`
  * guesses from its deltas: a trackpad sends fractional amounts, or motion on

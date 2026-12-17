@@ -28,8 +28,7 @@ import { AskPerformDialog, AskReviewDialog, NewTodoDialog } from "./human/AskPer
 import { AssignToDialog } from "./human/AssignTo";
 import { PlanDialog } from "./components/calendar/PlanDialog";
 import { CreateSpaceDialog } from "./dialogs/CreateSpaceDialog";
-import { AddSurfaceDialog } from "./dialogs/AddSurfaceDialog";
-import { AddModelDialog } from "./dialogs/AddModelDialog";
+import { AddToSpaceDialog } from "./dialogs/AddToSpaceDialog";
 import { PlaceInSpaceDialog } from "./dialogs/PlaceInSpaceDialog";
 
 /**
@@ -48,11 +47,9 @@ export const REKUEST_DIALOGS = {
   plantask: prefersSize("medium", PlanDialog),
   // a room of the lab, empty until things are placed in it
   createspace: CreateSpaceDialog,
-  // a box in a room (a bench, a shelf): a surface thing, put down on the floor
-  addsurface: AddSurfaceDialog,
-  // a thing of a room drawn by a .glb model, uploaded as the thing's model
-  addmodel: AddModelDialog,
-  // an agent (a thing, a person, an app) put down in a room: the room picked from the agent, or the agent from the room
+  // into a room: an agent of the lab, a new box, or a new thing drawn by a .glb model
+  addtospace: AddToSpaceDialog,
+  // an agent (a thing, a person, an app) put down in a room picked here
   placeinspace: PlaceInSpaceDialog,
   // an action or one implementation (`target`); a stacked form: one argument
   // per row reads better than a page-wide strip

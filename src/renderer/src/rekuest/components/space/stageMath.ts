@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { type Affine, fromMatrix4, toMatrix4 } from "@/core/model/affine";
 
 /**
@@ -252,4 +252,23 @@ const MIN_RESIZE = 0.001;
 export const resized = (footprint: unknown, scale: { x: number; y: number; z: number }): [number, number, number] => {
   const factors = [scale.x, scale.y, scale.z];
   return boxOf(footprint).map((side, axis) => Math.max(MIN_RESIZE, Math.round(side * Math.abs(factors[axis]!) * 1000) / 1000)) as [number, number, number];
+};
+
+/** The box an agent of `extent` takes in the room, standing at `pose` (its base centre). */
+export const agentBox = (extent: unknown, pose: Matrix4): Box3 => {
+  const [width, height, depth] = boxOf(extent);
+  return new Box3(new Vector3(-width / 2, 0, -depth / 2), new Vector3(width / 2, height, depth / 2)).applyMatrix4(pose);
+};
+
+/** What the view opens on in a room where nothing stands. */
+const EMPTY_ROOM = () => new Box3(new Vector3(-1.5, 0, -1.5), new Vector3(1.5, 1, 1.5));
+
+/** The box around everything standing in a room (`world`: their poses by agent), known before any model loads. */
+export const roomBox = (placements: readonly { agent: { id: string; extent?: unknown } }[], world: ReadonlyMap<string, Matrix4>): Box3 => {
+  const box = new Box3();
+  for (const { agent } of placements) {
+    const pose = world.get(agent.id);
+    if (pose) box.union(agentBox(agent.extent, pose));
+  }
+  return box.isEmpty() ? EMPTY_ROOM() : box;
 };

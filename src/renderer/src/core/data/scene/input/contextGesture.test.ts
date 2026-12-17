@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createContextGesture, type ContextPointerSample } from "./sceneContextGesture";
+import { createContextGesture, type ContextPointerSample } from "./contextGesture";
 
 const at = (clientX: number, clientY: number, rest: Partial<ContextPointerSample> = {}): ContextPointerSample => ({
   button: 2,

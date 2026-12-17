@@ -16,6 +16,7 @@ import {
   seatAt,
   seatFromLocal,
   resized,
+  roomBox,
   spread,
   turned,
   worldPoses,
@@ -262,5 +263,20 @@ describe("resized", () => {
   });
   it("stretches the default box of a thing without a size", () => {
     expect(resized(null, { x: 2, y: 1, z: 1 })).toEqual([0.4, 0.2, 0.2]);
+  });
+});
+
+describe("roomBox", () => {
+  it("holds every agent by its size, turned as it stands", () => {
+    const world = new Map([
+      ["bench", new Matrix4().makeTranslation(2, 0, 0)],
+      ["shelf", new Matrix4().makeRotationY(Math.PI / 2)],
+    ]);
+    const box = roomBox([{ agent: { id: "bench", extent: [1, 0.9, 1] } }, { agent: { id: "shelf", extent: [2, 1.8, 0.4] } }, { agent: { id: "unplaced" } }], world);
+    expect(box.min.toArray().map((v) => +v.toFixed(3))).toEqual([-0.2, 0, -1]);
+    expect(box.max.toArray().map((v) => +v.toFixed(3))).toEqual([2.5, 1.8, 1]);
+  });
+  it("is never empty", () => {
+    expect(roomBox([], new Map()).isEmpty()).toBe(false);
   });
 });

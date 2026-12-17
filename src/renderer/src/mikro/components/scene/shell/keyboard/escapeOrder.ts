@@ -28,8 +28,4 @@ export const sceneEscapeAction = (input: {
   return null;
 };
 
-/** Escape aimed at a dialog or menu above the scene is theirs. */
-export const inOverlay = (target: EventTarget | null): boolean =>
-  typeof Element !== "undefined" &&
-  target instanceof Element &&
-  target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
+export { inOverlay } from "@/core/data/scene/input/inOverlay";

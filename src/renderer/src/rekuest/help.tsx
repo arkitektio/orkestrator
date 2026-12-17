@@ -789,21 +789,17 @@ export const REKUEST_HELP = {
     <PageHelp
       intro="One room as a 3D stage: the things in it and where they stand, the same for everyone. A device nobody moved stands where its action's 3D view places it."
       steps={[
-        <>Drag a thing from the <b>Things</b> tab of the sidebar (or a thing's card on the Things page) onto the stage. It lands where you let go: on the floor, or on the thing under it, and moves with that thing from then on.</>,
-        <>Press <b>Add box</b> for a surface such as a bench or a shelf: give its name and size in millimeters. Things can be put down anywhere on its top.</>,
-        <>Press <b>Add from model</b> to add one drawn by a 3D model instead: choose a .glb file (in meters), check its size, and press <b>Add</b>. The file is uploaded as the thing's model, and things can be put down on it as on a box.</>,
-        <>Press <b>Add agent</b> (or <b>Add a person or app</b> in the sidebar) to put any agent of the lab in this room: a thing, a person or an app. Search for it by name, pick it, and press <b>Place</b>. It is put down on a free spot of the floor, from where you move it. Only agents with a size are listed, a person always; an agent is in one room at a time, so it leaves the room it was in.</>,
-        <>Each agent is drawn by its 3D view (a thing's uploaded model is one), scaled to fit its size, standing on the middle of its base. One without a 3D view is drawn as its box.</>,
-        <>Click and drag anywhere to look around: a single click never changes anything.</>,
-        <>Double-click a thing to open its menu: <b>Move</b>, <b>Turn</b>, <b>Resize</b> (a box without a model), <b>Detach</b>, <b>Open its page</b> or <b>Take out</b>. Press <b>Done</b> or Escape when you are finished.</>,
-        <>In <b>Move</b>, drag the thing onto another spot, another thing or the floor. While you drag, a thing with fixed slots, such as a rack, shows them as outlines: what you drop on it goes into the nearest free slot it fits, and that slot is drawn bold.</>,
-        <>Press <b>Show slots</b> (or <b>L</b>) to see every slot in the room: those of things, apps and people, and the spots made where things were put down on a bench or a box. Each is named, and a taken one says so. Press <b>Hide slots</b> (or <b>L</b> again) to hide them; the choice is kept for your next visit.</>,
-        <>In <b>Turn</b>, drag the ring or press the turn buttons. In <b>Resize</b>, drag the handles or type the width, depth and height in millimeters: use it to give a new thing, such as a vibratome without a model yet, its real size.</>,
-        <>While a thing is armed, keys do the same: <b>M</b> move, <b>R</b> turn, <b>S</b> resize, <b>D</b> detach or attach, <b>Esc</b> done. In Move the arrow keys nudge it 1 cm (10 cm with Shift) along the view; in Turn ← → turn it 15° (90° with Shift); in Resize ↑ ↓ grow or shrink it.</>,
-        <><b>Detach</b> frees a thing from what it rests on: it floats, and the arrows and rings move and turn it anywhere. <b>Attach</b> lets it fall onto what is under it.</>,
-        <>Press <b>Take out</b>, or the reset button on its row in the <b>Placed</b> tab, to take it out of the room. What sits on it is taken out with it.</>,
-        <>Things added to the room without a position are listed under <b>In this space, not positioned</b>: drag them onto the stage. A thing with no size or model yet shows <b>Give it a size</b>: press it to give it a 20 cm box, place it, then double-click it and use <b>Resize</b>.</>,
+        <>Press <b>Add</b> to put something in the room. Search for a thing, a person or an app, or make a <b>New box</b> (a bench, a shelf), one <b>from a model</b> (a .glb file in meters) or a <b>New thing</b>. You can also drag a thing in from the sidebar.</>,
+        <>Click a thing to select it, on the stage or in the <b>Things</b> tab. Then drag it to another spot, onto another thing or into a slot of a rack: it moves with what it sits on from then on.</>,
+        <>Use the card at the bottom to <b>Turn</b> it, <b>Resize</b> it (a box without a model) or <b>Detach</b> it, so it floats where you put it. <b>Attach</b> lets it fall onto what is under it. Press Escape when you are finished.</>,
+        <>Right-click a thing for its menu, to open its page or take it out of the room. What sits on it is taken out with it.</>,
+        <>Drag anywhere else to move the view, right-drag to turn it and scroll to zoom. Double-click a thing to center it, and press <b>F</b> to see everything.</>,
+      ]}
+      tips={[
+        <>Press <b>?</b> for every key. With a thing selected the arrow keys move, turn or resize it.</>,
+        <>Press <b>L</b> to see every slot in the room, and which are taken.</>,
         <>A thing is in one room at a time: put down here, it leaves the room it was in.</>,
+        <>A thing without a size gets a 20 cm box when you place it. Resize it to its real size.</>,
       ]}
     />
   ),

@@ -4,6 +4,7 @@ import {Canvas, useFrame, useThree} from '@react-three/fiber';
 import {OrbitControls} from '@react-three/drei';
 import {Anchor, Crosshair, GripVertical, Grid3x3, Pin, RotateCw, Scan, Settings2, X} from 'lucide-react';
 import {NAVIGATE_BUTTONS_3D} from '@/core/data/scene/camera/navigateButtons';
+import {VIEW_DIRECTIONS, VIEW_LABELS} from '@/core/data/scene/camera/viewPresets';
 import {Button} from '@/core/ui/button';
 import {ButtonGroup} from '@/core/ui/button-group';
 import {
@@ -63,16 +64,6 @@ import {createMountRegistry, mountsWorldBox} from '@/core/blok/mount/registry';
  * the app's from here on (`./index.ts`); the look follows the theme tokens, so
  * it reads on the page's background and in a `dark` canvas scope alike.
  */
-
-/** The direction each view looks from, toward what it frames. */
-const VIEW_DIRECTIONS: Record<SceneView, [number, number, number]> = {
-  iso: [1, 0.8, 1],
-  front: [0, 0.25, 1],
-  side: [1, 0.25, 0],
-  top: [0, 1, 0.001],
-};
-
-const VIEW_LABELS: Record<SceneView, string> = {iso: 'Iso', front: 'Front', side: 'Side', top: 'Top'};
 
 /** The height a scene takes where the element it is in has none to fit. */
 const FALLBACK_HEIGHT = '24rem';

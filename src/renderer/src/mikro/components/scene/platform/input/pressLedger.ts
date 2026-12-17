@@ -35,8 +35,9 @@ import { createPressCounter } from "./navigationBindings";
  *    A cancelled press has no release to wait for and ends at once.
  */
 
-/** Further than this between press and release is a drag, not a click. */
-export const CLICK_SLOP_PX = 4;
+import { CLICK_SLOP_PX } from "@/core/data/scene/input/clickSlop";
+
+export { CLICK_SLOP_PX };
 
 export type PressOwner = "camera" | "tool";
 

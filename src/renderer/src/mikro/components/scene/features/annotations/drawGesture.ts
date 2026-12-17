@@ -33,16 +33,7 @@ export interface ScreenPoint {
   y: number;
 }
 
-/** Strictly greater: exactly at the threshold is still a click. */
-export function exceedsDragThreshold(
-  a: ScreenPoint,
-  b: ScreenPoint,
-  thresholdPx: number = DRAG_THRESHOLD_PX,
-): boolean {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  return dx * dx + dy * dy > thresholdPx * thresholdPx;
-}
+export { exceedsDragThreshold } from "@/core/data/scene/input/clickSlop";
 
 export function withinSlop(
   a: ScreenPoint,

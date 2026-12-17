@@ -6,6 +6,7 @@ import {
   ThingsDocument,
   useResetPlacementMutation,
   useSavePlacementMutation,
+  useUpdateThingMutation,
 } from "../../api/graphql";
 import { useAssign } from "../../hooks/useAssign";
 import { isAffine } from "./stageMath";
@@ -53,6 +54,7 @@ export const useRoomPlacing = (spaceId: string, room: string) => {
   const refetchQueries = React.useMemo(() => [{ query: SpaceDocument, variables: { id: spaceId } }, ThingsDocument], [spaceId]);
   const [save] = useSavePlacementMutation({ refetchQueries, awaitRefetchQueries: true });
   const [reset] = useResetPlacementMutation({ refetchQueries });
+  const [updateThing] = useUpdateThingMutation();
   const { assign } = useAssign();
 
   const place = React.useCallback(
@@ -81,5 +83,13 @@ export const useRoomPlacing = (spaceId: string, room: string) => {
     [reset, room],
   );
 
-  return { place, record, takeOut };
+  /** Give a thing a size (its box), kept for everyone. One without a size cannot be put in a room. */
+  const resize = React.useCallback(
+    async (agent: string, extent: readonly number[]) => {
+      await updateThing({ variables: { input: { agent, extent: [...extent] } } });
+    },
+    [updateThing],
+  );
+
+  return { place, record, takeOut, resize };
 };

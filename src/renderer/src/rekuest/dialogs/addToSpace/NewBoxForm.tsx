@@ -6,11 +6,14 @@ import { Input } from "@/core/ui/input";
 import { Label } from "@/core/ui/label";
 import { useCreateThingMutation } from "@/rekuest/api/graphql";
 import { useState } from "react";
-import { metersOf } from "../components/space/stageMath";
-import { useRoomPlacing } from "../components/space/useRoomPlacing";
+import { metersOf } from "../../components/space/stageMath";
+import { useRoomPlacing } from "../../components/space/useRoomPlacing";
 
 /** The label every surface carries: what the stage draws as a slab, and pickers filter by. */
 export const SURFACE_LABEL = "surface";
+
+/** A form that makes a thing in a room: where it goes, and what follows. `taken`: where things stand on its floor. */
+export type NewThingFormProps = { space: string; room: string; taken: unknown[]; onBack: () => void; onAdded?: (agent: string) => void };
 
 const SIDES = [
   { key: "width", label: "Width (mm)" },
@@ -23,7 +26,7 @@ const SIDES = [
  * whose footprint is the box, put down on a free spot of the room's floor. It has dynamic
  * slots: a thing put down anywhere on it gets a slot there.
  */
-export const AddSurfaceDialog = (props: { space: string; room: string; taken: unknown[] }) => {
+export const NewBoxForm = (props: NewThingFormProps) => {
   const [name, setName] = useState("Bench");
   const [sides, setSides] = useState({ width: "1800", depth: "750", height: "900" });
   const [create] = useCreateThingMutation();
@@ -41,14 +44,15 @@ export const AddSurfaceDialog = (props: { space: string; room: string; taken: un
       });
       const thing = data?.createThing.id;
       if (thing) await place(thing, freeSpot(props.taken));
+      return thing;
     },
-    { errorTitle: "Couldn't add the box" },
+    { errorTitle: "Couldn't add the box", onSuccess: (thing) => thing && props.onAdded?.(thing) },
   );
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add a box</DialogTitle>
+        <DialogTitle>New box</DialogTitle>
         <DialogDescription>A surface of the room, such as a bench or a shelf: a thing other things are put down on.</DialogDescription>
       </DialogHeader>
       <DialogForm
@@ -78,6 +82,9 @@ export const AddSurfaceDialog = (props: { space: string; room: string; taken: un
           </div>
         </DialogBody>
         <DialogFooter>
+          <Button type="button" variant="ghost" onClick={props.onBack}>
+            Back
+          </Button>
           <Button type="submit" disabled={submitting || !ready}>
             Add
           </Button>

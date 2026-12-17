@@ -20,8 +20,8 @@ import { instantiate, loadModel } from "@arkitektio/bsx/renderer/bloks/scene/loa
 import { FileBox } from "lucide-react";
 import { useRef, useState } from "react";
 import * as THREE from "three";
-import { useRoomPlacing } from "../components/space/useRoomPlacing";
-import { SURFACE_LABEL } from "./AddSurfaceDialog";
+import { useRoomPlacing } from "../../components/space/useRoomPlacing";
+import { type NewThingFormProps, SURFACE_LABEL } from "./NewBoxForm";
 
 /** A picked model file: its bytes, its reference, and the box it takes (meters, x y z). */
 type Picked = { file: File; bytes: Uint8Array; ref: string; footprint: [number, number, number] };
@@ -33,7 +33,7 @@ const mm = (box: readonly number[]) => box.map((value) => Math.round(value * 100
  * modelled. It is a surface thing like a box (dynamic slots), its footprint the model's
  * bounds, put down on a free spot of the floor. The file is checked here, then uploaded as the thing's model.
  */
-export const AddModelDialog = (props: { space: string; room: string; taken: unknown[] }) => {
+export const NewModelForm = (props: NewThingFormProps) => {
   const client = useRekuest();
   const endpoint = useDatalayerEndpoint();
   const input = useRef<HTMLInputElement>(null);
@@ -82,14 +82,15 @@ export const AddModelDialog = (props: { space: string; room: string; taken: unkn
       await window.api.uploadBigFile({ uploadId: crypto.randomUUID(), path: window.api.getFilePath(picked.file), grant, endpointUrl: endpoint });
       await createAsset({ variables: { input: { ref: picked.ref, store: grant.store } } });
       await place(thing, freeSpot(props.taken));
+      return thing;
     },
-    { errorTitle: "Couldn't add the model" },
+    { errorTitle: "Couldn't add the model", onSuccess: (thing) => thing && props.onAdded?.(thing) },
   );
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add from a model</DialogTitle>
+        <DialogTitle>New from a model</DialogTitle>
         <DialogDescription>A thing of the room drawn by a 3D model (.glb, in meters): other things are put down on it, as on a box.</DialogDescription>
       </DialogHeader>
       <DialogForm
@@ -127,6 +128,9 @@ export const AddModelDialog = (props: { space: string; room: string; taken: unkn
           </div>
         </DialogBody>
         <DialogFooter>
+          <Button type="button" variant="ghost" onClick={props.onBack}>
+            Back
+          </Button>
           <Button type="submit" disabled={submitting || !picked || !name.trim() || !endpoint}>
             {submitting ? "Uploading…" : "Add"}
           </Button>

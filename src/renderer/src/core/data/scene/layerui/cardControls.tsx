@@ -85,6 +85,7 @@ export const LayerCardShell = ({
   hidden,
   expanded,
   onToggle,
+  noun = "layer",
   children,
 }: {
   /** The kind glyph, sized by the caller (`h-3 w-3 text-…`). */
@@ -110,12 +111,14 @@ export const LayerCardShell = ({
   hidden: boolean;
   expanded: boolean;
   onToggle: () => void;
+  /** What the card is of, for the header's tooltip. */
+  noun?: string;
   children: React.ReactNode;
 }) => (
   <Collapsible open={expanded} className={layerCardShellClasses(expanded, hidden)}>
     <div
       className="flex cursor-pointer items-center gap-1.5 px-2 py-1.5"
-      title={expanded ? "Collapse the layer's controls" : "Unfold the layer's controls"}
+      title={expanded ? `Collapse the ${noun}'s controls` : `Unfold the ${noun}'s controls`}
       onClick={onToggle}
     >
       <LayerTile tint={tile}>{icon}</LayerTile>

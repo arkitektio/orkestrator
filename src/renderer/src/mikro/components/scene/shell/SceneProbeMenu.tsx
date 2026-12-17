@@ -12,7 +12,7 @@ import { useGpuPicker } from "../platform/draw/useGpuPicker";
 import { useAnimationStoreApi } from "../platform/stores/animationStore";
 import { designArmedOf, useModeStoreApi } from "../platform/stores/modeStore";
 import { useSceneStoreApi } from "../platform/stores/sceneStore";
-import { createContextGesture } from "./sceneContextGesture";
+import { createContextGesture } from "@/core/data/scene/input/contextGesture";
 import { meshCollectionStructure } from "./sceneContextTarget";
 
 /**
@@ -28,7 +28,7 @@ import { meshCollectionStructure } from "./sceneContextTarget";
  * event is not used — it fires on press on Linux, before anyone can tell a
  * click from a drag (and OrbitControls cancels it anyway). What counts as
  * that click, macOS's Control-click and a release that is never reported
- * included, is `sceneContextGesture`.
+ * included, is `contextGesture`.
  *
  * The DOUBLE-click is a DOM "dblclick" on the canvas, in 2D and 3D. Not while
  * a tool owns it: a shape tool (a double-click starts or closes a shape,

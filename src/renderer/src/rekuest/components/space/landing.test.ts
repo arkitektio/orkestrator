@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { type StageHandle, landing, settle } from "./landing";
+import { type StageHandle, landing, settle, thingAt } from "./landing";
 
 const box = (size: [number, number, number], at: [number, number, number], userData: object) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial());
@@ -79,5 +79,13 @@ describe("settle", () => {
     const at = settle(stage().scene, new THREE.Vector3(0, 1.2, 3), new Set());
     expect(at.carrier).toBeNull();
     expect(at.point.y).toBeCloseTo(0);
+  });
+});
+
+describe("thingAt", () => {
+  it("finds what is under the pointer, also what takes nothing", () => {
+    expect(thingAt(stage(), pixelOver(-2, 0))).toBe("plate");
+    expect(thingAt(stage(), pixelOver(2, 0))).toBe("bench");
+    expect(thingAt(stage(), pixelOver(0, 2))).toBeNull();
   });
 });

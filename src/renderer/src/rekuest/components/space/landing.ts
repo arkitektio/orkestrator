@@ -20,6 +20,24 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /** How far above its base a settling thing looks down from, so it finds the top it stands on. */
 const SETTLE_LIFT = 0.002;
 
+/** Point the ray through `point` (viewport pixels). */
+const aim = (stage: StageHandle, point: { clientX: number; clientY: number }) => {
+  const rect = stage.canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((point.clientX - rect.left) / rect.width) * 2 - 1, -((point.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, stage.camera);
+};
+
+/** The agent under `point` (viewport pixels), whether or not things can be put on it; null for the floor. */
+export const thingAt = (stage: StageHandle, point: { clientX: number; clientY: number }): string | null => {
+  aim(stage, point);
+  const marked: THREE.Object3D[] = [];
+  stage.scene.traverseVisible((object) => {
+    if ((object.userData as CarrierMark).agent) marked.push(object);
+  });
+  const hit = raycaster.intersectObjects(marked, false)[0];
+  return hit ? ((hit.object.userData as CarrierMark).agent ?? null) : null;
+};
+
 /** The first carrier along the ray: a dynamic one where its face looks up, a fixed one anywhere; else the floor. */
 const firstLanding = (scene: THREE.Scene, exclude: ReadonlySet<string>): Landing | null => {
   const carriers: THREE.Object3D[] = [];
@@ -43,9 +61,7 @@ const firstLanding = (scene: THREE.Scene, exclude: ReadonlySet<string>): Landing
  * everything on them, which are not their own surface.
  */
 export const landing = (stage: StageHandle, point: { clientX: number; clientY: number }, exclude: ReadonlySet<string>): Landing => {
-  const rect = stage.canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((point.clientX - rect.left) / rect.width) * 2 - 1, -((point.clientY - rect.top) / rect.height) * 2 + 1);
-  raycaster.setFromCamera(ndc, stage.camera);
+  aim(stage, point);
   return firstLanding(stage.scene, exclude) ?? { point: new THREE.Vector3(), carrier: null };
 };
 
