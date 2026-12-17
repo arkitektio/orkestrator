@@ -240,6 +240,8 @@ export type AffineTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -436,6 +438,8 @@ export type Annotation = {
   intrinsicBbox?: Maybe<BoundingBox>;
   /** (JUDGED shapes) The lenses the person judged the shape on, in declared order: the channels or layers they looked at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges) */
   judgedOn: Array<Lens>;
+  /** (JUDGED shapes) `judgedOn` with what was said of each lens: its role and the app that said it, in declared order */
+  judgedSources: Array<AnnotationSource>;
   kind: AnnotationKind;
   name: Scalars['String']['output'];
   /** JUDGED: a person drew it, looking at `judgedOn` (and any `derivedFrom` shapes). COMPUTED: a function made it */
@@ -636,6 +640,7 @@ export type AnnotationCollectionDerivedFromInput = {
   annotationCollection: Scalars['ID']['input'];
   kind?: DerivationSourceKind;
   labels?: InputMaybe<Array<ShapeLabelInput>>;
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -704,6 +709,7 @@ export type AnnotationCollectionOrder =
 export type AnnotationDerivedFromInput = {
   annotation: Scalars['ID']['input'];
   kind?: DerivationSourceKind;
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -758,6 +764,8 @@ export type AnnotationFilter = {
   indices?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates */
   intersects?: InputMaybe<BoundingBoxInput>;
+  /** Filter to the shapes a lens played this role for (`traced_on`): any lens, or the one named; any app's word, or one app's */
+  judgedAs?: InputMaybe<JudgedAsInput>;
   /** Filter to the shapes judged on this lens: the channel or layer a person drew them over. A stored fact, not geometry; `relatedTo` asks where shapes lie */
   judgedOn?: InputMaybe<Scalars['ID']['input']>;
   kind?: InputMaybe<AnnotationKindChoices>;
@@ -1014,6 +1022,8 @@ export type AnnotationSource = {
   createdAt: Scalars['DateTime']['output'];
   /** Who made the child, or null when that user is gone */
   creator?: Maybe<User>;
+  /** The client (one login of an app) that said so: the app whose word `role` is */
+  creatorClient?: Maybe<Client>;
   id: Scalars['ID']['output'];
   /** (JUDGED shapes) The lens the person judged the shape on: the channel or layer they looked at */
   lens?: Maybe<Lens>;
@@ -1021,6 +1031,8 @@ export type AnnotationSource = {
   reason?: Maybe<Scalars['String']['output']>;
   /** How the child came from the source shape. Null on a lens source */
   relation?: Maybe<AnnotationRelation>;
+  /** (a lens source) The part the lens played, in the words of `creatorClient`'s app: `traced_on`, `visible`. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it. Null on a lens source */
   source?: Maybe<Annotation>;
 };
@@ -1031,6 +1043,7 @@ export type AnnotationSourceInput = {
   lens?: InputMaybe<Scalars['ID']['input']>;
   reason?: InputMaybe<Scalars['String']['input']>;
   relation?: InputMaybe<AnnotationRelation>;
+  role?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** One shape of a bulk draw: the per-annotation subset of CreateAnnotationInput, without the collection/scene target */
@@ -2250,6 +2263,8 @@ export type ByDimensionTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -3499,6 +3514,7 @@ export type CoordinateSystemScenesArgs = {
 export type CoordinateSystemDerivedFromInput = {
   coordinateSystem: Scalars['ID']['input'];
   kind?: DerivationSourceKind;
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -4702,6 +4718,7 @@ export type DataArrayOrder =
 export type DatasetDerivedFromInput = {
   dataset: Scalars['ID']['input'];
   kind?: DerivationSourceKind;
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -5151,6 +5168,8 @@ export type DerivedFromInput = {
   meshCollection?: InputMaybe<Scalars['ID']['input']>;
   /** (MESH_OBJECT) Which object of `meshCollection` this data was computed from: its id in the collection's object catalog. The edge lands in the collection's vertex space and names the object */
   meshObject?: InputMaybe<Scalars['Int']['input']>;
+  /** The part the source played, in your app's own word: a short lowercase literal (`traced_on`, `corrected`). Stored with the app that said it and never acted on, so two apps' same word is two claims */
+  role?: InputMaybe<Scalars['String']['input']>;
   /** (TABLE_DATASET) The table this data was computed from -- an SMLM localization table a reconstruction was rendered from, say */
   tableDataset?: InputMaybe<Scalars['ID']['input']>;
   /** How this data's own space maps back into the source's -- any creatable kind; the rank check holds you to it. **Omit it and the edge is UNMAPPABLE**: naming a source records the lineage and claims no geometry, which is the truth for a table of per-object measurements whose rows are not anywhere. State IDENTITY for an in-place operation, TRANSLATION for a crop, SCALE for a resample or for a localization table's nanometres into a reconstruction's pixels, BY_DIMENSION for a projection that drops an axis. Only a mappable edge carries placement: derived data sits where its source sits exactly when it says how */
@@ -8123,6 +8142,8 @@ export type IdentityTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -8501,6 +8522,16 @@ export type JoinStep = {
 export type JoinStepInput = {
   column: Scalars['String']['input'];
   table: Scalars['ID']['input'];
+};
+
+/** A role a lens played for a shape, and optionally which lens and whose word */
+export type JudgedAsInput = {
+  /** Only where this app said so (its identifier): two apps' same word need not mean the same */
+  app?: InputMaybe<Scalars['String']['input']>;
+  /** Only where this lens played it */
+  lens?: InputMaybe<Scalars['ID']['input']>;
+  /** The role, as the app spells it: `traced_on` */
+  role: Scalars['String']['input'];
 };
 
 /** A held id as a position along a dense array's axis: `position = held * scale + offset`. The inverse of the derivation edge that relates the array to the table whose rows the ids are. Computed in floating point, so round to the nearest position; one that is not a whole number within a small tolerance, or lies outside the axis, identifies nothing in the array: the object has no row there */
@@ -9406,6 +9437,7 @@ export type LensBoxInput = {
 export type LensDerivedFromInput = {
   kind?: DerivationSourceKind;
   lens: Scalars['ID']['input'];
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -9773,6 +9805,8 @@ export type LineageEdge = {
   annotationId?: Maybe<Scalars['ID']['output']>;
   /** (SHAPE_DERIVATION) How the child shape was made from the parent shape */
   annotationRelation?: Maybe<AnnotationRelation>;
+  /** (JUDGED_ON) What the parent was to those shapes, per role and app: traced on, or merely visible. A shape counts once per entry */
+  judgedRoles: Array<LineageJudgedRole>;
   /** Unique within the lineage and stable across walks */
   key: Scalars['ID']['output'];
   /** A derivation between containers or out of a shape, an ingest from a file, an export to one, a shape made from a shape, or shapes judged on data */
@@ -9783,6 +9817,8 @@ export type LineageEdge = {
   origin?: Maybe<Origin>;
   /** (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it */
   primary: Scalars['Boolean']['output'];
+  /** (DERIVATION) The part the parent played, in the word of the app that made the child: `traced_on`, `corrected` */
+  role?: Maybe<Scalars['String']['output']>;
   /** (JUDGED_ON) How many of the child's shapes were judged on the parent */
   shapeCount?: Maybe<Scalars['Int']['output']>;
   /** The parent's node key */
@@ -9817,6 +9853,17 @@ export type LineageGraph = {
   nodes: Array<Resident>;
   /** The coordinate system the walk started from. Its container is the node the graph is centred on */
   root: CoordinateSystem;
+};
+
+/** One role the lenses of a JUDGED_ON edge played, and for how many shapes. A role is its app's word, so two apps' are two entries */
+export type LineageJudgedRole = {
+  __typename?: 'LineageJudgedRole';
+  /** The identifier of the app that said it */
+  app?: Maybe<Scalars['String']['output']>;
+  /** `traced_on`, `visible`; null where none was said */
+  role?: Maybe<Scalars['String']['output']>;
+  /** How many of the child's shapes */
+  shapeCount: Scalars['Int']['output'];
 };
 
 /** One lens of a lineage node: a port data was computed from */
@@ -10045,6 +10092,8 @@ export type MapAxisTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -10437,6 +10486,7 @@ export type MeshCollectionSourceFilesArgs = {
 export type MeshCollectionDerivedFromInput = {
   kind?: DerivationSourceKind;
   meshCollection: Scalars['ID']['input'];
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -10716,6 +10766,7 @@ export type MeshObjectDerivedFromInput = {
   kind?: DerivationSourceKind;
   meshCollection: Scalars['ID']['input'];
   meshObject: Scalars['Int']['input'];
+  role?: InputMaybe<Scalars['String']['input']>;
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
 };
@@ -17528,6 +17579,8 @@ export type RotationTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -17830,6 +17883,8 @@ export type ScaleTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** The per-axis scale factors, in the axis order of the input system, expressed in the units of the output system's axes (dimensionless between pixel systems, e.g. within a pyramid). Absolute, not relative to another level */
   scale: Array<Scalars['Float']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
@@ -18251,6 +18306,8 @@ export type SequenceTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -19635,6 +19692,7 @@ export type TableDatasetSourceFilesArgs = {
 /** The fields a TABLE_DATASET derivation reads. Published for codegen; the wire type is the flat DerivedFromInput */
 export type TableDatasetDerivedFromInput = {
   kind?: DerivationSourceKind;
+  role?: InputMaybe<Scalars['String']['input']>;
   tableDataset: Scalars['ID']['input'];
   transform?: InputMaybe<TransformInput>;
   valueRelation?: InputMaybe<ValueRelation>;
@@ -20334,6 +20392,8 @@ export type Transformation = {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -20465,6 +20525,8 @@ export type TranslationTransformation = Transformation & {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -20581,6 +20643,8 @@ export type UnmappableTransformation = Transformation & {
   reason?: Maybe<Scalars['String']['output']>;
   /** Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within` */
   region?: Maybe<EdgeRegion>;
+  /** (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid */
+  role?: Maybe<Scalars['String']['output']>;
   /** Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at` */
   selector?: Maybe<Selector>;
   /** (derivation edges into an annotation collection's space) The shapes this data was computed from: the ROI a crop was cut to, the path an image was straightened along (no label), or the shapes whose ids a label map carries (each with its label). Empty on every other edge. A record of the act and no part of the map */
@@ -20644,6 +20708,7 @@ export type UpdateAnnotationInput = {
   fillColor?: InputMaybe<Array<Scalars['Int']['input']>>;
   filled?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['ID']['input'];
+  judgedFrom?: InputMaybe<Array<AnnotationSourceInput>>;
   judgedOn?: InputMaybe<Array<Scalars['ID']['input']>>;
   kind?: InputMaybe<AnnotationKind>;
   name?: InputMaybe<Scalars['String']['input']>;
@@ -22081,7 +22146,7 @@ export type ArrayDatasetFragment = { __typename?: 'ArrayDataset', descriptors: a
   )> };
 
 export type DerivedDatasetFragment = (
-  { __typename?: 'ArrayDataset', derivedFrom: Array<{ __typename?: 'AffineTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'ByDimensionTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'IdentityTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'MapAxisTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'RotationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'ScaleTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'SequenceTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'TranslationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'UnmappableTransformation', reason?: string | null, id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } }> }
+  { __typename?: 'ArrayDataset', derivedFrom: Array<{ __typename?: 'AffineTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'ByDimensionTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'IdentityTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'MapAxisTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'RotationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'ScaleTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'SequenceTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'TranslationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } } | { __typename?: 'UnmappableTransformation', reason?: string | null, id: string, kind: TransformKind, valueRelation?: ValueRelation | null, role?: string | null, creatorClient?: { __typename?: 'Client', app?: string | null } | null, output: { __typename?: 'CoordinateSystem', id: string, name: string } }> }
   & ListArrayDatasetFragment
 );
 
@@ -23265,7 +23330,7 @@ export type LayerRenderGraphFragment = { __typename?: 'LayerRenderGraph', root: 
   ) };
 
 type SceneLayer_AnnotationLayer_Fragment = { __typename: 'AnnotationLayer', activeColorBy?: number | null, id: string, kind: LayerKind, name?: string | null, blending: Blending, opacity: number, visible: boolean, order: number, annotationCollection: (
-    { __typename?: 'AnnotationCollection' }
+    { __typename?: 'AnnotationCollection', scene?: { __typename?: 'Scene', id: string } | null }
     & AnnotationCollectionFragment
   ), lens: (
     { __typename?: 'AnnotationLens' }
@@ -34979,6 +35044,10 @@ export const DerivedDatasetFragmentDoc = gql`
     id
     kind
     valueRelation
+    role
+    creatorClient {
+      app
+    }
     output {
       id
       name
@@ -35871,6 +35940,9 @@ export const SceneLayerFragmentDoc = gql`
   ... on AnnotationLayer {
     annotationCollection {
       ...AnnotationCollection
+      scene {
+        id
+      }
     }
     lens {
       ...LayerLens

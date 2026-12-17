@@ -399,7 +399,7 @@ export const useBrickPlaneProbe = ({
       viewerStoreApi.getState().setProbedCoordinate(nextProbe);
       // Shift+click persists the point as a scene annotation (fire-and-forget;
       // it renders via the AnnotationLayer once the refetch lands).
-      if (save && nextProbe.worldPos) createPointAnnotation(nextProbe.worldPos);
+      if (save && nextProbe.worldPos) createPointAnnotation(nextProbe.worldPos, nextProbe.layerId);
     },
     [
       layer,

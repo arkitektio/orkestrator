@@ -9,7 +9,7 @@ import type { MikroClient } from "@/core/data/zarr/store/types";
 import { lensRegistry } from "@/mikro/lib/lenses/lensRegistry";
 import type { MaskGrid } from "../grid/maskGrid";
 import { bakeMask, type BakeBase, type BakeProgress } from "./bakeMask";
-import { maskDatasetInput } from "./maskDatasetInput";
+import { maskDatasetInput, type MaskSource } from "./maskDatasetInput";
 import { ZarrLevelUpload, type ZarrUploadProgress } from "./uploadZarr";
 
 /**
@@ -46,7 +46,7 @@ export const commitMask = async (opts: {
   /** Merges and deletions. */
   remap?: ReadonlyMap<number, number>;
   /** The image the mask is drawn on, when there is one. */
-  imageDatasetId: string | null;
+  image: MaskSource | null;
   /** Editing: the mask the session started from. */
   base?: CommitBase | null;
   onProgress?: (progress: MaskCommitProgress) => void;
@@ -94,7 +94,7 @@ export const commitMask = async (opts: {
       input: maskDatasetInput({
         grid,
         levelStores,
-        imageDatasetId: opts.imageDatasetId,
+        image: opts.image,
         baseDatasetId: opts.base?.datasetId ?? null,
       }),
     },

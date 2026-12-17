@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 
 import { createScopedStoreHooks } from "@/core/util/createScopedStore";
+import type { MaskSource } from "../commit/maskDatasetInput";
 import type { MaskGrid } from "../grid/maskGrid";
 import type { WindowReader } from "@/mikro/lib/zarr/windowReader";
 import { describeError, isAbort } from "@/core/notify";
@@ -31,8 +32,8 @@ export type MaskSession = {
   sourceLabel: string;
   /** The image under the mask: what the wand reads. Editing, the layer found to match the mask's grid, if any. */
   imageLayerId: string | null;
-  /** The image the commit derives from, when there is one. */
-  imageDatasetId: string | null;
+  /** Creating: the lens painted through. Editing: null, the image is read at commit (`correctedOn`). */
+  image: MaskSource | null;
   grid: MaskGrid;
   /** Editing: the mask the session started from. */
   base: (BaseSource & { layerId: string }) | null;

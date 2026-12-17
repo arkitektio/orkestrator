@@ -5,10 +5,13 @@ import { Button } from "@/core/ui/button";
 import { Slider } from "@/core/ui/slider";
 import { useDialog } from "@/core/dialogs/registry";
 import { useModeStore, useModeStoreApi } from "../../../platform/stores/modeStore";
-import { useSceneStore } from "../../../platform/stores/sceneStore";
+import { useSceneStore, useSceneStoreApi } from "../../../platform/stores/sceneStore";
+import { useViewerStoreApi } from "../../../platform/stores/viewerStore";
+import type { MaskSource } from "../commit/maskDatasetInput";
 import { labelCss } from "../render/draftColors";
 import { PROVISIONAL_ID_BASE } from "../store/ids";
-import { displayId, useMaskDesignStore, useMaskDesignStoreApi } from "../store/maskDesignStore";
+import { correctedOn, imagesUnder } from "../session/maskImage";
+import { displayId, useMaskDesignStore, useMaskDesignStoreApi, type MaskSession } from "../store/maskDesignStore";
 
 /**
  * The open mask session as a staging entry in the layer panel, beside the
@@ -33,6 +36,8 @@ export const MaskStagingCard = () => {
   const designTarget = useModeStore((s) => s.designTarget);
   const modeApi = useModeStoreApi();
   const sceneId = useSceneStore((s) => s.id);
+  const sceneApi = useSceneStoreApi();
+  const viewerApi = useViewerStoreApi();
   const sourceVisible = useSceneStore(
     (s) => s.layers.some((layer) => layer.id === session?.sourceLayerId),
   );
@@ -44,6 +49,13 @@ export const MaskStagingCard = () => {
   // Editing, a base object's count would cover only the chunks touched: list the new ones.
   const instances = editing ? allInstances.filter((instance) => instance.id >= PROVISIONAL_ID_BASE) : allInstances;
   const canCommit = editing ? changedChunks > 0 || remapped > 0 : instances.length > 0;
+
+  /** What the mask is judged on, as the scene shows it now. */
+  const imageNow = ({ image, base, grid }: MaskSession): MaskSource | null => {
+    const { layers } = sceneApi.getState();
+    const mask = layers.find((layer) => layer.id === base?.layerId);
+    return mask ? correctedOn(imagesUnder(mask, grid, layers), grid, viewerApi.getState().dataLayerId) : image;
+  };
 
   const drawing = interactionMode === "DESIGN" && designTarget === "mask";
   const close = () => {
@@ -61,7 +73,7 @@ export const MaskStagingCard = () => {
           className="text-[10px] font-medium uppercase text-success/90"
           title={editing ? "Uncommitted edits — commit as a new instance mask; the original stays" : "Uncommitted mask — commits as a new instance mask"}
         >
-          {editing ? "Mask edit" : "Mask staging"}
+          {editing ? "Mask correction" : "Mask staging"}
         </span>
         <span className="text-[10px] tabular-nums text-muted-foreground">
           {editing
@@ -73,7 +85,7 @@ export const MaskStagingCard = () => {
         className="truncate text-[10px] text-muted-foreground"
         title={editing ? "The mask being edited" : "The image the mask is drawn on"}
       >
-        {editing ? "editing" : "on"} {session.sourceLabel}
+        {editing ? "correcting" : "on"} {session.sourceLabel}
       </span>
       {!sourceVisible && (
         <span className="text-[10px] text-warning/90">
@@ -153,7 +165,7 @@ export const MaskStagingCard = () => {
                 grid: session.grid,
                 chunks: state.editor.snapshot(),
                 remap: state.editor.idRemap(),
-                imageDatasetId: session.imageDatasetId,
+                image: imageNow(session),
                 base: session.base,
                 sourceLabel: session.sourceLabel,
                 objectCount: instances.length,

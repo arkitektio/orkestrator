@@ -6,7 +6,7 @@ image, or open an existing one, edit it on the current plane, and commit a
 chunks it touched; the commit bakes and uploads everything client-side.
 
 Status (2026-12-03): create and edit mode work end to end in code — "New
-mask" on an image row, "Edit mask" on a label row, the 2D tools with their
+mask" on an image row, "Correct mask" on a label row, the 2D tools with their
 previews and the wand, the draft, the staging card and the commit dialog —
 tested in units and compiled, **not yet tried in the running app**. Objects
 merge (J) and delete (Del) across the whole mask
@@ -103,13 +103,12 @@ not seen. Lasso and the wand stay on their plane.
   (no 3D fill); the brush is a circle in voxels, so on anisotropic data it is
   an ellipse in XZ and YZ (the ring shows it as it is).
 
-## Editing a mask
+## Correcting a mask
 
 - A label row's ruler button opens an edit session on that mask's own grid
   (`ui/NewMaskButton.tsx`). The image under it — an image layer on the same
-  grid with the same placement — is what the wand reads and what the commit
-  derives from; without one the wand is off and the mask derives from the
-  mask alone.
+  grid with the same placement — is what the wand reads; without one the wand
+  is off and the mask derives from the mask alone.
 - **The base loads where the view is** (`session/baseMask.ts`): the chunks of
   the plane on screen and a margin, nearest the centre first, each read at
   exact fidelity (a label's ids must not go through float32) and laid into
@@ -138,9 +137,11 @@ not seen. Lasso and the wand stay on their plane.
   (`commit/bakeMask.ts`). The base's layout does not carry over: the new mask
   is always this designer's uint32 + gzip zarr. A base that already uses ids
   in the provisional range cannot take new objects (the commit says so).
-- The new dataset derives from the image (IDENTITY, CATEGORIZED) and then
-  from the edited mask (lineage only, no transform); with no image, from the
-  mask alone (IDENTITY, CATEGORIZED). Both shapes were checked against
+- The new dataset is `judgedFrom` the image (role `traced_on`, IDENTITY,
+  CATEGORIZED) and then the mask it corrects (role `corrected`, lineage only,
+  no transform); with no image, the mask alone (IDENTITY, CATEGORIZED). Which
+  image is read when committing (`session/maskImage.ts`): the lens of the only
+  image shown or of the picked data layer, else their dataset. Both shapes were checked against
   mikro's writer in a rolled-back transaction.
 - Uploads open one grant per level when that level's first chunk is ready
   and renew it before it lapses (`refreshZarrUpload`): reading a large base
@@ -156,8 +157,9 @@ not seen. Lasso and the wand stay on their plane.
 - The image's level-0 grid minus its channel (`grid/maskGrid.ts`): same shape
   on the axes they share, chunks from the image's spatial chunking, levels
   following the image's pyramid factors as integer MODE reductions.
-- Registered `derivedFrom` the image: DATASET, BY_DIMENSION IDENTITY over the
-  shared axes, `CATEGORIZED` (`commit/maskDatasetInput.ts`), every level
+- Registered `judgedFrom` the LENS it was painted through (role `traced_on`;
+  the dataset where that lens cuts an axis the mask keeps), BY_DIMENSION
+  IDENTITY over the shared axes, `CATEGORIZED` (`commit/maskDatasetInput.ts`), every level
   `scaleMethod: MODE` with its `scale` / `translation`, and a
   `segmentation: INSTANCE` anchor. Checked against mikro's input models and
   label-pyramid guard in the container.

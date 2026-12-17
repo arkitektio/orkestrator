@@ -21,7 +21,7 @@ import type { MaskPlane } from "./maskEditor";
 
 export type LayerGridSource = Pick<LayerState, "xAxis" | "yAxis" | "zAxis" | "lens">;
 
-export type MaskGridForLayer = { grid: MaskGrid; imageDatasetId: string } | { refusal: string };
+export type MaskGridForLayer = { grid: MaskGrid } | { refusal: string };
 
 export const maskGridForLayer = (layer: LayerGridSource): MaskGridForLayer => {
   const dataset = layer.lens.dataset;
@@ -41,7 +41,7 @@ export const maskGridForLayer = (layer: LayerGridSource): MaskGridForLayer => {
     if (!names.includes(layer.xAxis) || !names.includes(layer.yAxis)) {
       return { refusal: "The layer's screen axes are not spatial axes of the image." };
     }
-    return { grid, imageDatasetId: dataset.id };
+    return { grid };
   } catch (reason) {
     return { refusal: reason instanceof Error ? reason.message : "The image's axes cannot hold a mask." };
   }

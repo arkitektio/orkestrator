@@ -15,6 +15,9 @@ export type QueryEdge = ParentEdge & {
   id: string;
   kind: string;
   valueRelation?: string | null;
+  /** The part the parent played, in the word of the app that made the child. */
+  role?: string | null;
+  creatorClient?: { app?: string | null } | null;
   output?: { id: string; name: string } | null;
   reason?: string | null;
 };
@@ -90,6 +93,11 @@ export const DerivedFromSection = ({
               <div className="flex flex-row flex-wrap items-center gap-x-2 text-[0.625rem] uppercase tracking-wide text-muted-foreground">
                 <span>{edge.kind}</span>
                 {edge.valueRelation && <span>· {edge.valueRelation}</span>}
+                {edge.role && (
+                  <span title={edge.creatorClient?.app ? `Said by ${edge.creatorClient.app}` : undefined}>
+                    · {edge.role.replaceAll("_", " ")}
+                  </span>
+                )}
                 {index === 0 && edges.length > 1 && <span>· primary</span>}
               </div>
 

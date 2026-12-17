@@ -283,6 +283,7 @@ export const useBrushSkeleton = () => {
     const created = await createSceneAnnotation(
       AnnotationKind.Path,
       candidate.points.map((p) => [p[0], p[1], p[2]]),
+      [candidate.layerId],
     );
     const after = brushApi.getState();
     if (after.candidate !== candidate) return; // a new stroke took over

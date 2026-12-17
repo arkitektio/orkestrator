@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { bakeToMemory } from "../commit/bakeMask";
-import { maskDatasetInput } from "../commit/maskDatasetInput";
+import { datasetSource, maskDatasetInput } from "../commit/maskDatasetInput";
 import { chunkKey, chunkLength } from "../grid/chunks";
 import { maskGridFromImage } from "../grid/maskGrid";
+import { correctedOn } from "./maskImage";
 import { PROVISIONAL_ID_BASE } from "../store/ids";
 import { createMaskDesignStore } from "../store/maskDesignStore";
 import { strokeSegment } from "../tools/apply";
@@ -157,13 +158,30 @@ describe("baking an edited mask", () => {
   });
 
   it("names the image first and the edited mask after it, or the mask alone", () => {
-    const both = maskDatasetInput({ grid, levelStores: ["a", "b"], imageDatasetId: "img", baseDatasetId: "old" });
+    const both = maskDatasetInput({ grid, levelStores: ["a", "b"], image: datasetSource("img", "traced_on"), baseDatasetId: "old" });
     expect(both.judgedFrom).toEqual([
-      expect.objectContaining({ dataset: "img", valueRelation: "CATEGORIZED" }),
-      { kind: "DATASET", dataset: "old" },
+      expect.objectContaining({ dataset: "img", role: "traced_on", valueRelation: "CATEGORIZED" }),
+      { kind: "DATASET", dataset: "old", role: "corrected" },
     ]);
-    const alone = maskDatasetInput({ grid, levelStores: ["a", "b"], imageDatasetId: null, baseDatasetId: "old" });
-    expect(alone.judgedFrom).toEqual([expect.objectContaining({ dataset: "old", valueRelation: "CATEGORIZED" })]);
+    const alone = maskDatasetInput({ grid, levelStores: ["a", "b"], image: null, baseDatasetId: "old" });
+    expect(alone.judgedFrom).toEqual([
+      expect.objectContaining({ dataset: "old", role: "corrected", valueRelation: "CATEGORIZED" }),
+    ]);
+  });
+
+  it("names the image shown or picked at commit by its lens, and claims no role for one not looked at", () => {
+    const layer = (id: string, visible = true, dataset = "img") => ({
+      id,
+      visible,
+      lens: { id: `lens-${id}`, slices: [{ axis: "c" }], dataset: { id: dataset } },
+    });
+    const lensOf = (id: string) => ({ kind: "LENS", lens: `lens-${id}`, role: "traced_on" });
+    expect(correctedOn([layer("a", false), layer("b")], grid, "a")).toEqual(lensOf("b"));
+    expect(correctedOn([layer("a"), layer("b")], grid, "b")).toEqual(lensOf("b"));
+    expect(correctedOn([layer("a"), layer("b")], grid, null)).toEqual({ kind: "DATASET", dataset: "img", role: "traced_on" });
+    expect(correctedOn([layer("a"), layer("b", true, "other")], grid, null)).toEqual({ kind: "DATASET", dataset: "img" });
+    expect(correctedOn([layer("a", false)], grid, null)).toEqual({ kind: "DATASET", dataset: "img" });
+    expect(correctedOn([], grid, null)).toBeNull();
   });
 });
 
@@ -175,7 +193,7 @@ describe("ids while editing", () => {
       sourceLayerId: "mask",
       sourceLabel: "mask",
       imageLayerId: null,
-      imageDatasetId: null,
+      image: null,
       grid,
       base: { datasetId: "d", layerId: "mask", store: { id: "s", key: "k" }, axisNames: ["y", "x"], shape: [8, 8] },
     });

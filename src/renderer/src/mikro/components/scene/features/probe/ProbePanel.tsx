@@ -79,7 +79,7 @@ export const ProbePanel = () => {
                 title="Create a point annotation at this probe"
                 onClick={() =>
                   probedCoordinate.worldPos &&
-                  createPointAnnotation(probedCoordinate.worldPos)
+                  createPointAnnotation(probedCoordinate.worldPos, probedCoordinate.layerId)
                 }
               >
                 Mark point

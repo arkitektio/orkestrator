@@ -347,7 +347,7 @@ const ValuesPane = ({ readings, onDone }: { readings: readonly ProbeResult[]; on
           title="Create a point annotation here"
           onClick={() => {
             if (!world) return;
-            createPointAnnotation(world);
+            createPointAnnotation(world, lead.layerId);
             onDone();
           }}
         >

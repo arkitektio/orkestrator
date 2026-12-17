@@ -89,6 +89,10 @@ fragment DerivedDataset on ArrayDataset {
     id
     kind
     valueRelation
+    role
+    creatorClient {
+      app
+    }
     output {
       id
       name

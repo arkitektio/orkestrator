@@ -553,6 +553,11 @@ fragment SceneLayer on Layer {
   ... on AnnotationLayer {
     annotationCollection {
       ...AnnotationCollection
+      # Which scene draws into it: its own shapes are not evidence for the next
+      # one (`features/annotations/judgedSources.ts`).
+      scene {
+        id
+      }
     }
     # The selection the layer draws: its collection, narrowed by the lens'
     # windows. `clip` is those windows in the collection's own space, always

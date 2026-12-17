@@ -6,8 +6,9 @@ import { layerDisplayLabel } from "../../../platform/layerui/layerIdentity";
 import { isLabelLayerState, type LayerState } from "../../../platform/model/layerModel";
 import { useModeStoreApi } from "../../../platform/stores/modeStore";
 import { useSceneStoreApi } from "../../../platform/stores/sceneStore";
-import type { MaskGrid } from "../grid/maskGrid";
+import { maskSourceOf } from "../commit/maskDatasetInput";
 import { baseDimsFor } from "../session/baseMask";
+import { imagesUnder } from "../session/maskImage";
 import { maskGridForLayer } from "../session/planeMapping";
 import {
   MaskDesignStoreContext,
@@ -21,7 +22,7 @@ import {
  * the flat view (in the quad: in its three slice panels, where it already is):
  *
  * - on an IMAGE layer, **New mask** on the image's grid;
- * - on a LABEL layer, **Edit mask**: the mask's own grid, its chunks read as
+ * - on a LABEL layer, **Correct mask**: the mask's own grid, its chunks read as
  *   the session reaches them, committed as a NEW dataset derived from it.
  *
  * Disabled, with the reason, when the layer cannot hold a mask or one is
@@ -35,11 +36,6 @@ export const NewMaskButton = (props: Props) =>
 
 const labelOf = (layer: LayerState) => layer.lens.dataset.name?.trim() || layerDisplayLabel(layer);
 
-const sameGrid = (a: MaskGrid, b: MaskGrid) =>
-  a.axes.length === b.axes.length &&
-  a.axes.every((axis, index) => axis.name === b.axes[index].name) &&
-  a.levels[0].shape.every((extent, index) => extent === b.levels[0].shape[index]);
-
 /** A session for `layer`, or why there cannot be one. */
 const sessionFor = (layer: LayerState, layers: readonly LayerState[]): MaskSession | string => {
   const source = maskGridForLayer(layer);
@@ -50,7 +46,7 @@ const sessionFor = (layer: LayerState, layers: readonly LayerState[]): MaskSessi
       sourceLayerId: layer.id,
       sourceLabel: labelOf(layer),
       imageLayerId: layer.id,
-      imageDatasetId: source.imageDatasetId,
+      image: maskSourceOf(layer.lens, source.grid),
       grid: source.grid,
       base: null,
     };
@@ -67,20 +63,15 @@ const sessionFor = (layer: LayerState, layers: readonly LayerState[]): MaskSessi
   };
   const dims = baseDimsFor(source.grid, base);
   if (typeof dims === "string") return dims;
-  // The image under the mask: an image layer on the same grid, placed the same.
-  const placement = JSON.stringify(layer.affineMatrix ?? null);
-  const candidates = layers.filter((candidate) => {
-    if (candidate.id === layer.id || isLabelLayerState(candidate)) return false;
-    const grid = maskGridForLayer(candidate);
-    return !("refusal" in grid) && sameGrid(grid.grid, source.grid) && JSON.stringify(candidate.affineMatrix ?? null) === placement;
-  });
-  const image = candidates.find((candidate) => candidate.visible !== false) ?? candidates[0] ?? null;
+  const images = imagesUnder(layer, source.grid, layers);
+  const image = images.find((candidate) => candidate.visible !== false) ?? images[0] ?? null;
   return {
     mode: "edit",
     sourceLayerId: layer.id,
     sourceLabel: labelOf(layer),
     imageLayerId: image?.id ?? null,
-    imageDatasetId: image?.lens.dataset.id ?? null,
+    // What is under it is read at commit (`correctedOn`).
+    image: null,
     grid: source.grid,
     base,
   };
@@ -107,7 +98,7 @@ const MaskButtonIn = ({ layer, className }: Props) => {
       size="xs"
       className={className}
       disabled={refusal !== null}
-      title={refusal ?? (editing ? "Edit this mask (saved as a new mask)" : "Draw a new instance mask on this image")}
+      title={refusal ?? (editing ? "Correct this mask (saved as a new mask; the original stays)" : "Draw a new instance mask on this image")}
       onClick={(event) => {
         event.stopPropagation();
         if (refusal) return;

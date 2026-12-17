@@ -33,7 +33,8 @@ import { simplifyPath, type PathPoint } from "./enhancers/shared/pathSimplify";
 import { worldUnitsPerPixelAt } from "@/core/data/scene/camera/sceneNavigation";
 import { planarRadius, primitiveCornerVectors, spatialRadius } from "./primitiveDraw";
 import { useRoiDrawSessionStoreApi } from "./roiDrawSessionStore";
-import { useSceneStore } from "../../platform/stores/sceneStore";
+import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
+import { effectiveHitLayerId } from "../../platform/probe/probeTargeting";
 import { liveProbeWorld } from "../../platform/stores/viewer/probeSlice";
 import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { useCreateSceneAnnotation } from "./useCreateSceneAnnotation";
@@ -156,6 +157,11 @@ interface DrawSession {
    */
   anchorEnds: number[];
   /**
+   * The layers an edge was traced through: what the shape follows, recorded
+   * with it (`judgedSources`).
+   */
+  followed: Set<string>;
+  /**
    * The rubber band's traced route from the last anchor to the cursor, ends
    * included — the live-wire's answer for where the pointer is, or null when
    * it has none (no tree yet, off its window) and the band runs straight.
@@ -186,6 +192,7 @@ const freshSession = (): DrawSession => ({
   lastClickPx: null,
   anchors: [],
   anchorEnds: [],
+  followed: new Set(),
   livePath: null,
   treeSeed: null,
   stroke: null,
@@ -223,6 +230,7 @@ export const RoiDrawer = () => {
   const viewAxes = useSceneStore((s) => s.transformContext.viewAxes) as ViewAxes | null | undefined;
   const currentZ = useViewerStore((s) => s.currentZ);
   const viewerStoreApi = useViewerStoreApi();
+  const sceneStoreApi = useSceneStoreApi();
   const modeStoreApi = useModeStoreApi();
   // WHOSE a press is, whether it was a click, and that it ended come from
   // here; this plane only says where (`platform/input/pressLedger.ts`).
@@ -486,12 +494,13 @@ export const RoiDrawer = () => {
   }, [traceWeights, growFrom]);
 
   const submitRoi = useCallback(
-    async (roi: DrawnRoi) => {
+    async (roi: DrawnRoi, followed: readonly string[]) => {
       // One annotation per drawn shape, in the scene's world. On failure the
       // committed local preview stays, so the shape is not silently lost.
       const created = await createSceneAnnotation(
         roi.kind,
         roi.worldVectors.map((v): [number, number, number] => [v.x, v.y, v.z]),
+        followed,
       );
       // Confirmed, but NOT dropped yet: the persisted shape is drawn by the
       // annotation layer's own query, and on a scene's first annotation that
@@ -523,11 +532,16 @@ export const RoiDrawer = () => {
         worldVectors: worldVectors.map((v) => ({ x: v.x, y: v.y, z: v.z })),
       };
 
+      // In the volume every vertex is where the probe met the hit layer.
+      const hit = probePlaced
+        ? effectiveHitLayerId(viewerStoreApi.getState(), sceneStoreApi.getState().layers)
+        : null;
+
       addDrawnRoi(roi);
-      submitRoi(roi);
+      submitRoi(roi, hit ? [hit] : [...sessionRef.current.followed]);
       resetSession();
     },
-    [tool, addDrawnRoi, submitRoi, resetSession],
+    [tool, addDrawnRoi, submitRoi, resetSession, probePlaced, viewerStoreApi, sceneStoreApi],
   );
 
   /**
@@ -680,6 +694,8 @@ export const RoiDrawer = () => {
             session.vertices = shorter.vertices;
             session.anchors = shorter.anchors;
             session.anchorEnds = shorter.anchorEnds;
+            // Back to one click: no traced edge is left.
+            if (shorter.anchors.length === 1) session.followed.clear();
             session.lastClickPx = null;
             setPlacedVertices(shorter.anchors.map((a) => a.world));
             setTraceMessage(null);
@@ -833,6 +849,7 @@ export const RoiDrawer = () => {
           : null;
       if (live) {
         setTraceMessage(null);
+        sessionRef.current.followed.add(next.waypoint.layerId);
         return hopExtension(live);
       }
     }
@@ -842,6 +859,7 @@ export const RoiDrawer = () => {
       return [next.world];
     }
     setTraceMessage(null);
+    sessionRef.current.followed.add(next.waypoint.layerId);
     return hopExtension(hop.points);
   };
 
@@ -863,8 +881,10 @@ export const RoiDrawer = () => {
           depth: traceDepth,
           view: displayMode,
         });
-        if (hop.ok) vertices = [...vertices, ...closingInsert(hop.points)];
-        else failure = traceFailureMessage(hop.reason);
+        if (hop.ok) {
+          vertices = [...vertices, ...closingInsert(hop.points)];
+          session.followed.add(first.waypoint.layerId);
+        } else failure = traceFailureMessage(hop.reason);
       }
     }
     finishShape(vertices);
@@ -913,6 +933,8 @@ export const RoiDrawer = () => {
       setTraceMessage(`${traceFailureMessage(snapped.reason)} — stroke kept as drawn`);
       return asDrawn();
     }
+    const on = traceWaypoints.fromWorld(stroke[0]);
+    if (on) sessionRef.current.followed.add(on.layerId);
     return hopExtension(snapped.points);
   };
 

@@ -45,7 +45,6 @@ describe("maskGridForLayer", () => {
   it("takes the image's grid minus its channel, levels in order", () => {
     const result = maskGridForLayer(imageLayer());
     if ("refusal" in result) throw new Error(result.refusal);
-    expect(result.imageDatasetId).toBe("img");
     expect(result.grid.axes.map((axis) => axis.name)).toEqual(["t", "z", "y", "x"]);
     expect(result.grid.levels.map((level) => level.shape)).toEqual([
       [3, 10, 64, 64],

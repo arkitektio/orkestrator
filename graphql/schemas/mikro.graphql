@@ -191,6 +191,11 @@ type AffineTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -493,6 +498,11 @@ type Annotation {
   (JUDGED shapes) The lenses the person judged the shape on, in declared order: the channels or layers they looked at, e.g. the marker a neurite was traced in. Metadata only: it neither pins the shape (`coordinates`) nor places it (the collection's own edges)
   """
   judgedOn: [Lens!]!
+
+  """
+  (JUDGED shapes) `judgedOn` with what was said of each lens: its role and the app that said it, in declared order
+  """
+  judgedSources: [AnnotationSource!]!
   kind: AnnotationKind!
   name: String!
 
@@ -695,6 +705,7 @@ input AnnotationCollectionDerivedFromInput {
   annotationCollection: ID!
   kind: DerivationSourceKind! = ANNOTATION_COLLECTION
   labels: [ShapeLabelInput!] = null
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -799,6 +810,7 @@ The fields an ANNOTATION derivation reads. Published for codegen; the wire type 
 input AnnotationDerivedFromInput {
   annotation: ID!
   kind: DerivationSourceKind! = ANNOTATION
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -879,6 +891,11 @@ input AnnotationFilter {
   Filter to annotations whose intrinsic bounding box overlaps this box (GiST-backed). Only meaningful within one frame: pass `collection` or `coordinateSystem` alongside, and bound every axis of that frame -- a box of lower rank is refused rather than zero-filled on the missing coordinates
   """
   intersects: BoundingBoxInput
+
+  """
+  Filter to the shapes a lens played this role for (`traced_on`): any lens, or the one named; any app's word, or one app's
+  """
+  judgedAs: JudgedAsInput
 
   """
   Filter to the shapes judged on this lens: the channel or layer a person drew them over. A stored fact, not geometry; `relatedTo` asks where shapes lie
@@ -1278,6 +1295,11 @@ type AnnotationSource {
 
   """Who made the child, or null when that user is gone"""
   creator: User
+
+  """
+  The client (one login of an app) that said so: the app whose word `role` is
+  """
+  creatorClient: Client
   id: ID!
 
   """
@@ -1290,6 +1312,11 @@ type AnnotationSource {
 
   """How the child came from the source shape. Null on a lens source"""
   relation: AnnotationRelation
+
+  """
+  (a lens source) The part the lens played, in the words of `creatorClient`'s app: `traced_on`, `visible`. Null when unsaid
+  """
+  role: String
 
   """
   The shape it was made from. It cannot be deleted while this shape stands, unless the delete cascades to it. Null on a lens source
@@ -1305,6 +1332,7 @@ input AnnotationSourceInput {
   lens: ID = null
   reason: String = null
   relation: AnnotationRelation = null
+  role: String = null
 }
 
 """
@@ -3005,6 +3033,11 @@ type ByDimensionTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -4660,6 +4693,7 @@ The fields a COORDINATE_SYSTEM derivation reads. Published for codegen; the wire
 input CoordinateSystemDerivedFromInput {
   coordinateSystem: ID!
   kind: DerivationSourceKind! = COORDINATE_SYSTEM
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -5045,7 +5079,7 @@ Input for creating an annotation collection computed from other data: named `<pr
 """
 input CreateDerivedAnnotationCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   description: String = null
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
@@ -5058,7 +5092,7 @@ input CreateDerivedArrayDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   axes: [AxisInput!]!
   data: ArrayLike!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
   scales: [ScaleInput!]! = []
@@ -5069,7 +5103,7 @@ Input for creating a fixture computed from other data: named `<primary source> â
 """
 input CreateDerivedFixtureInput {
   axes: [PhysicalAxisInput!]!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
   provenanceMetadata: Any = null
@@ -5081,7 +5115,7 @@ Input for creating a mesh collection computed from other data: named `<primary s
 """
 input CreateDerivedMeshCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
   provenanceMetadata: Any = null
@@ -5093,7 +5127,7 @@ Input for creating a network collection computed from other data: named `<primar
 """
 input CreateDerivedNetworkCollectionInput {
   axes: [AxisInput!]!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
   provenanceMetadata: Any = null
@@ -5106,7 +5140,7 @@ Input for creating a sparse dataset computed from other data: named `<primary so
 input CreateDerivedSparseDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   axes: [SparseAxisInput!]! = []
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   description: String = null
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
@@ -5120,7 +5154,7 @@ input CreateDerivedTableDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   columns: [ColumnInput!]! = []
   data: ParquetLike!
-  derivedFrom: [DerivedFromInput!]
+  derivedFrom: [DerivedFromInput!] = []
   description: String = null
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
@@ -6177,6 +6211,7 @@ The fields a DATASET derivation reads. Published for codegen; the wire type is t
 input DatasetDerivedFromInput {
   dataset: ID!
   kind: DerivationSourceKind! = DATASET
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -6801,6 +6836,11 @@ input DerivedFromInput {
   (MESH_OBJECT) Which object of `meshCollection` this data was computed from: its id in the collection's object catalog. The edge lands in the collection's vertex space and names the object
   """
   meshObject: Int = null
+
+  """
+  The part the source played, in your app's own word: a short lowercase literal (`traced_on`, `corrected`). Stored with the app that said it and never acted on, so two apps' same word is two claims
+  """
+  role: String = null
 
   """
   (TABLE_DATASET) The table this data was computed from -- an SMLM localization table a reconstruction was rendered from, say
@@ -10818,6 +10858,11 @@ type IdentityTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -11278,6 +11323,22 @@ One hop of a join path: the column whose values identify rows of the next table.
 input JoinStepInput {
   column: String!
   table: ID!
+}
+
+"""
+A role a lens played for a shape, and optionally which lens and whose word
+"""
+input JudgedAsInput {
+  """
+  Only where this app said so (its identifier): two apps' same word need not mean the same
+  """
+  app: String = null
+
+  """Only where this lens played it"""
+  lens: ID = null
+
+  """The role, as the app spells it: `traced_on`"""
+  role: String!
 }
 
 """
@@ -12500,6 +12561,7 @@ The fields a LENS derivation reads. Published for codegen; the wire type is the 
 input LensDerivedFromInput {
   kind: DerivationSourceKind! = LENS
   lens: ID!
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -12984,6 +13046,11 @@ type LineageEdge {
   """(SHAPE_DERIVATION) How the child shape was made from the parent shape"""
   annotationRelation: AnnotationRelation
 
+  """
+  (JUDGED_ON) What the parent was to those shapes, per role and app: traced on, or merely visible. A shape counts once per entry
+  """
+  judgedRoles: [LineageJudgedRole!]!
+
   """Unique within the lineage and stable across walks"""
   key: ID!
 
@@ -13006,6 +13073,11 @@ type LineageEdge {
   (DERIVATION) Whether this is the child's primary parent: the first edge its creator declared, the one that places it
   """
   primary: Boolean!
+
+  """
+  (DERIVATION) The part the parent played, in the word of the app that made the child: `traced_on`, `corrected`
+  """
+  role: String
 
   """(JUDGED_ON) How many of the child's shapes were judged on the parent"""
   shapeCount: Int
@@ -13064,6 +13136,20 @@ type LineageGraph {
   The coordinate system the walk started from. Its container is the node the graph is centred on
   """
   root: CoordinateSystem!
+}
+
+"""
+One role the lenses of a JUDGED_ON edge played, and for how many shapes. A role is its app's word, so two apps' are two entries
+"""
+type LineageJudgedRole {
+  """The identifier of the app that said it"""
+  app: String
+
+  """`traced_on`, `visible`; null where none was said"""
+  role: String
+
+  """How many of the child's shapes"""
+  shapeCount: Int!
 }
 
 """One lens of a lineage node: a port data was computed from"""
@@ -13437,6 +13523,11 @@ type MapAxisTransformation implements Transformation {
   Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
   """
   region: EdgeRegion
+
+  """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -14054,6 +14145,7 @@ The fields a MESH_COLLECTION derivation reads. Published for codegen; the wire t
 input MeshCollectionDerivedFromInput {
   kind: DerivationSourceKind! = MESH_COLLECTION
   meshCollection: ID!
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -14443,6 +14535,7 @@ input MeshObjectDerivedFromInput {
   kind: DerivationSourceKind! = MESH_OBJECT
   meshCollection: ID!
   meshObject: Int!
+  role: String = null
   transform: TransformInput = null
   valueRelation: ValueRelation = null
 }
@@ -21011,6 +21104,11 @@ type RotationTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -21475,6 +21573,11 @@ type ScaleTransformation implements Transformation {
   Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
   """
   region: EdgeRegion
+
+  """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
 
   """
   The per-axis scale factors, in the axis order of the input system, expressed in the units of the output system's axes (dimensionless between pixel systems, e.g. within a pyramid). Absolute, not relative to another level
@@ -22005,6 +22108,11 @@ type SequenceTransformation implements Transformation {
   Where in the input system this edge holds, or null when it is not bounded by a region: an area annotation, or one label of a mask. A path query crosses a bounded edge only when it stands inside with `within`
   """
   region: EdgeRegion
+
+  """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
 
   """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
@@ -23809,6 +23917,7 @@ The fields a TABLE_DATASET derivation reads. Published for codegen; the wire typ
 """
 input TableDatasetDerivedFromInput {
   kind: DerivationSourceKind! = TABLE_DATASET
+  role: String = null
   tableDataset: ID!
   transform: TransformInput = null
   valueRelation: ValueRelation = null
@@ -24737,6 +24846,11 @@ interface Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -24960,6 +25074,11 @@ type TranslationTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -25145,6 +25264,11 @@ type UnmappableTransformation implements Transformation {
   region: EdgeRegion
 
   """
+  (derivation edges) The part the source played, in the word of the app that says so (`creatorClient`): `traced_on`, `corrected`. Nothing acts on it. Null when unsaid
+  """
+  role: String
+
+  """
   Where along one axis this edge applies, or null for an edge that holds everywhere -- which is almost every edge. A per-channel correction is scoped to {axis: "c", index: 2}; several such edges over one axis are one piecewise map. A path query crosses a scoped edge only when it fixes that coordinate with `at`
   """
   selector: Selector
@@ -25224,6 +25348,7 @@ input UpdateAnnotationInput {
   fillColor: [Int!] = null
   filled: Boolean = null
   id: ID!
+  judgedFrom: [AnnotationSourceInput!] = null
   judgedOn: [ID!] = null
   kind: AnnotationKind = null
   name: String = null

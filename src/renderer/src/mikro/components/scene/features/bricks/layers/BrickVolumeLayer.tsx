@@ -815,7 +815,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     state.setProbedCoordinate(probe);
     // Shift+click persists the point as a scene annotation (fire-and-forget;
     // it renders via the AnnotationLayer once the refetch lands).
-    if (save && probe.worldPos) createPointAnnotation(probe.worldPos);
+    if (save && probe.worldPos) createPointAnnotation(probe.worldPos, probe.layerId);
   };
 
   // Pointermove storms coalesce to ≤1 march per frame, LEADING: the first move
@@ -1071,7 +1071,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
           if (!probe?.worldPos) return;
           if (drawing.activeTool === "POINT") {
             e.stopPropagation();
-            createPointAnnotation(probe.worldPos);
+            createPointAnnotation(probe.worldPos, probe.layerId);
             return;
           }
           // Seed the primitive center — unless a session is already sizing:

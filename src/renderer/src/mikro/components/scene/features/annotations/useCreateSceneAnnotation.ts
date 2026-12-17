@@ -10,6 +10,7 @@ import { spatialAxisTriple } from "@/core/data/scene/coords/transformGraph";
 import { viewToWorldPoint, type ViewAxes } from "@/core/data/scene/coords/viewAxes";
 import { unremapViewPoint } from "../../platform/model/displayRemap";
 import { upsertSceneAnnotation } from "../../../../lib/annotations/annotationCache";
+import { judgedSources } from "./judgedSources";
 import { inSceneOrder, toStoredVector } from "./sceneVectors";
 import { useRoiSelectionStoreApi } from "./roiSelectionStore";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
@@ -30,6 +31,9 @@ export type CreatedSceneAnnotation = CreateAnnotationMutation["createAnnotation"
  * no world→voxel inversion. They are taken and answered as `[x, y, z]` and
  * sent in the collection's axis order, one component per spatial axis of the
  * world (`sceneVectors.ts`).
+ *
+ * `followed` names the layers the geometry was read from (a traced edge, a
+ * probed point); what else was on screen is read here (`judgedSources`).
  *
  * A confirmed annotation is auto-selected (single selection), so the selected
  * ROI panel starts its attribute lookups the moment the server answers.
@@ -56,9 +60,10 @@ export const useCreateSceneAnnotation = () => {
     async (
       kind: AnnotationKind,
       worldVectors: [number, number, number][],
+      followed: readonly string[] = [],
     ): Promise<CreatedSceneAnnotation | null> => {
       try {
-        const { id: sceneId, transformContext, displayRemap } = sceneStoreApi.getState();
+        const { id: sceneId, transformContext, displayRemap, sceneLayers } = sceneStoreApi.getState();
         // The drawing space copies the world's axes, so the world says how
         // many components a vertex has: two on a plane, three in a volume.
         const spaceRank = spatialAxisTriple(transformContext.worldCoordinateSystem).filter(
@@ -84,17 +89,15 @@ export const useCreateSceneAnnotation = () => {
             );
         // The lens the card will run with: the data layer's, by the card's own rule.
         const layers = sceneStoreApi.getState().layers;
-        const lens = layerLensPartner(
-          pairLayerId(null, viewerStoreApi.getState().dataLayerId, layers),
-          layers,
-        );
-        // A person drew it: JUDGED, and `judgedFrom` stores the lens as what it was
-        // drawn over -- a fact of the draw, not geometry (that is `relatedTo`).
+        const { dataLayerId } = viewerStoreApi.getState();
+        const lens = layerLensPartner(pairLayerId(null, dataLayerId, layers), layers);
+        // A person drew it: JUDGED, and `judgedFrom` stores what they had in front of
+        // them -- a fact of the draw, not geometry (that is `relatedTo`).
         const input = {
           scene: sceneId,
           kind,
           vectors,
-          judgedFrom: lens ? [{ lens: lens.id }] : [],
+          judgedFrom: judgedSources({ sceneId, sceneLayers, layers, followed, dataLayerId }),
         };
         const options = {
           // Annotating the scene mints its annotation collection, the
@@ -192,8 +195,8 @@ export const useCreateSceneAnnotation = () => {
   );
 
   const createPointAnnotation = useCallback(
-    (worldPos: [number, number, number]) =>
-      createSceneAnnotation(AnnotationKind.Point, [worldPos]),
+    (worldPos: [number, number, number], layerId: string) =>
+      createSceneAnnotation(AnnotationKind.Point, [worldPos], [layerId]),
     [createSceneAnnotation],
   );
 

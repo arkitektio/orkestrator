@@ -16,7 +16,7 @@ import { FinishZarrUploadDocument, RequestZarrUploadDocument } from "@/mikro/api
 import type { MikroClient } from "@/core/data/zarr/store/types";
 import { maskGridFromImage } from "../grid/maskGrid";
 import { ZARR_JSON } from "../zarr/maskZarr";
-import { maskDatasetInput } from "./maskDatasetInput";
+import { maskDatasetInput, maskSourceOf } from "./maskDatasetInput";
 import { ZarrUploadError, uploadZarrArray } from "./uploadZarr";
 
 const GRANT = {
@@ -104,7 +104,9 @@ describe("maskDatasetInput", () => {
       ],
       chunks: [1, 1, 8, 64, 64],
     });
-    expect(maskDatasetInput({ grid, levelStores: ["s0", "s1", "s2"], imageDatasetId: "5" })).toEqual({
+    const lens = { id: "7", slices: [{ axis: "c" }], dataset: { id: "5" } };
+    const image = maskSourceOf(lens, grid);
+    expect(maskDatasetInput({ grid, levelStores: ["s0", "s1", "s2"], image })).toEqual({
       key: "mask",
       data: "s0",
       axes: [
@@ -120,8 +122,9 @@ describe("maskDatasetInput", () => {
       anchors: [{ axisAnchors: [], segmentation: { kind: "INSTANCE" } }],
       judgedFrom: [
         {
-          kind: "DATASET",
-          dataset: "5",
+          kind: "LENS",
+          lens: "7",
+          role: "traced_on",
           valueRelation: "CATEGORIZED",
           transform: {
             kind: "BY_DIMENSION",
@@ -130,6 +133,12 @@ describe("maskDatasetInput", () => {
         },
       ],
     });
-    expect(() => maskDatasetInput({ grid, levelStores: ["s0"], imageDatasetId: "5" })).toThrow(/3 levels/);
+    expect(() => maskDatasetInput({ grid, levelStores: ["s0"], image })).toThrow(/3 levels/);
+    // Cutting an axis the mask keeps, the lens has another origin than the mask.
+    expect(maskSourceOf({ ...lens, slices: [{ axis: "c" }, { axis: "y" }] }, grid)).toEqual({
+      kind: "DATASET",
+      dataset: "5",
+      role: "traced_on",
+    });
   });
 });

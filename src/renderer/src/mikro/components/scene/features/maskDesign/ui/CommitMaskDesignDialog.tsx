@@ -9,6 +9,7 @@ import type { MikroClient } from "@/core/data/zarr/store/types";
 import { useMikro } from "@/mikro/api/funcs";
 import { createWindowReader } from "@/mikro/lib/zarr/windowReader";
 import { commitMask, type CommitBase, type MaskCommitProgress, type MaskCommitResult } from "../commit/commitMask";
+import type { MaskSource } from "../commit/maskDatasetInput";
 import type { MaskGrid } from "../grid/maskGrid";
 import { baseDimsFor, readBaseChunk, type BaseSource } from "../session/baseMask";
 
@@ -25,7 +26,7 @@ export type CommitMaskDesignDialogProps = {
   chunks: ReadonlyMap<string, Uint32Array>;
   /** Merges and deletions (`MaskEditor.idRemap`). */
   remap: ReadonlyMap<number, number>;
-  imageDatasetId: string | null;
+  image: MaskSource | null;
   /** Editing: the mask the session started from, read again in full by the commit. */
   base: BaseSource | null;
   sourceLabel: string;
@@ -50,7 +51,7 @@ export const CommitMaskDesignDialog = ({
   grid,
   chunks,
   remap,
-  imageDatasetId,
+  image,
   base,
   sourceLabel,
   objectCount,
@@ -91,7 +92,7 @@ export const CommitMaskDesignDialog = ({
           grid,
           chunks,
           remap,
-          imageDatasetId,
+          image,
           base: commitBase,
           onProgress: setProgress,
           signal: abort.current.signal,
