@@ -10,16 +10,6 @@ describe("summarizeMove", () => {
   it("reads a place in a room itself", () => {
     expect(summarizeMove(task("place", { room: "room:lab", pose: [] }))).toEqual({ kind: "placed", on: null, slot: null, room: "room:lab" });
   });
-  it("reads a route's depart, arrive and failure", () => {
-    expect(summarizeMove(task("depart", { mover: "robot", source: "rack.3", target: "stainer.in" }))).toEqual({
-      kind: "departed",
-      mover: "robot",
-      source: "rack.3",
-      target: "stainer.in",
-    });
-    expect(summarizeMove(task("arrive"))).toEqual({ kind: "arrived" });
-    expect(summarizeMove(task("unsure", { reason: "dropped" }))).toEqual({ kind: "unsure", reason: "dropped" });
-  });
   it("reads a robot's carry, its route by name or by its ends", () => {
     const route = { __identifier: "@rekuest/trajectory", source: "rack.3", target: "stainer.in" };
     expect(summarizeMove(task("carry", { thing: { __identifier: "@rekuest/thing", object: "5" }, route }))).toEqual({

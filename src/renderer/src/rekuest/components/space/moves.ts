@@ -1,8 +1,6 @@
 /**
- * A thing's moves are its tasks (a thing does nothing but place and move): `place` says where it
- * is now (a person's move on a room's stage, or a workflow's report), `depart`/`arrive`/`unsure`
- * are a workflow moving it along a route; a robot's (or a person's) `carry` is a whole move. This
- * reads one task as a move.
+ * A thing's moves are its own `place` (it is now there: a person's move on a room's stage, or a
+ * workflow's report), and a robot's (or a person's) `carry`. This reads one task as a move.
  */
 
 /** What a move task tells, read from its action and args. */
@@ -10,9 +8,6 @@ export type MoveSummary =
   | { kind: "placed"; on: string | null; slot: string | null; room: string | null }
   /** `route`: the carrier's name for it, or its two ends while it waits. */
   | { kind: "carried"; route: string | null }
-  | { kind: "departed"; mover: string | null; source: string | null; target: string | null }
-  | { kind: "arrived" }
-  | { kind: "unsure"; reason: string | null }
   | { kind: "other"; name: string };
 
 const text = (args: Record<string, unknown>, key: string): string | null => {
@@ -43,12 +38,6 @@ export const summarizeMove = (task: { action: { key: string; name: string }; arg
   switch (task.action.key) {
     case "place":
       return { kind: "placed", on: text(args, "on"), slot: text(args, "slot"), room: text(args, "room") };
-    case "depart":
-      return { kind: "departed", mover: text(args, "mover"), source: text(args, "source"), target: text(args, "target") };
-    case "arrive":
-      return { kind: "arrived" };
-    case "unsure":
-      return { kind: "unsure", reason: text(args, "reason") };
     default:
       return { kind: "other", name: task.action.name };
   }

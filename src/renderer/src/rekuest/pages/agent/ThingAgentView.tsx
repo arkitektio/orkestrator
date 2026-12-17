@@ -7,7 +7,7 @@ import { Badge } from "@/core/ui/badge";
 import Timestamp from "@/core/ui/timestamp";
 import { cn } from "@/core/util/utils";
 import { agentStructure } from "@/rekuest/smart/agent";
-import { ArrowDownToLine, ArrowUpRight, Hand, MapPin, TriangleAlert, Workflow } from "lucide-react";
+import { ArrowUpRight, Hand, MapPin, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   AgentKind,
@@ -69,7 +69,7 @@ const ThingFacts = ({ agent, thing }: { agent: AgentFragment; thing: ThingAgentF
       )}
       <div className="flex flex-col gap-1 border-t pt-3">
         <RekuestAgent.DetailLink object={agent} subroute="actions" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
-          Its actions (place, depart, arrive, unsure)
+          Its actions
         </RekuestAgent.DetailLink>
         <RekuestAgent.DetailLink object={agent} subroute="tasks" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
           All its tasks
@@ -137,7 +137,7 @@ const MoveRow = ({ move }: { move: ThingMoveFragment }) => {
   const hand = byHand(move);
   const failed = FAILED.has(move.latestEventKind);
   const icon =
-    person ? Hand : summary.kind === "departed" || summary.kind === "carried" ? ArrowUpRight : summary.kind === "arrived" ? ArrowDownToLine : summary.kind === "unsure" ? TriangleAlert : hand ? Hand : MapPin;
+    person ? Hand : summary.kind === "carried" ? ArrowUpRight : hand ? Hand : MapPin;
   const Icon = icon;
   const what: ReactNode =
     summary.kind === "placed" ? (
@@ -156,22 +156,12 @@ const MoveRow = ({ move }: { move: ThingMoveFragment }) => {
         Carried{summary.route && <> along {summary.route}</>} by {move.agent?.name ?? "a robot"}
         {person && <>, by hand</>}
       </>
-    ) : summary.kind === "departed" ? (
-      <>
-        Carried{summary.source && <> from {summary.source}</>}
-        {summary.target && <> to {summary.target}</>}
-        {summary.mover && <> by {summary.mover}</>}
-      </>
-    ) : summary.kind === "arrived" ? (
-      <>Arrived where it was carried</>
-    ) : summary.kind === "unsure" ? (
-      <>A move failed{summary.reason && <>: {summary.reason}</>}</>
     ) : (
       <>{summary.name}</>
     );
   return (
     <li className="flex items-start gap-2.5 py-2">
-      <Icon className={cn("mt-0.5 size-4 shrink-0", failed || summary.kind === "unsure" ? "text-destructive" : "text-muted-foreground")} />
+      <Icon className={cn("mt-0.5 size-4 shrink-0", failed ? "text-destructive" : "text-muted-foreground")} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <RekuestTask.DetailLink object={move} className="text-sm hover:underline">
           {what}
