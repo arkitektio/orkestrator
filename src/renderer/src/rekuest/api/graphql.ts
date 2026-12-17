@@ -11529,10 +11529,11 @@ export type AgentsForDependencyQueryVariables = Exact<{
   values?: InputMaybe<Array<Scalars['ID']['input']>>;
   dependency?: InputMaybe<Scalars['ID']['input']>;
   blokDependency?: InputMaybe<Scalars['ID']['input']>;
+  withNames?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 
-export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }>, implementations: Array<{ __typename?: 'Implementation', action: { __typename?: 'Action', key: string, hash: any } }>, states: Array<{ __typename?: 'State', key?: string | null, interface: string }>, locks: Array<{ __typename?: 'Lock', key: string }> }> };
+export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }>, implementations?: Array<{ __typename?: 'Implementation', action: { __typename?: 'Action', key: string, hash: any } }>, states?: Array<{ __typename?: 'State', key?: string | null, interface: string }>, locks?: Array<{ __typename?: 'Lock', key: string }> }> };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -21098,7 +21099,7 @@ export type AgentTeachingsQueryHookResult = ReturnType<typeof useAgentTeachingsQ
 export type AgentTeachingsLazyQueryHookResult = ReturnType<typeof useAgentTeachingsLazyQuery>;
 export type AgentTeachingsQueryResult = Apollo.QueryResult<AgentTeachingsQuery, AgentTeachingsQueryVariables>;
 export const AgentsForDependencyDocument = gql`
-    query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blokDependency: ID) {
+    query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blokDependency: ID, $withNames: Boolean = false) {
   agents(
     filters: {search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency}
     pagination: {limit: 20}
@@ -21124,17 +21125,17 @@ export const AgentsForDependencyDocument = gql`
       name
       extent
     }
-    implementations(pagination: {limit: 500}) {
+    implementations(pagination: {limit: 500}) @include(if: $withNames) {
       action {
         key
         hash
       }
     }
-    states(pagination: {limit: 200}) {
+    states(pagination: {limit: 200}) @include(if: $withNames) {
       key
       interface
     }
-    locks {
+    locks @include(if: $withNames) {
       key
     }
   }
@@ -21157,6 +21158,7 @@ export const AgentsForDependencyDocument = gql`
  *      values: // value for 'values'
  *      dependency: // value for 'dependency'
  *      blokDependency: // value for 'blokDependency'
+ *      withNames: // value for 'withNames'
  *   },
  * });
  */

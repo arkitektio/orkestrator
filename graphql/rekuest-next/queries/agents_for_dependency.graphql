@@ -1,7 +1,13 @@
 # What can bind a dependency in the assign form's picker: apps, things and people, each with
 # what its row shows. `dependency` narrows to an implementation's, `blokDependency` to a blok's,
 # `values` reads the ones already picked.
-query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blokDependency: ID) {
+query AgentsForDependency(
+  $search: String
+  $values: [ID!]
+  $dependency: ID
+  $blokDependency: ID
+  $withNames: Boolean = false
+) {
   agents(
     filters: { search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency }
     pagination: { limit: 20 }
@@ -28,18 +34,18 @@ query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blo
       name
       extent
     }
-    # ... and its actions, states and locks.
-    implementations(pagination: { limit: 500 }) {
+    # ... and its actions, states and locks: only for the picked ones.
+    implementations(pagination: { limit: 500 }) @include(if: $withNames) {
       action {
         key
         hash
       }
     }
-    states(pagination: { limit: 200 }) {
+    states(pagination: { limit: 200 }) @include(if: $withNames) {
       key
       interface
     }
-    locks {
+    locks @include(if: $withNames) {
       key
     }
   }

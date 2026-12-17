@@ -160,7 +160,9 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   const { max } = pickLimits(dependency);
   const single = max === 1;
 
-  const remember = (found: Candidate[]) => setKnown((was) => ({ ...was, ...Object.fromEntries(found.map((agent) => [agent.id, agent])) }));
+  // A search's agents carry no names: they add to what is known, they do not replace it.
+  const remember = (found: Candidate[]) =>
+    setKnown((was) => ({ ...was, ...Object.fromEntries(found.map((agent) => [agent.id, { ...was[agent.id], ...agent }])) }));
 
   const load = (search: string) => {
     if (!dependency.id) {
@@ -202,10 +204,12 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   // The dry run's agents carry no slots, actions, states or locks: a dependency that names some reads them.
   const usesSlots = (dependency.slots?.length ?? 0) > 0;
   const usesNames = usesSlots || namesUsed(dependency).length > 0;
-  const unknown = selected.filter((id) => !known[id] && (usesNames || !bound[id])).join(",");
+  const unknown = selected
+    .filter((id) => (usesNames ? !known[id]?.implementations : !known[id] && !bound[id]))
+    .join(",");
   useEffect(() => {
     if (!unknown) return;
-    fetchAgents({ variables: { values: unknown.split(",") } })
+    fetchAgents({ variables: { values: unknown.split(","), withNames: true } })
       .then(({ data }) => data && remember(data.agents))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
