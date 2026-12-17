@@ -7,7 +7,9 @@ import { LineageState } from "./lineageGraph";
  * from there. What is here is only what the lineage state adds to that.
  */
 export {
+  parseUnfolded,
   rootUnfolded,
+  serializeUnfolded,
   setUnfolded,
   sideControl,
   type SideControl,

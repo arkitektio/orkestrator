@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
 import {
   parseAsArrayOf,
@@ -98,6 +98,23 @@ const Probe = () => {
   );
 };
 
+/** One value whose writes are steps in Back, beside one whose writes are not. */
+const PushProbe = () => {
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const [, setOpen] = useQueryState("open", parseAsString, { history: "push" });
+  const [, setQ] = useQueryState("q", parseAsString);
+  return (
+    <div>
+      <span data-testid="search">{search}</span>
+      <button onClick={() => setOpen("a")}>open-a</button>
+      <button onClick={() => setOpen("a,b")}>open-b</button>
+      <button onClick={() => setQ("x")}>tweak</button>
+      <button onClick={() => navigate(-1)}>back</button>
+    </div>
+  );
+};
+
 const renderAt = (search = "") =>
   render(
     <MemoryRouter initialEntries={[`/tasks${search}`]}>
@@ -162,6 +179,23 @@ describe("useQueryState", () => {
     expect(params.get("before")).toBe("2026-02-01T00:00:00.000Z");
     expect(params.get("done")).toBe("true");
     expect(params.get("kinds")).toBe("A,C");
+  });
+
+  it("gives a pushed write its own step in Back, and a replaced one none", async () => {
+    render(
+      <MemoryRouter initialEntries={["/graph"]}>
+        <PushProbe />
+      </MemoryRouter>,
+    );
+    const at = () => decodeURIComponent(screen.getByTestId("search").textContent ?? "");
+    await click("open-a");
+    await click("open-b");
+    await click("tweak");
+    expect(at()).toBe("?open=a,b&q=x");
+    await click("back");
+    expect(at()).toBe("?open=a");
+    await click("back");
+    expect(at()).toBe("");
   });
 
   it("clears all four in one handler, including an array back to its default", async () => {

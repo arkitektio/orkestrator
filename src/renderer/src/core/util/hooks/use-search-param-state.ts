@@ -15,7 +15,8 @@ import { useLocation, useNavigate } from "react-router-dom";
  * Semantics kept from nuqs 2.x so the call sites need only change an import:
  * `null` removes the key, and so does setting a value equal to the default
  * (`clearOnDefault`); writes `replace` rather than push, so filter tweaks do not
- * pile up in Back; setters accept an updater function.
+ * pile up in Back; setters accept an updater function. A value whose changes ARE
+ * steps someone goes back through asks for `{ history: "push" }`.
  */
 
 export type Parser<T> = {
@@ -99,22 +100,27 @@ export const parseAsArrayOf = <T,>(item: Parser<T>, separator = ","): Parser<T[]
 // the case for every current caller — and the flush uses whichever hook
 // instance rendered most recently, since they all share that page's router.
 
-type Flush = (pending: Map<string, string | null>) => void;
+type Flush = (pending: Map<string, string | null>, push: boolean) => void;
 
 const pending = new Map<string, string | null>();
 let latestFlush: Flush | null = null;
 let scheduled = false;
+/** Any write of the batch asked for an entry of its own in Back. */
+let pushes = false;
 
-const enqueue = (key: string, value: string | null, flush: Flush) => {
+const enqueue = (key: string, value: string | null, push: boolean, flush: Flush) => {
   pending.set(key, value);
+  pushes ||= push;
   latestFlush = flush;
   if (scheduled) return;
   scheduled = true;
   queueMicrotask(() => {
     scheduled = false;
     const batch = new Map(pending);
+    const push = pushes;
     pending.clear();
-    latestFlush?.(batch);
+    pushes = false;
+    latestFlush?.(batch, push);
   });
 };
 
@@ -122,12 +128,22 @@ const enqueue = (key: string, value: string | null, flush: Flush) => {
 
 type Setter<T> = (value: T | null | ((previous: T) => T | null)) => void;
 
+export type QueryStateOptions = {
+  /** `push`: each write is its own entry, so Back undoes it. Default `replace`. */
+  history?: "push" | "replace";
+};
+
 export function useQueryState<T>(
   key: string,
   parser: ParserWithDefault<T>,
+  options?: QueryStateOptions,
 ): [T, Setter<T>];
-export function useQueryState<T>(key: string, parser: Parser<T>): [T | null, Setter<T | null>];
-export function useQueryState<T>(key: string, parser: Parser<T>) {
+export function useQueryState<T>(
+  key: string,
+  parser: Parser<T>,
+  options?: QueryStateOptions,
+): [T | null, Setter<T | null>];
+export function useQueryState<T>(key: string, parser: Parser<T>, { history = "replace" }: QueryStateOptions = {}) {
   const { search } = useLocation();
   const navigate = useNavigate();
 
@@ -144,7 +160,7 @@ export function useQueryState<T>(key: string, parser: Parser<T>) {
   const parsed = raw === null ? null : parser.parse(raw);
   const value = parsed ?? parser.defaultValue ?? null;
 
-  const flush = useCallback<Flush>((batch) => {
+  const flush = useCallback<Flush>((batch, push) => {
     const params = new URLSearchParams(searchRef.current);
     batch.forEach((serialized, k) => {
       if (serialized === null) params.delete(k);
@@ -154,7 +170,7 @@ export function useQueryState<T>(key: string, parser: Parser<T>) {
     // Keep the search string stable so the ref is right for the next batch
     // even before react-router re-renders us.
     searchRef.current = next ? `?${next}` : "";
-    navigateRef.current({ search: next }, { replace: true });
+    navigateRef.current({ search: next }, { replace: !push });
   }, []);
 
   const setValue = useCallback<Setter<T | null>>(
@@ -178,9 +194,9 @@ export function useQueryState<T>(key: string, parser: Parser<T>) {
         next !== null &&
         parser.serialize(next) === parser.serialize(parser.defaultValue);
 
-      enqueue(key, next === null || isDefault ? null : parser.serialize(next), flush);
+      enqueue(key, next === null || isDefault ? null : parser.serialize(next), history === "push", flush);
     },
-    [key, parser, value, flush],
+    [key, parser, value, history, flush],
   );
 
   return [value, setValue];

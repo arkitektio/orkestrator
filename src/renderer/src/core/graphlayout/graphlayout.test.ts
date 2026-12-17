@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layeredLayout, layersOf, radialLayout } from ".";
+import { layeredLayout, layersOf, pullForward, radialLayout } from ".";
 
 const box = (id: string, width = 100, height = 40) => ({ id, width, height });
 const overlaps = (
@@ -33,6 +33,41 @@ describe("layersOf", () => {
       { source: "y", target: "x" },
     ]);
     expect(cycle.size).toBe(2);
+  });
+});
+
+describe("pullForward", () => {
+  // file → dataset → label → collection, and a second file → its label → the same collection.
+  const lineage = [
+    { source: "file", target: "dataset" },
+    { source: "dataset", target: "derived" },
+    { source: "derived", target: "collection" },
+    { source: "traces", target: "imported" },
+    { source: "imported", target: "collection" },
+  ];
+  const ids = ["file", "dataset", "derived", "collection", "traces", "imported"];
+
+  it("puts a second source beside the other sources of what it leads to", () => {
+    const layers = pullForward(layersOf(ids, lineage), lineage);
+    expect(layers.get("traces")).toBe(layers.get("dataset"));
+    expect(layers.get("imported")).toBe(layers.get("derived"));
+    // What sets the depth stays where it was.
+    expect(layers.get("file")).toBe(0);
+    expect(layers.get("collection")).toBe(3);
+  });
+
+  it("leaves a node with more lines in than out, and keeps every edge one way", () => {
+    const merge = [
+      { source: "a", target: "m" },
+      { source: "b", target: "m" },
+      { source: "m", target: "z" },
+      { source: "a", target: "x" },
+      { source: "x", target: "y" },
+      { source: "y", target: "z" },
+    ];
+    const layers = pullForward(layersOf(["a", "b", "m", "x", "y", "z"], merge), merge);
+    expect(layers.get("m")).toBe(1);
+    for (const edge of merge) expect(layers.get(edge.target)!).toBeGreaterThan(layers.get(edge.source)!);
   });
 });
 

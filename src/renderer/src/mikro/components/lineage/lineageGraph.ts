@@ -1,9 +1,6 @@
-import {
-  GetLineageQuery,
-  LineageEdgeKind,
-  LineageNodeKind,
-  Origin,
-} from "@/mikro/api/graphql";
+import { GetLineageQuery, LineageNodeKind } from "@/mikro/api/graphql";
+import { bundlesOf, type Bundle, type Grouping } from "./lineageBundles";
+import { stepsOf, type LineageStep } from "./lineageSteps";
 
 export type LineageAnswer = GetLineageQuery["lineage"];
 export type LineageNodeData = LineageAnswer["nodes"][number];
@@ -208,152 +205,72 @@ export type FlowDataNode = {
   isRoot: boolean;
 };
 
-export type FlowTaskNode = {
-  type: "task";
-  id: string;
-  taskId: string;
-  /** What it read and what it wrote, for the hover text. */
-  inputs: number;
-  outputs: number;
-  /** The function it ran, from its provenance token: the name shown when rekuest cannot show the task. */
-  actionName?: string;
-};
+/** The label on a line, or on a bundle of them. Its place is where the line runs through, so labels never overlap. */
+export type FlowLabelNode = { type: "label"; id: string; bundle: Bundle };
 
+export type FlowNode = FlowDataNode | FlowLabelNode;
+
+/** A derivation: from the lens it was computed from to what it made, running through its label. */
 export type FlowEdge = {
   id: string;
+  step: LineageStep;
   source: string;
-  /** The port on a data node it leaves from; a task node has one and needs none. */
-  sourceHandle?: string;
+  sourceHandle: string;
   target: string;
-  /** Drawn on a direct data → data edge; a task in between already says what happened. */
-  label?: string;
-  kind: LineageEdgeKind;
-  /** No geometry survived: drawn dashed. */
-  unmappable: boolean;
-  /** A person made this step: drawn with a person on it. */
-  judged: boolean;
+  /** The label node it runs through. */
+  via: string;
+  /** Its group's value; none where nothing groups it. */
+  group: string | null;
 };
 
-export const taskNodeId = (taskId: string) => `task:${taskId}`;
-
-const isJudged = (edge: LineageEdgeData) => edge.origin === Origin.Judged;
-
-const edgeLabel = (edge: LineageEdgeData): string => {
-  if (edge.kind === LineageEdgeKind.Ingest) return "ingest";
-  if (edge.kind === LineageEdgeKind.Export) return "export";
-  // A shape made from a shape says how: refined, converted, split, merged.
-  if (edge.kind === LineageEdgeKind.ShapeDerivation) return edge.annotationRelation?.toLowerCase() ?? "derived";
-  if (edge.kind === LineageEdgeKind.JudgedOn)
-    return edge.shapeCount == null ? "judged" : `${edge.shapeCount} ${edge.shapeCount === 1 ? "shape" : "shapes"} judged`;
-  return isJudged(edge) ? "judged" : "derived";
-};
+/** What the layout sees of a line: its half up to the label, or from there on. */
+export type FlowLink = { id: string; source: string; sourceHandle?: string; target: string };
 
 /**
- * The picture: data nodes, and between them one node per TASK that made
- * something (PROV's entity → activity → entity).
+ * The picture: data as nodes, and every derivation as an edge from what it was
+ * made from to what was made, with a label saying what KIND it is
+ * (`lineageSteps.ts`). Grouped (`by`), the lines of one group that join the
+ * same objects run through one label as a bundle (`lineageBundles.ts`).
  *
- * A task that fused two inputs into three outputs is one node with two edges
- * in and three out, not six labelled edges. Its inputs are the parents of what
- * it made — except a parent it ALSO made: a task that wrote a chain (A → X → Y,
- * X and Y both its outputs) would otherwise draw X → task → X. That inner step
- * stays a direct edge, which is also the honest picture: the task made X, then
- * Y out of X.
+ * Every line leaves from its lens port (`sourceLens`), so a step that read two
+ * lenses of one dataset is two lines, one per lens, through one label.
  *
- * Edges with no task (a manual upload, an ingest by hand) stay direct, with a
- * label for what they record.
- *
- * Every edge out of a data node leaves from its lens port (`sourceLens`), so
- * a task that read two lenses of one dataset has two lines in, one per lens.
+ * `links` are the same lines for the layout, which places the labels too.
  */
-export const toFlow = (state: LineageState): { nodes: (FlowDataNode | FlowTaskNode)[]; edges: FlowEdge[] } => {
-  const dataNodes: FlowDataNode[] = Object.values(state.nodes).map((node) => ({
+export const toFlow = (
+  state: LineageState,
+  { by = null }: { by?: Grouping | null } = {},
+): { nodes: FlowNode[]; edges: FlowEdge[]; links: FlowLink[] } => {
+  const nodes: FlowNode[] = Object.values(state.nodes).map((node) => ({
     type: "data",
     id: node.key,
     node,
     isRoot: node.key === state.root,
   }));
+  const edges: FlowEdge[] = [];
+  const links = new Map<string, FlowLink>();
+  const link = (source: string, target: string, sourceHandle?: string) => {
+    const id = `${source}${sourceHandle ? `|${sourceHandle}` : ""}->${target}`;
+    links.set(id, { id, source, sourceHandle, target });
+  };
 
-  const byTask = new Map<string, LineageEdgeData[]>();
-  const direct: LineageEdgeData[] = [];
-  for (const edge of Object.values(state.edges)) {
-    if (!(edge.source in state.nodes) || !(edge.target in state.nodes)) continue;
-    if (edge.taskId) {
-      const group = byTask.get(edge.taskId) ?? [];
-      group.push(edge);
-      byTask.set(edge.taskId, group);
-    } else {
-      direct.push(edge);
+  for (const bundle of bundlesOf(stepsOf(state), by)) {
+    nodes.push({ type: "label", id: bundle.id, bundle });
+    for (const step of bundle.steps) {
+      for (const sourceHandle of new Set(step.edges.map(sourceHandleOf))) {
+        edges.push({
+          id: `${step.id}@${sourceHandle}`,
+          step,
+          source: step.source,
+          sourceHandle,
+          target: step.target,
+          via: bundle.id,
+          group: bundle.group?.value ?? null,
+        });
+        link(step.source, bundle.id, sourceHandle);
+      }
+      link(bundle.id, step.target);
     }
   }
-
-  const flowEdges: FlowEdge[] = direct.map((edge) => ({
-    id: edge.key,
-    source: edge.source,
-    sourceHandle: sourceHandleOf(edge),
-    target: edge.target,
-    label: edgeLabel(edge),
-    kind: edge.kind,
-    unmappable: edge.transformationKind === "UNMAPPABLE",
-    judged: isJudged(edge),
-  }));
-
-  const taskNodes: FlowTaskNode[] = [];
-  for (const [taskId, group] of byTask) {
-    const id = taskNodeId(taskId);
-    const outputs = new Set(group.map((edge) => edge.target));
-    const inputs = new Set<string>();
-    const seen = new Set<string>();
-
-    for (const edge of group) {
-      if (outputs.has(edge.source)) {
-        // A step inside the task's own chain.
-        flowEdges.push({
-          id: edge.key,
-          source: edge.source,
-          sourceHandle: sourceHandleOf(edge),
-          target: edge.target,
-          label: edgeLabel(edge),
-          kind: edge.kind,
-          unmappable: edge.transformationKind === "UNMAPPABLE",
-          judged: isJudged(edge),
-        });
-        continue;
-      }
-      inputs.add(edge.source);
-      const handle = sourceHandleOf(edge);
-      const into = `${edge.source}|${handle}->${id}`;
-      if (!seen.has(into)) {
-        seen.add(into);
-        flowEdges.push({ id: into, source: edge.source, sourceHandle: handle, target: id, kind: edge.kind, unmappable: false, judged: false });
-      }
-      const out = `${id}->${edge.target}`;
-      if (!seen.has(out)) {
-        seen.add(out);
-        flowEdges.push({
-          id: out,
-          source: id,
-          target: edge.target,
-          kind: edge.kind,
-          unmappable: edge.transformationKind === "UNMAPPABLE",
-          judged: isJudged(edge),
-        });
-      }
-    }
-
-    // Every output gets its arrow from the task, inner-chain outputs included,
-    // so "made by this task" is visible on each thing it made.
-    for (const target of outputs) {
-      const out = `${id}->${target}`;
-      if (!seen.has(out)) {
-        seen.add(out);
-        const edge = group.find((candidate) => candidate.target === target)!;
-        flowEdges.push({ id: out, source: id, target, kind: edge.kind, unmappable: false, judged: isJudged(edge) });
-      }
-    }
-
-    const actionName = group.find((edge) => edge.action?.name)?.action?.name ?? undefined;
-    taskNodes.push({ type: "task", id, taskId, inputs: inputs.size, outputs: outputs.size, actionName });
-  }
-
-  return { nodes: [...dataNodes, ...taskNodes], edges: flowEdges };
+  return { nodes, edges, links: [...links.values()] };
 };

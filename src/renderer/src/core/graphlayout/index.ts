@@ -12,7 +12,7 @@
  * answer top-left positions; force answers centres.
  */
 export { forceLayout, separateCircles, type ForceEdge, type ForceNode, type ForceOptions } from "./force";
-export { layeredLayout, layersOf, type LayeredEdge, type LayeredNode, type LayeredOptions } from "./layered";
+export { layeredLayout, layersOf, pullForward, type LayeredEdge, type LayeredNode, type LayeredOptions } from "./layered";
 export { radialLayout } from "./radial";
 export { seeded, type XY } from "./shared";
 

@@ -27,7 +27,12 @@ export const DerivedLineagePage = () => {
   const kind = kindFromSegment(segment);
   const [raw, setRaw] = useQueryState("steps", parseAsString);
   const steps = useMemo(() => parsePath(raw), [raw]);
-  const setSteps = (next: PathStep[]) => void setRaw(serializePath(next));
+  // What was unfolded in the last path's picture says nothing about the next one's.
+  const [, setOpen] = useQueryState("open", parseAsString);
+  const setSteps = (next: PathStep[]) => {
+    setRaw(serializePath(next));
+    setOpen(null);
+  };
 
   const start = { kind: kind!, id: id! };
   const everything = useDerivedLineageQuery({

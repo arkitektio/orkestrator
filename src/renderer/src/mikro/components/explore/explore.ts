@@ -55,6 +55,35 @@ export const setUnfolded = (unfolded: Unfolded, key: string, way: Way, on: boole
   return next.up || next.down ? { ...rest, [key]: next } : rest;
 };
 
+/** The same nodes, unfolded the same ways. */
+export const sameUnfolded = (a: Unfolded, b: Unfolded) => {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => !!a[key]?.up === !!b[key]?.up && !!a[key]?.down === !!b[key]?.down)
+  );
+};
+
+/**
+ * What is unfolded, as a URL holds it: the nodes' keys, `.up` or `.down` after
+ * one unfolded only that way (`dataset:1,dataset:4.down`). Everything folded is
+ * the empty string, which is not the same as no parameter (the start).
+ */
+export const serializeUnfolded = (unfolded: Unfolded): string =>
+  Object.entries(unfolded)
+    .filter(([, way]) => way.up || way.down)
+    .map(([key, way]) => (way.up && way.down ? key : `${key}.${way.up ? "up" : "down"}`))
+    .join(",");
+
+export const parseUnfolded = (raw: string): Unfolded => {
+  let unfolded: Unfolded = {};
+  for (const part of raw.split(",")) {
+    const [, key, way] = /^(.+?)(?:\.(up|down))?$/.exec(part) ?? [];
+    if (key) unfolded = setUnfolded(unfolded, key, (way as Direction | undefined) ?? "both", true);
+  }
+  return unfolded;
+};
+
 /** One side of a drawn node: how many of its neighbours that way are drawn and how many are folded away. */
 export type SideView = { shown: number; hidden: number; unfolded: boolean };
 

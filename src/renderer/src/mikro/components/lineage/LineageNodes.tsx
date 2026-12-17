@@ -9,8 +9,6 @@ import {
   MikroTableDataset,
 } from "@/core/linkers";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
-import { structureTabTarget } from "@/core/smart/tabTargets";
-import { useTabActions } from "@/core/tabs/TabsProvider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import { LineageNodeKind, Origin } from "@/mikro/api/graphql";
@@ -18,33 +16,41 @@ import { dtypeBytes, formatBytes } from "@/mikro/specs";
 import {
   BaseEdge,
   Edge,
-  EdgeLabelRenderer,
   EdgeProps,
   getBezierPath,
   Handle,
   Node,
   NodeProps,
   Position,
+  useInternalNode,
 } from "@xyflow/react";
 import {
   Aperture,
   Box,
   Boxes,
-  Cog,
+  CornerDownRight,
+  Equal,
+  FileInput,
+  FileOutput,
   FileText,
   Grid3x3,
   LucideIcon,
+  Merge,
+  Replace,
+  Ruler,
+  Scissors,
   Sigma,
-  Columns2,
+  SlidersHorizontal,
   Network,
-  PanelLeftOpen,
   PenTool,
   Shapes,
   Spline,
   Table2,
+  Tags,
   UserRound,
+  Workflow,
 } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { Fragment, memo, type ReactNode, useMemo, useState } from "react";
 import { ArraySchematic } from "../array/ArraySchematic";
 import { chunkCount, SchematicAxis, sliceIntervals } from "../array/schematicGeometry";
 import {
@@ -56,20 +62,24 @@ import {
   SCHEMATIC_CAPTION_HEIGHT,
   SCHEMATIC_DRAWING_HEIGHT,
   SCHEMATIC_HEIGHT,
-  TASK_NODE_SIZE,
+  LABEL_LINE_Y,
+  LABEL_SIZE,
+  pathThrough,
 } from "./layout";
 import { plural, UnfoldButton } from "../explore/UnfoldButton";
 import { SideControl } from "./lineageExplore";
 import {
   Direction,
   Expansion,
-  IDENTIFIER_BY_KIND,
   KIND_LABEL,
   LENS_TYPENAME,
   lensHandle,
   LineageNodeData,
   OUT_HANDLE,
 } from "./lineageGraph";
+import { type Bundle, describeBundle, type Grouping } from "./lineageBundles";
+import { STEP_TYPES, type LineageStep, type StepTypeId } from "./lineageSteps";
+import { detailsHeight, ScenePicture, TileDetails } from "./TileDetails";
 
 export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.Dataset]: Box,
@@ -112,16 +122,39 @@ export type DataNodeType = Node<
     down: SideControl;
     /** Unfold or fold one side: the canvas decides which from what is drawn. */
     onSide: (key: string, direction: Direction) => void;
+    /** Make it the root of the picture (a new graph). */
+    onRecenter: (kind: LineageNodeKind, id: string) => void;
   },
   "data"
 >;
 
-export type TaskNodeType = Node<
-  { taskId: string; inputs: number; outputs: number; actionName?: string; selected: boolean },
-  "task"
+export type LabelNodeType = Node<
+  {
+    bundle: Bundle;
+    by: Grouping | null;
+    /** Its group's colour; none ungrouped, or past the last colour. */
+    color?: string;
+    selected: boolean;
+    dimmed: boolean;
+    /** Selected, what it unfolds under its word (`StepDetails`). */
+    detail?: ReactNode;
+  },
+  "label"
 >;
 
-export type LineageEdgeType = Edge<{ label?: string; unmappable: boolean; judged: boolean }, "lineage">;
+export type LineageEdgeType = Edge<
+  {
+    step: LineageStep;
+    /** The label node it runs through. */
+    via: string;
+    group: string | null;
+    color?: string;
+    /** Selected, or its label pointed at. */
+    strong: boolean;
+    dimmed: boolean;
+  },
+  "lineage"
+>;
 
 // Zero-size and invisible: the line ends on the tile's edge, and there is
 // nothing to grab — nothing here is connectable.
@@ -158,50 +191,6 @@ const SideButton = ({
   />
 );
 
-/**
- * Open the object's own page from its tile, in a new tab or beside this
- * page: the same two tab actions its menu has, one click away. Nothing for a
- * kind with no page of its own.
- */
-const OpenButtons = ({ node, visible }: { node: LineageNodeData; visible: boolean }) => {
-  const { open, openBeside } = useTabActions();
-  const identifier = IDENTIFIER_BY_KIND[node.kind];
-  const target = identifier ? structureTabTarget({ identifier, id: node.id, label: node.name || undefined }) : null;
-  if (!target) return null;
-
-  const button = (label: string, Icon: LucideIcon, run: () => void) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          onClick={(event) => {
-            // Not a click on the tile: it neither selects nor unfolds.
-            event.stopPropagation();
-            run();
-          }}
-          className="nodrag nopan flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-        >
-          <Icon className="h-3.5 w-3.5" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="border bg-popover text-popover-foreground">{label}</TooltipContent>
-    </Tooltip>
-  );
-
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center transition-opacity",
-        visible ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover/tile:opacity-100",
-      )}
-    >
-      {button("Open in new tab", PanelLeftOpen, () => open(target.to, { label: target.label, evict: true }))}
-      {button("Open to the side", Columns2, () => openBeside(target.to, { label: target.label, evict: true }))}
-    </div>
-  );
-};
-
 const formatDate = (value: unknown) => {
   if (!value) return undefined;
   const date = new Date(value as string);
@@ -214,12 +203,18 @@ export const schematicAxesOf = (node: LineageNodeData): SchematicAxis[] | undefi
     ? node.axes.map((axis) => ({ name: axis.name, size: axis.size!, chunk: axis.chunk }))
     : undefined;
 
-/** The band between header and lenses: the schematic, for an array dataset whose shape is known. */
-export const bandOf = (node: LineageNodeData) => (schematicAxesOf(node) ? SCHEMATIC_HEIGHT : 0);
+/**
+ * The band between header and lenses, for an array dataset whose shape is
+ * known: one line of facts, and unfolded, its scene's picture above it (or,
+ * with no picture, the schematic).
+ */
+export const bandOf = (node: LineageNodeData, unfolded = false) =>
+  schematicAxesOf(node) ? (unfolded ? SCHEMATIC_HEIGHT : SCHEMATIC_CAPTION_HEIGHT) : 0;
 
-/** How tall a data node draws, for React Flow and the layout alike. */
-export const heightOf = (node: LineageNodeData) =>
-  dataNodeHeight(node.lenses.length, node.lensCount > node.lenses.length, bandOf(node));
+/** How tall a data node draws, for React Flow and the layout alike; `unfolded`, with its details below. */
+export const heightOf = (node: LineageNodeData, unfolded = false) =>
+  dataNodeHeight(node.lenses.length, node.lensCount > node.lenses.length, bandOf(node, unfolded)) +
+  (unfolded ? detailsHeight(node) : 0);
 
 const product = (values: readonly number[]) => values.reduce((total, value) => total * value, 1);
 
@@ -302,7 +297,7 @@ const JudgedBadge = ({ node }: { node: LineageNodeData }) => {
  * Its page opens from the header, in a new tab or to the side.
  */
 export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
-  const { node, isRoot, selected, expanding, up, down, onSide } = data;
+  const { node, isRoot, selected, expanding, up, down, onSide, onRecenter } = data;
   const Icon = KIND_ICON[node.kind];
   const SmartObject = SMART_BY_KIND[node.kind];
   const LensSmart = lensSmart(LENS_TYPENAME[node.kind]);
@@ -325,7 +320,6 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
           {[KIND_LABEL[node.kind], formatDate(node.createdAt)].filter(Boolean).join(" · ")}
         </span>
       </div>
-      <OpenButtons node={node} visible={selected} />
     </div>
   );
 
@@ -336,7 +330,7 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
         isRoot && "ring-2 ring-primary ring-offset-2 ring-offset-background",
         selected && "border-primary",
       )}
-      style={{ width: DATA_NODE_SIZE.width, height: heightOf(node) }}
+      style={{ width: DATA_NODE_SIZE.width, height: heightOf(node, selected) }}
     >
       <Handle type="target" position={Position.Left} style={{ top: HEADER_CENTRE }} className={HIDDEN_HANDLE} isConnectable={false} />
       {/* A file has no lens: its edges leave from the tile. */}
@@ -354,15 +348,20 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
       <JudgedBadge node={node} />
 
       {axes && (
-        <div className="border-t" style={{ height: SCHEMATIC_HEIGHT }}>
-          {/* Inside the tile's 1px border. */}
-          <ArraySchematic axes={axes} width={DATA_NODE_SIZE.width - 2} height={SCHEMATIC_DRAWING_HEIGHT} highlight={highlight} />
+        <div className="relative border-t" style={{ height: bandOf(node, selected) }}>
+          {/* Unfolded: the scene it opens in, where it has a picture, else the schematic. Inside the tile's 1px border. */}
+          {selected && (
+            <>
+              <ArraySchematic axes={axes} width={DATA_NODE_SIZE.width - 2} height={SCHEMATIC_DRAWING_HEIGHT} highlight={highlight} />
+              {node.kind === LineageNodeKind.Dataset && <ScenePicture id={node.id} height={SCHEMATIC_DRAWING_HEIGHT} />}
+            </>
+          )}
           <SchematicFacts node={node} axes={axes} />
         </div>
       )}
 
       {node.lenses.length > 0 && (
-        <div className="flex flex-col rounded-b-md bg-muted/30" style={{ paddingBottom: LENS_ROWS_PADDING }}>
+        <div className={cn("flex flex-col bg-muted/30", !selected && "rounded-b-md")} style={{ paddingBottom: LENS_ROWS_PADDING }}>
           {node.lenses.map((lens) => (
             <div
               key={lens.id}
@@ -399,6 +398,14 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
         </div>
       )}
 
+      {selected && (
+        <TileDetails
+          node={node}
+          objectButton={SmartObject && <SmartObject.ObjectButton object={{ id: node.id }} />}
+          onRecenter={isRoot ? undefined : () => onRecenter(node.kind, node.id)}
+        />
+      )}
+
       {up && (
         <SideButton
           side="left"
@@ -419,78 +426,133 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
   );
 });
 
-/**
- * The task that made something: what ran, where it stands and on which agent,
- * shown by rekuest through the host's display slot. Without rekuest it is the
- * function its provenance token named, else a plain "Task".
- */
-export const TaskNode = memo(({ data }: NodeProps<TaskNodeType>) => (
-  <div
-    style={TASK_NODE_SIZE}
-    className={cn(
-      "flex items-center gap-2 overflow-hidden rounded-full border border-dashed bg-muted/60 px-3 text-xs",
-      data.selected && "border-solid border-primary",
-    )}
-  >
-    <Handle type="target" position={Position.Left} className={HIDDEN_HANDLE} isConnectable={false} />
-    <Cog className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-    <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
-      <StructureDisplay
-        identifier="@rekuest/task"
-        id={data.taskId}
-        variant="inline"
-        small
-        fallback={<span className="text-muted-foreground">{data.actionName ?? "Task"}</span>}
-      />
-    </div>
-    <Handle type="source" position={Position.Right} className={HIDDEN_HANDLE} isConnectable={false} />
-  </div>
-));
+export const STEP_ICON: Record<StepTypeId, LucideIcon> = {
+  imported: FileInput,
+  exported: FileOutput,
+  refined: Spline,
+  converted: Replace,
+  split: Scissors,
+  merged: Merge,
+  "shape-derived": Spline,
+  "judged-on": PenTool,
+  measured: Ruler,
+  labelled: Tags,
+  processed: SlidersHorizontal,
+  "same-values": Equal,
+  judged: UserRound,
+  derived: CornerDownRight,
+};
 
 /**
- * Parent to child. Dashed where no geometry survived the step (UNMAPPABLE):
- * the data came from there, but cannot be placed through it. A person on it
- * where a person made the step.
+ * The groups' colours, as variables on the canvas: a fixed order that stays
+ * apart for colour-blind readers, stepped for either theme. Never the only
+ * sign of a group: its bundles and the legend name it too.
  */
-export const LineageEdge = memo(
-  ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps<LineageEdgeType>) => {
-    const [path, labelX, labelY] = getBezierPath({
-      sourceX,
-      sourceY,
-      sourcePosition,
-      targetX,
-      targetY,
-      targetPosition,
-    });
-    return (
-      <>
-        <BaseEdge
-          id={id}
-          path={path}
-          markerEnd={markerEnd}
-          style={{
-            stroke: "currentColor",
-            strokeWidth: 1.5,
-            strokeDasharray: data?.unmappable ? "5 4" : undefined,
-          }}
-        />
-        {(data?.label || data?.judged) && (
-          <EdgeLabelRenderer>
-            <div
-              style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
-              className="pointer-events-none absolute inline-flex items-center gap-1 rounded bg-background px-1 text-[10px] text-muted-foreground"
-            >
-              {data.judged && <UserRound className="h-3 w-3" aria-label="judged by a person" />}
-              {data.label}
-            </div>
-          </EdgeLabelRenderer>
-        )}
-      </>
-    );
-  },
+export const GROUP_COLOR_VARS = cn(
+  "[--group-0:#257de0] [--group-1:#f47230] [--group-2:#00b894] [--group-3:#f2a600]",
+  "[--group-4:#ee7fac] [--group-5:#008a17] [--group-6:#6a4ce2] [--group-7:#ec4647]",
+  "dark:[--group-0:#338ced] dark:[--group-1:#e76624] dark:[--group-2:#00a888] dark:[--group-3:#d28e05]",
+  "dark:[--group-4:#e24d8b] dark:[--group-5:#0aac23] dark:[--group-6:#9887ef] dark:[--group-7:#eb6263]",
 );
+export const groupColor = (index: number | null | undefined) => (index == null ? undefined : `var(--group-${index})`);
 
-export const nodeTypes = { data: DataNode, task: TaskNode };
+/** What is not in the group being pointed at steps back. */
+export const DIMMED = 0.2;
+
+/**
+ * What a line, or a bundle of them, says: the word for what kind of derivation
+ * it is, on the line; below, smaller, what did it: the function its task ran,
+ * and the app. Only an app below means no task did it (an upload, by hand).
+ * Grouped, the word is framed in the group's colour, and what it is grouped by
+ * stands out below.
+ *
+ * A node only so that it has a place the lines run through; the lines
+ * themselves are edges (`LineageEdge`).
+ */
+export const LabelNode = memo(({ data }: NodeProps<LabelNodeType>) => {
+  const { bundle, by, color, selected, dimmed, detail } = data;
+  const said = describeBundle(bundle);
+  const Icon = said.type ? STEP_ICON[said.type] : Workflow;
+  const strong = (grouping: Grouping) => (by === grouping && bundle.group ? "font-medium text-foreground" : undefined);
+
+  const did: ReactNode[] = [];
+  if (said.fn) did.push(<span key="fn" className={strong("function") ?? strong("task")}>{said.fn}</span>);
+  else if (said.taskId)
+    // A task that named no function: rekuest's own line for it.
+    did.push(<StructureDisplay key="fn" identifier="@rekuest/task" id={said.taskId} variant="inline" small fallback="Task" />);
+  if (said.app) did.push(<span key="app" className={strong("app")}>{said.app}</span>);
+  if (by === "person" && said.person)
+    did.push(<StructureDisplay key="person" identifier="@lok/user" id={said.person} variant="inline" small fallback={said.person} />);
+
+  return (
+    <div style={LABEL_SIZE} className="relative flex flex-col items-center transition-opacity" data-dimmed={dimmed || undefined}>
+      <div className="flex max-w-full items-center" style={{ height: 2 * LABEL_LINE_Y }}>
+        {/* Opaque even when it steps back: the line runs behind the word, never through it. */}
+        <span
+          title={said.type ? STEP_TYPES[said.type].means : undefined}
+          style={color && !dimmed ? { borderColor: color } : undefined}
+          className={cn(
+            "pointer-events-auto flex min-w-0 cursor-pointer items-center gap-1 rounded border bg-background px-1.5 text-[11px] font-medium leading-4 text-foreground hover:bg-accent",
+            (!color || dimmed) && "border-transparent",
+            selected && "ring-1 ring-primary",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1" style={{ opacity: dimmed ? DIMMED : undefined }}>
+            <Icon className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="truncate">{said.title}</span>
+            {said.role && <span className={cn("truncate font-normal text-muted-foreground", strong("role"))}>{said.role}</span>}
+            {/* The plain "Judged" is a person already. */}
+            {said.judged && said.type !== "judged" && <UserRound className="h-3 w-3 shrink-0" aria-label="judged by a person" />}
+          </span>
+        </span>
+      </div>
+      {did.length > 0 && (
+        <div
+          className="max-w-full truncate px-2 text-center text-[10px] leading-4 text-muted-foreground"
+          style={{ opacity: dimmed ? DIMMED : undefined }}
+        >
+          {did.map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 && " · "}
+              {part}
+            </Fragment>
+          ))}
+        </div>
+      )}
+      {detail && <div className="absolute left-1/2 top-full z-10 mt-1 -translate-x-1/2">{detail}</div>}
+    </div>
+  );
+});
+
+/**
+ * A derivation, parent to child, running through its label. Lines of one
+ * bundle share the stretch along the label, so they leave and arrive apart but
+ * run as one between. Dashed where no geometry survived (UNMAPPABLE): the data
+ * came from there, but cannot be placed through it.
+ */
+export const LineageEdge = memo(({ id, sourceX, sourceY, targetX, targetY, markerEnd, data }: EdgeProps<LineageEdgeType>) => {
+  // Where the label is right now: it slides with the tiles, and the line with it.
+  const label = useInternalNode(data?.via ?? "")?.internals.positionAbsolute;
+  const path = label
+    ? pathThrough({ x: sourceX, y: sourceY }, label, { x: targetX, y: targetY })
+    : getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition: Position.Right, targetPosition: Position.Left })[0];
+  return (
+    <BaseEdge
+      id={id}
+      path={path}
+      markerEnd={markerEnd}
+      style={{
+        stroke: data?.color ?? "currentColor",
+        strokeWidth: data?.strong ? 3 : data?.color ? 2 : 1.5,
+        strokeDasharray: data?.step.unmappable ? "5 4" : undefined,
+        opacity: data?.dimmed ? DIMMED : undefined,
+        cursor: "pointer",
+      }}
+    />
+  );
+});
+
+export const nodeTypes = { data: DataNode, label: LabelNode };
 export const edgeTypes = { lineage: LineageEdge };
 
-export type FlowNodeType = DataNodeType | TaskNodeType;
+export type FlowNodeType = DataNodeType | LabelNodeType;

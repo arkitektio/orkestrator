@@ -1,5 +1,6 @@
-import { LineageEdgeKind, LineageNodeKind, Origin } from "@/mikro/api/graphql";
+import { LineageNodeKind, Origin } from "@/mikro/api/graphql";
 import { KIND_LABEL, LineageEdgeData, LineageNodeData, LineageState } from "./lineageGraph";
+import { STEP_TYPES, stepTypeOf } from "./lineageSteps";
 
 /**
  * What the filters group by. Two sorts:
@@ -10,7 +11,8 @@ import { KIND_LABEL, LineageEdgeData, LineageNodeData, LineageState } from "./li
  *   hides those objects, and with them every step in or out of them.
  * - **Step facets** (`action`, `step`) describe an edge: the function its task
  *   ran (from the task's provenance token; a task recorded before rekuest named
- *   functions is "Unknown"), what kind of step, and whether a task made it.
+ *   functions is "Unknown"), what kind of derivation it is, in the word its line carries
+ *   (`stepTypeOf`), and whether a task made it.
  */
 export type FacetId = "action" | "app" | "user" | "step" | "object" | "origin";
 
@@ -32,6 +34,34 @@ export type LineageFilter = {
 
 export const EMPTY_FILTER: LineageFilter = { hidden: {}, pruneUnconnected: true };
 
+const FACET_IDS: readonly FacetId[] = ["action", "app", "user", "step", "object", "origin"];
+
+/** The filter as the page's URL keeps it; none is no parameter at all. */
+export const serializeFilter = (filter: LineageFilter): string | null =>
+  hiddenCount(filter) === 0 && filter.pruneUnconnected
+    ? null
+    : JSON.stringify({ ...filter.hidden, ...(filter.pruneUnconnected ? {} : { keepUnconnected: true }) });
+
+/** The filter a URL holds; anything unreadable hides nothing rather than failing. */
+export const parseFilter = (raw: string | null): LineageFilter => {
+  if (!raw) return EMPTY_FILTER;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return EMPTY_FILTER;
+    const record = value as Record<string, unknown>;
+    const hidden: LineageFilter["hidden"] = {};
+    for (const facet of FACET_IDS) {
+      const values = record[facet];
+      if (!Array.isArray(values)) continue;
+      const known = values.filter((entry): entry is string => typeof entry === "string");
+      if (known.length > 0) hidden[facet] = known;
+    }
+    return { hidden, pruneUnconnected: record.keepUnconnected !== true };
+  } catch {
+    return EMPTY_FILTER;
+  }
+};
+
 export type FacetValue = { value: string; label: string; count: number };
 export type Facet = { id: FacetId; label: string; values: FacetValue[] };
 
@@ -39,14 +69,6 @@ export type Facet = { id: FacetId; label: string; values: FacetValue[] };
 export const NO_TASK = "no-task";
 /** A node whose creation record names no app (or no user), or a task that names no function. */
 export const UNKNOWN = "unknown";
-
-const STEP_LABEL: Record<LineageEdgeKind, string> = {
-  [LineageEdgeKind.Derivation]: "Derivation",
-  [LineageEdgeKind.Ingest]: "Ingest",
-  [LineageEdgeKind.Export]: "Export",
-  [LineageEdgeKind.ShapeDerivation]: "Shape from shape",
-  [LineageEdgeKind.JudgedOn]: "Judged on",
-};
 
 const FACET_LABEL: Record<FacetId, string> = {
   action: "Function",
@@ -79,12 +101,13 @@ const nodeValues = (node: LineageNodeData): Record<NodeFacet, Valued> => ({
 });
 
 /**
- * An edge's values for the step facets: its kind, "Without a task" where none
+ * An edge's values for the step facets: what kind of derivation it is, "Without a task" where none
  * made it, and the function its task ran, by hash (the same function on any
  * rekuest; a new version is a new hash). A step no task made has no function.
  */
 const edgeValues = (edge: LineageEdgeData): Record<EdgeFacet, Valued[]> => {
-  const step: Valued[] = [{ value: edge.kind, label: STEP_LABEL[edge.kind] ?? edge.kind }];
+  const type = stepTypeOf(edge);
+  const step: Valued[] = [{ value: type, label: STEP_TYPES[type].label }];
   if (!edge.taskId) {
     step.push({ value: NO_TASK, label: "Without a task" });
     return { step, action: [] };
@@ -129,7 +152,7 @@ export const lineageFacets = (state: LineageState): Facet[] => {
     for (const facet of EDGE_FACETS) for (const valued of values[facet]) bump(facet, valued);
   }
 
-  return (["action", "app", "user", "step", "object", "origin"] as const)
+  return FACET_IDS
     .map((id) => ({
       id,
       label: FACET_LABEL[id],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LineageEdgeKind, LineageNodeKind, Origin, TransformKind } from "@/mikro/api/graphql";
 import { LineageEdgeData, LineageNodeData, LineageState, toFlow } from "./lineageGraph";
-import { applyLineageFilter, EMPTY_FILTER, lineageFacets, NO_TASK, toggleHidden, UNKNOWN } from "./lineageFilter";
+import { applyLineageFilter, EMPTY_FILTER, lineageFacets, NO_TASK, parseFilter, serializeFilter, toggleHidden, UNKNOWN } from "./lineageFilter";
 
 const node = (key: string, kind = LineageNodeKind.Dataset, app: string | null = null, creator: string | null = null): LineageNodeData => {
   const [, id] = key.split(":");
@@ -92,6 +92,10 @@ describe("lineageFacets", () => {
     ]);
   });
 
+  it("names the kinds of step as their lines do", () => {
+    expect(facetsOf(graph()).step.values.map((value) => value.label)).toEqual(["Derived", "Exported", "Without a task"]);
+  });
+
   it("puts an object with no recorded app under Unknown, last", () => {
     const state = graph();
     state.nodes["dataset:b"] = { ...state.nodes["dataset:b"], app: null };
@@ -125,7 +129,7 @@ describe("applyLineageFilter", () => {
     const filter = { ...toggleHidden(EMPTY_FILTER, "user", "u2"), pruneUnconnected: false };
     const { state } = applyLineageFilter(graph(), filter);
     expect(Object.keys(state.nodes)).toHaveLength(3);
-    const kept = { ...toggleHidden(EMPTY_FILTER, "step", LineageEdgeKind.Derivation), pruneUnconnected: false };
+    const kept = { ...toggleHidden(EMPTY_FILTER, "step", "derived"), pruneUnconnected: false };
     expect(Object.keys(applyLineageFilter(graph(), kept).state.nodes)).toHaveLength(4);
   });
 
@@ -146,12 +150,11 @@ describe("applyLineageFilter", () => {
     expect(Object.keys(state.nodes).sort()).toEqual(["dataset:root", "file:f"]);
   });
 
-  it("drops a task node whose every step is hidden", () => {
+  it("drops the line of a hidden step", () => {
     const { state } = applyLineageFilter(graph(), toggleHidden(EMPTY_FILTER, "user", "u2"));
-    const ids = toFlow(state).nodes.map((flowNode) => flowNode.id);
-    expect(ids).toContain("task:1");
-    expect(ids).not.toContain("task:2");
-    expect(ids).not.toContain("dataset:b");
+    const targets = toFlow(state).edges.map((line) => line.target);
+    expect(targets).toContain("dataset:a");
+    expect(targets).not.toContain("dataset:b");
   });
 });
 
@@ -165,5 +168,18 @@ describe("the origin facet", () => {
 
     const hidden = applyLineageFilter(state, toggleHidden({ ...EMPTY_FILTER, pruneUnconnected: false }, "origin", "rests-on-judged"));
     expect(Object.keys(hidden.state.nodes).sort()).toEqual(["dataset:a", "dataset:root", "file:f"]);
+  });
+});
+
+describe("the filter in the URL", () => {
+  it("comes back as it was, and is no parameter while nothing is hidden", () => {
+    expect(serializeFilter(EMPTY_FILTER)).toBeNull();
+    expect(serializeFilter(toggleHidden(toggleHidden(EMPTY_FILTER, "app", "seg"), "app", "seg"))).toBeNull();
+    const filter = { ...toggleHidden(toggleHidden(EMPTY_FILTER, "app", "seg"), "step", "derived"), pruneUnconnected: false };
+    expect(parseFilter(serializeFilter(filter))).toEqual(filter);
+  });
+
+  it("hides nothing where it cannot be read", () => {
+    for (const raw of [null, "", "{", "[1]", "null", '{"app":"seg","nope":["x"]}']) expect(parseFilter(raw)).toEqual(EMPTY_FILTER);
   });
 });

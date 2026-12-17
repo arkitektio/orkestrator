@@ -7,6 +7,7 @@ import {
   exploreGraph,
   hidesAnything,
   sameGraph,
+  sameUnfolded,
   setUnfolded,
   SideControl,
   sideControl,
@@ -17,10 +18,35 @@ import {
 } from "./explore";
 
 type Position = { x: number; y: number };
+
+/**
+ * What a plain click starts from: `last` (the node unfolded before) folded
+ * back, unless what is clicked hangs off it (folding it would hide them), it
+ * is one of them, or it is unfolded from the start (the root).
+ */
+export const foldsAway = (
+  graph: ExplorableGraph,
+  unfolded: Unfolded,
+  last: string | null,
+  clicked: string[],
+  initial: Unfolded,
+): Unfolded => {
+  if (!last || clicked.includes(last) || !unfolded[last] || initial[last]) return unfolded;
+  const folded = setUnfolded(unfolded, last, "both", false);
+  const { sides } = exploreGraph(graph, folded);
+  return clicked.every((key) => key in sides) ? folded : unfolded;
+};
 /** What `settle` moves: any canvas's React Flow instance, whatever its node types. */
 type Viewport = {
   fitView: (options: { padding: number; maxZoom: number }) => unknown;
 };
+
+/**
+ * Where what is unfolded is kept when the canvas does not keep it itself: the
+ * page's URL, so Back undoes an unfold, and coming back to the page (or opening
+ * a link to it) shows the picture as it was. `null` is the start.
+ */
+export type KeptUnfolded = { value: Unfolded | null; onChange: (next: Unfolded | null) => void };
 
 export type Exploration<G extends ExplorableGraph> = {
   /** What is drawn of everything loaded. The same object while nothing drawn changes. */
@@ -37,8 +63,10 @@ export type Exploration<G extends ExplorableGraph> = {
   /**
    * A click on a node (or on several drawn as one): unfold them both ways
    * while anything around them is still hidden or unloaded, else fold them.
+   * `alone` (a plain click, not ⌘/Ctrl): unfolding also folds the node
+   * unfolded last, unless what is clicked hangs off it (`foldsAway`).
    */
-  toggleNode: (keys: string | string[]) => void;
+  toggleNode: (keys: string | string[], options?: { alone?: boolean }) => void;
   /** Back to the root and its direct neighbours, or to `to`. */
   foldAll: (to?: Unfolded) => void;
   /** Whether anything beyond the start is unfolded. */
@@ -55,7 +83,10 @@ export type Exploration<G extends ExplorableGraph> = {
   dropAnchor: () => void;
   /** Hold `key` still on screen through the next layout. */
   anchorAt: (key: string) => void;
-  /** Called once a layout is on the canvas: frames everything, the first time only. */
+  /**
+   * Called once a layout is on the canvas: frames everything the first time,
+   * and again as a kept picture is loaded back in, until someone clicks.
+   */
   settle: (instance: Viewport) => void;
 };
 
@@ -78,6 +109,8 @@ export const useExploration = <G extends ExplorableGraph>({
   errorTitle,
   samePicture = sameGraph,
   onScreen,
+  kept,
+  framed = false,
 }: {
   /** Everything loaded so far. */
   graph: G;
@@ -95,9 +128,14 @@ export const useExploration = <G extends ExplorableGraph>({
   samePicture?: (a: G, b: G) => boolean;
   /** Where each node is drawn right now (`useTween` keeps it): where a clicked node is. */
   onScreen: React.MutableRefObject<Map<string, Position>>;
+  /** Keep what is unfolded here rather than in the canvas. Its `value` must be one object while it says the same. */
+  kept?: KeptUnfolded;
+  /** The viewport is already where it should be (the canvas came back as it was left): never frame. */
+  framed?: boolean;
 }): Exploration<G> => {
   const [initial] = React.useState(initialUnfolded);
-  const [unfolded, setUnfoldedState] = React.useState<Unfolded>(initial);
+  const [local, setLocal] = React.useState<Unfolded>(initial);
+  const unfolded = kept ? (kept.value ?? initial) : local;
   const [expanding, setExpanding] = React.useState<Record<string, Way>>({});
 
   // Read inside the stable callbacks without re-creating them: the nodes'
@@ -109,26 +147,49 @@ export const useExploration = <G extends ExplorableGraph>({
   const graphRef = React.useRef(graph);
   graphRef.current = graph;
   const anchorRef = React.useRef<({ key: string } & Position) | null>(null);
-  const framedRef = React.useRef(false);
+  const framedRef = React.useRef(framed);
+  /** Someone clicked: from here on the viewport is theirs. */
+  const touchedRef = React.useRef(false);
+  const askedRef = React.useRef(new Set<string>());
   const inflightRef = React.useRef(new Set<string>());
+
+  // What is unfolded as of the last click. A kept one comes back through the
+  // URL a moment later, and a second click must not start from the old one.
+  const unfoldedRef = React.useRef(unfolded);
+  React.useEffect(() => {
+    unfoldedRef.current = unfolded;
+  }, [unfolded]);
+  const keptRef = React.useRef(kept);
+  keptRef.current = kept;
+  const change = React.useCallback(
+    (next: Unfolded) => {
+      touchedRef.current = true;
+      if (next === unfoldedRef.current) return;
+      unfoldedRef.current = next;
+      if (keptRef.current) keptRef.current.onChange(sameUnfolded(next, initial) ? null : next);
+      else setLocal(next);
+    },
+    [initial],
+  );
+
+  /** The node unfolded last, by a click or a side: what a plain click on another folds. */
+  const lastRef = React.useRef<string | null>(null);
 
   const anchorAt = React.useCallback((key: string) => {
     const at = onScreen.current.get(key);
     anchorRef.current = at ? { key, ...at } : null;
   }, [onScreen]);
 
-  /** Unfold without moving the anchor: what is loaded shows at once, the rest is asked for. */
-  const open = React.useCallback(
+  /** Ask for what is not loaded yet around a node, once at a time. */
+  const request = React.useCallback(
     async (key: string, way: Way) => {
-      if (!(key in graphRef.current.nodes)) return;
-      setUnfoldedState((previous) => setUnfolded(previous, key, way, true));
-
-      if (inflightRef.current.has(key)) return;
+      if (!(key in graphRef.current.nodes) || inflightRef.current.has(key)) return;
       const wanted = directionsOf(way).filter((direction) => walkRef.current(key, direction) === "more");
       if (wanted.length === 0) return;
       const walking: Way = wanted.length === 2 ? "both" : wanted[0];
 
       inflightRef.current.add(key);
+      for (const direction of wanted) askedRef.current.add(`${key}:${direction}`);
       setExpanding((busy) => ({ ...busy, [key]: walking }));
       try {
         await loadRef.current(key, walking);
@@ -148,18 +209,20 @@ export const useExploration = <G extends ExplorableGraph>({
 
   const unfold = React.useCallback(
     (key: string, way: Way) => {
+      if (!(key in graphRef.current.nodes)) return Promise.resolve();
       anchorAt(key);
-      return open(key, way);
+      change(setUnfolded(unfoldedRef.current, key, way, true));
+      return request(key, way);
     },
-    [anchorAt, open],
+    [anchorAt, change, request],
   );
 
   const fold = React.useCallback(
     (key: string, way: Way) => {
       anchorAt(key);
-      setUnfoldedState((previous) => setUnfolded(previous, key, way, false));
+      change(setUnfolded(unfoldedRef.current, key, way, false));
     },
-    [anchorAt],
+    [anchorAt, change],
   );
 
   // What is drawn of everything loaded. The same picture object while
@@ -178,35 +241,65 @@ export const useExploration = <G extends ExplorableGraph>({
   const exploredRef = React.useRef(explored);
   exploredRef.current = explored;
 
+  // A kept picture names nodes that may not be loaded: after a link, a reload,
+  // or a step forward. What is drawn and unfolded is asked for, and as each
+  // answer brings the next nodes in, so are they. Each side once, so a failed one
+  // waits for a click. The start is never asked for: the page's own answer was
+  // it, and what it left out (a path's other branches) it left out on purpose.
+  const keeps = kept !== undefined;
+  React.useEffect(() => {
+    if (!keeps) return;
+    for (const key of Object.keys(explored.sides)) {
+      const open = unfolded[key];
+      if (!open || (!!open.up === !!initial[key]?.up && !!open.down === !!initial[key]?.down)) continue;
+      const wanted = (["up", "down"] as const).filter(
+        (direction) =>
+          open[direction] && !askedRef.current.has(`${key}:${direction}`) && walkRef.current(key, direction) === "more",
+      );
+      if (wanted.length === 0) continue;
+      void request(key, wanted.length === 2 ? "both" : wanted[0]).then(() => {
+        if (!touchedRef.current && !framed) framedRef.current = false;
+      });
+    }
+  }, [keeps, explored, unfolded, initial, request, framed]);
+
   const toggleSide = React.useCallback(
     (key: string, direction: Direction) => {
       const side = exploredRef.current.sides[key]?.[direction];
       if (side?.unfolded && side.shown > 0) fold(key, direction);
-      else void unfold(key, direction);
+      else {
+        lastRef.current = key;
+        void unfold(key, direction);
+      }
     },
     [fold, unfold],
   );
 
   const toggleNode = React.useCallback(
-    (keys: string | string[]) => {
+    (keys: string | string[], { alone = false }: { alone?: boolean } = {}) => {
       const all = (Array.isArray(keys) ? keys : [keys]).filter((key) => exploredRef.current.sides[key]);
       if (all.length === 0) return;
       anchorAt(all[0]);
       const hiding = all.some((key) =>
         hidesAnything(exploredRef.current.sides[key], (direction) => walkRef.current(key, direction)),
       );
-      if (hiding) for (const key of all) void open(key, "both");
-      else setUnfoldedState((previous) => all.reduce((next, key) => setUnfolded(next, key, "both", false), previous));
+      let start = unfoldedRef.current;
+      if (hiding && alone) start = foldsAway(graphRef.current, start, lastRef.current, all, initial);
+      change(all.reduce((next, key) => setUnfolded(next, key, "both", hiding), start));
+      if (hiding) {
+        lastRef.current = all[0];
+        for (const key of all) void request(key, "both");
+      } else if (all.includes(lastRef.current ?? "")) lastRef.current = null;
     },
-    [anchorAt, open],
+    [anchorAt, change, request, initial],
   );
 
   const foldAll = React.useCallback(
     (to?: Unfolded) => {
       anchorAt(graphRef.current.root);
-      setUnfoldedState(to ?? initial);
+      change(to ?? initial);
     },
-    [anchorAt, initial],
+    [anchorAt, change, initial],
   );
 
   const controlOf = React.useCallback(
@@ -254,14 +347,6 @@ export const useExploration = <G extends ExplorableGraph>({
     anchorAt,
     settle,
   };
-};
-
-const sameUnfolded = (a: Unfolded, b: Unfolded) => {
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => !!a[key]?.up === !!b[key]?.up && !!a[key]?.down === !!b[key]?.down)
-  );
 };
 
 /**

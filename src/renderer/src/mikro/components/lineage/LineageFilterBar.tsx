@@ -1,10 +1,11 @@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/core/ui/command";
-import { FilterClear, FilterToggle, FilterTrigger } from "@/core/ui/filter-bar";
+import { FilterClear, FilterPicker, FilterToggle, FilterTrigger } from "@/core/ui/filter-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { cn } from "@/core/util/utils";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
-import { AppWindow, Boxes, Check, FunctionSquare, Unlink, User, UserRoundPen, Workflow, type LucideIcon } from "lucide-react";
+import { AppWindow, Boxes, Check, FunctionSquare, Group, Unlink, User, UserRoundPen, Workflow, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { type Grouping, GROUPING_LABEL } from "./lineageBundles";
 import { EMPTY_FILTER, Facet, FacetId, hiddenCount, LineageFilter, toggleHidden, UNKNOWN } from "./lineageFilter";
 
 const FACET_ICON: Record<FacetId, LucideIcon> = {
@@ -102,19 +103,38 @@ const FacetPicker = ({
 /**
  * The lineage canvas' filter row: one pill per facet of what is drawn
  * (the function each step ran, the app and user each object was made with,
- * kind of step, kind of object, whether a person judged it), and whether objects
- * no shown step reaches any more are dropped too.
+ * kind of derivation, kind of object, whether a person judged it), and whether objects
+ * no shown step reaches any more are dropped too. First, what the lines are
+ * grouped by (only what any of them can be).
  */
 export const LineageFilterBar = ({
   facets,
   filter,
   onChange,
+  by,
+  groupings,
+  onByChange,
 }: {
   facets: Facet[];
   filter: LineageFilter;
   onChange: (next: LineageFilter) => void;
+  by: Grouping | null;
+  /** What the drawn lines can be grouped by. */
+  groupings: readonly Grouping[];
+  onByChange: (next: Grouping | null) => void;
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
+    {groupings.length > 0 && (
+      <FilterPicker
+        icon={Group}
+        label="Group lines"
+        value={by}
+        onChange={(next) => onByChange(next as Grouping | null)}
+        defaultLabel="Not grouped"
+        heading="Group lines"
+        options={groupings.map((value) => ({ value, label: GROUPING_LABEL[value] }))}
+      />
+    )}
     {facets.map((facet) => (
       <FacetPicker key={facet.id} facet={facet} filter={filter} onChange={onChange} />
     ))}

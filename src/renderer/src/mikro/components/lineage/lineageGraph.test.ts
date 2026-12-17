@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { AnnotationRelation, LineageEdgeKind, LineageNodeKind, Origin, TransformKind } from "@/mikro/api/graphql";
-import { layoutLineage, DATA_NODE_SIZE, dataNodeHeight, LENS_ROW_HEIGHT, LENS_ROWS_PADDING, lensRowCentre, SCHEMATIC_HEIGHT, TASK_NODE_SIZE } from "./layout";
+import { AnnotationRelation, LineageEdgeKind, LineageNodeKind, Origin, TransformKind, ValueRelation } from "@/mikro/api/graphql";
+import { layoutLineage, DATA_NODE_SIZE, dataNodeHeight, LENS_ROW_HEIGHT, LENS_ROWS_PADDING, lensRowCentre, HEADER_CENTRE, LABEL_LINE_Y, LABEL_SIZE, pathThrough, SCHEMATIC_HEIGHT } from "./layout";
 import {
   LineageAnswer,
   LineageEdgeData,
   LineageNodeData,
+  LineageState,
   kindFromSegment,
   mergeLineage,
-  taskNodeId,
   toFlow,
   walkState,
 } from "./lineageGraph";
+import { stepsOf, stepTypeOf } from "./lineageSteps";
 
 const node = (key: string, depth: number, more: Partial<LineageNodeData> = {}): LineageNodeData => {
   const [kind, id] = key.split(":");
@@ -122,76 +123,64 @@ describe("mergeLineage", () => {
 });
 
 describe("toFlow", () => {
-  it("draws one task node between what it read and what it wrote", () => {
-    // A fusion: one task read two datasets and wrote two.
+  const two = () => [node("dataset:1", 0), node("dataset:2", 1)];
+
+  it("draws a derivation as an edge between the two objects, through its label", () => {
+    const state = mergeLineage(null, answer("dataset:1", two(), [edge("dataset:1", "dataset:2", "t", { valueRelation: ValueRelation.Measured })]));
+    const { nodes, edges, links } = toFlow(state);
+    const [label] = nodes.filter((n) => n.type === "label");
+    expect(label.type === "label" && label.bundle.steps.map((step) => step.label)).toEqual(["Measured"]);
+    expect(edges).toEqual([expect.objectContaining({ source: "dataset:1", target: "dataset:2", via: label.id, group: null })]);
+    // The layout places the label between them.
+    expect(links.map((link) => [link.source, link.target])).toEqual([["dataset:1", label.id], [label.id, "dataset:2"]]);
+  });
+
+  it("draws one line from each lens a step read, all through one label", () => {
+    const state = mergeLineage(
+      null,
+      answer("dataset:1", two(), [
+        edge("dataset:1", "dataset:2", "t", { key: "T:a", sourceLens: "11" }),
+        edge("dataset:1", "dataset:2", "t", { key: "T:b", sourceLens: "12" }),
+      ]),
+    );
+    const { nodes, edges } = toFlow(state);
+    expect(edges.map((e) => e.sourceHandle)).toEqual(["lens:11", "lens:12"]);
+    expect(nodes.filter((n) => n.type === "label")).toHaveLength(1);
+  });
+
+  it("names the app its child was made with, but none for shapes judged on data", () => {
+    const app = { identifier: "openuc", version: "1", clientId: "c" };
     const state = mergeLineage(
       null,
       answer(
         "dataset:1",
-        ["dataset:1", "dataset:2", "dataset:3", "dataset:4"].map((key, index) => node(key, index < 2 ? 0 : 1)),
-        [
-          edge("dataset:1", "dataset:3", "fuse"),
-          edge("dataset:2", "dataset:3", "fuse"),
-          edge("dataset:1", "dataset:4", "fuse"),
-          edge("dataset:2", "dataset:4", "fuse"),
-        ],
+        [node("dataset:1", 0), node("dataset:2", 1, { app }), node("dataset:3", 1, { app })],
+        [edge("dataset:1", "dataset:2", null), edge("dataset:1", "dataset:3", null, { kind: LineageEdgeKind.JudgedOn })],
       ),
     );
-    const { nodes, edges } = toFlow(state);
-    expect(nodes.filter((n) => n.type === "task")).toEqual([{ type: "task", id: taskNodeId("fuse"), taskId: "fuse", inputs: 2, outputs: 2 }]);
-    expect(edges.map((e) => `${e.source}->${e.target}`).sort()).toEqual(
-      ["dataset:1->task:fuse", "dataset:2->task:fuse", "task:fuse->dataset:3", "task:fuse->dataset:4"].sort(),
-    );
-  });
-
-  it("leaves every edge from the lens it was computed from", () => {
-    // One task read two lenses of one dataset (a crop and a channel) and wrote one thing.
-    const state = mergeLineage(
-      null,
-      answer(
-        "dataset:1",
-        [node("dataset:1", 0), node("dataset:2", 1), node("file:9", 1)],
-        [
-          edge("dataset:1", "dataset:2", "t", { key: "T:a", sourceLens: "11" }),
-          edge("dataset:1", "dataset:2", "t", { key: "T:b", sourceLens: "12" }),
-          edge("dataset:1", "file:9", null, { key: "F:1", kind: LineageEdgeKind.Export, sourceLens: "10", transformationKind: null }),
-        ],
-      ),
-    );
-    const { edges } = toFlow(state);
-    expect(
-      edges
-        .filter((e) => e.source === "dataset:1")
-        .map((e) => [e.target, e.sourceHandle])
-        .sort(),
-    ).toEqual([
-      ["file:9", "lens:10"],
-      ["task:t", "lens:11"],
-      ["task:t", "lens:12"],
+    expect(stepsOf(state).map((step) => [step.type, step.app])).toEqual([
+      ["derived", "openuc"],
+      ["judged-on", undefined],
     ]);
   });
+});
 
-  it("never loops a task through its own output", () => {
-    // One task wrote a chain: A -> X -> Y, X and Y both its outputs.
-    const state = mergeLineage(
-      null,
-      answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1), node("dataset:3", 2)], [edge("dataset:1", "dataset:2", "t"), edge("dataset:2", "dataset:3", "t")]),
-    );
-    const { nodes, edges } = toFlow(state);
-    const pairs = edges.map((e) => `${e.source}->${e.target}`);
-    expect(pairs).not.toContain("dataset:2->task:t");
-    expect(pairs.sort()).toEqual(["dataset:1->task:t", "dataset:2->dataset:3", "task:t->dataset:2", "task:t->dataset:3"].sort());
-    expect(nodes.find((n) => n.type === "task")).toMatchObject({ inputs: 1, outputs: 2 });
+describe("stepTypeOf", () => {
+  const typeOf = (more: Partial<LineageEdgeData>) => stepTypeOf(edge("dataset:1", "dataset:2", "t", more));
+
+  it("says what a file link is, then how a shape was made, then what happened to the values", () => {
+    expect(typeOf({ kind: LineageEdgeKind.Ingest })).toBe("imported");
+    expect(typeOf({ kind: LineageEdgeKind.Export, valueRelation: ValueRelation.Identical })).toBe("exported");
+    expect(typeOf({ kind: LineageEdgeKind.ShapeDerivation, annotationRelation: AnnotationRelation.Refined })).toBe("refined");
+    expect(typeOf({ kind: LineageEdgeKind.ShapeDerivation })).toBe("shape-derived");
+    expect(typeOf({ valueRelation: ValueRelation.Transformed })).toBe("processed");
+    expect(typeOf({ valueRelation: ValueRelation.Identical })).toBe("same-values");
   });
 
-  it("keeps a step with no task as a labelled direct edge", () => {
-    const state = mergeLineage(
-      null,
-      answer("file:9", [node("file:9", 0), node("dataset:1", 1)], [edge("file:9", "dataset:1", null, { kind: LineageEdgeKind.Ingest, key: "F:1", transformationKind: null })]),
-    );
-    expect(toFlow(state).edges).toEqual([
-      { id: "F:1", source: "file:9", sourceHandle: "out", target: "dataset:1", label: "ingest", kind: LineageEdgeKind.Ingest, unmappable: false, judged: false },
-    ]);
+  it("falls back to Judged or Derived only where nobody said what happened", () => {
+    expect(typeOf({})).toBe("derived");
+    expect(typeOf({ origin: Origin.Judged })).toBe("judged");
+    expect(typeOf({ origin: Origin.Judged, valueRelation: ValueRelation.Categorized })).toBe("labelled");
   });
 });
 
@@ -203,31 +192,28 @@ describe("routes", () => {
   });
 });
 
-describe("shape lineage", () => {
-  it("labels a shape made from a shape by how it was made", () => {
-    const rough = node("annotation:a", 0, { kind: LineageNodeKind.Annotation });
-    const smooth = node("annotation:b", 1, { kind: LineageNodeKind.Annotation });
-    const state = mergeLineage(
-      null,
-      answer("annotation:a", [rough, smooth], [
-        edge("annotation:a", "annotation:b", null, {
-          key: "A:1",
-          kind: LineageEdgeKind.ShapeDerivation,
-          transformationKind: null,
-          primary: false,
-          annotationRelation: AnnotationRelation.Refined,
-        }),
-      ]),
-    );
-    const flow = toFlow(state);
-    expect(flow.edges).toEqual([expect.objectContaining({ id: "A:1", source: "annotation:a", target: "annotation:b", label: "refined", unmappable: false })]);
-  });
-});
-
 describe("layoutLineage", () => {
+  it("runs a line level with the header of the tile it leads to", async () => {
+    const at = await layoutLineage(
+      [{ id: "a", type: "data" }, { id: "s", type: "label" }, { id: "b", type: "data" }],
+      [{ id: "1", source: "a", target: "s" }, { id: "2", source: "s", target: "b" }],
+    );
+    const line = at.get("s")!.y + LABEL_LINE_Y;
+    expect(line).toBeCloseTo(at.get("b")!.y + HEADER_CENTRE, 0);
+    expect(at.get("b")!.x).toBeGreaterThan(at.get("s")!.x + LABEL_SIZE.width);
+  });
+
+  it("runs a line through its label, flat along the word", () => {
+    const path = pathThrough({ x: 0, y: 0 }, { x: 100, y: 40 }, { x: 400, y: 0 });
+    const y = 40 + LABEL_LINE_Y;
+    expect(path.startsWith("M0,0 ")).toBe(true);
+    expect(path).toContain(` 100,${y} L${100 + LABEL_SIZE.width},${y} `);
+    expect(path.endsWith(" 400,0")).toBe(true);
+  });
+
   it("lays out the walk's limit without overlaps, fast enough for the main thread", async () => {
-    // A realistic shape at the 300-node limit: ingests fanning into chains of tasks.
-    const nodes: { id: string; type: "data" | "task" }[] = [];
+    // A realistic shape at the 300-node limit: ingests fanning into chains of steps.
+    const nodes: { id: string; type: "data" | "label" }[] = [];
     const edges: { id: string; source: string; target: string }[] = [];
     for (let file = 0; file < 10; file++) {
       nodes.push({ id: `f${file}`, type: "data" });
@@ -235,7 +221,7 @@ describe("layoutLineage", () => {
       for (let step = 0; step < 14; step++) {
         const task = `t${file}-${step}`;
         const data = `d${file}-${step}`;
-        nodes.push({ id: task, type: "task" }, { id: data, type: "data" });
+        nodes.push({ id: task, type: "label" }, { id: data, type: "data" });
         edges.push({ id: `${previous}>${task}`, source: previous, target: task }, { id: `${task}>${data}`, source: task, target: data });
         if (step % 4 === 3) {
           // A branch off the chain.
@@ -253,7 +239,7 @@ describe("layoutLineage", () => {
     const elapsed = performance.now() - started;
     console.info(`[lineage layout] ${nodes.length} nodes, ${edges.length} edges: ${elapsed.toFixed(1)}ms`);
 
-    const boxes = nodes.map((n) => ({ ...positions.get(n.id)!, ...(n.type === "task" ? TASK_NODE_SIZE : DATA_NODE_SIZE) }));
+    const boxes = nodes.map((n) => ({ ...positions.get(n.id)!, ...(n.type === "label" ? LABEL_SIZE : DATA_NODE_SIZE) }));
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i];
@@ -299,7 +285,7 @@ describe("lens ports", () => {
 });
 
 describe("judged steps", () => {
-  it("marks the line of a judged step, a task's included, and counts the shapes judged on data", () => {
+  it("marks a judged step, a task's included, and counts the shapes judged on data", () => {
     const state = mergeLineage(
       null,
       answer(
@@ -313,14 +299,19 @@ describe("judged steps", () => {
         ],
       ),
     );
-    const drawn = Object.fromEntries(toFlow(state).edges.map((e) => [`${e.source}>${e.target}`, [e.label, e.judged]]));
-    expect(drawn).toEqual({
-      "dataset:1>dataset:2": ["42 shapes judged", true],
-      "dataset:1>dataset:3": ["judged", true],
-      "dataset:1>dataset:5": ["derived", false],
-      // What the task read was not judged; what it wrote was.
-      [`dataset:1>${taskNodeId("t")}`]: [undefined, false],
-      [`${taskNodeId("t")}>dataset:4`]: [undefined, true],
+    const steps = Object.fromEntries(stepsOf(state).map((step) => [step.target, [step.label, step.judged]]));
+    expect(steps).toEqual({
+      "dataset:2": ["42 shapes judged", true],
+      "dataset:3": ["Judged", true],
+      "dataset:4": ["Judged", true],
+      "dataset:5": ["Derived", false],
     });
+  });
+
+  it("never adds up shapes judged on two lenses: one shape may be in both", () => {
+    const judged = (key: string, sourceLens: string) =>
+      edge("dataset:1", "dataset:2", null, { key, sourceLens, kind: LineageEdgeKind.JudgedOn, origin: Origin.Judged, shapeCount: 3 });
+    const state = mergeLineage(null, answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1)], [judged("J:1", "1"), judged("J:2", "2")]));
+    expect(stepsOf(state).map((step) => step.label)).toEqual(["3 shapes judged", "3 shapes judged"]);
   });
 });

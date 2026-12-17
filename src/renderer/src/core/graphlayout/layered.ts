@@ -39,6 +39,13 @@ export type LayeredOptions = {
   /** Between two nodes in one layer. */
   nodeGap?: number;
   previous?: Map<string, XY>;
+  /**
+   * Pull a node forward, next to what it leads to, where that shortens more
+   * lines than it lengthens (`pullForward`): a second source of something
+   * deep in the picture sits beside that thing's other sources, not back in
+   * the first layer. Off by default.
+   */
+  pull?: boolean;
 };
 
 const COLD = { alpha: 1, ticks: 200 };
@@ -84,6 +91,31 @@ export const layersOf = (ids: string[], edges: LayeredEdge[]): Map<string, numbe
   return layer;
 };
 
+/**
+ * After `layersOf`: every node with at least as many lines out as in, and room
+ * before its nearest child, moves up to just before that child. From the last
+ * layer back, so a chain (a source and the label on its line) moves as one.
+ * Every edge still runs one way: a node never passes its nearest child.
+ */
+export const pullForward = (layer: Map<string, number>, edges: LayeredEdge[]): Map<string, number> => {
+  const pulled = new Map(layer);
+  const out = new Map<string, string[]>();
+  const ins = new Map<string, number>();
+  for (const edge of edges) {
+    if (!layer.has(edge.source) || !layer.has(edge.target) || edge.source === edge.target) continue;
+    out.set(edge.source, [...(out.get(edge.source) ?? []), edge.target]);
+    ins.set(edge.target, (ins.get(edge.target) ?? 0) + 1);
+  }
+  const order = [...layer.keys()].sort((a, b) => layer.get(b)! - layer.get(a)!);
+  for (const id of order) {
+    const children = out.get(id) ?? [];
+    if (children.length === 0 || children.length < (ins.get(id) ?? 0)) continue;
+    const nearest = Math.min(...children.map((child) => pulled.get(child)!)) - 1;
+    if (nearest > pulled.get(id)!) pulled.set(id, nearest);
+  }
+  return pulled;
+};
+
 export const layeredLayout = ({
   nodes,
   edges,
@@ -91,6 +123,7 @@ export const layeredLayout = ({
   layerGap = 64,
   nodeGap = 20,
   previous = new Map(),
+  pull = false,
 }: { nodes: LayeredNode[]; edges: LayeredEdge[] } & LayeredOptions): Map<string, XY> => {
   if (nodes.length > 0 && nodes.every((node) => previous.has(node.id))) {
     return new Map(nodes.map((node) => [node.id, { ...previous.get(node.id)! }]));
@@ -106,10 +139,11 @@ export const layeredLayout = ({
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const links = edges.filter((edge) => byId.has(edge.source) && byId.has(edge.target) && edge.source !== edge.target);
-  const layer = layersOf(
+  const longest = layersOf(
     nodes.map((node) => node.id),
     links,
   );
+  const layer = pull ? pullForward(longest, links) : longest;
   const count = Math.max(0, ...layer.values()) + 1;
   const sizes = Array.from({ length: count }, () => 0);
   for (const node of nodes) sizes[layer.get(node.id)!] = Math.max(sizes[layer.get(node.id)!], along(node));
