@@ -1123,6 +1123,11 @@ type AgentMapping {
 
   """Get a specific argument by key."""
   mappedImplementations: [ImplementationMapping!]!
+
+  """
+  Its slots the implementation names otherwise: the rest go by their own names.
+  """
+  slots: [SlotName!]!
 }
 
 input AgentOrder @oneOf {
@@ -1558,10 +1563,11 @@ input AssetInput {
 }
 
 """
-What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), or a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn).
+What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn), or a frame (one self-contained HTML file a `<Frame>` runs sandboxed).
 """
 enum AssetKind {
   CAD
+  FRAME
   IMAGE
   MODEL_3D
 }
@@ -1570,6 +1576,9 @@ enum AssetKind {
 type AssetPolicy {
   """The largest CAD file, in bytes."""
   cadMaxSize: Int!
+
+  """The largest frame, in bytes."""
+  frameMaxSize: Int!
   image: ImagePolicy!
   model: ModelPolicy!
 }
@@ -3767,6 +3776,11 @@ type Dependency {
   """List of action demands specified in this dependency."""
   singular: Boolean!
 
+  """
+  The slots the implementation names of the bound agent: demanded, then named by its places and routes. Binding may map each to another slot of the agent.
+  """
+  slots: [DependencySlot!]!
+
   """The named state requirements of this dependency."""
   stateDependencies: [StateDependency!]!
 
@@ -3787,6 +3801,25 @@ input DependencyFilter {
   NOT: DependencyFilter
   OR: DependencyFilter
   ids: [ID!]
+}
+
+"""
+A slot an implementation names of the agent bound to a dependency (RFC-2).
+"""
+type DependencySlot {
+  """
+  Demanded (a protocol's `Slot`): binding refuses an agent without it. Else only a place or route names it.
+  """
+  demanded: Boolean!
+
+  """[x, y, z] in meters: what it must take."""
+  extent: [Float!]
+
+  """A family: 'rack' stands for 'rack[0]', 'rack[1]', …"""
+  family: Boolean!
+
+  """'left', or a family's 'rack'."""
+  name: String!
 }
 
 """
@@ -5226,6 +5259,11 @@ input MappedAgentInput {
   The key of the agent to map. This is used to identify the agent in the system.
   """
   key: String!
+
+  """
+  Slots of this agent under other names than the implementation's. A name left out means the agent's slot of that name.
+  """
+  slots: [SlotNameInput!] = null
 }
 
 """
@@ -8520,6 +8558,28 @@ input SlotDemandInput {
 
   """'sample'; a family's 'rack' matches 'rack[0]', …"""
   name: String!
+}
+
+"""
+The agent's own slot an implementation's slot name means, when they differ.
+"""
+type SlotName {
+  """The implementation's name."""
+  name: String!
+
+  """The agent's slot."""
+  slot: String!
+}
+
+"""
+A slot of the bound agent, under the name the implementation uses for it.
+"""
+input SlotNameInput {
+  """The slot as the implementation names it: 'left', or a family's 'rack'."""
+  name: String!
+
+  """The agent's own slot it means: 'tray_a', or a family's 'positions'."""
+  slot: String!
 }
 
 type Snapshot {

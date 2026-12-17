@@ -23,5 +23,10 @@ query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blo
       id
       label
     }
+    # What a pin may map the implementation's slot names to.
+    slots {
+      name
+      extent
+    }
   }
 }

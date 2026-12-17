@@ -22,4 +22,11 @@ fragment ListDependency on Dependency {
     label
     extent
   }
+  # The slot names its implementation uses of the bound agent: a pin may map each to another.
+  slots {
+    name
+    family
+    demanded
+    extent
+  }
 }

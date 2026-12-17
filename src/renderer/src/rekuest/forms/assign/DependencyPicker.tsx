@@ -8,6 +8,7 @@ import {
   unmetDependencies,
   withLevelBelow,
   withPin,
+  withSlotName,
   type DependencyBinding,
   type DependencyNode,
   type ResolvedDependencyInput,
@@ -17,6 +18,7 @@ import { DoItMyself } from "@/rekuest/human/DoItMyself";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/core/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { useDebouncedCallback } from "@/core/util/hooks/useDebouncedCallback";
 import { cn } from "@/core/util/utils";
 import { AlertCircle, Box, ChevronRight, ChevronsUpDown, CircleSlash, Zap } from "lucide-react";
@@ -32,8 +34,14 @@ import { AgentKind, type AgentsForDependencyQuery, useAgentsForDependencyLazyQue
  * (`ports/dependencies/tree`), so the dry run and the pins work as before.
  */
 
-/** A dependency as the app reads it: bsx's, and the design when a thing is depended on. */
-type Dependency = PortDependency & { thing?: { label?: string | null; extent?: number[] | null } | null };
+/** A slot name the implementation uses of the bound agent. */
+type UsedSlot = { name: string; family: boolean; demanded: boolean; extent?: number[] | null };
+
+/** A dependency as the app reads it: bsx's, the design when a thing is depended on, and the slot names it uses. */
+type Dependency = PortDependency & {
+  thing?: { label?: string | null; extent?: number[] | null } | null;
+  slots?: UsedSlot[] | null;
+};
 
 /** Whatever can bind a dependency: an agent of any kind. The dry run's agents carry less. */
 type Candidate = {
@@ -45,6 +53,7 @@ type Candidate = {
   release?: { version: string } | null;
   user?: { sub: string } | null;
   thing?: { id: string; label?: string | null } | null;
+  slots?: { name: string; extent?: number[] | null }[] | null;
 };
 
 type Found = AgentsForDependencyQuery["agents"][number];
@@ -183,7 +192,9 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   }, [node]);
 
   // Read the picked ones nothing has told about yet.
-  const unknown = selected.filter((id) => !known[id] && !bound[id]).join(",");
+  // The dry run's agents carry no slots: a dependency that names some reads them.
+  const usesSlots = (dependency.slots?.length ?? 0) > 0;
+  const unknown = selected.filter((id) => !known[id] && (usesSlots || !bound[id])).join(",");
   useEffect(() => {
     if (!unknown) return;
     fetchAgents({ variables: { values: unknown.split(",") } })
@@ -364,6 +375,18 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
         </Popover>
         {complaint && <p className="text-xs text-destructive">{complaint}</p>}
         {node && <DoItMyself node={node} onPin={onPin} />}
+        {pin &&
+          usesSlots &&
+          pin.mappedAgents.map((mapped) => (
+            <SlotNames
+              key={mapped.agent}
+              used={dependency.slots ?? []}
+              agent={known[mapped.agent]}
+              label={pin.mappedAgents.length > 1 ? labelOf(known[mapped.agent] ?? bound[mapped.agent], mapped.agent) : null}
+              names={mapped.slots ?? []}
+              onName={(name, slot) => onPin(withSlotName(pin, mapped.agent, name, slot))}
+            />
+          ))}
       </div>
 
       {node?.mappedAgents.map((binding) => (
@@ -379,6 +402,69 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
 };
 
 const NO_PINS: ResolvedDependencyInput[] = [];
+
+/** Whether a slot of this box takes one of that box: unmeasured takes anything. */
+const takes = (slot: number[] | null | undefined, wanted: number[] | null | undefined): boolean =>
+  !slot || !wanted || wanted.every((side, axis) => (slot[axis] ?? Infinity) >= side);
+
+/** A slot's own name, or its family's (`rack[3]` is of `rack`). */
+const familyOf = (name: string): string | null => (name.includes("[") ? name.slice(0, name.indexOf("[")) : null);
+
+/**
+ * Under a picked agent: each slot name the implementation uses, and which of the agent's slots it
+ * means. The same name by default; one the agent lacks waits to be picked. Smaller slots than the
+ * implementation needs are not offered.
+ */
+const SlotNames = ({
+  used,
+  agent,
+  label,
+  names,
+  onName,
+}: {
+  used: UsedSlot[];
+  agent: Candidate | undefined;
+  label: string | null;
+  names: { name: string; slot: string }[];
+  onName: (name: string, slot: string | null) => void;
+}) => {
+  if (!agent?.slots) return null;
+  const own = agent.slots;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      {label && <span className="text-[11px] text-muted-foreground">{label}</span>}
+      {used.map((slot) => {
+        const choices = slot.family
+          ? [...new Set(own.map((s) => familyOf(s.name)).filter((f): f is string => !!f))]
+          : own.filter((s) => !familyOf(s.name) && takes(s.extent, slot.extent)).map((s) => s.name);
+        const mapped = names.find((named) => named.name === slot.name)?.slot;
+        const value = mapped ?? (choices.includes(slot.name) ? slot.name : "");
+        return (
+          <div key={slot.name} className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="w-24 shrink-0 truncate font-mono" title={slot.demanded ? "Its protocol demands this slot" : "A place or route names this slot"}>
+              {slot.name}
+              {slot.family && "[…]"}
+            </span>
+            <span className="text-muted-foreground">is</span>
+            <Select value={value} onValueChange={(next) => onName(slot.name, next)}>
+              <SelectTrigger size="sm" className={cn("min-w-32", !value && "border-destructive/60")} aria-label={`The slot ${slot.name} means`}>
+                <SelectValue placeholder={choices.length > 0 ? "Pick a slot" : "No slot fits"} />
+              </SelectTrigger>
+              <SelectContent>
+                {choices.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {choice}
+                    {slot.family && "[…]"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 /** What one bound agent needs itself: a line naming it, folded until something below wants a look. */
 const LevelBelow = ({

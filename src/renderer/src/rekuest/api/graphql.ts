@@ -928,6 +928,8 @@ export type AgentMapping = {
   agentId: Scalars['String']['output'];
   /** Get a specific argument by key. */
   mappedImplementations: Array<ImplementationMapping>;
+  /** Its slots the implementation names otherwise: the rest go by their own names. */
+  slots: Array<SlotName>;
 };
 
 export type AgentOrder =
@@ -1248,9 +1250,10 @@ export type AssetInput = {
   source?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), or a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn). */
+/** What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn), or a frame (one self-contained HTML file a `<Frame>` runs sandboxed). */
 export enum AssetKind {
   Cad = 'CAD',
+  Frame = 'FRAME',
   Image = 'IMAGE',
   Model_3D = 'MODEL_3D'
 }
@@ -1260,6 +1263,8 @@ export type AssetPolicy = {
   __typename?: 'AssetPolicy';
   /** The largest CAD file, in bytes. */
   cadMaxSize: Scalars['Int']['output'];
+  /** The largest frame, in bytes. */
+  frameMaxSize: Scalars['Int']['output'];
   image: ImagePolicy;
   model: ModelPolicy;
 };
@@ -2749,6 +2754,8 @@ export type Dependency = {
   optional: Scalars['Boolean']['output'];
   /** List of action demands specified in this dependency. */
   singular: Scalars['Boolean']['output'];
+  /** The slots the implementation names of the bound agent: demanded, then named by its places and routes. Binding may map each to another slot of the agent. */
+  slots: Array<DependencySlot>;
   /** The named state requirements of this dependency. */
   stateDependencies: Array<StateDependency>;
   /** A thing (kind THING) is depended on: its design, what must hold of it (its slots are demanded). */
@@ -2763,6 +2770,19 @@ export type DependencyFilter = {
   NOT?: InputMaybe<DependencyFilter>;
   OR?: InputMaybe<DependencyFilter>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** A slot an implementation names of the agent bound to a dependency (RFC-2). */
+export type DependencySlot = {
+  __typename?: 'DependencySlot';
+  /** Demanded (a protocol's `Slot`): binding refuses an agent without it. Else only a place or route names it. */
+  demanded: Scalars['Boolean']['output'];
+  /** [x, y, z] in meters: what it must take. */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /** A family: 'rack' stands for 'rack[0]', 'rack[1]', … */
+  family: Scalars['Boolean']['output'];
+  /** 'left', or a family's 'rack'. */
+  name: Scalars['String']['output'];
 };
 
 /** What assigning an implementation would bind: its dependency tree, resolved without assigning. */
@@ -3721,6 +3741,8 @@ export type MappedAgentInput = {
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** The key of the agent to map. This is used to identify the agent in the system. */
   key: Scalars['String']['input'];
+  /** Slots of this agent under other names than the implementation's. A name left out means the agent's slot of that name. */
+  slots?: InputMaybe<Array<SlotNameInput>>;
 };
 
 /** Where a materialization lives: DASHBOARD ones are listed (a user made them; the name is historical); a MESSAGE one belongs to the message it was made for, a TASK one to the task that showed it (to ask or to inform). Neither is listed; each is reached by its id. */
@@ -7151,6 +7173,23 @@ export type SlotDemandInput = {
   name: Scalars['String']['input'];
 };
 
+/** The agent's own slot an implementation's slot name means, when they differ. */
+export type SlotName = {
+  __typename?: 'SlotName';
+  /** The implementation's name. */
+  name: Scalars['String']['output'];
+  /** The agent's slot. */
+  slot: Scalars['String']['output'];
+};
+
+/** A slot of the bound agent, under the name the implementation uses for it. */
+export type SlotNameInput = {
+  /** The slot as the implementation names it: 'left', or a family's 'rack'. */
+  name: Scalars['String']['input'];
+  /** The agent's own slot it means: 'tray_a', or a family's 'positions'. */
+  slot: Scalars['String']['input'];
+};
+
 export type Snapshot = {
   __typename?: 'Snapshot';
   /** Global revision this snapshot represents (global_rev). */
@@ -9430,7 +9469,7 @@ export type MediaStoreFragment = { __typename?: 'MediaStore', id: string, key: s
 
 export type DetailDependencyFragment = { __typename?: 'Dependency', id: string, key: string, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean };
 
-export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null };
+export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null, slots: Array<{ __typename?: 'DependencySlot', name: string, family: boolean, demanded: boolean, extent?: Array<number> | null }> };
 
 export type DependencyTreeNodeFragment = { __typename?: 'ResolvedAgentDependency', key: string, unmet?: string | null, dependency?: (
     { __typename?: 'Dependency' }
@@ -11428,7 +11467,7 @@ export type AgentsForDependencyQueryVariables = Exact<{
 }>;
 
 
-export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null }> };
+export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }> }> };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -15123,6 +15162,12 @@ export const ListDependencyFragmentDoc = gql`
   singular
   thing {
     label
+    extent
+  }
+  slots {
+    name
+    family
+    demanded
     extent
   }
 }
@@ -20899,6 +20944,10 @@ export const AgentsForDependencyDocument = gql`
     thing {
       id
       label
+    }
+    slots {
+      name
+      extent
     }
   }
 }
