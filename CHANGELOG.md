@@ -1,3 +1,16 @@
+# [8.74.0](https://github.com/arkitektio/orkestrator/compare/v8.73.0...v8.74.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **mikro:** a derived path matches what a table's rules match ([d0a3bcd](https://github.com/arkitektio/orkestrator/commit/d0a3bcd76fce5e84d73fa544f93d74f00846b363))
+
+
+### Features
+
+* **mikro:** judged data in the lineage graph and the project table's rules ([82f5d8a](https://github.com/arkitektio/orkestrator/commit/82f5d8a0422ff1d26b638678a36003e2daf11b3c))
+* **mikro:** shapes and masks say what they were judged on ([238f731](https://github.com/arkitektio/orkestrator/commit/238f731800711371a25b8c64adbcb4a78e632ffd))
+
 # [8.73.0](https://github.com/arkitektio/orkestrator/compare/v8.72.0...v8.73.0) (2026-12-16)
 
 
