@@ -7,6 +7,7 @@ import { ArrowDownToLine, Check, Ellipsis, type LucideIcon, Move3d, RotateCcw, R
 import { TakenLock, useTakenLocks } from "../lock/TakenLocks";
 import { RangeFields } from "./RangeFields";
 import { SizeFields } from "./SizeFields";
+import { TeachRoute } from "./TeachRoute";
 import { type ThingActions, ThingMenuItems } from "./StageMenu";
 import { type Placement, resizable } from "./StagedPlacement";
 import { type Tool, useStageStore, useStageStoreApi } from "./stageStore";
@@ -17,7 +18,7 @@ export const TURN_STEP = 15;
 
 const TOOLS: { tool: Tool; label: string; shortcut: string; icon: LucideIcon }[] = [
   { tool: "move", label: "Move", shortcut: "M", icon: Move3d },
-  { tool: "turn", label: "Turn", shortcut: "R", icon: RotateCw },
+  { tool: "turn", label: "Turn", shortcut: "T", icon: RotateCw },
   { tool: "resize", label: "Resize", shortcut: "S", icon: Scaling },
 ];
 
@@ -106,6 +107,7 @@ export const SelectionCard = ({
       )}
       {tool === "resize" && <SizeFields key={placement.agent.id} footprint={placement.agent.extent} onSize={onResize} />}
       {body?.movable && <RangeFields key={JSON.stringify([placement.agent.id, body.range?.extent])} agent={placement.agent} range={body.range} />}
+      <TeachRoute key={placement.agent.id} agent={placement.agent} />
       {placement.state === "UNSURE" && (
         <Button size="xs" className="h-7" title="It may have moved: say it is where the room shows it, or move it" onClick={() => actions.confirm(placement)}>
           <Check className="h-3.5 w-3.5" />

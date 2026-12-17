@@ -21,7 +21,7 @@ import {
   PostmanTaskFragment,
   ResolvedDependencyInput,
 } from "@/rekuest/api/graphql";
-import { DependenciesContainer } from "@arkitektio/bsx/ports/dependencies/DependenciesContainer";
+import { DependencyPicker } from "./DependencyPicker";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
@@ -296,7 +296,7 @@ export const AssignForm = ({
       const dependencies = (pinning?.dependencies ?? []).filter((dependency) => keys.includes(dependency.key));
       if (!pinning || dependencies.length === 0) return null;
       return (
-        <DependenciesContainer dependencies={dependencies} bound={pinning.agent.id} tree={treeNodes} />
+        <DependencyPicker dependencies={dependencies} tree={treeNodes} />
       );
     },
     [pinning, treeNodes],

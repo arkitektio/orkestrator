@@ -8,7 +8,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu";
-import { ArrowDownToLine, Check, Crosshair, ExternalLink, Grid2x2, Move3d, Plus, RotateCw, Scaling, Scan, Unlink, X } from "lucide-react";
+import { ArrowDownToLine, Check, Crosshair, ExternalLink, Grid2x2, Move, Move3d, Plus, Radius, RotateCw, Route, Scaling, Scan, Unlink, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { type Placement, resizable } from "./StagedPlacement";
 import { useStageStore, useStageStoreApi } from "./stageStore";
@@ -46,7 +46,7 @@ export const ThingMenuItems = ({ placement, actions }: { placement: Placement; a
       <DropdownMenuItem onSelect={() => setTool("turn")}>
         <RotateCw className="size-4" />
         Turn
-        <DropdownMenuShortcut>R</DropdownMenuShortcut>
+        <DropdownMenuShortcut>T</DropdownMenuShortcut>
       </DropdownMenuItem>
       {resizable(placement) && (
         <DropdownMenuItem onSelect={() => setTool("resize")}>
@@ -72,6 +72,7 @@ export const ThingMenuItems = ({ placement, actions }: { placement: Placement; a
       <DropdownMenuItem onSelect={() => actions.takeOut(placement)} title="What sits on it is taken out with it">
         <X className="size-4" />
         Take out of this room
+        <DropdownMenuShortcut>⌫</DropdownMenuShortcut>
       </DropdownMenuItem>
     </>
   );
@@ -80,6 +81,9 @@ export const ThingMenuItems = ({ placement, actions }: { placement: Placement; a
 const RoomMenuItems = ({ onAdd }: { onAdd: () => void }) => {
   const store = useStageStoreApi();
   const showSlots = useStageStore((state) => state.showSlots);
+  const showReach = useStageStore((state) => state.showReach);
+  const showRange = useStageStore((state) => state.showRange);
+  const showRoutes = useStageStore((state) => state.showRoutes);
   return (
     <>
       <DropdownMenuItem onSelect={onAdd}>
@@ -96,6 +100,21 @@ const RoomMenuItems = ({ onAdd }: { onAdd: () => void }) => {
         <Grid2x2 className="size-4" />
         {showSlots ? "Hide slots" : "Show slots"}
         <DropdownMenuShortcut>L</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => store.getState().toggleReach()}>
+        <Radius className="size-4" />
+        {showReach ? "Hide reach" : "Show reach"}
+        <DropdownMenuShortcut>R</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => store.getState().toggleRange()}>
+        <Move className="size-4" />
+        {showRange ? "Hide range" : "Show range"}
+        <DropdownMenuShortcut>A</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => store.getState().toggleRoutes()}>
+        <Route className="size-4" />
+        {showRoutes ? "Hide routes" : "Show routes"}
+        <DropdownMenuShortcut>P</DropdownMenuShortcut>
       </DropdownMenuItem>
     </>
   );

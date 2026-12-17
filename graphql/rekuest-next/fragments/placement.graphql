@@ -14,28 +14,7 @@ fragment SpacePlacement on Placement {
   name
   role
   agent {
-    id
-    name
-    connected
-    kind
-    # Whether it can be put down: it has an extent.
-    placeable
-    # The box it takes, its origin the base centre: its scene blok is drawn fitted into it.
-    extent
-    # How it looks: its default scene blok (a thing's uploaded model is one), else its box.
-    defaultBlok(context: SCENE) {
-      id
-    }
-    thing {
-      id
-      label
-      model
-      dynamicSlots
-    }
-    # Its slots: where things sit on it (fixed), or the spots things were put down on it (dynamic).
-    slots {
-      ...StageSlot
-    }
+    ...StageAgent
   }
   # Set when it sits in a slot of another agent: its pose is then from that slot's origin.
   on {
@@ -104,4 +83,31 @@ fragment ListPlacement on Placement {
   id
   name
   affineMatrix
+}
+
+# An agent as the stage draws it: its size, its look and its slots. Its own fragment so a
+# thing dragged in from the sidebar can be staged before it stands in the room.
+fragment StageAgent on Agent {
+  id
+  name
+  connected
+  kind
+  # Whether it can be put down: it has an extent.
+  placeable
+  # The box it takes, its origin the base centre: its scene blok is drawn fitted into it.
+  extent
+  # How it looks: its default scene blok (a thing's uploaded model is one), else its box.
+  defaultBlok(context: SCENE) {
+    id
+  }
+  thing {
+    id
+    label
+    model
+    dynamicSlots
+  }
+  # Its slots: where things sit on it (fixed), or the spots things were put down on it (dynamic).
+  slots {
+    ...StageSlot
+  }
 }

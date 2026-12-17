@@ -38,14 +38,22 @@ export const thingAt = (stage: StageHandle, point: { clientX: number; clientY: n
   return hit ? ((hit.object.userData as CarrierMark).agent ?? null) : null;
 };
 
-/** The first carrier along the ray: a dynamic one where its face looks up, a fixed one anywhere; else the floor. */
-const firstLanding = (scene: THREE.Scene, exclude: ReadonlySet<string>): Landing | null => {
+/**
+ * The meshes a drop can land on, but none of `exclude`'s: a walk of the whole scene, so a drag
+ * collects them once when it starts rather than on every move.
+ */
+export const carriersIn = (scene: THREE.Scene, exclude: ReadonlySet<string>): THREE.Object3D[] => {
   const carriers: THREE.Object3D[] = [];
   scene.traverse((object) => {
     const mark = object.userData as CarrierMark;
     if (mark.carries && mark.agent && !exclude.has(mark.agent)) carriers.push(object);
   });
-  const hit = raycaster.intersectObjects(carriers, false).find((candidate) => {
+  return carriers;
+};
+
+/** The first carrier along the ray: a dynamic one where its face looks up, a fixed one anywhere; else the floor. */
+const firstLanding = (carriers: readonly THREE.Object3D[]): Landing | null => {
+  const hit = raycaster.intersectObjects(carriers as THREE.Object3D[], false).find((candidate) => {
     const mark = candidate.object.userData as CarrierMark;
     if (mark.carries === "fixed") return true;
     return !!candidate.face && up.copy(candidate.face.normal).transformDirection(candidate.object.matrixWorld).y > 0.5;
@@ -58,18 +66,24 @@ const firstLanding = (scene: THREE.Scene, exclude: ReadonlySet<string>): Landing
 /**
  * Where a drop at `point` (viewport pixels) lands in the room: on the top of a thing under it
  * (or in a thing with slots), else on the floor. `exclude` are the agents being dropped and
- * everything on them, which are not their own surface.
+ * everything on them, which are not their own surface; `carriers`, when a drag collected them
+ * already (`carriersIn`), saves walking the scene again.
  */
-export const landing = (stage: StageHandle, point: { clientX: number; clientY: number }, exclude: ReadonlySet<string>): Landing => {
+export const landing = (
+  stage: StageHandle,
+  point: { clientX: number; clientY: number },
+  exclude: ReadonlySet<string>,
+  carriers: readonly THREE.Object3D[] = carriersIn(stage.scene, exclude),
+): Landing => {
   aim(stage, point);
-  return firstLanding(stage.scene, exclude) ?? { point: new THREE.Vector3(), carrier: null };
+  return firstLanding(carriers) ?? { point: new THREE.Vector3(), carrier: null };
 };
 
 /** Where a thing whose base is at `base` comes to rest when let go: straight down, onto what is beneath it, else the floor. */
 export const settle = (scene: THREE.Scene, base: THREE.Vector3, exclude: ReadonlySet<string>): Landing => {
   raycaster.set(base.clone().add(new THREE.Vector3(0, SETTLE_LIFT, 0)), DOWN);
   raycaster.far = Infinity;
-  const found = firstLanding(scene, exclude);
+  const found = firstLanding(carriersIn(scene, exclude));
   // Below the floor already (or a ray that misses it): it stands on the floor where it is.
   return found ?? { point: new THREE.Vector3(base.x, 0, base.z), carrier: null };
 };

@@ -21,3 +21,10 @@ query SpaceByReference($room: String!) {
   }
 }
 
+
+# One agent as the stage draws it: what a drop from the sidebar stages before Save.
+query StageAgent($id: ID!) {
+  agent(id: $id) {
+    ...StageAgent
+  }
+}

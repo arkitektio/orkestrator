@@ -11,7 +11,7 @@ import {
   useMaterializeBlokMutation
 } from "../api/graphql";
 import { useForm } from "react-hook-form";
-import { DependenciesContainer } from "@arkitektio/bsx/ports/dependencies/DependenciesContainer";
+import { DependencyPicker } from "./assign/DependencyPicker";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import type { BlokMapping } from "../components/blokRematerialize";
@@ -158,7 +158,7 @@ export const MaterializeBlokForm = (
           {normalizedDependencies.length > 0 ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Agents it runs on</span>
-              <DependenciesContainer dependencies={normalizedDependencies} bound={"blok"} owner="blok" />
+              <DependencyPicker dependencies={normalizedDependencies} owner="blok" />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">It needs no agent: it is ready as it is.</p>

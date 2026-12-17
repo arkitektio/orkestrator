@@ -238,13 +238,16 @@ export type InSlot = Seated & { on?: { id: string } | null; slot?: { id: string;
 /**
  * How to keep `placement` where it sits, at `local` (its pose in its carrier's frame, as the
  * stage's group holds it): in its dynamic slot relative to the carrier (the slot moves along),
- * in its fixed slot from that slot's origin, or in the room.
+ * in its fixed slot from that slot's origin, on a carrier's top it was staged onto (no spot
+ * made yet), or in the room.
  */
 export const seatFromLocal = (placement: InSlot, local: Matrix4): { pose: Affine; seat: { on?: string; slot?: string } } => {
   if (placement.slot && placement.on) {
     if (placement.slot.dynamic) return { pose: fromMatrix4(local), seat: { on: placement.on.id } };
     return { pose: fromMatrix4(slotPose(placement.slot.affineMatrix).invert().multiply(local)), seat: { slot: placement.slot.id } };
   }
+  // Staged on a carrier's top: no spot is made there before Save, it sits relative to the carrier.
+  if (placement.on) return { pose: fromMatrix4(local), seat: { on: placement.on.id } };
   return { pose: fromMatrix4(local), seat: {} };
 };
 

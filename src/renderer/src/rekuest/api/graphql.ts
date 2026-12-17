@@ -9430,7 +9430,7 @@ export type MediaStoreFragment = { __typename?: 'MediaStore', id: string, key: s
 
 export type DetailDependencyFragment = { __typename?: 'Dependency', id: string, key: string, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean };
 
-export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean };
+export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null };
 
 export type DependencyTreeNodeFragment = { __typename?: 'ResolvedAgentDependency', key: string, unmet?: string | null, dependency?: (
     { __typename?: 'Dependency' }
@@ -9594,16 +9594,21 @@ export type ListMemoryShelveFragment = { __typename?: 'MemoryShelve', id: string
 
 export type PlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string } };
 
-export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<(
-      { __typename?: 'Slot' }
-      & StageSlotFragment
-    )> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null };
+export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: (
+    { __typename?: 'Agent' }
+    & StageAgentFragment
+  ), on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null };
 
 export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
 
 export type AgentPlacementFragment = { __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null };
 
 export type ListPlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null };
+
+export type StageAgentFragment = { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<(
+    { __typename?: 'Slot' }
+    & StageSlotFragment
+  )> };
 
 export type StringAssignWidgetFragment = { __typename: 'StringAssignWidget', kind: AssignWidgetKind, followValue?: string | null, placeholder?: string | null, asParagraph?: boolean | null };
 
@@ -11408,6 +11413,23 @@ export type AgentExtentQueryVariables = Exact<{
 
 export type AgentExtentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, extent?: Array<number> | null } };
 
+export type AgentTeachingsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AgentTeachingsQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, teaches?: any | null, action: { __typename?: 'Action', id: string, name: string, description?: string | null } }> } };
+
+export type AgentsForDependencyQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']>>;
+  dependency?: InputMaybe<Scalars['ID']['input']>;
+  blokDependency?: InputMaybe<Scalars['ID']['input']>;
+}>;
+
+
+export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null }> };
+
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
 export type MyAllowancesQueryVariables = Exact<{
@@ -12306,6 +12328,16 @@ export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: (
     { __typename?: 'Space' }
     & SpaceFragment
   ) | null };
+
+export type StageAgentQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type StageAgentQuery = { __typename?: 'Query', agent: (
+    { __typename?: 'Agent' }
+    & StageAgentFragment
+  ) };
 
 export type SpaceBodiesQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -15089,6 +15121,10 @@ export const ListDependencyFragmentDoc = gql`
   minViableInstances
   maxViableInstances
   singular
+  thing {
+    label
+    extent
+  }
 }
     `;
 export const DependencyTreeNodeFragmentDoc = gql`
@@ -15947,30 +15983,35 @@ export const StageSlotFragmentDoc = gql`
   }
 }
     `;
+export const StageAgentFragmentDoc = gql`
+    fragment StageAgent on Agent {
+  id
+  name
+  connected
+  kind
+  placeable
+  extent
+  defaultBlok(context: SCENE) {
+    id
+  }
+  thing {
+    id
+    label
+    model
+    dynamicSlots
+  }
+  slots {
+    ...StageSlot
+  }
+}
+    ${StageSlotFragmentDoc}`;
 export const SpacePlacementFragmentDoc = gql`
     fragment SpacePlacement on Placement {
   id
   name
   role
   agent {
-    id
-    name
-    connected
-    kind
-    placeable
-    extent
-    defaultBlok(context: SCENE) {
-      id
-    }
-    thing {
-      id
-      label
-      model
-      dynamicSlots
-    }
-    slots {
-      ...StageSlot
-    }
+    ...StageAgent
   }
   on {
     id
@@ -15985,7 +16026,7 @@ export const SpacePlacementFragmentDoc = gql`
   affineMatrix
   state
 }
-    ${StageSlotFragmentDoc}`;
+    ${StageAgentFragmentDoc}`;
 export const SpaceFragmentDoc = gql`
     fragment Space on Space {
   id
@@ -20791,6 +20832,108 @@ export function useAgentExtentLazyQuery(baseOptions?: ApolloReactHooks.LazyQuery
 export type AgentExtentQueryHookResult = ReturnType<typeof useAgentExtentQuery>;
 export type AgentExtentLazyQueryHookResult = ReturnType<typeof useAgentExtentLazyQuery>;
 export type AgentExtentQueryResult = Apollo.QueryResult<AgentExtentQuery, AgentExtentQueryVariables>;
+export const AgentTeachingsDocument = gql`
+    query AgentTeachings($id: ID!) {
+  agent(id: $id) {
+    id
+    implementations {
+      id
+      interface
+      teaches
+      action {
+        id
+        name
+        description
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useAgentTeachingsQuery__
+ *
+ * To run a query within a React component, call `useAgentTeachingsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentTeachingsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentTeachingsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useAgentTeachingsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<AgentTeachingsQuery, AgentTeachingsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentTeachingsQuery, AgentTeachingsQueryVariables>(AgentTeachingsDocument, options);
+      }
+export function useAgentTeachingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentTeachingsQuery, AgentTeachingsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentTeachingsQuery, AgentTeachingsQueryVariables>(AgentTeachingsDocument, options);
+        }
+export type AgentTeachingsQueryHookResult = ReturnType<typeof useAgentTeachingsQuery>;
+export type AgentTeachingsLazyQueryHookResult = ReturnType<typeof useAgentTeachingsLazyQuery>;
+export type AgentTeachingsQueryResult = Apollo.QueryResult<AgentTeachingsQuery, AgentTeachingsQueryVariables>;
+export const AgentsForDependencyDocument = gql`
+    query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blokDependency: ID) {
+  agents(
+    filters: {search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency}
+    pagination: {limit: 20}
+  ) {
+    id
+    name
+    connected
+    kind
+    app {
+      identifier
+    }
+    release {
+      version
+    }
+    user {
+      sub
+    }
+    thing {
+      id
+      label
+    }
+  }
+}
+    `;
+
+/**
+ * __useAgentsForDependencyQuery__
+ *
+ * To run a query within a React component, call `useAgentsForDependencyQuery` and pass it any options that fit your needs.
+ * When your component renders, `useAgentsForDependencyQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useAgentsForDependencyQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *      dependency: // value for 'dependency'
+ *      blokDependency: // value for 'blokDependency'
+ *   },
+ * });
+ */
+export function useAgentsForDependencyQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<AgentsForDependencyQuery, AgentsForDependencyQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<AgentsForDependencyQuery, AgentsForDependencyQueryVariables>(AgentsForDependencyDocument, options);
+      }
+export function useAgentsForDependencyLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<AgentsForDependencyQuery, AgentsForDependencyQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<AgentsForDependencyQuery, AgentsForDependencyQueryVariables>(AgentsForDependencyDocument, options);
+        }
+export type AgentsForDependencyQueryHookResult = ReturnType<typeof useAgentsForDependencyQuery>;
+export type AgentsForDependencyLazyQueryHookResult = ReturnType<typeof useAgentsForDependencyLazyQuery>;
+export type AgentsForDependencyQueryResult = Apollo.QueryResult<AgentsForDependencyQuery, AgentsForDependencyQueryVariables>;
 export const MyAllowancesDocument = gql`
     query MyAllowances($action: ID) {
   myAllowances(action: $action) {
@@ -24317,6 +24460,41 @@ export function useSpaceByReferenceLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type SpaceByReferenceQueryHookResult = ReturnType<typeof useSpaceByReferenceQuery>;
 export type SpaceByReferenceLazyQueryHookResult = ReturnType<typeof useSpaceByReferenceLazyQuery>;
 export type SpaceByReferenceQueryResult = Apollo.QueryResult<SpaceByReferenceQuery, SpaceByReferenceQueryVariables>;
+export const StageAgentDocument = gql`
+    query StageAgent($id: ID!) {
+  agent(id: $id) {
+    ...StageAgent
+  }
+}
+    ${StageAgentFragmentDoc}`;
+
+/**
+ * __useStageAgentQuery__
+ *
+ * To run a query within a React component, call `useStageAgentQuery` and pass it any options that fit your needs.
+ * When your component renders, `useStageAgentQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useStageAgentQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useStageAgentQuery(baseOptions: ApolloReactHooks.QueryHookOptions<StageAgentQuery, StageAgentQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<StageAgentQuery, StageAgentQueryVariables>(StageAgentDocument, options);
+      }
+export function useStageAgentLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StageAgentQuery, StageAgentQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<StageAgentQuery, StageAgentQueryVariables>(StageAgentDocument, options);
+        }
+export type StageAgentQueryHookResult = ReturnType<typeof useStageAgentQuery>;
+export type StageAgentLazyQueryHookResult = ReturnType<typeof useStageAgentLazyQuery>;
+export type StageAgentQueryResult = Apollo.QueryResult<StageAgentQuery, StageAgentQueryVariables>;
 export const SpaceBodiesDocument = gql`
     query SpaceBodies($id: ID!) {
   space(id: $id) {

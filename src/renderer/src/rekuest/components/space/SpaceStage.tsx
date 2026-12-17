@@ -1,7 +1,7 @@
 import { createWebGPURendererFactory } from "@/core/data/scene/gpu/createWebGPURenderer";
 import { ShortcutsSheet } from "@/core/data/scene/chrome/ShortcutsSheet";
 import { useDropTarget } from "@/core/dnd/react";
-import { fromMatrix4 } from "@/core/model/affine";
+import { type Affine, fromMatrix4, toMatrix4 } from "@/core/model/affine";
 import { reportErrorAs, toast } from "@/core/notify";
 import { useTheme } from "@/core/settings/theme/ThemeProvider";
 import { acceptsSmartDrag, resolveSmartDrop } from "@/core/smart/dragPayload";
@@ -11,7 +11,7 @@ import { cn } from "@/core/util/utils";
 import { Canvas } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
-import { AgentKind, type SpaceFragment, type SpacePlacementFragment, useThingsQuery } from "../../api/graphql";
+import { AgentKind, type SpaceFragment, useStageAgentLazyQuery, useThingsQuery } from "../../api/graphql";
 import { BlokStageScope } from "./AgentLook";
 import { type DrawnAgents, anchorPose } from "./anchors";
 import { SelectionCard, TURN_STEP } from "./SelectionCard";
@@ -27,6 +27,7 @@ import {
   DEFAULT_BOX,
   type Seat,
   carriedBy,
+  isAffine,
   isResting,
   localPose,
   resized,
@@ -39,11 +40,14 @@ import {
   yawOf,
 } from "./stageMath";
 import { STAGE_SHORTCUTS } from "./stageShortcuts";
+import { isEmpty, stagedRange, stagedSeat } from "./stagedEdits";
+import { StageSaveBar } from "./StageSaveBar";
 import { type Tool, useStageStore, useStageStoreApi } from "./stageStore";
 import { matrixOf, useBodies } from "./useBodies";
 import { type SeatFor, useGrab } from "./useGrab";
-import { useRoomPlacing, whereaboutsOf } from "./useRoomPlacing";
+import { PLACE_ROLE } from "./useRoomPlacing";
 import { type ArrowPress, useStageKeys } from "./useStageKeys";
+import { useStageSaving } from "./useStagedRoom";
 import { useTakeOut } from "./useTakeOut";
 
 /**
@@ -60,7 +64,8 @@ import { useTakeOut } from "./useTakeOut";
  * making a slot there; a thing with fixed slots (a rack) takes them in its nearest free slot
  * that fits. What sits on a thing is drawn inside it, so it moves with it. Detached, a thing
  * floats where it is put, moved and turned by the gizmo, until it is attached again (it falls
- * onto what is under it). Every move is kept for everyone.
+ * onto what is under it). Nothing is written while that happens: every edit is staged over the
+ * room as it arrives live (`stagedEdits.ts`), and Save keeps it for everyone.
  *
  * What a robot could reach is drawn while it is selected, and for every robot while something
  * is dragged. One that drives is drawn where it says its body is; what is moved here is its frame.
@@ -124,7 +129,12 @@ const StagedRoom = ({
   );
 };
 
-export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room: string; onAdd: () => void }) => {
+/**
+ * `space` is the room as it is drawn (`useStagedSpace`: the server's, live, with what was done
+ * here laid over it); `server` the room as it is kept. Nothing is written while things are
+ * moved, turned, resized, dropped in or taken out: Save writes it all.
+ */
+export const SpaceStage = ({ space, server, room, onAdd }: { space: SpaceFragment; server: SpaceFragment; room: string; onAdd: () => void }) => {
   useKeepTabLive();
   const visible = useTabVisible();
   // As mikro's viewport: a black canvas in the dark theme, see-through in the light one.
@@ -135,38 +145,51 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   const selected = useStageStore((state) => state.selected);
   const tool = useStageStore((state) => state.tool);
   const showSlots = useStageStore((state) => state.showSlots);
+  const showReach = useStageStore((state) => state.showReach);
+  const showRange = useStageStore((state) => state.showRange);
+  const showRoutes = useStageStore((state) => state.showRoutes);
   const shortcuts = useStageStore((state) => state.shortcuts);
   // Detached by hand this visit: floating, even where it stands on the floor.
   const [detached, setDetached] = React.useState<ReadonlySet<string>>(new Set());
+  // Discarded (or all saved): a thing detached and not kept floats no more.
+  const staging = useStageStore((state) => !isEmpty(state.edits));
+  React.useEffect(() => {
+    if (!staging) setDetached((current) => (current.size === 0 ? current : new Set()));
+  }, [staging]);
   const [target, setTarget] = React.useState<string | null>(null);
   // While a thing is held: why it could not be put down where it hangs (null: it can).
   const [held, setHeld] = React.useState<string | null | undefined>(undefined);
   // The press under way is on a gizmo: the click it ends in selects nothing, and lets nothing go.
   const onGizmo = React.useRef(false);
-  const placing = useRoomPlacing(space.id, room);
-  const removeFromRoom = useTakeOut(space, room);
-  const bodies = useBodies(space.id, visible);
+  const removeFromRoom = useTakeOut(space);
+  // Unsaved edits keep the tab from closing unasked; with auto-save they are saved when the stage is left.
+  useStageSaving(server, room, visible);
+  const [fetchAgent] = useStageAgentLazyQuery();
+  // What the robots say of themselves, with a drive range set here and not saved yet laid over it.
+  const serverBodies = useBodies(space.id, visible);
+  const stagedRanges = useStageStore((state) => state.edits.ranges);
+  const bodies = React.useMemo(() => {
+    if (stagedRanges.size === 0) return serverBodies;
+    const next = new Map(serverBodies);
+    for (const [agent, floor] of stagedRanges) {
+      const own = next.get(agent);
+      if (own) next.set(agent, { ...own, range: stagedRange(own.range, floor) });
+    }
+    return next;
+  }, [serverBodies, stagedRanges]);
   const [drawn] = React.useState<DrawnAgents>(() => new Map());
-  // Every hand save, so the end of a selection knows where the thing was left, even before the room is read again.
-  const pendingSaves = React.useRef(new Set<Promise<unknown>>());
-  const lastSaved = React.useRef(new Map<string, SpacePlacementFragment>());
-  const placeNow = placing.place;
-  const place = React.useCallback(
-    (...args: Parameters<typeof placeNow>) => {
-      const saving = placeNow(...args).then((saved) => {
-        if (saved) lastSaved.current.set(saved.agent.id, saved);
-        return saved;
-      });
-      pendingSaves.current.add(saving);
-      void saving.finally(() => pendingSaves.current.delete(saving)).catch(() => undefined);
-      return saving;
-    },
-    [placeNow],
-  );
-  const recordRef = React.useRef(placing.record);
-  recordRef.current = placing.record;
   const placementsRef = React.useRef(space.placements);
   placementsRef.current = space.placements;
+  /** Put a thing somewhere on the stage: staged, kept by Save. A thing taken out and put back is in the room again. */
+  const stageSeat = React.useCallback(
+    (agent: string, pose: Affine, seat: { on?: string; slot?: string }) =>
+      store.getState().stage((edits) => {
+        const removed = new Set(edits.removed);
+        removed.delete(agent);
+        return { ...edits, removed, seats: new Map(edits.seats).set(agent, stagedSeat(placementsRef.current, pose, seat)) };
+      }),
+    [store],
+  );
 
   // On the stage: what has a position. What sits on a thing in the room is drawn inside it.
   const staged = React.useMemo(() => space.placements.filter((placement) => localPose(placement) !== null), [space.placements]);
@@ -207,26 +230,6 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     return found;
   }, [bodies, staged, world]);
   const chosen = staged.find((placement) => placement.agent.id === selected) ?? null;
-  // One selection, one move in the thing's history: when it ends (Done, Escape, another thing
-  // selected, the page left) and the thing was left somewhere else, a `place` task records it.
-  const heldAgent = chosen?.agent.id ?? null;
-  React.useEffect(() => {
-    if (!heldAgent) return;
-    const before = placementsRef.current.find((placement) => placement.agent.id === heldAgent);
-    if (!before) return;
-    const from = whereaboutsOf(before);
-    const { takenOut } = store.getState();
-    lastSaved.current.delete(heldAgent);
-    takenOut.delete(heldAgent);
-    return () => {
-      void Promise.allSettled([...pendingSaves.current]).then(() => {
-        if (takenOut.has(heldAgent)) return;
-        const now = lastSaved.current.get(heldAgent) ?? placementsRef.current.find((placement) => placement.agent.id === heldAgent);
-        if (!now || whereaboutsOf(now) === from) return;
-        return recordRef.current(now).catch(reportErrorAs(`Couldn't keep ${before.agent.name}'s move in its history`));
-      });
-    };
-  }, [heldAgent, store]);
   const isFree = React.useCallback((placement: Placement) => !placement.on && (detached.has(placement.agent.id) || !isResting(placement)), [detached]);
 
   /** Where an agent is drawn now: what sits in a slot that moves is not where the room says. */
@@ -238,6 +241,32 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       return frame.matrixWorld.clone();
     },
     [drawn, world],
+  );
+  /** Each slot of the room, by id: whose it is, and where on it. */
+  const slotsById = React.useMemo(
+    () => new Map(staged.flatMap((placement) => placement.agent.slots.map((slot) => [slot.id, { owner: placement.agent.id, slot }] as const))),
+    [staged],
+  );
+  /** Where a slot is in the room now: at its pose on its owner, or at its anchor while the owner moves. */
+  const slotAt = React.useCallback(
+    (id: string): THREE.Vector3 | null => {
+      const found = slotsById.get(id);
+      if (!found) return null;
+      const owner = poseNow(found.owner);
+      if (!owner) return null;
+      const anchor = bodies.get(found.owner)?.anchors.get(id);
+      const local = anchor ? anchorPose(drawn.get(found.owner), anchor) : isAffine(found.slot.affineMatrix) ? toMatrix4(found.slot.affineMatrix) : null;
+      return local ? new THREE.Vector3().setFromMatrixPosition(owner.clone().multiply(local)) : null;
+    },
+    [slotsById, poseNow, bodies, drawn],
+  );
+  /** Every route with "Show routes"; otherwise those of the selected agent: its own, or ending on it. */
+  const showsRoute = React.useCallback(
+    (route: { mover: { id: string }; fromSlot: { id: string }; toSlot: { id: string } }) =>
+      showRoutes ||
+      (!!selected &&
+        (route.mover.id === selected || slotsById.get(route.fromSlot.id)?.owner === selected || slotsById.get(route.toSlot.id)?.owner === selected)),
+    [showRoutes, selected, slotsById],
   );
   /** A carrier as it is now: its slots that move, where they are drawn. */
   const carrierNow = React.useCallback(
@@ -267,26 +296,20 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     });
   }, []);
   const onSeat = React.useCallback(
-    async (placement: Placement, seat: Seat) => {
-      await place(placement.agent.id, seat.pose, placement.role, { on: seat.on, slot: seat.slot });
+    (placement: Placement, seat: Seat) => {
+      stageSeat(placement.agent.id, seat.pose, { on: seat.on, slot: seat.slot });
       undetach(placement.agent.id);
     },
-    [place, undetach],
+    [stageSeat, undetach],
   );
 
-  /** Resize a thing's box: its extent, kept for everyone. */
-  const resizeNow = placing.resize;
+  /** Resize a thing's box: its extent, staged. */
   const resize = React.useCallback(
     async (placement: Placement, extent: [number, number, number]) => {
-      try {
-        await resizeNow(placement.agent.id, extent);
-        return true;
-      } catch (error) {
-        reportErrorAs(`Couldn't resize ${placement.agent.name}`)(error);
-        return false;
-      }
+      store.getState().stage((edits) => ({ ...edits, extents: new Map(edits.extents).set(placement.agent.id, extent) }));
+      return true;
     },
-    [resizeNow],
+    [store],
   );
 
   // Things that have no size yet: dropped in, they get a box first, to be resized here.
@@ -313,7 +336,8 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       const hit = landing(stage.current, point, exclude);
       const claimed = new Set<string>();
       agents.forEach((agent, index) => {
-        const here = space.placements.find((placement) => placement.agent.id === agent.id);
+        // In the room as drawn, else as kept (taken out here and dragged back in).
+        const here = space.placements.find((placement) => placement.agent.id === agent.id) ?? server.placements.find((placement) => placement.agent.id === agent.id);
         // A thing from elsewhere: its size is checked by the server, as it is not known here.
         const at = { ...hit, point: new THREE.Vector3().copy(spread(hit.point, index)) };
         const bare = unsized.has(agent.id);
@@ -323,14 +347,24 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
           return;
         }
         if (seat.slot) claimed.add(seat.slot);
-        // A drop from the sidebar is a hand move of its own: kept in the thing's history at once.
-        void (bare ? placing.resize(agent.id, DEFAULT_BOX) : Promise.resolve())
-          .then(() => place(agent.id, seat.pose, here?.role, { on: seat.on, slot: seat.slot }))
-          .then((saved) => {
-            undetach(agent.id);
-            return saved ? placing.record(saved) : undefined;
+        const put = () => {
+          if (bare) store.getState().stage((edits) => ({ ...edits, extents: new Map(edits.extents).set(agent.id, DEFAULT_BOX) }));
+          stageSeat(agent.id, seat.pose, { on: seat.on, slot: seat.slot });
+          undetach(agent.id);
+        };
+        if (here) {
+          put();
+          return;
+        }
+        // New to the room: read how the stage draws it (a read, nothing is written), staged until Save.
+        void fetchAgent({ variables: { id: agent.id } })
+          .then(({ data, error }) => {
+            if (!data?.agent) throw error ?? new Error("The agent could not be read");
+            const added = { __typename: "Placement" as const, id: `staged:${agent.id}`, name: data.agent.name, role: PLACE_ROLE, agent: data.agent, on: null, slot: null, affineMatrix: seat.pose, state: "PLACED" };
+            store.getState().stage((edits) => ({ ...edits, added: new Map(edits.added).set(agent.id, added) }));
+            put();
           })
-          .catch(reportErrorAs(`Couldn't place ${agent.label ?? "it"} here`));
+          .catch(reportErrorAs(`Couldn't put ${agent.label ?? "it"} here`));
       });
     },
   });
@@ -341,6 +375,8 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       tool,
       target,
       showSlots,
+      showReach,
+      showRange,
       dragging: held !== undefined || isOver,
       bodies,
       drawn,
@@ -356,29 +392,19 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       },
       onPosed: (placement, local) => {
         const kept = seatFromLocal(placement, local);
-        void place(placement.agent.id, kept.pose, placement.role, kept.seat).catch(reportErrorAs(`Couldn't move ${placement.agent.name}`));
+        stageSeat(placement.agent.id, kept.pose, kept.seat);
       },
       onResized: (placement, scale) => resize(placement, resized(placement.agent.extent, scale)),
     }),
-    [selected, tool, held, isFree, isOver, place, bodies, drawn, resize, showSlots, store, target],
+    [selected, tool, held, isFree, isOver, stageSeat, bodies, drawn, resize, showSlots, showReach, showRange, store, target],
   );
-
-  // One save at a time from the keys and step buttons: a held key does not queue a save per repeat.
-  const saving = React.useRef(false);
-  const once = (save: () => Promise<unknown>) => {
-    if (saving.current) return;
-    saving.current = true;
-    void save().finally(() => {
-      saving.current = false;
-    });
-  };
 
   /** Turn a thing where it sits, about its up axis. */
   const turn = (placement: Placement, degrees: number) => {
     const local = localPose(placement);
     if (!local) return;
     const kept = seatFromLocal(placement, local);
-    once(() => place(placement.agent.id, turned(kept.pose, degrees), placement.role, kept.seat).catch(reportErrorAs(`Couldn't turn ${placement.agent.name}`)));
+    stageSeat(placement.agent.id, turned(kept.pose, degrees), kept.seat);
   };
   /** Detach: it floats where it is, in the room, for the gizmo. */
   const detach = (placement: Placement) => {
@@ -386,7 +412,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     if (!pose) return;
     setDetached((current) => new Set(current).add(placement.agent.id));
     if (!placement.on) return;
-    void place(placement.agent.id, fromMatrix4(pose), placement.role).catch(reportErrorAs(`Couldn't detach ${placement.agent.name}`));
+    stageSeat(placement.agent.id, fromMatrix4(pose), {});
   };
   /** Attach: it falls straight down onto what is under it (or the floor), and rests there. */
   const attach = (placement: Placement) => {
@@ -399,7 +425,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       toast.error(seat);
       return;
     }
-    void onSeat(placement, seat).catch(reportErrorAs(`Couldn't attach ${placement.agent.name}`));
+    onSeat(placement, seat);
   };
 
   /** Move a thing by `step` meters toward where the view looks (`forward`) or to its right, keeping how it sits. */
@@ -415,7 +441,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     const moved = new THREE.Matrix4().makeTranslation(delta.x, 0, delta.z).multiply(pose);
     const carrier = placement.on ? (world.get(placement.on.id) ?? null) : null;
     const kept = seatFromLocal(placement, carrier ? carrier.clone().invert().multiply(moved) : moved);
-    once(() => place(placement.agent.id, kept.pose, placement.role, kept.seat).catch(reportErrorAs(`Couldn't move ${placement.agent.name}`)));
+    stageSeat(placement.agent.id, kept.pose, kept.seat);
   };
 
   const actions: ThingActions = {
@@ -433,7 +459,8 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       const local = localPose(placement);
       if (!local) return;
       const kept = seatFromLocal(placement, local);
-      once(() => place(placement.agent.id, kept.pose, placement.role, kept.seat).catch(reportErrorAs(`Couldn't confirm ${placement.agent.name}`)));
+      // Staged like any move: Save tells the room it is where it is shown.
+      stageSeat(placement.agent.id, kept.pose, kept.seat);
     },
   };
 
@@ -447,7 +474,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       turn(chosen, -sign * (big ? 90 : TURN_STEP));
     } else if (by === "resize" && axis === "vertical" && resizable(chosen)) {
       const factor = 1 + sign * (big ? 0.25 : 0.05);
-      once(() => resize(chosen, resized(chosen.agent.extent, { x: factor, y: factor, z: factor })));
+      void resize(chosen, resized(chosen.agent.extent, { x: factor, y: factor, z: factor }));
     }
   };
   useStageKeys({
@@ -457,6 +484,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     canResize: !!chosen && resizable(chosen),
     onArrow,
     onToggleAttached: () => chosen && actions.toggleAttached(chosen),
+    onTakeOut: () => chosen && actions.takeOut(chosen),
   });
 
   return (
@@ -494,13 +522,15 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
         <BlokStageScope>
           <StagedRoom roots={roots} childrenOf={childrenOf} callbacks={callbacks} grab={{ stage, placements: staged, seatFor, onSeat, setTarget, setHeld }} />
         </BlokStageScope>
-        <TaughtRoutes space={space.id} world={world} />
+        <TaughtRoutes space={space.id} world={world} slotAt={slotAt} shows={showsRoute} live={visible} />
       </Canvas>
 
       <StageTitle space={space} />
       <StageScaleBar />
       <StageBar onAdd={onAdd} />
       <StageMenu placements={staged} actions={actions} onAdd={onAdd} />
+      {/* Not while a thing is in the hand: the hint about where it can go has that place. */}
+      {held === undefined && <StageSaveBar space={server} room={room} />}
 
       {held !== undefined && (
         <p

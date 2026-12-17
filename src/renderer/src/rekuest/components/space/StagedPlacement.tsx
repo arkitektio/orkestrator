@@ -15,6 +15,7 @@ import type { CarrierMark } from "./landing";
 import { boxOf, isAffine, localPose } from "./stageMath";
 import type { Tool } from "./stageStore";
 import { type AgentBody, matrixOf } from "./useBodies";
+import { GRABBED } from "./useGrab";
 import { useThingModel } from "./useThingModel";
 
 export type Placement = SpacePlacementFragment;
@@ -39,6 +40,10 @@ export type StageCallbacks = {
   target: string | null;
   /** Every slot of every placed agent drawn, named and marked taken or free ("Show slots"). */
   showSlots: boolean;
+  /** Every robot's reach is drawn, not only the selected one's. */
+  showReach: boolean;
+  /** Every robot's drive range is drawn, not only the selected one's. */
+  showRange: boolean;
   /** Something is being dragged (a thing picked up, or a drop from the sidebar): carriers show where it could go. */
   dragging: boolean;
   /** What each agent says of itself, by agent. Its reach is drawn when selected, and for all while something is dragged. */
@@ -159,8 +164,9 @@ export const StagedPlacement = ({
   const [body, setBody] = React.useState<THREE.Mesh | null>(null);
   const gizmoHeld = React.useRef(false);
   React.useLayoutEffect(() => {
-    // While the gizmo holds the group it is the gizmo's; the save on release brings the pose back.
-    if (!group || gizmoHeld.current) return;
+    // While the gizmo or the pointer holds the group it is theirs: what arrives live meanwhile
+    // does not snap it back. Letting go stages where it was left, which brings the pose back.
+    if (!group || gizmoHeld.current || group.userData[GRABBED]) return;
     matrix.decompose(group.position, group.quaternion, group.scale);
   }, [group, matrix]);
 
@@ -249,7 +255,7 @@ export const StagedPlacement = ({
     : stage.dragging && carries === "fixed"
       ? placement.agent.slots.filter((slot) => !slot.dynamic && drawable(slot, own))
       : [];
-  const reach = selected || stage.dragging ? own?.reach : undefined;
+  const reach = selected || stage.dragging || stage.showReach ? own?.reach : undefined;
   const onIt = depth < MAX_DEPTH ? (childrenOf.get(placement.agent.id) ?? []) : [];
 
   return (
@@ -294,7 +300,7 @@ export const StagedPlacement = ({
             </lineSegments>
           </mesh>
         )}
-        {selected && own?.movable && own.range && <RangeMark range={own.range} />}
+        {(selected || stage.showRange) && own?.movable && own.range && <RangeMark range={own.range} />}
         {own?.body?.state === "MOVING" && own.body.movingTo != null && <Destination pose={own.body.movingTo} edges={edges} height={height} />}
         {shownSlots.map((slot) => (
           <InSlot key={slot.id} slot={slot} agent={agent} anchors={own?.anchors} drawn={drawn}>

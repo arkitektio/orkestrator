@@ -17,4 +17,9 @@ fragment ListDependency on Dependency {
   minViableInstances
   maxViableInstances
   singular
+  # Set when a thing is depended on: what it must be (the picker names it).
+  thing {
+    label
+    extent
+  }
 }

@@ -9,9 +9,9 @@ import { useStageStoreApi } from "./stageStore";
 export type ArrowPress = { axis: "horizontal" | "vertical"; sign: 1 | -1; big: boolean };
 
 /**
- * The stage's keys besides the view's (`StageCamera`): L shows the slots; with a thing selected,
- * M R S choose what is done to it, D detaches or attaches it, the arrows act by the tool and
- * Escape lets it go. Left alone while typing, in a menu or dialog, with Ctrl/⌘/Alt, in a hidden
+ * The stage's keys besides the view's (`StageCamera`): L, R, A and P show the slots, every robot's
+ * reach and range, and every taught route; with a thing selected, M T S choose what is done to it, D detaches or attaches
+ * it, ⌫ / Delete takes it out of the room (staged), the arrows act by the tool and Escape lets it go. Left alone while typing, in a menu or dialog, with Ctrl/⌘/Alt, in a hidden
  * tab (`active`), and while a thing is in the hand.
  */
 export const useStageKeys = (options: {
@@ -20,6 +20,8 @@ export const useStageKeys = (options: {
   canResize: boolean;
   onArrow: (tool: Tool, press: ArrowPress) => void;
   onToggleAttached: () => void;
+  /** Take the selected thing out of the room: staged, written by Save. */
+  onTakeOut: () => void;
 }) => {
   const store = useStageStoreApi();
   const latest = useLatestRef(options);
@@ -41,9 +43,9 @@ export const useStageKeys = (options: {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !ours(event)) return;
-      const { selected, tool, setTool, toggleSlots, shortcuts } = store.getState();
+      const { selected, tool, setTool, toggleSlots, toggleReach, toggleRange, toggleRoutes, shortcuts } = store.getState();
       if (shortcuts) return;
-      const { box, canResize, onArrow, onToggleAttached } = latest.current;
+      const { box, canResize, onArrow, onToggleAttached, onTakeOut } = latest.current;
       if (event.key.startsWith("Arrow")) {
         if (!selected) return;
         // Theirs when nothing is focused, or one of the stage's own buttons is.
@@ -58,11 +60,20 @@ export const useStageKeys = (options: {
         return;
       }
       if (event.repeat) return;
+      if (event.key === "Backspace" || event.key === "Delete") {
+        if (!selected) return;
+        event.preventDefault();
+        onTakeOut();
+        return;
+      }
       const letter = event.key.toLowerCase();
       if (letter === "l") toggleSlots();
+      else if (letter === "r") toggleReach();
+      else if (letter === "a") toggleRange();
+      else if (letter === "p") toggleRoutes();
       else if (!selected) return;
       else if (letter === "m") setTool("move");
-      else if (letter === "r") setTool("turn");
+      else if (letter === "t") setTool("turn");
       else if (letter === "s" && canResize) setTool("resize");
       else if (letter === "d") onToggleAttached();
       else return;

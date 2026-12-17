@@ -1,0 +1,17 @@
+# What an agent can be taught by: its implementations, with `teaches` set on those that teach it
+# a route between two slots (RFC-2). The stage offers a teaching run for each.
+query AgentTeachings($id: ID!) {
+  agent(id: $id) {
+    id
+    implementations {
+      id
+      interface
+      teaches
+      action {
+        id
+        name
+        description
+      }
+    }
+  }
+}

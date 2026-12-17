@@ -37,23 +37,20 @@ export const placeArgs = (placement: Pick<SpacePlacementFragment, "affineMatrix"
   return { room, pose: placement.affineMatrix };
 };
 
-/** What a placement's whereabouts are, to tell whether a hand move changed them. */
-export const whereaboutsOf = (placement: Pick<SpacePlacementFragment, "affineMatrix" | "on" | "slot"> | undefined): string =>
-  placement ? JSON.stringify([placement.on?.id ?? null, placement.slot?.id ?? null, placement.affineMatrix ?? null]) : "";
-
 /**
  * Putting agents down in one room, and taking them out. The server keeps every agent in one
  * room at a time (put down here, it leaves every other room) and takes what sits on a thing
  * out with it.
  *
- * A hand move is written live (`place`, so the stage follows every drag and nudge) and kept
- * in the thing's history once it is done (`record`): a `place` task on the thing, as a robot's
- * move is, so a thing's moves are its tasks.
+ * The stage writes nothing while things are moved: its edits are staged, and Save calls
+ * these (`useSaveStaged`). A hand move is kept in the thing's history once saved (`record`):
+ * a `place` task on the thing, as a robot's move is, so a thing's moves are its tasks.
  */
 export const useRoomPlacing = (spaceId: string, room: string) => {
   const refetchQueries = React.useMemo(() => [{ query: SpaceDocument, variables: { id: spaceId } }, ThingsDocument], [spaceId]);
   const [save] = useSavePlacementMutation({ refetchQueries, awaitRefetchQueries: true });
-  const [reset] = useResetPlacementMutation({ refetchQueries });
+  // Awaited, as a save is: Save lets go of a staged take-out once the room is read without it.
+  const [reset] = useResetPlacementMutation({ refetchQueries, awaitRefetchQueries: true });
   const [updateThing] = useUpdateThingMutation();
   const { assign } = useAssign();
 

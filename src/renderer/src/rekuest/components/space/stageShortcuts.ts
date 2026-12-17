@@ -29,15 +29,19 @@ export const STAGE_SHORTCUTS: SceneShortcutGroup[] = [
     shortcuts: [
       { keys: ["drag"], description: "Put it on another spot, another thing or the floor" },
       { keys: ["M"], description: "Move: the arrow keys nudge it 1 cm (Shift: 10 cm)" },
-      { keys: ["R"], description: "Turn: ← → turn it 15° (Shift: 90°)" },
+      { keys: ["T"], description: "Turn: ← → turn it 15° (Shift: 90°)" },
       { keys: ["S"], description: "Resize a box: ↑ ↓ by 5% (Shift: 25%)" },
       { keys: ["D"], description: "Detach it, so it floats, or attach it again" },
+      { keys: ["⌫"], description: "Take it out of the room (with what sits on it), until Save" },
     ],
   },
   {
     title: "Show",
     shortcuts: [
       { keys: ["L"], description: "Every slot in the room" },
+      { keys: ["R"], description: "Every robot's reach: where it can get to" },
+      { keys: ["A"], description: "Every robot's range: where it may drive" },
+      { keys: ["P"], description: "Every taught route, slot to slot through its teach points" },
       { keys: ["?"], description: "This list" },
     ],
   },

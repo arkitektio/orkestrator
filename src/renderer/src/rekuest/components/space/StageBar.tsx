@@ -5,7 +5,7 @@ import { RekuestSpace } from "@/core/linkers";
 import { Button } from "@/core/ui/button";
 import { ButtonGroup } from "@/core/ui/button-group";
 import { Kbd } from "@/core/ui/kbd";
-import { Grid2x2, Grid3x3, Keyboard, type LucideIcon, Plus, Scan } from "lucide-react";
+import { CloudUpload, Grid2x2, Grid3x3, Keyboard, type LucideIcon, Move, Plus, Radius, Route, Scan } from "lucide-react";
 import type { SpaceFragment } from "../../api/graphql";
 import { localPose } from "./stageMath";
 import { useStageStore, useStageStoreApi } from "./stageStore";
@@ -29,7 +29,11 @@ export const StageBar = ({ onAdd }: { onAdd: () => void }) => {
   const store = useStageStoreApi();
   const showGrid = useStageStore((state) => state.showGrid);
   const showSlots = useStageStore((state) => state.showSlots);
-  const { frame, toggleGrid, toggleSlots, setShortcuts } = store.getState();
+  const showReach = useStageStore((state) => state.showReach);
+  const showRange = useStageStore((state) => state.showRange);
+  const showRoutes = useStageStore((state) => state.showRoutes);
+  const autoSave = useStageStore((state) => state.autoSave);
+  const { frame, toggleGrid, toggleSlots, toggleReach, toggleRange, toggleRoutes, setShortcuts, toggleAutoSave } = store.getState();
   return (
     <div className="absolute bottom-2 right-2 z-30 flex items-center gap-2 rounded-lg border border-background/10 bg-background/40 p-1 backdrop-blur-md">
       <ButtonGroup>
@@ -45,6 +49,15 @@ export const StageBar = ({ onAdd }: { onAdd: () => void }) => {
         <BarButton icon={Scan} label="Frame everything" shortcut="F" onClick={() => frame()} />
         <BarButton icon={Grid3x3} label={showGrid ? "Hide the floor grid" : "Show the floor grid"} on={showGrid} onClick={toggleGrid} />
         <BarButton icon={Grid2x2} label={showSlots ? "Hide slots" : "Show every slot: of things, apps and people"} shortcut="L" on={showSlots} onClick={toggleSlots} />
+        <BarButton icon={Radius} label={showReach ? "Show reach only for the selected robot" : "Show every robot's reach: where it can get to"} shortcut="R" on={showReach} onClick={toggleReach} />
+        <BarButton icon={Move} label={showRange ? "Show range only for the selected robot" : "Show every robot's range: where it may drive"} shortcut="A" on={showRange} onClick={toggleRange} />
+        <BarButton icon={Route} label={showRoutes ? "Show routes only for the selected agent" : "Show every taught route: slot to slot, through its teach points"} shortcut="P" on={showRoutes} onClick={toggleRoutes} />
+        <BarButton
+          icon={CloudUpload}
+          label={autoSave ? "Auto-save is on: changes are saved when you leave the stage. Turn it off" : "Save changes by themselves when you leave the stage: switch tabs, leave the window or close it"}
+          on={autoSave}
+          onClick={toggleAutoSave}
+        />
         <BarButton icon={Keyboard} label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcuts(true)} />
       </ButtonGroup>
       <Button size="xs" className="h-7" onClick={onAdd}>

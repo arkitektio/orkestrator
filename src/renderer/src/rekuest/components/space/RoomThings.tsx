@@ -105,8 +105,8 @@ const DragRow = ({ agent, hint }: { agent: { id: string; name: string }; hint?: 
 const Heading = ({ children }: { children: React.ReactNode }) => <h3 className="text-[9px] font-medium uppercase tracking-[0.08em] text-foreground/60">{children}</h3>;
 
 /** The room's one list: what stands in it, what is in it without a position, and the lab's other things to drag in. */
-export const RoomThings = ({ space, room, onAdd }: { space: SpaceFragment; room: string; onAdd: () => void }) => {
-  const takeOut = useTakeOut(space, room);
+export const RoomThings = ({ space, onAdd }: { space: SpaceFragment; onAdd: () => void }) => {
+  const takeOut = useTakeOut(space);
   const { data } = useThingsQuery({ fetchPolicy: "cache-and-network" });
   const staged = React.useMemo(() => nested(space.placements.filter((placement) => localPose(placement))), [space.placements]);
   const waiting = space.placements.filter((placement) => !localPose(placement));

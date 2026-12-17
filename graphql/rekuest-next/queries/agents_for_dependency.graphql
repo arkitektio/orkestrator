@@ -1,0 +1,27 @@
+# What can bind a dependency in the assign form's picker: apps, things and people, each with
+# what its row shows. `dependency` narrows to an implementation's, `blokDependency` to a blok's,
+# `values` reads the ones already picked.
+query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blokDependency: ID) {
+  agents(
+    filters: { search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency }
+    pagination: { limit: 20 }
+  ) {
+    id
+    name
+    connected
+    kind
+    app {
+      identifier
+    }
+    release {
+      version
+    }
+    user {
+      sub
+    }
+    thing {
+      id
+      label
+    }
+  }
+}
