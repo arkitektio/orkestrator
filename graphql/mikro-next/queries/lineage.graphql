@@ -98,9 +98,10 @@ query GetLineage(
 }
 
 # What was made from one root along a path of steps: only the ways down that
-# meet them in order. A node a step matched names it in `steps`.
-query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8) {
-  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth, judgedShapes: true) {
+# meet them in order. A node a step matched names it in `steps`. Shapes drawn on
+# data join in with `judgedShapes`, or once a step asks for JUDGED, as in a table's rules.
+query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8, $judgedShapes: Boolean! = false) {
+  lineage: derivedLineage(start: $start, steps: $steps, depth: $depth, judgedShapes: $judgedShapes) {
     ...LineageGraph
   }
 }

@@ -31,7 +31,7 @@ export const DerivedLineagePage = () => {
 
   const start = { kind: kind!, id: id! };
   const everything = useDerivedLineageQuery({
-    variables: { start, steps: [] },
+    variables: { start, steps: [], judgedShapes: true },
     skip: !kind || !id,
     fetchPolicy: "cache-and-network",
   });

@@ -25515,6 +25515,7 @@ export type DerivedLineageQueryVariables = Exact<{
   start: LineageRootInput;
   steps?: InputMaybe<Array<LineageStepInput> | LineageStepInput>;
   depth?: Scalars['Int']['input'];
+  judgedShapes?: Scalars['Boolean']['input'];
 }>;
 
 
@@ -35494,12 +35495,12 @@ export const GetLineageDocument = gql`
 }
     ${LineageGraphFragmentDoc}`;
 export const DerivedLineageDocument = gql`
-    query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8) {
+    query DerivedLineage($start: LineageRootInput!, $steps: [LineageStepInput!], $depth: Int! = 8, $judgedShapes: Boolean! = false) {
   lineage: derivedLineage(
     start: $start
     steps: $steps
     depth: $depth
-    judgedShapes: true
+    judgedShapes: $judgedShapes
   ) {
     ...LineageGraph
   }
