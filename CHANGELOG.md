@@ -1,3 +1,10 @@
+# [8.75.0](https://github.com/arkitektio/orkestrator/compare/v8.74.0...v8.75.0) (2026-12-17)
+
+
+### Features
+
+* **rekuest:** the room view looks and moves like a mikro scene ([0dc21e7](https://github.com/arkitektio/orkestrator/commit/0dc21e7511e434844fd816ef461b13adecb92740))
+
 # [8.74.0](https://github.com/arkitektio/orkestrator/compare/v8.73.0...v8.74.0) (2026-12-17)
 
 
