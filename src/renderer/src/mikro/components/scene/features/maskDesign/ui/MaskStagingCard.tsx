@@ -98,7 +98,7 @@ export const MaskStagingCard = () => {
       {instances.length === 0 ? (
         <span className="text-[10px] text-muted-foreground">
           {editing
-            ? "Pick an object (I) to change it, or start a new one (N)."
+            ? "Paint on an object to grow it, erase to cut it back; pick one (I) or start a new one (N)."
             : "Nothing drawn yet — hold B in the 2D view and paint."}
         </span>
       ) : (

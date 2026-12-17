@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import type { WorldRect } from "../session/cut";
 import type { MaskPlane } from "../session/maskEditor";
 import { latticeZOf, type PlaneFrame } from "../session/planeMapping";
 import type { PreviewImage } from "../tools/preview";
@@ -34,6 +35,29 @@ export class PreviewSurface {
   }
 
   show(frame: PlaneFrame, plane: MaskPlane, image: PreviewImage): void {
+    this.upload(image);
+    const width = image.width * image.stepX;
+    const height = image.height * image.stepY;
+    const z = latticeZOf(frame, plane);
+    this.mesh.matrix
+      .copy(frame.latticeToWorld)
+      .multiply(this.scratch.makeTranslation(image.originX + width / 2, image.originY + height / 2, z))
+      .multiply(this.scratch.makeScale(width, height, 1));
+    this.mesh.matrixWorldNeedsUpdate = true;
+    this.mesh.visible = true;
+  }
+
+  /** An image laid straight on the view's plane at world z `z`: an oblique stack's preview, sampled as its cut is. */
+  showWorld(rect: WorldRect, z: number, image: { width: number; height: number; rgba: Uint8Array }): void {
+    this.upload(image);
+    this.mesh.matrix
+      .makeTranslation(rect.x + rect.width / 2, rect.y + rect.height / 2, z)
+      .multiply(this.scratch.makeScale(rect.width, rect.height, 1));
+    this.mesh.matrixWorldNeedsUpdate = true;
+    this.mesh.visible = true;
+  }
+
+  private upload(image: { width: number; height: number; rgba: Uint8Array }): void {
     let texture = this.texture;
     if (!texture || texture.image.width !== image.width || texture.image.height !== image.height) {
       texture?.dispose();
@@ -48,16 +72,6 @@ export class PreviewSurface {
       (texture.image.data as Uint8Array).set(image.rgba);
     }
     texture.needsUpdate = true;
-
-    const width = image.width * image.stepX;
-    const height = image.height * image.stepY;
-    const z = latticeZOf(frame, plane);
-    this.mesh.matrix
-      .copy(frame.latticeToWorld)
-      .multiply(this.scratch.makeTranslation(image.originX + width / 2, image.originY + height / 2, z))
-      .multiply(this.scratch.makeScale(width, height, 1));
-    this.mesh.matrixWorldNeedsUpdate = true;
-    this.mesh.visible = true;
   }
 
   hide(): boolean {

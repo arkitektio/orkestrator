@@ -236,6 +236,10 @@ export const createMaskDesignStore = () =>
           editor: new MaskEditor(session.grid, baseMask),
           activeId: floor,
           nextId: floor + 1,
+          // Correcting a mask is changing its objects: paint may take voxels
+          // from another object and erase clears any. A new mask keeps its
+          // objects apart until someone says otherwise.
+          protectOthers: session.mode !== "edit",
           keepBaseHidden: false,
           revision: get().revision + 1,
         });

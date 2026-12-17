@@ -43,6 +43,22 @@ merge (J) and delete (Del) across the whole mask
 - The staging card in the layer panel lists the objects, sets the draft's
   opacity, discards, and opens the commit dialog (`commitmaskdesign`).
 
+## Sheared and tilted masks (`session/cut.ts`, 2026-12-17)
+
+The brush, the ball and the lasso are measured in the WORLD, on each voxel's
+centre: the brush is a disc on the view's plane, the ball a ball, the lasso
+the polygon drawn on screen, so a sheared or anisotropic affine no longer
+slants them (`tools/cutTools.ts`). A radius in voxels is the shorter voxel
+step across the view (`inPlaneVoxelSize`).
+
+A mask whose stack is tilted against the view (`isFrameOblique`, the flat
+view's own test) shows no single slice: the view cuts it. There the tools
+write every voxel the plane passes through, the draft is the plane sampled
+through the mask (`DraftCutOverlay`), the base loads the chunks the plane cuts
+(`BaseCutLoader`), and pick, fill and the wand act on the slice under the
+pointer (`planeAtWorld`). Fill, the wand, C and T still work slice by slice
+in the mask's own lattice, which on a tilted stack is not the view's plane.
+
 ## Through the stack
 
 All four act on the ACTIVE object and the slice the pointer was last over

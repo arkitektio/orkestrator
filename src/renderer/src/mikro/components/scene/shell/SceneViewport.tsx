@@ -620,16 +620,17 @@ const SceneViewportBody = (
               they are the page sidebar's "Probe" tab
               (`features/probe/ProbePanel.tsx`,
               `features/annotations/ProbeMetadata.tsx`). */}
-          {/* The bottom HUD row: the annotate palette (ANNOTATE only) sits
-              beside the mode switch that armed it, on the same baseline. */}
+          {/* The bottom HUD row: the annotate palette (ANNOTATE only) and the
+              mask tools (DESIGN on a mask only) sit beside the mode switch
+              that armed them, on the same baseline. */}
           {full && (
             <SceneBottomBar>
               <div className="pointer-events-none absolute bottom-2 right-2 z-30 flex items-end gap-2">
                 <AnnotationToolbar />
+                <MaskDesignToolbar />
                 <SceneModeControls />
               </div>
               <MeshDesignToolbar />
-              <MaskDesignToolbar />
             </SceneBottomBar>
           )}
 

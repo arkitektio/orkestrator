@@ -203,6 +203,26 @@ describe("ids while editing", () => {
     expect(store.getState().activeId).toBe(PROVISIONAL_ID_BASE + 1);
     store.getState().end();
   });
+
+  it("lets a correction change the mask's own objects; a new mask keeps them apart", () => {
+    const store = createMaskDesignStore();
+    const start = (mode: "edit" | "create") =>
+      store.getState().start({
+        mode,
+        sourceLayerId: "mask",
+        sourceLabel: "mask",
+        imageLayerId: null,
+        image: null,
+        grid,
+        base: mode === "edit" ? { datasetId: "d", layerId: "mask", store: { id: "s", key: "k" }, axisNames: ["y", "x"], shape: [8, 8] } : null,
+      });
+    start("edit");
+    expect(store.getState().protectOthers).toBe(false);
+    store.getState().end();
+    start("create");
+    expect(store.getState().protectOthers).toBe(true);
+    store.getState().end();
+  });
 });
 
 describe("merging and deleting objects", () => {

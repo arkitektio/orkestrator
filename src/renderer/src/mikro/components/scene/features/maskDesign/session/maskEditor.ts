@@ -102,6 +102,8 @@ export class MaskEditor {
   private readonly counts = new Map<number, number>();
   private readonly versions = new Map<string, number>();
   private readonly tileVersions = new Map<string, number>();
+  /** The last write into each chunk, from any plane: what a cut through the stack redraws by. */
+  private readonly chunkVersions = new Map<string, number>();
   private version = 0;
   private recorder: DeltaRecorder | null = null;
   private refusedWrites = 0;
@@ -304,6 +306,15 @@ export class MaskEditor {
     return Math.max(this.remapVersion, this.versions.get(key) ?? 0, this.tileVersions.get(tileKey(key, blocks)) ?? 0);
   }
 
+  /**
+   * Bumped whenever any voxel of chunk `key` changes, it arrives from the base,
+   * or an undo, a merge or a delete changes what it reads as. 0 for one never
+   * touched. The oblique draft, which cuts through slices, draws by this.
+   */
+  chunkVersion(key: string): number {
+    return Math.max(this.remapVersion, this.versions.get(key) ?? 0, this.chunkVersions.get(key) ?? 0);
+  }
+
   /** The touched chunks, copied: what a commit bakes while the session goes on. */
   snapshot(): Map<string, Uint32Array> {
     const out = new Map<string, Uint32Array>();
@@ -426,6 +437,7 @@ export class MaskEditor {
           lastTile = tileKey(key, blocks);
         }
         this.tileVersions.set(lastTile, ++this.version);
+        this.chunkVersions.set(key, this.version);
         const inX = (x - cx * chunkX) % DRAFT_TILE;
         const inY = (y - cy * chunkY) % DRAFT_TILE;
         if (inX === 0) bumpTileAt(x - 1, y);

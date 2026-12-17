@@ -21,6 +21,17 @@ import {
   type PlaneFrame,
 } from "../session/planeMapping";
 import { useMaskDesignStore, useMaskDesignStoreApi, type MaskSession } from "../store/maskDesignStore";
+import { boxPlanePolygon, boxTouchesPlane, slicePlaneOf } from "../../../platform/coords/slicePlane";
+import {
+  chunksInBounds,
+  cutBounds,
+  inPlaneVoxelSize,
+  isFrameOblique,
+  latticeShapeOf,
+  sampleCut,
+  type WorldRect,
+} from "../session/cut";
+import { stackAccess } from "../tools/cutTools";
 import { MaskCapture } from "./MaskCapture";
 
 /**
@@ -78,6 +89,17 @@ const MaskPlaneSession = ({ session }: { session: MaskSession }) => {
     maskApi.getState().setFocus({ plane, depth: depthReachOf(frame) });
   }, [frame, plane, maskApi]);
   if (!frame) return null;
+  // A stack tilted against the view is cut, as the flat view cuts its bricks:
+  // no one slice of it is on screen (`session/cut.ts`).
+  if (isFrameOblique(frame)) {
+    return (
+      <>
+        <DraftCutOverlay frame={frame} viewZ={currentZ} />
+        {session.base && <BaseCutLoader frame={frame} viewZ={currentZ} />}
+        {interactionMode === "DESIGN" && !committing && <MaskCapture frame={frame} session={session} />}
+      </>
+    );
+  }
   return (
     <>
       {plane && <DraftMaskOverlay frame={frame} plane={plane} />}
@@ -341,4 +363,221 @@ const drawTile = (
   mesh.matrix.copy(frame.latticeToWorld).multiply(placement);
   mesh.matrixWorldNeedsUpdate = true;
   return { mesh, texture, plane, frame, outline };
+};
+
+// ── a stack tilted against the view ──────────────────────────────────────
+
+/** Samples a side of one cut tile. */
+const CUT_TILE = 256;
+/** Most samples across the whole cut, per side: past it, a sample covers more than a voxel. */
+const MAX_CUT_SAMPLES = 4096;
+
+/** The view's plane through the mask's box: its world x / y bounds, or null where it misses the mask. */
+const cutRectOf = (frame: PlaneFrame, viewZ: number): WorldRect | null => {
+  const polygon = boxPlanePolygon({ min: [0, 0, 0], max: latticeShapeOf(frame) }, slicePlaneOf(frame.latticeToWorld, viewZ));
+  if (polygon.length === 0) return null;
+  const point = new THREE.Vector3();
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of polygon) {
+    point.set(p[0], p[1], p[2]).applyMatrix4(frame.latticeToWorld);
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+};
+
+type CutTile = {
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  texture: THREE.DataTexture;
+  version: number;
+  stamp: string;
+};
+
+/**
+ * The draft of an oblique stack: the view's plane sampled through the mask,
+ * one sample per voxel across the view, in tiles laid straight on the plane.
+ * A tile is drawn where the session holds a chunk it cuts, and drawn again
+ * when one of them changes (`MaskEditor.chunkVersion`).
+ */
+const DraftCutOverlay = ({ frame, viewZ }: { frame: PlaneFrame; viewZ: number }) => {
+  const editor = useMaskDesignStore((s) => s.editor);
+  const revision = useMaskDesignStore((s) => s.revision);
+  const opacity = useMaskDesignStore((s) => s.draftOpacity);
+  const outline = useMaskDesignStore((s) => s.draftOutline);
+  const invalidate = useThree((s) => s.invalidate);
+  const groupRef = useRef<THREE.Group>(null);
+  const tiles = useRef(new Map<string, CutTile>());
+
+  useEffect(() => {
+    const group = groupRef.current;
+    if (!group || !editor) return;
+    const wanted = new Set<string>();
+    const rect = cutRectOf(frame, viewZ);
+    if (rect && rect.width > 0 && rect.height > 0) {
+      const pitch = Math.max(inPlaneVoxelSize(frame), rect.width / MAX_CUT_SAMPLES, rect.height / MAX_CUT_SAMPLES);
+      const columns = Math.max(1, Math.ceil(rect.width / pitch));
+      const rows = Math.max(1, Math.ceil(rect.height / pitch));
+      const stamp = `${viewZ}|${pitch}|${outline}`;
+      const access = stackAccess(editor, frame);
+      for (let tr = 0; tr * CUT_TILE < rows; tr++) {
+        for (let tc = 0; tc * CUT_TILE < columns; tc++) {
+          const cols = Math.min(CUT_TILE, columns - tc * CUT_TILE);
+          const rws = Math.min(CUT_TILE, rows - tr * CUT_TILE);
+          const tile: WorldRect = { x: rect.x + tc * CUT_TILE * pitch, y: rect.y + tr * CUT_TILE * pitch, width: cols * pitch, height: rws * pitch };
+          const corners = [
+            [tile.x, tile.y],
+            [tile.x + tile.width, tile.y],
+            [tile.x + tile.width, tile.y + tile.height],
+            [tile.x, tile.y + tile.height],
+          ] as const;
+          const bounds = cutBounds(frame, viewZ, { kind: "polygon", points: corners }, null);
+          if (!bounds) continue;
+          const held = chunksInBounds(editor, frame, bounds).filter((key) => editor.chunk(key));
+          if (held.length === 0) continue;
+          const key = `${tc}.${tr}`;
+          wanted.add(key);
+          const version = Math.max(...held.map((chunk) => editor.chunkVersion(chunk)));
+          const existing = tiles.current.get(key);
+          if (existing && existing.version === version && existing.stamp === stamp) continue;
+          // Not loaded reads as nothing here; as a neighbour it is no edge.
+          const ids = sampleCut(frame, viewZ, tile, cols, rws, access.read);
+          const read = (i: number, j: number) => {
+            if (i < 0 || j < 0 || i >= cols || j >= rws) return UNLOADED_ID;
+            const id = ids[j * cols + i];
+            return id === UNLOADED_ID ? 0 : id;
+          };
+          const edges = outline ? { unknown: UNLOADED_ID } : null;
+          let texture = existing?.texture;
+          if (texture && texture.image.width === cols && texture.image.height === rws) {
+            colorizePlane(read, cols, rws, 1, texture.image.data as Uint8Array, edges);
+          } else {
+            texture?.dispose();
+            texture = new THREE.DataTexture(colorizePlane(read, cols, rws, 1, undefined, edges), cols, rws, THREE.RGBAFormat);
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestFilter;
+            texture.generateMipmaps = false;
+          }
+          texture.needsUpdate = true;
+          let mesh = existing?.mesh;
+          if (!mesh) {
+            mesh = new THREE.Mesh(
+              UNIT_PLANE,
+              new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+            );
+            mesh.matrixAutoUpdate = false;
+            mesh.renderOrder = DRAFT_RENDER_ORDER;
+            group.add(mesh);
+          }
+          if (mesh.material.map !== texture) {
+            mesh.material.map = texture;
+            mesh.material.needsUpdate = true;
+          }
+          mesh.material.opacity = opacity;
+          mesh.matrix
+            .makeTranslation(tile.x + tile.width / 2, tile.y + tile.height / 2, viewZ)
+            .multiply(new THREE.Matrix4().makeScale(tile.width, tile.height, 1));
+          mesh.matrixWorldNeedsUpdate = true;
+          tiles.current.set(key, { mesh, texture, version, stamp });
+        }
+      }
+    }
+    for (const [key, tile] of tiles.current) {
+      if (wanted.has(key)) continue;
+      group.remove(tile.mesh);
+      tile.texture.dispose();
+      tile.mesh.material.dispose();
+      tiles.current.delete(key);
+    }
+    invalidate();
+  }, [editor, revision, frame, viewZ, opacity, outline, invalidate]);
+
+  useEffect(() => {
+    const owned = tiles.current;
+    return () => {
+      for (const tile of owned.values()) {
+        tile.texture.dispose();
+        tile.mesh.material.dispose();
+      }
+      owned.clear();
+    };
+  }, []);
+
+  return <group ref={groupRef} />;
+};
+
+const viewCorner = new THREE.Vector3();
+
+/**
+ * `BaseViewportLoader` for an oblique stack: the chunks the view's plane cuts
+ * where the view looks, nearest its centre first.
+ */
+const BaseCutLoader = ({ frame, viewZ }: { frame: PlaneFrame; viewZ: number }) => {
+  const baseMask = useMaskDesignStore((s) => s.baseMask);
+  const editor = useMaskDesignStore((s) => s.editor);
+  const maskApi = useMaskDesignStoreApi();
+  const last = useRef({ at: 0, key: "" });
+  const view = useId();
+
+  useEffect(() => {
+    if (!baseMask) return;
+    return () => {
+      baseMask.release(view);
+      const state = maskApi.getState();
+      if (!baseMask.anyOverBudget && state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
+    };
+  }, [baseMask, view, maskApi]);
+
+  useFrame(({ camera }) => {
+    if (!baseMask || !editor) return;
+    const now = performance.now();
+    if (now - last.current.at < VIEW_CHECK_MS) return;
+    last.current.at = now;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      viewCorner.set(x, y, 0).unproject(camera);
+      if (!Number.isFinite(viewCorner.x) || !Number.isFinite(viewCorner.y)) return;
+      xs.push(viewCorner.x);
+      ys.push(viewCorner.y);
+    }
+    const padX = (Math.max(...xs) - Math.min(...xs)) * 0.25;
+    const padY = (Math.max(...ys) - Math.min(...ys)) * 0.25;
+    const [minX, maxX, minY, maxY] = [Math.min(...xs) - padX, Math.max(...xs) + padX, Math.min(...ys) - padY, Math.max(...ys) + padY];
+    const corners = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]] as const;
+    const bounds = cutBounds(frame, viewZ, { kind: "polygon", points: corners }, null);
+    const key = `${viewZ}|${bounds ? [...bounds.min, ...bounds.max].join(",") : "none"}|${maskApi.getState().revision}`;
+    if (key === last.current.key) return;
+    last.current.key = key;
+    if (!bounds) return;
+    // Only the chunks the plane passes through, not the whole box around it.
+    const plane = slicePlaneOf(frame.latticeToWorld, viewZ);
+    const { chunks } = editor.grid;
+    const axes = [frame.xAxis, frame.yAxis, frame.zAxis];
+    const boxOf = (chunk: string) => {
+      const coord = parseChunkKey(chunk);
+      const min = axes.map((axis) => (axis === null ? 0 : coord[axis] * chunks[axis]));
+      const max = axes.map((axis, slot) => (axis === null ? 1 : min[slot] + chunks[axis]));
+      return { min, max };
+    };
+    const keys = chunksInBounds(editor, frame, bounds).filter((chunk) => boxTouchesPlane(boxOf(chunk), plane, 1));
+    const state = maskApi.getState();
+    if (keys.length * editor.delta.chunkLength * 4 > VIEW_BUDGET_BYTES) {
+      baseMask.overBudget(view);
+      if (state.message !== ZOOM_IN_MESSAGE) state.setMessage(ZOOM_IN_MESSAGE);
+      return;
+    }
+    const centre = new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, viewZ).applyMatrix4(frame.worldToLattice);
+    const distance = (chunk: string) => {
+      const { min, max } = boxOf(chunk);
+      return Math.hypot((min[0] + max[0]) / 2 - centre.x, (min[1] + max[1]) / 2 - centre.y, (min[2] + max[2]) / 2 - centre.z);
+    };
+    baseMask.want(view, [...keys].sort((a, b) => distance(a) - distance(b)));
+    if (!baseMask.anyOverBudget && state.message === ZOOM_IN_MESSAGE) state.setMessage(null);
+  });
+  return null;
 };

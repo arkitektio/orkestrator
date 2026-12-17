@@ -31,6 +31,7 @@ import { LENS_BUTTON, RemoveLayerButton } from "../../platform/layerui/LayerCard
 import { LensButton } from "../../platform/layerui/LensButton";
 import { LayerNamePopover } from "../../platform/layerui/LayerNamePopover";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
+import { NewMaskButton } from "../maskDesign/ui/NewMaskButton";
 import { ZoomToLabelSection } from "../../../labels/ZoomToLabel";
 
 /**
@@ -364,6 +365,9 @@ export const LabelLayerCard = memo(
           <>
             <LayerNamePopover layer={layer} label={layerDisplayLabel(layer)} trigger="icon" />
             <LensButton lens={layer.lens} className={LENS_BUTTON} />
+            {/* Correct the mask: painted in the designer, saved as a NEW mask
+                judged on the image under it, derived from this one. */}
+            <NewMaskButton layer={layer} className="h-5 w-5 shrink-0 p-0 text-foreground/75 hover:text-foreground" />
             {/* The one server write — same affordance as the image layer card's
                 graph save: visible only while there is something to save. */}
             {dirty && (

@@ -5,6 +5,7 @@ import { affineToMatrix4, voxelWorldSizeOf } from "../../../platform/coords/worl
 import type { LayerState } from "../../../platform/model/layerModel";
 import { maskGridFromImage, type GridAxis, type MaskGrid } from "../grid/maskGrid";
 import type { DepthReach } from "../tools/apply";
+import { isFrameOblique } from "./cut";
 import type { MaskPlane } from "./maskEditor";
 
 /**
@@ -108,16 +109,39 @@ export const planeOnSlice = (frame: PlaneFrame, currentZ: number): MaskPlane | n
 /**
  * A world point on the flat view → the plane on screen and the point's
  * lattice position in it (floats: voxel `(i, j)` is `[i, i + 1) × [j, j + 1)`).
+ * On an oblique stack (the view cuts it, `isFrameOblique`) the slice is the
+ * one the point itself lies in: no one slice is on screen there.
  */
 export const planeAtWorld = (
   frame: PlaneFrame,
   world: THREE.Vector3,
   currentZ: number,
 ): { plane: MaskPlane; point: [number, number] } | null => {
+  if (frame.zAxis !== null && isFrameOblique(frame)) {
+    const local = scratch.copy(world).applyMatrix4(frame.worldToLattice);
+    const z = Math.floor(local.z);
+    if (z < 0 || z >= frame.grid.levels[0].shape[frame.zAxis]) return null;
+    const fixed = [...frame.fixed];
+    fixed[frame.zAxis] = z;
+    return { plane: { xAxis: frame.xAxis, yAxis: frame.yAxis, fixed }, point: [local.x, local.y] };
+  }
   const plane = planeOnSlice(frame, currentZ);
   if (!plane) return null;
   const local = scratch.copy(world).applyMatrix4(frame.worldToLattice);
   return { plane, point: [local.x, local.y] };
+};
+
+/**
+ * Which slice the plane tools stay on at world z `currentZ`: the slice on
+ * screen for a stack parallel to the view (`planeOnSlice`), 0 for a flat
+ * image, null for an oblique stack (the view cuts it; the tools follow the
+ * cut, `session/cut.ts`). `off` when the view is past the stack.
+ */
+export const sliceOnScreen = (frame: PlaneFrame, currentZ: number): number | null | "off" => {
+  if (frame.zAxis === null) return 0;
+  if (isFrameOblique(frame)) return null;
+  const plane = planeOnSlice(frame, currentZ);
+  return plane ? plane.fixed[frame.zAxis] : "off";
 };
 
 /**
