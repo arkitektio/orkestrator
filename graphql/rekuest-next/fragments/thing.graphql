@@ -105,6 +105,12 @@ fragment ThingMove on Task {
       sub
     }
   }
+  # Itself, or what carried it.
+  agent {
+    id
+    name
+    kind
+  }
   # The workflow that moved it, when one did.
   root {
     id

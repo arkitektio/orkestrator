@@ -13,6 +13,7 @@ import {
 import { ArgPortFragment, HoldRemember, useDetailActionQuery } from "@/rekuest/api/graphql";
 import { ActionLogo } from "@/rekuest/components/logo/ActionLogo";
 import { ActionMonogram } from "@/rekuest/components/logo/ActionMonogram";
+import { TakeOver } from "@/rekuest/human/TakeOver";
 import { AskClosed, askClosedText, HoldDecision, HoldRequest } from "@/rekuest/lib/holds";
 import { Check, CheckCircle2, ChevronDown, Hand, Loader2, MessageSquarePlus, X, XCircle, Zap } from "lucide-react";
 import { useState } from "react";
@@ -218,6 +219,7 @@ export const HoldCard = ({
             <MessageSquarePlus className="size-3.5" /> Add a note
           </Button>
         )}
+        {hold.kind === "assign" && <TakeOver task={hold.task} disabled={sending !== null} />}
         <Button size="sm" variant="outline" className="h-8 text-xs" disabled={sending !== null} onClick={() => send(false)}>
           {sending === "deny" ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}{" "}
           {asksThroughBlok ? "Dismiss" : "Deny"}

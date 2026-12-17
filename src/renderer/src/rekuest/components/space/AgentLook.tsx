@@ -1,7 +1,7 @@
 import MaterializedBlokRenderer from "@/rekuest/components/MaterializedBlokRenderer";
 import { useMaterializedBlokQuery } from "@/rekuest/api/graphql";
 import { createSceneStore, SceneStoreProvider } from "@arkitektio/bsx/renderer/bloks/scene/context";
-import { BlokSceneEmbedProvider, BlokSceneInertProvider } from "@arkitektio/bsx/renderer/bloks/scene/index";
+import { type BlokSceneAnchors, BlokSceneAnchorsProvider, BlokSceneEmbedProvider, BlokSceneInertProvider } from "@arkitektio/bsx/renderer/bloks/scene/index";
 import { useFrame } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
@@ -83,9 +83,15 @@ export const FitToExtent = ({
   );
 };
 
-/** An agent's scene blok (`MaterializedBlok`), drawn inside the canvas that is open. */
-export const AgentBlok = ({ id }: { id: string }) => {
+const NO_ANCHORS: BlokSceneAnchors = () => undefined;
+
+/** An agent's scene blok (`MaterializedBlok`), drawn inside the canvas that is open. `onAnchor` hears its `<Anchor>`s come and go. */
+export const AgentBlok = ({ id, onAnchor = NO_ANCHORS }: { id: string; onAnchor?: BlokSceneAnchors }) => {
   const { data } = useMaterializedBlokQuery({ variables: { id } });
   if (!data?.materializedBlok) return null;
-  return <MaterializedBlokRenderer embedded surfaceId={`look-${id}`} materializedBlok={data.materializedBlok} />;
+  return (
+    <BlokSceneAnchorsProvider value={onAnchor}>
+      <MaterializedBlokRenderer embedded surfaceId={`look-${id}`} materializedBlok={data.materializedBlok} />
+    </BlokSceneAnchorsProvider>
+  );
 };

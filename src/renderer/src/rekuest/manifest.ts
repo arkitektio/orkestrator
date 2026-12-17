@@ -22,6 +22,7 @@ export const manifest: ModuleManifest = {
     { identifier: "@rekuest/dependency", name: "Dependency", datum: false, path: "dependencies/:id", description: "What an implementation needs from other agents to run." },
     { identifier: "@rekuest/resolution", name: "Resolution", datum: false, path: "resolutions/:id", description: "Dependencies resolved to the agents that answer them." },
     { identifier: "@rekuest/agent", name: "Agent", datum: false, path: "agents/:id", description: "Apps with actions you can run. Assigning to an agent directly uses exactly its implementation of an action." },
+    { identifier: "@rekuest/thing", name: "Thing", datum: false, path: "agents/:id", description: "A physical thing a robot carries along the routes it was taught: a plate, a holder." },
     { identifier: "@rekuest/memoryshelve", name: "Memory Shelve", datum: false, path: "memoryshelves/:id", description: "What agents keep in memory between tasks: their shelves and the drawers on them." },
     { identifier: "@rekuest/shortcut", name: "Shortcut", datum: false, path: "shortcuts/:id", description: "Saved one-click runs: an action with its arguments already filled in." },
     { identifier: "@rekuest/schedule", name: "Schedule", datum: false, path: "schedules/:id", description: "Actions that run on a clock, and actions that run when data changes." },

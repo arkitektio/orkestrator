@@ -88,3 +88,16 @@ query InboxDone($agent: ID!, $limit: Int = 20) {
     ...InboxTask
   }
 }
+
+# Whether a held task is a move you could do yourself.
+query CanTakeOver($task: ID!) {
+  task(id: $task) {
+    id
+    canTakeOver
+    dependency
+    agent {
+      id
+      name
+    }
+  }
+}

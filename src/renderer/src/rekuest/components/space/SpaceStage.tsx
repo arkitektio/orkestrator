@@ -13,6 +13,7 @@ import * as React from "react";
 import * as THREE from "three";
 import { AgentKind, type SpaceFragment, type SpacePlacementFragment, useThingsQuery } from "../../api/graphql";
 import { BlokStageScope } from "./AgentLook";
+import { type DrawnAgents, anchorPose } from "./anchors";
 import { SelectionCard, TURN_STEP } from "./SelectionCard";
 import { StageBar, StageScaleBar, StageTitle } from "./StageBar";
 import { StageCamera } from "./StageCamera";
@@ -39,6 +40,7 @@ import {
 } from "./stageMath";
 import { STAGE_SHORTCUTS } from "./stageShortcuts";
 import { type Tool, useStageStore, useStageStoreApi } from "./stageStore";
+import { matrixOf, useBodies } from "./useBodies";
 import { type SeatFor, useGrab } from "./useGrab";
 import { useRoomPlacing, whereaboutsOf } from "./useRoomPlacing";
 import { type ArrowPress, useStageKeys } from "./useStageKeys";
@@ -59,6 +61,9 @@ import { useTakeOut } from "./useTakeOut";
  * that fits. What sits on a thing is drawn inside it, so it moves with it. Detached, a thing
  * floats where it is put, moved and turned by the gizmo, until it is attached again (it falls
  * onto what is under it). Every move is kept for everyone.
+ *
+ * What a robot could reach is drawn while it is selected, and for every robot while something
+ * is dragged. One that drives is drawn where it says its body is; what is moved here is its frame.
  */
 
 /** The stage's renderer: three's WebGPU renderer, WebGL2 where there is none (as the blok scenes). */
@@ -140,6 +145,8 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   const onGizmo = React.useRef(false);
   const placing = useRoomPlacing(space.id, room);
   const removeFromRoom = useTakeOut(space, room);
+  const bodies = useBodies(space.id, visible);
+  const [drawn] = React.useState<DrawnAgents>(() => new Map());
   // Every hand save, so the end of a selection knows where the thing was left, even before the room is read again.
   const pendingSaves = React.useRef(new Set<Promise<unknown>>());
   const lastSaved = React.useRef(new Map<string, SpacePlacementFragment>());
@@ -164,7 +171,19 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   // On the stage: what has a position. What sits on a thing in the room is drawn inside it.
   const staged = React.useMemo(() => space.placements.filter((placement) => localPose(placement) !== null), [space.placements]);
   const world = React.useMemo(() => worldPoses(staged), [staged]);
-  const bounds = React.useMemo(() => roomBox(staged, world), [staged, world]);
+  // Where each is seen: one that drove off stands where its body is, not at its frame.
+  const seen = React.useMemo(
+    () =>
+      new Map(
+        [...world].map(([agent, pose]) => {
+          const own = bodies.get(agent);
+          const body = own?.movable ? matrixOf(own.body?.affineMatrix) : null;
+          return [agent, body ? pose.clone().multiply(body) : pose] as const;
+        }),
+      ),
+    [world, bodies],
+  );
+  const bounds = React.useMemo(() => roomBox(staged, seen), [staged, seen]);
   const extents = React.useMemo(() => new Map(staged.map((placement) => [placement.agent.id, placement.agent.extent as unknown])), [staged]);
   const { roots, childrenOf } = React.useMemo(() => {
     const here = new Set(staged.map((placement) => placement.agent.id));
@@ -180,13 +199,13 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   const carriers = React.useMemo(() => {
     const found = new Map<string, Carrier>();
     for (const placement of staged) {
-      const carries = carriesOf(placement);
+      const carries = carriesOf(placement, bodies.get(placement.agent.id));
       const pose = world.get(placement.agent.id);
       if (!carries || !pose) continue;
       found.set(placement.agent.id, { id: placement.agent.id, name: placement.agent.name, world: pose, dynamic: carries === "dynamic", slots: placement.agent.slots });
     }
     return found;
-  }, [staged, world]);
+  }, [bodies, staged, world]);
   const chosen = staged.find((placement) => placement.agent.id === selected) ?? null;
   // One selection, one move in the thing's history: when it ends (Done, Escape, another thing
   // selected, the page left) and the thing was left somewhere else, a `place` task records it.
@@ -210,10 +229,34 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   }, [heldAgent, store]);
   const isFree = React.useCallback((placement: Placement) => !placement.on && (detached.has(placement.agent.id) || !isResting(placement)), [detached]);
 
+  /** Where an agent is drawn now: what sits in a slot that moves is not where the room says. */
+  const poseNow = React.useCallback(
+    (agent: string) => {
+      const frame = drawn.get(agent)?.frame;
+      if (!frame) return world.get(agent);
+      frame.updateWorldMatrix(true, false);
+      return frame.matrixWorld.clone();
+    },
+    [drawn, world],
+  );
+  /** A carrier as it is now: its slots that move, where they are drawn. */
+  const carrierNow = React.useCallback(
+    (id: string | null): Carrier | null => {
+      const carrier = id ? carriers.get(id) : undefined;
+      if (!carrier) return null;
+      const anchors = bodies.get(carrier.id)?.anchors;
+      const slots = carrier.slots.map((slot) => {
+        const anchor = anchors?.get(slot.id);
+        const pose = anchor ? anchorPose(drawn.get(carrier.id), anchor) : null;
+        return pose ? { ...slot, affineMatrix: fromMatrix4(pose) } : slot;
+      });
+      return { ...carrier, world: poseNow(carrier.id) ?? carrier.world, slots };
+    },
+    [bodies, carriers, drawn, poseNow],
+  );
   const seatFor = React.useCallback<SeatFor>(
-    (agent, footprint, hit, turn, claimed) =>
-      seatAt({ point: hit.point, turn, agent, footprint, carrier: hit.carrier ? (carriers.get(hit.carrier) ?? null) : null, claimed }),
-    [carriers],
+    (agent, footprint, hit, turn, claimed) => seatAt({ point: hit.point, turn, agent, footprint, carrier: carrierNow(hit.carrier), claimed }),
+    [carrierNow],
   );
   const undetach = React.useCallback((agent: string) => {
     setDetached((current) => {
@@ -299,6 +342,8 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       target,
       showSlots,
       dragging: held !== undefined || isOver,
+      bodies,
+      drawn,
       isFree,
       onSelect: (placement) => {
         if (!onGizmo.current) store.getState().select(placement.agent.id);
@@ -315,7 +360,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       },
       onResized: (placement, scale) => resize(placement, resized(placement.agent.extent, scale)),
     }),
-    [selected, tool, held, isFree, isOver, place, resize, showSlots, store, target],
+    [selected, tool, held, isFree, isOver, place, bodies, drawn, resize, showSlots, store, target],
   );
 
   // One save at a time from the keys and step buttons: a held key does not queue a save per repeat.
@@ -337,7 +382,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   };
   /** Detach: it floats where it is, in the room, for the gizmo. */
   const detach = (placement: Placement) => {
-    const pose = world.get(placement.agent.id);
+    const pose = poseNow(placement.agent.id);
     if (!pose) return;
     setDetached((current) => new Set(current).add(placement.agent.id));
     if (!placement.on) return;
@@ -345,7 +390,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
   };
   /** Attach: it falls straight down onto what is under it (or the floor), and rests there. */
   const attach = (placement: Placement) => {
-    const pose = world.get(placement.agent.id);
+    const pose = poseNow(placement.agent.id);
     if (!pose || !stage.current) return;
     const base = new THREE.Vector3().setFromMatrixPosition(pose);
     const hit = settle(stage.current.scene, base, carriedBy(staged, placement.agent.id));
@@ -383,6 +428,12 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
     takeOut: (placement) => {
       undetach(placement.agent.id);
       removeFromRoom(placement.agent);
+    },
+    confirm: (placement) => {
+      const local = localPose(placement);
+      if (!local) return;
+      const kept = seatFromLocal(placement, local);
+      once(() => place(placement.agent.id, kept.pose, placement.role, kept.seat).catch(reportErrorAs(`Couldn't confirm ${placement.agent.name}`)));
     },
   };
 
@@ -439,7 +490,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
         <directionalLight position={[3, 6, 4]} intensity={1.5} />
         <directionalLight position={[-4, 3, -2]} intensity={0.5} />
         <RoomGrid />
-        <StageCamera active={visible} box={bounds} world={world} extents={extents} />
+        <StageCamera active={visible} box={bounds} world={seen} extents={extents} />
         <BlokStageScope>
           <StagedRoom roots={roots} childrenOf={childrenOf} callbacks={callbacks} grab={{ stage, placements: staged, seatFor, onSeat, setTarget, setHeld }} />
         </BlokStageScope>
@@ -467,7 +518,7 @@ export const SpaceStage = ({ space, room, onAdd }: { space: SpaceFragment; room:
       )}
 
       {chosen && held === undefined && (
-        <SelectionCard placement={chosen} actions={actions} onTurn={(degrees) => turn(chosen, degrees)} onResize={(extent) => void resize(chosen, extent)} />
+        <SelectionCard placement={chosen} body={bodies.get(chosen.agent.id)} actions={actions} onTurn={(degrees) => turn(chosen, degrees)} onResize={(extent) => void resize(chosen, extent)} />
       )}
 
       <ShortcutsSheet groups={STAGE_SHORTCUTS} open={shortcuts} onOpenChange={store.getState().setShortcuts} active={visible} />

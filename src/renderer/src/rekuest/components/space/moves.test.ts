@@ -20,6 +20,14 @@ describe("summarizeMove", () => {
     expect(summarizeMove(task("arrive"))).toEqual({ kind: "arrived" });
     expect(summarizeMove(task("unsure", { reason: "dropped" }))).toEqual({ kind: "unsure", reason: "dropped" });
   });
+  it("reads a robot's carry, its route by name or by its ends", () => {
+    const route = { __identifier: "@rekuest/trajectory", source: "rack.3", target: "stainer.in" };
+    expect(summarizeMove(task("carry", { thing: { __identifier: "@rekuest/thing", object: "5" }, route }))).toEqual({
+      kind: "carried",
+      route: "rack.3 → stainer.in",
+    });
+    expect(summarizeMove(task("carry", { route: { ...route, handle: "to_stainer" } }))).toEqual({ kind: "carried", route: "to_stainer" });
+  });
   it("survives args that are not an object", () => {
     expect(summarizeMove(task("place", null))).toEqual({ kind: "placed", on: null, slot: null, room: null });
   });

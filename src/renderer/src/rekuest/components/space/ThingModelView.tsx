@@ -16,7 +16,7 @@ import { AgentBlok, BlokStageScope, FitToExtent } from "./AgentLook";
 const thingRenderer = createWebGPURendererFactory({ label: "thing", allowWebGLFallback: true, antialias: true });
 
 type ThingLike = { model?: string | null; extent?: readonly number[] | null; blok?: string | null };
-type SlotLike = { id: string; affineMatrix: unknown; extent?: readonly number[] | null; dynamic: boolean };
+type SlotLike = { id: string; affineMatrix?: unknown; extent?: readonly number[] | null; dynamic: boolean };
 
 /** A floor under the thing: 10 cm cells, a little wider than it is. */
 const Floor = ({ size }: { size: number }) => {

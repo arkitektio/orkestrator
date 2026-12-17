@@ -2,7 +2,7 @@ import { useThemeColour } from "@arkitektio/bsx/renderer/bloks/scene/colour";
 import { Html } from "@react-three/drei";
 import * as React from "react";
 import * as THREE from "three";
-import { boxOf } from "./stageMath";
+import { boxOf, slotPose } from "./stageMath";
 
 /** The size a slot without an extent (a point) is marked with. */
 const POINT_SLOT = 0.03;
@@ -17,7 +17,7 @@ export const SlotMark = ({
   label,
   taken = false,
 }: {
-  slot: { affineMatrix: unknown; extent?: readonly number[] | null };
+  slot: { affineMatrix?: unknown; extent?: readonly number[] | null };
   target: boolean;
   label?: string;
   taken?: boolean;
@@ -25,7 +25,7 @@ export const SlotMark = ({
   const [width, height, depth] = slot.extent && slot.extent.length === 3 ? boxOf(slot.extent) : [POINT_SLOT, POINT_SLOT, POINT_SLOT];
   const edges = React.useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth)), [width, height, depth]);
   React.useEffect(() => () => edges.dispose(), [edges]);
-  const pose = React.useMemo(() => new THREE.Matrix4().fromArray((slot.affineMatrix as number[][]).flat()).transpose(), [slot.affineMatrix]);
+  const pose = React.useMemo(() => slotPose(slot.affineMatrix), [slot.affineMatrix]);
   const colour = useThemeColour(target ? "primary" : taken && label ? "chart-2" : "muted-foreground");
   return (
     <group matrixAutoUpdate={false} matrix={pose}>

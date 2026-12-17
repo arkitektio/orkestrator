@@ -1,0 +1,9 @@
+mutation SetRange($input: SetRangeInput!) {
+  setRange(input: $input) {
+    id
+    range {
+      extent
+      affineMatrix
+    }
+  }
+}

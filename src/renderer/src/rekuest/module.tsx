@@ -67,6 +67,7 @@ export const REKUEST_MODULE = defineModule({
       "@rekuest/task": TaskDisplay,
       "@rekuest/action": ActionDisplay,
       "@rekuest/agent": AgentDisplay,
+      "@rekuest/thing": AgentDisplay,
       "@rekuest/implementation": ImplementationDisplay,
       "@rekuest/schedule": ScheduleDisplay,
       "@rekuest/trigger": TriggerDisplay,

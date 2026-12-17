@@ -49,6 +49,8 @@ fragment SpacePlacement on Placement {
     dynamic
   }
   affineMatrix
+  # PLACED, MOVING, or UNSURE: a move failed, or what carries it was placed anew.
+  state
 }
 
 # A slot as the room's stage draws it: where it is on its agent, how big, and whether it is free.

@@ -568,6 +568,8 @@ export type Agent = {
   assets: Array<AgentAsset>;
   /** Get the count of implementations available on this agent. */
   blocked: Scalars['Boolean']['output'];
+  /** Where its body is in its frame, as it last reported. Null: it never did. */
+  body?: Maybe<Body>;
   /** Whether the current user may cancel or interrupt all of this agent's tasks: its owner or an organization admin. */
   canStopTasks: Scalars['Boolean']['output'];
   /** The client (app instance) this agent runs as. */
@@ -613,6 +615,8 @@ export type Agent = {
   locks: Array<Lock>;
   /** Agent's associated memory shelve. */
   memoryShelve?: Maybe<MemoryShelve>;
+  /** It moves within its frame and reports where its body is. */
+  movable: Scalars['Boolean']['output'];
   /** Agent name: the one a user gave it (updateAgent), else the one it declares. */
   name: Scalars['String']['output'];
   /** The organization this agent belongs to. */
@@ -623,6 +627,10 @@ export type Agent = {
   placeable: Scalars['Boolean']['output'];
   /** Placements associated with this agent. */
   placements: Array<Placement>;
+  /** Where its body may go in its frame, as its app declared it. Null: unknown. */
+  range?: Maybe<AgentRange>;
+  /** What it could reach in theory, as its app declared it: outside is impossible, inside only maybe. Null: unknown. */
+  reach?: Maybe<AgentReach>;
   /** The release this agent belongs to. */
   release: Release;
   /** Its booking profile, if it can be booked (capacity, hours, closures). */
@@ -934,14 +942,40 @@ export type AgentProbeInput = {
   operation: Scalars['String']['input'];
 };
 
+/** Where a movable agent's body may go within its frame (RFC-2): a box, in meters. */
+export type AgentRange = {
+  __typename?: 'AgentRange';
+  /** Where the box's origin is in the agent's frame: a 4x4, row-major, Y up. Null: the frame's origin. */
+  affineMatrix?: Maybe<Array<Array<Scalars['Float']['output']>>>;
+  /** [x, y, z]: centred on its origin and rising from it. */
+  extent: Array<Scalars['Float']['output']>;
+};
+
+/** What an agent could reach in theory, at its grip point, in meters (RFC-2): a shell (`outer`) or a box (`extent`). */
+export type AgentReach = {
+  __typename?: 'AgentReach';
+  /** Where the shell's centre or the box's origin is in the agent's frame: a 4x4, row-major, Y up. Null: the frame's origin. */
+  affineMatrix?: Maybe<Array<Array<Scalars['Float']['output']>>>;
+  /** [x, y, z]: a box, centred on its origin and rising from it. */
+  extent?: Maybe<Array<Scalars['Float']['output']>>;
+  /** Closer to a shell's centre than this it cannot reach. */
+  inner?: Maybe<Scalars['Float']['output']>;
+  /** A shell's radius around its centre. */
+  outer?: Maybe<Scalars['Float']['output']>;
+};
+
 /** A slot an agent's app declares: one place on it to put one thing. */
 export type AgentSlotInput = {
-  /** Where a thing's base centre goes, fixed in the agent's frame (a contract: the agent never moves it): a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's origin */
+  /** Where a thing's base centre goes, fixed in the agent's frame (a contract: the agent never moves it): a 4x4 affine matrix, row-major, in meters with Y up. Left out, the agent's origin, or with an `anchor` nowhere fixed */
   affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
+  /** The `Anchor` of its scene blok it is drawn at. Without a pose as well, no route ends there */
+  anchor?: InputMaybe<Scalars['String']['input']>;
   /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point */
   extent?: InputMaybe<Array<Scalars['Float']['input']>>;
   /** 'in', 'out', 'tips' */
   name: Scalars['String']['input'];
+  /** What the agent's own state must hold for a route to end at its pose. Left out: always */
+  reachableWhen?: InputMaybe<Array<RouteStateRequirementInput>>;
   /** Set: a thing seats in it, its width and depth matching the box's within this many meters, no taller. Null: whatever fits in the box */
   seatTolerance?: InputMaybe<Scalars['Float']['input']>;
 };
@@ -1745,6 +1779,21 @@ export type BlokSubscription = {
   key: Scalars['String']['output'];
   service: Scalars['String']['output'];
   variables: Array<ActionArgument>;
+};
+
+/** Where a movable agent is within its frame (RFC-2), as only the agent itself reports. */
+export type Body = {
+  __typename?: 'Body';
+  /** Its pose in its frame: a 4x4 affine matrix, row-major, in meters with Y up. Null: it never said. */
+  affineMatrix?: Maybe<Scalars['Args']['output']>;
+  id: Scalars['ID']['output'];
+  /** While MOVING: the pose it goes to, if it said. */
+  movingTo?: Maybe<Scalars['Args']['output']>;
+  /** PLACED: it stands there; MOVING: on its way to `movingTo`; UNSURE: a move failed. */
+  state: Scalars['String']['output'];
+  /** The task that moved it last, or is moving it. */
+  task?: Maybe<Task>;
+  updatedAt: Scalars['DateTime']['output'];
 };
 
 /** A thing (e.g. a setup) a task occupies for its time: scheduling, not enforcement. Its times are its task's. */
@@ -4097,12 +4146,16 @@ export type Mutation = {
   savePlacement: Placement;
   /** Replace the caller's busy spans from one feed inside [start, end): times they are busy in their own calendar, pushed by an app acting for them. Start and end only; others see busy. */
   setBusy: Array<ResourceBlock>;
+  /** Say where a movable agent's body may go from where it is placed (a free-driving robot's part of the room), or clear it. */
+  setRange: Placement;
   /** Put a workflow (a root task of the organization: one someone started, or a schedule or trigger did) in a collaboration, as it is now: the root and every task it caused, with their actions, events and logs. Tasks it causes later are not; `dryRun` only says what would be put in */
   shareWorkflow: WorkflowShare;
   /** Shelve data into a memory drawer. */
   shelveInMemoryDrawer: MemoryDrawer;
   /** Say you are on a task in your inbox. */
   startHumanTask: Task;
+  /** Do a held move of your run yourself instead of the robot it waits for: it goes to your inbox, and the workflow carries on when you complete it. With `restOfRun`, you are that dependency until the run ends. Refused as `doItMyself` is. */
+  takeOver: Task;
   /** Record what a mover was taught: it carries things from one slot to another. Its app calls it after teaching; teaching again replaces it. */
   teachRoute: TaughtRoute;
   /** Run a schedule now: its waiting run is moved to now. Refused while a run is executing. */
@@ -4643,6 +4696,12 @@ export type MutationSetBusyArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationSetRangeArgs = {
+  input: SetRangeInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationShareWorkflowArgs = {
   input: ShareWorkflowInput;
 };
@@ -4657,6 +4716,12 @@ export type MutationShelveInMemoryDrawerArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationStartHumanTaskArgs = {
   input: HumanTaskInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationTakeOverArgs = {
+  input: TakeOverInput;
 };
 
 
@@ -4901,6 +4966,8 @@ export type Placement = {
   name: Scalars['String']['output'];
   /** The agent it sits on (a gripper, a rack): it moves with it. */
   on?: Maybe<Agent>;
+  /** Where a movable agent's body may go from here: as a person set it, else as its app declared. Null: unknown. */
+  range?: Maybe<AgentRange>;
   /** The dependency key the agent was placed under when its pose was kept. */
   role: Scalars['String']['output'];
   /** The slot it was put in, if any: its pose is relative to the slot's origin. */
@@ -6420,13 +6487,13 @@ export type RouteForecast = {
   usable: Scalars['Int']['output'];
 };
 
-/** What the mover's own state must hold to carry along a route it was taught. */
+/** What an agent's own state must hold: a mover's to carry along a route it was taught, a slot's owner's for a route to end there. */
 export type RouteStateRequirementInput = {
   /** How the value at `path` compares */
   operator: DescriptorOperator;
   /** An RFC 6901 pointer into its value */
   path: Scalars['String']['input'];
-  /** The state's interface on the mover */
+  /** The state's interface on the agent */
   state: Scalars['String']['input'];
   /** What it is compared with */
   value?: InputMaybe<Scalars['Arg']['input']>;
@@ -6697,6 +6764,16 @@ export type SetBusyInput = {
   source: Scalars['String']['input'];
   spans: Array<BusySpanInput>;
   start: Scalars['DateTime']['input'];
+};
+
+/** Say where a movable agent's body may go from where it is placed. */
+export type SetRangeInput = {
+  /** Where the box's origin is in the agent's frame: a 4x4, row-major, meters, Y up. Null: the frame's origin. */
+  affineMatrix?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
+  /** The movable agent, placed in a room. */
+  agent: Scalars['ID']['input'];
+  /** [x, y, z] in meters: the box its body stays in, centred on its origin and rising from it. Null: back to what its app declared. */
+  extent?: InputMaybe<Array<Scalars['Float']['input']>>;
 };
 
 /** Put what a workflow created in a collaboration, as it is now */
@@ -6975,10 +7052,12 @@ export type SliderAssignWidgetInput = {
 /** One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one occupant, a thing or a label; more is flagged. */
 export type Slot = {
   __typename?: 'Slot';
-  /** Where a thing's base centre goes, fixed in its owner's frame (a contract: never moved by its owner): a 4x4 affine matrix, row-major, in meters with Y up. */
-  affineMatrix: Scalars['Args']['output'];
+  /** Where a thing's base centre goes, fixed in its owner's frame (a contract: never moved by its owner): a 4x4 affine matrix, row-major, in meters with Y up. Null: it moves with its owner (`anchor`), so no route ends there. */
+  affineMatrix?: Maybe<Scalars['Args']['output']>;
   /** The agent or thing it belongs to. */
   agent: Agent;
+  /** The point of its owner's scene blok (an `Anchor`) to draw it at. Never trusted: the server does not know where it is. */
+  anchor?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   /** Whether more than one occupant is in it. */
   crowded: Scalars['Boolean']['output'];
@@ -6996,6 +7075,8 @@ export type Slot = {
   placements: Array<Placement>;
   /** When its pose or extent last changed: a route taught before it is stale. */
   posedAt: Scalars['DateTime']['output'];
+  /** What its owner's own state must hold for a route to end at its pose: [{state, path, operator, value}]. Null: always. */
+  reachableWhen?: Maybe<Scalars['Args']['output']>;
   /** Set: a thing seats in it (width and depth within this many meters, no taller). Null: whatever fits in the box. */
   seatTolerance?: Maybe<Scalars['Float']['output']>;
 };
@@ -7589,6 +7670,13 @@ export type Supervisor = {
   identifier: Scalars['String']['output'];
 };
 
+/** Do a held move yourself. */
+export type TakeOverInput = {
+  /** Also everything the run still asks of that dependency, until it ends. */
+  restOfRun?: Scalars['Boolean']['input'];
+  task: Scalars['ID']['input'];
+};
+
 /** Tracks the assignment of an implementation to a specific task. */
 export type Task = {
   __typename?: 'Task';
@@ -7614,6 +7702,8 @@ export type Task = {
   callKey?: Maybe<Scalars['String']['output']>;
   /** Caller that created this task. */
   caller?: Maybe<Caller>;
+  /** Whether this is a held move of your run you could do yourself (`takeOver`). */
+  canTakeOver: Scalars['Boolean']['output'];
   /** Indicates if the task is being captured for logging or debugging. */
   capture: Scalars['Boolean']['output'];
   /** Child tasks spawned from this one. */
@@ -7698,6 +7788,8 @@ export type Task = {
   space?: Maybe<Space>;
   /** Whether what it binds and books is placed in more than one room: flagged, never refused. */
   splitAcrossRooms: Scalars['Boolean']['output'];
+  /** The dependencies a person does by hand for the rest of this run (`takeOver`), each with their agent. `dependencyAgents` keeps who was planned. */
+  takenOver: Array<TaskDependencyAgent>;
   /** The trigger that fired this task, if any. */
   trigger?: Maybe<Trigger>;
   /** What signals do to this task. */
@@ -7953,6 +8045,8 @@ export type TaskFilter = {
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by whether the task has finished */
   isDone?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The moves of a thing, by its agent: its own tasks, and the tasks that carried it */
+  movesOf?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the direct parent task */
   parent?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the caller-supplied reference of the task */
@@ -8141,7 +8235,7 @@ export type TaughtRoute = {
   mover: Agent;
   /** The poses it passes, if its app said: row-major 4x4s (16 numbers) in the mover's frame, meters, Y up. */
   points?: Maybe<Scalars['Args']['output']>;
-  /** The mover or an owner of either slot was placed anew, or either slot posed anew, since: teach it again. */
+  /** The mover, an owner of either slot or what one of them stands on was placed anew, or either slot posed anew, since: teach it again. */
   stale: Scalars['Boolean']['output'];
   taughtAt: Scalars['DateTime']['output'];
   toSlot: Slot;
@@ -8249,7 +8343,7 @@ export type TestTargetInput = {
   version?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** What makes an agent a thing: its label and design. Never interpreted by rekuest. */
+/** What makes an agent a thing: its label and design. An action that carries only one label of thing takes no other. */
 export type Thing = {
   __typename?: 'Thing';
   createdAt: Scalars['DateTime']['output'];
@@ -9432,12 +9526,12 @@ export type ListMemoryShelveFragment = { __typename?: 'MemoryShelve', id: string
 
 export type PlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string } };
 
-export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<(
+export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<(
       { __typename?: 'Slot' }
       & StageSlotFragment
-    )> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean } | null };
+    )> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null };
 
-export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
+export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
 
 export type AgentPlacementFragment = { __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null };
 
@@ -10170,11 +10264,11 @@ export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: strin
     & AgentPlacementFragment
   )> };
 
-export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix: any, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
+export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
 
 export type MyBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, task: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null } };
 
-export type ThingMoveFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, root?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null };
+export type ThingMoveFragment = { __typename?: 'Task', id: string, createdAt: any, finishedAt?: any | null, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, args: any, action: { __typename?: 'Action', id: string, key: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, agent?: { __typename?: 'Agent', id: string, name: string, kind: AgentKind } | null, root?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null };
 
 export type ThingBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, overbooked: boolean, outsideHours: boolean, clashes: Array<{ __typename?: 'Booking', id: string }>, task: { __typename?: 'Task', id: string, isDone: boolean, latestEventKind: TaskEventKind, notBefore?: any | null, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, root?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null } };
 
@@ -10713,6 +10807,13 @@ export type DoItMyselfMutation = { __typename?: 'Mutation', doItMyself: (
     & ListAgentFragment
   ) };
 
+export type TakeOverMutationVariables = Exact<{
+  input: TakeOverInput;
+}>;
+
+
+export type TakeOverMutation = { __typename?: 'Mutation', takeOver: { __typename?: 'Task', id: string, latestEventKind: TaskEventKind, canTakeOver: boolean } };
+
 export type ForgetByHandMutationVariables = Exact<{
   input: ForgetByHandInput;
 }>;
@@ -10809,6 +10910,13 @@ export type AutoResolveMutation = { __typename?: 'Mutation', autoResolve: (
     { __typename?: 'Resolution' }
     & ResolutionFragment
   ) };
+
+export type SetRangeMutationVariables = Exact<{
+  input: SetRangeInput;
+}>;
+
+
+export type SetRangeMutation = { __typename?: 'Mutation', setRange: { __typename?: 'Placement', id: string, range?: { __typename?: 'AgentRange', extent: Array<number>, affineMatrix?: Array<Array<number>> | null } | null } };
 
 export type ShareWorkflowMutationVariables = Exact<{
   input: ShareWorkflowInput;
@@ -11740,6 +11848,13 @@ export type InboxDoneQuery = { __typename?: 'Query', tasks: Array<(
     & InboxTaskFragment
   )> };
 
+export type CanTakeOverQueryVariables = Exact<{
+  task: Scalars['ID']['input'];
+}>;
+
+
+export type CanTakeOverQuery = { __typename?: 'Query', task: { __typename?: 'Task', id: string, canTakeOver: boolean, dependency?: string | null, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
+
 export type ImplementationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -12090,6 +12205,13 @@ export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: (
     { __typename?: 'Space' }
     & SpaceFragment
   ) | null };
+
+export type SpaceBodiesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type SpaceBodiesQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, placements: Array<{ __typename?: 'Placement', id: string, range?: { __typename?: 'AgentRange', extent: Array<number>, affineMatrix?: Array<Array<number>> | null } | null, agent: { __typename?: 'Agent', id: string, movable: boolean, body?: { __typename?: 'Body', id: string, affineMatrix?: any | null, state: string, movingTo?: any | null } | null, slots: Array<{ __typename?: 'Slot', id: string, anchor?: string | null }>, reach?: { __typename?: 'AgentReach', outer?: number | null, inner?: number | null, extent?: Array<number> | null, affineMatrix?: Array<Array<number>> | null } | null } }> } };
 
 export type GetStateQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -15760,6 +15882,7 @@ export const SpacePlacementFragmentDoc = gql`
     dynamic
   }
   affineMatrix
+  state
 }
     ${StageSlotFragmentDoc}`;
 export const SpaceFragmentDoc = gql`
@@ -16550,6 +16673,11 @@ export const ThingMoveFragmentDoc = gql`
     user {
       sub
     }
+  }
+  agent {
+    id
+    name
+    kind
   }
   root {
     id
@@ -18551,6 +18679,41 @@ export function useDoItMyselfMutation(baseOptions?: ApolloReactHooks.MutationHoo
 export type DoItMyselfMutationHookResult = ReturnType<typeof useDoItMyselfMutation>;
 export type DoItMyselfMutationResult = Apollo.MutationResult<DoItMyselfMutation>;
 export type DoItMyselfMutationOptions = Apollo.BaseMutationOptions<DoItMyselfMutation, DoItMyselfMutationVariables>;
+export const TakeOverDocument = gql`
+    mutation TakeOver($input: TakeOverInput!) {
+  takeOver(input: $input) {
+    id
+    latestEventKind
+    canTakeOver
+  }
+}
+    `;
+export type TakeOverMutationFn = Apollo.MutationFunction<TakeOverMutation, TakeOverMutationVariables>;
+
+/**
+ * __useTakeOverMutation__
+ *
+ * To run a mutation, you first call `useTakeOverMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useTakeOverMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [takeOverMutation, { data, loading, error }] = useTakeOverMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useTakeOverMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<TakeOverMutation, TakeOverMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<TakeOverMutation, TakeOverMutationVariables>(TakeOverDocument, options);
+      }
+export type TakeOverMutationHookResult = ReturnType<typeof useTakeOverMutation>;
+export type TakeOverMutationResult = Apollo.MutationResult<TakeOverMutation>;
+export type TakeOverMutationOptions = Apollo.BaseMutationOptions<TakeOverMutation, TakeOverMutationVariables>;
 export const ForgetByHandDocument = gql`
     mutation ForgetByHand($input: ForgetByHandInput!) {
   forgetByHand(input: $input) {
@@ -18879,6 +19042,43 @@ export function useAutoResolveMutation(baseOptions?: ApolloReactHooks.MutationHo
 export type AutoResolveMutationHookResult = ReturnType<typeof useAutoResolveMutation>;
 export type AutoResolveMutationResult = Apollo.MutationResult<AutoResolveMutation>;
 export type AutoResolveMutationOptions = Apollo.BaseMutationOptions<AutoResolveMutation, AutoResolveMutationVariables>;
+export const SetRangeDocument = gql`
+    mutation SetRange($input: SetRangeInput!) {
+  setRange(input: $input) {
+    id
+    range {
+      extent
+      affineMatrix
+    }
+  }
+}
+    `;
+export type SetRangeMutationFn = Apollo.MutationFunction<SetRangeMutation, SetRangeMutationVariables>;
+
+/**
+ * __useSetRangeMutation__
+ *
+ * To run a mutation, you first call `useSetRangeMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetRangeMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setRangeMutation, { data, loading, error }] = useSetRangeMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetRangeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetRangeMutation, SetRangeMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetRangeMutation, SetRangeMutationVariables>(SetRangeDocument, options);
+      }
+export type SetRangeMutationHookResult = ReturnType<typeof useSetRangeMutation>;
+export type SetRangeMutationResult = Apollo.MutationResult<SetRangeMutation>;
+export type SetRangeMutationOptions = Apollo.BaseMutationOptions<SetRangeMutation, SetRangeMutationVariables>;
 export const ShareWorkflowDocument = gql`
     mutation ShareWorkflow($input: ShareWorkflowInput!) {
   shareWorkflow(input: $input) {
@@ -22480,6 +22680,47 @@ export function useInboxDoneLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHo
 export type InboxDoneQueryHookResult = ReturnType<typeof useInboxDoneQuery>;
 export type InboxDoneLazyQueryHookResult = ReturnType<typeof useInboxDoneLazyQuery>;
 export type InboxDoneQueryResult = Apollo.QueryResult<InboxDoneQuery, InboxDoneQueryVariables>;
+export const CanTakeOverDocument = gql`
+    query CanTakeOver($task: ID!) {
+  task(id: $task) {
+    id
+    canTakeOver
+    dependency
+    agent {
+      id
+      name
+    }
+  }
+}
+    `;
+
+/**
+ * __useCanTakeOverQuery__
+ *
+ * To run a query within a React component, call `useCanTakeOverQuery` and pass it any options that fit your needs.
+ * When your component renders, `useCanTakeOverQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useCanTakeOverQuery({
+ *   variables: {
+ *      task: // value for 'task'
+ *   },
+ * });
+ */
+export function useCanTakeOverQuery(baseOptions: ApolloReactHooks.QueryHookOptions<CanTakeOverQuery, CanTakeOverQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<CanTakeOverQuery, CanTakeOverQueryVariables>(CanTakeOverDocument, options);
+      }
+export function useCanTakeOverLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<CanTakeOverQuery, CanTakeOverQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<CanTakeOverQuery, CanTakeOverQueryVariables>(CanTakeOverDocument, options);
+        }
+export type CanTakeOverQueryHookResult = ReturnType<typeof useCanTakeOverQuery>;
+export type CanTakeOverLazyQueryHookResult = ReturnType<typeof useCanTakeOverLazyQuery>;
+export type CanTakeOverQueryResult = Apollo.QueryResult<CanTakeOverQuery, CanTakeOverQueryVariables>;
 export const ImplementationDocument = gql`
     query Implementation($id: ID!) {
   implementation(id: $id) {
@@ -23778,6 +24019,68 @@ export function useSpaceByReferenceLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type SpaceByReferenceQueryHookResult = ReturnType<typeof useSpaceByReferenceQuery>;
 export type SpaceByReferenceLazyQueryHookResult = ReturnType<typeof useSpaceByReferenceLazyQuery>;
 export type SpaceByReferenceQueryResult = Apollo.QueryResult<SpaceByReferenceQuery, SpaceByReferenceQueryVariables>;
+export const SpaceBodiesDocument = gql`
+    query SpaceBodies($id: ID!) {
+  space(id: $id) {
+    id
+    placements {
+      id
+      range {
+        extent
+        affineMatrix
+      }
+      agent {
+        id
+        movable
+        body {
+          id
+          affineMatrix
+          state
+          movingTo
+        }
+        slots {
+          id
+          anchor
+        }
+        reach {
+          outer
+          inner
+          extent
+          affineMatrix
+        }
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useSpaceBodiesQuery__
+ *
+ * To run a query within a React component, call `useSpaceBodiesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useSpaceBodiesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useSpaceBodiesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useSpaceBodiesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<SpaceBodiesQuery, SpaceBodiesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<SpaceBodiesQuery, SpaceBodiesQueryVariables>(SpaceBodiesDocument, options);
+      }
+export function useSpaceBodiesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<SpaceBodiesQuery, SpaceBodiesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<SpaceBodiesQuery, SpaceBodiesQueryVariables>(SpaceBodiesDocument, options);
+        }
+export type SpaceBodiesQueryHookResult = ReturnType<typeof useSpaceBodiesQuery>;
+export type SpaceBodiesLazyQueryHookResult = ReturnType<typeof useSpaceBodiesLazyQuery>;
+export type SpaceBodiesQueryResult = Apollo.QueryResult<SpaceBodiesQuery, SpaceBodiesQueryVariables>;
 export const GetStateDocument = gql`
     query GetState($id: ID!) {
   state(id: $id) {
@@ -24719,7 +25022,7 @@ export type ThingAgentQueryResult = Apollo.QueryResult<ThingAgentQuery, ThingAge
 export const ThingMovesDocument = gql`
     query ThingMoves($agent: ID!, $limit: Int = 20) {
   tasks(
-    filters: {agent: $agent}
+    filters: {movesOf: $agent}
     pagination: {limit: $limit}
     ordering: [{createdAt: DESC}]
   ) {

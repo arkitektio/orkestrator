@@ -56,7 +56,8 @@ export const metersOf = (text: string): number | null => {
 export type SlotLike = {
   id: string;
   name: string;
-  affineMatrix: unknown;
+  /** None: it moves with its agent, and is where its anchor is drawn. */
+  affineMatrix?: unknown;
   extent?: unknown;
   seatTolerance?: number | null;
   dynamic: boolean;
@@ -75,6 +76,9 @@ export type Seated = {
 /** How many carriers deep a placement may sit (a plate on a holder on a rack on a robot), as takt counts. */
 const MAX_DEPTH = 16;
 
+/** A slot's pose on its agent. One that moves with its agent may have none: its origin, until it is drawn at its anchor. */
+export const slotPose = (pose: unknown): Matrix4 => (isAffine(pose) ? toMatrix4(pose) : new Matrix4());
+
 /**
  * A placement's pose in its carrier's frame: its slot's pose there, then its own from the
  * slot's origin. Without a slot, its own pose (in the room, for one that sits on nothing).
@@ -82,8 +86,8 @@ const MAX_DEPTH = 16;
  */
 export const localPose = (placement: Seated): Matrix4 | null => {
   const own = isAffine(placement.affineMatrix) ? toMatrix4(placement.affineMatrix) : null;
-  if (placement.slot && isAffine(placement.slot.affineMatrix)) {
-    const slot = toMatrix4(placement.slot.affineMatrix);
+  if (placement.slot) {
+    const slot = slotPose(placement.slot.affineMatrix);
     return own ? slot.multiply(own) : slot;
   }
   return own;
@@ -239,8 +243,7 @@ export type InSlot = Seated & { on?: { id: string } | null; slot?: { id: string;
 export const seatFromLocal = (placement: InSlot, local: Matrix4): { pose: Affine; seat: { on?: string; slot?: string } } => {
   if (placement.slot && placement.on) {
     if (placement.slot.dynamic) return { pose: fromMatrix4(local), seat: { on: placement.on.id } };
-    const slot = isAffine(placement.slot.affineMatrix) ? toMatrix4(placement.slot.affineMatrix) : new Matrix4();
-    return { pose: fromMatrix4(slot.invert().multiply(local)), seat: { slot: placement.slot.id } };
+    return { pose: fromMatrix4(slotPose(placement.slot.affineMatrix).invert().multiply(local)), seat: { slot: placement.slot.id } };
   }
   return { pose: fromMatrix4(local), seat: {} };
 };

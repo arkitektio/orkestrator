@@ -8,7 +8,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu";
-import { ArrowDownToLine, Crosshair, ExternalLink, Grid2x2, Move3d, Plus, RotateCw, Scaling, Scan, Unlink, X } from "lucide-react";
+import { ArrowDownToLine, Check, Crosshair, ExternalLink, Grid2x2, Move3d, Plus, RotateCw, Scaling, Scan, Unlink, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { type Placement, resizable } from "./StagedPlacement";
 import { useStageStore, useStageStoreApi } from "./stageStore";
@@ -19,6 +19,8 @@ export type ThingActions = {
   /** Let a resting thing float, or a floating one fall onto what is under it. */
   toggleAttached: (placement: Placement) => void;
   takeOut: (placement: Placement) => void;
+  /** It is where the room says: an unsure one is certain again. */
+  confirm: (placement: Placement) => void;
 };
 
 /** A thing's menu rows: on a right-click, and behind the card's "More". */
@@ -30,6 +32,12 @@ export const ThingMenuItems = ({ placement, actions }: { placement: Placement; a
   return (
     <>
       <DropdownMenuLabel className="max-w-56 truncate">{placement.agent.name}</DropdownMenuLabel>
+      {placement.state === "UNSURE" && (
+        <DropdownMenuItem onSelect={() => actions.confirm(placement)}>
+          <Check className="size-4" />
+          It is here
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem onSelect={() => setTool("move")}>
         <Move3d className="size-4" />
         Move

@@ -18,10 +18,11 @@ query ThingAgent($id: ID!) {
   }
 }
 
-# A thing's moves, newest first: its tasks, as a thing does nothing but place and move. A person's
-# move on a room's stage is a `place` task too, recorded when they are done with it.
+# A thing's moves, newest first: its own tasks, as a thing does nothing but place and move, and what
+# carried it. A person's move on a room's stage is a `place` task too, recorded when they are done
+# with it.
 query ThingMoves($agent: ID!, $limit: Int = 20) {
-  tasks(filters: { agent: $agent }, pagination: { limit: $limit }, ordering: [{ createdAt: DESC }]) {
+  tasks(filters: { movesOf: $agent }, pagination: { limit: $limit }, ordering: [{ createdAt: DESC }]) {
     ...ThingMove
   }
 }

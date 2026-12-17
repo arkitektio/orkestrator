@@ -10,6 +10,7 @@ import { agentStructure } from "@/rekuest/smart/agent";
 import { ArrowDownToLine, ArrowUpRight, Hand, MapPin, TriangleAlert, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import {
+  AgentKind,
   type AgentFragment,
   type AgentPlacementFragment,
   TaskEventKind,
@@ -130,10 +131,12 @@ const FAILED = new Set([TaskEventKind.Failed, TaskEventKind.Critical, TaskEventK
 /** One move: what happened, who did it (a person, or the workflow that carried it), when. */
 const MoveRow = ({ move }: { move: ThingMoveFragment }) => {
   const summary = summarizeMove(move);
+  // A workflow's move a person did ("Do it myself") is by hand too.
+  const person = summary.kind === "carried" && move.agent?.kind === AgentKind.Human;
   const hand = byHand(move);
   const failed = FAILED.has(move.latestEventKind);
   const icon =
-    summary.kind === "departed" ? ArrowUpRight : summary.kind === "arrived" ? ArrowDownToLine : summary.kind === "unsure" ? TriangleAlert : hand ? Hand : MapPin;
+    person ? Hand : summary.kind === "departed" || summary.kind === "carried" ? ArrowUpRight : summary.kind === "arrived" ? ArrowDownToLine : summary.kind === "unsure" ? TriangleAlert : hand ? Hand : MapPin;
   const Icon = icon;
   const what: ReactNode =
     summary.kind === "placed" ? (
@@ -147,6 +150,11 @@ const MoveRow = ({ move }: { move: ThingMoveFragment }) => {
       ) : (
         <>Placed</>
       )
+    ) : summary.kind === "carried" ? (
+      <>
+        Carried{summary.route && <> along {summary.route}</>} by {move.agent?.name ?? "a robot"}
+        {person && <>, by hand</>}
+      </>
     ) : summary.kind === "departed" ? (
       <>
         Carried{summary.source && <> from {summary.source}</>}

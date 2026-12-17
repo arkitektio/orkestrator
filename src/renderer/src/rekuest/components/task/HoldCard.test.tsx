@@ -19,6 +19,8 @@ vi.mock("@/core/smart/display/StructureDisplay", () => ({
   StructureDisplay: ({ identifier, id }: { identifier: string; id: string }) => <span>{`${identifier}:${id}`}</span>,
 }));
 vi.mock("@/rekuest/components/logo/ActionLogo", () => ({ ActionLogo: () => <span data-testid="logo" /> }));
+// Whether a person could do it is the server's to say (`canTakeOver`).
+vi.mock("@/rekuest/human/TakeOver", () => ({ TakeOver: () => null }));
 // The blok itself is the renderer's: here it says what it was handed, and answers when pressed.
 vi.mock("../MaterializedBlokEmbed", () => ({
   MaterializedBlokEmbedById: (props: {

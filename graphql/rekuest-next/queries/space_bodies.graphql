@@ -1,0 +1,36 @@
+# What the stage draws of the agents that move, reach or move their slots: on its own, as an older server has none of it.
+query SpaceBodies($id: ID!) {
+  space(id: $id) {
+    id
+    placements {
+      id
+      # Where its body may go from here.
+      range {
+        extent
+        affineMatrix
+      }
+      agent {
+        id
+        movable
+        # Where its body is in its frame, as it last said.
+        body {
+          id
+          affineMatrix
+          state
+          movingTo
+        }
+        # Which of its slots move with it, and the point of its scene blok each is drawn at.
+        slots {
+          id
+          anchor
+        }
+        reach {
+          outer
+          inner
+          extent
+          affineMatrix
+        }
+      }
+    }
+  }
+}

@@ -2,15 +2,19 @@ import { CLICK_SLOP_PX } from "@/core/data/scene/input/clickSlop";
 import { cn } from "@/core/util/utils";
 import { useThemeColour } from "@arkitektio/bsx/renderer/bloks/scene/colour";
 import { Html, TransformControls } from "@react-three/drei";
-import { type ThreeEvent, createPortal, useThree } from "@react-three/fiber";
+import { type ThreeEvent, createPortal, useFrame, useThree } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
 import type { SpacePlacementFragment } from "../../api/graphql";
 import { AgentBlok, FitToExtent } from "./AgentLook";
+import { AtAnchor } from "./AtAnchor";
+import { type DrawnAgents, useDrawn } from "./anchors";
+import { RangeMark, ReachMark } from "./ReachMark";
 import { SlotMark } from "./SlotMark";
 import type { CarrierMark } from "./landing";
 import { boxOf, isAffine, localPose } from "./stageMath";
 import type { Tool } from "./stageStore";
+import { type AgentBody, matrixOf } from "./useBodies";
 import { useThingModel } from "./useThingModel";
 
 export type Placement = SpacePlacementFragment;
@@ -19,10 +23,13 @@ export type Placement = SpacePlacementFragment;
 const MAX_DEPTH = 16;
 
 /** What a placement's meshes take, for a drop: anywhere on top, or in its slots. */
-export const carriesOf = (placement: Placement): CarrierMark["carries"] => {
+export const carriesOf = (placement: Placement, own: AgentBody | undefined): CarrierMark["carries"] => {
   if (placement.agent.thing?.dynamicSlots) return "dynamic";
-  return placement.agent.slots.some((slot) => !slot.dynamic && isAffine(slot.affineMatrix)) ? "fixed" : undefined;
+  return placement.agent.slots.some((slot) => !slot.dynamic && drawable(slot, own)) ? "fixed" : undefined;
 };
+
+/** Whether the stage knows where a slot is: at its pose, or at its anchor. */
+const drawable = (slot: { id: string; affineMatrix?: unknown }, own: AgentBody | undefined) => isAffine(slot.affineMatrix) || !!own?.anchors.has(slot.id);
 
 export type StageCallbacks = {
   /** The selected agent. */
@@ -34,6 +41,10 @@ export type StageCallbacks = {
   showSlots: boolean;
   /** Something is being dragged (a thing picked up, or a drop from the sidebar): carriers show where it could go. */
   dragging: boolean;
+  /** What each agent says of itself, by agent. Its reach is drawn when selected, and for all while something is dragged. */
+  bodies: ReadonlyMap<string, AgentBody>;
+  /** Where each agent and the points of its scene blok are drawn, kept here as they come and go. */
+  drawn: DrawnAgents;
   isFree: (placement: Placement) => boolean;
   onSelect: (placement: Placement) => void;
   onCenter: (placement: Placement) => void;
@@ -51,6 +62,74 @@ export const resizable = (placement: Placement) => !!placement.agent.thing && !p
 const RootGizmo = (props: React.ComponentProps<typeof TransformControls>) => {
   const scene = useThree((state) => state.scene);
   return createPortal(<TransformControls size={0.7} {...props} />, scene);
+};
+
+/** How fast a body follows what it reports, per second: it glides from one report to the next. */
+const GLIDE = 6;
+
+/** Where a movable agent's body is in its frame, as it last said. Anything else is at its frame. */
+const BodyGroup = ({ pose, children }: { pose: unknown; children: React.ReactNode }) => {
+  const group = React.useRef<THREE.Group>(null);
+  const placed = React.useRef(false);
+  const key = JSON.stringify(pose ?? null);
+  const target = React.useMemo(() => {
+    const at = { position: new THREE.Vector3(), turn: new THREE.Quaternion() };
+    (matrixOf(JSON.parse(key)) ?? new THREE.Matrix4()).decompose(at.position, at.turn, new THREE.Vector3());
+    return at;
+  }, [key]);
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    const share = placed.current ? 1 - Math.exp(-GLIDE * delta) : 1;
+    placed.current = true;
+    group.current.position.lerp(target.position, share);
+    group.current.quaternion.slerp(target.turn, share);
+  });
+  return <group ref={group}>{children}</group>;
+};
+
+/** The box a driving agent is on its way to, outlined on the floor plan of its frame. */
+const Destination = ({ pose, edges, height }: { pose: unknown; edges: THREE.BufferGeometry; height: number }) => {
+  const colour = useThemeColour("chart-2");
+  const key = JSON.stringify(pose);
+  const matrix = React.useMemo(() => matrixOf(JSON.parse(key)), [key]);
+  if (!matrix) return null;
+  return (
+    <group matrixAutoUpdate={false} matrix={matrix}>
+      <lineSegments geometry={edges} position={[0, height / 2, 0]} raycast={() => null}>
+        <lineBasicMaterial color={colour} transparent opacity={0.6} />
+      </lineSegments>
+    </group>
+  );
+};
+
+/** What belongs to a slot of `agent`: at the slot's anchor when it has one, else where its pose puts it. */
+const InSlot = ({
+  slot,
+  agent,
+  anchors,
+  drawn,
+  children,
+}: {
+  slot: { id: string; affineMatrix?: unknown } | null | undefined;
+  agent: string;
+  anchors: AgentBody["anchors"] | undefined;
+  drawn: DrawnAgents;
+  children: React.ReactNode;
+}) => {
+  const anchor = slot ? anchors?.get(slot.id) : undefined;
+  if (!anchor) return <>{children}</>;
+  return (
+    <AtAnchor agent={agent} anchor={anchor} pose={slot?.affineMatrix} drawn={drawn}>
+      {children}
+    </AtAnchor>
+  );
+};
+
+/** What is not certain about where it is, for its label. */
+const doubtOf = (placement: Placement, own: AgentBody | undefined): string => {
+  if (placement.state === "UNSURE") return " · is it here?";
+  if (own?.body?.state === "UNSURE") return " · unsure where it is";
+  return placement.state === "MOVING" || own?.body?.state === "MOVING" ? " · moving" : "";
 };
 
 /**
@@ -91,7 +170,9 @@ export const StagedPlacement = ({
   React.useLayoutEffect(() => {
     body?.scale.set(1, 1, 1);
   }, [body, width, height, depthSide]);
-  const carries = carriesOf(placement);
+  const { bodies } = stage;
+  const own = React.useMemo(() => bodies.get(placement.agent.id), [bodies, placement.agent.id]);
+  const carries = carriesOf(placement, own);
   const surface = thing?.label === "surface";
   const colour = useThemeColour(selected ? "primary" : surface ? "muted-foreground" : "chart-2");
   const edges = React.useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depthSide)), [width, height, depthSide]);
@@ -107,6 +188,9 @@ export const StagedPlacement = ({
   );
   const looks = !!blok || !!model;
 
+  const { drawn } = stage;
+  const agent = placement.agent.id;
+  const onAnchor = useDrawn(drawn, agent, group);
   const click = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     // The end of a drag that moved the view or the thing is no click.
@@ -145,8 +229,10 @@ export const StagedPlacement = ({
       if (!kept) body.scale.set(1, 1, 1);
     });
   };
+  // A robot out driving: what is picked up here is its frame, drawn where it was placed.
+  const away = !!own?.movable && own.body?.affineMatrix != null;
   const box = (
-    <mesh ref={setBody} position={[0, height / 2, 0]} onClick={click} onDoubleClick={doubleClick} onPointerDown={press} userData={mark}>
+    <mesh ref={setBody} position={[0, height / 2, 0]} onClick={click} onDoubleClick={doubleClick} onPointerDown={away ? undefined : press} userData={mark}>
       <boxGeometry args={[width, height, depthSide]} />
       <meshStandardMaterial color={colour} transparent={surface || free} opacity={free ? 0.7 : surface ? 0.85 : 1} />
       {/* A box's edges stretch with it while it is resized. */}
@@ -159,52 +245,71 @@ export const StagedPlacement = ({
   // With "Show slots" every slot it has (an app's, a person's, a thing's, the spots made on a
   // bench); otherwise a carrier's fixed slots, only while something is dragged toward them.
   const shownSlots = stage.showSlots
-    ? placement.agent.slots.filter((slot) => isAffine(slot.affineMatrix))
+    ? placement.agent.slots.filter((slot) => drawable(slot, own))
     : stage.dragging && carries === "fixed"
-      ? placement.agent.slots.filter((slot) => !slot.dynamic && isAffine(slot.affineMatrix))
+      ? placement.agent.slots.filter((slot) => !slot.dynamic && drawable(slot, own))
       : [];
+  const reach = selected || stage.dragging ? own?.reach : undefined;
   const onIt = depth < MAX_DEPTH ? (childrenOf.get(placement.agent.id) ?? []) : [];
 
   return (
     <>
       <group ref={setGroup} name={`placement:${placement.id}`}>
-        {looks ? (
-          <group onClick={click} onDoubleClick={doubleClick} onPointerDown={press}>
-            {/* Its box stands in until its look has loaded (or when its model cannot be had). */}
-            <FitToExtent extent={placement.agent.extent} onFitted={marked} fallback={box}>
-              {blok ? <AgentBlok id={blok} /> : model ? <primitive object={model} /> : null}
-            </FitToExtent>
-          </group>
-        ) : (
-          box
+        <BodyGroup pose={own?.movable ? own.body?.affineMatrix : null}>
+          {looks ? (
+            <group onClick={click} onDoubleClick={doubleClick} onPointerDown={away ? undefined : press}>
+              {/* Its box stands in until its look has loaded (or when its model cannot be had). */}
+              <FitToExtent extent={placement.agent.extent} onFitted={marked} fallback={box}>
+                {blok ? <AgentBlok id={blok} onAnchor={onAnchor} /> : model ? <primitive object={model} /> : null}
+              </FitToExtent>
+            </group>
+          ) : (
+            box
+          )}
+          {/* A look shows its box's outline only while selected. */}
+          {looks && selected && (
+            <lineSegments geometry={edges} position={[0, height / 2, 0]} raycast={() => null}>
+              <lineBasicMaterial color={colour} />
+            </lineSegments>
+          )}
+          {reach && <ReachMark reach={reach} strong={selected} />}
+          <Html position={[0, height, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+            <span
+              className={cn(
+                "-translate-y-3 whitespace-nowrap rounded bg-background/80 px-1.5 py-0.5 text-[0.7rem] shadow-sm backdrop-blur",
+                selected ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {placement.agent.name}
+              {doubtOf(placement, own)}
+            </span>
+          </Html>
+        </BodyGroup>
+        {selected && away && (
+          <mesh position={[0, height / 2, 0]} onClick={click} onPointerDown={press}>
+            <boxGeometry args={[width, height, depthSide]} />
+            <meshBasicMaterial color={colour} transparent opacity={0.12} depthWrite={false} />
+            <lineSegments geometry={edges} raycast={() => null}>
+              <lineBasicMaterial color={colour} transparent opacity={0.6} />
+            </lineSegments>
+          </mesh>
         )}
-        {/* A look shows its box's outline only while selected. */}
-        {looks && selected && (
-          <lineSegments geometry={edges} position={[0, height / 2, 0]} raycast={() => null}>
-            <lineBasicMaterial color={colour} />
-          </lineSegments>
-        )}
+        {selected && own?.movable && own.range && <RangeMark range={own.range} />}
+        {own?.body?.state === "MOVING" && own.body.movingTo != null && <Destination pose={own.body.movingTo} edges={edges} height={height} />}
         {shownSlots.map((slot) => (
-          <SlotMark
-            key={slot.id}
-            slot={slot}
-            target={stage.target === slot.id}
-            label={stage.showSlots ? slot.name : undefined}
-            taken={slot.placements.length > 0 || !!slot.fill}
-          />
+          <InSlot key={slot.id} slot={slot} agent={agent} anchors={own?.anchors} drawn={drawn}>
+            <SlotMark
+              slot={slot}
+              target={stage.target === slot.id}
+              label={stage.showSlots ? slot.name : undefined}
+              taken={slot.placements.length > 0 || !!slot.fill}
+            />
+          </InSlot>
         ))}
-        <Html position={[0, height, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-          <span
-            className={cn(
-              "-translate-y-3 whitespace-nowrap rounded bg-background/80 px-1.5 py-0.5 text-[0.7rem] shadow-sm backdrop-blur",
-              selected ? "font-medium text-foreground" : "text-muted-foreground",
-            )}
-          >
-            {placement.agent.name}
-          </span>
-        </Html>
         {onIt.map((child) => (
-          <StagedPlacement key={child.id} placement={child} childrenOf={childrenOf} depth={depth + 1} stage={stage} />
+          <InSlot key={child.id} slot={child.slot} agent={agent} anchors={own?.anchors} drawn={drawn}>
+            <StagedPlacement placement={child} childrenOf={childrenOf} depth={depth + 1} stage={stage} />
+          </InSlot>
         ))}
       </group>
       {group && tool === "move" && free && <RootGizmo object={group} mode="translate" onMouseDown={gizmoPressed} onMouseUp={posed} />}

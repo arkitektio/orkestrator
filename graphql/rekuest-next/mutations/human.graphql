@@ -12,6 +12,14 @@ mutation DoItMyself($input: DoItMyselfInput!) {
   }
 }
 
+mutation TakeOver($input: TakeOverInput!) {
+  takeOver(input: $input) {
+    id
+    latestEventKind
+    canTakeOver
+  }
+}
+
 mutation ForgetByHand($input: ForgetByHandInput!) {
   forgetByHand(input: $input) {
     ...ListAgent

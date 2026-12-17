@@ -3,11 +3,13 @@ import { Button } from "@/core/ui/button";
 import { ButtonGroup } from "@/core/ui/button-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/core/ui/dropdown-menu";
 import { Kbd } from "@/core/ui/kbd";
-import { ArrowDownToLine, Ellipsis, type LucideIcon, Move3d, RotateCcw, RotateCw, Scaling, Unlink, X } from "lucide-react";
+import { ArrowDownToLine, Check, Ellipsis, type LucideIcon, Move3d, RotateCcw, RotateCw, Scaling, Unlink, X } from "lucide-react";
+import { RangeFields } from "./RangeFields";
 import { SizeFields } from "./SizeFields";
 import { type ThingActions, ThingMenuItems } from "./StageMenu";
 import { type Placement, resizable } from "./StagedPlacement";
 import { type Tool, useStageStore, useStageStoreApi } from "./stageStore";
+import type { AgentBody } from "./useBodies";
 
 /** How far one press of a turn button, or an arrow key, turns a thing. */
 export const TURN_STEP = 15;
@@ -33,11 +35,13 @@ export const whereOf = (placement: Placement, free: boolean): string => {
 /** The selected thing, over the foot of the stage: what it is, where it stands, and what to do with it. */
 export const SelectionCard = ({
   placement,
+  body,
   actions,
   onTurn,
   onResize,
 }: {
   placement: Placement;
+  body: AgentBody | undefined;
   actions: ThingActions;
   onTurn: (degrees: number) => void;
   onResize: (extent: [number, number, number]) => void;
@@ -90,6 +94,13 @@ export const SelectionCard = ({
         </ButtonGroup>
       )}
       {tool === "resize" && <SizeFields key={placement.agent.id} footprint={placement.agent.extent} onSize={onResize} />}
+      {body?.movable && <RangeFields key={JSON.stringify([placement.agent.id, body.range?.extent])} agent={placement.agent} range={body.range} />}
+      {placement.state === "UNSURE" && (
+        <Button size="xs" className="h-7" title="It may have moved: say it is where the room shows it, or move it" onClick={() => actions.confirm(placement)}>
+          <Check className="h-3.5 w-3.5" />
+          It is here
+        </Button>
+      )}
       <BarTooltip
         label={
           <>

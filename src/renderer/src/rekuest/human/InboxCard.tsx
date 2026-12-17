@@ -12,6 +12,7 @@ import { Clock, ClipboardList, GripVertical, ListTodo, MoreHorizontal, Play, Sca
 import { useState } from "react";
 import type { InboxTaskFragment } from "../api/graphql";
 import { ActionLogo } from "../components/logo/ActionLogo";
+import { carriedAlong } from "../components/space/moves";
 import { statusBucket, TaskStatusIcon } from "../lib/taskStatus";
 import { startText, startsLater } from "../lib/upcoming";
 import { type CardKind, cardKindOf, finishOf, type Lane, structureOf, structuresIn, textArg } from "./inboxLanes";
@@ -45,7 +46,7 @@ const contentOf = (task: InboxTaskFragment, kind: CardKind) => {
       return { title: "Perform a protocol", detail: textArg(args, "note"), objects: protocol ? [protocol] : [] };
     }
     default:
-      return { title: task.action.name, detail: undefined, objects: structuresIn(args) };
+      return { title: task.action.name, detail: carriedAlong(args)?.route ?? undefined, objects: structuresIn(args) };
   }
 };
 
