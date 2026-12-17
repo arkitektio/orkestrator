@@ -7,6 +7,7 @@ import {
   pickLimits,
   unmetDependencies,
   withLevelBelow,
+  withName,
   withPin,
   withSlotName,
   type DependencyBinding,
@@ -41,6 +42,9 @@ type UsedSlot = { name: string; family: boolean; demanded: boolean; extent?: num
 type Dependency = PortDependency & {
   thing?: { label?: string | null; extent?: number[] | null } | null;
   slots?: UsedSlot[] | null;
+  actionDependencies?: { key: string; demand?: { key?: string | null; hash?: string | null } | null }[] | null;
+  stateDependencies?: { key: string; demand?: { key?: string | null } | null }[] | null;
+  locks?: string[] | null;
 };
 
 /** Whatever can bind a dependency: an agent of any kind. The dry run's agents carry less. */
@@ -54,6 +58,9 @@ type Candidate = {
   user?: { sub: string } | null;
   thing?: { id: string; label?: string | null } | null;
   slots?: { name: string; extent?: number[] | null }[] | null;
+  implementations?: { action: { key: string; hash: string } }[] | null;
+  states?: { key?: string | null; interface: string }[] | null;
+  locks?: { key: string }[] | null;
 };
 
 type Found = AgentsForDependencyQuery["agents"][number];
@@ -192,9 +199,10 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   }, [node]);
 
   // Read the picked ones nothing has told about yet.
-  // The dry run's agents carry no slots: a dependency that names some reads them.
+  // The dry run's agents carry no slots, actions, states or locks: a dependency that names some reads them.
   const usesSlots = (dependency.slots?.length ?? 0) > 0;
-  const unknown = selected.filter((id) => !known[id] && (usesSlots || !bound[id])).join(",");
+  const usesNames = usesSlots || namesUsed(dependency).length > 0;
+  const unknown = selected.filter((id) => !known[id] && (usesNames || !bound[id])).join(",");
   useEffect(() => {
     if (!unknown) return;
     fetchAgents({ variables: { values: unknown.split(",") } })
@@ -387,6 +395,17 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
               onName={(name, slot) => onPin(withSlotName(pin, mapped.agent, name, slot))}
             />
           ))}
+        {pin &&
+          pin.mappedAgents.map((mapped) => (
+            <OtherNames
+              key={`names-${mapped.agent}`}
+              used={namesUsed(dependency)}
+              agent={known[mapped.agent]}
+              label={pin.mappedAgents.length > 1 ? labelOf(known[mapped.agent] ?? bound[mapped.agent], mapped.agent) : null}
+              pinned={mapped}
+              onName={(kind, name, to) => onPin(withName(pin, mapped.agent, kind, name, to))}
+            />
+          ))}
       </div>
 
       {node?.mappedAgents.map((binding) => (
@@ -455,6 +474,95 @@ const SlotNames = ({
                   <SelectItem key={choice} value={choice}>
                     {choice}
                     {slot.family && "[…]"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+type NameKind = "actions" | "states" | "locks";
+
+/** A method, state or lock the implementation calls the agent's by, and how it finds it unnamed. */
+type UsedName = { kind: NameKind; name: string; key?: string | null; hash?: string | null };
+
+const NOUN: Record<NameKind, string> = { actions: "action", states: "state", locks: "lock" };
+const TO = { actions: "action", states: "state", locks: "lock" } as const;
+
+const namesUsed = (dependency: Dependency): UsedName[] => [
+  ...(dependency.actionDependencies ?? []).map((a) => ({
+    kind: "actions" as const,
+    name: a.key,
+    key: a.demand?.key || a.key,
+    hash: a.demand?.hash,
+  })),
+  ...(dependency.stateDependencies ?? []).map((s) => ({ kind: "states" as const, name: s.key, key: s.demand?.key || s.key })),
+  ...(dependency.locks ?? []).map((name) => ({ kind: "locks" as const, name, key: name })),
+];
+
+/** What the agent offers of a kind, by the names a pin may give. */
+const offered = (agent: Candidate, kind: NameKind): string[] => {
+  const all =
+    kind === "actions"
+      ? (agent.implementations ?? []).map((i) => i.action.key)
+      : kind === "states"
+        ? (agent.states ?? []).flatMap((s) => [s.key, s.interface]).filter((k): k is string => !!k)
+        : (agent.locks ?? []).map((l) => l.key).filter((k) => !k.startsWith("slot:"));
+  return [...new Set(all)].sort();
+};
+
+/** Whether the agent has it as the implementation finds it unnamed. */
+const hasIt = (agent: Candidate, used: UsedName): boolean =>
+  used.kind === "actions" && used.hash
+    ? (agent.implementations ?? []).some((i) => i.action.hash === used.hash)
+    : offered(agent, used.kind).includes(used.key ?? used.name);
+
+/**
+ * Under a picked agent: each action, state or lock the implementation calls by a name the agent
+ * lacks, and which of the agent's it means. One the agent has by that name shows no row.
+ */
+const OtherNames = ({
+  used,
+  agent,
+  label,
+  pinned,
+  onName,
+}: {
+  used: UsedName[];
+  agent: Candidate | undefined;
+  label: string | null;
+  pinned: { actions?: { name: string; action: string }[] | null; states?: { name: string; state: string }[] | null; locks?: { name: string; lock: string }[] | null };
+  onName: (kind: NameKind, name: string, to: string | null) => void;
+}) => {
+  if (!agent?.implementations) return null;
+  const given = (u: UsedName): string | undefined =>
+    ((pinned[u.kind] ?? []) as Record<string, string>[]).find((named) => named.name === u.name)?.[TO[u.kind]];
+  const rows = used.filter((u) => given(u) || !hasIt(agent, u));
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      {label && <span className="text-[11px] text-muted-foreground">{label}</span>}
+      {rows.map((u) => {
+        const choices = offered(agent, u.kind);
+        const value = given(u) ?? "";
+        return (
+          <div key={`${u.kind}-${u.name}`} className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="w-24 shrink-0 truncate font-mono" title={`The ${NOUN[u.kind]} the implementation calls ${u.name}`}>
+              {u.name}
+            </span>
+            <span className="text-muted-foreground">is</span>
+            <Select value={value} onValueChange={(next) => onName(u.kind, u.name, next)}>
+              <SelectTrigger size="sm" className={cn("min-w-32", !value && "border-destructive/60")} aria-label={`The ${NOUN[u.kind]} ${u.name} means`}>
+                <SelectValue placeholder={choices.length > 0 ? `Pick a${u.kind === "actions" ? "n" : ""} ${NOUN[u.kind]}` : `No ${NOUN[u.kind]}`} />
+              </SelectTrigger>
+              <SelectContent>
+                {choices.map((choice) => (
+                  <SelectItem key={choice} value={choice}>
+                    {choice}
                   </SelectItem>
                 ))}
               </SelectContent>

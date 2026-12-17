@@ -556,6 +556,28 @@ enum ActionKind {
   GENERATOR
 }
 
+"""
+The agent's action a method of the implementation means, when they differ.
+"""
+type ActionName {
+  """The agent's action, by key."""
+  action: String!
+
+  """The method the implementation calls."""
+  name: String!
+}
+
+"""
+An action of the bound agent, for a method the implementation calls by another name.
+"""
+input ActionNameInput {
+  """The agent's action it means, by key: 'transport'."""
+  action: String!
+
+  """The method the implementation calls: 'carry'."""
+  name: String!
+}
+
 input ActionOrder @oneOf {
   """
   By the identifier of the app the action belongs to, so one app's actions stay together across pages.
@@ -1115,11 +1137,17 @@ enum AgentKind {
 }
 
 type AgentMapping {
+  """Its actions for methods the implementation calls otherwise."""
+  actions: [ActionName!]!
+
   """Get the agent's name from the mapping."""
   agent: Agent!
 
   """Get the agent's ID from the mapping."""
   agentId: String!
+
+  """Its locks for names the implementation asks for otherwise."""
+  locks: [LockName!]!
 
   """Get a specific argument by key."""
   mappedImplementations: [ImplementationMapping!]!
@@ -1128,6 +1156,9 @@ type AgentMapping {
   Its slots the implementation names otherwise: the rest go by their own names.
   """
   slots: [SlotName!]!
+
+  """Its states for names the implementation reads otherwise."""
+  states: [StateName!]!
 }
 
 input AgentOrder @oneOf {
@@ -3761,6 +3792,11 @@ type Dependency {
   key: String!
 
   """
+  The locks of the bound agent its implementation may take, by the names it asks for them (protocol `Lock` attributes). Binding may map each to another lock of the agent.
+  """
+  locks: [String!]!
+
+  """
   Maximum number of viable agent instances that can be bound to this dependency. This is used in combination with the auto_resolvable field to determine if a dependency can be automatically resolved. If the number of available agent instances that match the filters is greater than this number, the dependency will not be considered auto resolvable.
   """
   maxViableInstances: Int
@@ -5235,6 +5271,28 @@ input LockImplementationInput {
   key: String!
 }
 
+"""
+The agent's lock a lock name of the implementation means, when they differ.
+"""
+type LockName {
+  """The agent's lock, by key."""
+  lock: String!
+
+  """The implementation's name."""
+  name: String!
+}
+
+"""
+A lock of the bound agent, for a lock the implementation asks for by another name.
+"""
+input LockNameInput {
+  """The agent's lock it means, by key: 'axes'."""
+  lock: String!
+
+  """The lock the implementation asks for: 'motion'."""
+  name: String!
+}
+
 enum LogLevel {
   CRITICAL
   DEBUG
@@ -5245,6 +5303,11 @@ enum LogLevel {
 
 """The input for mapping actions to implementations in a agent."""
 input MappedAgentInput {
+  """
+  Its actions for methods the implementation names otherwise. A method left out means the action it demands.
+  """
+  actions: [ActionNameInput!] = null
+
   """
   The agent ID to map the actions to. This is used to identify the agent in the system.
   """
@@ -5261,9 +5324,19 @@ input MappedAgentInput {
   key: String!
 
   """
+  Its locks for names the implementation asks for otherwise. A name left out means the lock of that key.
+  """
+  locks: [LockNameInput!] = null
+
+  """
   Slots of this agent under other names than the implementation's. A name left out means the agent's slot of that name.
   """
   slots: [SlotNameInput!] = null
+
+  """
+  Its states for names the implementation reads otherwise. A name left out means the state it demands.
+  """
+  states: [StateNameInput!] = null
 }
 
 """
@@ -8895,6 +8968,28 @@ input StateImplementationInput {
   The stable identity key of the state, matched by state demands. Defaults to the interface when omitted.
   """
   key: String = null
+}
+
+"""
+The agent's state a state name of the implementation means, when they differ.
+"""
+type StateName {
+  """The implementation's name."""
+  name: String!
+
+  """The agent's state, by key or interface."""
+  state: String!
+}
+
+"""
+A state of the bound agent, for a state the implementation reads by another name.
+"""
+input StateNameInput {
+  """The state the implementation reads: 'position'."""
+  name: String!
+
+  """The agent's state it means, by key or interface: 'stage_position'."""
+  state: String!
 }
 
 input StateOrder @oneOf {

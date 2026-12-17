@@ -461,6 +461,23 @@ export enum ActionKind {
   Generator = 'GENERATOR'
 }
 
+/** The agent's action a method of the implementation means, when they differ. */
+export type ActionName = {
+  __typename?: 'ActionName';
+  /** The agent's action, by key. */
+  action: Scalars['String']['output'];
+  /** The method the implementation calls. */
+  name: Scalars['String']['output'];
+};
+
+/** An action of the bound agent, for a method the implementation calls by another name. */
+export type ActionNameInput = {
+  /** The agent's action it means, by key: 'transport'. */
+  action: Scalars['String']['input'];
+  /** The method the implementation calls: 'carry'. */
+  name: Scalars['String']['input'];
+};
+
 export type ActionOrder =
   /** By the identifier of the app the action belongs to, so one app's actions stay together across pages. */
   { appIdentifier: Ordering; assignable?: never; availability?: never; collection?: never; definedAt?: never; estimatedRuntime?: never; kind?: never; usedAt?: never; }
@@ -922,14 +939,20 @@ export enum AgentKind {
 
 export type AgentMapping = {
   __typename?: 'AgentMapping';
+  /** Its actions for methods the implementation calls otherwise. */
+  actions: Array<ActionName>;
   /** Get the agent's name from the mapping. */
   agent: Agent;
   /** Get the agent's ID from the mapping. */
   agentId: Scalars['String']['output'];
+  /** Its locks for names the implementation asks for otherwise. */
+  locks: Array<LockName>;
   /** Get a specific argument by key. */
   mappedImplementations: Array<ImplementationMapping>;
   /** Its slots the implementation names otherwise: the rest go by their own names. */
   slots: Array<SlotName>;
+  /** Its states for names the implementation reads otherwise. */
+  states: Array<StateName>;
 };
 
 export type AgentOrder =
@@ -2746,6 +2769,8 @@ export type Dependency = {
   implementation: Implementation;
   /** Optional string identifier or tag for reference. */
   key: Scalars['String']['output'];
+  /** The locks of the bound agent its implementation may take, by the names it asks for them (protocol `Lock` attributes). Binding may map each to another lock of the agent. */
+  locks: Array<Scalars['String']['output']>;
   /** Maximum number of viable agent instances that can be bound to this dependency. This is used in combination with the auto_resolvable field to determine if a dependency can be automatically resolved. If the number of available agent instances that match the filters is greater than this number, the dependency will not be considered auto resolvable. */
   maxViableInstances?: Maybe<Scalars['Int']['output']>;
   /** Minimum number of viable agent instances required to resolve this dependency. This is used in combination with the auto_resolvable field to determine if a dependency can be automatically resolved. If the number of available agent instances that match the filters is less than this number, the dependency will not be considered auto resolvable. */
@@ -3725,6 +3750,23 @@ export type LockImplementationInput = {
   key: Scalars['String']['input'];
 };
 
+/** The agent's lock a lock name of the implementation means, when they differ. */
+export type LockName = {
+  __typename?: 'LockName';
+  /** The agent's lock, by key. */
+  lock: Scalars['String']['output'];
+  /** The implementation's name. */
+  name: Scalars['String']['output'];
+};
+
+/** A lock of the bound agent, for a lock the implementation asks for by another name. */
+export type LockNameInput = {
+  /** The agent's lock it means, by key: 'axes'. */
+  lock: Scalars['String']['input'];
+  /** The lock the implementation asks for: 'motion'. */
+  name: Scalars['String']['input'];
+};
+
 export enum LogLevel {
   Critical = 'CRITICAL',
   Debug = 'DEBUG',
@@ -3735,14 +3777,20 @@ export enum LogLevel {
 
 /** The input for mapping actions to implementations in a agent. */
 export type MappedAgentInput = {
+  /** Its actions for methods the implementation names otherwise. A method left out means the action it demands. */
+  actions?: InputMaybe<Array<ActionNameInput>>;
   /** The agent ID to map the actions to. This is used to identify the agent in the system. */
   agent: Scalars['ID']['input'];
   /** Overwrites one level down: for the dependencies of the implementations bound on this agent. A dependency key repeats across levels, so an overwrite only ever applies at the level it is given. */
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** The key of the agent to map. This is used to identify the agent in the system. */
   key: Scalars['String']['input'];
+  /** Its locks for names the implementation asks for otherwise. A name left out means the lock of that key. */
+  locks?: InputMaybe<Array<LockNameInput>>;
   /** Slots of this agent under other names than the implementation's. A name left out means the agent's slot of that name. */
   slots?: InputMaybe<Array<SlotNameInput>>;
+  /** Its states for names the implementation reads otherwise. A name left out means the state it demands. */
+  states?: InputMaybe<Array<StateNameInput>>;
 };
 
 /** Where a materialization lives: DASHBOARD ones are listed (a user made them; the name is historical); a MESSAGE one belongs to the message it was made for, a TASK one to the task that showed it (to ask or to inform). Neither is listed; each is reached by its id. */
@@ -7418,6 +7466,23 @@ export type StateImplementationInput = {
   key?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The agent's state a state name of the implementation means, when they differ. */
+export type StateName = {
+  __typename?: 'StateName';
+  /** The implementation's name. */
+  name: Scalars['String']['output'];
+  /** The agent's state, by key or interface. */
+  state: Scalars['String']['output'];
+};
+
+/** A state of the bound agent, for a state the implementation reads by another name. */
+export type StateNameInput = {
+  /** The state the implementation reads: 'position'. */
+  name: Scalars['String']['input'];
+  /** The agent's state it means, by key or interface: 'stage_position'. */
+  state: Scalars['String']['input'];
+};
+
 export type StateOrder =
   { createdAt: Ordering; updatedAt?: never; }
   |  { createdAt?: never; updatedAt: Ordering; };
@@ -9469,7 +9534,7 @@ export type MediaStoreFragment = { __typename?: 'MediaStore', id: string, key: s
 
 export type DetailDependencyFragment = { __typename?: 'Dependency', id: string, key: string, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean };
 
-export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null, slots: Array<{ __typename?: 'DependencySlot', name: string, family: boolean, demanded: boolean, extent?: Array<number> | null }> };
+export type ListDependencyFragment = { __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, locks: Array<string>, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null, slots: Array<{ __typename?: 'DependencySlot', name: string, family: boolean, demanded: boolean, extent?: Array<number> | null }>, actionDependencies: Array<{ __typename?: 'ActionDependency', key: string, demand?: { __typename?: 'ActionDemand', key?: string | null, hash?: any | null } | null }>, stateDependencies: Array<{ __typename?: 'StateDependency', key: string, demand?: { __typename?: 'StateDemand', key?: string | null } | null }> };
 
 export type DependencyTreeNodeFragment = { __typename?: 'ResolvedAgentDependency', key: string, unmet?: string | null, dependency?: (
     { __typename?: 'Dependency' }
@@ -9479,7 +9544,7 @@ export type DependencyTreeNodeFragment = { __typename?: 'ResolvedAgentDependency
 export type DependencyTreeBindingFragment = { __typename?: 'ImplementationMapping', key: string, implementation: { __typename?: 'Implementation', id: string, interface: string, action: { __typename?: 'Action', id: string, name: string } } };
 
 export type DependencyTreeLevel4Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9490,7 +9555,7 @@ export type DependencyTreeLevel4Fragment = (
 );
 
 export type DependencyTreeLevel3Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9504,7 +9569,7 @@ export type DependencyTreeLevel3Fragment = (
 );
 
 export type DependencyTreeLevel2Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9518,7 +9583,7 @@ export type DependencyTreeLevel2Fragment = (
 );
 
 export type DependencyTreeLevel1Fragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9532,7 +9597,7 @@ export type DependencyTreeLevel1Fragment = (
 );
 
 export type DependencyTreeRootFragment = (
-  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: (
+  { __typename?: 'ResolvedAgentDependency', mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: (
       { __typename?: 'Agent' }
       & ListAgentFragment
     ), mappedImplementations: Array<(
@@ -9545,7 +9610,7 @@ export type DependencyTreeRootFragment = (
   & DependencyTreeNodeFragment
 );
 
-export type FrozenBindingFragment = { __typename?: 'ResolvedAgentDependency', key: string, mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, agent: { __typename?: 'Agent', id: string, name: string, placements: Array<(
+export type FrozenBindingFragment = { __typename?: 'ResolvedAgentDependency', key: string, mappedAgents: Array<{ __typename?: 'AgentMapping', agentId: string, slots: Array<{ __typename?: 'SlotName', name: string, slot: string }>, actions: Array<{ __typename?: 'ActionName', name: string, action: string }>, states: Array<{ __typename?: 'StateName', name: string, state: string }>, locks: Array<{ __typename?: 'LockName', name: string, lock: string }>, agent: { __typename?: 'Agent', id: string, name: string, placements: Array<(
         { __typename?: 'Placement' }
         & AgentPlacementFragment
       )> } }> };
@@ -11467,7 +11532,7 @@ export type AgentsForDependencyQueryVariables = Exact<{
 }>;
 
 
-export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }> }> };
+export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }>, implementations: Array<{ __typename?: 'Implementation', action: { __typename?: 'Action', key: string, hash: any } }>, states: Array<{ __typename?: 'State', key?: string | null, interface: string }>, locks: Array<{ __typename?: 'Lock', key: string }> }> };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -15170,6 +15235,20 @@ export const ListDependencyFragmentDoc = gql`
     demanded
     extent
   }
+  actionDependencies {
+    key
+    demand {
+      key
+      hash
+    }
+  }
+  stateDependencies {
+    key
+    demand {
+      key
+    }
+  }
+  locks
 }
     `;
 export const DependencyTreeNodeFragmentDoc = gql`
@@ -15236,6 +15315,18 @@ export const DependencyTreeLevel4FragmentDoc = gql`
       name
       slot
     }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
+    }
     agent {
       ...ListAgent
     }
@@ -15255,6 +15346,18 @@ export const DependencyTreeLevel3FragmentDoc = gql`
     slots {
       name
       slot
+    }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
     }
     agent {
       ...ListAgent
@@ -15280,6 +15383,18 @@ export const DependencyTreeLevel2FragmentDoc = gql`
       name
       slot
     }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
+    }
     agent {
       ...ListAgent
     }
@@ -15304,6 +15419,18 @@ export const DependencyTreeLevel1FragmentDoc = gql`
       name
       slot
     }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
+    }
     agent {
       ...ListAgent
     }
@@ -15327,6 +15454,18 @@ export const DependencyTreeRootFragmentDoc = gql`
     slots {
       name
       slot
+    }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
     }
     agent {
       ...ListAgent
@@ -16481,6 +16620,18 @@ export const FrozenBindingFragmentDoc = gql`
     slots {
       name
       slot
+    }
+    actions {
+      name
+      action
+    }
+    states {
+      name
+      state
+    }
+    locks {
+      name
+      lock
     }
     agent {
       id
@@ -20972,6 +21123,19 @@ export const AgentsForDependencyDocument = gql`
     slots {
       name
       extent
+    }
+    implementations(pagination: {limit: 500}) {
+      action {
+        key
+        hash
+      }
+    }
+    states(pagination: {limit: 200}) {
+      key
+      interface
+    }
+    locks {
+      key
     }
   }
 }

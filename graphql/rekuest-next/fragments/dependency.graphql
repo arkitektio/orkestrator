@@ -29,4 +29,19 @@ fragment ListDependency on Dependency {
     demanded
     extent
   }
+  # The methods, states and locks it calls the agent's by; a pin may map each to another.
+  actionDependencies {
+    key
+    demand {
+      key
+      hash
+    }
+  }
+  stateDependencies {
+    key
+    demand {
+      key
+    }
+  }
+  locks
 }

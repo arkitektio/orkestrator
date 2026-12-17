@@ -28,5 +28,19 @@ query AgentsForDependency($search: String, $values: [ID!], $dependency: ID, $blo
       name
       extent
     }
+    # ... and its actions, states and locks.
+    implementations(pagination: { limit: 500 }) {
+      action {
+        key
+        hash
+      }
+    }
+    states(pagination: { limit: 200 }) {
+      key
+      interface
+    }
+    locks {
+      key
+    }
   }
 }
