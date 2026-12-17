@@ -974,6 +974,8 @@ export type AgentSlotInput = {
   anchor?: InputMaybe<Scalars['String']['input']>;
   /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point */
   extent?: InputMaybe<Array<Scalars['Float']['input']>>;
+  /** The agent's locks whoever reaches into it needs: it does nothing else with them meanwhile ('motion') */
+  locks?: InputMaybe<Array<Scalars['String']['input']>>;
   /** 'in', 'out', 'tips' */
   name: Scalars['String']['input'];
   /** What the agent's own state must hold for a route to end at its pose. Left out: always */
@@ -3419,7 +3421,7 @@ export type ImplementationInput = {
   placeRequires?: InputMaybe<Array<PlaceRequirementInput>>;
   /** The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on. */
   provenanceAudience?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** The routes it moves things along: bound when used (a thing's `depart`), shown as a forecast. */
+  /** The routes it moves things along: bound when the action that moves it is called, shown as a forecast. */
   routes?: InputMaybe<Array<RouteDeclarationInput>>;
   /** Set: it teaches its agent a route between two slots, recorded when its task completes. */
   teaches?: InputMaybe<TeachingInput>;
@@ -7105,6 +7107,8 @@ export type Slot = {
   id: Scalars['ID']['output'];
   /** Set while a task brings something there: the lock it has on it. */
   lock?: Maybe<Lock>;
+  /** Its owner's locks whoever reaches into it needs: its owner does nothing else with them meanwhile. */
+  locks?: Maybe<Array<Scalars['String']['output']>>;
   name: Scalars['String']['output'];
   /** The things placed in it now. */
   placements: Array<Placement>;
@@ -7837,6 +7841,8 @@ export type Task = {
   waitingFor: Array<AwaitedLock>;
   /** The tasks that wait for each other, this one among them: none can go on until one is stopped. */
   waitsInCircle: Array<Task>;
+  /** What is in its way while it runs, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to. */
+  waitsUntil?: Maybe<Scalars['String']['output']>;
 };
 
 
@@ -12019,7 +12025,7 @@ export type TaskWaitsQueryVariables = Exact<{
 }>;
 
 
-export type TaskWaitsQuery = { __typename?: 'Query', task: { __typename?: 'Task', id: string, endUnconfirmed: boolean, waitingFor: Array<{ __typename?: 'AwaitedLock', key: string, agent: { __typename?: 'Agent', id: string, name: string }, heldBy?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } | null }>, waitsInCircle: Array<{ __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } }> } };
+export type TaskWaitsQuery = { __typename?: 'Query', task: { __typename?: 'Task', id: string, endUnconfirmed: boolean, waitsUntil?: string | null, waitingFor: Array<{ __typename?: 'AwaitedLock', key: string, agent: { __typename?: 'Agent', id: string, name: string }, heldBy?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } | null }>, waitsInCircle: Array<{ __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } }> } };
 
 export type BreakLockMutationVariables = Exact<{
   input: BreakLockInput;
@@ -23227,6 +23233,7 @@ export const TaskWaitsDocument = gql`
   task(id: $task) {
     id
     endUnconfirmed
+    waitsUntil
     waitingFor {
       key
       agent {

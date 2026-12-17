@@ -38,6 +38,7 @@ query TaskWaits($task: ID!) {
   task(id: $task) {
     id
     endUnconfirmed
+    waitsUntil
     waitingFor {
       key
       agent {

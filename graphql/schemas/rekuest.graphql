@@ -1193,6 +1193,11 @@ input AgentSlotInput {
   """
   extent: [Float!] = null
 
+  """
+  The agent's locks whoever reaches into it needs: it does nothing else with them meanwhile ('motion')
+  """
+  locks: [String!] = null
+
   """'in', 'out', 'tips'"""
   name: String!
 
@@ -4773,7 +4778,7 @@ input ImplementationInput {
   provenanceAudience: [String!] = null
 
   """
-  The routes it moves things along: bound when used (a thing's `depart`), shown as a forecast.
+  The routes it moves things along: bound when the action that moves it is called, shown as a forecast.
   """
   routes: [RouteDeclarationInput!] = null
 
@@ -8459,6 +8464,11 @@ type Slot {
 
   """Set while a task brings something there: the lock it has on it."""
   lock: Lock
+
+  """
+  Its owner's locks whoever reaches into it needs: its owner does nothing else with them meanwhile.
+  """
+  locks: [String!]
   name: String!
 
   """The things placed in it now."""
@@ -9400,6 +9410,11 @@ type Task {
   The tasks that wait for each other, this one among them: none can go on until one is stopped.
   """
   waitsInCircle: [Task!]!
+
+  """
+  What is in its way while it runs, and what to do about it ('Clear scope.stage: holder 2 is in it.'): it goes on by itself once that is seen to.
+  """
+  waitsUntil: String
 }
 
 """
