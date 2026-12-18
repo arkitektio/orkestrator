@@ -47,6 +47,7 @@ export const SCENE_SHORTCUTS: SceneShortcutGroup[] = [
       { keys: ["Page Up", "Page Down"], description: "Step the slice panel under the pointer (quad); also , and . — Shift: ten slices" },
       { keys: ["Shift", "scroll"], description: "Scrub the slice panel under the pointer (quad)" },
       { keys: ["Shift", "1…0"], description: "Show or hide that channel" },
+      { keys: ["Ctrl", "Shift", "1…0"], description: "Show only that channel; again to bring the others back" },
     ],
   },
   {

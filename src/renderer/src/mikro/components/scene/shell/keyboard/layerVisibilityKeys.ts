@@ -27,3 +27,52 @@ export const layerSlotForCode = (code: string): number | null => {
  */
 export const toggledVisibility = (visible: boolean | undefined): boolean =>
   visible === false;
+
+type Visible = { id: string; visible?: boolean };
+
+/** What a solo writes, and the visibility to remember so a second press can put it back. */
+export type SoloPlan = {
+  /** Layer id → the `visible` to write; layers it leaves alone are absent. */
+  writes: Record<string, boolean>;
+  /** The visibility before the solo, to restore from; null once restored. */
+  remember: Record<string, boolean> | null;
+};
+
+const shown = (layer: Visible) => layer.visible !== false;
+
+/**
+ * Ctrl+Shift+digit: show only that layer. Pressed again while it is still the
+ * only one shown, it puts back what was shown before the solo (every layer,
+ * when nothing was remembered or the layers changed since).
+ *
+ * `layers` are the ones the chord can address and hide, region copies already
+ * left out (they follow their parent).
+ */
+export const soloPlan = (
+  layers: readonly Visible[],
+  targetId: string,
+  remembered: Record<string, boolean> | null,
+): SoloPlan => {
+  const alreadySolo = layers.every((layer) => shown(layer) === (layer.id === targetId));
+  const writes: Record<string, boolean> = {};
+
+  if (alreadySolo && layers.length > 1) {
+    for (const layer of layers) {
+      const before = remembered?.[layer.id] ?? true;
+      if (before !== shown(layer)) writes[layer.id] = before;
+    }
+    return { writes, remember: null };
+  }
+
+  for (const layer of layers) {
+    const want = layer.id === targetId;
+    if (want !== shown(layer)) writes[layer.id] = want;
+  }
+  // Moving a solo from one layer to another keeps what was shown before the
+  // first one, so the press that ends it still puts that back.
+  const movingSolo = remembered !== null && layers.filter(shown).length === 1;
+  return {
+    writes,
+    remember: movingSolo ? remembered : Object.fromEntries(layers.map((layer) => [layer.id, shown(layer)])),
+  };
+};

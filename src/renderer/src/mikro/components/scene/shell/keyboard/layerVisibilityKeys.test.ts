@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layerSlotForCode, toggledVisibility } from "./layerVisibilityKeys";
+import { layerSlotForCode, soloPlan, toggledVisibility } from "./layerVisibilityKeys";
 
 describe("layerSlotForCode", () => {
   it("counts 1..9 from the first slot", () => {
@@ -38,5 +38,53 @@ describe("toggledVisibility", () => {
 
   it("treats an unset flag as shown, matching the eye button", () => {
     expect(toggledVisibility(undefined)).toBe(false);
+  });
+});
+
+describe("soloPlan", () => {
+  const layers = [
+    { id: "a", visible: true },
+    { id: "b" },
+    { id: "c", visible: false },
+  ];
+
+  it("shows only the target and remembers what was shown", () => {
+    const plan = soloPlan(layers, "c", null);
+    expect(plan.writes).toEqual({ a: false, b: false, c: true });
+    expect(plan.remember).toEqual({ a: true, b: true, c: false });
+  });
+
+  it("puts back what was shown when pressed again on the soloed layer", () => {
+    const solo = [
+      { id: "a", visible: false },
+      { id: "b", visible: false },
+      { id: "c", visible: true },
+    ];
+    const plan = soloPlan(solo, "c", { a: true, b: true, c: false });
+    expect(plan.writes).toEqual({ a: true, b: true, c: false });
+    expect(plan.remember).toBeNull();
+  });
+
+  it("shows everything when there is nothing to put back", () => {
+    const solo = [
+      { id: "a", visible: false },
+      { id: "b", visible: true },
+    ];
+    expect(soloPlan(solo, "b", null).writes).toEqual({ a: true });
+  });
+
+  it("moves the solo to another layer rather than undoing it", () => {
+    const solo = [
+      { id: "a", visible: false },
+      { id: "b", visible: true },
+    ];
+    const plan = soloPlan(solo, "a", { a: true, b: true });
+    expect(plan.writes).toEqual({ a: true, b: false });
+    // Still what was shown before the first solo.
+    expect(plan.remember).toEqual({ a: true, b: true });
+  });
+
+  it("does nothing for a scene with one layer", () => {
+    expect(soloPlan([{ id: "a" }], "a", null).writes).toEqual({});
   });
 });
