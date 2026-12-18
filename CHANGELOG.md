@@ -1,3 +1,14 @@
+# [8.77.0](https://github.com/arkitektio/orkestrator/compare/v8.76.0...v8.77.0) (2026-12-17)
+
+
+### Features
+
+* **mikro:** correct a segmentation's own objects with world-space tools, in the scene's bottom bar ([4ad95d7](https://github.com/arkitektio/orkestrator/commit/4ad95d7cf69988cd581df2a0f92e960d6d955940))
+* **mikro:** lineage tiles unfold in place; sources share a column; a plain click folds the last unfolded ([d669e3c](https://github.com/arkitektio/orkestrator/commit/d669e3c31e4892c20f80c34b271cb80e6adc5b9c))
+* **mikro:** what an annotation was judged from in its info; a theme toggle in the org menu ([dc2e0e3](https://github.com/arkitektio/orkestrator/commit/dc2e0e3f919a84399849d616796d17c127b288c5))
+* **rekuest:** the room stages every edit until Save; reach, range and route toggles, teaching a route; a dependency picker for things and people ([2bd0a5c](https://github.com/arkitektio/orkestrator/commit/2bd0a5ce9dc1840db7f4f03620c80a1c481d8433))
+* **tabs:** unsaved work asks before its tab closes, its page is left or the app quits, and dots its tab ([44c79d1](https://github.com/arkitektio/orkestrator/commit/44c79d1eafb37c74d7effa0fa3a0f58b85939746))
+
 # [8.76.0](https://github.com/arkitektio/orkestrator/compare/v8.75.0...v8.76.0) (2026-12-17)
 
 
