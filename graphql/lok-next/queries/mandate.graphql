@@ -39,3 +39,24 @@ query StandingMandate($agent: AppIdentifier!, $subject: AppIdentifier!, $allowMe
     id
   }
 }
+
+# Before createMandate: what each setting slot of the manifest binds to for you,
+# the same pick lok makes (and refuses on) when the mandate is created.
+query MandateSettings($manifest: ManifestInput!) {
+  mandateSettings(manifest: $manifest) {
+    key
+    kind
+    description
+    secret
+    required
+    candidates
+    ambiguous
+    blocks
+    picked {
+      name
+      secret
+      last4
+      organizationValue
+    }
+  }
+}

@@ -660,9 +660,11 @@ input AskBlokInput {
 }
 
 """
-What a file an agent brings with it is: a 3D model (a binary glTF file) or an image (PNG, JPEG or WebP).
+What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn), or a frame (one self-contained HTML file a `<Frame>` runs sandboxed).
 """
 enum AssetKind {
+  CAD
+  FRAME
   IMAGE
   MODEL_3D
 }
@@ -2813,6 +2815,7 @@ input InspectionInput {
   implementations: [ImplementationInput!]!
   locks: [LockImplementationInput!]!
   requirements: [RequirementInput!]!
+  settings: [SettingInput!]! = []
   size: Int = null
   specVersion: String!
   states: [StateImplementationInput!]!
@@ -3751,7 +3754,7 @@ type Release {
   logoBlok: FlavourBlok
 
   """
-  The subject manifest to pre-authorize in lok (createMandate): identifier, version, scopes and the union of flavour requirements.
+  The subject manifest to pre-authorize in lok (createMandate): identifier, version, scopes, and the union of flavour requirements and settings.
   """
   mandateManifest: UntypedParams!
 
@@ -3773,6 +3776,11 @@ type Release {
 
   """The OAuth2 scopes this release requires."""
   scopes: [String!]!
+
+  """
+  The settings the release's flavours read from Lok, by key: secrets among them are read as whoever installs it.
+  """
+  settings: [ReleaseSetting!]!
 
   """The semantic version of this release."""
   version: String!
@@ -3887,6 +3895,29 @@ input ReleaseOrder @oneOf {
   id: Ordering
   releasedAt: Ordering
   version: Ordering
+}
+
+"""
+A value the app reads from Lok at run time (an API key, a license), bound when it is approved or installed.
+"""
+type ReleaseSetting {
+  """Shown to the user."""
+  description: String
+
+  """Whether the app brings a value of its own."""
+  hasDefault: Boolean!
+
+  """The key the app looks the value up by."""
+  key: String!
+
+  """What the value is: a value of this kind is bound to it."""
+  kind: String
+
+  """Whether the app still runs without it."""
+  optional: Boolean!
+
+  """A secret (an API key, a license) the app reads as you."""
+  secret: Boolean!
 }
 
 """
@@ -4397,6 +4428,18 @@ type ServiceCount {
 
   """The service, e.g. `live.arkitekt.mikro`."""
   service: String!
+}
+
+"""
+A value the app needs at run time (an API key), set by the user in Lok.
+"""
+input SettingInput {
+  default: String = null
+  description: String = null
+  key: String!
+  kind: String = null
+  optional: Boolean! = false
+  secret: Boolean! = false
 }
 
 """Put what a workflow created in a collaboration, as it is now"""

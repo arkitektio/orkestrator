@@ -40,7 +40,7 @@ fragment ReleaseApproval on ReleaseApproval {
 }
 
 # What the install dialog reviews before it asks lok for a mandate: the
-# release's reach (scopes, requirements, images), the digest the approval pins,
+# release's reach (scopes, requirements, settings, images), the digest the approval pins,
 # and the manifest lok takes verbatim. Its live approvals let the dialog reuse
 # one instead of approving again.
 fragment ApprovableRelease on Release {
@@ -56,6 +56,14 @@ fragment ApprovableRelease on Release {
   approvalDigest
   digestPinned
   mandateManifest
+  settings {
+    key
+    kind
+    description
+    secret
+    optional
+    hasDefault
+  }
   app {
     id
     identifier

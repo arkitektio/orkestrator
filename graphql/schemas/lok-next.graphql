@@ -1214,6 +1214,28 @@ enum MandateRevocation {
   SUPERSEDED
 }
 
+"""
+A setting slot of an app you would mandate, and what Lok binds it to for you.
+"""
+type MandateSetting {
+  """Several values fit, so none is bound: keep one of that kind."""
+  ambiguous: Boolean!
+
+  """Required and unbound: createMandate is refused until a value fits."""
+  blocks: Boolean!
+
+  """How many of your usable values fit the slot."""
+  candidates: Int!
+  description: String
+  key: String!
+  kind: String
+
+  """The value the app will read as you. Null: none fits, or several do."""
+  picked: SettingValuePreview
+  required: Boolean!
+  secret: Boolean!
+}
+
 input ManifestInput {
   authors: [String!]! = []
   description: String = null
@@ -1228,6 +1250,7 @@ input ManifestInput {
   repoUrl: String = null
   requirements: [RequirementInput!]! = []
   scopes: [String!]! = []
+  settings: [SettingInput!]! = []
   title: String = null
   version: String!
 }
@@ -1637,6 +1660,11 @@ type Query {
   mandate(id: ID!): Mandate!
 
   """
+  Before createMandate: each setting slot of the manifest and the value the app would read as you.
+  """
+  mandateSettings(manifest: ManifestInput!): [MandateSetting!]!
+
+  """
   Mandates you granted, your app issued, or (as an agent app) you may issue under or did. Org admins see all.
   """
   mandates(filters: MandateFilter, ordering: [MandateOrdering!]! = [], pagination: OffsetPaginationInput): [Mandate!]!
@@ -1999,7 +2027,7 @@ type ServiceRelease {
   version: String!
 }
 
-"""ServiceRelease(id, service, version)"""
+"""ServiceRelease(id, service, version, settings)"""
 input ServiceReleaseFilter {
   AND: ServiceReleaseFilter
   DISTINCT: Boolean
@@ -2011,6 +2039,27 @@ input ServiceReleaseFilter {
 
 input ServiceReleaseOrdering @oneOf {
   id: Ordering
+}
+
+"""A setting slot the app declares (an API key, a license)."""
+input SettingInput {
+  default: String = null
+  description: String = null
+  key: String!
+  kind: String = null
+  optional: Boolean! = false
+  secret: Boolean! = false
+}
+
+"""A setting value, as far as you may see it: never a secret's text."""
+type SettingValuePreview {
+  """A secret value's last characters."""
+  last4: String
+  name: String!
+
+  """The organization's value, not your own."""
+  organizationValue: Boolean!
+  secret: Boolean!
 }
 
 """

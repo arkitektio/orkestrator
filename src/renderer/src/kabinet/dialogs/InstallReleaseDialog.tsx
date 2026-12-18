@@ -38,6 +38,7 @@ import {
 import { splitByMandate, useMandateStatuses } from "../lib/mandates";
 import { DeployReleaseDialog } from "./DeployReleaseDialog";
 import { NoPluginEngine, Section } from "./parts";
+import { ReleaseSecrets, useReleaseSecrets } from "./ReleaseSecrets";
 
 /**
  * Which deployer app may start the release as you. One is a line; several
@@ -206,6 +207,8 @@ export const InstallReleaseDialog = (
   const [another, setAnother] = useState(false);
 
   const release = data?.release;
+  // Refused by lok while a required setting has no value: asked before, not after.
+  const secrets = useReleaseSecrets(release);
   // Awaited, a deployer already found none it may use: a new one is made.
   // Only approvals whose lok mandate still works count: one that expired or
   // was withdrawn in lok still reads "active" here, and is authorized anew.
@@ -353,6 +356,7 @@ export const InstallReleaseDialog = (
       ) : (
         <>
           <Review release={release} />
+          <ReleaseSecrets secrets={secrets} />
 
           {agent && (
             <Section title="Limits">
@@ -434,7 +438,7 @@ export const InstallReleaseDialog = (
             <Button variant="outline" onClick={() => closeDialog()} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={() => void submit()} disabled={busy || !agent || maxClientsInvalid}>
+            <Button onClick={() => void submit()} disabled={busy || !agent || maxClientsInvalid || secrets.blocked || secrets.loading}>
               <ShieldCheck />
               {busy ? "Authorizing…" : "Authorize"}
             </Button>

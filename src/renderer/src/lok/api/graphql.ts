@@ -1001,6 +1001,24 @@ export enum MandateRevocation {
   Superseded = 'SUPERSEDED'
 }
 
+/** A setting slot of an app you would mandate, and what Lok binds it to for you. */
+export type MandateSetting = {
+  __typename?: 'MandateSetting';
+  /** Several values fit, so none is bound: keep one of that kind. */
+  ambiguous: Scalars['Boolean']['output'];
+  /** Required and unbound: createMandate is refused until a value fits. */
+  blocks: Scalars['Boolean']['output'];
+  /** How many of your usable values fit the slot. */
+  candidates: Scalars['Int']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  key: Scalars['String']['output'];
+  kind?: Maybe<Scalars['String']['output']>;
+  /** The value the app will read as you. Null: none fits, or several do. */
+  picked?: Maybe<SettingValuePreview>;
+  required: Scalars['Boolean']['output'];
+  secret: Scalars['Boolean']['output'];
+};
+
 export type ManifestInput = {
   authors?: Array<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -1016,6 +1034,7 @@ export type ManifestInput = {
   repoUrl?: InputMaybe<Scalars['String']['input']>;
   requirements?: Array<RequirementInput>;
   scopes?: Array<Scalars['String']['input']>;
+  settings?: Array<SettingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
   version: Scalars['String']['input'];
 };
@@ -1623,6 +1642,8 @@ export type Query = {
   layer: Layer;
   layers: Array<Layer>;
   mandate: Mandate;
+  /** Before createMandate: each setting slot of the manifest and the value the app would read as you. */
+  mandateSettings: Array<MandateSetting>;
   /** Mandates you granted, your app issued, or (as an agent app) you may issue under or did. Org admins see all. */
   mandates: Array<Mandate>;
   me: User;
@@ -1784,6 +1805,11 @@ export type QueryLayersArgs = {
 
 export type QueryMandateArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryMandateSettingsArgs = {
+  manifest: ManifestInput;
 };
 
 
@@ -2204,7 +2230,7 @@ export type ServiceReleaseInstancesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
-/** ServiceRelease(id, service, version) */
+/** ServiceRelease(id, service, version, settings) */
 export type ServiceReleaseFilter = {
   AND?: InputMaybe<ServiceReleaseFilter>;
   DISTINCT?: InputMaybe<Scalars['Boolean']['input']>;
@@ -2216,6 +2242,27 @@ export type ServiceReleaseFilter = {
 
 export type ServiceReleaseOrdering =
   { id: Ordering; };
+
+/** A setting slot the app declares (an API key, a license). */
+export type SettingInput = {
+  default?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  key: Scalars['String']['input'];
+  kind?: InputMaybe<Scalars['String']['input']>;
+  optional?: Scalars['Boolean']['input'];
+  secret?: Scalars['Boolean']['input'];
+};
+
+/** A setting value, as far as you may see it: never a secret's text. */
+export type SettingValuePreview = {
+  __typename?: 'SettingValuePreview';
+  /** A secret value's last characters. */
+  last4?: Maybe<Scalars['String']['output']>;
+  name: Scalars['String']['output'];
+  /** The organization's value, not your own. */
+  organizationValue: Scalars['Boolean']['output'];
+  secret: Scalars['Boolean']['output'];
+};
 
 /** One collaboration a collaboration invite grants, by its key, with the roles that hold inside it. */
 export type SharedCollaboration = {
@@ -3247,6 +3294,13 @@ export type StandingMandateQueryVariables = Exact<{
 
 
 export type StandingMandateQuery = { __typename?: 'Query', mandates: Array<{ __typename?: 'Mandate', id: string }> };
+
+export type MandateSettingsQueryVariables = Exact<{
+  manifest: ManifestInput;
+}>;
+
+
+export type MandateSettingsQuery = { __typename?: 'Query', mandateSettings: Array<{ __typename?: 'MandateSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, required: boolean, candidates: number, ambiguous: boolean, blocks: boolean, picked?: { __typename?: 'SettingValuePreview', name: string, secret: boolean, last4?: string | null, organizationValue: boolean } | null }> };
 
 export type TeamMembersQueryVariables = Exact<{
   organization: Scalars['ID']['input'];
@@ -6263,6 +6317,54 @@ export function useStandingMandateLazyQuery(baseOptions?: ApolloReactHooks.LazyQ
 export type StandingMandateQueryHookResult = ReturnType<typeof useStandingMandateQuery>;
 export type StandingMandateLazyQueryHookResult = ReturnType<typeof useStandingMandateLazyQuery>;
 export type StandingMandateQueryResult = Apollo.QueryResult<StandingMandateQuery, StandingMandateQueryVariables>;
+export const MandateSettingsDocument = gql`
+    query MandateSettings($manifest: ManifestInput!) {
+  mandateSettings(manifest: $manifest) {
+    key
+    kind
+    description
+    secret
+    required
+    candidates
+    ambiguous
+    blocks
+    picked {
+      name
+      secret
+      last4
+      organizationValue
+    }
+  }
+}
+    `;
+
+/**
+ * __useMandateSettingsQuery__
+ *
+ * To run a query within a React component, call `useMandateSettingsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMandateSettingsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMandateSettingsQuery({
+ *   variables: {
+ *      manifest: // value for 'manifest'
+ *   },
+ * });
+ */
+export function useMandateSettingsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<MandateSettingsQuery, MandateSettingsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MandateSettingsQuery, MandateSettingsQueryVariables>(MandateSettingsDocument, options);
+      }
+export function useMandateSettingsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MandateSettingsQuery, MandateSettingsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MandateSettingsQuery, MandateSettingsQueryVariables>(MandateSettingsDocument, options);
+        }
+export type MandateSettingsQueryHookResult = ReturnType<typeof useMandateSettingsQuery>;
+export type MandateSettingsLazyQueryHookResult = ReturnType<typeof useMandateSettingsLazyQuery>;
+export type MandateSettingsQueryResult = Apollo.QueryResult<MandateSettingsQuery, MandateSettingsQueryVariables>;
 export const TeamMembersDocument = gql`
     query TeamMembers($organization: ID!, $filters: MembershipFilter, $offset: Int! = 0, $limit: Int!) {
   organization(id: $organization) {

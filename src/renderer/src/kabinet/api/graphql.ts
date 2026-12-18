@@ -441,8 +441,10 @@ export type AskBlokInput = {
   vocab: Scalars['Int']['input'];
 };
 
-/** What a file an agent brings with it is: a 3D model (a binary glTF file) or an image (PNG, JPEG or WebP). */
+/** What a file an agent brings with it is: a 3D model (a binary glTF file), an image (PNG, JPEG or WebP), a CAD file to make a part from (STEP, STL or 3MF: downloaded, never drawn), or a frame (one self-contained HTML file a `<Frame>` runs sandboxed). */
 export enum AssetKind {
+  Cad = 'CAD',
+  Frame = 'FRAME',
   Image = 'IMAGE',
   Model_3D = 'MODEL_3D'
 }
@@ -2007,6 +2009,7 @@ export type InspectionInput = {
   implementations: Array<ImplementationInput>;
   locks: Array<LockImplementationInput>;
   requirements: Array<RequirementInput>;
+  settings?: Array<SettingInput>;
   size?: InputMaybe<Scalars['Int']['input']>;
   specVersion: Scalars['String']['input'];
   states: Array<StateImplementationInput>;
@@ -2945,7 +2948,7 @@ export type Release = {
   logo?: Maybe<Scalars['String']['output']>;
   /** The release's logo: the LOGO blok of the first of its flavours that brings one. */
   logoBlok?: Maybe<FlavourBlok>;
-  /** The subject manifest to pre-authorize in lok (createMandate): identifier, version, scopes and the union of flavour requirements. */
+  /** The subject manifest to pre-authorize in lok (createMandate): identifier, version, scopes, and the union of flavour requirements and settings. */
   mandateManifest: Scalars['UntypedParams']['output'];
   /** The display name of this release, in the form 'identifier:version'. */
   name: Scalars['String']['output'];
@@ -2957,6 +2960,8 @@ export type Release = {
   revision?: Maybe<Scalars['String']['output']>;
   /** The OAuth2 scopes this release requires. */
   scopes: Array<Scalars['String']['output']>;
+  /** The settings the release's flavours read from Lok, by key: secrets among them are read as whoever installs it. */
+  settings: Array<ReleaseSetting>;
   /** The semantic version of this release. */
   version: Scalars['String']['output'];
 };
@@ -3066,6 +3071,23 @@ export type ReleaseOrder =
   |  { createdAt?: never; id: Ordering; releasedAt?: never; version?: never; }
   |  { createdAt?: never; id?: never; releasedAt: Ordering; version?: never; }
   |  { createdAt?: never; id?: never; releasedAt?: never; version: Ordering; };
+
+/** A value the app reads from Lok at run time (an API key, a license), bound when it is approved or installed. */
+export type ReleaseSetting = {
+  __typename?: 'ReleaseSetting';
+  /** Shown to the user. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Whether the app brings a value of its own. */
+  hasDefault: Scalars['Boolean']['output'];
+  /** The key the app looks the value up by. */
+  key: Scalars['String']['output'];
+  /** What the value is: a value of this kind is bound to it. */
+  kind?: Maybe<Scalars['String']['output']>;
+  /** Whether the app still runs without it. */
+  optional: Scalars['Boolean']['output'];
+  /** A secret (an API key, a license) the app reads as you. */
+  secret: Scalars['Boolean']['output'];
+};
 
 /** A blok a GitHub repository publishes on its own, in its `.arkitekt/bloks.yaml`. Read when its repository is scanned; nothing of it runs here. It is installed by copying it into rekuest as a custom blok (`installInput`), which keeps its `origin`. */
 export type RepoBlok = {
@@ -3410,6 +3432,16 @@ export type ServiceCount = {
   apps: Scalars['Int']['output'];
   /** The service, e.g. `live.arkitekt.mikro`. */
   service: Scalars['String']['output'];
+};
+
+/** A value the app needs at run time (an API key), set by the user in Lok. */
+export type SettingInput = {
+  default?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  key: Scalars['String']['input'];
+  kind?: InputMaybe<Scalars['String']['input']>;
+  optional?: Scalars['Boolean']['input'];
+  secret?: Scalars['Boolean']['input'];
 };
 
 /** Put what a workflow created in a collaboration, as it is now */
@@ -3768,7 +3800,7 @@ export type ReleaseApprovalFragment = (
 export type ApprovableReleaseFragment = { __typename?: 'Release', id: string, name: string, version: string, logo?: string | null, originalLogo?: string | null, scopes: Array<string>, approvalDigest: string, digestPinned: boolean, mandateManifest: any, logoBlok?: (
     { __typename?: 'FlavourBlok' }
     & KabinetLogoBlokFragment
-  ) | null, app: { __typename?: 'App', id: string, identifier: string, embedding?: any | null }, flavours: Array<{ __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, image: { __typename?: 'DockerImage', imageString: string }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }> }>, approvals: Array<(
+  ) | null, settings: Array<{ __typename?: 'ReleaseSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, optional: boolean, hasDefault: boolean }>, app: { __typename?: 'App', id: string, identifier: string, embedding?: any | null }, flavours: Array<{ __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, image: { __typename?: 'DockerImage', imageString: string }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }> }>, approvals: Array<(
     { __typename?: 'ReleaseApproval' }
     & ListReleaseApprovalFragment
   )> };
@@ -5135,6 +5167,14 @@ export const ApprovableReleaseFragmentDoc = gql`
   approvalDigest
   digestPinned
   mandateManifest
+  settings {
+    key
+    kind
+    description
+    secret
+    optional
+    hasDefault
+  }
   app {
     id
     identifier
