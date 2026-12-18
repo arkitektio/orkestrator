@@ -13,3 +13,21 @@ query PreflightDeleteFitSpec($id: ID!) {
     }
   }
 }
+
+query GetFittedModel($id: ID!) {
+  neuronModel(id: $id) {
+    ...FittedModel
+  }
+}
+
+# Every fit run with a spec, with the steps each tried: the spec page's loss curves.
+query GetFitSpecHistories($id: ID!) {
+  fitSpec(id: $id) {
+    id
+    fitRuns {
+      model {
+        ...FittedModel
+      }
+    }
+  }
+}

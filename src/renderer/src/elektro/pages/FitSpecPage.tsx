@@ -4,6 +4,7 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { ElektroFitSpec, ElektroNeuronModel } from "@/core/linkers";
 import { formatQuantityText } from "@/core/util/units";
 import { BoundsTransform, DetailFitSpecFragment, useGetFitSpecQuery } from "../api/graphql";
+import { FitLossCurves } from "../components/fitspec/FitHistoryView";
 import NeuronModelCard from "../components/cards/NeuronModelCard";
 import { Fact } from "../components/sidebars/sidebarParts";
 import { ELEKTRO_HELP } from "../help";
@@ -96,7 +97,10 @@ export const FitSpecPage = asDetailQueryRoute(useGetFitSpecQuery, ({ data }) => 
 
         <HomeSection title="Fitted with it">
           {spec.fitRuns.length > 0 ? (
-            <FitRuns runs={spec.fitRuns} />
+            <div className="flex flex-col gap-4">
+              <FitLossCurves specId={spec.id} />
+              <FitRuns runs={spec.fitRuns} />
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">
               Nothing yet. Run a fit from the action button above; it publishes the fitted model here.

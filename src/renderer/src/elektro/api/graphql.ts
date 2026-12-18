@@ -8097,6 +8097,73 @@ export type FileFragment = { __typename?: 'File', id: string, name: string, size
 
 export type ListFileFragment = { __typename?: 'File', id: string, name: string, size?: number | null, contentType?: string | null, creator: { __typename?: 'User', sub: string } };
 
+export type FitTableFragment = { __typename?: 'TableDataset', id: string, name: string, store: { __typename?: 'ParquetStore', id: string }, columns: Array<{ __typename?: 'Column', id: string, order: number, name: string, longName?: string | null, unit?: Unit | null, axisType?: AxisType | null }> };
+
+export type FittedModelFragment = { __typename?: 'NeuronModel', id: string, name: string, derivedFrom: Array<{ __typename?: 'AffineTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'ByDimensionTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'FieldTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'IdentityTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'MapAxisTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'RotationTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'ScaleTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'SequenceTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'TranslationTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null } | { __typename?: 'UnmappableTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null, output?: { __typename?: 'CoordinateSystem', id: string, residents: Array<{ __typename?: 'AnnotationCollection', id: string, name: string } | { __typename?: 'ArrayDataset', id: string, name: string } | { __typename?: 'DataArray' } | (
+        { __typename?: 'FitSpec' }
+        & FitSpecFragment
+      ) | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset', id: string, name: string } | (
+        { __typename?: 'TableDataset' }
+        & FitTableFragment
+      )> } | null }>, derivedInto: Array<{ __typename?: 'AnnotationCollection' } | { __typename?: 'ArrayDataset', id: string, name: string, experiments: Array<{ __typename?: 'Experiment', id: string, name: string }> } | { __typename?: 'DataArray' } | { __typename?: 'FitSpec' } | { __typename?: 'Lens' } | { __typename?: 'NeuronModel' } | { __typename?: 'SparseDataset' } | (
+    { __typename?: 'TableDataset' }
+    & FitTableFragment
+  )> };
+
 export type FreeValueFragment = { __typename?: 'FreeValue', kind: FitTargetKind, cell?: string | null, compartment?: string | null, mechanism?: string | null, param?: string | null, end?: LinearEnd | null, section?: string | null, sectionField?: SectionField | null, modelField?: ModelField | null, ion?: string | null, ionField?: IonField | null, bounds: { __typename?: 'Bounds', lower: GenericQuantity, upper: GenericQuantity, transform: BoundsTransform } };
 
 export type FitSpecFragment = { __typename?: 'FitSpec', id: string, name: string, description?: string | null, createdAt: any, free: Array<(
@@ -8243,7 +8310,7 @@ export type DetailNeuronModelFragment = (
   )>, fitSpecs: Array<(
     { __typename?: 'FitSpec' }
     & FitSpecFragment
-  )> }
+  )>, derivedFrom: Array<{ __typename?: 'AffineTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'ByDimensionTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'FieldTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'IdentityTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'MapAxisTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'RotationTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'ScaleTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'SequenceTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'TranslationTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null } | { __typename?: 'UnmappableTransformation', id: string, fit?: { __typename?: 'Fit', optimizer: string, loss: number, steps: number } | null }> }
   & MorphologyModelFragment
 );
 
@@ -9010,6 +9077,26 @@ export type PreflightDeleteFitSpecQueryVariables = Exact<{
 
 
 export type PreflightDeleteFitSpecQuery = { __typename?: 'Query', preflightDeleteFitSpec: { __typename?: 'FitSpecDeletePreflight', target: string, unlinked: Array<{ __typename?: 'NeuronModel', id: string, name: string }> } };
+
+export type GetFittedModelQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetFittedModelQuery = { __typename?: 'Query', neuronModel: (
+    { __typename?: 'NeuronModel' }
+    & FittedModelFragment
+  ) };
+
+export type GetFitSpecHistoriesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetFitSpecHistoriesQuery = { __typename?: 'Query', fitSpec: { __typename?: 'FitSpec', id: string, fitRuns: Array<{ __typename?: 'FitRun', model: (
+        { __typename?: 'NeuronModel' }
+        & FittedModelFragment
+      ) }> } };
 
 export type HomePageQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -10018,6 +10105,74 @@ export const FitSpecFragmentDoc = gql`
   }
 }
     ${FreeValueFragmentDoc}`;
+export const FitTableFragmentDoc = gql`
+    fragment FitTable on TableDataset {
+  id
+  name
+  store {
+    id
+  }
+  columns {
+    id
+    order
+    name
+    longName
+    unit
+    axisType
+  }
+}
+    `;
+export const FittedModelFragmentDoc = gql`
+    fragment FittedModel on NeuronModel {
+  id
+  name
+  derivedFrom {
+    id
+    fit {
+      optimizer
+      loss
+      steps
+    }
+    output {
+      id
+      residents {
+        ... on FitSpec {
+          ...FitSpec
+        }
+        ... on TableDataset {
+          ...FitTable
+        }
+        ... on ArrayDataset {
+          id
+          name
+        }
+        ... on SparseDataset {
+          id
+          name
+        }
+        ... on AnnotationCollection {
+          id
+          name
+        }
+      }
+    }
+  }
+  derivedInto {
+    ... on TableDataset {
+      ...FitTable
+    }
+    ... on ArrayDataset {
+      id
+      name
+      experiments {
+        id
+        name
+      }
+    }
+  }
+}
+    ${FitSpecFragmentDoc}
+${FitTableFragmentDoc}`;
 export const ListNeuronModelFragmentDoc = gql`
     fragment ListNeuronModel on NeuronModel {
   id
@@ -10435,6 +10590,14 @@ export const DetailNeuronModelFragmentDoc = gql`
   }
   fitSpecs {
     ...FitSpec
+  }
+  derivedFrom {
+    id
+    fit {
+      optimizer
+      loss
+      steps
+    }
   }
 }
     ${MorphologyModelFragmentDoc}
@@ -12880,6 +13043,81 @@ export function usePreflightDeleteFitSpecLazyQuery(baseOptions?: ApolloReactHook
 export type PreflightDeleteFitSpecQueryHookResult = ReturnType<typeof usePreflightDeleteFitSpecQuery>;
 export type PreflightDeleteFitSpecLazyQueryHookResult = ReturnType<typeof usePreflightDeleteFitSpecLazyQuery>;
 export type PreflightDeleteFitSpecQueryResult = Apollo.QueryResult<PreflightDeleteFitSpecQuery, PreflightDeleteFitSpecQueryVariables>;
+export const GetFittedModelDocument = gql`
+    query GetFittedModel($id: ID!) {
+  neuronModel(id: $id) {
+    ...FittedModel
+  }
+}
+    ${FittedModelFragmentDoc}`;
+
+/**
+ * __useGetFittedModelQuery__
+ *
+ * To run a query within a React component, call `useGetFittedModelQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetFittedModelQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetFittedModelQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetFittedModelQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetFittedModelQuery, GetFittedModelQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetFittedModelQuery, GetFittedModelQueryVariables>(GetFittedModelDocument, options);
+      }
+export function useGetFittedModelLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetFittedModelQuery, GetFittedModelQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetFittedModelQuery, GetFittedModelQueryVariables>(GetFittedModelDocument, options);
+        }
+export type GetFittedModelQueryHookResult = ReturnType<typeof useGetFittedModelQuery>;
+export type GetFittedModelLazyQueryHookResult = ReturnType<typeof useGetFittedModelLazyQuery>;
+export type GetFittedModelQueryResult = Apollo.QueryResult<GetFittedModelQuery, GetFittedModelQueryVariables>;
+export const GetFitSpecHistoriesDocument = gql`
+    query GetFitSpecHistories($id: ID!) {
+  fitSpec(id: $id) {
+    id
+    fitRuns {
+      model {
+        ...FittedModel
+      }
+    }
+  }
+}
+    ${FittedModelFragmentDoc}`;
+
+/**
+ * __useGetFitSpecHistoriesQuery__
+ *
+ * To run a query within a React component, call `useGetFitSpecHistoriesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetFitSpecHistoriesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetFitSpecHistoriesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetFitSpecHistoriesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetFitSpecHistoriesQuery, GetFitSpecHistoriesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetFitSpecHistoriesQuery, GetFitSpecHistoriesQueryVariables>(GetFitSpecHistoriesDocument, options);
+      }
+export function useGetFitSpecHistoriesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetFitSpecHistoriesQuery, GetFitSpecHistoriesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetFitSpecHistoriesQuery, GetFitSpecHistoriesQueryVariables>(GetFitSpecHistoriesDocument, options);
+        }
+export type GetFitSpecHistoriesQueryHookResult = ReturnType<typeof useGetFitSpecHistoriesQuery>;
+export type GetFitSpecHistoriesLazyQueryHookResult = ReturnType<typeof useGetFitSpecHistoriesLazyQuery>;
+export type GetFitSpecHistoriesQueryResult = Apollo.QueryResult<GetFitSpecHistoriesQuery, GetFitSpecHistoriesQueryVariables>;
 export const HomePageDocument = gql`
     query HomePage {
   experiments: experiments(pagination: {limit: 1}, ordering: [{createdAt: DESC}]) {

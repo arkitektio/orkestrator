@@ -1,6 +1,7 @@
 /** Shared pieces of the mechanism panels: number formatting, line plots, legends, number fields. */
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/core/ui/chart";
 import { Input } from "@/core/ui/input";
+import { cn } from "@/core/util/utils";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 
@@ -18,7 +19,8 @@ export const sequential = (k: number, n: number) => `oklch(${0.35 + (0.5 * k) / 
 const configOf = (keys: { key: string; label: string; color: string }[]): ChartConfig =>
   Object.fromEntries(keys.map(({ key, label, color }) => [key, { label, color }]));
 
-export type Series = { key: string; label: string; color: string; dashed?: boolean };
+/** One line of a plot; `points` draws its values as dots without joining them. */
+export type Series = { key: string; label: string; color: string; dashed?: boolean; points?: boolean };
 
 export const Plot = ({
   data,
@@ -29,6 +31,8 @@ export const Plot = ({
   logY = false,
   zeroLine = false,
   xMarks = [],
+  className = "h-56",
+  onPick,
 }: {
   data: Record<string, number | null>[];
   x: string;
@@ -39,11 +43,26 @@ export const Plot = ({
   zeroLine?: boolean;
   /** Vertical marks (a switch, a singularity), drawn dashed in their colour. */
   xMarks?: { x: number; color: string; label?: string }[];
+  /** The plot's height. */
+  className?: string;
+  /** A click in the plot, with the x value it landed on. */
+  onPick?: (x: number) => void;
 }) => (
   <div className="flex min-w-0 flex-col gap-1">
     <span className="text-xs text-muted-foreground">{yLabel}</span>
-    <ChartContainer config={configOf(series)} className="aspect-auto h-56 w-full">
-      <LineChart data={data} margin={{ left: 4, right: 12, top: 4, bottom: 16 }}>
+    <ChartContainer config={configOf(series)} className={cn("aspect-auto w-full", className)}>
+      <LineChart
+        data={data}
+        margin={{ left: 4, right: 12, top: 4, bottom: 16 }}
+        className={onPick && "cursor-pointer"}
+        onClick={
+          onPick &&
+          ((state) => {
+            const x = Number(state?.activeLabel);
+            if (state?.activeLabel !== undefined && Number.isFinite(x)) onPick(x);
+          })
+        }
+      >
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey={x}
@@ -72,8 +91,8 @@ export const Plot = ({
             key={s.key}
             dataKey={s.key}
             stroke={`var(--color-${s.key})`}
-            dot={false}
-            strokeWidth={1.5}
+            dot={s.points ? { r: 4, fill: `var(--color-${s.key})`, strokeWidth: 0 } : false}
+            strokeWidth={s.points ? 0 : 1.5}
             strokeDasharray={s.dashed ? "5 3" : undefined}
             isAnimationActive={false}
             connectNulls={false}
@@ -88,10 +107,14 @@ export const Legend = ({ series }: { series: Series[] }) => (
   <div className="flex flex-wrap gap-3">
     {series.map((s) => (
       <span key={s.key} className="flex items-center gap-1 font-mono text-xs">
-        <span
-          className="h-0 w-3 border-t-2"
-          style={{ borderColor: s.color, borderStyle: s.dashed ? "dashed" : "solid" }}
-        />
+        {s.points ? (
+          <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
+        ) : (
+          <span
+            className="h-0 w-5 border-t-2"
+            style={{ borderColor: s.color, borderStyle: s.dashed ? "dashed" : "solid" }}
+          />
+        )}
         {s.label}
       </span>
     ))}

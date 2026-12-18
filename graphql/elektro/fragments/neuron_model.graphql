@@ -189,6 +189,16 @@ fragment DetailNeuronModel on NeuronModel {
   fitSpecs {
     ...FitSpec
   }
+  # Whether the model was fitted: the Fit tab asks for the rest itself. `fit` has no id, so it
+  # names the same fields as FittedModel, or the two queries would overwrite each other.
+  derivedFrom {
+    id
+    fit {
+      optimizer
+      loss
+      steps
+    }
+  }
 }
 
 # One run: its clock and the datasets timed onto it. Shared by the model's

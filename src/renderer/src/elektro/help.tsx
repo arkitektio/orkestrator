@@ -145,6 +145,8 @@ export const ELEKTRO_HELP = {
         <>Press <b>Edit</b> to open the model in the editor, or <b>Export</b> to save it as a file.</>,
         <>Open the <b>Info</b> tab and press <b>Open on timeline</b> on a session to see the traces of that simulation run.</>,
         <>To fit the model, open the <b>Fit specs</b> tab and press <b>New</b>. Click sections in the viewer and switch on the values a fit may change, each with bounds; what you chose stays lit. Name the spec and press <b>Save</b>.</>,
+        <>On a model a fit made, open the <b>Fit</b> tab to see the steps it tried. Drag the slider, or click in the loss plot, to see the values at that step and what the model answered with them.</>,
+        <>If the fit kept traces, they are at the bottom of the <b>Fit</b> tab, on top of each other. Press <b>Open on timeline</b> to see them large.</>,
       ]}
       tips={[
         <>The gear at the bottom right of the viewer holds <b>Save screenshot</b> and the switches for the scale bar, grid and camera behaviour.</>,
@@ -158,7 +160,7 @@ export const ELEKTRO_HELP = {
       intro="One fit spec: the values of a neuron model a fit may change, each within bounds, and the models fitted with it."
       steps={[
         <>Press the action button at the top and pick a fit, such as <b>Fit to an f–I curve</b>, to run it with this spec; it asks for its target.</>,
-        <>Open a model under <b>Fitted with it</b> to see the fitted values; the card says how the fit ended.</>,
+        <>Open a model under <b>Fitted with it</b> to see the fitted values; the card says how the fit ended. The plots above it compare the loss of fits with the same loss and target, the newest five each.</>,
       ]}
       tips={[
         <>A spec belongs to one model and stays as it is. To fit other values, make a new spec on the model page.</>,

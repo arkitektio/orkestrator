@@ -5,6 +5,7 @@ import {
   type PlotScope,
   type PlotScopeSpec,
 } from "@/core/data/plot/scope/PlotScopeProvider";
+import type { LayoutMode } from "@/core/data/plot/stores/viewer/layoutSlice";
 import type { TimeWindow } from "@/core/data/plot/stores/rangeStore";
 import { ExperimentSystemHost } from "./ExperimentSystemHost";
 import { MIN_VISIBLE_SAMPLES } from "./experimentSystem";
@@ -57,6 +58,7 @@ export const ExperimentSceneProvider = ({
   placementErrors,
   initialRange,
   annotatable = true,
+  layoutMode,
   children,
 }: {
   experiment: SceneSource | null | undefined;
@@ -65,6 +67,8 @@ export const ExperimentSceneProvider = ({
    * an experiment read-only passes false and the drawing modes are not offered.
    */
   annotatable?: boolean;
+  /** The row layout it opens in; a row per layer when left out. */
+  layoutMode?: LayoutMode;
   /** The scene query's GraphQL errors — read, not discarded (see placementErrors.ts). */
   placementErrors?: readonly GraphQLErrorLike[] | null;
   /** A window restored from the URL, applied when the scope is built. */
@@ -98,9 +102,10 @@ export const ExperimentSceneProvider = ({
         plot.getState().syncLayers(folded.layers, typedRaw(folded.rawLayers), folded.worldSpan),
       minVisibleSamples: MIN_VISIBLE_SAMPLES,
       featureSlices: FEATURE_SLICES,
+      layoutMode,
       System,
     }),
-    [],
+    [layoutMode],
   );
 
   return (

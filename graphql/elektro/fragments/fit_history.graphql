@@ -1,0 +1,68 @@
+# A table a fit reads or writes: its target curve, or the steps it tried. Read in the browser.
+fragment FitTable on TableDataset {
+  id
+  name
+  store {
+    id
+  }
+  columns {
+    id
+    order
+    name
+    longName
+    unit
+    axisType
+  }
+}
+
+# A fitted model's fit. The edges name its spec and every dataset its loss compared it to; what
+# was computed from it holds the steps it tried (a table, found by its columns) and the runs the
+# fitter kept (array datasets, drawn by an experiment). See elektro/lib/fitHistory.ts.
+fragment FittedModel on NeuronModel {
+  id
+  name
+  derivedFrom {
+    id
+    fit {
+      optimizer
+      loss
+      steps
+    }
+    output {
+      id
+      residents {
+        ... on FitSpec {
+          ...FitSpec
+        }
+        ... on TableDataset {
+          ...FitTable
+        }
+        ... on ArrayDataset {
+          id
+          name
+        }
+        ... on SparseDataset {
+          id
+          name
+        }
+        ... on AnnotationCollection {
+          id
+          name
+        }
+      }
+    }
+  }
+  derivedInto {
+    ... on TableDataset {
+      ...FitTable
+    }
+    ... on ArrayDataset {
+      id
+      name
+      experiments {
+        id
+        name
+      }
+    }
+  }
+}
