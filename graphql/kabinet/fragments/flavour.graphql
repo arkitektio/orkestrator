@@ -52,6 +52,7 @@ fragment Flavour on Flavour {
   requirements {
     key
     service
+    version
     optional
     description
   }

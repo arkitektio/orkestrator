@@ -4,19 +4,13 @@ import { Input } from "@/core/ui/input";
 import Timestamp from "@/core/ui/timestamp";
 import { KabinetDefinition, KabinetFlavour, KabinetRelease } from "@/core/linkers";
 import { Boxes, Container, GitBranch, KeyRound, Plug, Tag } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { appGradient } from "./AppIcon";
 import { SelectorBadges } from "./store/StoreParts";
 import { StoreDefinition } from "./store/storeModel";
 import { StoreFlavourFragment } from "../api/graphql";
-
-/** The parts of a requirement these panels read. */
-export interface TabRequirement {
-  key: string;
-  service: string;
-  optional: boolean;
-  description?: string | null;
-}
+import { useGrantedHub } from "../lib/compatibility";
+import { HubCompatibility, type MatrixFlavour } from "./HubCompatibility";
 
 /**
  * The panels an app, a release and a flavour all show.
@@ -180,36 +174,19 @@ export const AccessTab = ({
   flavours,
   scopes,
 }: {
-  flavours: readonly { requirements: readonly TabRequirement[] }[];
+  flavours: readonly MatrixFlavour[];
   scopes: readonly string[];
 }) => {
-  // One service listed once, however many flavours ask for it.
-  const requirements = useMemo(() => {
-    const seen = new Map<string, TabRequirement>();
-    flavours.flatMap((f) => f.requirements).forEach((r) => seen.set(r.key, r));
-    return [...seen.values()];
-  }, [flavours]);
+  // What the hub this session was granted into runs, to match the services against.
+  const hub = useGrantedHub();
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2 md:col-span-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold">
           <Plug className="size-4" /> Services it talks to
         </h4>
-        {requirements.length === 0 && (
-          <p className="text-xs text-muted-foreground">No service requirements.</p>
-        )}
-        {requirements.map((requirement) => (
-          <div key={requirement.key} className="rounded-xl border bg-card p-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">{requirement.service}</span>
-              {requirement.optional && <Badge variant="outline">optional</Badge>}
-            </div>
-            {requirement.description && (
-              <p className="text-xs text-muted-foreground">{requirement.description}</p>
-            )}
-          </div>
-        ))}
+        <HubCompatibility flavours={flavours} hub={hub} />
       </section>
       <section className="flex flex-col gap-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold">

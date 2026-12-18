@@ -18,6 +18,9 @@ import {
   type CollaborationLinksQueryVariables,
   type CollaborationLinkFragment,
   CreateMandateDocument,
+  GrantedHubServicesDocument,
+  type GrantedHubServicesQuery,
+  type GrantedHubServicesQueryVariables,
   MandateStatusesDocument,
   type MandateStatusesQuery,
   type MandateStatusesQueryVariables,
@@ -359,6 +362,39 @@ const fileBugReport: OperationHandler = {
   },
 };
 
+/**
+ * `lok.hubServices`: the services the hub this client was granted into runs.
+ * What kabinet matches an app's service requirements against. No args;
+ * answers `{ hub: { id, name, online, reportedAt } | null, services: [{
+ * instanceId, service, name, version, healthy, reason }] }`, read fresh.
+ * `hub` is null for a client bound to no hub. lok lists a hub's instances
+ * only in its health report, so a hub that never reported answers
+ * `reportedAt: null` and no services: unknown, not empty.
+ */
+const hubServices: OperationHandler = {
+  service: "lok",
+  run: async (client) => {
+    const result = await client.query<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>({
+      query: GrantedHubServicesDocument,
+      fetchPolicy: "network-only",
+    });
+    const hub = result.data?.mycontext.hub;
+    if (!hub) return { hub: null, services: [] };
+    const report = hub.latestHealth;
+    return {
+      hub: { id: hub.id, name: hub.name, online: hub.online, reportedAt: report?.createdAt ?? null },
+      services: (report?.instances ?? []).map((entry) => ({
+        instanceId: entry.instance.instanceId,
+        service: entry.instance.release.service.identifier,
+        name: entry.instance.release.service.name,
+        version: entry.instance.release.version,
+        healthy: entry.healthy,
+        reason: entry.reason ?? null,
+      })),
+    };
+  },
+};
+
 export const LOK_OPERATIONS: Record<string, OperationHandler> = {
   "lok.fileBugReport": fileBugReport,
   "lok.shareCollaboration": shareCollaboration,
@@ -369,6 +405,7 @@ export const LOK_OPERATIONS: Record<string, OperationHandler> = {
   "lok.createMandate": createMandate,
   "lok.revokeMandate": revokeMandate,
   "lok.mandateStatus": mandateStatus,
+  "lok.hubServices": hubServices,
   "lok.isMemberOf": isMemberOf,
   "lok.requestMembership": requestMembership,
 };

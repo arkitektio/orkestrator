@@ -30,7 +30,44 @@ Until then the tab opens on the newest room about the object, whoever opened it.
 
 ---
 
+## lok
+
+### The services a hub runs, without its health report (from 2026-12-18)
+
+Kabinet's "Services it talks to" (`kabinet/components/HubCompatibility.tsx`)
+matches an app's flavour requirements against the hub the session was granted
+into (`mycontext.hub`). lok lists a hub's instances only inside its latest
+health report, so a hub that never reported shows "unknown" for every
+service, and an instance missing from one report vanishes from the matrix.
+Ask:
+
+- **`Hub.instances: [ServiceInstance!]!`**: the instances the hub runs, each
+  with `release { version service { identifier } }`, independent of health.
+
+Until then `lok.hubServices` (`lok/operations.ts`) reads them off
+`latestHealth.instances`.
+
 ## mikro
+
+### The derivation key on every lineage tile (from 2026-12-18)
+
+Names are deprecated for derived datasets: a derived container is called by
+its `key` (`DerivationKey`, what the app that made it calls this output:
+`mask`, `stitched`). The lineage canvas (`mikro/components/lineage`) titles
+every tile by `LineageNode.name`, because the walk does not carry the key:
+`LineageNode.key` is the walk's own `<kind>:<id>`. Ask:
+
+- **`LineageNode.derivationKey: DerivationKey`**: the container's `key`,
+  answered in the walk, so a graph of 40 tiles stays one request. `root` on a
+  root; null for a file, a shape, an entity or a kind.
+- The same on **`LineageRef`** and **`MeasuredNode`**, which the "Measured"
+  rows (`MeasuredSection.tsx`) and the derived-data picker
+  (`forms/collaboration/DerivedLineageGraph.tsx`) title by name too.
+
+Once it ships, a derived tile is titled by its key (the step labels, the tab
+label and the "fold all" button with it), and a root (`root`) or a file keeps
+its name. Until then every tile shows its name; the client does not fetch each
+container to read its key.
 
 ### A picture on every lineage tile (from 2026-12-17)
 

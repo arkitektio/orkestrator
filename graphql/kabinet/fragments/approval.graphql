@@ -80,6 +80,7 @@ fragment ApprovableRelease on Release {
     requirements {
       key
       service
+      version
       optional
       description
     }

@@ -3225,6 +3225,11 @@ export type MyHubHealthQuery = { __typename?: 'Query', mycontext: { __typename?:
       & HubHealthFragment
     ) | null } };
 
+export type GrantedHubServicesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GrantedHubServicesQuery = { __typename?: 'Query', mycontext: { __typename?: 'Context', hub?: { __typename?: 'Hub', id: string, name: string, online: boolean, lastSeenAt?: any | null, latestHealth?: { __typename?: 'HubHealthReport', id: string, createdAt: any, instances: Array<{ __typename?: 'InstanceHealth', healthy: boolean, reason?: string | null, instance: { __typename?: 'ServiceInstance', id: string, instanceId: string, release: { __typename?: 'ServiceRelease', id: string, version: string, service: { __typename?: 'Service', id: string, identifier: any, name: string } } } }> } | null } | null } };
+
 export type CollaborationLinksQueryVariables = Exact<{
   collaboration?: InputMaybe<Scalars['ID']['input']>;
 }>;
@@ -6044,6 +6049,66 @@ export function useMyHubHealthLazyQuery(baseOptions?: ApolloReactHooks.LazyQuery
 export type MyHubHealthQueryHookResult = ReturnType<typeof useMyHubHealthQuery>;
 export type MyHubHealthLazyQueryHookResult = ReturnType<typeof useMyHubHealthLazyQuery>;
 export type MyHubHealthQueryResult = Apollo.QueryResult<MyHubHealthQuery, MyHubHealthQueryVariables>;
+export const GrantedHubServicesDocument = gql`
+    query GrantedHubServices {
+  mycontext {
+    hub {
+      id
+      name
+      online
+      lastSeenAt
+      latestHealth {
+        id
+        createdAt
+        instances {
+          healthy
+          reason
+          instance {
+            id
+            instanceId
+            release {
+              id
+              version
+              service {
+                id
+                identifier
+                name
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useGrantedHubServicesQuery__
+ *
+ * To run a query within a React component, call `useGrantedHubServicesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGrantedHubServicesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGrantedHubServicesQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useGrantedHubServicesQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>(GrantedHubServicesDocument, options);
+      }
+export function useGrantedHubServicesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>(GrantedHubServicesDocument, options);
+        }
+export type GrantedHubServicesQueryHookResult = ReturnType<typeof useGrantedHubServicesQuery>;
+export type GrantedHubServicesLazyQueryHookResult = ReturnType<typeof useGrantedHubServicesLazyQuery>;
+export type GrantedHubServicesQueryResult = Apollo.QueryResult<GrantedHubServicesQuery, GrantedHubServicesQueryVariables>;
 export const CollaborationLinksDocument = gql`
     query CollaborationLinks($collaboration: ID) {
   invites(filters: {collaboration: $collaboration}) {

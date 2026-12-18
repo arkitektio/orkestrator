@@ -3800,7 +3800,7 @@ export type ReleaseApprovalFragment = (
 export type ApprovableReleaseFragment = { __typename?: 'Release', id: string, name: string, version: string, logo?: string | null, originalLogo?: string | null, scopes: Array<string>, approvalDigest: string, digestPinned: boolean, mandateManifest: any, logoBlok?: (
     { __typename?: 'FlavourBlok' }
     & KabinetLogoBlokFragment
-  ) | null, settings: Array<{ __typename?: 'ReleaseSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, optional: boolean, hasDefault: boolean }>, app: { __typename?: 'App', id: string, identifier: string, embedding?: any | null }, flavours: Array<{ __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, image: { __typename?: 'DockerImage', imageString: string }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }> }>, approvals: Array<(
+  ) | null, settings: Array<{ __typename?: 'ReleaseSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, optional: boolean, hasDefault: boolean }>, app: { __typename?: 'App', id: string, identifier: string, embedding?: any | null }, flavours: Array<{ __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, image: { __typename?: 'DockerImage', imageString: string }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, version?: string | null, optional: boolean, description?: string | null }> }>, approvals: Array<(
     { __typename?: 'ReleaseApproval' }
     & ListReleaseApprovalFragment
   )> };
@@ -3889,7 +3889,7 @@ export type FlavourFragment = (
   ) | (
     { __typename?: 'RocmSelector' }
     & StoreSelector_RocmSelector_Fragment
-  )>, image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }>, repo?: { __typename?: 'GithubRepo', id: string, name: string, user: string, repo: string, url: string } | null, deployments: Array<(
+  )>, image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, version?: string | null, optional: boolean, description?: string | null }>, repo?: { __typename?: 'GithubRepo', id: string, name: string, user: string, repo: string, url: string } | null, deployments: Array<(
     { __typename?: 'Deployment' }
     & ListDeploymentFragment
   )>, definitions: Array<(
@@ -4428,7 +4428,7 @@ export type StoreRepoBlokFragment = { __typename?: 'RepoBlok', id: string, key: 
 export type ListRepoFragment = { __typename?: 'GithubRepo', id: string, name: string, branch: string, user: string, repo: string, updatedAt: any, flavourCount: number, blokCount: number };
 
 export type RepoFragment = { __typename?: 'GithubRepo', id: string, name: string, branch: string, user: string, repo: string, url: string, issueUrl: string, addedAt: any, updatedAt: any, organization: { __typename?: 'Organization', id: string, identifier: string }, flavours: Array<(
-    { __typename?: 'Flavour', image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }> }
+    { __typename?: 'Flavour', image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, version?: string | null, optional: boolean, description?: string | null }> }
     & ListFlavourFragment
   )>, bloks: Array<(
     { __typename?: 'RepoBlok' }
@@ -4467,7 +4467,7 @@ export type StoreDefinitionFragment = { __typename?: 'Definition', id: string, n
 
 export type StoreBlokFragment = { __typename?: 'FlavourBlok', id: string, flavourId: string, key: string, context: ComponentContext, default: boolean, description?: string | null, hash: string, parseError?: string | null };
 
-export type StoreFlavourFragment = { __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, assets: any, image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, optional: boolean, description?: string | null }>, selectors: Array<(
+export type StoreFlavourFragment = { __typename?: 'Flavour', id: string, name: string, logo?: string | null, originalLogo?: string | null, assets: any, image: { __typename?: 'DockerImage', imageString: string, buildAt: any }, requirements: Array<{ __typename?: 'Requirement', key: string, service: string, version?: string | null, optional: boolean, description?: string | null }>, selectors: Array<(
     { __typename?: 'CPUSelector' }
     & StoreSelector_CpuSelector_Fragment
   ) | (
@@ -5009,6 +5009,7 @@ export const StoreFlavourFragmentDoc = gql`
   requirements {
     key
     service
+    version
     optional
     description
   }
@@ -5191,6 +5192,7 @@ export const ApprovableReleaseFragmentDoc = gql`
     requirements {
       key
       service
+      version
       optional
       description
     }
@@ -6102,6 +6104,7 @@ export const FlavourFragmentDoc = gql`
   requirements {
     key
     service
+    version
     optional
     description
   }
@@ -6306,6 +6309,7 @@ export const RepoFragmentDoc = gql`
     requirements {
       key
       service
+      version
       optional
       description
     }

@@ -35,6 +35,7 @@ fragment Repo on GithubRepo {
     requirements {
       key
       service
+      version
       optional
       description
     }
