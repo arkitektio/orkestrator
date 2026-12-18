@@ -1,3 +1,11 @@
+# [8.81.0](https://github.com/arkitektio/orkestrator/compare/v8.80.0...v8.81.0) (2026-12-18)
+
+
+### Features
+
+* **kabinet:** show whether the hub you are signed in to can run an app's flavours ([60db37a](https://github.com/arkitektio/orkestrator/commit/60db37ad0989a9e4ab6827db18fb57e268ab8bfb))
+* **mikro:** Ctrl+Shift+1…0 shows only that layer in a scene, and again brings the others back ([d97f243](https://github.com/arkitektio/orkestrator/commit/d97f243efb36df7714904b82ebe73b7176c06aed))
+
 # [8.80.0](https://github.com/arkitektio/orkestrator/compare/v8.79.0...v8.80.0) (2026-12-18)
 
 
