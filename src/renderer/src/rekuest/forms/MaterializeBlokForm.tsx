@@ -88,6 +88,11 @@ export const MaterializeBlokForm = (
       minViableInstances: dependency.minViableInstances ?? null,
       maxViableInstances: dependency.maxViableInstances ?? null,
       singular: dependency.singular ?? true,
+      // A blok's agents use their own names.
+      slots: [],
+      actionDependencies: [],
+      stateDependencies: [],
+      locks: [],
     }),
   );
 
