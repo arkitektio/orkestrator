@@ -1,3 +1,17 @@
+# [8.78.0](https://github.com/arkitektio/orkestrator/compare/v8.77.0...v8.78.0) (2026-12-18)
+
+
+### Features
+
+* **rekuest:** a picked agent's actions, states and locks under the names the workflow uses: a row for each it lacks by that name ([fe5959e](https://github.com/arkitektio/orkestrator/commit/fe5959e2f6601e726b193c83f299bc6ab891324a))
+* **rekuest:** a picked agent's slots under the names the workflow uses: one row per name, the same name by default ([dd6ccf6](https://github.com/arkitektio/orkestrator/commit/dd6ccf6db61d9e93133f106d875bbea279b4f9e3))
+* **rekuest:** running a task again keeps the slot names its bindings gave ([ddde412](https://github.com/arkitektio/orkestrator/commit/ddde412d75d5f21a2a0076010c858256c7a8d5a5))
+
+
+### Performance Improvements
+
+* **rekuest:** only picked agents read their actions, states and locks; a search adds to what is known of an agent ([fa5b69e](https://github.com/arkitektio/orkestrator/commit/fa5b69e8df50d6bfa06e400ccafd82cd726e5e8c))
+
 # [8.77.0](https://github.com/arkitektio/orkestrator/compare/v8.76.0...v8.77.0) (2026-12-17)
 
 
