@@ -527,6 +527,11 @@ input CreateMandateInput {
 
   """How many live keys may exist under the mandate at once."""
   maxClients: Int = null
+
+  """
+  Values you choose for the app's setting slots. A slot left out takes the one value of its kind you may use.
+  """
+  settingPicks: [MandateSettingPickInput!]! = []
 }
 
 input CreateOrganizationInput {
@@ -1218,14 +1223,18 @@ enum MandateRevocation {
 A setting slot of an app you would mandate, and what Lok binds it to for you.
 """
 type MandateSetting {
-  """Several values fit, so none is bound: keep one of that kind."""
+  """Several values fit, so none is bound unless you pick one."""
   ambiguous: Boolean!
 
-  """Required and unbound: createMandate is refused until a value fits."""
+  """
+  Required and unbound: createMandate is refused unless you pick a value.
+  """
   blocks: Boolean!
 
-  """How many of your usable values fit the slot."""
-  candidates: Int!
+  """
+  The values of its kind you may use: pick one with createMandate's settingPicks.
+  """
+  candidates: [SettingValuePreview!]!
   description: String
   key: String!
   kind: String
@@ -1234,6 +1243,14 @@ type MandateSetting {
   picked: SettingValuePreview
   required: Boolean!
   secret: Boolean!
+}
+
+"""A value you choose for one of the app's setting slots."""
+input MandateSettingPickInput {
+  key: String!
+
+  """One of the slot's candidates (mandateSettings)."""
+  value: ID!
 }
 
 input ManifestInput {
@@ -2053,6 +2070,8 @@ input SettingInput {
 
 """A setting value, as far as you may see it: never a secret's text."""
 type SettingValuePreview {
+  id: ID!
+
   """A secret value's last characters."""
   last4: String
   name: String!

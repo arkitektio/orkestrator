@@ -2644,6 +2644,30 @@
             "defaultValue": "null",
             "isDeprecated": false,
             "deprecationReason": null
+          },
+          {
+            "name": "settingPicks",
+            "description": "Values you choose for the app's setting slots. A slot left out takes the one value of its kind you may use.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "MandateSettingPickInput",
+                    "kind": "INPUT_OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "defaultValue": "[]",
+            "isDeprecated": false,
+            "deprecationReason": null
           }
         ],
         "interfaces": null,
@@ -6725,7 +6749,7 @@
         "fields": [
           {
             "name": "ambiguous",
-            "description": "Several values fit, so none is bound: keep one of that kind.",
+            "description": "Several values fit, so none is bound unless you pick one.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -6741,7 +6765,7 @@
           },
           {
             "name": "blocks",
-            "description": "Required and unbound: createMandate is refused until a value fits.",
+            "description": "Required and unbound: createMandate is refused unless you pick a value.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -6757,15 +6781,23 @@
           },
           {
             "name": "candidates",
-            "description": "How many of your usable values fit the slot.",
+            "description": "The values of its kind you may use: pick one with createMandate's settingPicks.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
               "name": null,
               "ofType": {
-                "name": "Int",
-                "kind": "SCALAR",
-                "ofType": null
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "SettingValuePreview",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
               }
             },
             "isDeprecated": false,
@@ -6858,6 +6890,50 @@
         ],
         "inputFields": null,
         "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "MandateSettingPickInput",
+        "description": "A value you choose for one of the app's setting slots.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "key",
+            "description": null,
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "value",
+            "description": "One of the slot's candidates (mandateSettings).",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
         "enumValues": null,
         "possibleTypes": null
       },
@@ -15355,6 +15431,22 @@
         "description": "A setting value, as far as you may see it: never a secret's text.",
         "isOneOf": null,
         "fields": [
+          {
+            "name": "id",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
           {
             "name": "last4",
             "description": "A secret value's last characters.",

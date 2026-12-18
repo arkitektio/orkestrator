@@ -431,6 +431,8 @@ export type CreateMandateInput = {
   manifest: ManifestInput;
   /** How many live keys may exist under the mandate at once. */
   maxClients?: InputMaybe<Scalars['Int']['input']>;
+  /** Values you choose for the app's setting slots. A slot left out takes the one value of its kind you may use. */
+  settingPicks?: Array<MandateSettingPickInput>;
 };
 
 export type CreateOrganizationInput = {
@@ -1004,12 +1006,12 @@ export enum MandateRevocation {
 /** A setting slot of an app you would mandate, and what Lok binds it to for you. */
 export type MandateSetting = {
   __typename?: 'MandateSetting';
-  /** Several values fit, so none is bound: keep one of that kind. */
+  /** Several values fit, so none is bound unless you pick one. */
   ambiguous: Scalars['Boolean']['output'];
-  /** Required and unbound: createMandate is refused until a value fits. */
+  /** Required and unbound: createMandate is refused unless you pick a value. */
   blocks: Scalars['Boolean']['output'];
-  /** How many of your usable values fit the slot. */
-  candidates: Scalars['Int']['output'];
+  /** The values of its kind you may use: pick one with createMandate's settingPicks. */
+  candidates: Array<SettingValuePreview>;
   description?: Maybe<Scalars['String']['output']>;
   key: Scalars['String']['output'];
   kind?: Maybe<Scalars['String']['output']>;
@@ -1017,6 +1019,13 @@ export type MandateSetting = {
   picked?: Maybe<SettingValuePreview>;
   required: Scalars['Boolean']['output'];
   secret: Scalars['Boolean']['output'];
+};
+
+/** A value you choose for one of the app's setting slots. */
+export type MandateSettingPickInput = {
+  key: Scalars['String']['input'];
+  /** One of the slot's candidates (mandateSettings). */
+  value: Scalars['ID']['input'];
 };
 
 export type ManifestInput = {
@@ -2256,6 +2265,7 @@ export type SettingInput = {
 /** A setting value, as far as you may see it: never a secret's text. */
 export type SettingValuePreview = {
   __typename?: 'SettingValuePreview';
+  id: Scalars['ID']['output'];
   /** A secret value's last characters. */
   last4?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
@@ -3295,12 +3305,20 @@ export type StandingMandateQueryVariables = Exact<{
 
 export type StandingMandateQuery = { __typename?: 'Query', mandates: Array<{ __typename?: 'Mandate', id: string }> };
 
+export type MandateSettingValueFragment = { __typename?: 'SettingValuePreview', id: string, name: string, secret: boolean, last4?: string | null, organizationValue: boolean };
+
 export type MandateSettingsQueryVariables = Exact<{
   manifest: ManifestInput;
 }>;
 
 
-export type MandateSettingsQuery = { __typename?: 'Query', mandateSettings: Array<{ __typename?: 'MandateSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, required: boolean, candidates: number, ambiguous: boolean, blocks: boolean, picked?: { __typename?: 'SettingValuePreview', name: string, secret: boolean, last4?: string | null, organizationValue: boolean } | null }> };
+export type MandateSettingsQuery = { __typename?: 'Query', mandateSettings: Array<{ __typename?: 'MandateSetting', key: string, kind?: string | null, description?: string | null, secret: boolean, required: boolean, ambiguous: boolean, blocks: boolean, candidates: Array<(
+      { __typename?: 'SettingValuePreview' }
+      & MandateSettingValueFragment
+    )>, picked?: (
+      { __typename?: 'SettingValuePreview' }
+      & MandateSettingValueFragment
+    ) | null }> };
 
 export type TeamMembersQueryVariables = Exact<{
   organization: Scalars['ID']['input'];
@@ -4237,6 +4255,15 @@ export const UserChipFragmentDoc = gql`
       presignedUrl
     }
   }
+}
+    `;
+export const MandateSettingValueFragmentDoc = gql`
+    fragment MandateSettingValue on SettingValuePreview {
+  id
+  name
+  secret
+  last4
+  organizationValue
 }
     `;
 export const CreateBugReportDocument = gql`
@@ -6325,18 +6352,17 @@ export const MandateSettingsDocument = gql`
     description
     secret
     required
-    candidates
     ambiguous
     blocks
+    candidates {
+      ...MandateSettingValue
+    }
     picked {
-      name
-      secret
-      last4
-      organizationValue
+      ...MandateSettingValue
     }
   }
 }
-    `;
+    ${MandateSettingValueFragmentDoc}`;
 
 /**
  * __useMandateSettingsQuery__

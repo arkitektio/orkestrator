@@ -51,7 +51,7 @@ const optionalInt = (value: unknown): number | undefined =>
 /**
  * `lok.createMandate`: the signed-in user lets an agent app (a deployer)
  * provision clients of one exact app version that act as them. Args
- * `{ agent, manifest, attestation?, agentDeviceId?, maxClients?, expiresInDays? }`;
+ * `{ agent, manifest, attestation?, agentDeviceId?, maxClients?, expiresInDays?, settingPicks? }`;
  * `manifest` is passed through as lok's `ManifestInput` (kabinet's
  * `Release.mandateManifest` is built for exactly this). Answers `{ id }`.
  */
@@ -74,6 +74,15 @@ const createMandate: OperationHandler = {
           agentDeviceId: optionalString(args.agentDeviceId),
           maxClients: optionalInt(args.maxClients),
           expiresInDays: optionalInt(args.expiresInDays),
+          // `[{ key, value }]`: a value chosen per setting slot; the rest lok picks.
+          settingPicks: Array.isArray(args.settingPicks)
+            ? args.settingPicks.flatMap((pick) => {
+                if (!pick || typeof pick !== "object" || Array.isArray(pick)) return [];
+                const key = optionalString(pick.key);
+                const value = optionalString(pick.value);
+                return key && value ? [{ key, value }] : [];
+              })
+            : undefined,
         },
       },
       refetchQueries: [MandatesDocument],

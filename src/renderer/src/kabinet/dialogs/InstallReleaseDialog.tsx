@@ -232,6 +232,7 @@ export const InstallReleaseDialog = (
       agentDeviceId: lockedHost?.agent.device?.deviceId ?? null,
       maxClients: maxClientsValue,
       expiresInDays,
+      settingPicks: secrets.settingPicks,
     });
     try {
       const result = await approve({

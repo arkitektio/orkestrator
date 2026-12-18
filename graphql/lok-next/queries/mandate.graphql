@@ -40,6 +40,14 @@ query StandingMandate($agent: AppIdentifier!, $subject: AppIdentifier!, $allowMe
   }
 }
 
+fragment MandateSettingValue on SettingValuePreview {
+  id
+  name
+  secret
+  last4
+  organizationValue
+}
+
 # Before createMandate: what each setting slot of the manifest binds to for you,
 # the same pick lok makes (and refuses on) when the mandate is created.
 query MandateSettings($manifest: ManifestInput!) {
@@ -49,14 +57,13 @@ query MandateSettings($manifest: ManifestInput!) {
     description
     secret
     required
-    candidates
     ambiguous
     blocks
+    candidates {
+      ...MandateSettingValue
+    }
     picked {
-      name
-      secret
-      last4
-      organizationValue
+      ...MandateSettingValue
     }
   }
 }
