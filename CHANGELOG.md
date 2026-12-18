@@ -1,3 +1,11 @@
+# [8.80.0](https://github.com/arkitektio/orkestrator/compare/v8.79.0...v8.80.0) (2026-12-18)
+
+
+### Features
+
+* **kabinet:** installing an app that reads secrets warns, shows what Lok binds, and waits for a required value ([f5870fb](https://github.com/arkitektio/orkestrator/commit/f5870fbf3664e798162478d770010edbf5c872ea))
+* **kabinet:** pick which value an app's setting binds when installing it, or add one in kontrol's App Settings ([634d79c](https://github.com/arkitektio/orkestrator/commit/634d79c4d91a1bef6ef5888252469fbb5f2fd5e0))
+
 # [8.79.0](https://github.com/arkitektio/orkestrator/compare/v8.78.0...v8.79.0) (2026-12-18)
 
 
