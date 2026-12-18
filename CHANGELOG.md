@@ -1,3 +1,10 @@
+# [8.79.0](https://github.com/arkitektio/orkestrator/compare/v8.78.0...v8.79.0) (2026-12-18)
+
+
+### Features
+
+* **elektro:** a fit spec's runs as loss curves, and a fitted model's fit beside the recordings it was compared to ([ce6813a](https://github.com/arkitektio/orkestrator/commit/ce6813abc86397a3c7589379fb80c08373bbb1f8))
+
 # [8.78.0](https://github.com/arkitektio/orkestrator/compare/v8.77.0...v8.78.0) (2026-12-18)
 
 
