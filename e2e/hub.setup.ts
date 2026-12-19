@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { konstruktor, readAccess, writeState } from "./fixtures/hub";
 
 /** The services the hub runs: what the module walk visits (lok comes with every hub). */
-export const HUB_SERVICES = ["rekuest", "mikro", "fluss", "kabinet", "kraph"];
+export const HUB_SERVICES = ["rekuest", "mikro", "fluss", "kabinet"];
 
 const freePort = () =>
   new Promise<number>((done, fail) => {

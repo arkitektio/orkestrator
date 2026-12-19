@@ -3,14 +3,18 @@ import { expect, expectNoErrors, expectNoStatusPage, test } from "./fixtures/app
 import { readAccess, readState, type HubAccess } from "./fixtures/hub";
 import { approveDeviceCode } from "./fixtures/lok";
 
-/** The modules the hub serves: their rail label (lok's is "Team") and route. */
+/**
+ * The rail's tiles: their label (lok's is "Team") and the route a click lands on.
+ * Knowledge and Calendar are parts of mikro and rekuest with tiles of their own.
+ */
 const MODULES = [
+  { label: "Team", path: "lok" },
   { label: "Mikro", path: "mikro" },
+  { label: "Knowledge", path: "mikro/specimens" },
   { label: "Rekuest", path: "rekuest" },
+  { label: "Calendar", path: "rekuest/calendar" },
   { label: "Fluss", path: "fluss" },
   { label: "Kabinet", path: "kabinet" },
-  { label: "Kraph", path: "kraph" },
-  { label: "Team", path: "lok" },
 ];
 
 /** Pages one level down, each listing what its service holds: where most queries run. */
@@ -26,7 +30,6 @@ const PAGES: (string | { path: string; lands: RegExp })[] = [
   "fluss/runs",
   "kabinet/app-store",
   "kabinet/apps",
-  "kraph/graphs",
   // "Me" is the signed-in user's member page.
   { path: "lok/me", lands: /#\/lok\/members\/\w+$/ },
   "lok/mandates",

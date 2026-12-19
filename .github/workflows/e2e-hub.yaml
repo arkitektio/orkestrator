@@ -2,10 +2,11 @@ name: E2E against a hub
 
 # The built app against a self-contained konstruktor hub (e2e/hub.spec.ts):
 # sign in, every module, the pages below them, a relaunch. The hub takes a few
-# minutes to come up, so nightly and on demand rather than on every push.
+# minutes to come up, so once per published release (checked out at its tag)
+# and on demand, rather than on every push.
 on:
-  schedule:
-    - cron: "30 3 * * *"
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       konstruktor_version:
