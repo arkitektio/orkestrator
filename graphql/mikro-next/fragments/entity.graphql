@@ -118,6 +118,8 @@ fragment DetailEntityKind on EntityKind {
       packSize
       url
     }
+    # BARCODED: how the code on each one is drawn; what it says is its reference.
+    barcodeSymbology
   }
   attributes {
     ...Parameter

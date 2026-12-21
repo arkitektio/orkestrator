@@ -1924,6 +1924,18 @@ export type AxisVoxelSize = {
   unit: Scalars['String']['output'];
 };
 
+/** How a label's code is drawn: DATA_MATRIX (ECC 200, the smallest: tubes), QR */
+export enum BarcodeSymbology {
+  DataMatrix = 'DATA_MATRIX',
+  Qr = 'QR'
+}
+
+/** How the code on each one's label is drawn */
+export type BarcodedInput = {
+  /** DATA_MATRIX (the smallest: tubes) or QR */
+  symbology?: BarcodeSymbology;
+};
+
 /** Beam splitter */
 export type BeamSplitterElement = OpticalElement & {
   __typename?: 'BeamSplitterElement';
@@ -1971,30 +1983,33 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable (the same for every one of its entities), or each (different for each) */
+/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
-  /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  /** Each one carries a code on its label: a new one gets its own, unless made with a `reference` */
+  { barcoded: BarcodedInput; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
+  { barcoded?: never; bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own */
-  { bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** The day every one of its entities expires */
-  { bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
-  |  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Each one is a person (a specimen kind, before its first entity): the server names it by this template */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable: IdentifiableInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable: IdentifiableInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** It can be ordered: one vendor's offer (a kind may have several) */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
   |  /** Every one relates to a kind, by a curated relation type */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
   |  /** It absorbs light: hematoxylin, eosin, DAB */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
   |  /** Every one is stored, kept like this (-20 °C, protected from light); where each one is, is its placement */
-  { bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
+  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
 
-/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym) */
+/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label) */
 export enum BehaviourType {
+  Barcoded = 'BARCODED',
   Bears = 'BEARS',
   Binds = 'BINDS',
   Expires = 'EXPIRES',
@@ -8511,6 +8526,11 @@ export type IntensityLayerPlacementValidityArgs = {
   within?: InputMaybe<Array<RegionInput>>;
 };
 
+/** The entities whose labels are wanted: all of BARCODED kinds */
+export type IssueBarcodesInput = {
+  entities: Array<Scalars['ID']['input']>;
+};
+
 /** One hop of a join path: the column whose values identify rows of the next table. The target is not named here -- the next step names it, and which of its columns holds row identity is already declared on it */
 export type JoinStep = {
   __typename?: 'JoinStep';
@@ -8550,6 +8570,8 @@ export type KindBehaviour = {
   absorbance?: Maybe<Scalars['Length']['output']>;
   /** Different for each entity: the column holding each one's own (its peaks, its stain, the kinds it binds or bears, its expiry day) */
   attribute?: Maybe<Scalars['String']['output']>;
+  /** BARCODED: how the code on each one's label is drawn; what it says is each one's `reference`, without its `barcode:` */
+  barcodeSymbology?: Maybe<BarcodeSymbology>;
   /** FLUORESCES: its emission peak */
   emission?: Maybe<Scalars['Length']['output']>;
   /** FLUORESCES: its excitation peak */
@@ -11318,6 +11340,8 @@ export type Mutation = {
   finishZarrUpload: ZarrStore;
   /** Create a file from file-like data */
   fromFileLike: File;
+  /** Give entities of BARCODED kinds their codes, for their labels; one that has a reference keeps it */
+  issueBarcodes: Array<Entity>;
   /** Record a link between a file and the data it encodes, after both already exist */
   linkFile: Array<FileLink>;
   /** Mention a whole mask's labels: instance labels MARK entities, semantic ones CLASSIFY kinds */
@@ -12370,6 +12394,11 @@ export type MutationFinishZarrUploadArgs = {
 
 export type MutationFromFileLikeArgs = {
   input: FromFileLike;
+};
+
+
+export type MutationIssueBarcodesArgs = {
+  input: IssueBarcodesInput;
 };
 
 
@@ -22806,7 +22835,7 @@ export type DetailEntityKindFragment = (
   )>, bears: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
-  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: Length | null, emission?: Length | null, absorbance?: Length | null, stainVector?: Array<number> | null, target?: (
+  )>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string, url: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, perEntity: boolean, attribute?: string | null, expiresOn?: any | null, excitation?: Length | null, emission?: Length | null, absorbance?: Length | null, stainVector?: Array<number> | null, barcodeSymbology?: BarcodeSymbology | null, target?: (
       { __typename?: 'EntityKind' }
       & KindRefFragment
     ) | null, relation?: (
@@ -33847,6 +33876,7 @@ export const DetailEntityKindFragmentDoc = gql`
       packSize
       url
     }
+    barcodeSymbology
   }
   attributes {
     ...Parameter

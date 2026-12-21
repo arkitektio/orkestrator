@@ -2550,6 +2550,20 @@ type AxisVoxelSize {
   unit: String!
 }
 
+"""
+How a label's code is drawn: DATA_MATRIX (ECC 200, the smallest: tubes), QR
+"""
+enum BarcodeSymbology {
+  DATA_MATRIX
+  QR
+}
+
+"""How the code on each one's label is drawn"""
+input BarcodedInput {
+  """DATA_MATRIX (the smallest: tubes) or QR"""
+  symbology: BarcodeSymbology! = DATA_MATRIX
+}
+
 """Beam splitter"""
 type BeamSplitterElement implements OpticalElement {
   """
@@ -2613,9 +2627,14 @@ input BeamSplitterElementInput {
 }
 
 """
-One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable (the same for every one of its entities), or each (different for each)
+One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each)
 """
 input BehaviourInput @oneOf {
+  """
+  Each one carries a code on its label: a new one gets its own, unless made with a `reference`
+  """
+  barcoded: BarcodedInput
+
   """
   A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in
   """
@@ -2656,9 +2675,10 @@ input BehaviourInput @oneOf {
 }
 
 """
-What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym)
+What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label)
 """
 enum BehaviourType {
+  BARCODED
   BEARS
   BINDS
   EXPIRES
@@ -11304,6 +11324,11 @@ type IntensityLayer implements Layer {
   visible: Boolean!
 }
 
+"""The entities whose labels are wanted: all of BARCODED kinds"""
+input IssueBarcodesInput {
+  entities: [ID!]!
+}
+
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
@@ -11363,6 +11388,11 @@ type KindBehaviour {
   Different for each entity: the column holding each one's own (its peaks, its stain, the kinds it binds or bears, its expiry day)
   """
   attribute: String
+
+  """
+  BARCODED: how the code on each one's label is drawn; what it says is each one's `reference`, without its `barcode:`
+  """
+  barcodeSymbology: BarcodeSymbology
 
   """FLUORESCES: its emission peak"""
   emission: Length
@@ -15512,6 +15542,11 @@ type Mutation {
 
   """Create a file from file-like data"""
   fromFileLike(input: FromFileLike!): File!
+
+  """
+  Give entities of BARCODED kinds their codes, for their labels; one that has a reference keeps it
+  """
+  issueBarcodes(input: IssueBarcodesInput!): [Entity!]!
 
   """
   Record a link between a file and the data it encodes, after both already exist

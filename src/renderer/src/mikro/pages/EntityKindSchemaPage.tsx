@@ -23,6 +23,7 @@ import { reagentLink } from "../components/entity/links";
 import { attributeText, keyLabel, keyOf } from "../components/entity/parameterKeys";
 import { BEARS_HINT, BINDS_HINT, KindRefField, OfferFields } from "../components/entity/ReagentFields";
 import { RelationTypePicker, relationTypeText } from "../components/entity/RelationTypePicker";
+import { SymbologyPick } from "../components/entity/SymbologyPick";
 import {
   type BehaviourDraft,
   behaviourDraftOf,
@@ -161,8 +162,9 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
     setValue(`behaviours.${index}.attribute`, made.key, { shouldDirty: true });
   };
   const relates = d.type === BehaviourType.Relates;
-  // Said once for the kind: where each one is, is its placement; each vendor's offer is its own row.
-  const kindOnly = d.type === BehaviourType.Storable || d.type === BehaviourType.Orderable;
+  // Said once for the kind: where each one is, is its placement; each vendor's offer is its own row;
+  // each one's barcode is its tag.
+  const kindOnly = d.type === BehaviourType.Storable || d.type === BehaviourType.Orderable || d.type === BehaviourType.Barcoded;
   return (
     <li className="grid gap-3 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -239,6 +241,9 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
           <FloatField name={field("temperature")} label="Kept at (°C)" placeholder="−20" />
           <StringField name={field("note")} label="How" placeholder="Protected from light" />
         </div>
+      )}
+      {d.type === BehaviourType.Barcoded && (
+        <SymbologyPick label={kind.label} value={d.symbology} onChange={(next) => setValue(`behaviours.${index}.symbology`, next, { shouldDirty: true })} />
       )}
       {d.type === BehaviourType.Orderable && <OfferFields prefix={`behaviours.${index}.`} />}
     </li>

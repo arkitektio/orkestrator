@@ -1,4 +1,4 @@
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType } from '../../api/graphql'
+import { BarcodeSymbology, type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType } from '../../api/graphql'
 
 type Facts = {
   binds?: readonly string[]
@@ -30,9 +30,12 @@ export const offerText = (offer: Offer) => [[offer.vendor, offer.catalogNumber].
 type Behaviour = Pick<
   DetailEntityKindFragment['behaviours'][number],
   'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
-> & Partial<Pick<DetailEntityKindFragment['behaviours'][number], 'absorbance' | 'stainVector'>> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null; offer?: Offer | null }
+> & Partial<Pick<DetailEntityKindFragment['behaviours'][number], 'absorbance' | 'stainVector'>> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null; offer?: Offer | null; barcodeSymbology?: BarcodeSymbology | null }
 type Offer = { vendor: string; catalogNumber?: string | null; packSize?: string | null; url?: string | null }
 type Behaviours = { behaviours: readonly Behaviour[] }
+
+/** The sort of code a BARCODED kind's entities carry. */
+export const symbologyText = (symbology: BarcodeSymbology | null | undefined) => (symbology === BarcodeSymbology.Qr ? 'QR code' : 'Data Matrix')
 
 /** Whether a kind has a behaviour of this type, the same for every one or each its own. */
 export const hasBehaviour = (kind: { behaviours: readonly { type: BehaviourType }[] }, type: BehaviourType) =>
@@ -48,10 +51,10 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor), not IDENTIFIABLE (identities are held apart, never a column). */
+/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor), not IDENTIFIABLE (identities are held apart, never a column), not BARCODED (each one's code is its tag). */
 export type ColumnBehaviour = Exclude<
   BehaviourType,
-  BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable | BehaviourType.Identifiable
+  BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable | BehaviourType.Identifiable | BehaviourType.Barcoded
 >
 
 /** The column type a behaviour different for each entity marks. */
@@ -92,18 +95,19 @@ const inputOf = (b: Behaviour): BehaviourInput[] => {
     return b.offer
       ? [{ orderable: { vendor: b.offer.vendor, catalogNumber: b.offer.catalogNumber ?? undefined, packSize: b.offer.packSize ?? undefined, url: b.offer.url ?? undefined } }]
       : []
+  if (b.type === BehaviourType.Barcoded) return [{ barcoded: { symbology: b.barcodeSymbology ?? BarcodeSymbology.DataMatrix } }]
   if (!b.target) return []
   return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
 }
 
 /**
  * What the reagent form does not edit (those different for each entity, how it
- * stains, an expiry for every one, how it relates, how it is stored, where it is ordered), as inputs. A form that rewrites what a
+ * stains, an expiry for every one, how it relates, how it is stored, where it is ordered, its barcodes), as inputs. A form that rewrites what a
  * kind binds, bears and fluoresces adds these, or the save would drop them.
  */
 export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
   kind.behaviours
-    .filter((b) => b.perEntity || b.type === BehaviourType.Stains || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable || b.type === BehaviourType.Orderable)
+    .filter((b) => b.perEntity || b.type === BehaviourType.Stains || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable || b.type === BehaviourType.Orderable || b.type === BehaviourType.Barcoded)
     .flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
@@ -119,7 +123,8 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Storable]: 'is stored',
   [BehaviourType.Orderable]: 'is ordered',
   [BehaviourType.Quantified]: 'is counted',
-  [BehaviourType.Identifiable]: 'is identifiable'
+  [BehaviourType.Identifiable]: 'is identifiable',
+  [BehaviourType.Barcoded]: 'has barcodes'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
@@ -134,6 +139,7 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
     : added.bears ? b.type === BehaviourType.Bears && b.target?.id === added.bears
     : added.expires ? b.type === BehaviourType.Expires
     : added.storable ? b.type === BehaviourType.Storable
+    : added.barcoded ? b.type === BehaviourType.Barcoded
     : added.orderable ? b.type === BehaviourType.Orderable && b.offer?.vendor === added.orderable.vendor.trim() && (b.offer?.catalogNumber ?? '') === (added.orderable.catalogNumber?.trim() ?? '') && (b.offer?.packSize ?? '') === (added.orderable.packSize?.trim() ?? '')
     : added.stains ? b.type === BehaviourType.Stains
     : b.type === BehaviourType.Fluoresces && b.emission === added.fluoresces?.emission && (b.excitation ?? null) === (added.fluoresces?.excitation ?? null)
@@ -147,6 +153,7 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
       : has.type === BehaviourType.Stains ? 'stains; change how on its schema page'
       : has.type === BehaviourType.Expires ? `expires, on ${has.expiresOn}`
       : has.type === BehaviourType.Storable ? 'is stored'
+      : has.type === BehaviourType.Barcoded ? 'has barcodes; change their sort on its schema page'
       : has.type === BehaviourType.Orderable && has.offer ? `is ordered as ${offerText(has.offer)}`
       : `${WORD[has.type]} ${has.target?.label}`
     throw new Error(`${kind.label} already ${what}.`)

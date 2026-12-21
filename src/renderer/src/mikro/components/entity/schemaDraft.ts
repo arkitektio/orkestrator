@@ -1,4 +1,4 @@
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType, type RelationTypeRefFragment } from "../../api/graphql";
+import { BarcodeSymbology, type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType, type RelationTypeRefFragment } from "../../api/graphql";
 import { blankDeclaration, type DeclarationRow } from "../../forms/entity/ParameterDeclarations";
 import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN } from "./behaviours";
 import { vectorOf } from "../../forms/entity/parameterFields";
@@ -27,6 +27,7 @@ export type BehaviourDraft = {
   catalogNumber: string;
   packSize: string;
   url: string;
+  symbology: BarcodeSymbology;
 };
 
 export type SchemaValues = { columns: DeclarationRow[]; behaviours: BehaviourDraft[] };
@@ -48,6 +49,7 @@ export const blankBehaviour = (type: BehaviourType): BehaviourDraft => ({
   catalogNumber: "",
   packSize: "",
   url: "",
+  symbology: BarcodeSymbology.DataMatrix,
 });
 
 export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][number]): BehaviourDraft => ({
@@ -67,6 +69,7 @@ export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][numbe
   catalogNumber: b.offer?.catalogNumber ?? "",
   packSize: b.offer?.packSize ?? "",
   url: b.offer?.url ?? "",
+  symbology: b.barcodeSymbology ?? BarcodeSymbology.DataMatrix,
 });
 
 /** Whether a behaviour can be different for each one in a column of its own. */
@@ -108,6 +111,7 @@ const WHAT: Record<BehaviourType, string> = {
   [BehaviourType.Orderable]: "is ordered",
   [BehaviourType.Quantified]: "is counted",
   [BehaviourType.Identifiable]: "is identifiable",
+  [BehaviourType.Barcoded]: "has barcodes",
 };
 
 /** A draft as the input `updateEntityKind` takes; one missing what its type needs is refused in a sentence. */
@@ -128,6 +132,7 @@ export const behaviourInputOf = (d: BehaviourDraft, label: string): BehaviourInp
     const or = (text: string) => text.trim() || undefined;
     return { orderable: { vendor: d.vendor.trim(), catalogNumber: or(d.catalogNumber), packSize: or(d.packSize), url: or(d.url) } };
   }
+  if (d.type === BehaviourType.Barcoded) return { barcoded: { symbology: d.symbology } };
   if (d.each) {
     if (!d.attribute) throw new Error(`Say which column holds what each ${label} ${WHAT[d.type]}.`);
     return { each: { type: d.type, attribute: keyOf(d.attribute) } };

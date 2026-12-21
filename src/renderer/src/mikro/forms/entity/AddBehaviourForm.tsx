@@ -5,16 +5,17 @@ import { DialogBody, DialogDescription, DialogFooter, DialogForm, DialogHeader, 
 import { Form } from "@/core/ui/form";
 import { FloatField } from "@arkitektio/bsx/ports/forms/FloatField";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
-import { CalendarClock, Copy, Droplet, Link2, Network, Refrigerator, ShoppingCart, Shuffle, Sparkles } from "lucide-react";
+import { CalendarClock, Copy, Droplet, Link2, Network, QrCode, Refrigerator, ShoppingCart, Shuffle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindCategory, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
+import { BarcodeSymbology, type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindCategory, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
 import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, withBehaviour } from "../../components/entity/behaviours";
 import { type BehaviourSuggestion, BehaviourSuggestions } from "../../components/entity/BehaviourSuggestions";
 import { keyLabel } from "../../components/entity/parameterKeys";
 import { vectorOf } from "./parameterFields";
 import { IconChoices, REAGENT_ICON } from "../../components/entity/reagentIcons";
+import { SymbologyPick } from "../../components/entity/SymbologyPick";
 import { BEARS_HINT, BINDS_HINT, KindRefField, OfferFields, PeakFields } from "../../components/entity/ReagentFields";
 
 type Scope = "kind" | "each";
@@ -29,6 +30,7 @@ export const BEHAVIOUR_CHOICES = [
   { value: BehaviourType.Relates, label: "Relates", hint: "To others, timelessly, by a curated relation", icon: Network },
   { value: BehaviourType.Storable, label: "Stored", hint: "Kept somewhere", icon: Refrigerator },
   { value: BehaviourType.Orderable, label: "Orderable", hint: "From a vendor", icon: ShoppingCart },
+  { value: BehaviourType.Barcoded, label: "Barcoded", hint: "Each carries a code", icon: QrCode },
 ];
 
 type ColumnType = ColumnBehaviour;
@@ -67,6 +69,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const [column, setColumn] = useState("");
   const [relation, setRelation] = useState<RelationTypeRefFragment | null>(null);
   const [creating, setCreating] = useState(false);
+  const [symbology, setSymbology] = useState(BarcodeSymbology.DataMatrix);
   const form = useForm<Values>({
     defaultValues: { target: null, excitationPeak: "", emissionPeak: "", absorbance: "", stainVector: "", expiresOn: "", relationType: blankRelationType(), storedAt: "", storageNote: "", vendor: "", catalogNumber: "", packSize: "", url: "" },
   });
@@ -78,7 +81,9 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const storable = type === BehaviourType.Storable;
   // Each vendor's offer is a row of its own, said on the kind.
   const orderable = type === BehaviourType.Orderable;
-  const kindOnly = storable || orderable;
+  // Each one's code is its tag, given as it is made: the kind says only how it is drawn.
+  const barcoded = type === BehaviourType.Barcoded;
+  const kindOnly = storable || orderable || barcoded;
   const scope: Scope = kindOnly ? "kind" : chosenScope;
   const columnType = relates || kindOnly ? undefined : COLUMN_TYPE[type as ColumnType];
   const columns = kind.attributes.filter((spec) => spec.type === columnType);
@@ -129,6 +134,8 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
         if (!vendor.trim()) throw new Error(`Say who sells ${kind.label}: its vendor.`);
         const or = (text: string) => text.trim() || undefined;
         added = { orderable: { vendor: vendor.trim(), catalogNumber: or(catalogNumber), packSize: or(packSize), url: or(url) } };
+      } else if (barcoded) {
+        added = { barcoded: { symbology } };
       } else if (storable) {
         const temperature = storedAt.trim() ? Number(storedAt) : undefined;
         if (temperature !== undefined && Number.isNaN(temperature)) throw new Error("The temperature is a number, in °C: −20.");
@@ -231,6 +238,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           {scope === "kind" && type === BehaviourType.Expires && (
             <StringField name="expiresOn" label="Expires on" placeholder="2027-01-15" description={`The day every ${kind.label} expires. Within thirty days it shows on the home page.`} />
           )}
+          {barcoded && <SymbologyPick label={kind.label} value={symbology} onChange={setSymbology} />}
           {orderable && (
             <>
               <p className="text-sm text-muted-foreground">One vendor&rsquo;s offer; add another for a second vendor or pack size.</p>

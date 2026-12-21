@@ -25,7 +25,7 @@ import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { MIKRO_HELP } from "../help";
-import { fluorescencesOf, offerText, stainingsOf } from "../components/entity/behaviours";
+import { fluorescencesOf, offerText, stainingsOf, symbologyText } from "../components/entity/behaviours";
 import { openInBrowser } from "@/core/util/openInBrowser";
 import { Expiry } from "../components/entity/Expiry";
 import { columnLabel, keyLabel, stainText } from "../components/entity/parameterKeys";
@@ -76,6 +76,7 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Orderable]: "Ordered",
   [BehaviourType.Quantified]: "Counted",
   [BehaviourType.Identifiable]: "Identifiable",
+  [BehaviourType.Barcoded]: "Barcoded",
 };
 
 /** The `reagentRows` the "What it does" drawing (`ReagentOverview`) already shows. */
@@ -112,6 +113,7 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
     if (b.type === BehaviourType.Expires && !b.perEntity) rows.push(["Expires", <Expiry key="expires" on={b.expiresOn} />]);
     // Where each one is, is its placement; the kind says how they are kept.
     if (b.type === BehaviourType.Storable) rows.push(["Stored", conditionsText(b.storageConditions) ?? "Kept in storage"]);
+    if (b.type === BehaviourType.Barcoded) rows.push(["Barcodes", `${symbologyText(b.barcodeSymbology)}: each one carries its own`]);
     if (b.type === BehaviourType.Orderable && b.offer)
       rows.push([
         "Ordered from",

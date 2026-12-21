@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BehaviourType } from '../../api/graphql'
+import { BarcodeSymbology, BehaviourType } from '../../api/graphql'
 import { behaviourInputsOf, eachRelations, keptInputsOf, markedColumn, withBehaviour } from './behaviours'
 
 const target = (id: string, label = id) => ({ id, label, key: id, category: 'OTHER' }) as never
@@ -98,5 +98,25 @@ describe('relations', () => {
 
   it('name the types each entity relates by of its own', () => {
     expect(eachRelations(cells)).toEqual([synapses])
+  })
+})
+
+describe('barcodes', () => {
+  const tubes = {
+    label: 'Tube',
+    behaviours: [
+      { type: BehaviourType.Binds, target: target('map2', 'MAP2'), excitation: null, emission: null, ...fact },
+      { type: BehaviourType.Barcoded, target: null, excitation: null, emission: null, barcodeSymbology: BarcodeSymbology.Qr, ...fact }
+    ]
+  }
+
+  it('stay when an edit replaces the list', () => {
+    expect(behaviourInputsOf(tubes)).toEqual([{ binds: 'map2' }, { barcoded: { symbology: BarcodeSymbology.Qr } }])
+    expect(keptInputsOf(tubes)).toEqual([{ barcoded: { symbology: BarcodeSymbology.Qr } }])
+    expect(withBehaviour(tubes, { binds: 'tubulin' })).toContainEqual({ barcoded: { symbology: BarcodeSymbology.Qr } })
+  })
+
+  it('are said once', () => {
+    expect(() => withBehaviour(tubes, { barcoded: { symbology: BarcodeSymbology.DataMatrix } })).toThrow('already has barcodes')
   })
 })
