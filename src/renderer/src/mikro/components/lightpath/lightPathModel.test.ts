@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ElementKind } from "@/mikro/api/graphql";
 import { brightfield, confocal, edge, element, graph, widefield } from "./lightPath.fixtures";
 import { layoutLightPath } from "./lightPathLayout";
-import { buildLightPath, elementDetails, inspectLightPath, toNanometers, wavelengthToColor } from "./lightPathModel";
+import { buildLightPath, elementDetails, fromGraph, inspectLightPath, toNanometers, wavelengthToColor } from "./lightPathModel";
 
 const arms = (path: ReturnType<typeof buildLightPath>) =>
   Object.fromEntries(path.elements.map((entry) => [entry.id, entry.arm]));
@@ -11,7 +11,7 @@ const phases = (path: ReturnType<typeof buildLightPath>) =>
 
 describe("buildLightPath", () => {
   it("walks the objective twice and stops", () => {
-    const path = buildLightPath(widefield);
+    const path = buildLightPath(fromGraph(widefield));
     expect(path.epi).toBe(true);
     expect(arms(path)).toEqual({
       illuminator: "illumination",
@@ -28,7 +28,7 @@ describe("buildLightPath", () => {
   });
 
   it("colours the beam from the band on the port it leaves by", () => {
-    const path = buildLightPath(widefield);
+    const path = buildLightPath(fromGraph(widefield));
     const nm = Object.fromEntries(path.beams.map((beam) => [beam.id, beam.nm]));
     expect(nm["illuminator:out->objective:illum-in"]).toBe(488);
     // Carried through an element that states nothing of its own.
@@ -38,7 +38,7 @@ describe("buildLightPath", () => {
   });
 
   it("keeps every element and both arms of a splitter", () => {
-    const path = buildLightPath(confocal);
+    const path = buildLightPath(fromGraph(confocal));
     expect(path.elements).toHaveLength(confocal.elements.length);
     expect(path.beams).toHaveLength(confocal.edges.length);
     expect(arms(path)).toMatchObject({
@@ -64,7 +64,7 @@ describe("buildLightPath", () => {
   });
 
   it("reads a source that never passes the objective as transmitted light", () => {
-    const path = buildLightPath(brightfield);
+    const path = buildLightPath(fromGraph(brightfield));
     expect(path.epi).toBe(false);
     expect(arms(path)).toEqual({ lamp: "illumination", sample: "sample", objective: "shared", camera: "detection" });
   });
@@ -73,16 +73,16 @@ describe("buildLightPath", () => {
     const state = {
       elements: [{ element: "pinhole", diameter: "50 µm", settings: [] }],
       beams: [{ edge: "488->combiner", wavelength: "491 nm" }],
-    } as unknown as Parameters<typeof buildLightPath>[1];
-    const path = buildLightPath(confocal, state);
+    } as unknown as Parameters<typeof fromGraph>[1];
+    const path = buildLightPath(fromGraph(confocal, state));
     expect(path.beams.find((beam) => beam.id === "488->combiner")!.nm).toBe(491);
     const pinhole = path.elements.find((entry) => entry.id === "pinhole")!;
-    expect(elementDetails(pinhole.element, pinhole.state)).toContainEqual({ label: "Diameter", value: "50 µm" });
+    expect(pinhole.element.details).toContainEqual({ label: "Diameter", value: "50 µm" });
   });
 
   it("survives a graph with no edges and one naming a missing element", () => {
     const path = buildLightPath(
-      graph([element("a", ElementKind.Laser), element("b", ElementKind.Detector)], [edge("a", "ghost")]),
+      fromGraph(graph([element("a", ElementKind.Laser), element("b", ElementKind.Detector)], [edge("a", "ghost")])),
     );
     expect(path.beams).toEqual([]);
     expect(path.elements.map((entry) => entry.arm)).toEqual(["loose", "loose"]);
@@ -95,7 +95,7 @@ describe("layoutLightPath", () => {
     ["confocal", confocal],
     ["brightfield", brightfield],
   ])("gives every element of %s its own place", (_name, fixture) => {
-    const layout = layoutLightPath(buildLightPath(fixture));
+    const layout = layoutLightPath(buildLightPath(fromGraph(fixture)));
     const places = layout.nodes.map((node) => node.position.join(","));
     expect(new Set(places).size).toBe(fixture.elements.length);
     for (const beam of layout.beams) expect(beam.points.length).toBeGreaterThanOrEqual(2);
@@ -103,7 +103,7 @@ describe("layoutLightPath", () => {
 
   it("stands an epi source beside the axis and a transmitted one above the stage", () => {
     const at = (fixture: typeof widefield, id: string) =>
-      layoutLightPath(buildLightPath(fixture)).nodes.find((node) => node.id === id)!.position;
+      layoutLightPath(buildLightPath(fromGraph(fixture))).nodes.find((node) => node.id === id)!.position;
     const sample = at(widefield, "sample");
     expect(at(widefield, "illuminator")[0]).toBeLessThan(0);
     expect(at(widefield, "illuminator")[1]).toBeLessThan(sample[1]);
@@ -113,12 +113,12 @@ describe("layoutLightPath", () => {
   });
 
   it("turns a corner where no folding element was recorded, and draws a ghost there", () => {
-    const layout = layoutLightPath(buildLightPath(widefield));
+    const layout = layoutLightPath(buildLightPath(fromGraph(widefield)));
     const into = layout.beams.find((beam) => beam.id === "illuminator:out->objective:illum-in")!;
     expect(into.points).toHaveLength(3);
     expect(layout.ghost.map((part) => part.id)).toContain("cube");
     // A recorded dichroic IS the fold: no ghost in its place.
-    expect(layoutLightPath(buildLightPath(confocal)).ghost.map((part) => part.id)).not.toContain("cube");
+    expect(layoutLightPath(buildLightPath(fromGraph(confocal))).ghost.map((part) => part.id)).not.toContain("cube");
   });
 
   it("uses recorded poses when every element has one", () => {
@@ -129,7 +129,7 @@ describe("layoutLightPath", () => {
       ],
       [edge("a", "b")],
     );
-    const layout = layoutLightPath(buildLightPath(posed));
+    const layout = layoutLightPath(buildLightPath(fromGraph(posed)));
     expect(layout.posed).toBe(true);
     expect(layout.ghost).toEqual([]);
     // 10 mm apart, drawn two arm steps apart: what an asset's mm are scaled by.
@@ -189,7 +189,7 @@ describe("wavelengths", () => {
 
 describe("inspectLightPath", () => {
   it("has a section per element, keyed by the schematic's node id, then the beams", () => {
-    const sections = inspectLightPath(confocal);
+    const sections = inspectLightPath(fromGraph(confocal));
     const elementSections = sections.filter((section) => section.id !== "beams");
     expect(elementSections.map((section) => section.part)).toEqual(confocal.elements.map((element) => element.id));
     const beams = sections.find((section) => section.id === "beams")!;

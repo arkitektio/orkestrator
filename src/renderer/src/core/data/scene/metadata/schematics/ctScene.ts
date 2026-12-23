@@ -19,6 +19,10 @@ export type CtStateLike = {
   acquisition?: string | null;
   pitch?: number | null;
   gantryTilt?: string | null;
+  /** Where the tube stood on its way round; none: a whole turn, or not said. */
+  gantryAngle?: string | null;
+  /** What filtered the beam, e.g. "Al 2.5 mm". */
+  filtration?: string | null;
   sliceThickness?: string | null;
   convolutionKernel?: string | null;
   focalSpot?: string | null;
@@ -92,8 +96,11 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
   const sod = shown(state.sourceToIsocenter);
   const tiltText = angleText(state.gantryTilt);
   const tilt = ((degrees(state.gantryTilt) ?? 0) * Math.PI) / 180;
+  const angleTextOf = angleText(state.gantryAngle);
+  /** The tube stands at the top of the ring unless it says otherwise. */
+  const tubeAngle = Math.PI / 2 - ((degrees(state.gantryAngle) ?? 0) * Math.PI) / 180;
   const acquisition = state.acquisition ? (CT_ACQUISITION[state.acquisition] ?? state.acquisition.toLowerCase()) : null;
-  const tubeRecorded = Boolean(kv || ma || state.exposureTime || state.exposure || state.focalSpot);
+  const tubeRecorded = Boolean(kv || ma || state.exposureTime || state.exposure || state.focalSpot || state.filtration);
 
   // The ring's normal, tilted about x; "up" and "right" in its plane.
   const axis: Vec3 = [0, Math.sin(tilt), Math.cos(tilt)];
@@ -113,9 +120,10 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
   shapes.push({ type: "solid", id: "bore", part: "gantry", faces: [{ shade: "flat", points: gantry.farCap }], style: "hole" });
 
   // --- The fan of X-rays from the focal spot onto the detector arc.
-  const focal = inRing(ORBIT - 0.25, Math.PI / 2);
+  const focal = inRing(ORBIT - 0.25, tubeAngle);
+  const across = tubeAngle - Math.PI;
   const detectorArc = Array.from({ length: 17 }, (_, index) =>
-    inRing(ORBIT, -Math.PI / 2 - 0.55 + (1.1 * index) / 16),
+    inRing(ORBIT, across - 0.55 + (1.1 * index) / 16),
   );
   if (tubeRecorded || sid || sod) {
     shapes.push({
@@ -134,7 +142,7 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
       type: "line",
       id: "central-ray",
       part: "beam",
-      points: [focal, inRing(ORBIT, -Math.PI / 2)].map(project),
+      points: [focal, inRing(ORBIT, across)].map(project),
       color: ENERGY,
       width: 0.8,
       dashed: true,
@@ -145,7 +153,7 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
   shapes.push({ type: "solid", id: "gantry-face", part: "gantry", faces: [gantry.cap], style: "ghost" });
 
   // --- Tube and detector, in front of the face (they are what was recorded).
-  const tubeCenter = inRing(ORBIT + 0.05, Math.PI / 2);
+  const tubeCenter = inRing(ORBIT + 0.05, tubeAngle);
   shapes.push({
     type: "solid",
     id: "tube",
@@ -186,8 +194,8 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
   }
   if (sid) {
     // Off the detector's far end, clear of the trajectory label under the table.
-    const detectorEnd = project(add(inRing(ORBIT, -Math.PI / 2 + 0.6), scale(axis, DEPTH * 0.6)));
-    labels.push({ id: "sid", part: "detector", at: detectorEnd, place: "right", text: `SID ${sid}` });
+    const detectorEnd = project(add(inRing(ORBIT, across + 0.6), scale(axis, DEPTH * 0.6)));
+    labels.push({ id: "sid", part: "detector", at: detectorEnd, place: Math.cos(across + 0.6) < 0 ? "left" : "right", text: `SID ${sid}` });
   }
   if (paths.length > 0) {
     const pitch = plain(state.pitch);
@@ -219,12 +227,13 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
         ["exposure time", shown(state.exposureTime)],
         ["exposure", shown(state.exposure)],
         ["focal spot", shown(state.focalSpot)],
+        ["filter", state.filtration ?? null],
       ]),
     },
   });
   hotspots.push({
     part: "detector",
-    at: project(inRing(ORBIT, -Math.PI / 2)),
+    at: project(inRing(ORBIT, across)),
     hover: {
       title: "Detector",
       details: details([
@@ -244,6 +253,7 @@ export const buildCtScene = (state: CtStateLike): IsoScene => {
         ["acquisition", acquisition],
         ["pitch", plain(state.pitch)],
         ["tilt", tiltText],
+        ["angle", angleTextOf],
       ]),
     },
   });
@@ -269,6 +279,7 @@ export const inspectCt = (state: CtStateLike): InspectSection[] => [
       { label: "exposure time", value: shown(state.exposureTime) },
       { label: "exposure", value: shown(state.exposure) },
       { label: "focal spot", value: shown(state.focalSpot) },
+      { label: "filter", value: state.filtration ?? null },
     ],
   },
   {
@@ -289,6 +300,7 @@ export const inspectCt = (state: CtStateLike): InspectSection[] => [
       { label: "acquisition", value: state.acquisition ? (CT_ACQUISITION[state.acquisition] ?? state.acquisition) : null },
       { label: "pitch", value: plain(state.pitch) },
       { label: "tilt", value: angleText(state.gantryTilt) },
+      { label: "angle", value: angleText(state.gantryAngle) },
     ],
   },
   {

@@ -12,7 +12,7 @@ import type {
   FullCoordinateAnchorFragment,
   MicroscopePathFragment,
 } from "@/mikro/api/graphql";
-import { LightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
+import { GraphLightPathSpoke } from "@/mikro/components/lightpath/LightPathSpoke";
 import { instrumentTitle } from "@/mikro/components/instrument/instrumentFacts";
 import { MikroInstrument } from "@/core/linkers";
 import { CtSpoke, MrSpoke, RigSpoke } from "@/core/data/scene/metadata/schematics/HardwareSpokes";
@@ -208,7 +208,7 @@ export const ActiveAnchor = ({
               </MikroInstrument.DetailLink>
             )}
           </div>
-          <LightPathSpoke
+          <GraphLightPathSpoke
             graph={anchor.lightPath.path}
             state={anchor.lightPath.state}
             assets={anchor.lightPath.instrument?.assets}

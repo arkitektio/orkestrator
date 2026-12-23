@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { buildCtScene } from "@/core/data/scene/metadata/schematics/ctScene";
+import { buildEmScene, inspectEm } from "@/core/data/scene/metadata/schematics/emScene";
+import type { IsoScene } from "@/core/data/scene/metadata/schematics/IsoSchematic";
+import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
+import { factsAt, type FactsLike } from "@/mikro/lib/facts/factsAt";
+import { buildLightPath } from "../lightpath/lightPathModel";
+import { CONFOCAL, DWI, FIB_SEM, MPRAGE, PROJECTIONS, STEM, TILT_SERIES } from "./recorded.fixtures";
+import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
+
+const draw = <K extends Drawing["kind"]>(kind: K, dataset: FactsLike, at: Record<string, number> = {}) => {
+  const drawing = drawingAt(dataset.recording, factsAt(dataset, at));
+  if (drawing?.kind !== kind) throw new Error(`expected a drawing of ${kind}`);
+  return drawing as Extract<Drawing, { kind: K }>;
+};
+const texts = (scene: IsoScene) => scene.labels.map((label) => label.text);
+const styleOf = (scene: IsoScene, id: string) => {
+  const shape = scene.shapes.find((one) => one.id === id);
+  return shape?.type === "solid" ? shape.style : undefined;
+};
+
+describe("a light path from facts", () => {
+  const labels = (c: number) => draw("light", CONFOCAL, { c, z: 0 }).path.elements.map((one) => one.label);
+
+  it("has what each channel used, a wheel standing for the filter it had in the beam", () => {
+    expect(labels(0)).toEqual(["405 nm", "Dichroic", "Galvo", "Plan Apo 60x", "Stage", "Pinhole", "450/50", "PMT"]);
+    expect(labels(1)).toEqual(["561 nm", "Dichroic", "Galvo", "Plan Apo 60x", "Stage", "Pinhole", "600/50", "HyD"]);
+  });
+
+  it("is coloured by the laser on the way in and the filter on the way out", () => {
+    const { beams, epi } = buildLightPath(draw("light", CONFOCAL, { c: 0, z: 0 }).path);
+    const nm = (from: string, to: string) => beams.find((beam) => beam.from === from && beam.to === to)?.nm;
+    expect(nm("obj", "stage")).toBeCloseTo(405);
+    expect(nm("stage", "obj")).toBeNull();
+    expect(nm("wheel", "pmt")).toBeCloseTo(450);
+    expect(epi).toBe(true);
+  });
+
+  it("says how each piece was set there", () => {
+    const { elements } = draw("light", CONFOCAL, { c: 0, z: 9 }).path;
+    const said = (id: string) => Object.fromEntries(elements.find((one) => one.id === id)!.details.map((d) => [d.label, d.value]));
+    expect(said("l405").power).toBe("14 mW");
+    expect(said("wheel")).toMatchObject({ "slot of Emission wheel": "1", passes: "425 nm – 475 nm" });
+    expect(said("stage")).toMatchObject({ carries: "Dish", temperature: "37 °C" });
+  });
+
+  it("is one drawing for two positions only while nothing in it differs", () => {
+    const key = (at: Record<string, number>) => drawingKey(draw("light", CONFOCAL, at));
+    expect(key({ c: 1, z: 0 })).toBe(key({ c: 1, z: 5 }));
+    expect(key({ c: 0, z: 0 })).not.toBe(key({ c: 0, z: 5 }));
+  });
+});
+
+describe("an MR sequence from facts", () => {
+  it("draws the steps that were played", () => {
+    const { state } = draw("mr", MPRAGE);
+    expect(state).toMatchObject({ fieldStrength: "3 T", inversionTime: "900 ms", echoTime: "2.98 ms", flipAngle: "9°" });
+    const layout = buildSequenceLayout(state)!;
+    expect(layout.spans.map((span) => span.text)).toEqual(["TI 900 ms", "TE 2.98 ms", "TR 2300 ms"]);
+    const drawn = new Map(layout.paths.map((path) => [path.id, path]));
+    expect([...drawn.keys()]).toEqual(expect.arrayContaining(["inversion", "fat", "excite", "read", "spoil"]));
+    // Nobody stated the spoiler.
+    expect(drawn.get("spoil")?.faint).toBe(true);
+    expect(drawn.get("excite")?.faint).toBe(false);
+  });
+
+  it("follows what changed from one volume to the next", () => {
+    const at = (t: number) => draw("mr", DWI, { t }).state;
+    expect(at(0).diffusion?.bValue).toBe("0 s/mm²");
+    expect(at(1).diffusion).toEqual({ bValue: "1000 s/mm²", direction: [0.7, 0.1, 0.7] });
+    const text = buildSequenceLayout(at(2))!.texts.map((one) => one.text);
+    expect(text).toEqual(expect.arrayContaining(["b 2000 s/mm²", "×96"]));
+  });
+
+  it("gives every readout its own echo time, inside the panel", () => {
+    const layout = buildSequenceLayout({
+      steps: [
+        { id: "a", kind: "EXCITE" },
+        { id: "r1", kind: "READ", at: "5 ms" },
+        { id: "r2", kind: "READ", at: "12 ms" },
+        { id: "r3", kind: "READ", at: "20 ms" },
+      ],
+    })!;
+    expect(layout.spans.map((span) => span.text)).toEqual(["TE1 5 ms", "TE2 12 ms", "TE3 20 ms"]);
+    expect(new Set(layout.spans.map((span) => span.y)).size).toBe(3);
+    expect(Math.max(...layout.paths.flatMap((path) => path.points.map(([x]) => x)))).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("an electron microscope from facts", () => {
+  it("tilts the stage as it was tilted, and leaves out nothing", () => {
+    const { state } = draw("em", TILT_SERIES, { t: 0 });
+    const scene = buildEmScene(state);
+    expect(texts(scene)).toEqual(expect.arrayContaining(["300 kV", "Δf -3.5 µm", "tilt -60°", "20 eV", "3 e⁻/Å²"]));
+    expect(styleOf(scene, "vpp")).toBe("ghost");
+    const upright = buildEmScene(draw("em", TILT_SERIES, { t: 20 }).state);
+    const section = (one: IsoScene) => one.shapes.find((shape) => shape.id === "specimen");
+    expect(section(scene)).not.toEqual(section(upright));
+    const parts = TILT_SERIES.recording!.em!.hardware.components.map((part) => part.id);
+    expect(inspectEm(state).map((one) => one.id)).toEqual(["mode", ...parts, "lamella"]);
+  });
+
+  it("shows the detector that recorded the channel", () => {
+    const scene = (c: number) => buildEmScene(draw("em", STEM, { c }).state);
+    expect([styleOf(scene(0), "haadf"), styleOf(scene(0), "bf")]).toEqual(["solid", "ghost"]);
+    expect([styleOf(scene(1), "haadf"), styleOf(scene(1), "bf")]).toEqual(["ghost", "solid"]);
+  });
+
+  it("points the ion column at the block, and hears it from the side", () => {
+    const ids = buildEmScene(draw("em", FIB_SEM).state).shapes.map((shape) => shape.id);
+    expect(ids).toEqual(expect.arrayContaining(["fib", "fib-ions", "se-signal", "esb-signal"]));
+  });
+
+  it("draws what little is known", () => {
+    expect(buildEmScene({ mode: null, parts: [] }).labels).toEqual([]);
+  });
+});
+
+describe("a CT scanner from facts", () => {
+  it("stands the tube where it was for that projection", () => {
+    const scene = (t: number) => buildCtScene(draw("ct", PROJECTIONS, { t }).state);
+    const tube = (one: IsoScene) => one.shapes.find((shape) => shape.id === "tube");
+    expect(tube(scene(0))).not.toEqual(tube(scene(90)));
+    expect(draw("ct", PROJECTIONS, { t: 0 }).state).toMatchObject({
+      tubeVoltage: "120 kV",
+      exposure: "100 mA·s",
+      gantryAngle: "0°",
+      doseIndex: "45.3 mGy",
+      // The copper was out of the beam.
+      filtration: "Al 0.5 mm",
+      convolutionKernel: "STANDARD",
+      projections: 361,
+    });
+  });
+});
+
+describe("nothing recorded", () => {
+  it("is no drawing", () => {
+    expect(drawingAt(null, factsAt(CONFOCAL, {}))).toBeNull();
+  });
+});

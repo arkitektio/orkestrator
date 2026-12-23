@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import cases from "./route.fixtures.json";
+import type { PathLike } from "./recorded";
+import { routeAt, type Standing } from "./route";
+
+type Said = { on?: boolean; in_beam?: boolean; slot?: string; power?: number; intensity?: number };
+
+/**
+ * `route.fixtures.json` is what mikro's own `factkit.route` answered for these
+ * paths and settings, most of them made up at random: the two must never part.
+ */
+describe("routeAt goes the way the server does", () => {
+  for (const { name, path, answers } of cases) {
+    it(name, () => {
+      for (const { said, recordedBy, elements, edges } of answers) {
+        const standings = new Map(
+          Object.entries(said as Record<string, Said>).map(([id, one]): [string, Standing] => [
+            id,
+            {
+              inBeam: one.in_beam ?? null,
+              gave: one.power === 0 || one.intensity === 0 ? false : (one.on ?? null),
+              slot: one.slot ?? null,
+            },
+          ]),
+        );
+        const route = routeAt(path as PathLike, standings, recordedBy);
+        const where = JSON.stringify({ said, recordedBy });
+        expect(route.elements.map((one) => [one.id, one.slot?.piece?.id ?? null]), where).toEqual(elements);
+        const plain = route.edges.map(({ source, target, roles, via }) => ({
+          source,
+          target,
+          roles: [...(roles ?? [])],
+          via: via ?? null,
+        }));
+        expect(plain, where).toEqual(edges);
+      }
+    });
+  }
+});

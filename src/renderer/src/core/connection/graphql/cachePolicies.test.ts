@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { InMemoryCache } from "@apollo/client";
 import { parse } from "graphql";
@@ -91,5 +92,16 @@ describe("LightPathElement", () => {
     cache.writeQuery({ query, variables: { id: "1" }, data: recorded("1", "405 nm") });
     cache.writeQuery({ query, variables: { id: "2" }, data: recorded("2", "640 nm") });
     expect(cache.readQuery({ query, variables: { id: "1" } })).toEqual(recorded("1", "405 nm"));
+  });
+});
+
+describe("the parts of a recorded MR scanner, electron microscope or CT scanner", () => {
+  it("are named within their recording, as a light path's are", () => {
+    const schema = readFileSync("graphql/schemas/mikro.graphql", "utf8");
+    const parts = [...schema.matchAll(/^type (\w+) implements (?:Mr|Em|Ct)Component /gm)].map(([, name]) => name);
+    expect(parts.length).toBeGreaterThan(20);
+    for (const type of [...parts, "MrSequence", "MrPlayedStep", "EmSpecimen", "CtReconstruction"]) {
+      expect(MIKRO_TYPE_POLICIES[type]?.keyFields, type).toBe(false);
+    }
   });
 });

@@ -1,5 +1,4 @@
-import { ElementKind } from "@/mikro/api/graphql";
-import type { LightPath, PathBeam, PathElement, Phase } from "./lightPathModel";
+import type { LightPath, PartKind, PathBeam, PathElement, Phase } from "./lightPathModel";
 
 /**
  * Where everything of a light path stands, in one 3D space: x to the right,
@@ -63,7 +62,7 @@ export const STAGE_Y = 3;
 /** How far the two passes of a shared stretch are drawn apart. */
 const PASS_OFFSET = 0.07;
 
-const FOLDING: ReadonlySet<ElementKind> = new Set([ElementKind.Mirror, ElementKind.BeamSplitter]);
+const FOLDING: ReadonlySet<PartKind> = new Set<PartKind>(["MIRROR", "BEAM_SPLITTER"]);
 
 /** 1-based rank of each distinct order, nearest the sample first. */
 const ranks = (entries: PathElement[]): Map<number, number> => {
@@ -244,50 +243,64 @@ const STOP: ElementPart[] = [
   { shape: "cylinder", radius: 0.07, length: 0.07, tone: "hole" },
 ];
 
-export const ELEMENT_PARTS: Record<ElementKind, ElementPart[]> = {
-  [ElementKind.Laser]: [
+export const ELEMENT_PARTS: Record<PartKind, ElementPart[]> = {
+  LASER: [
     { shape: "box", along: 0.95, height: 0.36, depth: 0.36, tone: "body" },
     { shape: "cylinder", radius: 0.09, length: 0.14, offset: 0.54, tone: "metal" },
   ],
-  [ElementKind.Lamp]: [
+  LAMP: [
     { shape: "box", along: 0.55, height: 0.5, depth: 0.5, tone: "body" },
     { shape: "cylinder", radius: 0.17, length: 0.2, offset: 0.37, tone: "metal" },
   ],
-  [ElementKind.OtherSource]: [
+  OTHER_SOURCE: [
     { shape: "box", along: 0.55, height: 0.42, depth: 0.42, tone: "body" },
     { shape: "cylinder", radius: 0.12, length: 0.16, offset: 0.35, tone: "metal" },
   ],
-  [ElementKind.Objective]: [
+  OBJECTIVE: [
     { shape: "cylinder", radius: 0.3, length: 0.3, offset: -0.2, tone: "metal" },
     { shape: "cylinder", radius: 0.3, radiusEnd: 0.13, length: 0.32, offset: 0.11, tone: "metal" },
     { shape: "cylinder", radius: 0.1, length: 0.04, offset: 0.29, tone: "glass" },
   ],
-  [ElementKind.Lens]: [{ shape: "cylinder", radius: 0.3, length: 0.09, tone: "glass" }],
-  [ElementKind.Mirror]: [{ shape: "plate", size: 0.55, tone: "metal" }],
-  [ElementKind.BeamSplitter]: [
+  LENS: [{ shape: "cylinder", radius: 0.3, length: 0.09, tone: "glass" }],
+  MIRROR: [{ shape: "plate", size: 0.55, tone: "metal" }],
+  BEAM_SPLITTER: [
     { shape: "box", along: 0.46, height: 0.46, depth: 0.46, tone: "glass" },
     { shape: "plate", size: 0.6, tone: "tint" },
   ],
-  [ElementKind.Filter]: DISC("tint"),
-  [ElementKind.Polarizer]: DISC("glass"),
-  [ElementKind.Waveplate]: DISC("glass"),
-  [ElementKind.Pinhole]: STOP,
-  [ElementKind.Aperture]: STOP,
-  [ElementKind.Shutter]: STOP,
-  [ElementKind.Detector]: [
+  FILTER: DISC("tint"),
+  POLARIZER: DISC("glass"),
+  WAVEPLATE: DISC("glass"),
+  PINHOLE: STOP,
+  APERTURE: STOP,
+  SHUTTER: STOP,
+  PHASE_PLATE: DISC("glass"),
+  // A pair of mirrors turning the beam; a grating or prism spreading it.
+  SCANNER: [
+    { shape: "box", along: 0.4, height: 0.4, depth: 0.4, tone: "body" },
+    { shape: "plate", size: 0.5, tone: "metal" },
+  ],
+  MODULATOR: [{ shape: "box", along: 0.24, height: 0.46, depth: 0.46, tone: "tint" }],
+  DISPERSER: [{ shape: "plate", size: 0.5, tone: "glass" }],
+  // Nobody knows which of its pieces was in the beam: the wheel itself.
+  CHANGER: [{ shape: "cylinder", radius: 0.42, length: 0.1, tone: "body" }],
+  DETECTOR: [
     { shape: "box", along: 0.5, height: 0.44, depth: 0.44, tone: "sensor" },
     { shape: "cylinder", radius: 0.14, length: 0.1, offset: -0.3, tone: "metal" },
   ],
-  [ElementKind.Ccd]: [
+  CCD: [
     { shape: "box", along: 0.7, height: 0.56, depth: 0.56, tone: "sensor" },
     { shape: "cylinder", radius: 0.19, length: 0.16, offset: -0.43, tone: "metal" },
   ],
-  [ElementKind.Sample]: [
+  SAMPLE: [
     { shape: "box", along: 0.05, height: 1.1, depth: 0.42, tone: "slide" },
     { shape: "cylinder", radius: 0.13, length: 0.05, offset: 0.05, tone: "tint" },
   ],
-  [ElementKind.Other]: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
-  [ElementKind.Custom]: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
+  STAGE: [
+    { shape: "box", along: 0.05, height: 1.1, depth: 0.42, tone: "slide" },
+    { shape: "cylinder", radius: 0.13, length: 0.05, offset: 0.05, tone: "tint" },
+  ],
+  OTHER: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
+  CUSTOM: [{ shape: "box", along: 0.36, height: 0.36, depth: 0.36, tone: "body" }],
 };
 
 /** A part's centre in the stand's space. */

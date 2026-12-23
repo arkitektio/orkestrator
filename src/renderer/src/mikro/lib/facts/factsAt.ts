@@ -8,14 +8,13 @@ import {
   type FactScalar,
   type FactValueLike,
 } from "./factValue";
+import { recordedParts, type RecordingLike } from "./recorded";
 
 /**
  * Everything a dataset's facts say at one position: what the data there is
  * called, when it was acquired and how each part was set. Pure, and off facts
  * fetched once (`GetDatasetFacts`).
  */
-
-type PieceLike = { id: string; label?: string | null; kind: string };
 
 export type FactsLike = {
   axisNames: readonly string[];
@@ -25,18 +24,13 @@ export type FactsLike = {
     part?: string | null;
     settings: readonly { name: string; value: FactValueLike }[];
   }[];
-  recording?: {
-    lightPath?: {
-      elements: readonly (PieceLike & {
-        active?: PieceLike | null;
-        holds?: PieceLike | null;
-        slots?: readonly { name: string; holds?: PieceLike | null }[] | null;
-      })[];
-    } | null;
-  } | null;
+  recording?: RecordingLike | null;
 };
 
 export type Lookup = NonNullable<FactAnswer["lookup"]>;
+
+/** What every part's settings were at one position, by the part's id and the setting. */
+export type Said = ReadonlyMap<string, ReadonlyMap<string, Answer>>;
 
 /** What was read out of lookup arrays so far. Null: read, and there is none. */
 export type HeldNumbers = ReadonlyMap<string, number | null | "failed">;
@@ -71,18 +65,22 @@ export type PositionReading = {
   label: string | null;
   acquired: Acquired | null;
   parts: PartReading[];
-  /** What the light there did not come from, pass or reach, by name. */
+  /** What was not used there, by name: off, out of the beam, or not what recorded it. */
   unused: string[];
+  /** Everything said there, of parts that were not used too. */
+  said: Said;
+  /** The part that recorded it. Null: nobody said. */
+  recordedBy: string | null;
   /** Numbers still to be read out of an array: only of what is shown. */
   pending: Lookup[];
 };
 
 const IN_BEAM = "in_beam";
-const ON = "on";
+/** Settings that say whether a part was used at all. */
+const USED = [IN_BEAM, "on", "used"] as const;
 const SLOT = "slot";
-const DETECTORS: ReadonlySet<string> = new Set([FactKind.Detector, FactKind.Ccd]);
 
-const textOf = (answer: Answer | undefined): string | null =>
+export const textOf = (answer: Answer | undefined): string | null =>
   answer?.scalar && "text" in answer.scalar ? answer.scalar.text : null;
 
 const isOff = (answer: Answer | undefined): boolean =>
@@ -125,34 +123,26 @@ export const factsAt = (
   const ofKind = (kind: FactKind) => byFact.find(({ fact }) => fact.kind === kind)?.said;
   const ofPart = new Map(byFact.map(({ fact, said }) => [fact.part ?? "", said]));
 
-  const elements = dataset.recording?.lightPath?.elements ?? [];
-  const names = new Map<string, string>();
-  const detectors = new Set<string>();
+  const recorded = recordedParts(dataset.recording);
+  const names = new Map(recorded.map(({ id, name }) => [id, name]));
   /** In a slot that was not the one in the beam. */
   const elsewhere = new Set<string>();
-  for (const element of elements) {
-    const slot = textOf(ofPart.get(element.id)?.get(SLOT));
-    const slots = element.slots ?? [];
-    const pieces = [element, element.active, element.holds, ...slots.map((one) => one.holds)];
-    for (const piece of pieces) {
-      if (!piece) continue;
-      names.set(piece.id, piece.label || piece.id);
-      if (DETECTORS.has(piece.kind)) detectors.add(piece.id);
-    }
+  for (const { id, slots } of dataset.recording?.lightPath?.elements ?? []) {
+    const slot = textOf(ofPart.get(id)?.get(SLOT));
     if (slot === null) continue;
-    for (const one of slots) if (one.holds && one.name !== slot) elsewhere.add(one.holds.id);
+    for (const one of slots ?? []) if (one.holds && one.name !== slot) elsewhere.add(one.holds.id);
   }
 
   const recordedBy = textOf(ofKind(FactKind.RecordedBy)?.get("value"));
   const unused = new Set<string>();
   if (recordedBy !== null) {
-    for (const id of detectors) if (id !== recordedBy) unused.add(id);
+    for (const { id, listens } of recorded) if (listens && id !== recordedBy) unused.add(id);
   }
 
   const parts: PartReading[] = [];
   for (const { fact, said } of byFact) {
     if (!fact.part || elsewhere.has(fact.part)) continue;
-    if (isOff(said.get(IN_BEAM)) || isOff(said.get(ON))) unused.add(fact.part);
+    if (USED.some((name) => isOff(said.get(name)))) unused.add(fact.part);
     if (unused.has(fact.part)) continue;
     const settings = [...said]
       // That it was in the beam goes without saying, unless it depends.
@@ -166,7 +156,7 @@ export const factsAt = (
       settings,
     });
   }
-  // As the light met them, which is how the recording lists them.
+  // As they were met or played, which is how the recording lists them.
   const order = [...names.keys()];
   const place = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
   parts.sort((a, b) => place(a.id) - place(b.id));
@@ -183,6 +173,8 @@ export const factsAt = (
     acquired,
     parts,
     unused: [...unused].map((id) => names.get(id) ?? id),
+    said: ofPart,
+    recordedBy,
     pending: shown.flatMap((answer) => (answer?.lookup ? [answer.lookup] : [])),
   };
 };
@@ -198,7 +190,8 @@ export const scalarText = (scalar: FactScalar, name?: string): string => {
       ? `${shortNumber(scalar.number * 100)} %`
       : shortNumber(scalar.number);
   }
-  return `${shortNumber(scalar.number)} ${unitSymbol(scalar.unit)}`;
+  const unit = unitSymbol(scalar.unit);
+  return `${shortNumber(scalar.number)}${unit === "°" ? "" : " "}${unit}`;
 };
 
 /** What a panel prints for a setting: its value, or why there is none. */

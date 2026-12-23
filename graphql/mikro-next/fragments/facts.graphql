@@ -99,32 +99,233 @@ fragment Fact on Fact {
   }
 }
 
-# An element of the recorded light path, for its name: how it was set is a fact.
+# An element of the recorded light path, and what it is sold as: how it was set is a fact.
 fragment RecordedPiece on LightPathElement {
   id
   label
   kind
+  customKind
+  identifiers {
+    value
+  }
+  pose {
+    position {
+      x
+      y
+      z
+    }
+  }
+  nominal {
+    wavelength
+    bandwidth
+    lampType
+    focalLength
+    numericalAperture
+    magnification
+    immersion
+    workingDistance
+    bands {
+      min
+      max
+    }
+    reflects
+    pixelSize
+    width
+    height
+  }
 }
 
-# What a dataset was recorded with, as far as reading its facts needs it.
+fragment RecordedLightPath on LightPath {
+  elements {
+    ...RecordedPiece
+    slot
+    active {
+      ...RecordedPiece
+    }
+    holds {
+      ...RecordedPiece
+    }
+    slots {
+      name
+      holds {
+        ...RecordedPiece
+      }
+    }
+  }
+  edges {
+    source
+    target
+    roles
+    photons
+    via
+  }
+}
+
+# An MR scanner's parts and what it played. TE, TI and flip angle are facts about the steps.
+fragment RecordedMr on MrRecording {
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on MrMagnet {
+        fieldStrength
+        bore
+      }
+      ... on MrGradient {
+        maxAmplitude
+        maxSlewRate
+      }
+      ... on MrCoil {
+        coilType
+        transmits
+        receives
+        channels
+      }
+      ... on MrCustomComponent {
+        customKind
+      }
+    }
+  }
+  sequence {
+    id
+    name
+    families
+    acquisition
+    nucleus
+    steadyState
+    without
+    phaseEncoding {
+      axis
+      reversed
+    }
+    sliceEncoding {
+      axis
+      reversed
+    }
+    steps {
+      id
+      kind
+      component
+      inferred
+      preparation
+      trajectory
+      partialFourier
+      spoiling
+    }
+  }
+}
+
+# An electron microscope, its parts in the order the beam meets them.
+fragment RecordedEm on EmRecording {
+  mode
+  specimen {
+    id
+    label
+    sectioning
+  }
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on EmSource {
+        emitter
+        material
+        energySpread
+      }
+      ... on EmLens {
+        role
+        sphericalAberration
+        chromaticAberration
+        focalLength
+      }
+      ... on EmAperture {
+        role
+        diameter
+      }
+      ... on EmCorrector {
+        role
+        corrects
+      }
+      ... on EmMonochromator {
+        energySpread
+      }
+      ... on EmEnergyFilter {
+        inColumn
+      }
+      ... on EmDetector {
+        detectorType
+        pixelSize
+      }
+      ... on EmStage {
+        maxTilt
+        cryo
+      }
+      ... on EmIonColumn {
+        species
+      }
+      ... on EmCustomComponent {
+        customKind
+      }
+    }
+  }
+}
+
+fragment RecordedCt on CtRecording {
+  acquisition
+  contrastAgent
+  reconstruction {
+    id
+    method
+  }
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on CtTube {
+        anode
+      }
+      ... on CtFilter {
+        material
+        thickness
+      }
+      ... on CtGantry {
+        bore
+      }
+      ... on CtDetector {
+        detectorType
+        rows
+        pixelSize
+      }
+      ... on CtCustomComponent {
+        customKind
+      }
+    }
+  }
+}
+
+# What a dataset was recorded with: one of these, by its kind.
 fragment RecordedParts on Recording {
   id
   kind
   lightPath {
-    elements {
-      ...RecordedPiece
-      active {
-        ...RecordedPiece
-      }
-      holds {
-        ...RecordedPiece
-      }
-      slots {
-        name
-        holds {
-          ...RecordedPiece
-        }
-      }
-    }
+    ...RecordedLightPath
+  }
+  mr {
+    ...RecordedMr
+  }
+  em {
+    ...RecordedEm
+  }
+  ct {
+    ...RecordedCt
   }
 }

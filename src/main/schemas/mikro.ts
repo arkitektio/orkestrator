@@ -1163,7 +1163,7 @@ export type ApertureElementInput = {
 export type ApertureFactInput = {
   /** (PINHOLE, APERTURE) Its diameter */
   diameter?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
   innerDiameter?: InputMaybe<FactValueInput>;
@@ -2035,7 +2035,7 @@ export type BeamSplitterElementInput = {
 
 /** The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat FactInput */
 export type BeamSplitterFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -2408,7 +2408,7 @@ export type CameraFactInput = {
   binning?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its exposure */
+  /** (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation */
   exposure?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) Its gain */
   gain?: InputMaybe<FactValueInput>;
@@ -2416,7 +2416,7 @@ export type CameraFactInput = {
   gateDelay?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long its gate was open */
   gateWidth?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -2426,7 +2426,7 @@ export type CameraFactInput = {
   part: Scalars['ID']['input'];
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its voltage */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
   voltage?: InputMaybe<FactValueInput>;
 };
 
@@ -2549,7 +2549,7 @@ export enum ChangeKind {
 
 /** The fields CHANGER reads. Published for codegen; the wire type is the flat FactInput */
 export type ChangerFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -4770,6 +4770,380 @@ export enum CtAcquisitionKind {
   Stationary = 'STATIONARY'
 }
 
+/** One part of a CT scanner */
+export type CtComponent = {
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** One part of a CT scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "CtComponentInput")` say which fields each kind reads */
+export type CtComponentInput = {
+  /** (TUBE) What its anode is made of, e.g. 'W' */
+  anode?: InputMaybe<Scalars['String']['input']>;
+  /** (GANTRY) The opening's diameter, e.g. '70 cm' */
+  bore?: InputMaybe<Scalars['Length']['input']>;
+  /** (CUSTOM) What it is, e.g. 'contrast injector' */
+  customKind?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) A free-form description */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (DETECTOR) How it turns X-rays into a signal */
+  detectorType?: InputMaybe<CtDetectorType>;
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** (FILTER) What it is made of, e.g. 'Al' or 'Sn' */
+  material?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge */
+  pixelSize?: InputMaybe<Scalars['Length']['input']>;
+  /** (DETECTOR) How many rows it has */
+  rows?: InputMaybe<Scalars['Int']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) Its named settings, one value slot each */
+  settings?: InputMaybe<Array<SettingInput>>;
+  /** (FILTER) How thick it is, e.g. '0.6 mm' */
+  thickness?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** What a part of a CT scanner is */
+export enum CtComponentKind {
+  Custom = 'CUSTOM',
+  Detector = 'DETECTOR',
+  Filter = 'FILTER',
+  Gantry = 'GANTRY',
+  Scanner = 'SCANNER',
+  Table = 'TABLE',
+  Tube = 'TUBE'
+}
+
+/** A part no other kind fits */
+export type CtCustomComponent = CtComponent & {
+  __typename?: 'CtCustomComponent';
+  customKind: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  settings: Array<Setting>;
+};
+
+/** The fields CUSTOM reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtCustomComponentInput = {
+  /** (CUSTOM) What it is, e.g. 'contrast injector' */
+  customKind: Scalars['String']['input'];
+  /** (CUSTOM) A free-form description */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) Its named settings, one value slot each */
+  settings?: InputMaybe<Array<SettingInput>>;
+};
+
+/** A detector */
+export type CtDetector = CtComponent & {
+  __typename?: 'CtDetector';
+  detectorType?: Maybe<CtDetectorType>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  pixelSize?: Maybe<Scalars['Length']['output']>;
+  rows?: Maybe<Scalars['Int']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields DETECTOR reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtDetectorInput = {
+  /** (DETECTOR) How it turns X-rays into a signal */
+  detectorType?: InputMaybe<CtDetectorType>;
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge */
+  pixelSize?: InputMaybe<Scalars['Length']['input']>;
+  /** (DETECTOR) How many rows it has */
+  rows?: InputMaybe<Scalars['Int']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** How a detector turns X-rays into a signal */
+export enum CtDetectorType {
+  EnergyIntegrating = 'ENERGY_INTEGRATING',
+  FlatPanel = 'FLAT_PANEL',
+  PhotonCounting = 'PHOTON_COUNTING'
+}
+
+/** What takes away the soft X-rays */
+export type CtFilter = CtComponent & {
+  __typename?: 'CtFilter';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  material?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  thickness?: Maybe<Scalars['Length']['output']>;
+};
+
+/** The fields CT_FILTER reads. Published for codegen; the wire type is the flat FactInput */
+export type CtFilterFactInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtFilterInput = {
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** (FILTER) What it is made of, e.g. 'Al' or 'Sn' */
+  material?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (FILTER) How thick it is, e.g. '0.6 mm' */
+  thickness?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** What tube and detector turn on; on a micro-CT, what turns the subject */
+export type CtGantry = CtComponent & {
+  __typename?: 'CtGantry';
+  bore?: Maybe<Scalars['Length']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields CT_GANTRY reads. Published for codegen; the wire type is the flat FactInput */
+export type CtGantryFactInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
+  angle?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (CT_GANTRY) From the X-ray source to the detector */
+  sourceToDetector?: InputMaybe<FactValueInput>;
+  /** (CT_GANTRY) From the X-ray source to the rotation axis */
+  sourceToIsocenter?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's */
+  tilt?: InputMaybe<FactValueInput>;
+};
+
+/** The fields GANTRY reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtGantryInput = {
+  /** (GANTRY) The opening's diameter, e.g. '70 cm' */
+  bore?: InputMaybe<Scalars['Length']['input']>;
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A CT scanner in typed parts and their wiring */
+export type CtHardware = {
+  __typename?: 'CtHardware';
+  components: Array<CtComponent>;
+  connections: Array<DeviceConnection>;
+  groups: Array<DeviceComponentGroup>;
+};
+
+/** A CT scanner in typed parts and their wiring */
+export type CtHardwareInput = {
+  components: Array<CtComponentInput>;
+  connections?: Array<DeviceConnectionInput>;
+  groups?: Array<DeviceComponentGroupInput>;
+};
+
+/** The fields CT reads. Published for codegen; the wire type is the flat RecordedWithInput */
+export type CtInstrumentInput = {
+  /** (CT) The CT scanner's parts, how it moved, and the reconstruction */
+  ct: CtRecordingInput;
+  /** What sort of instrument */
+  kind: InstrumentKind;
+};
+
+/** How the volume was computed. Its kernel and slice thickness are a fact's */
+export type CtReconstruction = {
+  __typename?: 'CtReconstruction';
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** Which method */
+  method?: Maybe<CtReconstructionMethod>;
+};
+
+/** The fields CT_RECONSTRUCTION reads. Published for codegen; the wire type is the flat FactInput */
+export type CtReconstructionFactInput = {
+  /** (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f' */
+  kernel?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (CT_RECONSTRUCTION) How many projections the volume was computed from */
+  projections?: InputMaybe<FactValueInput>;
+  /** (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge */
+  sliceThickness?: InputMaybe<FactValueInput>;
+};
+
+/** How the volume was computed from its projections. Its kernel and slice thickness are a CT_RECONSTRUCTION fact's */
+export type CtReconstructionInput = {
+  id: Scalars['ID']['input'];
+  method?: InputMaybe<CtReconstructionMethod>;
+};
+
+/** How a volume was computed from its projections, as DICOM (0018,9315) names it */
+export enum CtReconstructionMethod {
+  FilteredBackProjection = 'FILTERED_BACK_PROJECTION',
+  Iterative = 'ITERATIVE'
+}
+
+/** The CT scanner, how it moved, and the reconstruction */
+export type CtRecording = {
+  __typename?: 'CtRecording';
+  /** How the gantry and table moved */
+  acquisition?: Maybe<CtAcquisitionKind>;
+  /** What the subject was given */
+  contrastAgent?: Maybe<Scalars['String']['output']>;
+  /** The scanner's parts */
+  hardware: CtHardware;
+  /** How the volume was computed. Null: it still is projections, or nobody said */
+  reconstruction?: Maybe<CtReconstruction>;
+};
+
+/** The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch, kernel -- is in `facts` */
+export type CtRecordingInput = {
+  acquisition?: InputMaybe<CtAcquisitionKind>;
+  contrastAgent?: InputMaybe<Scalars['String']['input']>;
+  hardware: CtHardwareInput;
+  reconstruction?: InputMaybe<CtReconstructionInput>;
+};
+
+/** The system as its maker sells it: where the maker, model and serial number of a header belong */
+export type CtScanner = CtComponent & {
+  __typename?: 'CtScanner';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields CT_SCANNER reads. Published for codegen; the wire type is the flat FactInput */
+export type CtScannerFactInput = {
+  /** (CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy' */
+  doseIndex?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names */
+  settings?: InputMaybe<Array<NamedSettingInput>>;
+};
+
+/** The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtScannerInput = {
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The hardware truth: the recorded CT scanner state pinned to a coordinate anchor */
 export type CtState = {
   __typename?: 'CtState';
@@ -4824,6 +5198,101 @@ export type CtStateInput = {
   sourceToIsocenter?: InputMaybe<Scalars['Length']['input']>;
   tubeCurrent?: InputMaybe<Scalars['ElectricCurrent']['input']>;
   tubeVoltage?: InputMaybe<Scalars['ElectricPotential']['input']>;
+};
+
+/** What moves the subject through */
+export type CtTable = CtComponent & {
+  __typename?: 'CtTable';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields CT_TABLE reads. Published for codegen; the wire type is the flat FactInput */
+export type CtTableFactInput = {
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation */
+  pitch?: InputMaybe<FactValueInput>;
+};
+
+/** The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtTableInput = {
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What makes the X-rays */
+export type CtTube = CtComponent & {
+  __typename?: 'CtTube';
+  anode?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields CT_TUBE reads. Published for codegen; the wire type is the flat FactInput */
+export type CtTubeFactInput = {
+  /** (CT_TUBE) The tube current-time product, e.g. '125 mA*s' */
+  charge?: InputMaybe<FactValueInput>;
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  current?: InputMaybe<FactValueInput>;
+  /** (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation */
+  exposure?: InputMaybe<FactValueInput>;
+  /** (CT_TUBE) The size of its focal spot */
+  focalSpot?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  voltage?: InputMaybe<FactValueInput>;
+};
+
+/** The fields TUBE reads. Published for codegen; the wire type is the flat CtComponentInput */
+export type CtTubeInput = {
+  /** (TUBE) What its anode is made of, e.g. 'W' */
+  anode?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: CtComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** How a curve is given. BANDS: Everything inside `bands`, nothing outside. LONG_PASS: Everything above `edge`. SHORT_PASS: Everything below `edge`. TABLE: Measured `points` */
@@ -4905,13 +5374,13 @@ export type CustomElementInput = {
 
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat FactInput */
 export type CustomFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
   /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
   part: Scalars['ID']['input'];
-  /** (CUSTOM) Settings under the vendor's own names */
+  /** (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names */
   settings?: InputMaybe<Array<NamedSettingInput>>;
 };
 
@@ -5639,7 +6108,7 @@ export type DetectorFactInput = {
   binning?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its exposure */
+  /** (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation */
   exposure?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) Its gain */
   gain?: InputMaybe<FactValueInput>;
@@ -5647,7 +6116,7 @@ export type DetectorFactInput = {
   gateDelay?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long its gate was open */
   gateWidth?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -5657,7 +6126,7 @@ export type DetectorFactInput = {
   part: Scalars['ID']['input'];
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its voltage */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
   voltage?: InputMaybe<FactValueInput>;
 };
 
@@ -5810,7 +6279,7 @@ export type DimensionPartInput = {
 
 /** The fields DISPERSER reads. Published for codegen; the wire type is the flat FactInput */
 export type DisperserFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -6251,6 +6720,16 @@ export type EmAperture = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_APERTURE reads. Published for codegen; the wire type is the flat FactInput */
+export type EmApertureFactInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
 /** The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmApertureInput = {
   /** (APERTURE) The hole's diameter, e.g. '70 um'. Each hole of a strip is a part, and the strip a group */
@@ -6373,6 +6852,16 @@ export type EmCorrector = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_CORRECTOR reads. Published for codegen; the wire type is the flat FactInput */
+export type EmCorrectorFactInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
 /** The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmCorrectorInput = {
   /** (CORRECTOR) What it takes away. Empty: not stated */
@@ -6471,6 +6960,28 @@ export type EmDetector = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat FactInput */
+export type EmDetectorFactInput = {
+  /** (EM_DETECTOR) Whether it counted single electrons */
+  counting?: InputMaybe<FactValueInput>;
+  /** (SCANNER, EM_DETECTOR) The time spent on a pixel of a scan */
+  dwellTime?: InputMaybe<FactValueInput>;
+  /** (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation */
+  exposure?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) How many frames were taken in one exposure */
+  frames?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) The smallest scattering angle it collected */
+  innerAngle?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** (EM_DETECTOR) The largest scattering angle it collected */
+  outerAngle?: InputMaybe<FactValueInput>;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
+  signal?: InputMaybe<FactValueInput>;
+};
+
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmDetectorInput = {
   /** (DETECTOR) How it turns a hit into a signal */
@@ -6525,6 +7036,20 @@ export type EmEnergyFilter = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_ENERGY_FILTER reads. Published for codegen; the wire type is the flat FactInput */
+export type EmEnergyFilterFactInput = {
+  /** (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  energyLoss?: InputMaybe<FactValueInput>;
+  /** (EM_ENERGY_FILTER) How wide its window was */
+  energyWidth?: InputMaybe<FactValueInput>;
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
 /** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmEnergyFilterInput = {
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -6573,6 +7098,14 @@ export type EmHardwareInput = {
   groups?: Array<DeviceComponentGroupInput>;
 };
 
+/** The fields EM reads. Published for codegen; the wire type is the flat RecordedWithInput */
+export type EmInstrumentInput = {
+  /** (EM) The electron microscope's parts, and the specimen */
+  em: EmRecordingInput;
+  /** What sort of instrument */
+  kind: InstrumentKind;
+};
+
 /** The focused ion beam of a FIB-SEM */
 export type EmIonColumn = EmComponent & {
   __typename?: 'EmIonColumn';
@@ -6588,6 +7121,18 @@ export type EmIonColumn = EmComponent & {
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
   species?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat FactInput */
+export type EmIonColumnFactInput = {
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  current?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  voltage?: InputMaybe<FactValueInput>;
 };
 
 /** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat EmComponentInput */
@@ -6626,6 +7171,24 @@ export type EmLens = EmComponent & {
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
   sphericalAberration?: Maybe<Scalars['Length']['output']>;
+};
+
+/** The fields EM_LENS reads. Published for codegen; the wire type is the flat FactInput */
+export type EmLensFactInput = {
+  /** (EM_LENS) The camera length of a diffraction pattern */
+  cameraLength?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) The half-angle of the beam's cone at the specimen */
+  convergenceAngle?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) How far out of focus it was; negative is underfocus */
+  defocus?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** (EM_LENS) The nominal magnification */
+  magnification?: InputMaybe<FactValueInput>;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (EM_LENS) From the lens to the specimen */
+  workingDistance?: InputMaybe<FactValueInput>;
 };
 
 /** The fields LENS reads. Published for codegen; the wire type is the flat EmComponentInput */
@@ -6675,6 +7238,18 @@ export type EmMicroscope = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_MICROSCOPE reads. Published for codegen; the wire type is the flat FactInput */
+export type EmMicroscopeFactInput = {
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (EM_MICROSCOPE) The pressure in its chamber */
+  pressure?: InputMaybe<FactValueInput>;
+  /** (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names */
+  settings?: InputMaybe<Array<NamedSettingInput>>;
+};
+
 /** The fields MICROSCOPE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMicroscopeInput = {
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -6715,6 +7290,16 @@ export type EmMonochromator = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_MONOCHROMATOR reads. Published for codegen; the wire type is the flat FactInput */
+export type EmMonochromatorFactInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
 /** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMonochromatorInput = {
   /** (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV' */
@@ -6749,6 +7334,16 @@ export type EmPhasePlate = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_PHASE_PLATE reads. Published for codegen; the wire type is the flat FactInput */
+export type EmPhasePlateFactInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
 /** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmPhasePlateInput = {
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -6763,6 +7358,24 @@ export type EmPhasePlateInput = {
   model?: InputMaybe<Scalars['String']['input']>;
   /** Its serial number */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The electron microscope, how its beam met the specimen, and the specimen */
+export type EmRecording = {
+  __typename?: 'EmRecording';
+  /** Its parts, in the order the beam meets them */
+  hardware: EmHardware;
+  /** How the beam met the specimen */
+  mode?: Maybe<EmMode>;
+  /** What was imaged */
+  specimen?: Maybe<EmSpecimen>;
+};
+
+/** The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in `facts` */
+export type EmRecordingInput = {
+  hardware: EmHardwareInput;
+  mode?: InputMaybe<EmMode>;
+  specimen?: InputMaybe<EmSpecimenInput>;
 };
 
 /** What was taken off between one section of a volume and the next */
@@ -6821,6 +7434,18 @@ export type EmSource = EmComponent & {
   serialNumber?: Maybe<Scalars['String']['output']>;
 };
 
+/** The fields EM_SOURCE reads. Published for codegen; the wire type is the flat FactInput */
+export type EmSourceFactInput = {
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  current?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  voltage?: InputMaybe<FactValueInput>;
+};
+
 /** The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmSourceInput = {
   /** (SOURCE) How it frees its electrons */
@@ -6843,6 +7468,40 @@ export type EmSourceInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** What was imaged. Its dose, temperature and section thickness are a fact's */
+export type EmSpecimen = {
+  __typename?: 'EmSpecimen';
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** How a volume's sections were taken */
+  sectioning?: Maybe<EmRemovalMethod>;
+};
+
+/** The fields EM_SPECIMEN reads. Published for codegen; the wire type is the flat FactInput */
+export type EmSpecimenFactInput = {
+  /** (EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2' */
+  dose?: InputMaybe<FactValueInput>;
+  /** (EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s' */
+  doseRate?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (EM_SPECIMEN) What was taken off between one section and the next */
+  sectionThickness?: InputMaybe<FactValueInput>;
+  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
+  temperature?: InputMaybe<FactValueInput>;
+};
+
+/** What was imaged. Its dose, temperature and section thickness are an EM_SPECIMEN fact's */
+export type EmSpecimenInput = {
+  id: Scalars['ID']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+  sectioning?: InputMaybe<EmRemovalMethod>;
+};
+
 /** What holds the specimen */
 export type EmStage = EmComponent & {
   __typename?: 'EmStage';
@@ -6859,6 +7518,28 @@ export type EmStage = EmComponent & {
   model?: Maybe<Scalars['String']['output']>;
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields EM_STAGE reads. Published for codegen; the wire type is the flat FactInput */
+export type EmStageFactInput = {
+  /** (EM_STAGE) The specimen's own voltage, negative where it slows the beam */
+  bias?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (EM_STAGE) How it was turned in its plane */
+  rotation?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE) Its second tilt (beta) */
+  secondTilt?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's */
+  tilt?: InputMaybe<FactValueInput>;
+  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
+  x?: InputMaybe<FactValueInput>;
+  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
+  y?: InputMaybe<FactValueInput>;
+  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
+  z?: InputMaybe<FactValueInput>;
 };
 
 /** The fields STAGE reads. Published for codegen; the wire type is the flat EmComponentInput */
@@ -7805,34 +8486,80 @@ export type FactAt = {
 
 /** What the data is called, when it was acquired, or how one part was set, over the whole dataset: every setting is a value over the axes. Leave out what nobody knows. The member inputs annotated `@unionElementOf(union: "FactInput")` say which settings each kind has */
 export type FactInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
   angle?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_SEQUENCE) How often the signal was averaged */
+  averages?: InputMaybe<FactValueInput>;
   /** (SCANNER) How often a line or frame was averaged */
   averaging?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
+  bValue?: InputMaybe<FactValueInput>;
   /** (FILTER) Where the band it let through ends */
   bandMax?: InputMaybe<FactValueInput>;
   /** (FILTER) Where the band it let through begins */
   bandMin?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE) The specimen's own voltage, negative where it slows the beam */
+  bias?: InputMaybe<FactValueInput>;
   /** (SCANNER) Whether it scanned both ways */
   bidirectional?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) Its binning */
   binning?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) The camera length of a diffraction pattern */
+  cameraLength?: InputMaybe<FactValueInput>;
+  /** (CT_TUBE) The tube current-time product, e.g. '125 mA*s' */
+  charge?: InputMaybe<FactValueInput>;
   /** (SAMPLE) The fraction of CO2 around it */
   co2?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) The half-angle of the beam's cone at the specimen */
+  convergenceAngle?: InputMaybe<FactValueInput>;
   /** (OBJECTIVE) The correction collar, as the coverslip's thickness */
   correctionCollar?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) Whether it counted single electrons */
+  counting?: InputMaybe<FactValueInput>;
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  current?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) How far out of focus it was; negative is underfocus */
+  defocus?: InputMaybe<FactValueInput>;
   /** (ACQUIRED) How much later than `start` each position began. A `step` runs from the beginning of one to the beginning of the next, not the pause between. For several axes, a SUM: 1 min per frame, and 100 ms per slice */
   delay?: InputMaybe<FactValueInput>;
   /** (PINHOLE, APERTURE) Its diameter */
   diameter?: InputMaybe<FactValueInput>;
-  /** (SCANNER) The time spent on a pixel */
+  /** (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<FactValueInput>;
+  /** (EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2' */
+  dose?: InputMaybe<FactValueInput>;
+  /** (CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy' */
+  doseIndex?: InputMaybe<FactValueInput>;
+  /** (EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s' */
+  doseRate?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (SCANNER, EM_DETECTOR) The time spent on a pixel of a scan */
   dwellTime?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its exposure */
+  /** (MR_READ) How many k-space lines were read per excitation */
+  echoTrainLength?: InputMaybe<FactValueInput>;
+  /** (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  energyLoss?: InputMaybe<FactValueInput>;
+  /** (EM_ENERGY_FILTER) How wide its window was */
+  energyWidth?: InputMaybe<FactValueInput>;
+  /** (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation */
   exposure?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
+  flipAngle?: InputMaybe<FactValueInput>;
+  /** (CT_TUBE) The size of its focal spot */
+  focalSpot?: InputMaybe<FactValueInput>;
   /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
   focus?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) How many frames were taken in one exposure */
+  frames?: InputMaybe<FactValueInput>;
   /** (MODULATOR) How fast it switched the beam */
   frequency?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) Its gain */
@@ -7841,76 +8568,146 @@ export type FactInput = {
   gateDelay?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How long its gate was open */
   gateWidth?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<FactValueInput>;
   /** (SAMPLE) The relative humidity around it, 0-1 */
   humidity?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** (MR_SEQUENCE) The resonance frequency imaged at */
+  imagingFrequency?: InputMaybe<FactValueInput>;
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
+  /** (MR_SEQUENCE) The in-plane parallel imaging factor */
+  inPlaneAcceleration?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) The smallest scattering angle it collected */
+  innerAngle?: InputMaybe<FactValueInput>;
   /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
   innerDiameter?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
   intensity?: InputMaybe<FactValueInput>;
   /** (OBJECTIVE) The diameter of its iris */
   iris?: InputMaybe<FactValueInput>;
+  /** (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f' */
+  kernel?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
   /** (ACQUIRED) How long each position took. Left out: not known */
   lasting?: InputMaybe<FactValueInput>;
+  /** (EM_LENS) The nominal magnification */
+  magnification?: InputMaybe<FactValueInput>;
+  /** (MR_SEQUENCE) How many slices were excited at once */
+  multibandFactor?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) Its offset */
   offset?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) Whether it gave light */
   on?: InputMaybe<FactValueInput>;
+  /** (EM_DETECTOR) The largest scattering angle it collected */
+  outerAngle?: InputMaybe<FactValueInput>;
   /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
   part?: InputMaybe<Scalars['ID']['input']>;
+  /** (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
+  partialFourierFraction?: InputMaybe<FactValueInput>;
   /** (MODULATOR) From one stripe to the next, at the sample */
   period?: InputMaybe<FactValueInput>;
   /** (MODULATOR) How far the stripes were shifted; 360 deg is one period */
   phase?: InputMaybe<FactValueInput>;
+  /** (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation */
+  pitch?: InputMaybe<FactValueInput>;
+  /** (MR_READ) The readout bandwidth per pixel, e.g. '240 Hz' */
+  pixelBandwidth?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) Its power. At zero it gave no light */
   power?: InputMaybe<FactValueInput>;
+  /** (EM_MICROSCOPE) The pressure in its chamber */
+  pressure?: InputMaybe<FactValueInput>;
+  /** (CT_RECONSTRUCTION) How many projections the volume was computed from */
+  projections?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) When it fired, on the clock a detector's gate counts from */
   pulseDelay?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) How long a pulse was */
   pulseWidth?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) How often it fired */
   repetitionRate?: InputMaybe<FactValueInput>;
-  /** (CUSTOM) Settings under the vendor's own names */
+  /** (MR_SEQUENCE) From one excitation to the next: TR */
+  repetitionTime?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE) How it was turned in its plane */
+  rotation?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE) Its second tilt (beta) */
+  secondTilt?: InputMaybe<FactValueInput>;
+  /** (EM_SPECIMEN) What was taken off between one section and the next */
+  sectionThickness?: InputMaybe<FactValueInput>;
+  /** (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names */
   settings?: InputMaybe<Array<NamedSettingInput>>;
+  /** (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
+  signal?: InputMaybe<FactValueInput>;
+  /** (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge */
+  sliceThickness?: InputMaybe<FactValueInput>;
   /** (CHANGER) The slot it was at, by its name */
   slot?: InputMaybe<FactValueInput>;
+  /** (CT_GANTRY) From the X-ray source to the detector */
+  sourceToDetector?: InputMaybe<FactValueInput>;
+  /** (CT_GANTRY) From the X-ray source to the rotation axis */
+  sourceToIsocenter?: InputMaybe<FactValueInput>;
   /** (ACQUIRED) When the `delay` counts from, with a time zone */
   start?: InputMaybe<Scalars['DateTime']['input']>;
-  /** (SAMPLE) The temperature around it */
+  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
   temperature?: InputMaybe<FactValueInput>;
+  /** (MR_EXCITE) The thickness excited: a slice, or a slab */
+  thickness?: InputMaybe<FactValueInput>;
+  /** (EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's */
+  tilt?: InputMaybe<FactValueInput>;
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<FactValueInput>;
   /** (FILTER) The fraction let through, 0-1 */
   transmission?: InputMaybe<FactValueInput>;
-  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it */
+  /** (MR_COIL) Whether it was used */
+  used?: InputMaybe<FactValueInput>;
+  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it */
   value?: InputMaybe<FactValueInput>;
-  /** (DETECTOR, CCD) Its voltage */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
   voltage?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) The wavelength it was tuned to */
   wavelength?: InputMaybe<FactValueInput>;
-  /** (STAGE) Where it was along x, as the stage reads */
+  /** (EM_LENS) From the lens to the specimen */
+  workingDistance?: InputMaybe<FactValueInput>;
+  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
   x?: InputMaybe<FactValueInput>;
-  /** (STAGE) Where it was along y, as the stage reads */
+  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
   y?: InputMaybe<FactValueInput>;
-  /** (STAGE) Where it was along z, as the stage reads */
+  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
   z?: InputMaybe<FactValueInput>;
   /** (SCANNER) The scan zoom */
   zoom?: InputMaybe<FactValueInput>;
 };
 
-/** What a fact is about. LABEL: What the data at each position is called, a channel's stain for one. ACQUIRED: When each position was acquired. RECORDED_BY: Which detector recorded each position. Any other: A part of that kind, and how it was set */
+/** What a fact is about. LABEL: What the data at each position is called, a channel's stain for one. ACQUIRED: When each position was acquired. RECORDED_BY: Which detector, or receiving coil, recorded each position. Any other: A part of that kind, and how it was set. Those of an MR scanner, an electron microscope and a CT scanner begin with MR_, EM_ and CT_ */
 export enum FactKind {
   Acquired = 'ACQUIRED',
   Aperture = 'APERTURE',
   BeamSplitter = 'BEAM_SPLITTER',
   Ccd = 'CCD',
   Changer = 'CHANGER',
+  CtFilter = 'CT_FILTER',
+  CtGantry = 'CT_GANTRY',
+  CtReconstruction = 'CT_RECONSTRUCTION',
+  CtScanner = 'CT_SCANNER',
+  CtTable = 'CT_TABLE',
+  CtTube = 'CT_TUBE',
   Custom = 'CUSTOM',
   Detector = 'DETECTOR',
   Disperser = 'DISPERSER',
+  EmAperture = 'EM_APERTURE',
+  EmCorrector = 'EM_CORRECTOR',
+  EmDetector = 'EM_DETECTOR',
+  EmEnergyFilter = 'EM_ENERGY_FILTER',
+  EmIonColumn = 'EM_ION_COLUMN',
+  EmLens = 'EM_LENS',
+  EmMicroscope = 'EM_MICROSCOPE',
+  EmMonochromator = 'EM_MONOCHROMATOR',
+  EmPhasePlate = 'EM_PHASE_PLATE',
+  EmSource = 'EM_SOURCE',
+  EmSpecimen = 'EM_SPECIMEN',
+  EmStage = 'EM_STAGE',
   Filter = 'FILTER',
   Label = 'LABEL',
   Lamp = 'LAMP',
@@ -7918,6 +8715,14 @@ export enum FactKind {
   Lens = 'LENS',
   Mirror = 'MIRROR',
   Modulator = 'MODULATOR',
+  MrCoil = 'MR_COIL',
+  MrDiffuse = 'MR_DIFFUSE',
+  MrExcite = 'MR_EXCITE',
+  MrPrepare = 'MR_PREPARE',
+  MrRead = 'MR_READ',
+  MrRefocus = 'MR_REFOCUS',
+  MrSequence = 'MR_SEQUENCE',
+  MrSpoil = 'MR_SPOIL',
   Objective = 'OBJECTIVE',
   PhasePlate = 'PHASE_PLATE',
   Pinhole = 'PINHOLE',
@@ -8500,7 +9305,7 @@ export type FilterFactInput = {
   bandMax?: InputMaybe<FactValueInput>;
   /** (FILTER) Where the band it let through begins */
   bandMin?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -10006,9 +10811,12 @@ export type InstrumentInput = {
   groups?: Array<ElementGroupInput>;
 };
 
-/** What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through */
+/** What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner */
 export enum InstrumentKind {
-  LightPath = 'LIGHT_PATH'
+  Ct = 'CT',
+  Em = 'EM',
+  LightPath = 'LIGHT_PATH',
+  Mr = 'MR'
 }
 
 /** What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT, EM and RIG are component graphs (mr, ct, em and rig states name them) */
@@ -10576,7 +11384,7 @@ export type LabelColorByInput = {
 export type LabelFactInput = {
   /** What it is about */
   kind: FactKind;
-  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it */
+  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it */
   value: FactValueInput;
 };
 
@@ -10796,7 +11604,7 @@ export type LampElementInput = {
 
 /** The fields LAMP reads. Published for codegen; the wire type is the flat FactInput */
 export type LampFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
   intensity?: InputMaybe<FactValueInput>;
@@ -10872,7 +11680,7 @@ export type LaserElementInput = {
 
 /** The fields LASER reads. Published for codegen; the wire type is the flat FactInput */
 export type LaserFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
   intensity?: InputMaybe<FactValueInput>;
@@ -11200,7 +12008,7 @@ export type LensEvent = {
 
 /** The fields LENS reads. Published for codegen; the wire type is the flat FactInput */
 export type LensFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -12938,7 +13746,7 @@ export type MirrorElementInput = {
 
 /** The fields MIRROR reads. Published for codegen; the wire type is the flat FactInput */
 export type MirrorFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -12975,11 +13783,11 @@ export type ModulatorConfigInput = {
 
 /** The fields MODULATOR reads. Published for codegen; the wire type is the flat FactInput */
 export type ModulatorFactInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
   angle?: InputMaybe<FactValueInput>;
   /** (MODULATOR) How fast it switched the beam */
   frequency?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -13052,6 +13860,16 @@ export type MrCoil = MrComponent & {
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
   transmits?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** The fields MR_COIL reads. Published for codegen; the wire type is the flat FactInput */
+export type MrCoilFactInput = {
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (MR_COIL) Whether it was used */
+  used?: InputMaybe<FactValueInput>;
 };
 
 /** The fields a COIL part reads. Published for codegen; the wire type is the flat MrComponentInput */
@@ -13175,6 +13993,42 @@ export type MrCustomComponentInput = {
   settings?: Array<SettingInput>;
 };
 
+/** The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat FactInput */
+export type MrDiffuseFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
+  bValue?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<FactValueInput>;
+  /** (MR_DIFFUSE) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields DIFFUSE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrDiffusePlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
+};
+
 /** The diffusion gradients' timing. How strong and which way is the state's `diffusion`, per volume */
 export type MrDiffuseStep = MrStep & {
   __typename?: 'MrDiffuseStep';
@@ -13231,6 +14085,34 @@ export type MrEncodingAxisInput = {
   /** A dataset axis name, e.g. 'y' */
   axis: Scalars['String']['input'];
   reversed?: Scalars['Boolean']['input'];
+};
+
+/** The fields MR_EXCITE reads. Published for codegen; the wire type is the flat FactInput */
+export type MrExciteFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
+  flipAngle?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (MR_EXCITE) The thickness excited: a slice, or a slab */
+  thickness?: InputMaybe<FactValueInput>;
+};
+
+/** The fields EXCITE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrExcitePlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
 };
 
 /** Tips the magnetization: the start of the signal */
@@ -13308,6 +14190,14 @@ export type MrHardwareInput = {
   groups?: Array<DeviceComponentGroupInput>;
 };
 
+/** The fields MR reads. Published for codegen; the wire type is the flat RecordedWithInput */
+export type MrInstrumentInput = {
+  /** What sort of instrument */
+  kind: InstrumentKind;
+  /** (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps */
+  mr: MrRecordingInput;
+};
+
 /** The static field */
 export type MrMagnet = MrComponent & {
   __typename?: 'MrMagnet';
@@ -13352,6 +14242,47 @@ export enum MrNucleus {
   Xe129 = 'XE129'
 }
 
+/** One step of the sequence: what was done to the spins. When and how strongly is a fact's */
+export type MrPlayedStep = {
+  __typename?: 'MrPlayedStep';
+  /** The part of the hardware that did it, by id */
+  component?: Maybe<Scalars['String']['output']>;
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** True when no header states it and it follows from what one does */
+  inferred: Scalars['Boolean']['output'];
+  /** What it does */
+  kind: MrStepKind;
+  /** Whether a readout read only part of k-space. Null: not stated */
+  partialFourier?: Maybe<Scalars['Boolean']['output']>;
+  /** Which preparation. Null for any other kind */
+  preparation?: Maybe<MrPreparation>;
+  /** How a spoiler spoiled */
+  spoiling?: Maybe<MrSpoiling>;
+  /** A readout's path through k-space */
+  trajectory?: Maybe<MrTrajectory>;
+};
+
+/** One step of the sequence a dataset was recorded with: what was done to the spins, not when or how strongly -- a fact about its `id` says that. `kind` selects a member, and only that member's fields are read. The member inputs annotated `@unionElementOf(union: "MrPlayedStepInput")` say which fields each kind reads */
+export type MrPlayedStepInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
+  /** (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated */
+  partialFourier?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (PREPARE) Which preparation */
+  preparation?: InputMaybe<MrPreparation>;
+  /** (SPOIL) How it was done */
+  spoiling?: InputMaybe<MrSpoiling>;
+  /** (READ) The path through k-space */
+  trajectory?: InputMaybe<MrTrajectory>;
+};
+
 /** How the magnetization was prepared before the excitation, as DICOM's MR Pulse Sequence and MR Modifier modules tell them apart */
 export enum MrPreparation {
   FatSuppression = 'FAT_SUPPRESSION',
@@ -13364,6 +14295,34 @@ export enum MrPreparation {
   Tagging = 'TAGGING',
   WaterSuppression = 'WATER_SUPPRESSION'
 }
+
+/** The fields MR_PREPARE reads. Published for codegen; the wire type is the flat FactInput */
+export type MrPrepareFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
+  flipAngle?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields PREPARE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrPreparePlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
+  /** (PREPARE) Which preparation */
+  preparation: MrPreparation;
+};
 
 /** Prepares the magnetization before the excitation */
 export type MrPrepareStep = MrStep & {
@@ -13410,6 +14369,40 @@ export type MrPulseTrainInput = {
   without?: Array<MrPreparation>;
 };
 
+/** The fields MR_READ reads. Published for codegen; the wire type is the flat FactInput */
+export type MrReadFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (MR_READ) How many k-space lines were read per excitation */
+  echoTrainLength?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
+  partialFourierFraction?: InputMaybe<FactValueInput>;
+  /** (MR_READ) The readout bandwidth per pixel, e.g. '240 Hz' */
+  pixelBandwidth?: InputMaybe<FactValueInput>;
+};
+
+/** The fields READ reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrReadPlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
+  /** (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated */
+  partialFourier?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (READ) The path through k-space */
+  trajectory?: InputMaybe<MrTrajectory>;
+};
+
 /** Reads the signal: one echo */
 export type MrReadStep = MrStep & {
   __typename?: 'MrReadStep';
@@ -13442,6 +14435,47 @@ export type MrReadStepInput = {
   partialFourierFraction?: InputMaybe<Scalars['Float']['input']>;
   pixelBandwidth?: InputMaybe<Scalars['Frequency']['input']>;
   trajectory?: InputMaybe<MrTrajectory>;
+};
+
+/** The MR scanner, and the sequence it played */
+export type MrRecording = {
+  __typename?: 'MrRecording';
+  /** The scanner's parts. Null: not known */
+  hardware?: Maybe<MrHardware>;
+  /** What it played. Null: not known */
+  sequence?: Maybe<MrSequence>;
+};
+
+/** The MR scanner a dataset was recorded with, and the sequence it played. How they were set is in `facts` */
+export type MrRecordingInput = {
+  hardware?: InputMaybe<MrHardwareInput>;
+  sequence?: InputMaybe<MrSequenceInput>;
+};
+
+/** The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat FactInput */
+export type MrRefocusFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
+  flipAngle?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields REFOCUS reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrRefocusPlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
 };
 
 /** Turns the spins back into phase: what makes a spin echo */
@@ -13504,6 +14538,91 @@ export enum MrScanningSequence {
   Research = 'RESEARCH',
   SpinEcho = 'SPIN_ECHO'
 }
+
+/** What was played, once per repetition, and how the image was encoded */
+export type MrSequence = {
+  __typename?: 'MrSequence';
+  /** Slice-by-slice or volume encoding */
+  acquisition?: Maybe<MrAcquisitionKind>;
+  /** The sequence families that apply */
+  families: Array<MrScanningSequence>;
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** As the scanner named it */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The nucleus imaged */
+  nucleus?: Maybe<MrNucleus>;
+  /** The axis phase encoding ran along */
+  phaseEncoding?: Maybe<MrEncodingAxis>;
+  /** The axis slices were stacked along */
+  sliceEncoding?: Maybe<MrEncodingAxis>;
+  /** Which magnetization was held in a steady state */
+  steadyState?: Maybe<MrSteadyState>;
+  /** The steps, in the order they were played */
+  steps: Array<MrPlayedStep>;
+  /** The preparations stated NOT to have been used */
+  without: Array<MrPreparation>;
+};
+
+/** The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat FactInput */
+export type MrSequenceFactInput = {
+  /** (MR_SEQUENCE) How often the signal was averaged */
+  averages?: InputMaybe<FactValueInput>;
+  /** (MR_SEQUENCE) The resonance frequency imaged at */
+  imagingFrequency?: InputMaybe<FactValueInput>;
+  /** (MR_SEQUENCE) The in-plane parallel imaging factor */
+  inPlaneAcceleration?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** (MR_SEQUENCE) How many slices were excited at once */
+  multibandFactor?: InputMaybe<FactValueInput>;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+  /** (MR_SEQUENCE) From one excitation to the next: TR */
+  repetitionTime?: InputMaybe<FactValueInput>;
+  /** (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names */
+  settings?: InputMaybe<Array<NamedSettingInput>>;
+};
+
+/** What was played, once per repetition, and how the image was encoded. Repetition time, frequency and accelerations are an MR_SEQUENCE fact's */
+export type MrSequenceInput = {
+  acquisition?: InputMaybe<MrAcquisitionKind>;
+  families?: Array<MrScanningSequence>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  nucleus?: InputMaybe<MrNucleus>;
+  phaseEncoding?: InputMaybe<MrEncodingAxisInput>;
+  sliceEncoding?: InputMaybe<MrEncodingAxisInput>;
+  steadyState?: InputMaybe<MrSteadyState>;
+  steps?: Array<MrPlayedStepInput>;
+  without?: Array<MrPreparation>;
+};
+
+/** The fields MR_SPOIL reads. Published for codegen; the wire type is the flat FactInput */
+export type MrSpoilFactInput = {
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI */
+  at?: InputMaybe<FactValueInput>;
+  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last */
+  duration?: InputMaybe<FactValueInput>;
+  /** What it is about */
+  kind: FactKind;
+  /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields SPOIL reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
+export type MrSpoilPlayedInput = {
+  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
+  component?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
+  id: Scalars['ID']['input'];
+  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
+  inferred?: Scalars['Boolean']['input'];
+  /** What the step does */
+  kind: MrStepKind;
+  /** (SPOIL) How it was done */
+  spoiling?: InputMaybe<MrSpoiling>;
+};
 
 /** Destroys what transverse magnetization is left */
 export type MrSpoilStep = MrStep & {
@@ -16332,7 +17451,7 @@ export type ObjectiveFactInput = {
   correctionCollar?: InputMaybe<FactValueInput>;
   /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
   focus?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** (OBJECTIVE) The diameter of its iris */
   iris?: InputMaybe<FactValueInput>;
@@ -17532,7 +18651,7 @@ export type PersonIdentifierInput = {
 
 /** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat FactInput */
 export type PhasePlateFactInput = {
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -17927,7 +19046,7 @@ export type PinholeElementInput = {
 export type PinholeFactInput = {
   /** (PINHOLE, APERTURE) Its diameter */
   diameter?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
   innerDiameter?: InputMaybe<FactValueInput>;
@@ -18418,9 +19537,9 @@ export type PolarizerElementInput = {
 
 /** The fields POLARIZER reads. Published for codegen; the wire type is the flat FactInput */
 export type PolarizerFactInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
   angle?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -20660,31 +21779,43 @@ export type RecordStockCheckInput = {
 export type RecordedByFactInput = {
   /** What it is about */
   kind: FactKind;
-  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it */
+  /** (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it */
   value: FactValueInput;
 };
 
-/** What a dataset was recorded with: what was there and how it was connected. How it was set is in `facts` */
+/** What a dataset was recorded with: what was there and how it was connected. How it was set is in `facts`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads */
 export type RecordedWithInput = {
+  /** (CT) The CT scanner's parts, how it moved, and the reconstruction */
+  ct?: InputMaybe<CtRecordingInput>;
+  /** (EM) The electron microscope's parts, and the specimen */
+  em?: InputMaybe<EmRecordingInput>;
   /** What sort of instrument */
   kind: InstrumentKind;
   /** (LIGHT_PATH) Every element the light could meet and every way it could go, for the whole dataset. A turret or wheel lists its `slots`. No element has a `config` */
   lightPath?: InputMaybe<LightPathInput>;
+  /** (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps */
+  mr?: InputMaybe<MrRecordingInput>;
 };
 
 /** What a dataset was recorded with: every part, and how they were connected */
 export type Recording = {
   __typename?: 'Recording';
+  /** The CT scanner. Null for any other instrument */
+  ct?: Maybe<CtRecording>;
+  /** The electron microscope. Null for any other instrument */
+  em?: Maybe<EmRecording>;
   /** Its id */
   id: Scalars['ID']['output'];
   /** What the detector saw at one position -- magnification, pixel at the sample, resolution -- calculated from `lightPathAt` */
   imagingAt: Array<Imaging>;
   /** What sort of instrument it was */
   kind: InstrumentKind;
-  /** Every element the light could meet and every way it could go. No element says how it was set: `lightPathAt` does */
+  /** Every element the light could meet and every way it could go. No element says how it was set: `lightPathAt` does. Null when no light path recorded it */
   lightPath?: Maybe<LightPath>;
   /** What the light met at one position, each element as it was set there: worked out from the facts. Every axis left out is one the answer may depend on, and is then not set */
   lightPathAt?: Maybe<LightPath>;
+  /** The MR scanner and the sequence it played. Null for any other instrument */
+  mr?: Maybe<MrRecording>;
   /** The hardware its elements are, by their names */
   parts: Array<Part>;
 };
@@ -21316,7 +22447,7 @@ export type SampleFactInput = {
   kind: FactKind;
   /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
   part: Scalars['ID']['input'];
-  /** (SAMPLE) The temperature around it */
+  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
   temperature?: InputMaybe<FactValueInput>;
 };
 
@@ -21593,9 +22724,9 @@ export type ScannerFactInput = {
   averaging?: InputMaybe<FactValueInput>;
   /** (SCANNER) Whether it scanned both ways */
   bidirectional?: InputMaybe<FactValueInput>;
-  /** (SCANNER) The time spent on a pixel */
+  /** (SCANNER, EM_DETECTOR) The time spent on a pixel of a scan */
   dwellTime?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -23085,11 +24216,11 @@ export type StageFactInput = {
   kind: FactKind;
   /** The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY */
   part: Scalars['ID']['input'];
-  /** (STAGE) Where it was along x, as the stage reads */
+  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
   x?: InputMaybe<FactValueInput>;
-  /** (STAGE) Where it was along y, as the stage reads */
+  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
   y?: InputMaybe<FactValueInput>;
-  /** (STAGE) Where it was along z, as the stage reads */
+  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
   z?: InputMaybe<FactValueInput>;
 };
 
@@ -25527,9 +26658,9 @@ export type WaveplateElementInput = {
 
 /** The fields WAVEPLATE reads. Published for codegen; the wire type is the flat FactInput */
 export type WaveplateFactInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
   angle?: InputMaybe<FactValueInput>;
-  /** Whether the light went through it; out, the light goes on as if it were not there */
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<FactValueInput>;
   /** What it is about */
   kind: FactKind;
@@ -26227,9 +27358,17 @@ export type FactValueFragment = FactValue_ConstantValue_Fragment | FactValue_Lin
 
 export type FactFragment = { __typename?: 'Fact', id: string, kind: FactKind, part?: string | null, settings: Array<{ __typename?: 'StatedSetting', name: string, dependsOn: Array<string>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> };
 
-export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind };
+export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null };
 
-export type RecordedPartsFragment = { __typename?: 'Recording', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null }> | null }> } | null };
+export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> };
+
+export type RecordedMrFragment = { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, steps: Array<{ __typename?: 'MrPlayedStep', id: string, kind: MrStepKind, component?: string | null, inferred: boolean, preparation?: MrPreparation | null, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, spoiling?: MrSpoiling | null }> } | null };
+
+export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+
+export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, contrastAgent?: string | null, reconstruction?: { __typename?: 'CtReconstruction', id: string, method?: CtReconstructionMethod | null } | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+
+export type RecordedPartsFragment = { __typename?: 'Recording', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> } | null, mr?: { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, steps: Array<{ __typename?: 'MrPlayedStep', id: string, kind: MrStepKind, component?: string | null, inferred: boolean, preparation?: MrPreparation | null, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, spoiling?: MrSpoiling | null }> } | null } | null, em?: { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } } | null, ct?: { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, contrastAgent?: string | null, reconstruction?: { __typename?: 'CtReconstruction', id: string, method?: CtReconstructionMethod | null } | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } } | null };
 
 export type FileFragment = { __typename?: 'File', descriptors: any, id: string, name: string, size?: number | null, contentType?: string | null, store: { __typename?: 'BigFileStore', id: string, key: string, bucket: string, path: string }, provenanceEntries: Array<{ __typename?: 'ProvenanceEntry', id: string, kind: HistoryKind, date: any, task?: { __typename?: 'Task', id: string, taskId: string } | null, user?: { __typename?: 'User', sub: string } | null, client?: { __typename?: 'Client', clientId: string } | null, effectiveChanges: Array<{ __typename?: 'ModelChange', field: string, oldValue?: string | null, newValue?: string | null }> }>, organization: { __typename?: 'Organization', id: string, identifier: string }, folder?: { __typename?: 'Folder', id: string, name: string } | null };
 
@@ -29307,7 +30446,7 @@ export type GetDatasetFactsQueryVariables = Exact<{
 }>;
 
 
-export type GetDatasetFactsQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, facts: Array<{ __typename?: 'Fact', id: string, kind: FactKind, part?: string | null, settings: Array<{ __typename?: 'StatedSetting', name: string, dependsOn: Array<string>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, recording?: { __typename?: 'Recording', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind } | null }> | null }> } | null } | null } };
+export type GetDatasetFactsQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, facts: Array<{ __typename?: 'Fact', id: string, kind: FactKind, part?: string | null, settings: Array<{ __typename?: 'StatedSetting', name: string, dependsOn: Array<string>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'PieceRange', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, recording?: { __typename?: 'Recording', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> } | null, mr?: { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, steps: Array<{ __typename?: 'MrPlayedStep', id: string, kind: MrStepKind, component?: string | null, inferred: boolean, preparation?: MrPreparation | null, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, spoiling?: MrSpoiling | null }> } | null } | null, em?: { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } } | null, ct?: { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, contrastAgent?: string | null, reconstruction?: { __typename?: 'CtReconstruction', id: string, method?: CtReconstructionMethod | null } | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } } | null } | null } };
 
 export type GetLookupArrayQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -33516,6 +34655,214 @@ export const RecordedPieceFragmentDoc = gql`
   id
   label
   kind
+  customKind
+  identifiers {
+    value
+  }
+  pose {
+    position {
+      x
+      y
+      z
+    }
+  }
+  nominal {
+    wavelength
+    bandwidth
+    lampType
+    focalLength
+    numericalAperture
+    magnification
+    immersion
+    workingDistance
+    bands {
+      min
+      max
+    }
+    reflects
+    pixelSize
+    width
+    height
+  }
+}
+    `;
+export const RecordedLightPathFragmentDoc = gql`
+    fragment RecordedLightPath on LightPath {
+  elements {
+    ...RecordedPiece
+    slot
+    active {
+      ...RecordedPiece
+    }
+    holds {
+      ...RecordedPiece
+    }
+    slots {
+      name
+      holds {
+        ...RecordedPiece
+      }
+    }
+  }
+  edges {
+    source
+    target
+    roles
+    photons
+    via
+  }
+}
+    ${RecordedPieceFragmentDoc}`;
+export const RecordedMrFragmentDoc = gql`
+    fragment RecordedMr on MrRecording {
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on MrMagnet {
+        fieldStrength
+        bore
+      }
+      ... on MrGradient {
+        maxAmplitude
+        maxSlewRate
+      }
+      ... on MrCoil {
+        coilType
+        transmits
+        receives
+        channels
+      }
+      ... on MrCustomComponent {
+        customKind
+      }
+    }
+  }
+  sequence {
+    id
+    name
+    families
+    acquisition
+    nucleus
+    steadyState
+    without
+    phaseEncoding {
+      axis
+      reversed
+    }
+    sliceEncoding {
+      axis
+      reversed
+    }
+    steps {
+      id
+      kind
+      component
+      inferred
+      preparation
+      trajectory
+      partialFourier
+      spoiling
+    }
+  }
+}
+    `;
+export const RecordedEmFragmentDoc = gql`
+    fragment RecordedEm on EmRecording {
+  mode
+  specimen {
+    id
+    label
+    sectioning
+  }
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on EmSource {
+        emitter
+        material
+        energySpread
+      }
+      ... on EmLens {
+        role
+        sphericalAberration
+        chromaticAberration
+        focalLength
+      }
+      ... on EmAperture {
+        role
+        diameter
+      }
+      ... on EmCorrector {
+        role
+        corrects
+      }
+      ... on EmMonochromator {
+        energySpread
+      }
+      ... on EmEnergyFilter {
+        inColumn
+      }
+      ... on EmDetector {
+        detectorType
+        pixelSize
+      }
+      ... on EmStage {
+        maxTilt
+        cryo
+      }
+      ... on EmIonColumn {
+        species
+      }
+      ... on EmCustomComponent {
+        customKind
+      }
+    }
+  }
+}
+    `;
+export const RecordedCtFragmentDoc = gql`
+    fragment RecordedCt on CtRecording {
+  acquisition
+  contrastAgent
+  reconstruction {
+    id
+    method
+  }
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on CtTube {
+        anode
+      }
+      ... on CtFilter {
+        material
+        thickness
+      }
+      ... on CtGantry {
+        bore
+      }
+      ... on CtDetector {
+        detectorType
+        rows
+        pixelSize
+      }
+      ... on CtCustomComponent {
+        customKind
+      }
+    }
+  }
 }
     `;
 export const RecordedPartsFragmentDoc = gql`
@@ -33523,24 +34870,22 @@ export const RecordedPartsFragmentDoc = gql`
   id
   kind
   lightPath {
-    elements {
-      ...RecordedPiece
-      active {
-        ...RecordedPiece
-      }
-      holds {
-        ...RecordedPiece
-      }
-      slots {
-        name
-        holds {
-          ...RecordedPiece
-        }
-      }
-    }
+    ...RecordedLightPath
+  }
+  mr {
+    ...RecordedMr
+  }
+  em {
+    ...RecordedEm
+  }
+  ct {
+    ...RecordedCt
   }
 }
-    ${RecordedPieceFragmentDoc}`;
+    ${RecordedLightPathFragmentDoc}
+${RecordedMrFragmentDoc}
+${RecordedEmFragmentDoc}
+${RecordedCtFragmentDoc}`;
 export const BigFileStoreFragmentDoc = gql`
     fragment BigFileStore on BigFileStore {
   id

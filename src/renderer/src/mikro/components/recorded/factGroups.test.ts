@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FactKind } from "@/mikro/api/graphql";
 import type { PositionReading } from "@/mikro/lib/facts/factsAt";
-import type { LayerCoverage } from "./anchorVisibility";
-import { factPositions, groupFacts } from "./factPositions";
+import { factPositions, groupFacts, wholePositions } from "./factGroups";
+import { CONFOCAL, MPRAGE } from "./recorded.fixtures";
 
-const coverage: LayerCoverage = {
-  axisNames: ["c", "z", "y", "x"],
-  whole: new Set(),
+const coverage = {
   fixed: { z: 2, y: 5, x: 6 },
   intensityAxis: "c",
   intensityIndices: new Set([1, 0]),
@@ -27,6 +25,8 @@ const reading = (label: string | null, parts: Record<string, number>): PositionR
     ],
   })),
   unused: [],
+  said: new Map(),
+  recordedBy: null,
   pending: [],
 });
 
@@ -93,5 +93,17 @@ describe("groupFacts", () => {
       { readings: ["1"], channels: [0], parts: ["violet"] },
       { readings: ["2"], channels: [1], parts: ["violet"] },
     ]);
+  });
+});
+
+describe("wholePositions", () => {
+  it("is a place per name the dataset has, or the dataset as one", () => {
+    expect(wholePositions(CONFOCAL).map((one) => one.at)).toEqual([{ c: 0 }, { c: 1 }]);
+    expect(wholePositions(MPRAGE).map((one) => one.at)).toEqual([{}]);
+  });
+
+  it("takes no axis with more names than anyone would compare", () => {
+    const long = { ...CONFOCAL, shape: [500, 10, 512, 512] };
+    expect(wholePositions(long).map((one) => one.at)).toEqual([{}]);
   });
 });

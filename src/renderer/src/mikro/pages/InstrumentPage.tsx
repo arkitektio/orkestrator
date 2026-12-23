@@ -10,7 +10,7 @@ import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, None, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
 import { KIND_LABEL, elementDetails } from "../components/lightpath/lightPathModel";
-import { LightPathSpoke } from "../components/lightpath/LightPathSpoke";
+import { GraphLightPathSpoke } from "../components/lightpath/LightPathSpoke";
 import { ElementKind } from "../api/graphql";
 import { MIKRO_HELP } from "../help";
 
@@ -71,7 +71,7 @@ export const InstrumentPage = asDetailQueryRoute(useGetInstrumentQuery, ({ data 
           {/* Every element it has and every edge light can take: the instrument
               itself, not how it was set for one acquisition. */}
           <div className="mx-auto w-full max-w-3xl">
-            <LightPathSpoke graph={instrument.graph} assets={instrument.assets} title={title} />
+            <GraphLightPathSpoke graph={instrument.graph} assets={instrument.assets} title={title} />
           </div>
         </Panel>
 

@@ -9,7 +9,24 @@ import type { InspectSection } from "./SchematicInspector";
  * the isocenter what was excited — one slice (2D encoding) or a slab (3D).
  * The timing lives beside it, in the sequence diagram (`mrSequence.ts`).
  */
+export type MrStepLike = {
+  id: string;
+  kind: "PREPARE" | "EXCITE" | "REFOCUS" | "DIFFUSE" | "READ" | "SPOIL";
+  /** Nobody stated it: it follows from what kind of sequence this is. Drawn faint. */
+  inferred?: boolean | null;
+  /** What a PREPARE was for. */
+  preparation?: string | null;
+  /** From the excitation; before it is negative. */
+  at?: string | null;
+  flipAngle?: string | null;
+  bValue?: string | null;
+  echoTrainLength?: number | null;
+  spoiling?: string | null;
+};
+
 export type MrStateLike = {
+  /** What was played, in order. Null: worked out from the times and the families. */
+  steps?: readonly MrStepLike[] | null;
   fieldStrength?: string | null;
   imagingFrequency?: string | null;
   sequence?: readonly string[] | null;

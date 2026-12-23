@@ -5,7 +5,7 @@ import { instrumentTitle } from "@/mikro/components/instrument/instrumentFacts";
 import { cn } from "@/core/util/utils";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
 import { useMikro } from "@/mikro/api/funcs";
-import type { KulisseStoreFragment, LightpathGraphFragment } from "@/mikro/api/graphql";
+import type { KulisseStoreFragment } from "@/mikro/api/graphql";
 import { getMikroKulisseUrl } from "@/mikro/datalayer/mikroAccess";
 import { acquireGltf, releaseGltf } from "@/mikro/lib/fixtures/gltfCache";
 import { Edges, Html, Line, OrbitControls } from "@react-three/drei";
@@ -27,11 +27,11 @@ import {
 import {
   KIND_LABEL,
   buildLightPath,
-  elementDetails,
   wavelengthToColor,
   type Arm,
   type PathElement,
-  type PathState,
+  type DrawnPath,
+  type DrawnPose,
 } from "./lightPathModel";
 
 declare module "react" {
@@ -109,7 +109,7 @@ const PartMesh = ({ node, part, lit }: { node: LayoutNode; part: ElementPart; li
   );
 };
 
-type Pose = LayoutNode["entry"]["element"]["pose"];
+type Pose = DrawnPose | undefined;
 const DEG = Math.PI / 180;
 const rotation = (pose: Pose): Vec3 => {
   const o = pose?.orientation;
@@ -258,23 +258,20 @@ const ARM_LABEL: Record<Arm, string> = {
 };
 
 export const LightPath3DDialog = ({
-  graph,
-  state,
+  path,
   assets,
   title,
   instrument,
 }: {
-  graph: LightpathGraphFragment;
+  path: DrawnPath;
   /** The instrument this path is a part of: the header links to its page. */
   instrument?: { id: string; ref: string } | null;
-  /** How the instrument was set: beam colours and element settings. */
-  state?: PathState;
   /** The uploaded models the elements name, by `ref`. */
   assets?: KulisseStoreFragment[];
   /** What the light path belongs to, e.g. the channel's name. */
   title?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(graph, state)), [graph, state]);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(path)), [path]);
   const byRef = useMemo(
     () => new Map((assets ?? []).flatMap((store) => (store.ref ? [[store.ref, store] as const] : []))),
     [assets],
@@ -327,7 +324,7 @@ export const LightPath3DDialog = ({
 
         <ul className="w-64 shrink-0 space-y-0.5 overflow-y-auto pr-1 text-xs">
           {entries.map((entry, index) => {
-            const details = elementDetails(entry.element, entry.state);
+            const { details } = entry.element;
             const heads = index === 0 || entries[index - 1].arm !== entry.arm;
             return (
               <li key={entry.id}>
@@ -342,7 +339,7 @@ export const LightPath3DDialog = ({
                   onPointerLeave={() => setHovered(null)}
                 >
                   <div className="flex items-baseline gap-1.5">
-                    <span className="min-w-0 truncate font-medium">{entry.element.label}</span>
+                    <span className="min-w-0 truncate font-medium">{entry.element.label || KIND_LABEL[entry.kind]}</span>
                     <span className="shrink-0 text-muted-foreground">{KIND_LABEL[entry.kind]}</span>
                   </div>
                   {details.length > 0 && (

@@ -1,6 +1,5 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
-import type { LightpathGraphFragment } from "@/mikro/api/graphql";
 import { Maximize2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { boxFaces, depth, partFaces, project, toPath, type Face, type Point } from "./isometric";
@@ -14,10 +13,9 @@ import {
 import {
   KIND_LABEL,
   buildLightPath,
-  elementDetails,
   inspectLightPath,
   wavelengthToColor,
-  type PathState,
+  type DrawnPath,
 } from "./lightPathModel";
 import { SchematicInspector } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
@@ -100,7 +98,7 @@ const ElementSolid = ({ node, lit }: { node: LayoutNode; lit: boolean }) => (
 
 const ElementHover = ({ node }: { node: LayoutNode }) => {
   const { element, kind } = node.entry;
-  const details = elementDetails(element, node.entry.state);
+  const { details } = element;
   return (
     <TooltipContent
       side="top"
@@ -108,7 +106,7 @@ const ElementHover = ({ node }: { node: LayoutNode }) => {
       className="max-w-64 space-y-1 border border-border bg-popover text-left text-popover-foreground shadow-md [&_svg.z-50]:!bg-popover [&_svg.z-50]:!fill-popover"
     >
       <div className="flex items-baseline gap-1.5">
-        <span className="min-w-0 truncate font-medium">{element.label}</span>
+        <span className="min-w-0 truncate font-medium">{element.label || KIND_LABEL[kind]}</span>
         <span className="shrink-0 text-muted-foreground">· {KIND_LABEL[kind]}</span>
       </div>
       {details.length > 0 && (
@@ -126,24 +124,21 @@ const ElementHover = ({ node }: { node: LayoutNode }) => {
 };
 
 export const LightPathSchematic = ({
-  graph,
-  state,
+  path,
   onExpand,
   className,
 }: {
-  graph: LightpathGraphFragment;
-  /** How the instrument was set: beam colours and element settings. */
-  state?: PathState;
+  path: DrawnPath;
   /** Opens the 3D view; without it the picture is a still. */
   onExpand?: () => void;
   className?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(graph, state)), [graph, state]);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(path)), [path]);
   const frame = useMemo(() => frameOf(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
   const inspection = useMemo(
-    () => ({ title: "Light path", sections: inspectLightPath(graph, state), raw: graph }),
-    [graph, state],
+    () => ({ title: "Light path", sections: inspectLightPath(path), raw: path.raw }),
+    [path],
   );
 
   // Far to near, so a part in front covers the one behind it.
@@ -181,7 +176,7 @@ export const LightPathSchematic = ({
         viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`}
         className="absolute inset-0 h-full w-full overflow-visible"
         role="img"
-        aria-label={`Light path: ${nodes.map((node) => node.entry.element.label).join(", ")}`}
+        aria-label={`Light path: ${nodes.map((node) => node.entry.element.label || KIND_LABEL[node.entry.kind]).join(", ")}`}
       >
         <g data-ghost>
           {layout.ghost.map((part) =>

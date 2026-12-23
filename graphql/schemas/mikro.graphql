@@ -1478,7 +1478,7 @@ input ApertureFactInput {
   diameter: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -2727,7 +2727,7 @@ The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat
 """
 input BeamSplitterFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -3274,7 +3274,9 @@ input CameraFactInput {
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: FactValueInput = null
 
-  """(DETECTOR, CCD) Its exposure"""
+  """
+  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
+  """
   exposure: FactValueInput = null
 
   """(DETECTOR, CCD) Its gain"""
@@ -3287,7 +3289,7 @@ input CameraFactInput {
   gateWidth: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -3305,7 +3307,9 @@ input CameraFactInput {
   """(DETECTOR, CCD) How finely a photon's arrival was timed"""
   timeResolution: FactValueInput = null
 
-  """(DETECTOR, CCD) Its voltage"""
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
   voltage: FactValueInput = null
 }
 
@@ -3489,7 +3493,7 @@ The fields CHANGER reads. Published for codegen; the wire type is the flat FactI
 """
 input ChangerFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -6330,6 +6334,526 @@ enum CtAcquisitionKind {
   STATIONARY
 }
 
+"""One part of a CT scanner"""
+interface CtComponent {
+  """Its id in the recording"""
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+One part of a CT scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "CtComponentInput")` say which fields each kind reads
+"""
+input CtComponentInput {
+  """(TUBE) What its anode is made of, e.g. 'W'"""
+  anode: String = null
+
+  """(GANTRY) The opening's diameter, e.g. '70 cm'"""
+  bore: Length = null
+
+  """(CUSTOM) What it is, e.g. 'contrast injector'"""
+  customKind: String = null
+
+  """(CUSTOM) A free-form description"""
+  description: String = null
+
+  """(DETECTOR) How it turns X-rays into a signal"""
+  detectorType: CtDetectorType = null
+
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """(FILTER) What it is made of, e.g. 'Al' or 'Sn'"""
+  material: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """
+  (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge
+  """
+  pixelSize: Length = null
+
+  """(DETECTOR) How many rows it has"""
+  rows: Int = null
+
+  """Its serial number"""
+  serialNumber: String = null
+
+  """(CUSTOM) Its named settings, one value slot each"""
+  settings: [SettingInput!] = null
+
+  """(FILTER) How thick it is, e.g. '0.6 mm'"""
+  thickness: Length = null
+}
+
+"""What a part of a CT scanner is"""
+enum CtComponentKind {
+  CUSTOM
+  DETECTOR
+  FILTER
+  GANTRY
+  SCANNER
+  TABLE
+  TUBE
+}
+
+"""A part no other kind fits"""
+type CtCustomComponent implements CtComponent {
+  customKind: String!
+  description: String
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+  settings: [Setting!]!
+}
+
+"""
+The fields CUSTOM reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtCustomComponentInput {
+  """(CUSTOM) What it is, e.g. 'contrast injector'"""
+  customKind: String!
+
+  """(CUSTOM) A free-form description"""
+  description: String = null
+
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+
+  """(CUSTOM) Its named settings, one value slot each"""
+  settings: [SettingInput!] = null
+}
+
+"""A detector"""
+type CtDetector implements CtComponent {
+  detectorType: CtDetectorType
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+  pixelSize: Length
+  rows: Int
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields DETECTOR reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtDetectorInput {
+  """(DETECTOR) How it turns X-rays into a signal"""
+  detectorType: CtDetectorType = null
+
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """
+  (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge
+  """
+  pixelSize: Length = null
+
+  """(DETECTOR) How many rows it has"""
+  rows: Int = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""How a detector turns X-rays into a signal"""
+enum CtDetectorType {
+  ENERGY_INTEGRATING
+  FLAT_PANEL
+  PHOTON_COUNTING
+}
+
+"""What takes away the soft X-rays"""
+type CtFilter implements CtComponent {
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+  material: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+  thickness: Length
+}
+
+"""
+The fields CT_FILTER reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtFilterFactInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
+The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtFilterInput {
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """(FILTER) What it is made of, e.g. 'Al' or 'Sn'"""
+  material: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+
+  """(FILTER) How thick it is, e.g. '0.6 mm'"""
+  thickness: Length = null
+}
+
+"""What tube and detector turn on; on a micro-CT, what turns the subject"""
+type CtGantry implements CtComponent {
+  bore: Length
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields CT_GANTRY reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtGantryFactInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  """
+  angle: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(CT_GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: FactValueInput = null
+
+  """(CT_GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: FactValueInput = null
+
+  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
+  tilt: FactValueInput = null
+}
+
+"""
+The fields GANTRY reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtGantryInput {
+  """(GANTRY) The opening's diameter, e.g. '70 cm'"""
+  bore: Length = null
+
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""A CT scanner in typed parts and their wiring"""
+type CtHardware {
+  components: [CtComponent!]!
+  connections: [DeviceConnection!]!
+  groups: [DeviceComponentGroup!]!
+}
+
+"""A CT scanner in typed parts and their wiring"""
+input CtHardwareInput {
+  components: [CtComponentInput!]!
+  connections: [DeviceConnectionInput!]! = []
+  groups: [DeviceComponentGroupInput!]! = []
+}
+
+"""
+The fields CT reads. Published for codegen; the wire type is the flat RecordedWithInput
+"""
+input CtInstrumentInput {
+  """(CT) The CT scanner's parts, how it moved, and the reconstruction"""
+  ct: CtRecordingInput!
+
+  """What sort of instrument"""
+  kind: InstrumentKind!
+}
+
+"""
+How the volume was computed. Its kernel and slice thickness are a fact's
+"""
+type CtReconstruction {
+  """Its id in the recording"""
+  id: ID!
+
+  """Which method"""
+  method: CtReconstructionMethod
+}
+
+"""
+The fields CT_RECONSTRUCTION reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtReconstructionFactInput {
+  """
+  (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f'
+  """
+  kernel: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(CT_RECONSTRUCTION) How many projections the volume was computed from"""
+  projections: FactValueInput = null
+
+  """
+  (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge
+  """
+  sliceThickness: FactValueInput = null
+}
+
+"""
+How the volume was computed from its projections. Its kernel and slice thickness are a CT_RECONSTRUCTION fact's
+"""
+input CtReconstructionInput {
+  id: ID!
+  method: CtReconstructionMethod = null
+}
+
+"""
+How a volume was computed from its projections, as DICOM (0018,9315) names it
+"""
+enum CtReconstructionMethod {
+  FILTERED_BACK_PROJECTION
+  ITERATIVE
+}
+
+"""The CT scanner, how it moved, and the reconstruction"""
+type CtRecording {
+  """How the gantry and table moved"""
+  acquisition: CtAcquisitionKind
+
+  """What the subject was given"""
+  contrastAgent: String
+
+  """The scanner's parts"""
+  hardware: CtHardware!
+
+  """
+  How the volume was computed. Null: it still is projections, or nobody said
+  """
+  reconstruction: CtReconstruction
+}
+
+"""
+The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch, kernel -- is in `facts`
+"""
+input CtRecordingInput {
+  acquisition: CtAcquisitionKind = null
+  contrastAgent: String = null
+  hardware: CtHardwareInput!
+  reconstruction: CtReconstructionInput = null
+}
+
+"""
+The system as its maker sells it: where the maker, model and serial number of a header belong
+"""
+type CtScanner implements CtComponent {
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields CT_SCANNER reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtScannerFactInput {
+  """(CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy'"""
+  doseIndex: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
+  """
+  settings: [NamedSettingInput!] = null
+}
+
+"""
+The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtScannerInput {
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
 """
 The hardware truth: the recorded CT scanner state pinned to a coordinate anchor
 """
@@ -6392,6 +6916,148 @@ input CtStateInput {
   sourceToIsocenter: Length = null
   tubeCurrent: ElectricCurrent = null
   tubeVoltage: ElectricPotential = null
+}
+
+"""What moves the subject through"""
+type CtTable implements CtComponent {
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields CT_TABLE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtTableFactInput {
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
+  """
+  pitch: FactValueInput = null
+}
+
+"""
+The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtTableInput {
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""What makes the X-rays"""
+type CtTube implements CtComponent {
+  anode: String
+  id: ID!
+
+  """What it is"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields CT_TUBE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input CtTubeFactInput {
+  """(CT_TUBE) The tube current-time product, e.g. '125 mA*s'"""
+  charge: FactValueInput = null
+
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: FactValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
+  """
+  exposure: FactValueInput = null
+
+  """(CT_TUBE) The size of its focal spot"""
+  focalSpot: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: FactValueInput = null
+}
+
+"""
+The fields TUBE reads. Published for codegen; the wire type is the flat CtComponentInput
+"""
+input CtTubeInput {
+  """(TUBE) What its anode is made of, e.g. 'W'"""
+  anode: String = null
+
+  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: CtComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
 }
 
 """
@@ -6496,7 +7162,7 @@ The fields CUSTOM reads. Published for codegen; the wire type is the flat FactIn
 """
 input CustomFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -6508,7 +7174,9 @@ input CustomFactInput {
   """
   part: ID!
 
-  """(CUSTOM) Settings under the vendor's own names"""
+  """
+  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
+  """
   settings: [NamedSettingInput!] = null
 }
 
@@ -7527,7 +8195,9 @@ input DetectorFactInput {
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: FactValueInput = null
 
-  """(DETECTOR, CCD) Its exposure"""
+  """
+  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
+  """
   exposure: FactValueInput = null
 
   """(DETECTOR, CCD) Its gain"""
@@ -7540,7 +8210,7 @@ input DetectorFactInput {
   gateWidth: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -7558,7 +8228,9 @@ input DetectorFactInput {
   """(DETECTOR, CCD) How finely a photon's arrival was timed"""
   timeResolution: FactValueInput = null
 
-  """(DETECTOR, CCD) Its voltage"""
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
   voltage: FactValueInput = null
 }
 
@@ -7727,7 +8399,7 @@ The fields DISPERSER reads. Published for codegen; the wire type is the flat Fac
 """
 input DisperserFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -8316,6 +8988,24 @@ type EmAperture implements EmComponent {
 }
 
 """
+The fields EM_APERTURE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmApertureFactInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
 The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmApertureInput {
@@ -8499,6 +9189,24 @@ type EmCorrector implements EmComponent {
 }
 
 """
+The fields EM_CORRECTOR reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmCorrectorFactInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
 The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmCorrectorInput {
@@ -8629,6 +9337,44 @@ type EmDetector implements EmComponent {
 }
 
 """
+The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmDetectorFactInput {
+  """(EM_DETECTOR) Whether it counted single electrons"""
+  counting: FactValueInput = null
+
+  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
+  dwellTime: FactValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
+  """
+  exposure: FactValueInput = null
+
+  """(EM_DETECTOR) How many frames were taken in one exposure"""
+  frames: FactValueInput = null
+
+  """(EM_DETECTOR) The smallest scattering angle it collected"""
+  innerAngle: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """(EM_DETECTOR) The largest scattering angle it collected"""
+  outerAngle: FactValueInput = null
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
+  """
+  signal: FactValueInput = null
+}
+
+"""
 The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmDetectorInput {
@@ -8700,6 +9446,32 @@ type EmEnergyFilter implements EmComponent {
 }
 
 """
+The fields EM_ENERGY_FILTER reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmEnergyFilterFactInput {
+  """
+  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: FactValueInput = null
+
+  """(EM_ENERGY_FILTER) How wide its window was"""
+  energyWidth: FactValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
 The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmEnergyFilterInput {
@@ -8761,6 +9533,17 @@ input EmHardwareInput {
   groups: [DeviceComponentGroupInput!]! = []
 }
 
+"""
+The fields EM reads. Published for codegen; the wire type is the flat RecordedWithInput
+"""
+input EmInstrumentInput {
+  """(EM) The electron microscope's parts, and the specimen"""
+  em: EmRecordingInput!
+
+  """What sort of instrument"""
+  kind: InstrumentKind!
+}
+
 """The focused ion beam of a FIB-SEM"""
 type EmIonColumn implements EmComponent {
   id: ID!
@@ -8780,6 +9563,29 @@ type EmIonColumn implements EmComponent {
   """Its serial number"""
   serialNumber: String
   species: String
+}
+
+"""
+The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmIonColumnFactInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: FactValueInput = null
 }
 
 """
@@ -8832,6 +9638,34 @@ type EmLens implements EmComponent {
   """Its serial number"""
   serialNumber: String
   sphericalAberration: Length
+}
+
+"""
+The fields EM_LENS reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmLensFactInput {
+  """(EM_LENS) The camera length of a diffraction pattern"""
+  cameraLength: FactValueInput = null
+
+  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
+  convergenceAngle: FactValueInput = null
+
+  """(EM_LENS) How far out of focus it was; negative is underfocus"""
+  defocus: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """(EM_LENS) The nominal magnification"""
+  magnification: FactValueInput = null
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(EM_LENS) From the lens to the specimen"""
+  workingDistance: FactValueInput = null
 }
 
 """
@@ -8903,6 +9737,27 @@ type EmMicroscope implements EmComponent {
 }
 
 """
+The fields EM_MICROSCOPE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmMicroscopeFactInput {
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(EM_MICROSCOPE) The pressure in its chamber"""
+  pressure: FactValueInput = null
+
+  """
+  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
+  """
+  settings: [NamedSettingInput!] = null
+}
+
+"""
 The fields MICROSCOPE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmMicroscopeInput {
@@ -8958,6 +9813,24 @@ type EmMonochromator implements EmComponent {
 }
 
 """
+The fields EM_MONOCHROMATOR reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmMonochromatorFactInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
 The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmMonochromatorInput {
@@ -9008,6 +9881,24 @@ type EmPhasePlate implements EmComponent {
 }
 
 """
+The fields EM_PHASE_PLATE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmPhasePlateFactInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
 The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmPhasePlateInput {
@@ -9030,6 +9921,29 @@ input EmPhasePlateInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The electron microscope, how its beam met the specimen, and the specimen
+"""
+type EmRecording {
+  """Its parts, in the order the beam meets them"""
+  hardware: EmHardware!
+
+  """How the beam met the specimen"""
+  mode: EmMode
+
+  """What was imaged"""
+  specimen: EmSpecimen
+}
+
+"""
+The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in `facts`
+"""
+input EmRecordingInput {
+  hardware: EmHardwareInput!
+  mode: EmMode = null
+  specimen: EmSpecimenInput = null
 }
 
 """What was taken off between one section of a volume and the next"""
@@ -9096,6 +10010,29 @@ type EmSource implements EmComponent {
 }
 
 """
+The fields EM_SOURCE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmSourceFactInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: FactValueInput = null
+}
+
+"""
 The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmSourceInput {
@@ -9131,6 +10068,54 @@ input EmSourceInput {
   serialNumber: String = null
 }
 
+"""
+What was imaged. Its dose, temperature and section thickness are a fact's
+"""
+type EmSpecimen {
+  """Its id in the recording"""
+  id: ID!
+
+  """A display label"""
+  label: String
+
+  """How a volume's sections were taken"""
+  sectioning: EmRemovalMethod
+}
+
+"""
+The fields EM_SPECIMEN reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmSpecimenFactInput {
+  """(EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2'"""
+  dose: FactValueInput = null
+
+  """(EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s'"""
+  doseRate: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(EM_SPECIMEN) What was taken off between one section and the next"""
+  sectionThickness: FactValueInput = null
+
+  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  temperature: FactValueInput = null
+}
+
+"""
+What was imaged. Its dose, temperature and section thickness are an EM_SPECIMEN fact's
+"""
+input EmSpecimenInput {
+  id: ID!
+  label: String = null
+  sectioning: EmRemovalMethod = null
+}
+
 """What holds the specimen"""
 type EmStage implements EmComponent {
   cryo: Boolean
@@ -9151,6 +10136,42 @@ type EmStage implements EmComponent {
 
   """Its serial number"""
   serialNumber: String
+}
+
+"""
+The fields EM_STAGE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input EmStageFactInput {
+  """
+  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
+  """
+  bias: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(EM_STAGE) How it was turned in its plane"""
+  rotation: FactValueInput = null
+
+  """(EM_STAGE) Its second tilt (beta)"""
+  secondTilt: FactValueInput = null
+
+  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
+  tilt: FactValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  x: FactValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  y: FactValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  z: FactValueInput = null
 }
 
 """
@@ -10554,12 +11575,25 @@ What the data is called, when it was acquired, or how one part was set, over the
 """
 input FactInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
   angle: FactValueInput = null
 
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """(MR_SEQUENCE) How often the signal was averaged"""
+  averages: FactValueInput = null
+
   """(SCANNER) How often a line or frame was averaged"""
   averaging: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  """
+  bValue: FactValueInput = null
 
   """(FILTER) Where the band it let through ends"""
   bandMax: FactValueInput = null
@@ -10567,20 +11601,45 @@ input FactInput {
   """(FILTER) Where the band it let through begins"""
   bandMin: FactValueInput = null
 
+  """
+  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
+  """
+  bias: FactValueInput = null
+
   """(SCANNER) Whether it scanned both ways"""
   bidirectional: FactValueInput = null
 
   """(DETECTOR, CCD) Its binning"""
   binning: FactValueInput = null
 
+  """(EM_LENS) The camera length of a diffraction pattern"""
+  cameraLength: FactValueInput = null
+
+  """(CT_TUBE) The tube current-time product, e.g. '125 mA*s'"""
+  charge: FactValueInput = null
+
   """(SAMPLE) The fraction of CO2 around it"""
   co2: FactValueInput = null
+
+  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
+  convergenceAngle: FactValueInput = null
 
   """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
   correctionCollar: FactValueInput = null
 
+  """(EM_DETECTOR) Whether it counted single electrons"""
+  counting: FactValueInput = null
+
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: FactValueInput = null
+
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: FactValueInput = null
+
+  """(EM_LENS) How far out of focus it was; negative is underfocus"""
+  defocus: FactValueInput = null
 
   """
   (ACQUIRED) How much later than `start` each position began. A `step` runs from the beginning of one to the beginning of the next, not the pause between. For several axes, a SUM: 1 min per frame, and 100 ms per slice
@@ -10590,16 +11649,67 @@ input FactInput {
   """(PINHOLE, APERTURE) Its diameter"""
   diameter: FactValueInput = null
 
-  """(SCANNER) The time spent on a pixel"""
+  """
+  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: FactValueInput = null
+
+  """(EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2'"""
+  dose: FactValueInput = null
+
+  """(CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy'"""
+  doseIndex: FactValueInput = null
+
+  """(EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s'"""
+  doseRate: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
   dwellTime: FactValueInput = null
 
-  """(DETECTOR, CCD) Its exposure"""
+  """(MR_READ) How many k-space lines were read per excitation"""
+  echoTrainLength: FactValueInput = null
+
+  """
+  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: FactValueInput = null
+
+  """(EM_ENERGY_FILTER) How wide its window was"""
+  energyWidth: FactValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
+  """
   exposure: FactValueInput = null
+
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: FactValueInput = null
+
+  """(CT_TUBE) The size of its focal spot"""
+  focalSpot: FactValueInput = null
 
   """
   (OBJECTIVE) The focus drive, when the objective moves and not the stage
   """
   focus: FactValueInput = null
+
+  """(EM_DETECTOR) How many frames were taken in one exposure"""
+  frames: FactValueInput = null
 
   """(MODULATOR) How fast it switched the beam"""
   frequency: FactValueInput = null
@@ -10613,13 +11723,28 @@ input FactInput {
   """(DETECTOR, CCD) How long its gate was open"""
   gateWidth: FactValueInput = null
 
+  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
+  gradientDuration: FactValueInput = null
+
+  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: FactValueInput = null
+
   """(SAMPLE) The relative humidity around it, 0-1"""
   humidity: FactValueInput = null
 
+  """(MR_SEQUENCE) The resonance frequency imaged at"""
+  imagingFrequency: FactValueInput = null
+
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
+
+  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
+  inPlaneAcceleration: FactValueInput = null
+
+  """(EM_DETECTOR) The smallest scattering angle it collected"""
+  innerAngle: FactValueInput = null
 
   """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
   innerDiameter: FactValueInput = null
@@ -10630,11 +11755,22 @@ input FactInput {
   """(OBJECTIVE) The diameter of its iris"""
   iris: FactValueInput = null
 
+  """
+  (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f'
+  """
+  kernel: FactValueInput = null
+
   """What it is about"""
   kind: FactKind!
 
   """(ACQUIRED) How long each position took. Left out: not known"""
   lasting: FactValueInput = null
+
+  """(EM_LENS) The nominal magnification"""
+  magnification: FactValueInput = null
+
+  """(MR_SEQUENCE) How many slices were excited at once"""
+  multibandFactor: FactValueInput = null
 
   """(DETECTOR, CCD) Its offset"""
   offset: FactValueInput = null
@@ -10642,10 +11778,18 @@ input FactInput {
   """(LASER, LAMP) Whether it gave light"""
   on: FactValueInput = null
 
+  """(EM_DETECTOR) The largest scattering angle it collected"""
+  outerAngle: FactValueInput = null
+
   """
   The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
   """
   part: ID = null
+
+  """
+  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  """
+  partialFourierFraction: FactValueInput = null
 
   """(MODULATOR) From one stripe to the next, at the sample"""
   period: FactValueInput = null
@@ -10653,8 +11797,22 @@ input FactInput {
   """(MODULATOR) How far the stripes were shifted; 360 deg is one period"""
   phase: FactValueInput = null
 
+  """
+  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
+  """
+  pitch: FactValueInput = null
+
+  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  pixelBandwidth: FactValueInput = null
+
   """(LASER, LAMP) Its power. At zero it gave no light"""
   power: FactValueInput = null
+
+  """(EM_MICROSCOPE) The pressure in its chamber"""
+  pressure: FactValueInput = null
+
+  """(CT_RECONSTRUCTION) How many projections the volume was computed from"""
+  projections: FactValueInput = null
 
   """
   (LASER, LAMP) When it fired, on the clock a detector's gate counts from
@@ -10667,17 +11825,53 @@ input FactInput {
   """(LASER, LAMP) How often it fired"""
   repetitionRate: FactValueInput = null
 
-  """(CUSTOM) Settings under the vendor's own names"""
+  """(MR_SEQUENCE) From one excitation to the next: TR"""
+  repetitionTime: FactValueInput = null
+
+  """(EM_STAGE) How it was turned in its plane"""
+  rotation: FactValueInput = null
+
+  """(EM_STAGE) Its second tilt (beta)"""
+  secondTilt: FactValueInput = null
+
+  """(EM_SPECIMEN) What was taken off between one section and the next"""
+  sectionThickness: FactValueInput = null
+
+  """
+  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
+  """
   settings: [NamedSettingInput!] = null
+
+  """
+  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
+  """
+  signal: FactValueInput = null
+
+  """
+  (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge
+  """
+  sliceThickness: FactValueInput = null
 
   """(CHANGER) The slot it was at, by its name"""
   slot: FactValueInput = null
 
+  """(CT_GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: FactValueInput = null
+
+  """(CT_GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: FactValueInput = null
+
   """(ACQUIRED) When the `delay` counts from, with a time zone"""
   start: DateTime = null
 
-  """(SAMPLE) The temperature around it"""
+  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
   temperature: FactValueInput = null
+
+  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
+  thickness: FactValueInput = null
+
+  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
+  tilt: FactValueInput = null
 
   """(DETECTOR, CCD) How finely a photon's arrival was timed"""
   timeResolution: FactValueInput = null
@@ -10685,24 +11879,32 @@ input FactInput {
   """(FILTER) The fraction let through, 0-1"""
   transmission: FactValueInput = null
 
+  """(MR_COIL) Whether it was used"""
+  used: FactValueInput = null
+
   """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it
+  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
   """
   value: FactValueInput = null
 
-  """(DETECTOR, CCD) Its voltage"""
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
   voltage: FactValueInput = null
 
   """(LASER, LAMP) The wavelength it was tuned to"""
   wavelength: FactValueInput = null
 
-  """(STAGE) Where it was along x, as the stage reads"""
+  """(EM_LENS) From the lens to the specimen"""
+  workingDistance: FactValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
   x: FactValueInput = null
 
-  """(STAGE) Where it was along y, as the stage reads"""
+  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
   y: FactValueInput = null
 
-  """(STAGE) Where it was along z, as the stage reads"""
+  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
   z: FactValueInput = null
 
   """(SCANNER) The scan zoom"""
@@ -10710,7 +11912,7 @@ input FactInput {
 }
 
 """
-What a fact is about. LABEL: What the data at each position is called, a channel's stain for one. ACQUIRED: When each position was acquired. RECORDED_BY: Which detector recorded each position. Any other: A part of that kind, and how it was set
+What a fact is about. LABEL: What the data at each position is called, a channel's stain for one. ACQUIRED: When each position was acquired. RECORDED_BY: Which detector, or receiving coil, recorded each position. Any other: A part of that kind, and how it was set. Those of an MR scanner, an electron microscope and a CT scanner begin with MR_, EM_ and CT_
 """
 enum FactKind {
   ACQUIRED
@@ -10718,9 +11920,27 @@ enum FactKind {
   BEAM_SPLITTER
   CCD
   CHANGER
+  CT_FILTER
+  CT_GANTRY
+  CT_RECONSTRUCTION
+  CT_SCANNER
+  CT_TABLE
+  CT_TUBE
   CUSTOM
   DETECTOR
   DISPERSER
+  EM_APERTURE
+  EM_CORRECTOR
+  EM_DETECTOR
+  EM_ENERGY_FILTER
+  EM_ION_COLUMN
+  EM_LENS
+  EM_MICROSCOPE
+  EM_MONOCHROMATOR
+  EM_PHASE_PLATE
+  EM_SOURCE
+  EM_SPECIMEN
+  EM_STAGE
   FILTER
   LABEL
   LAMP
@@ -10728,6 +11948,14 @@ enum FactKind {
   LENS
   MIRROR
   MODULATOR
+  MR_COIL
+  MR_DIFFUSE
+  MR_EXCITE
+  MR_PREPARE
+  MR_READ
+  MR_REFOCUS
+  MR_SEQUENCE
+  MR_SPOIL
   OBJECTIVE
   PHASE_PLATE
   PINHOLE
@@ -11553,7 +12781,7 @@ input FilterFactInput {
   bandMin: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -13463,10 +14691,13 @@ input InstrumentInput {
 }
 
 """
-What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through
+What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner
 """
 enum InstrumentKind {
+  CT
+  EM
   LIGHT_PATH
+  MR
 }
 
 """
@@ -14207,7 +15438,7 @@ input LabelFactInput {
   kind: FactKind!
 
   """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it
+  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
   """
   value: FactValueInput!
 }
@@ -14489,7 +15720,7 @@ The fields LAMP reads. Published for codegen; the wire type is the flat FactInpu
 """
 input LampFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -14597,7 +15828,7 @@ The fields LASER reads. Published for codegen; the wire type is the flat FactInp
 """
 input LaserFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -15073,7 +16304,7 @@ The fields LENS reads. Published for codegen; the wire type is the flat FactInpu
 """
 input LensFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -17666,7 +18897,7 @@ The fields MIRROR reads. Published for codegen; the wire type is the flat FactIn
 """
 input MirrorFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -17719,7 +18950,7 @@ The fields MODULATOR reads. Published for codegen; the wire type is the flat Fac
 """
 input ModulatorFactInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
   angle: FactValueInput = null
 
@@ -17727,7 +18958,7 @@ input ModulatorFactInput {
   frequency: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -17820,6 +19051,22 @@ type MrCoil implements MrComponent {
   """Its serial number"""
   serialNumber: String
   transmits: Boolean
+}
+
+"""
+The fields MR_COIL reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrCoilFactInput {
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(MR_COIL) Whether it was used"""
+  used: FactValueInput = null
 }
 
 """
@@ -17982,6 +19229,76 @@ input MrCustomComponentInput {
 }
 
 """
+The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrDiffuseFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  """
+  bValue: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: FactValueInput = null
+
+  """
+  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
+  gradientDuration: FactValueInput = null
+
+  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
+The fields DIFFUSE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrDiffusePlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
+}
+
+"""
 The diffusion gradients' timing. How strong and which way is the state's `diffusion`, per volume
 """
 type MrDiffuseStep implements MrStep {
@@ -18050,6 +19367,56 @@ input MrEncodingAxisInput {
   """A dataset axis name, e.g. 'y'"""
   axis: String!
   reversed: Boolean! = false
+}
+
+"""
+The fields MR_EXCITE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrExciteFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
+  thickness: FactValueInput = null
+}
+
+"""
+The fields EXCITE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrExcitePlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
 }
 
 """Tips the magnetization: the start of the signal"""
@@ -18141,6 +19508,19 @@ input MrHardwareInput {
   groups: [DeviceComponentGroupInput!]! = []
 }
 
+"""
+The fields MR reads. Published for codegen; the wire type is the flat RecordedWithInput
+"""
+input MrInstrumentInput {
+  """What sort of instrument"""
+  kind: InstrumentKind!
+
+  """
+  (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps
+  """
+  mr: MrRecordingInput!
+}
+
 """The static field"""
 type MrMagnet implements MrComponent {
   bore: Length
@@ -18192,6 +19572,70 @@ enum MrNucleus {
 }
 
 """
+One step of the sequence: what was done to the spins. When and how strongly is a fact's
+"""
+type MrPlayedStep {
+  """The part of the hardware that did it, by id"""
+  component: String
+
+  """Its id in the recording"""
+  id: ID!
+
+  """True when no header states it and it follows from what one does"""
+  inferred: Boolean!
+
+  """What it does"""
+  kind: MrStepKind!
+
+  """Whether a readout read only part of k-space. Null: not stated"""
+  partialFourier: Boolean
+
+  """Which preparation. Null for any other kind"""
+  preparation: MrPreparation
+
+  """How a spoiler spoiled"""
+  spoiling: MrSpoiling
+
+  """A readout's path through k-space"""
+  trajectory: MrTrajectory
+}
+
+"""
+One step of the sequence a dataset was recorded with: what was done to the spins, not when or how strongly -- a fact about its `id` says that. `kind` selects a member, and only that member's fields are read. The member inputs annotated `@unionElementOf(union: "MrPlayedStepInput")` say which fields each kind reads
+"""
+input MrPlayedStepInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
+
+  """
+  (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated
+  """
+  partialFourier: Boolean = null
+
+  """(PREPARE) Which preparation"""
+  preparation: MrPreparation = null
+
+  """(SPOIL) How it was done"""
+  spoiling: MrSpoiling = null
+
+  """(READ) The path through k-space"""
+  trajectory: MrTrajectory = null
+}
+
+"""
 How the magnetization was prepared before the excitation, as DICOM's MR Pulse Sequence and MR Modifier modules tell them apart
 """
 enum MrPreparation {
@@ -18204,6 +19648,56 @@ enum MrPreparation {
   T2_PREPARATION
   TAGGING
   WATER_SUPPRESSION
+}
+
+"""
+The fields MR_PREPARE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrPrepareFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
+The fields PREPARE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrPreparePlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
+
+  """(PREPARE) Which preparation"""
+  preparation: MrPreparation!
 }
 
 """Prepares the magnetization before the excitation"""
@@ -18261,6 +19755,69 @@ input MrPulseTrainInput {
   without: [MrPreparation!]! = []
 }
 
+"""
+The fields MR_READ reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrReadFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(MR_READ) How many k-space lines were read per excitation"""
+  echoTrainLength: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """
+  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  """
+  partialFourierFraction: FactValueInput = null
+
+  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  pixelBandwidth: FactValueInput = null
+}
+
+"""
+The fields READ reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrReadPlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
+
+  """
+  (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated
+  """
+  partialFourier: Boolean = null
+
+  """(READ) The path through k-space"""
+  trajectory: MrTrajectory = null
+}
+
 """Reads the signal: one echo"""
 type MrReadStep implements MrStep {
   """
@@ -18300,6 +19857,70 @@ input MrReadStepInput {
   partialFourierFraction: Float = null
   pixelBandwidth: Frequency = null
   trajectory: MrTrajectory = null
+}
+
+"""The MR scanner, and the sequence it played"""
+type MrRecording {
+  """The scanner's parts. Null: not known"""
+  hardware: MrHardware
+
+  """What it played. Null: not known"""
+  sequence: MrSequence
+}
+
+"""
+The MR scanner a dataset was recorded with, and the sequence it played. How they were set is in `facts`
+"""
+input MrRecordingInput {
+  hardware: MrHardwareInput = null
+  sequence: MrSequenceInput = null
+}
+
+"""
+The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrRefocusFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
+The fields REFOCUS reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrRefocusPlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
 }
 
 """Turns the spins back into phase: what makes a spin echo"""
@@ -18378,6 +19999,135 @@ enum MrScanningSequence {
   INVERSION_RECOVERY
   RESEARCH
   SPIN_ECHO
+}
+
+"""What was played, once per repetition, and how the image was encoded"""
+type MrSequence {
+  """Slice-by-slice or volume encoding"""
+  acquisition: MrAcquisitionKind
+
+  """The sequence families that apply"""
+  families: [MrScanningSequence!]!
+
+  """Its id in the recording"""
+  id: ID!
+
+  """As the scanner named it"""
+  name: String
+
+  """The nucleus imaged"""
+  nucleus: MrNucleus
+
+  """The axis phase encoding ran along"""
+  phaseEncoding: MrEncodingAxis
+
+  """The axis slices were stacked along"""
+  sliceEncoding: MrEncodingAxis
+
+  """Which magnetization was held in a steady state"""
+  steadyState: MrSteadyState
+
+  """The steps, in the order they were played"""
+  steps: [MrPlayedStep!]!
+
+  """The preparations stated NOT to have been used"""
+  without: [MrPreparation!]!
+}
+
+"""
+The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrSequenceFactInput {
+  """(MR_SEQUENCE) How often the signal was averaged"""
+  averages: FactValueInput = null
+
+  """(MR_SEQUENCE) The resonance frequency imaged at"""
+  imagingFrequency: FactValueInput = null
+
+  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
+  inPlaneAcceleration: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """(MR_SEQUENCE) How many slices were excited at once"""
+  multibandFactor: FactValueInput = null
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+
+  """(MR_SEQUENCE) From one excitation to the next: TR"""
+  repetitionTime: FactValueInput = null
+
+  """
+  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
+  """
+  settings: [NamedSettingInput!] = null
+}
+
+"""
+What was played, once per repetition, and how the image was encoded. Repetition time, frequency and accelerations are an MR_SEQUENCE fact's
+"""
+input MrSequenceInput {
+  acquisition: MrAcquisitionKind = null
+  families: [MrScanningSequence!]! = []
+  id: ID!
+  name: String = null
+  nucleus: MrNucleus = null
+  phaseEncoding: MrEncodingAxisInput = null
+  sliceEncoding: MrEncodingAxisInput = null
+  steadyState: MrSteadyState = null
+  steps: [MrPlayedStepInput!]! = []
+  without: [MrPreparation!]! = []
+}
+
+"""
+The fields MR_SPOIL reads. Published for codegen; the wire type is the flat FactInput
+"""
+input MrSpoilFactInput {
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
+  """
+  at: FactValueInput = null
+
+  """
+  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
+  """
+  duration: FactValueInput = null
+
+  """What it is about"""
+  kind: FactKind!
+
+  """
+  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  """
+  part: ID!
+}
+
+"""
+The fields SPOIL reads. Published for codegen; the wire type is the flat MrPlayedStepInput
+"""
+input MrSpoilPlayedInput {
+  """
+  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
+  """
+  component: String = null
+
+  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
+  id: ID!
+
+  """
+  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  """
+  inferred: Boolean! = false
+
+  """What the step does"""
+  kind: MrStepKind!
+
+  """(SPOIL) How it was done"""
+  spoiling: MrSpoiling = null
 }
 
 """Destroys what transverse magnetization is left"""
@@ -20687,7 +22437,7 @@ input ObjectiveFactInput {
   focus: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -22377,7 +24127,7 @@ The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat F
 """
 input PhasePlateFactInput {
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -22879,7 +24629,7 @@ input PinholeFactInput {
   diameter: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -23562,12 +25312,12 @@ The fields POLARIZER reads. Published for codegen; the wire type is the flat Fac
 """
 input PolarizerFactInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
   angle: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -25477,15 +27227,21 @@ input RecordedByFactInput {
   kind: FactKind!
 
   """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector that recorded it
+  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
   """
   value: FactValueInput!
 }
 
 """
-What a dataset was recorded with: what was there and how it was connected. How it was set is in `facts`
+What a dataset was recorded with: what was there and how it was connected. How it was set is in `facts`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads
 """
 input RecordedWithInput {
+  """(CT) The CT scanner's parts, how it moved, and the reconstruction"""
+  ct: CtRecordingInput = null
+
+  """(EM) The electron microscope's parts, and the specimen"""
+  em: EmRecordingInput = null
+
   """What sort of instrument"""
   kind: InstrumentKind!
 
@@ -25493,12 +27249,23 @@ input RecordedWithInput {
   (LIGHT_PATH) Every element the light could meet and every way it could go, for the whole dataset. A turret or wheel lists its `slots`. No element has a `config`
   """
   lightPath: LightPathInput = null
+
+  """
+  (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps
+  """
+  mr: MrRecordingInput = null
 }
 
 """
 What a dataset was recorded with: every part, and how they were connected
 """
 type Recording {
+  """The CT scanner. Null for any other instrument"""
+  ct: CtRecording
+
+  """The electron microscope. Null for any other instrument"""
+  em: EmRecording
+
   """Its id"""
   id: ID!
 
@@ -25511,7 +27278,7 @@ type Recording {
   kind: InstrumentKind!
 
   """
-  Every element the light could meet and every way it could go. No element says how it was set: `lightPathAt` does
+  Every element the light could meet and every way it could go. No element says how it was set: `lightPathAt` does. Null when no light path recorded it
   """
   lightPath: LightPath
 
@@ -25519,6 +27286,11 @@ type Recording {
   What the light met at one position, each element as it was set there: worked out from the facts. Every axis left out is one the answer may depend on, and is then not set
   """
   lightPathAt(at: [CoordinateInput!]!): LightPath
+
+  """
+  The MR scanner and the sequence it played. Null for any other instrument
+  """
+  mr: MrRecording
 
   """The hardware its elements are, by their names"""
   parts: [Part!]!
@@ -26329,7 +28101,7 @@ input SampleFactInput {
   """
   part: ID!
 
-  """(SAMPLE) The temperature around it"""
+  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
   temperature: FactValueInput = null
 }
 
@@ -26758,11 +28530,11 @@ input ScannerFactInput {
   """(SCANNER) Whether it scanned both ways"""
   bidirectional: FactValueInput = null
 
-  """(SCANNER) The time spent on a pixel"""
+  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
   dwellTime: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 
@@ -28751,13 +30523,13 @@ input StageFactInput {
   """
   part: ID!
 
-  """(STAGE) Where it was along x, as the stage reads"""
+  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
   x: FactValueInput = null
 
-  """(STAGE) Where it was along y, as the stage reads"""
+  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
   y: FactValueInput = null
 
-  """(STAGE) Where it was along z, as the stage reads"""
+  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
   z: FactValueInput = null
 }
 
@@ -32015,12 +33787,12 @@ The fields WAVEPLATE reads. Published for codegen; the wire type is the flat Fac
 """
 input WaveplateFactInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR) How it was turned, or which way a modulator's stripes run
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
   angle: FactValueInput = null
 
   """
-  Whether the light went through it; out, the light goes on as if it were not there
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: FactValueInput = null
 

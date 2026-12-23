@@ -45,6 +45,9 @@ const PREFIXED: [string, string][] = [
   ["pascal", "Pa"],
   ["molar", "M"],
   ["gram", "g"],
+  ["gray", "Gy"],
+  ["coulomb", "C"],
+  ["electron_volt", "eV"],
 ];
 
 const UNITS = new Map<string, Unit>();
@@ -60,6 +63,8 @@ const others: [string, Unit][] = [
   ["day", { symbol: "d", of: "second", scale: 86400 }],
   ["degree", { symbol: "°", of: "radian", scale: Math.PI / 180 }],
   ["degree_Celsius", { symbol: "°C", of: "kelvin", scale: 1, offset: 273.15 }],
+  ["angstrom", { symbol: "Å", of: "meter", scale: 1e-10 }],
+  ["elementary_charge", { symbol: "e⁻", of: "elementary_charge", scale: 1 }],
   ["percent", { symbol: "%", of: "percent", scale: 1 }],
 ];
 for (const [name, unit] of others) UNITS.set(name, unit);
@@ -72,7 +77,7 @@ const SUPERSCRIPT: Record<string, string> = { "2": "²", "3": "³" };
 /** A unit as a panel shows it: "milliwatt / centimeter ** 2" is "mW/cm²". */
 export const unitSymbol = (unit: string): string =>
   unit
-    .replace(/[A-Za-z_µ]+/g, (word) => UNITS.get(word)?.symbol ?? word)
+    .replace(/[A-Za-z_µÅ]+/g, (word) => UNITS.get(word)?.symbol ?? word)
     .replace(/\s*\*\*\s*([23])\b/g, (_, power: string) => SUPERSCRIPT[power])
     .replace(/\s*\/\s*/g, "/")
     .replace(/\s*\*\s*/g, "·");

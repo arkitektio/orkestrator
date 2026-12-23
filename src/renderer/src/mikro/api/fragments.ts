@@ -13,6 +13,15 @@
       "SeriesChartLayer",
       "TraceChartLayer"
     ],
+    "CtComponent": [
+      "CtCustomComponent",
+      "CtDetector",
+      "CtFilter",
+      "CtGantry",
+      "CtScanner",
+      "CtTable",
+      "CtTube"
+    ],
     "EmComponent": [
       "EmAperture",
       "EmCorrector",

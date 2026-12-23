@@ -42,6 +42,8 @@ describe("units", () => {
     expect(unitSymbol("milliwatt")).toBe("mW");
     expect(unitSymbol("degree_Celsius")).toBe("°C");
     expect(unitSymbol("milliwatt / centimeter ** 2")).toBe("mW/cm²");
+    expect(unitSymbol("elementary_charge / angstrom ** 2 / second")).toBe("e⁻/Å²/s");
+    expect(unitSymbol("kiloelectron_volt")).toBe("keV");
     expect(unitSymbol("furlong")).toBe("furlong");
   });
 

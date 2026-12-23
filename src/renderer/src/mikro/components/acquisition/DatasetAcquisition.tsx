@@ -2,8 +2,13 @@ import { MikroInstrument } from "@/core/linkers";
 import { ErrorNote } from "@/core/ui/error-note";
 import { formatDisplay } from "@/core/util/quantities";
 import { useGetArrayDatasetAcquisitionQuery, type AcquisitionAnchorFragment } from "@/mikro/api/graphql";
+import { useDatasetFacts } from "@/mikro/lib/facts/useDatasetFacts";
+import type { FactsLike } from "@/mikro/lib/facts/factsAt";
+import { useMemo } from "react";
+import { FactBoxes } from "../recorded/FactBoxes";
+import { wholePositions } from "../recorded/factGroups";
 import { instrumentTitle } from "../instrument/instrumentFacts";
-import { LightPathSpoke } from "../lightpath/LightPathSpoke";
+import { GraphLightPathSpoke } from "../lightpath/LightPathSpoke";
 import { MetadataDocument } from "./MetadataDocument";
 import { anchorWhere } from "./metadataRows";
 
@@ -82,7 +87,7 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
               </MikroInstrument.DetailLink>
             )}
           </div>
-          <LightPathSpoke
+          <GraphLightPathSpoke
             graph={anchor.lightPath.path}
             state={anchor.lightPath.state}
             assets={instrument?.assets}
@@ -100,13 +105,22 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
   );
 };
 
+/** What a dataset's facts say of all of it: a box per channel where channels differ. */
+const WholeDatasetFacts = ({ dataset }: { dataset: FactsLike }) => {
+  const positions = useMemo(() => wholePositions(dataset), [dataset]);
+  return <FactBoxes dataset={dataset} positions={positions} />;
+};
+
 /**
- * How a dataset was acquired, as its anchors recorded it: when, on which light
- * path of which instrument, how the microscope stood, and the two documents
+ * How a dataset was acquired: what its facts say, then what its anchors
+ * recorded where it was made before there were facts -- when, on which light
+ * path of which instrument, how the microscope stood -- and the two documents
  * ingest kept whole. Its own round trip, made when the tab is opened.
  */
 export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => {
   const { data, error, loading } = useGetArrayDatasetAcquisitionQuery({ variables: { id: dataset.id } });
+
+  const facts = useDatasetFacts(dataset.id);
 
   if (error) return <ErrorNote error={error} title="Couldn't load how this was acquired" />;
   if (!data) return loading ? <div className="text-xs text-muted-foreground">Loading…</div> : null;
@@ -116,7 +130,8 @@ export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => 
 
   return (
     <>
-      {anchors.length === 0 && (
+      {facts && <WholeDatasetFacts dataset={facts} />}
+      {anchors.length === 0 && !facts && (
         <p className="text-xs text-muted-foreground">
           Nothing was recorded about how this dataset was acquired.
         </p>

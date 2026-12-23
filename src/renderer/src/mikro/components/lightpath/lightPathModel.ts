@@ -1,23 +1,26 @@
 import { formatDisplay, toBase } from "@/core/util/quantities";
 import {
-  ElementKind,
+  type ElementKind,
+  type PathElementKind,
   type EdgeBeamFragment,
   type ElementStateFragment,
   type LightpathGraphFragment,
 } from "@/mikro/api/graphql";
-import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
+import { fieldRows, type InspectRow, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 
 /**
- * A light path graph, read as a microscope: which elements light the sample,
- * which ones carry its light to a detector, and what colour each beam is.
+ * A light path, read as a microscope: which elements light the sample, which
+ * ones carry its light to a detector, and what colour each beam is.
  *
- * Pure. Every element and every edge of the graph comes out the other side —
+ * Pure. Every element and every edge of the path comes out the other side —
  * two lasers stay two, and both arms of a splitter survive. The picture
  * (`lightPathLayout.ts`) and both renderers are built on this reading.
+ *
+ * What is read is a `DrawnPath`: a dataset's facts give one for every position
+ * (`recordedPath.ts`), and an instrument's graph is made into one (`fromGraph`).
  */
 
 export type LightElement = LightpathGraphFragment["elements"][number];
-export type LightEdge = LightpathGraphFragment["edges"][number];
 
 /** How the instrument was set where the path was recorded: its element states and beams. */
 export type PathState = {
@@ -26,6 +29,54 @@ export type PathState = {
 };
 
 export type Phase = "illumination" | "detection";
+
+/** Every kind of piece light can meet, of a graph or of a recorded path. */
+export type PartKind = `${ElementKind}` | `${PathElementKind}`;
+
+type MaybeNumbers = { x?: number | null; y?: number | null; z?: number | null };
+export type DrawnPose = {
+  position?: MaybeNumbers | null;
+  orientation?: { rx?: number | null; ry?: number | null; rz?: number | null } | null;
+} | null;
+
+export type ElementDetail = { label: string; value: string };
+
+export type DrawnElement = {
+  id: string;
+  label: string | null;
+  kind: PartKind;
+  /** The wavelength a source gives, in nanometres. */
+  nm: number | null;
+  /** The middle of the band it passes on, in nanometres. */
+  band: number | null;
+  pose?: DrawnPose;
+  /** Its uploaded model, by ref, and where that sits on it. */
+  asset?: string | null;
+  assetPose?: DrawnPose;
+  /** What a hover card says: only what is on record. */
+  details: ElementDetail[];
+  /** Everything there is, for the inspector. */
+  rows: InspectRow[];
+};
+
+export type DrawnEdge = {
+  id: string;
+  from: string;
+  to: string;
+  /** The wavelength on it, when that is on record rather than carried along. */
+  nm: number | null;
+  /** Which way light went on it. Null: not said, so worked out from what it connects. */
+  phase: Phase | null;
+  /** What else is on record about it. */
+  note: string | null;
+};
+
+export type DrawnPath = {
+  elements: readonly DrawnElement[];
+  edges: readonly DrawnEdge[];
+  /** What it was made from, for "Copy JSON". */
+  raw?: unknown;
+};
 
 /**
  * Where an element sits on the stand: on the way in, at the sample, on the
@@ -36,20 +87,17 @@ export type Arm = "illumination" | "shared" | "sample" | "detection" | "loose";
 
 export type PathElement = {
   id: string;
-  element: LightElement;
-  kind: ElementKind;
+  element: DrawnElement;
+  kind: PartKind;
   arm: Arm;
   /** Steps from the sample along the arm; 0 is nearest. */
   order: number;
   /** Which of several elements at the same `order` this one is. */
   lane: number;
-  /** How it was set, when the state says. */
-  state?: ElementStateFragment;
 };
 
 export type PathBeam = {
   id: string;
-  edge: LightEdge;
   from: string;
   to: string;
   phase: Phase;
@@ -64,11 +112,8 @@ export type LightPath = {
   epi: boolean;
 };
 
-const SOURCE_KINDS: ReadonlySet<ElementKind> = new Set([
-  ElementKind.Laser,
-  ElementKind.Lamp,
-  ElementKind.OtherSource,
-]);
+const SOURCE_KINDS: ReadonlySet<PartKind> = new Set<PartKind>(["LASER", "LAMP", "OTHER_SOURCE"]);
+const SAMPLE_KINDS: ReadonlySet<PartKind> = new Set<PartKind>(["SAMPLE", "STAGE"]);
 
 /** A length on the wire ("488 nm") as nanometres. */
 export const toNanometers = (value: string | number | null | undefined): number | null => {
@@ -119,29 +164,27 @@ export const wavelengthToColor = (nm: number): string => {
   return `rgb(${channel(r)}, ${channel(g)}, ${channel(b)})`;
 };
 
-export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState): LightPath => {
-  const stated = new Map((state?.beams ?? []).map((beam) => [beam.edge, beam.wavelength]));
-  const settings = new Map((state?.elements ?? []).map((entry) => [entry.element, entry]));
-  const byId = new Map<string, LightElement>();
+export const buildLightPath = (graph: DrawnPath): LightPath => {
+  const byId = new Map<string, DrawnElement>();
   for (const element of graph.elements) byId.set(element.id, element);
 
   // An edge naming an element the graph does not carry cannot be drawn.
   const edges = graph.edges.filter(
-    (edge) => byId.has(edge.sourceElementId) && byId.has(edge.targetElementId),
+    (edge) => byId.has(edge.from) && byId.has(edge.to),
   );
-  const outgoing = new Map<string, LightEdge[]>();
-  const incoming = new Map<string, LightEdge[]>();
+  const outgoing = new Map<string, DrawnEdge[]>();
+  const incoming = new Map<string, DrawnEdge[]>();
   for (const edge of edges) {
-    outgoing.set(edge.sourceElementId, [...(outgoing.get(edge.sourceElementId) ?? []), edge]);
-    incoming.set(edge.targetElementId, [...(incoming.get(edge.targetElementId) ?? []), edge]);
+    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge]);
+    incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), edge]);
   }
 
   // Where excitation turns into emission: the sample, or — in a graph that
   // records none — the objective standing in front of it.
   const pivots = new Set(
-    (graph.elements.some((element) => element.kind === ElementKind.Sample)
-      ? graph.elements.filter((element) => element.kind === ElementKind.Sample)
-      : graph.elements.filter((element) => element.kind === ElementKind.Objective)
+    (graph.elements.some((element) => SAMPLE_KINDS.has(element.kind))
+      ? graph.elements.filter((element) => SAMPLE_KINDS.has(element.kind))
+      : graph.elements.filter((element) => element.kind === "OBJECTIVE")
     ).map((element) => element.id),
   );
 
@@ -154,9 +197,9 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
     const next: string[] = [];
     for (const id of frontier) {
       for (const edge of incoming.get(id) ?? []) {
-        if (toPivot.has(edge.sourceElementId)) continue;
-        toPivot.set(edge.sourceElementId, toPivot.get(id)! + 1);
-        next.push(edge.sourceElementId);
+        if (toPivot.has(edge.from)) continue;
+        toPivot.set(edge.from, toPivot.get(id)! + 1);
+        next.push(edge.from);
       }
     }
     frontier = next;
@@ -176,7 +219,7 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
   const walk = (
     phase: Phase,
     starts: { id: string; nm: number | null }[],
-    follows: (edge: LightEdge) => boolean,
+    follows: (edge: DrawnEdge) => boolean,
   ) => {
     let queue = starts;
     for (const { id } of queue) if (!depth[phase].has(id)) depth[phase].set(id, 0);
@@ -184,23 +227,16 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
       const next: typeof queue = [];
       for (const { id, nm } of queue) {
         for (const edge of outgoing.get(id) ?? []) {
-          if (beams.has(edge.id) || !follows(edge)) continue;
+          if (beams.has(edge.id) || (edge.phase ?? phase) !== phase || !follows(edge)) continue;
           const source = byId.get(id);
           const carried =
-            toNanometers(stated.get(edge.id)) ??
-            spectrumCenter(portSpectrum(source, edge.sourcePortId)) ??
+            edge.nm ??
             nm ??
-            // What a dichroic or a splitter passes on is its band.
-            (phase === "detection" ? spectrumCenter(bandOf(source)) : null);
-          beams.set(edge.id, {
-            id: edge.id,
-            edge,
-            from: edge.sourceElementId,
-            to: edge.targetElementId,
-            phase,
-            nm: carried,
-          });
-          const target = edge.targetElementId;
+            // What a dichroic or a splitter passes on is its band. On the way
+            // in only a filter's says what the light is: a lamp's has none.
+            (phase === "detection" || source?.kind === "FILTER" ? (source?.band ?? null) : null);
+          beams.set(edge.id, { id: edge.id, from: edge.from, to: edge.to, phase, nm: carried });
+          const target = edge.to;
           if (depth[phase].has(target)) continue;
           depth[phase].set(target, depth[phase].get(id)! + 1);
           // Excitation ends at the sample; what leaves it is another colour.
@@ -224,20 +260,20 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
             (incoming.get(element.id) ?? []).length === 0 &&
             (outgoing.get(element.id) ?? []).length > 0,
         )
-  ).map((element) => ({ id: element.id, nm: nominalOf(element) }));
+  ).map((element) => ({ id: element.id, nm: element.nm }));
 
   // In: only along edges that get closer to the sample. The objective's other
   // way out (back to the cube, on to the camera) belongs to the way back.
   walk("illumination", starts, (edge) => {
-    const here = toPivot.get(edge.sourceElementId);
-    const there = toPivot.get(edge.targetElementId);
+    const here = toPivot.get(edge.from);
+    const there = toPivot.get(edge.to);
     return here !== undefined && there !== undefined && there < here;
   });
   // Out: everything downstream of the sample, never back into it.
   walk(
     "detection",
     [...pivots].map((id) => ({ id, nm: null })),
-    (edge) => !pivots.has(edge.targetElementId),
+    (edge) => !pivots.has(edge.to),
   );
   // What is left hangs off the way in without reaching the sample (a power
   // monitor behind a pick-off): still part of the illumination.
@@ -252,23 +288,22 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
     if (beams.has(edge.id)) continue;
     beams.set(edge.id, {
       id: edge.id,
-      edge,
-      from: edge.sourceElementId,
-      to: edge.targetElementId,
-      phase: "illumination",
-      nm: toNanometers(stated.get(edge.id)),
+      from: edge.from,
+      to: edge.to,
+      phase: edge.phase ?? "illumination",
+      nm: edge.nm,
     });
   }
 
-  const connected = new Set(edges.flatMap((edge) => [edge.sourceElementId, edge.targetElementId]));
+  const connected = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
   const placed = graph.elements.map((element): Omit<PathElement, "lane"> => {
     const base = { id: element.id, element, kind: element.kind };
-    if (element.kind === ElementKind.Sample) return { ...base, arm: "sample", order: 0 };
+    if (SAMPLE_KINDS.has(element.kind)) return { ...base, arm: "sample", order: 0 };
     if (!connected.has(element.id)) return { ...base, arm: "loose", order: 0 };
     const out = depth.detection.get(element.id);
     const lit = depth.illumination.has(element.id) && !pivots.has(element.id);
     // Both beams pass it, or it is the objective the sample is seen through.
-    if (out !== undefined && (lit || element.kind === ElementKind.Objective || pivots.has(element.id))) {
+    if (out !== undefined && (lit || element.kind === "OBJECTIVE" || pivots.has(element.id))) {
       return { ...base, arm: "shared", order: out };
     }
     if (out !== undefined) return { ...base, arm: "detection", order: out };
@@ -285,7 +320,7 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
     const key = `${entry.arm}:${entry.order}`;
     const lane = lanes.get(key) ?? 0;
     lanes.set(key, lane + 1);
-    return { ...entry, lane, state: settings.get(entry.id) };
+    return { ...entry, lane };
   });
 
   const epi = elements.some(
@@ -296,28 +331,32 @@ export const buildLightPath = (graph: LightpathGraphFragment, state?: PathState)
 };
 
 /** How an element kind reads to a person. */
-export const KIND_LABEL: Record<ElementKind, string> = {
-  [ElementKind.Aperture]: "Aperture",
-  [ElementKind.BeamSplitter]: "Beam splitter",
-  [ElementKind.Ccd]: "Camera",
-  [ElementKind.Custom]: "Custom",
-  [ElementKind.Detector]: "Detector",
-  [ElementKind.Filter]: "Filter",
-  [ElementKind.Lamp]: "Lamp",
-  [ElementKind.Laser]: "Laser",
-  [ElementKind.Lens]: "Lens",
-  [ElementKind.Mirror]: "Mirror",
-  [ElementKind.Objective]: "Objective",
-  [ElementKind.Other]: "Element",
-  [ElementKind.OtherSource]: "Source",
-  [ElementKind.Pinhole]: "Pinhole",
-  [ElementKind.Polarizer]: "Polarizer",
-  [ElementKind.Sample]: "Sample",
-  [ElementKind.Shutter]: "Shutter",
-  [ElementKind.Waveplate]: "Waveplate",
+export const KIND_LABEL: Record<PartKind, string> = {
+  APERTURE: "Aperture",
+  BEAM_SPLITTER: "Beam splitter",
+  CCD: "Camera",
+  CHANGER: "Changer",
+  CUSTOM: "Custom",
+  DETECTOR: "Detector",
+  DISPERSER: "Disperser",
+  FILTER: "Filter",
+  LAMP: "Lamp",
+  LASER: "Laser",
+  LENS: "Lens",
+  MIRROR: "Mirror",
+  MODULATOR: "Modulator",
+  OBJECTIVE: "Objective",
+  OTHER: "Element",
+  OTHER_SOURCE: "Source",
+  PHASE_PLATE: "Phase plate",
+  PINHOLE: "Pinhole",
+  POLARIZER: "Polarizer",
+  SAMPLE: "Sample",
+  SCANNER: "Scanner",
+  SHUTTER: "Shutter",
+  STAGE: "Stage",
+  WAVEPLATE: "Waveplate",
 };
-
-export type ElementDetail = { label: string; value: string };
 
 const flag = (value: boolean | null | undefined, yes: string, no: string) =>
   value == null ? null : value ? yes : no;
@@ -457,42 +496,42 @@ export const elementDetails = (element: LightElement, state?: ElementStateFragme
   return details;
 };
 
-/**
- * Every element of the graph with every field it carries, then the beams
- * between them (`SchematicInspector`). Section parts are element ids, which
- * are the schematic's node ids, so hovering a section lights its element.
- */
-export const inspectLightPath = (graph: LightpathGraphFragment, state?: PathState): InspectSection[] => {
+/** An instrument's graph, and how it was set where a path was recorded, ready to be drawn. */
+export const fromGraph = (graph: LightpathGraphFragment, state?: PathState): DrawnPath => {
   const byId = new Map(graph.elements.map((element) => [element.id, element]));
   const settings = new Map((state?.elements ?? []).map((entry) => [entry.element, entry]));
   const stated = new Map((state?.beams ?? []).map((beam) => [beam.edge, beam.wavelength]));
-  const name = (id: string) => {
-    const element = byId.get(id);
-    return element ? element.label || KIND_LABEL[element.kind] : id;
-  };
-  const elements: InspectSection[] = graph.elements.map((element) => ({
-    id: element.id,
-    part: element.id,
-    title: element.label || KIND_LABEL[element.kind],
-    kind: KIND_LABEL[element.kind],
-    rows: [
-      ...fieldRows(element, ["id", "label", "kind", "ports"]),
-      ...element.ports.map((port) => ({
-        label: `port ${port.name}`,
-        value: [port.role.toLowerCase(), port.channel != null ? `ch ${port.channel}` : null, band(port.spectrum)]
-          .filter(Boolean)
-          .join(" · "),
-      })),
-      ...stateDetails(settings.get(element.id)),
-    ],
-  }));
-  const beams: InspectSection = {
-    id: "beams",
-    title: "Beams",
-    kind: `${graph.edges.length}`,
-    rows: graph.edges.map((edge) => ({
-      label: `${name(edge.sourceElementId)} → ${name(edge.targetElementId)}`,
-      value:
+  return {
+    elements: graph.elements.map((element) => ({
+      id: element.id,
+      label: element.label,
+      kind: element.kind,
+      nm: nominalOf(element),
+      band: spectrumCenter(bandOf(element)),
+      pose: element.pose,
+      asset: element.asset,
+      assetPose: element.assetPose,
+      details: elementDetails(element, settings.get(element.id)),
+      rows: [
+        ...fieldRows(element, ["id", "label", "kind", "ports"]),
+        ...element.ports.map((port) => ({
+          label: `port ${port.name}`,
+          value: [port.role.toLowerCase(), port.channel != null ? `ch ${port.channel}` : null, band(port.spectrum)]
+            .filter(Boolean)
+            .join(" · "),
+        })),
+        ...stateDetails(settings.get(element.id)),
+      ],
+    })),
+    edges: graph.edges.map((edge) => ({
+      id: edge.id,
+      from: edge.sourceElementId,
+      to: edge.targetElementId,
+      nm:
+        toNanometers(stated.get(edge.id)) ??
+        spectrumCenter(portSpectrum(byId.get(edge.sourceElementId), edge.sourcePortId)),
+      phase: null,
+      note:
         [
           stated.get(edge.id) != null ? formatDisplay(stated.get(edge.id)!, "length") : null,
           edge.medium,
@@ -501,6 +540,32 @@ export const inspectLightPath = (graph: LightpathGraphFragment, state?: PathStat
           .filter(Boolean)
           .join(" · ") || null,
     })),
+    raw: graph,
   };
-  return graph.edges.length ? [...elements, beams] : elements;
+};
+
+/**
+ * Every element of the path with everything on record about it, then the beams
+ * between them (`SchematicInspector`). Section parts are element ids, which
+ * are the schematic's node ids, so hovering a section lights its element.
+ */
+export const inspectLightPath = (path: DrawnPath): InspectSection[] => {
+  const names = new Map(path.elements.map((element) => [element.id, element.label || KIND_LABEL[element.kind]]));
+  const elements: InspectSection[] = path.elements.map((element) => ({
+    id: element.id,
+    part: element.id,
+    title: element.label || KIND_LABEL[element.kind],
+    kind: KIND_LABEL[element.kind],
+    rows: element.rows,
+  }));
+  const beams: InspectSection = {
+    id: "beams",
+    title: "Beams",
+    kind: `${path.edges.length}`,
+    rows: path.edges.map((edge) => ({
+      label: `${names.get(edge.from) ?? edge.from} → ${names.get(edge.to) ?? edge.to}`,
+      value: edge.note,
+    })),
+  };
+  return path.edges.length ? [...elements, beams] : elements;
 };

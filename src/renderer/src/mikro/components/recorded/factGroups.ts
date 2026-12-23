@@ -1,22 +1,32 @@
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
+import { FactKind } from "@/mikro/api/graphql";
+import { extentOf, factValueAt } from "@/mikro/lib/facts/factValue";
 import {
   answerText,
   type Acquired,
+  type FactsLike,
   type PartReading,
   type PositionReading,
 } from "@/mikro/lib/facts/factsAt";
-import type { LayerCoverage } from "./anchorVisibility";
+import { drawingKey, type Drawing } from "./recordedDrawing";
 
 /**
- * Which positions of a dataset a layer's facts are asked for, and how the
+ * Which positions of a dataset facts are asked for, and how the
  * answers are laid out: what several positions share is said once.
  */
 
 /** One place of a layer: a probe's reading (null: the picture) in one channel (null: it has none). */
 export type FactPosition<R> = { reading: R; channel: number | null; at: AxisCoords };
 
+/** What is looked at: one position along each `fixed` axis, some channels along the other. */
+type Coverage = {
+  fixed: Readonly<Record<string, number>>;
+  intensityAxis: string | null;
+  intensityIndices: ReadonlySet<number>;
+};
+
 /** A place per visible channel: a probe reads them all at once. */
-export const factPositions = <R>(coverage: LayerCoverage, reading: R): FactPosition<R>[] => {
+export const factPositions = <R>(coverage: Coverage, reading: R): FactPosition<R>[] => {
   const { intensityAxis, fixed } = coverage;
   if (!intensityAxis) return [{ reading, channel: null, at: { ...fixed } }];
   return [...coverage.intensityIndices]
@@ -30,21 +40,25 @@ export type FactGroup<R> = {
   channels: { index: number; label: string | null }[];
   /** What the data is called here, when there is one answer. */
   label: string | null;
+  /** What it was recorded with, as it was set here. */
+  drawing: Drawing | null;
   acquired: Acquired | null;
   parts: PartReading[];
   unused: string[];
 };
 
 type Section =
+  | { kind: "drawing"; drawing: Drawing }
   | { kind: "acquired"; acquired: Acquired }
   | { kind: "part"; part: PartReading }
   | { kind: "unused"; unused: string[] }
   /** Nothing but a name: there is still a box for it. */
   | { kind: "label" };
 
-const sectionsOf = (reading: PositionReading): [string, Section][] => {
+const sectionsOf = (reading: PositionReading, drawing: Drawing | null): [string, Section][] => {
   const sections: [string, Section][] = [];
   if (reading.label !== null) sections.push([`label|${reading.label}`, { kind: "label" }]);
+  if (drawing) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
   if (reading.acquired) {
     sections.push([`acquired|${JSON.stringify(reading.acquired)}`, { kind: "acquired", acquired: reading.acquired }]);
   }
@@ -68,10 +82,11 @@ const distinct = <T>(values: readonly T[]): T[] => [...new Set(values)];
 export const groupFacts = <R>(
   positions: readonly FactPosition<R>[],
   answers: readonly PositionReading[],
+  drawings: readonly (Drawing | null)[] = [],
 ): FactGroup<R>[] => {
   const holds = new Map<string, { section: Section; places: number[] }>();
   answers.forEach((answer, place) => {
-    for (const [key, section] of sectionsOf(answer)) {
+    for (const [key, section] of sectionsOf(answer, drawings[place] ?? null)) {
       const seen = holds.get(key);
       if (seen) seen.places.push(place);
       else holds.set(key, { section, places: [place] });
@@ -113,15 +128,43 @@ export const groupFacts = <R>(
           return [{ index, label: place === undefined ? null : answers[place].label }];
         }),
         label: labels.length === 1 ? labels[0] : null,
+        drawing: null,
         acquired: null,
         parts: [],
         unused: [],
       };
       for (const section of sections) {
-        if (section.kind === "acquired") group.acquired = section.acquired;
+        if (section.kind === "drawing") group.drawing = section.drawing;
+        else if (section.kind === "acquired") group.acquired = section.acquired;
         else if (section.kind === "part") group.parts.push(section.part);
         else if (section.kind === "unused") group.unused = section.unused;
       }
       return group;
     });
+};
+
+/** More names than this are a list to scroll through, not boxes to compare. */
+const MOST_NAMED = 64;
+
+/**
+ * The positions a whole dataset is described at: one per name it has, or per
+ * detector that recorded it. Every other axis is left open, and a setting that
+ * follows one says so.
+ */
+export const wholePositions = (dataset: FactsLike): FactPosition<null>[] => {
+  const { axisNames, shape, facts } = dataset;
+  const lengthOf = (axis: string) => shape[axisNames.indexOf(axis)] ?? 0;
+  const extent = extentOf(dataset);
+  const parting = [FactKind.Label, FactKind.RecordedBy].flatMap((kind) =>
+    facts
+      .filter((fact) => fact.kind === kind)
+      .flatMap((fact) => fact.settings.flatMap(({ value }) => factValueAt(value, {}, extent).needs)),
+  );
+  const axis = parting.find((name) => lengthOf(name) > 0 && lengthOf(name) <= MOST_NAMED);
+  if (axis === undefined) return [{ reading: null, channel: null, at: {} }];
+  return Array.from({ length: lengthOf(axis) }, (_, channel) => ({
+    reading: null,
+    channel,
+    at: { [axis]: channel },
+  }));
 };
