@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { selectionsFor } from "../../platform/model/worldSelections";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
+import { useDatasetFacts } from "@/mikro/lib/facts/useDatasetFacts";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
 import { probeAxisCoords } from "../../platform/probe/probeCoords";
 import {
@@ -12,8 +13,15 @@ import { LayerState, useSceneStore } from "../../platform/stores/sceneStore";
 import { useSelectionStore } from "../../platform/stores/selectionStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 import { activeMetadataLayerId } from "./activeMetadataLayer";
-import { ActiveAnchor, AnchorMetadata, useLayerAnchors, type PanelAnchor } from "./AnchorMetadata";
+import {
+  ActiveAnchor,
+  AnchorMetadata,
+  useLayerAnchors,
+  useLayerDimSelections,
+  type PanelAnchor,
+} from "./AnchorMetadata";
 import { matchAnchor, pointCoverage } from "./anchorVisibility";
+import { FactsReadout } from "./FactsReadout";
 
 /**
  * The acquisition metadata of what is being PROBED — the last section of the
@@ -30,9 +38,12 @@ import { matchAnchor, pointCoverage } from "./anchorVisibility";
  * showing (`AnchorMetadata`), as the viewport's metadata overlay used to:
  * the layer selected in the Layers tab, otherwise the probe's own target.
  *
+ * A dataset may instead say it as FACTS, once each and as a function of its
+ * axes; `FactsReadout` works out what they come to at the same places.
+ *
  * `GetLensAnchors` (the heavy microscope state) mounts per probed layer and
  * only while this tab is open; the scene's thin projection draws meanwhile.
- * A layer with no anchors renders nothing.
+ * A layer with neither anchors nor facts renders nothing.
  */
 
 type Reading = { id: string; name: string; color: string; layerId: string; coords: AxisCoords };
@@ -43,6 +54,8 @@ const sameLens = (prev: { layer: LayerState }, next: { layer: LayerState }) =>
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   <span className="block truncate text-[10px] font-medium text-foreground/60">{children}</span>
 );
+
+const captionOf = (readings: readonly Reading[]) => <ReadingDots readings={readings} />;
 
 const ReadingDots = ({ readings }: { readings: readonly Reading[] }) => (
   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-medium text-foreground/70">
@@ -64,6 +77,11 @@ const LayerProbeMetadata = ({
   readings: readonly Reading[];
 }) => {
   const { anchors, loading } = useLayerAnchors(layer);
+  const facts = useDatasetFacts(layer.lens.dataset.id);
+  const places = useMemo(
+    () => readings.map((reading) => ({ reading, coords: reading.coords })),
+    [readings],
+  );
   const [showOthers, setShowOthers] = useState(false);
 
   const { applying, others } = useMemo(() => {
@@ -80,12 +98,15 @@ const LayerProbeMetadata = ({
     return { applying, others };
   }, [anchors, layer, readings]);
 
-  if (anchors.length === 0) return null;
+  if (anchors.length === 0 && !facts) return null;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-[10px] text-foreground/85">
       <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
-      {applying.length === 0 && (
+      {facts && (
+        <FactsReadout layer={layer} dataset={facts} places={places} caption={captionOf} />
+      )}
+      {applying.length === 0 && !facts && (
         <span className="text-foreground/40">Nothing anchored at the probed points.</span>
       )}
       {applying.map(({ anchor, readings: matched }) => (
@@ -117,12 +138,20 @@ const LayerProbeMetadata = ({
   );
 };
 
+const NO_PLACES: readonly never[] = [];
+
 /** Nothing probed: the active layer and what it is showing. */
 const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
   const { anchors, loading } = useLayerAnchors(layer);
+  const facts = useDatasetFacts(layer.lens.dataset.id);
+  const dimSelections = useLayerDimSelections(layer.id);
+  if (anchors.length === 0 && !facts) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-foreground/85">
       <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
+      {facts && (
+        <FactsReadout layer={layer} dataset={facts} places={NO_PLACES} dimSelections={dimSelections} />
+      )}
       <AnchorMetadata layer={layer} anchors={anchors} loading={loading} />
     </div>
   );
@@ -134,7 +163,7 @@ const ProbedLayer = ({ layerId, readings }: { layerId: string; readings: readonl
   const layer = useSceneStore(
     (state) => state.layers.find((candidate) => candidate.id === layerId) ?? null,
   );
-  if (!layer || layer.lens.activeAnchors.length === 0) return null;
+  if (!layer) return null;
   return <LayerProbeMetadata layer={layer} readings={readings} />;
 };
 
@@ -151,7 +180,7 @@ const ActiveLayer = () => {
       ? null
       : (state.layers.find((candidate) => candidate.id === layerId) ?? null),
   );
-  if (!layer || layer.lens.activeAnchors.length === 0) return null;
+  if (!layer) return null;
   return <ActiveLayerMetadata layer={layer} />;
 };
 

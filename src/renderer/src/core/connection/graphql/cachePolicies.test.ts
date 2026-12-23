@@ -65,3 +65,31 @@ describe("collaborationKey (lok and mikro Collaboration)", () => {
     expect(collaborationKey({ __typename: "Collaboration" })).toBe(false);
   });
 });
+
+describe("LightPathElement", () => {
+  it("keeps two recordings' lasers apart, though both are called `laser`", () => {
+    const query = parse(`
+      query Facts($id: ID!) {
+        arrayDataset(id: $id) { id recording { id lightPath { elements { id label } } } }
+      }
+    `);
+    const cache = new InMemoryCache({ typePolicies: MIKRO_TYPE_POLICIES });
+    const recorded = (id: string, label: string) => ({
+      arrayDataset: {
+        __typename: "ArrayDataset",
+        id,
+        recording: {
+          __typename: "Recording",
+          id,
+          lightPath: {
+            __typename: "LightPath",
+            elements: [{ __typename: "LightPathElement", id: "laser", label }],
+          },
+        },
+      },
+    });
+    cache.writeQuery({ query, variables: { id: "1" }, data: recorded("1", "405 nm") });
+    cache.writeQuery({ query, variables: { id: "2" }, data: recorded("2", "640 nm") });
+    expect(cache.readQuery({ query, variables: { id: "1" } })).toEqual(recorded("1", "405 nm"));
+  });
+});

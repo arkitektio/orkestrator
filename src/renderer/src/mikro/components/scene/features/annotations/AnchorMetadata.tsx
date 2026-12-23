@@ -101,6 +101,17 @@ export const partitionAnchors = (
   return { active, hidden };
 };
 
+/** Where the sliders stand for one layer: its own frame on a world-timed dim, not a scene-wide index. */
+export const useLayerDimSelections = (layerId: string): Readonly<Record<string, number>> => {
+  const dimSelections = useViewerStore((state) => state.dimSelections);
+  const worldSelections = useViewerStore((state) => state.worldSelections);
+  const layerAxisInstants = useViewerStore((state) => state.layerAxisInstants);
+  return useMemo(
+    () => selectionsFor({ dimSelections, worldSelections, layerAxisInstants }, layerId),
+    [dimSelections, worldSelections, layerAxisInstants, layerId],
+  );
+};
+
 export const AnchorMetadata = ({
   layer,
   anchors,
@@ -112,14 +123,7 @@ export const AnchorMetadata = ({
 }) => {
   // The dim sliders move under us — re-partition on every selection change so
   // the panel never claims metadata for a slice that scrolled off.
-  const rawDimSelections = useViewerStore((state) => state.dimSelections);
-  const worldSelections = useViewerStore((state) => state.worldSelections);
-  const layerAxisInstants = useViewerStore((state) => state.layerAxisInstants);
-  // This layer's own frame on a world-timed dim, not a scene-wide index.
-  const dimSelections = useMemo(
-    () => selectionsFor({ dimSelections: rawDimSelections, worldSelections, layerAxisInstants }, layer.id),
-    [rawDimSelections, worldSelections, layerAxisInstants, layer.id],
-  );
+  const dimSelections = useLayerDimSelections(layer.id);
 
   const { active, hidden } = useMemo(
     () => partitionAnchors(layer, anchors, dimSelections),
@@ -157,6 +161,7 @@ export const useLayerAnchors = (
   const { data, loading } = useGetLensAnchorsQuery({
     variables: { id: layer.lens.id },
     fetchPolicy: "cache-first",
+    skip: layer.lens.activeAnchors.length === 0,
   });
   return {
     anchors: data?.lens.activeAnchors ?? layer.lens.activeAnchors,

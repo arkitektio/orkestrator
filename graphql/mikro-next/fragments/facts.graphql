@@ -1,0 +1,130 @@
+# What a setting was, over the axes. GraphQL cannot spell a value inside a value to any depth,
+# so each level has a fragment of its own.
+fragment PlainFactValue on FactValue {
+  ... on ConstantValue {
+    knownBy
+    quantity
+    number
+    text
+    flag
+  }
+  ... on LinearValue {
+    knownBy
+    axis
+    start
+    stop
+    step
+  }
+  ... on ListValue {
+    knownBy
+    axes
+    numbers
+    unit
+    texts
+    flags
+  }
+  ... on LookupValue {
+    knownBy
+    dataset
+    axes
+    unit
+    low
+    high
+  }
+}
+
+# What a SUM adds: no sum in it again.
+fragment AddedFactValue on FactValue {
+  ...PlainFactValue
+  ... on PiecesValue {
+    knownBy
+    pieces {
+      where {
+        axis
+        start
+        stop
+      }
+      value {
+        ...PlainFactValue
+      }
+    }
+  }
+}
+
+# What a piece holds: no pieces in it again.
+fragment PieceFactValue on FactValue {
+  ...PlainFactValue
+  ... on SumValue {
+    knownBy
+    values {
+      ...AddedFactValue
+    }
+  }
+}
+
+fragment FactValue on FactValue {
+  ...PlainFactValue
+  ... on SumValue {
+    knownBy
+    values {
+      ...AddedFactValue
+    }
+  }
+  ... on PiecesValue {
+    knownBy
+    pieces {
+      where {
+        axis
+        start
+        stop
+      }
+      value {
+        ...PieceFactValue
+      }
+    }
+  }
+}
+
+# One thing that is true over the whole dataset: its labels, its times, or how a part was set.
+fragment Fact on Fact {
+  id
+  kind
+  part
+  settings {
+    name
+    dependsOn
+    value {
+      ...FactValue
+    }
+  }
+}
+
+# An element of the recorded light path, for its name: how it was set is a fact.
+fragment RecordedPiece on LightPathElement {
+  id
+  label
+  kind
+}
+
+# What a dataset was recorded with, as far as reading its facts needs it.
+fragment RecordedParts on Recording {
+  id
+  kind
+  lightPath {
+    elements {
+      ...RecordedPiece
+      active {
+        ...RecordedPiece
+      }
+      holds {
+        ...RecordedPiece
+      }
+      slots {
+        name
+        holds {
+          ...RecordedPiece
+        }
+      }
+    }
+  }
+}

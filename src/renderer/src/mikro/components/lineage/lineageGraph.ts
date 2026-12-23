@@ -173,6 +173,10 @@ export const KIND_SEGMENT: Record<LineageNodeKind, string> = {
   // Things and kinds come up as what a trashing takes along (a delete's preflight).
   [LineageNodeKind.Entity]: "entity",
   [LineageNodeKind.EntityKind]: "entitykind",
+  // Only in a signed lineage's manifest: no walk reaches one.
+  [LineageNodeKind.Level]: "level",
+  [LineageNodeKind.Anchor]: "anchor",
+  [LineageNodeKind.Instrument]: "instrument",
 };
 
 export const kindFromSegment = (segment: string | undefined): LineageNodeKind | undefined =>
@@ -196,6 +200,9 @@ export const KIND_LABEL: Record<LineageNodeKind, string> = {
   [LineageNodeKind.ScalarDataset]: "Scalar",
   [LineageNodeKind.Entity]: "Entity",
   [LineageNodeKind.EntityKind]: "Kind",
+  [LineageNodeKind.Level]: "Resolution level",
+  [LineageNodeKind.Anchor]: "Anchor",
+  [LineageNodeKind.Instrument]: "Instrument",
 };
 
 export type FlowDataNode = {

@@ -41,7 +41,7 @@ import { LruMap } from "@/core/util/lruMap";
 import type { HeldValue } from "./planExec";
 import { AttributePlanCache, RowPlanCache, type QueryClient } from "./planCache";
 import type { RowPlanQuery } from "@/mikro/api/graphql";
-import type { RowId, RowPlanLike } from "./attributeTypes";
+import type { RowId, RowPlanLike, ZarrStoreLike } from "./attributeTypes";
 
 /**
  * The standalone "what are the attributes at this point?" service: given a
@@ -158,6 +158,8 @@ export interface AttributeService {
     id: RowId,
     opts?: Omit<ExecutePlanOptions, "sampleSync" | "probed">,
   ): Promise<PlanHopStates | null>;
+  /** One element of an array, exactly: what a fact that is a lookup holds at a position. */
+  readElement(store: ZarrStoreLike, index: readonly number[]): Promise<HeldValue | null>;
   /** Attach/detach a host's already-open arrays (scene registry). */
   registerArrayProvider(
     provider: ((storeId: string) => OpenedZarrArray | null) | null,
@@ -297,6 +299,10 @@ export function createAttributeService(
 
     peekPlanWithValue(plan, mapped, value, sampleSource, opts) {
       return peekPlanWithValue(execDeps, plan, mapped, value, sampleSource, opts);
+    },
+
+    readElement(store, index) {
+      return sampler.readExact(store, index);
     },
 
     registerArrayProvider(provider) {

@@ -94,6 +94,9 @@ export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.ScalarDataset]: Sigma,
   [LineageNodeKind.Entity]: Boxes,
   [LineageNodeKind.EntityKind]: Shapes,
+  [LineageNodeKind.Level]: Box,
+  [LineageNodeKind.Anchor]: Tags,
+  [LineageNodeKind.Instrument]: Aperture,
 };
 
 /**

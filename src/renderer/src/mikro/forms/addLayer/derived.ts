@@ -22,6 +22,9 @@ const KEY_PREFIX: Record<`${LineageNodeKind}`, string> = {
   SCALAR_DATASET: "scalardataset",
   ENTITY: "entity",
   ENTITY_KIND: "entitykind",
+  LEVEL: "level",
+  ANCHOR: "anchor",
+  INSTRUMENT: "instrument",
 };
 
 export const nodeKey = (kind: `${LineageNodeKind}`, id: string) => `${KEY_PREFIX[kind]}:${id}`;

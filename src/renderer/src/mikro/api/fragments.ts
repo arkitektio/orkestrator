@@ -13,6 +13,28 @@
       "SeriesChartLayer",
       "TraceChartLayer"
     ],
+    "EmComponent": [
+      "EmAperture",
+      "EmCorrector",
+      "EmCustomComponent",
+      "EmDetector",
+      "EmEnergyFilter",
+      "EmIonColumn",
+      "EmLens",
+      "EmMicroscope",
+      "EmMonochromator",
+      "EmPhasePlate",
+      "EmSource",
+      "EmStage"
+    ],
+    "FactValue": [
+      "ConstantValue",
+      "LinearValue",
+      "ListValue",
+      "LookupValue",
+      "PiecesValue",
+      "SumValue"
+    ],
     "FileLinkContainer": [
       "AnnotationCollection",
       "ArrayDataset",
@@ -68,6 +90,21 @@
       "NetworkLens",
       "SparseLens",
       "TableLens"
+    ],
+    "MrComponent": [
+      "MrCoil",
+      "MrCustomComponent",
+      "MrGradient",
+      "MrMagnet",
+      "MrScanner"
+    ],
+    "MrStep": [
+      "MrDiffuseStep",
+      "MrExciteStep",
+      "MrPrepareStep",
+      "MrReadStep",
+      "MrRefocusStep",
+      "MrSpoilStep"
     ],
     "OpticalElement": [
       "ApertureElement",
@@ -162,6 +199,7 @@
       "DefaultDisplay",
       "DerivationConflict",
       "DistributionChartLayer",
+      "EmState",
       "Entity",
       "EntityKind",
       "Event",
@@ -183,6 +221,8 @@
       "KonnektionStore",
       "KulisseStore",
       "LabelLayer",
+      "LineageExport",
+      "LineageImport",
       "MapAxisTransformation",
       "MediaStore",
       "Membership",
@@ -226,6 +266,7 @@
       "SeriesChartLayer",
       "Setup",
       "SetupBlock",
+      "SetupPart",
       "SparseArray",
       "SparseAxisReference",
       "SparseDataset",
@@ -241,6 +282,7 @@
       "TraceChartLayer",
       "TrackLayer",
       "TranslationTransformation",
+      "TrustedHub",
       "UnmappableTransformation",
       "User",
       "ValueHistogram",

@@ -33,10 +33,18 @@ export const LINEAGE_IDENTIFIER: Record<`${LineageNodeKind}`, string> = {
   SCALAR_DATASET: "@mikro/scalardataset",
   ENTITY: "@mikro/entity",
   ENTITY_KIND: "@mikro/entitykind",
+  LEVEL: "@mikro/dataarray",
+  ANCHOR: "@mikro/coordinateanchor",
+  INSTRUMENT: "@mikro/instrument",
 };
 
+/** Only in a signed lineage's manifest: no walk starts from one. */
+const NEVER_WALKED: ReadonlySet<string> = new Set(["LEVEL", "ANCHOR", "INSTRUMENT"]);
+
 const KIND_OF_IDENTIFIER = Object.fromEntries(
-  Object.entries(LINEAGE_IDENTIFIER).map(([kind, identifier]) => [identifier, kind]),
+  Object.entries(LINEAGE_IDENTIFIER)
+    .filter(([kind]) => !NEVER_WALKED.has(kind))
+    .map(([kind, identifier]) => [identifier, kind]),
 ) as Record<string, `${LineageNodeKind}`>;
 
 export type CollaborationRef = { identifier: string; id: string };

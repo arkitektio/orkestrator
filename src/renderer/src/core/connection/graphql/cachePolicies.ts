@@ -361,6 +361,9 @@ export const MIKRO_TYPE_POLICIES: TypePolicies = {
   // share one into a single `RootNode`, listing it twice. `key` is
   // `<kind>:<id>` and unique.
   RootNode: { keyFields: ["key"] },
+  // An element's `id` is its name within one light path: every microscope may
+  // have a `laser`. Embedded in its recording, never merged with another's.
+  LightPathElement: { keyFields: false },
   Collaboration: { keyFields: collaborationKey },
 };
 export const REKUEST_TYPE_POLICIES: TypePolicies = {

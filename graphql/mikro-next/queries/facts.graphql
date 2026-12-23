@@ -1,0 +1,30 @@
+# Everything that is true over a dataset, once: the client works out what holds at a position
+# itself (`mikro/lib/facts`), so probing asks the server nothing.
+query GetDatasetFacts($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    axisNames
+    shape
+    facts {
+      ...Fact
+    }
+    recording {
+      ...RecordedParts
+    }
+  }
+}
+
+# Where the numbers of a LOOKUP are: the array it names.
+query GetLookupArray($id: ID!) {
+  arrayDataset(id: $id) {
+    id
+    axisNames
+    dataArrays {
+      id
+      level
+      store {
+        ...ZarrStore
+      }
+    }
+  }
+}
