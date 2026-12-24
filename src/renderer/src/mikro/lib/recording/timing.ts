@@ -49,7 +49,7 @@ const isDrawn = (here: Placed, position: AxisCoords): boolean =>
 type Held = Pick<Span, "parts" | "light">;
 
 /** What gives no light, and shines on what is recorded all the same: with electrons, ions or X-rays. */
-const BEAMS: ReadonlySet<string> = new Set(["EM_SOURCE", "EM_ION_COLUMN", "CT_TUBE"]);
+const BEAMS: ReadonlySet<string> = new Set(["ELECTRON_SOURCE", "ION_COLUMN", "XRAY_TUBE"]);
 /** Off where one of these was nothing. */
 const DRIVEN_BY = ["power", "intensity", "voltage", "current"];
 
@@ -116,34 +116,34 @@ export type Cycle = {
  * is less than two things, or nobody said how long any took. Where several were
  * read in turn, and nobody said when each was, it is only what was around this one.
  */
-export const cycleOf = (readout: Readout, position: AxisCoords, centred: boolean): Cycle | null => {
+export const cycleOf = (readout: Readout, position: AxisCoords): Cycle | null => {
   const [nearest, ...further] = turnsAround(readout.read);
   if (!nearest) return null;
   const has = (cycle: Cycle | null) => cycle !== null && cycle.spans.some(({ asked }) => asked);
-  const near = cycleIn(nearest, readout, position, centred);
+  const near = cycleIn(nearest, readout, position);
   if (near && has(near) && near.whole) return near;
   const around = up(readout.read);
   const closer = around.slice(0, around.indexOf(nearest)).reverse();
   for (const turn of closer) {
-    const cycle = cycleIn(turn, readout, position, centred);
+    const cycle = cycleIn(turn, readout, position);
     if (cycle && has(cycle) && cycle.whole) return { ...cycle, alone: true };
   }
   if (near) return near;
   for (const turn of further) {
     // Further out there is more than this read: its times say nothing without it.
-    const cycle = cycleIn(turn, readout, position, centred);
+    const cycle = cycleIn(turn, readout, position);
     if (has(cycle)) return cycle;
   }
   return null;
 };
 
-const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords, centred: boolean): (Cycle & { whole: boolean }) | null => {
+const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords): (Cycle & { whole: boolean }) | null => {
   const drawn = walk(turn).filter((one) => one !== turn && isDrawn(one, position));
   const inTurn = drawn.filter((one) => !repeatsBetween(one, turn));
   const times = new Map<Placed, Time>();
   for (const one of inTurn) {
     // What another channel's read is from is part of the turn as well.
-    const start = began(one, position, { since: turn, centred });
+    const start = began(one, position, { since: turn });
     const lasting = lasted(one, position);
     if (start === null || lasting === null) continue;
     times.set(one, { start, end: start + lasting, assumed: assumedIn(one, turn, position) });

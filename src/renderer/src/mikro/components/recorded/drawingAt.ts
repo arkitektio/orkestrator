@@ -9,7 +9,7 @@ import type { ProbePartLike, ProbeStateLike } from "@/core/data/scene/metadata/s
 import type { RigCellLike, RigStateLike } from "@/core/data/scene/metadata/schematics/rigScene";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
-import type { ClaimKind, NominalBasisFragment } from "@/mikro/api/graphql";
+import type { ClaimKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import {
   began,
@@ -24,7 +24,15 @@ import {
   type RawAxisLike,
 } from "@/mikro/lib/recording/blocks";
 import { isInEffect, untilRead, type HeldPart } from "@/mikro/lib/recording/reading";
-import { partName, type RecordedWithLike } from "@/mikro/lib/recording/recorded";
+import {
+  machinesOf,
+  readBy,
+  type Component,
+  type Connection,
+  type Machine,
+  type Machines,
+} from "@/mikro/lib/recording/machines";
+import { partName } from "@/mikro/lib/recording/recorded";
 import {
   answerText,
   calculatedRows,
@@ -44,16 +52,21 @@ import { claimRows, recordedPathAt, settingRows } from "./recordedPath";
 /**
  * What a dataset was recorded with, as it was set at one position, ready to be
  * drawn: a light path, an MR scanner and its sequence, an electron microscope,
- * a CT scanner, a patch-clamp rig or a probe. All of it is worked out from the
- * recording; none of it is stored.
+ * a CT scanner, a patch-clamp rig or a probe. One that is several of these has
+ * a drawing of each. All of it is worked out from the recording; none of it is
+ * stored.
  */
-export type Drawing =
+export type Drawing = (
   | { kind: "light"; path: DrawnPath }
   | { kind: "mr"; state: MrStateLike; parts: InspectSection[] }
   | { kind: "em"; state: EmStateLike }
   | { kind: "ct"; state: CtStateLike; parts: InspectSection[] }
   | { kind: "rig"; state: RigStateLike; parts: InspectSection[] }
-  | { kind: "probe"; state: ProbeStateLike; parts: InspectSection[] };
+  | { kind: "probe"; state: ProbeStateLike; parts: InspectSection[] }
+) & {
+  /** It was there, and nothing of it was used for this. */
+  idle?: boolean;
+};
 
 const textFor = (answer: Answer | null | undefined): string | null => {
   const said = answer?.scalar;
@@ -106,14 +119,6 @@ const notOf = (parts: ReadonlySet<string>) => (part: string | null) => part === 
 const words = (kind: string): string =>
   kind === "GRADIENT" ? "gradient coils" : kind.toLowerCase().replaceAll("_", " ");
 
-type Component = {
-  id: string;
-  kind: string;
-  label?: string | null;
-  basis?: readonly NominalBasisFragment[] | null;
-  __typename?: string;
-};
-
 /** What a part is, each with how it is known where that was said. */
 const ownRows = (part: Component) => {
   const known = new Map(part.basis?.map((one) => [one.of.replaceAll("_", " "), knownText(one)]));
@@ -122,12 +127,20 @@ const ownRows = (part: Component) => {
   );
 };
 
+/** What a scanner calls the parts that go by another kind where they are any machine's. */
+const IN_A_SCANNER: Readonly<Record<string, string>> = { CONSOLE: "scanner", STAGE: "table", XRAY_TUBE: "tube" };
+
 /** What a part is, how it was set, then what that came to. */
-const section = (part: Component, reading: PositionReading, lights?: string): InspectSection => ({
+const section = (
+  part: Component,
+  reading: PositionReading,
+  lights?: string,
+  kind = words(part.kind),
+): InspectSection => ({
   id: `part-${part.id}`,
   part: lights,
   title: partName(part),
-  kind: words(part.kind),
+  kind,
   rows: [
     ...ownRows(part),
     ...settingRows(reading.ever.get(part.id)),
@@ -144,8 +157,6 @@ const calculatedSections = ({ calculated }: PositionReading): InspectSection[] =
     rows: calculatedRows(one).map(([label, value]) => ({ label, value })),
   }));
 
-type Mr = NonNullable<RecordedWithLike["mr"]>;
-
 const milliseconds = (seconds: number | null): string | null =>
   seconds === null ? null : `${shortNumber(seconds * 1000)} ms`;
 
@@ -157,7 +168,7 @@ const STEPS: Readonly<Record<string, MrStepLike["kind"]>> = {
 };
 
 const spoilingOf = (kinds: readonly string[]): string | null => {
-  const [pulse, gradient] = [kinds.includes("MR_COIL"), kinds.includes("MR_GRADIENT")];
+  const [pulse, gradient] = [kinds.includes("COIL"), kinds.includes("GRADIENT")];
   if (pulse && gradient) return "RF_AND_GRADIENT";
   if (pulse) return "RF";
   return gradient ? "GRADIENT" : null;
@@ -200,24 +211,34 @@ const repeatedBy = (around: readonly Placed[]): Placed | undefined => {
  * in seconds from that of the excitation; of the lines of one echo train, that
  * of the middle of the frequencies. And how long a repetition took.
  */
-const repetitionOf = (reading: PositionReading, position: AxisCoords, echoTrain: number | null) => {
+const repetitionOf = (
+  reading: PositionReading,
+  position: AxisCoords,
+  echoTrain: number | null,
+  isIts: (part: string) => boolean,
+) => {
   const { readout } = reading;
   const around = readout ? up(readout.read) : [];
   const turn = repeatedBy(around) ?? around[around.length - 1];
   if (!readout || !turn) return { played: [], repetition: null, echo: null };
   const excites = ({ block }: Placed) => block.role === "EXCITATION";
   const steps = walk(turn).filter(
-    (one) => one !== turn && (isRead(one) || (isHold(one) && one.block.role != null)),
+    (one) =>
+      one !== turn &&
+      // A flash of a laser beside the scanner is no pulse of its.
+      (isRead(one)
+        ? one.block.part == null || isIts(one.block.part)
+        : isHold(one) && one.block.role != null && (one.block.settings ?? []).every(({ part }) => isIts(part))),
   );
   const excitation = steps.find(excites);
   const echoOf = (read: Placed): number | null => {
     const both = excitation && up(read).find((one) => walk(one).includes(excitation));
-    return both ? untilRead(excitation, read, both, position, position, true) : null;
+    return both ? untilRead(excitation, read, both, position, position) : null;
   };
   const middleOf = (one: Placed): number | null => {
     // Listed first is not when: `at` is counted from the excitation, not from what came first.
     if (!one.block.at && !excites(one)) return null;
-    const start = began(one, position, { since: turn, centred: true });
+    const start = began(one, position, { since: turn });
     return start === null ? null : start + (lasted(one, position) ?? 0) / 2;
   };
   const zero = (excitation && middleOf(excitation)) ?? 0;
@@ -297,14 +318,15 @@ const sequenceOf = ({ stated }: PositionReading) => {
   return { sequence: [...new Set(claims.flatMap(kinds))], sequenceName: name ? said(name) : null };
 };
 
-const mrAt = ({ hardware }: Mr, reading: PositionReading, position: AxisCoords): Drawing => {
-  const { components } = hardware;
-  const magnet = components.find((one) => one.__typename === "MrMagnet");
-  const scanner = reader(reading, components.find((one) => one.kind === "SCANNER")?.id);
+const mrAt = (components: readonly Component[], reading: PositionReading, position: AxisCoords): Drawing => {
+  const magnet = components.find((one) => one.kind === "MAGNET");
+  const scanner = reader(reading, components.find((one) => one.kind === "CONSOLE")?.id);
   const { acceleration, echoTrain: linesPerEchoTrain, ...lines } = linesOf(reading);
   // A header says how long the train was, and not how the lines went through it.
   const echoTrain = linesPerEchoTrain ?? scanner.number("echo_train_length");
-  const { played, repetition, echo } = repetitionOf(reading, position, echoTrain);
+  const { played, repetition, echo } = repetitionOf(reading, position, echoTrain, (part) =>
+    components.some(({ id }) => id === part),
+  );
   const firstOf = (is: (step: MrStepLike) => boolean) => played.find(({ step }) => is(step));
   const inversion = firstOf((step) => step.preparation === "INVERSION")?.seconds ?? null;
   const excitation = firstOf((step) => step.kind === "EXCITE");
@@ -321,7 +343,7 @@ const mrAt = ({ hardware }: Mr, reading: PositionReading, position: AxisCoords):
   const state: MrStateLike = {
     ...lines,
     ...sequenceOf(reading),
-    fieldStrength: magnet && "fieldStrength" in magnet ? magnet.fieldStrength : null,
+    fieldStrength: magnet?.fieldStrength ?? null,
     imagingFrequency: scanner.text("imaging_frequency"),
     repetitionTime: milliseconds(repetition),
     echoTime: milliseconds(echo),
@@ -360,18 +382,15 @@ const mrAt = ({ hardware }: Mr, reading: PositionReading, position: AxisCoords):
         ];
       }),
       ...calculatedSections(reading),
-      ...components.map((one) => section(one, lasting, one === magnet ? "magnet" : undefined)),
+      ...components.map((one) => section(one, lasting, one === magnet ? "magnet" : undefined, IN_A_SCANNER[one.kind])),
     ],
   };
 };
 
-type Ct = NonNullable<RecordedWithLike["ct"]>;
-
-const ctAt = ({ acquisition, hardware }: Ct, reading: PositionReading): Drawing => {
-  const { components } = hardware;
+const ctAt = (components: readonly Component[], reading: PositionReading): Drawing => {
   const of = (kind: string) => reader(reading, components.find((one) => one.kind === kind)?.id);
   const gantry = of("GANTRY");
-  const tubes = components.filter((one) => one.kind === "TUBE");
+  const tubes = components.filter((one) => one.kind === "XRAY_TUBE");
   const held = (relations: readonly string[]) => (one: Component) =>
     (reading.readout?.held ?? []).some(({ part, relation }) => part === one.id && relations.includes(relation));
   // The tube around the read made this; one held in a turn of its own shone alongside.
@@ -380,7 +399,7 @@ const ctAt = ({ acquisition, hardware }: Ct, reading: PositionReading): Drawing 
   const alongside = held(["AROUND", "TOGETHER", "PARALLEL", "UNKNOWN"]);
   const tube = reader(reading, made?.id);
   const filters = components.flatMap((one) =>
-    one.__typename === "CtFilter" && !reader(reading, one.id).isOff("in_beam")
+    one.kind === "FILTER" && !reader(reading, one.id).isOff("in_beam")
       ? [[one.material || one.label || one.id, shown(one.thickness)].filter(Boolean).join(" ")]
       : [],
   );
@@ -396,7 +415,7 @@ const ctAt = ({ acquisition, hardware }: Ct, reading: PositionReading): Drawing 
       focalSpot: tube.text("focal_spot"),
       // Nobody says which of several tubes a filter was on.
       filtration: others.length > 0 ? null : filters.join(", ") || null,
-      acquisition,
+      acquisition: statedAs(reading, "ACQUISITION_MODE"),
       pitch: numberOf(claimed(reading, "PITCH")),
       gantryTilt: gantry.text("tilt"),
       gantryAngle: gantry.text("angle"),
@@ -424,14 +443,12 @@ const ctAt = ({ acquisition, hardware }: Ct, reading: PositionReading): Drawing 
       ...components.map((one) => {
         const other = others.findIndex(({ id }) => id === one.id);
         const drawn = other >= 0 ? `tube-${other + 2}` : one === made ? "tube" : lit[one.kind];
-        return section(one, reading, one.kind === "FILTER" && others.length > 0 ? undefined : drawn);
+        return section(one, reading, one.kind === "FILTER" && others.length > 0 ? undefined : drawn, IN_A_SCANNER[one.kind]);
       }),
       ...calculatedSections(reading),
     ],
   };
 };
-
-type Em = NonNullable<RecordedWithLike["em"]>;
 
 /** Heard around the beam, not in it. */
 const AROUND: ReadonlySet<string> = new Set(["DARK_FIELD", "HIGH_ANGLE_DARK_FIELD"]);
@@ -448,9 +465,18 @@ const SIGNAL: Record<string, string> = {
 const joined = (...said: (string | null | undefined)[]): string | null =>
   said.filter(Boolean).join(" · ") || null;
 
-const emAt = ({ mode, hardware }: Em, reading: PositionReading): Drawing => {
+/** What its drawing calls the parts that are named otherwise next to those of other machines. */
+const IN_A_COLUMN: Record<string, EmPartLike["kind"]> = {
+  ELECTRON_SOURCE: "SOURCE",
+  ELECTRON_LENS: "LENS",
+  CAMERA: "DETECTOR",
+  CONSOLE: "MICROSCOPE",
+};
+
+const emAt = (components: readonly Component[], reading: PositionReading): Drawing => {
   const detector = reading.readout?.part ?? null;
-  const parts = hardware.components.map((one): EmPartLike => {
+  const parts = components.map((one): EmPartLike => {
+    const kind = IN_A_COLUMN[one.kind] ?? (one.kind as EmPartLike["kind"]);
     const said = reader(reading, one.id);
     const signal = textOf(said.settings?.get("signal"));
     const cameTo = (kind: `${ClaimKind}`) => claimed(reading, kind, (part) => part === one.id);
@@ -466,17 +492,17 @@ const emAt = ({ mode, hardware }: Em, reading: PositionReading): Drawing => {
       ENERGY_FILTER: said.text("energy_width"),
       DETECTOR: joined(signal && (SIGNAL[signal] ?? words(signal)), one.id === detector ? textFor(reading.duration) : null),
       STAGE: joined(said.text("tilt") && `tilt ${said.text("tilt")}`, said.text("temperature"), said.text("bias")),
-      ION_COLUMN: joined("species" in one ? one.species : null, said.text("voltage")),
+      ION_COLUMN: joined(one.species, said.text("voltage")),
     };
-    const unheard = one.kind === "DETECTOR" && detector !== null && detector !== one.id;
+    const unheard = kind === "DETECTOR" && detector !== null && detector !== one.id;
     const rows = section(one, reading).rows;
     return {
       id: one.id,
       name: one.label || one.id,
-      kind: one.kind,
-      role: "role" in one ? one.role : null,
+      kind,
+      role: one.column ?? null,
       used: !said.isOff("in_beam") && !unheard,
-      caption: captions[one.kind] ?? null,
+      caption: captions[kind] ?? null,
       tilt: said.text("tilt"),
       annular: signal !== null && AROUND.has(signal),
       details: rows.flatMap(({ label, value }) => (value === null ? [] : [{ label, value }])),
@@ -490,7 +516,7 @@ const emAt = ({ mode, hardware }: Em, reading: PositionReading): Drawing => {
   return {
     kind: "em",
     state: {
-      mode,
+      mode: statedAs(reading, "ACQUISITION_MODE"),
       parts,
       specimen: {
         id: "specimen",
@@ -503,14 +529,12 @@ const emAt = ({ mode, hardware }: Em, reading: PositionReading): Drawing => {
   };
 };
 
-type Rig = NonNullable<RecordedWithLike["rig"]>;
-
 /** What reaches one cell. Anything else outside of it is no patch clamp, and is not drawn as one. */
 const ON_A_CELL: ReadonlySet<string> = new Set(["PATCH_PIPETTE", "SHARP"]);
 const AMPLIFIES: ReadonlySet<string> = new Set(["HEADSTAGE", "AMPLIFIER"]);
 
 /** What the signal went through after a part, itself included. */
-const behind = (part: string, connections: Rig["hardware"]["connections"]): Set<string> => {
+const behind = (part: string, connections: readonly Connection[]): Set<string> => {
   const reached = new Set([part]);
   for (const one of reached) {
     for (const { source, target } of connections) if (source === one) reached.add(target);
@@ -518,11 +542,13 @@ const behind = (part: string, connections: Rig["hardware"]["connections"]): Set<
   return reached;
 };
 
-type RigPart = Rig["hardware"]["components"][number];
-const electrodeOf = (one: RigPart) => ("electrodeType" in one ? (one.electrodeType ?? null) : null);
+const electrodeOf = (one: Component) => one.electrodeType ?? null;
 
-const rigAt = (rig: Rig, reading: PositionReading): Drawing | null => {
-  const { components, connections } = rig.hardware;
+const rigAt = (
+  components: readonly Component[],
+  connections: readonly Connection[],
+  reading: PositionReading,
+): Drawing | null => {
   const recordedBy = reading.readout?.part ?? null;
   const electrodes = components.filter((one) => electrodeOf(one) !== null);
   // What recorded it, or what was at the end of the wire to that.
@@ -532,9 +558,9 @@ const rigAt = (rig: Rig, reading: PositionReading): Drawing | null => {
       : (electrodes.find((one) => one.id === recordedBy) ??
         electrodes.find((one) => behind(one.id, connections).has(recordedBy)));
   const types = new Set<string | null>((read ? [read] : electrodes).map(electrodeOf));
-  const isOnCell = (one: RigPart) => ON_A_CELL.has(electrodeOf(one) ?? "");
+  const isOnCell = (one: Component) => ON_A_CELL.has(electrodeOf(one) ?? "");
   if (types.has("PROBE") && ![...types].some((type) => type && ON_A_CELL.has(type))) {
-    return probeAt(rig, reading, read);
+    return probeAt(components, connections, reading, read);
   }
   if (electrodes.length > 0 && !electrodes.some(isOnCell)) return null;
 
@@ -545,7 +571,7 @@ const rigAt = (rig: Rig, reading: PositionReading): Drawing | null => {
   const othersOnly = new Set(reaches.flatMap((parts) => [...parts]).filter((id) => !own.has(id)));
 
   // The level a cell was held at throughout; of steps in turn, the first.
-  const heldBy = (isIts: (one: RigPart) => boolean) => {
+  const heldBy = (isIts: (one: Component) => boolean) => {
     const amplifiers = new Set(components.filter((one) => AMPLIFIES.has(one.kind) && isIts(one)).map((one) => one.id));
     const held = (reading.readout?.held ?? [])
       .filter((one) => amplifiers.has(one.part) && isInEffect(one))
@@ -579,11 +605,15 @@ const rigAt = (rig: Rig, reading: PositionReading): Drawing | null => {
 };
 
 /** What was outside of the cells, in the tissue. */
-const probeAt = ({ hardware }: Rig, reading: PositionReading, read: RigPart | undefined): Drawing => {
-  const { components, connections } = hardware;
+const probeAt = (
+  components: readonly Component[],
+  connections: readonly Connection[],
+  reading: PositionReading,
+  read: Component | undefined,
+): Drawing => {
   const probes = components.filter((one) => electrodeOf(one) === "PROBE");
   const wired = behind((read ?? probes[0]).id, connections);
-  const part = (one: RigPart, captions: readonly string[]): ProbePartLike => {
+  const part = (one: Component, captions: readonly string[]): ProbePartLike => {
     const { rows } = section(one, reading);
     const said = reader(reading, one.id);
     return {
@@ -593,7 +623,7 @@ const probeAt = ({ hardware }: Rig, reading: PositionReading, read: RigPart | un
       details: rows.flatMap(({ label, value }) => (value === null ? [] : [{ label, value }])),
     };
   };
-  const first = (is: (one: RigPart) => boolean) => components.find(is);
+  const first = (is: (one: Component) => boolean) => components.find(is);
   const headstage =
     first((one) => one.kind === "HEADSTAGE" && wired.has(one.id)) ?? first((one) => one.kind === "HEADSTAGE");
   const reference = first((one) => electrodeOf(one) === "REFERENCE");
@@ -602,7 +632,7 @@ const probeAt = ({ hardware }: Rig, reading: PositionReading, read: RigPart | un
     state: {
       probes: probes.map((one) => ({
         ...part(one, []),
-        contacts: "contacts" in one ? one.contacts : null,
+        contacts: one.contacts ?? null,
         // Nobody says which: then any of them may have.
         read: read === undefined || one === read,
       })),
@@ -616,21 +646,62 @@ const probeAt = ({ hardware }: Rig, reading: PositionReading, read: RigPart | un
   };
 };
 
-/** Null: nobody said what it was recorded with, or none of it was used there. */
-export const drawingAt = (
-  { recordedWith }: RecordedLike,
+/** A reading of which nothing is about one machine: how it stands while another works. */
+const resting = (reading: PositionReading): PositionReading => ({
+  ...reading,
+  readout: null,
+  recordedBy: null,
+  duration: null,
+  calculated: [],
+  parts: [],
+  stated: [],
+  said: new Map(),
+  ever: new Map(),
+  standings: new Map(),
+  lightWasFor: new Map(),
+});
+
+const drawn = (
+  machine: Machine,
+  { light, components, connections }: Machines,
   reading: PositionReading,
   position: AxisCoords,
 ): Drawing | null => {
-  if (recordedWith?.lightPath) {
-    const path = recordedPathAt(recordedWith.lightPath, reading);
+  if (machine === "light") {
+    const path = light && recordedPathAt(light, reading);
     return path && { kind: "light", path };
   }
-  if (recordedWith?.mr) return mrAt(recordedWith.mr, reading, position);
-  if (recordedWith?.em) return emAt(recordedWith.em, reading);
-  if (recordedWith?.ct) return ctAt(recordedWith.ct, reading);
-  if (recordedWith?.rig) return rigAt(recordedWith.rig, reading);
-  return null;
+  const own = components.get(machine) ?? [];
+  if (machine === "mr") return mrAt(own, reading, position);
+  if (machine === "em") return emAt(own, reading);
+  if (machine === "ct") return ctAt(own, reading);
+  return rigAt(own, connections, reading);
+};
+
+/**
+ * One for each machine it was recorded with. Of several, those that were not
+ * used there are idle. None: nobody said, or none of it was used.
+ */
+export const drawingsAt = (
+  { recordedWith }: RecordedLike,
+  reading: PositionReading,
+  position: AxisCoords,
+): Drawing[] => {
+  const machines = machinesOf(recordedWith);
+  const { all, of } = machines;
+  if (all.length < 2) return all.flatMap((one) => drawn(one, machines, reading, position) ?? []);
+  const by = readBy(recordedWith, reading.readout?.part ?? null);
+  const isHeld = (machine: Machine) =>
+    (reading.readout?.held ?? []).some(({ part }) => {
+      const its = of.get(part);
+      return its?.size === 1 && its.has(machine);
+    });
+  return all.flatMap((one) => {
+    const used = one === by || by === null || isHeld(one) ? drawn(one, machines, reading, position) : null;
+    if (used) return [used];
+    const idle = drawn(one, machines, resting(reading), position);
+    return idle ? [{ ...idle, idle: true }] : [];
+  });
 };
 
 /** The same for two positions exactly when they are drawn, and described, the same. */

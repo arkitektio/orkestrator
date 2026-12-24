@@ -1,4 +1,4 @@
-import type { ClaimKind, HoldRole, SettingsKind } from "@/mikro/api/graphql";
+import type { ClaimKind, HoldRole, InstrumentElementKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { indexIn, valueAt, type Extent, type ValueAnswer } from "./axisValue";
 import {
@@ -34,7 +34,7 @@ export const isInEffect = ({ relation }: { relation: Relation }): boolean => IN_
 export type HeldPart = {
   block: number;
   part: string;
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   relation: Relation;
   /** It says that a source was on. */
   givesLight: boolean;
@@ -147,10 +147,9 @@ const momentOf = (
   here: Placed,
   position: AxisCoords,
   since: Placed,
-  centred: boolean,
 ): number | null => {
-  const start = began(here, position, { since, centred });
-  return start === null || !centred ? start : start + (lasted(here, position) ?? 0) / 2;
+  const start = began(here, position, { since });
+  return start === null || !here.centred ? start : start + (lasted(here, position) ?? 0) / 2;
 };
 
 /**
@@ -178,14 +177,13 @@ export const untilRead = (
   outer: Placed,
   there: AxisCoords,
   position: AxisCoords,
-  centred: boolean,
 ): number | null => {
   const middle = atMiddle(read, outer, position);
-  const reading = middle && momentOf(read, middle, outer, centred);
+  const reading = middle && momentOf(read, middle, outer);
   if (reading === null || !hold) return reading;
   // Times are counted from the excitation; that another pulse comes first says no time.
-  if (centred && !hold.block.at && hold.block.role !== "EXCITATION") return null;
-  const held = momentOf(hold, there, outer, centred);
+  if (hold.centred && !hold.block.at && hold.block.role !== "EXCITATION") return null;
+  const held = momentOf(hold, there, outer);
   return held === null ? null : reading - held;
 };
 
@@ -204,13 +202,12 @@ const byTime = (
   read: Placed,
   outer: Placed,
   position: AxisCoords,
-  centred: boolean,
 ): Relation => {
   if (hiddenBetween(hold, outer)) return "PARALLEL";
   const spans: [number, number][] = [];
   for (const one of [hold, read]) {
-    const start = began(one, position, { since: outer, centred });
-    const end = began(one, position, { last: true, since: outer, centred });
+    const start = began(one, position, { since: outer });
+    const end = began(one, position, { last: true, since: outer });
     const lasting = lasted(one, position);
     if (start === null || end === null || lasting === null) return "PARALLEL";
     spans.push([start, end + lasting]);
@@ -229,7 +226,6 @@ const takeBeside = (
   position: AxisCoords,
   read: Placed,
   looped: boolean,
-  centred: boolean,
 ): void => {
   const how = outer.block.how ?? "UNKNOWN";
   const everything = walk(sibling);
@@ -253,17 +249,17 @@ const takeBeside = (
       relation = outer.inside.indexOf(sibling) < outer.inside.indexOf(inner) ? "BEFORE" : "AFTER";
     } else if (how === "UNKNOWN") relation = "UNKNOWN";
     else if (looped || hiddenBetween(here, outer)) {
-      relation = byTime(here, read, outer, position, centred);
+      relation = byTime(here, read, outer, position);
     } else relation = "TOGETHER";
     const until = hiddenBetween(here, outer)
       ? null
-      : untilRead(here, read, outer, there, position, centred);
+      : untilRead(here, read, outer, there, position);
     take(found, here, there, relation, until);
   }
 };
 
 /** What was held for a read, the closest to it first. */
-const heldFor = (read: Placed, position: AxisCoords, centred: boolean): Found => {
+const heldFor = (read: Placed, position: AxisCoords): Found => {
   const found: Found = { held: [], stated: [] };
   take(found, read, position, "AROUND");
   let inner = read;
@@ -271,11 +267,11 @@ const heldFor = (read: Placed, position: AxisCoords, centred: boolean): Found =>
   for (const outer of up(read)) {
     for (const sibling of outer.inside) {
       if (sibling !== inner) {
-        takeBeside(found, sibling, inner, outer, position, read, looped, centred);
+        takeBeside(found, sibling, inner, outer, position, read, looped);
       }
     }
     if (isHold(outer)) {
-      const until = untilRead(null, read, outer, position, position, centred);
+      const until = untilRead(null, read, outer, position, position);
       take(found, outer, position, "AROUND", until);
     }
     inner = outer;
@@ -326,7 +322,6 @@ export const readoutsAt = (
   placed: readonly Placed[],
   position: AxisCoords,
   dataset: Extent,
-  centred = false,
   stated: readonly ClaimLike[] = [],
 ): Readout[] => {
   const overall = statedAt(null, stated, position, dataset, "AROUND");
@@ -338,9 +333,9 @@ export const readoutsAt = (
     .map((read) => {
       const { block, calculated } = read;
       const covered = covers(read);
-      const last = began(read, position, { last: true, centred });
+      const last = began(read, position, { last: true });
       const lasting = lasted(read, position);
-      const found = heldFor(read, position, centred);
+      const found = heldFor(read, position);
       const told = new Set([
         ...read.looped,
         ...(block.gives ?? []),
@@ -352,7 +347,7 @@ export const readoutsAt = (
         part: block.part ?? null,
         held: closest(found.held, around),
         stated: closestStated([...found.stated, ...overall], around),
-        start: began(read, position, { centred }),
+        start: began(read, position),
         end: last === null || lasting === null ? null : last + lasting,
         duration: durationOf(read, position),
         needs: Object.keys(dataset).filter(

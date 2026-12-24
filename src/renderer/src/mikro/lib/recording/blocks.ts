@@ -4,7 +4,7 @@ import type {
   Combination,
   HoldRole,
   ReconstructedBy,
-  SettingsKind,
+  InstrumentElementKind,
 } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import {
@@ -31,7 +31,7 @@ type Value = AxisValueLike | null;
 
 export type SettingsLike = {
   part: string;
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   settings: readonly { name: string; value: AxisValueLike }[];
 };
 
@@ -123,6 +123,8 @@ export type Placed = {
   steps: Placed[];
   /** It is only told of: a step of a routine, or in one. */
   described: boolean;
+  /** Its `at` says its middle, as of a pulse and an echo. */
+  centred: boolean;
   /** What is around it runs over these positions, less those its `where` leaves out. */
   around: Extent;
   /** What its own values and those in it run over: a loop adds its own. */
@@ -152,8 +154,12 @@ const isKnown = (placed: Placed): boolean =>
 /** Whether there is a block in it that this version has no words for. */
 export const hasUnknown = (placed: readonly Placed[]): boolean => placed.some((one) => !isKnown(one));
 
-/** Every block, as listed: each after what it is in. */
-export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] => {
+/** Every block, as listed: each after what it is in. `isCentred` tells of which the `at` says the middle. */
+export const place = (
+  blocks: readonly BlockLike[],
+  dataset: Extent,
+  isCentred: (here: Placed) => boolean = () => false,
+): Placed[] => {
   const byIndex = new Map<number, Placed>();
   return [...blocks]
     .sort((a, b) => a.index - b.index)
@@ -169,6 +175,7 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
         inside: [],
         steps: [],
         described: isStep || (parent?.described ?? false),
+        centred: false,
         around,
         extent: around,
         looped,
@@ -200,6 +207,7 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
           ),
         };
       }
+      here.centred = isCentred(here);
       (isStep ? parent?.steps : parent?.inside)?.push(here);
       byIndex.set(block.index, here);
       return here;
@@ -351,21 +359,19 @@ export type Timing = {
   last?: boolean;
   /** Counted from the start of a turn of this block around it: else from the recording's. */
   since?: Placed | null;
-  /** The `at` of what has a duration says its middle, as of an MR sequence. */
-  centred?: boolean;
 };
 
 /** When a block began, in seconds. Null: nobody said, or the position leaves out an axis it needs. */
 export const began = (here: Placed, position: AxisCoords, timing: Timing = {}): number | null => {
   const { block, parent } = here;
-  const { since = null, last = false, centred = false } = timing;
+  const { since = null, last = false } = timing;
   if (!since && isRead(here) && block.measuredAt) {
     return secondsOf(block.measuredAt, position, here.extent);
   }
   let offset: number | null;
   if (block.at) {
     offset = secondsOf(block.at, position, here.around);
-    if (offset !== null && centred && (isHold(here) || isRead(here))) {
+    if (offset !== null && here.centred) {
       offset -= (lasted(here, position) ?? 0) / 2;
     }
     // That a routine which ran once is listed first does not say when it began.

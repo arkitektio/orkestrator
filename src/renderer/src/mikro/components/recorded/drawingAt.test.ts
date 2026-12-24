@@ -5,15 +5,16 @@ import type { IsoScene } from "@/core/data/scene/metadata/schematics/IsoSchemati
 import { buildProbeScene } from "@/core/data/scene/metadata/schematics/probeScene";
 import { buildRigScene } from "@/core/data/scene/metadata/schematics/rigScene";
 import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
-import { KnownBy } from "@/mikro/api/graphql";
+import { ElectrodeType, KnownBy } from "@/mikro/api/graphql";
+import type { InstrumentPart, InstrumentWay } from "@/mikro/lib/recording/recorded";
 import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { buildLightPath } from "../lightpath/lightPathModel";
 import { CONFOCAL, CT_SLICES, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, SIM, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
 import { block, hold, loop, of, raw, read, reconstruction, recording } from "@/mikro/lib/recording/testing";
-import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
+import { drawingKey, drawingsAt, type Drawing } from "./drawingAt";
 
 const draw = <K extends Drawing["kind"]>(kind: K, dataset: RecordedLike, at: Record<string, number> = {}) => {
-  const drawing = drawingAt(dataset, recordingAt(dataset, at)[0], at);
+  const [drawing] = drawingsAt(dataset, recordingAt(dataset, at)[0], at);
   if (drawing?.kind !== kind) throw new Error(`expected a drawing of ${kind}`);
   return drawing as Extract<Drawing, { kind: K }>;
 };
@@ -54,7 +55,7 @@ describe("a light path from its recording", () => {
       axisNames: ["y", "x"],
       shape: [4, 4],
       recordedWith: {
-        lightPath: { elements: [{ id: "sted", kind: "LASER", nominal: { wavelength: "775 nm", pulseWidth: "650 ps", basis: [pulse] } }] },
+        elements: [{ id: "sted", kind: "LASER", nominal: { wavelength: "775 nm", pulseWidth: "650 ps", basis: [pulse] } }, { id: "camera", kind: "CAMERA" }],
       },
       recording: recording(hold([of("LASER", "sted", { power: "1 milliwatt" })], {}, [read("camera")])),
     }).path;
@@ -71,7 +72,7 @@ describe("a light path from its recording", () => {
       axisNames: ["y", "x"],
       shape: [4, 4],
       recordedWith: {
-        lightPath: { elements: [{ id: "wll", kind: "LASER", nominal: { tunable: { min: "470 nm", max: "670 nm" }, basis: [range] } }] },
+        elements: [{ id: "wll", kind: "LASER", nominal: { tunable: { min: "470 nm", max: "670 nm" }, basis: [range] } }, { id: "camera", kind: "CAMERA" }],
       },
       recording: recording(hold([of("LASER", "wll", { wavelength: "488 nanometer" })], {}, [read("camera")])),
     }).path;
@@ -116,15 +117,15 @@ describe("a light path from its recording", () => {
       { id: "mirror", kind: "MIRROR" },
       { id: "obj", kind: "OBJECTIVE" },
       { id: "cells", kind: "SAMPLE" },
-      { id: "cam", kind: "CCD" },
+      { id: "cam", kind: "CAMERA" },
     ];
     const edges = ["violet>mirror", "yellow>mirror", "mirror>obj", "obj>cells", "cells>obj", "obj>cam"].map(
-      (way) => ({ source: way.split(">")[0], target: way.split(">")[1], roles: way.startsWith("cells") || way.endsWith("cam") ? ["EMISSION"] : ["EXCITATION", "ACTIVATION"] }),
+      (way) => ({ kind: "LIGHT", source: way.split(">")[0], target: way.split(">")[1], roles: way.startsWith("cells") || way.endsWith("cam") ? ["EMISSION"] : ["EXCITATION", "ACTIVATION"] }),
     );
     const frames = (violet: string): RecordedLike => ({
       axisNames: ["t", "y", "x"],
       shape: [9, 8, 8],
-      recordedWith: { lightPath: { elements, edges } } as RecordedLike["recordedWith"],
+      recordedWith: { elements, edges } as RecordedLike["recordedWith"],
       recording: recording(
         loop(["t"], [
           block("IN_TURN", [
@@ -198,14 +199,14 @@ describe("an MR sequence from its recording", () => {
   });
 
   it("reads a header that only had its times", () => {
-    const pulse = of("MR_COIL", "body");
+    const pulse = of("COIL", "body");
     const lines = reconstruction([raw("ky", 64, ["y"]), raw("kx", 64, ["x"])], [
       loop([], [
         hold([pulse], { role: "EXCITATION", at: "0 millisecond", stated: [["FLIP_ANGLE", "body", "77 degree"]] }),
         read("head", { gives: ["ky", "kx"], at: "30 millisecond" }),
       ], { name: "repetition", every: "2 second" }),
     ]);
-    const set = hold([of("MR_SCANNER", "scanner", { echo_train_length: 64 })], {}, [lines]);
+    const set = hold([of("CONSOLE", "scanner", { echo_train_length: 64 })], {}, [lines]);
     const { state } = draw("mr", { ...DWI, recording: recording(set) }, { t: 0 });
     expect(state).toMatchObject({ echoTime: "30 ms", repetitionTime: "2000 ms", flipAngle: "77°", inversionTime: null });
     expect(state).toMatchObject({ acquisition: "TWO_D", phaseEncoding: { axis: "y" }, sliceEncoding: null });
@@ -236,7 +237,7 @@ describe("an electron microscope from its recording", () => {
     const upright = buildEmScene(draw("em", TILT_SERIES, { t: 20 }).state);
     const section = (one: IsoScene) => one.shapes.find((shape) => shape.id === "specimen");
     expect(section(scene)).not.toEqual(section(upright));
-    const parts = TILT_SERIES.recordedWith!.em!.hardware.components.map((part) => part.id);
+    const parts = TILT_SERIES.recordedWith!.elements.map((part) => part.id);
     expect(inspectEm(state).map((one) => one.id)).toEqual(["mode", ...parts, "specimen"]);
   });
 
@@ -281,6 +282,12 @@ describe("a CT scanner from its recording", () => {
     expect(made.rows).toContainEqual({ label: "x, y", value: "984 angle × 888 detector" });
     expect(made.rows).toContainEqual({ label: "kernel", value: "STANDARD" });
   });
+
+  it("calls its parts what a scanner calls them", () => {
+    const { parts } = draw("ct", CT_SLICES, { z: 3 });
+    const kinds = new Map(parts.map((part) => [part.id, part.kind]));
+    expect(["scanner", "tube", "table"].map((id) => kinds.get(`part-${id}`))).toEqual(["scanner", "tube", "table"]);
+  });
 });
 
 describe("a CT scanner with two tubes", () => {
@@ -290,13 +297,13 @@ describe("a CT scanner with two tubes", () => {
     recordedWith: structuredClone(CT_SLICES.recordedWith),
     recording: recording(
       block("TOGETHER", [
-        hold([of("CT_TUBE", "tube", { voltage: "80 kilovolt" })], {}, [read("detector", { into: { c: 0 } })]),
-        hold([of("CT_TUBE", "tube b", { voltage: "150 kilovolt" })], {}, [read("detector", { into: { c: 1 } })]),
+        hold([of("XRAY_TUBE", "tube", { voltage: "80 kilovolt" })], {}, [read("detector", { into: { c: 0 } })]),
+        hold([of("XRAY_TUBE", "tube b", { voltage: "150 kilovolt" })], {}, [read("detector", { into: { c: 1 } })]),
       ]),
     ),
   };
-  const { components } = both.recordedWith!.ct!.hardware;
-  components.push({ ...structuredClone(components.find((one) => one.kind === "TUBE")!), id: "tube b", label: "Tube B" });
+  const elements = both.recordedWith!.elements as InstrumentPart[];
+  elements.push({ ...structuredClone(elements.find((one) => one.kind === "XRAY_TUBE")!), id: "tube b", label: "Tube B" });
 
   it("draws the one that made the picture, and the other beside it", () => {
     expect(draw("ct", both, { c: 0 }).state).toMatchObject({
@@ -313,7 +320,7 @@ describe("a CT scanner with two tubes", () => {
 
 describe("nothing recorded", () => {
   it("is no drawing", () => {
-    expect(drawingAt({ ...CONFOCAL, recordedWith: null }, recordingAt(CONFOCAL, {})[0], {})).toBeNull();
+    expect(drawingsAt({ ...CONFOCAL, recordedWith: null }, recordingAt(CONFOCAL, {})[0], {})).toEqual([]);
   });
 });
 
@@ -335,10 +342,11 @@ describe("a patch-clamp rig from its recording", () => {
 
   it("draws no pipette for what is outside of the cells", () => {
     const probe = structuredClone(PATCHED);
-    const [electrode] = probe.recordedWith!.rig!.hardware.components;
-    Object.assign(electrode, { electrodeType: "FIELD" });
-    expect(drawingAt(probe, recordingAt(probe, { sweep: 0 })[0], { sweep: 0 })).toBeNull();
-    Object.assign(electrode, { electrodeType: "PROBE", contacts: 384 });
+    const [electrode] = probe.recordedWith!.elements;
+    electrode.nominal = { electrodeType: ElectrodeType.Field };
+    expect(drawingsAt(probe, recordingAt(probe, { sweep: 0 })[0], { sweep: 0 })).toEqual([]);
+    probe.recordedWith = structuredClone(probe.recordedWith)!;
+    probe.recordedWith.elements[0].nominal = { electrodeType: ElectrodeType.Probe, contacts: 384 };
     const { state } = draw("probe", probe, { sweep: 0 });
     expect(state.probes).toMatchObject([{ contacts: 384, read: true }]);
     expect(texts(buildProbeScene(state))).toContain("384 contacts");
@@ -346,7 +354,8 @@ describe("a patch-clamp rig from its recording", () => {
 
   it("draws the other cell that was patched, and keeps what was said of each apart", () => {
     const paired = structuredClone(PATCHED);
-    const { components, connections } = paired.recordedWith!.rig!.hardware;
+    const components = paired.recordedWith!.elements as InstrumentPart[];
+    const connections = paired.recordedWith!.edges as InstrumentWay[];
     const [pipette] = components;
     components.push({ ...structuredClone(pipette), id: "second", label: "Second pipette" });
     components.push({ ...structuredClone(components.find((one) => one.id === "headstage")!), id: "its headstage" });
@@ -364,5 +373,51 @@ describe("a patch-clamp rig from its recording", () => {
     expect(styleOf(scene, "headstage")).toBe("solid");
     expect(styleOf(scene, "headstage-2")).toBe("ghost");
     expect(texts(scene)).toContain("Second pipette");
+  });
+});
+
+describe("an instrument that is several machines", () => {
+  const { elements: scanner } = MPRAGE.recordedWith!;
+  const { elements, edges } = CONFOCAL.recordedWith!;
+  const recordedWith = {
+    // A microscope calls the parts of a scanner by other names.
+    elements: [...scanner, ...elements],
+    edges: [...edges!, { kind: "RADIO" as const, source: "body", target: "dish" }],
+  };
+  const drawn = (dataset: RecordedLike, at: Record<string, number>) =>
+    drawingsAt({ ...dataset, recordedWith }, recordingAt({ ...dataset, recordedWith }, at)[0], at);
+  const kinds = (drawings: Drawing[]) => drawings.map(({ kind, idle }) => [kind, idle ?? false]);
+
+  it("has a drawing of each, and the one that was not used is idle", () => {
+    expect(kinds(drawn(CONFOCAL, { c: 0, z: 0 }))).toEqual([["light", false], ["mr", true]]);
+    expect(kinds(drawn(MPRAGE, {}))).toEqual([["light", true], ["mr", false]]);
+  });
+
+  it("draws the one that was used as if it were alone", () => {
+    const same = (one: Drawing) => (one.kind === "mr" ? one.state : one.kind === "light" ? one.path.elements.map(({ id }) => id) : null);
+    for (const [dataset, at] of [[CONFOCAL, { c: 0, z: 0 }], [MPRAGE, {}]] as const) {
+      const [alone] = drawingsAt(dataset, recordingAt(dataset, at)[0], at);
+      const among = drawn(dataset, at).find(({ idle }) => !idle)!;
+      expect(same(among)).toEqual(same(alone));
+    }
+  });
+
+  it("uses both where light stimulates a patched cell", () => {
+    const rig = PATCHED.recordedWith!;
+    const lit: RecordedLike = {
+      ...PATCHED,
+      recordedWith: {
+        elements: [...rig.elements, { id: "blue", kind: "LASER" }, { id: "slice", kind: "SAMPLE" }],
+        edges: [...rig.edges!, { kind: "LIGHT", source: "blue", target: "slice", roles: ["STIMULATION"] }],
+      },
+      recording: recording(
+        loop(["sweep"], [
+          hold([of("LASER", "blue", { power: "1 milliwatt" })], { duration: "5 millisecond" }),
+          read("headstage", { gives: ["t"], duration: "1 second" }),
+        ], { how: "TOGETHER" }),
+      ),
+    };
+    const drawings = drawingsAt(lit, recordingAt(lit, { sweep: 1 })[0], { sweep: 1 });
+    expect(kinds(drawings)).toEqual([["light", false], ["rig", false]]);
   });
 });

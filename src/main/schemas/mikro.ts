@@ -107,6 +107,12 @@ export type Scalars = {
   _Any: { input: any; output: any; }
 };
 
+/** What a corrector takes away */
+export enum Aberration {
+  Chromatic = 'CHROMATIC',
+  Spherical = 'SPHERICAL'
+}
+
 /** The file truth: what the source format said, pinned to a coordinate anchor and kept as it said it */
 export type AcquisitionMetadata = {
   __typename?: 'AcquisitionMetadata';
@@ -265,6 +271,54 @@ export type AmountInput = {
   /** µl, mg, count */
   unit: Scalars['String']['input'];
   value: Scalars['Float']['input'];
+};
+
+/** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type AmplifierInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type AmplifierSettingsInput = {
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  capacitanceCompensation?: InputMaybe<AxisValueInput>;
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  clamp?: InputMaybe<AxisValueInput>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<AxisValueInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<AxisValueInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** A kind of fact pinned to a coordinate anchor: what `CoordinateAnchorFilter.spokes` asks for */
@@ -1148,6 +1202,40 @@ export type ApertureElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields APERTURE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ApertureInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<ApertureNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What APERTURE is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type ApertureNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** Where in an electron column it acts, or for an aperture: which lens it belongs to */
+  column?: InputMaybe<ColumnPosition>;
+  /** The diameter of an aperture's hole */
+  diameter?: InputMaybe<Scalars['Length']['input']>;
+};
+
 /** The fields APERTURE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type ApertureSettingsInput = {
   /** (PINHOLE, APERTURE) Its diameter */
@@ -1157,7 +1245,7 @@ export type ApertureSettingsInput = {
   /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
   innerDiameter?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -1282,8 +1370,8 @@ export type ArrayDataset = {
   provenanceEntries: Array<ProvenanceEntry>;
   /** Whether every downsampled level of this pyramid was built by a method that only ever returns a value already present in the input -- NEAREST or MODE. Only meaningful when the values are object ids, and only *reportable* rather than enforceable: `createArrayDataset` refuses a non-compliant pyramid on a dataset already declared CATEGORIZED or carrying an INDEX axis, but a mask can be declared a mask afterwards, by the `keyedBy` FIELD edge authored when its object table is created -- and by then the levels exist. False means the levels above 0 hold ids that were interpolated into existence and belong to no object; treat level 0 as the only trustworthy one. Null when no level says how it was made, which is not the same as compliant. True for an unpyramided dataset: there is nothing that could be wrong */
   pyramidIsLabelCompliant?: Maybe<Scalars['Boolean']['output']>;
-  /** What it was recorded with: every part, and how they were connected. Null when nobody said, and on data computed from other data: ask what it was computed from */
-  recordedWith?: Maybe<RecordedWith>;
+  /** The instrument it was recorded with: every part, and what goes between them. Others can be recorded with it too. Null when nobody said, and on data computed from other data: ask what it was computed from */
+  recordedWith?: Maybe<Instrument>;
   /** How it was recorded: what was held, repeated and read, and when. Null when nobody said */
   recording?: Maybe<Recording>;
   /** Every read that made one position, with what was held meanwhile, when it was, and which way the light went. An axis left out is named by what needs it. `at` can also name a loop of the recording that the data does not show */
@@ -2028,6 +2116,44 @@ export type BarcodedInput = {
   symbology?: BarcodeSymbology;
 };
 
+/** The fields BATH reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type BathInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it: the sample on a stage or in a bath, the tube and the detector on a gantry. It needs no edge to them */
+  holds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields BATH reads. Published for codegen; the wire type is the flat SettingsInput */
+export type BathSettingsInput = {
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (BATH) The solution that ran through it, as the lab names it */
+  solution?: InputMaybe<AxisValueInput>;
+  /** (STAGE, BATH) The temperature it kept */
+  temperature?: InputMaybe<AxisValueInput>;
+};
+
 /** Beam splitter */
 export type BeamSplitterElement = OpticalElement & {
   __typename?: 'BeamSplitterElement';
@@ -2075,12 +2201,36 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type BeamSplitterInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<SplitterNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat SettingsInput */
 export type BeamSplitterSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -2287,7 +2437,7 @@ export type BlindingLeak = {
 
 /** The fields BLOCK reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type BlockInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -2479,43 +2629,69 @@ export type CcdElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields CAMERA reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type CameraInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<CameraNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What CCD is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type CameraNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How a detector or camera turns what hits it into a signal */
+  detectorType?: InputMaybe<DetectorType>;
   /** Pixels down */
   height?: InputMaybe<Scalars['Int']['input']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
   modes?: InputMaybe<Array<DetectorMode>>;
-  /** A camera's physical pixel, unbinned */
+  /** A camera's or detector's physical pixel, unbinned */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** Pixels across */
   width?: InputMaybe<Scalars['Int']['input']>;
 };
 
-/** The fields CCD reads. Published for codegen; the wire type is the flat SettingsInput */
+/** The fields CAMERA reads. Published for codegen; the wire type is the flat SettingsInput */
 export type CameraSettingsInput = {
-  /** (DETECTOR, CCD) Its binning */
+  /** (DETECTOR, CAMERA) Its binning */
   binning?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) How long it is blind after a photon */
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
-  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  kind: InstrumentElementKind;
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
   mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
-  /** (DETECTOR, CCD) Its offset */
+  /** (DETECTOR, CAMERA) Its offset */
   offset?: InputMaybe<AxisValueInput>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD) How finely a photon's arrival was timed */
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -2626,12 +2802,36 @@ export enum ChangeKind {
   Deleted = 'DELETED'
 }
 
+/** The fields CHANGER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ChangerInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CHANGER) Every slot that was used. Edges name the changer, which stands for what it had in the beam; which slot, when, is in the `recording` */
+  slots?: InputMaybe<Array<InstrumentSlotInput>>;
+};
+
 /** The fields CHANGER reads. Published for codegen; the wire type is the flat SettingsInput */
 export type ChangerSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -3093,8 +3293,9 @@ export type ClaimInput = {
   value: AxisValueInput;
 };
 
-/** What a machine claims. PIXEL_SIZE: A detector's pixel at the sample, along x. PINHOLE_AIRY: A pinhole's diameter in Airy units. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS: How thick it lit the sample. FIELD_WIDTH: How wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. MAGNIFICATION: The nominal magnification of a lens. DEFOCUS: How far out of focus it was; negative is underfocus. WORKING_DISTANCE: From the lens to where it was in focus. CONVERGENCE_ANGLE: The half-angle of the beam's cone at the specimen. CAMERA_LENGTH: The camera length of a diffraction pattern. INNER_COLLECTION_ANGLE: The smallest scattering angle a detector collected. OUTER_COLLECTION_ANGLE: The largest. DOSE: The electrons the specimen took, e.g. '40 e/angstrom**2'. DOSE_RATE: The same per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. DOSE_LENGTH_PRODUCT: The dose along the whole scan, e.g. '500 mGy*cm'. PITCH: A spiral's pitch factor: table feed per rotation over the total collimation. ROW_WIDTH: How wide one row of a detector was, at the axis it turned around. COLLIMATION: How wide all the rows it used were together, there. SLICE_THICKNESS: The nominal thickness of a slice, of a section that was cut or milled, or of what a pulse excited: a slice or a slab. Not from one slice to the next. SERIES_RESISTANCE: Between a pipette and the inside of its cell, e.g. '12 Mohm'. FLIP_ANGLE: How far an MR pulse tipped the magnetization, as it was asked for. MULTIBAND_FACTOR: How many slices a pulse excited at once. SELECTS: What a pulse excited alone: WATER, FAT. B_VALUE: How strongly gradients weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all. VELOCITY_ENCODING: The speed that turns the phase by half a turn, e.g. '150 cm/s'. FLOW_COMPENSATED: Whether steady flow left no trace. TRAJECTORY: The path through the frequencies: RECTILINEAR, RADIAL, SPIRAL. PIXEL_BANDWIDTH: The readout bandwidth per pixel, e.g. '240 Hz'. SAR: What an MR scanner's pulses heated, e.g. '0.1 W/kg'; `of` says which part of the body. B1_RMS: How strong its pulses were over time, e.g. '1.5 uT'. DB_DT: How fast its gradients changed the field, e.g. '10 T/s'. SEQUENCE: Which sequence it says it played, by any of its names, e.g. 'tfl3d1_16ns' or 'gradient echo': what was really played are the blocks. OTHER: Whatever its `name` says */
+/** What a machine claims. PIXEL_SIZE: A detector's pixel at the sample, along x. PINHOLE_AIRY: A pinhole's diameter in Airy units. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS: How thick it lit the sample. FIELD_WIDTH: How wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. MAGNIFICATION: The nominal magnification of a lens. DEFOCUS: How far out of focus it was; negative is underfocus. WORKING_DISTANCE: From the lens to where it was in focus. CONVERGENCE_ANGLE: The half-angle of the beam's cone at the specimen. CAMERA_LENGTH: The camera length of a diffraction pattern. INNER_COLLECTION_ANGLE: The smallest scattering angle a detector collected. OUTER_COLLECTION_ANGLE: The largest. DOSE: The electrons the specimen took, e.g. '40 e/angstrom**2'. DOSE_RATE: The same per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. DOSE_LENGTH_PRODUCT: The dose along the whole scan, e.g. '500 mGy*cm'. PITCH: A spiral's pitch factor: table feed per rotation over the total collimation. ROW_WIDTH: How wide one row of a detector was, at the axis it turned around. COLLIMATION: How wide all the rows it used were together, there. SLICE_THICKNESS: The nominal thickness of a slice, of a section that was cut or milled, or of what a pulse excited: a slice or a slab. Not from one slice to the next. SERIES_RESISTANCE: Between a pipette and the inside of its cell, e.g. '12 Mohm'. FLIP_ANGLE: How far an MR pulse tipped the magnetization, as it was asked for. MULTIBAND_FACTOR: How many slices a pulse excited at once. SELECTS: What a pulse excited alone: WATER, FAT. B_VALUE: How strongly gradients weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all. VELOCITY_ENCODING: The speed that turns the phase by half a turn, e.g. '150 cm/s'. FLOW_COMPENSATED: Whether steady flow left no trace. TRAJECTORY: The path through the frequencies: RECTILINEAR, RADIAL, SPIRAL. PIXEL_BANDWIDTH: The readout bandwidth per pixel, e.g. '240 Hz'. SAR: What an MR scanner's pulses heated, e.g. '0.1 W/kg'; `of` says which part of the body. B1_RMS: How strong its pulses were over time, e.g. '1.5 uT'. DB_DT: How fast its gradients changed the field, e.g. '10 T/s'. SEQUENCE: Which sequence it says it played, by any of its names, e.g. 'tfl3d1_16ns' or 'gradient echo': what was really played are the blocks. ACQUISITION_MODE: How the machine says it worked: TEM, STEM, SEM, SEQUENCED, SPIRAL, CONSTANT_ANGLE, STATIONARY, FREE. OTHER: Whatever its `name` says */
 export enum ClaimKind {
+  AcquisitionMode = 'ACQUISITION_MODE',
   B1Rms = 'B1_RMS',
   BValue = 'B_VALUE',
   CameraLength = 'CAMERA_LENGTH',
@@ -3221,6 +3422,71 @@ export type Client = {
   /** The version of the app's release it logged in with */
   version?: Maybe<Scalars['String']['output']>;
 };
+
+/** The fields COIL reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type CoilInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<CoilNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What COIL is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type CoilNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How many channels a coil receives with */
+  channels?: InputMaybe<Scalars['Int']['input']>;
+  /** How a coil is built */
+  coilType?: InputMaybe<CoilType>;
+  /** The nuclei a coil is tuned to */
+  nuclei?: InputMaybe<Array<MrNucleus>>;
+  /** Whether a coil hears echoes. Null: not stated */
+  receives?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Whether a coil sends pulses. Null: not stated */
+  transmits?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** The fields COIL reads. Published for codegen; the wire type is the flat SettingsInput */
+export type CoilSettingsInput = {
+  /** (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP' */
+  elements?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
+  referenceVoltage?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
+};
+
+/** How a coil is built, as DICOM's Receive (0018,9043) and Transmit Coil Type (0018,9051) name it */
+export enum CoilType {
+  Body = 'BODY',
+  Extremity = 'EXTREMITY',
+  Multicoil = 'MULTICOIL',
+  Surface = 'SURFACE',
+  Volume = 'VOLUME'
+}
 
 /** What a guest granted it sees of the organization: the objects put in it, and what is part of them. */
 export type Collaboration = {
@@ -3499,6 +3765,13 @@ export type ColumnOptionJoinStep = {
   table: TableDataset;
 };
 
+/** Where in an electron column a part acts. CONDENSER: Before the specimen. OBJECTIVE: At it. PROJECTOR: Behind it */
+export enum ColumnPosition {
+  Condenser = 'CONDENSER',
+  Objective = 'OBJECTIVE',
+  Projector = 'PROJECTOR'
+}
+
 /** What a table dataset's column is for: a coordinate that places the row, or data hanging off it. */
 export enum ColumnRole {
   /** A measurement or property column — area, an intensity, a marker level. Data only; it does not place the row. */
@@ -3628,6 +3901,44 @@ export type CommitImportInput = {
   envelope: Scalars['JSON']['input'];
   /** The stores holding the bytes of the nodes to make. A node whose bytes are not supplied is skipped */
   stores?: Array<ImportStoreInput>;
+};
+
+/** The fields CONSOLE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ConsoleInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields CONSOLE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type ConsoleSettingsInput = {
+  /** (CONSOLE) The resonance frequency it was tuned to */
+  imagingFrequency?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129 */
+  nucleus?: InputMaybe<AxisValueInput>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (CONSOLE) The pressure in its chamber */
+  pressure?: InputMaybe<AxisValueInput>;
 };
 
 /** The same everywhere */
@@ -3977,6 +4288,52 @@ export type CoordinateSystemStatsSumArgs = {
 export enum CoordinateSystemTimestampField {
   CreatedAt = 'CREATED_AT'
 }
+
+/** The fields CORRECTOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type CorrectorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<CorrectorNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What CORRECTOR is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type CorrectorNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** Where in an electron column it acts, or for an aperture: which lens it belongs to */
+  column?: InputMaybe<ColumnPosition>;
+  /** What a corrector takes away */
+  corrects?: InputMaybe<Array<Aberration>>;
+};
+
+/** The fields CORRECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
+export type CorrectorSettingsInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
 
 /** The kind of a transformation a client can author directly: the discriminator of `TransformInput`. SEQUENCE is absent on purpose -- it is the edge the ingest writes with its steps (pyramid levels, stepped lenses), never authored. */
 export enum CreatableTransformKind {
@@ -4374,6 +4731,14 @@ export type CreateInstanceMentionInput = {
   place?: Scalars['Boolean']['input'];
   source: MentionSourceInput;
   verb: InstanceVerb;
+};
+
+/** An instrument, whatever sort of machine it is: its parts, and what goes between them. Datasets name it in `recordedWith`, and share it. It says nothing about how anything was set */
+export type CreateInstrumentInput = {
+  edges?: Array<InstrumentEdgeInput>;
+  elements: Array<InstrumentElementInput>;
+  identifiers?: Array<PartIdentifierInput>;
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Create a single-channel intensity layer rendered through a colormap (e.g. a fluorescence channel) */
@@ -4807,9 +5172,14 @@ export type CreateTableDatasetInput = {
   columns?: Array<ColumnInput>;
   data: Scalars['ParquetLike']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
+  endedAt?: InputMaybe<Scalars['DateTime']['input']>;
   folder?: InputMaybe<Scalars['ID']['input']>;
   name: Scalars['String']['input'];
+  recordedWith?: InputMaybe<RecordedWithInput>;
+  recording?: InputMaybe<RecordingBlockInput>;
   sourceFiles?: InputMaybe<Array<SourceFileInput>>;
+  startedAt?: InputMaybe<Scalars['DateTime']['input']>;
+  stated?: InputMaybe<Array<ClaimInput>>;
 };
 
 /** Input for the lens making a selection over a table dataset, by windows on its columns: a coordinate column bounds a region of space, a numeric measurement column is a gate (`area >= 50`) -- the rows whose value lies in the window */
@@ -4940,375 +5310,6 @@ export enum CtAcquisitionKind {
   Stationary = 'STATIONARY'
 }
 
-/** One part of a CT scanner */
-export type CtComponent = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  /** Its id in the recording */
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** One part of a CT scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "CtComponentInput")` say which fields each kind reads */
-export type CtComponentInput = {
-  /** (TUBE) What its anode is made of, e.g. 'W' */
-  anode?: InputMaybe<Scalars['String']['input']>;
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (GANTRY) The opening's diameter, e.g. '70 cm' */
-  bore?: InputMaybe<Scalars['Length']['input']>;
-  /** (CUSTOM) What it is, e.g. 'contrast injector' */
-  customKind?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) A free-form description */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** (DETECTOR) How it turns X-rays into a signal */
-  detectorType?: InputMaybe<CtDetectorType>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** (FILTER) What it is made of, e.g. 'Al' or 'Sn' */
-  material?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge */
-  pixelSize?: InputMaybe<Scalars['Length']['input']>;
-  /** (DETECTOR) How many rows it has */
-  rows?: InputMaybe<Scalars['Int']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) Its named settings, one value slot each */
-  settings?: InputMaybe<Array<SettingInput>>;
-  /** (FILTER) How thick it is, e.g. '0.6 mm' */
-  thickness?: InputMaybe<Scalars['Length']['input']>;
-};
-
-/** What a part of a CT scanner is */
-export enum CtComponentKind {
-  Custom = 'CUSTOM',
-  Detector = 'DETECTOR',
-  Filter = 'FILTER',
-  Gantry = 'GANTRY',
-  Scanner = 'SCANNER',
-  Table = 'TABLE',
-  Tube = 'TUBE'
-}
-
-/** A part no other kind fits */
-export type CtCustomComponent = CtComponent & {
-  __typename?: 'CtCustomComponent';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  customKind: Scalars['String']['output'];
-  description?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-  settings: Array<Setting>;
-};
-
-/** The fields CUSTOM reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtCustomComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (CUSTOM) What it is, e.g. 'contrast injector' */
-  customKind: Scalars['String']['input'];
-  /** (CUSTOM) A free-form description */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) Its named settings, one value slot each */
-  settings?: InputMaybe<Array<SettingInput>>;
-};
-
-/** A detector */
-export type CtDetector = CtComponent & {
-  __typename?: 'CtDetector';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  detectorType?: Maybe<CtDetectorType>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  pixelSize?: Maybe<Scalars['Length']['output']>;
-  rows?: Maybe<Scalars['Int']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields DETECTOR reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtDetectorInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (DETECTOR) How it turns X-rays into a signal */
-  detectorType?: InputMaybe<CtDetectorType>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** (DETECTOR) The physical pixel on the chip. Not the voxel size: that is an edge */
-  pixelSize?: InputMaybe<Scalars['Length']['input']>;
-  /** (DETECTOR) How many rows it has */
-  rows?: InputMaybe<Scalars['Int']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields CT_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtDetectorSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
-/** How a detector turns X-rays into a signal */
-export enum CtDetectorType {
-  EnergyIntegrating = 'ENERGY_INTEGRATING',
-  FlatPanel = 'FLAT_PANEL',
-  PhotonCounting = 'PHOTON_COUNTING'
-}
-
-/** What takes away the soft X-rays */
-export type CtFilter = CtComponent & {
-  __typename?: 'CtFilter';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  material?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-  thickness?: Maybe<Scalars['Length']['output']>;
-};
-
-/** The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtFilterInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** (FILTER) What it is made of, e.g. 'Al' or 'Sn' */
-  material?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-  /** (FILTER) How thick it is, e.g. '0.6 mm' */
-  thickness?: InputMaybe<Scalars['Length']['input']>;
-};
-
-/** The fields CT_FILTER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtFilterSettingsInput = {
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
-/** What tube and detector turn on; on a micro-CT, what turns the subject */
-export type CtGantry = CtComponent & {
-  __typename?: 'CtGantry';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  bore?: Maybe<Scalars['Length']['output']>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields GANTRY reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtGantryInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (GANTRY) The opening's diameter, e.g. '70 cm' */
-  bore?: InputMaybe<Scalars['Length']['input']>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields CT_GANTRY reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtGantrySettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
-  angle?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (CT_GANTRY) From the X-ray source to the detector */
-  sourceToDetector?: InputMaybe<AxisValueInput>;
-  /** (CT_GANTRY) From the X-ray source to the rotation axis */
-  sourceToIsocenter?: InputMaybe<AxisValueInput>;
-  /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
-  tilt?: InputMaybe<AxisValueInput>;
-};
-
-/** A CT scanner in typed parts and their wiring */
-export type CtHardware = {
-  __typename?: 'CtHardware';
-  components: Array<CtComponent>;
-  connections: Array<DeviceConnection>;
-  groups: Array<DeviceComponentGroup>;
-};
-
-/** A CT scanner in typed parts and their wiring */
-export type CtHardwareInput = {
-  components: Array<CtComponentInput>;
-  connections?: Array<DeviceConnectionInput>;
-  groups?: Array<DeviceComponentGroupInput>;
-};
-
-/** The fields CT reads. Published for codegen; the wire type is the flat RecordedWithInput */
-export type CtInstrumentInput = {
-  /** (CT) The CT scanner's parts, and how it moved */
-  ct: CtRecordingInput;
-  /** What sort of instrument */
-  kind: InstrumentKind;
-};
-
-/** The CT scanner, and how it moved */
-export type CtRecording = {
-  __typename?: 'CtRecording';
-  /** How the gantry and table moved */
-  acquisition?: Maybe<CtAcquisitionKind>;
-  /** The scanner's parts */
-  hardware: CtHardware;
-};
-
-/** The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch -- is in the `recording`, and so is how the volume was calculated */
-export type CtRecordingInput = {
-  acquisition?: InputMaybe<CtAcquisitionKind>;
-  hardware: CtHardwareInput;
-};
-
-/** The system as its maker sells it: where the maker, model and serial number of a header belong */
-export type CtScanner = CtComponent & {
-  __typename?: 'CtScanner';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtScannerInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields CT_SCANNER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtScannerSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** The hardware truth: the recorded CT scanner state pinned to a coordinate anchor */
 export type CtState = {
   __typename?: 'CtState';
@@ -5363,117 +5364,6 @@ export type CtStateInput = {
   sourceToIsocenter?: InputMaybe<Scalars['Length']['input']>;
   tubeCurrent?: InputMaybe<Scalars['ElectricCurrent']['input']>;
   tubeVoltage?: InputMaybe<Scalars['ElectricPotential']['input']>;
-};
-
-/** What moves the subject through */
-export type CtTable = CtComponent & {
-  __typename?: 'CtTable';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtTableInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields CT_TABLE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtTableSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back */
-  patientPosition?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
-  x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
-  y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
-  z?: InputMaybe<AxisValueInput>;
-};
-
-/** What makes the X-rays */
-export type CtTube = CtComponent & {
-  __typename?: 'CtTube';
-  anode?: Maybe<Scalars['String']['output']>;
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields TUBE reads. Published for codegen; the wire type is the flat CtComponentInput */
-export type CtTubeInput = {
-  /** (TUBE) What its anode is made of, e.g. 'W' */
-  anode?: InputMaybe<Scalars['String']['input']>;
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: CtComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields CT_TUBE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type CtTubeSettingsInput = {
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** (CT_TUBE) How its current followed the subject, as the scanner names it */
-  currentModulation?: InputMaybe<AxisValueInput>;
-  /** (CT_TUBE) The size of its focal spot */
-  focalSpot?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** How a curve is given. BANDS: Everything inside `bands`, nothing outside. LONG_PASS: Everything above `edge`. SHORT_PASS: Everything below `edge`. TABLE: Measured `points` */
@@ -5553,12 +5443,50 @@ export type CustomElementInput = {
   surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
+/** The fields CUSTOM reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type CustomInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) What it is, e.g. 'gas injector' or 'treadmill' */
+  customKind: Scalars['String']['input'];
+  /** (CUSTOM) What it does, in your own words */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it: the sample on a stage or in a bath, the tube and the detector on a gantry. It needs no edge to them */
+  holds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<CustomNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What CUSTOM is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type CustomNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** What a CUSTOM part is sold as, under the maker's own names */
+  specs?: InputMaybe<Array<SettingInput>>;
+};
+
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat SettingsInput */
 export type CustomSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -6302,6 +6230,30 @@ export type DetectorGateInput = {
   width?: InputMaybe<Scalars['Duration']['input']>;
 };
 
+/** The fields DETECTOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type DetectorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<DetectorNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What makes a detector report. INTEGRATING: It adds up what arrived, and is read out. COUNTING: It counts photons or electrons one by one. CHANGES: Each pixel reports by itself, when what it sees gets brighter or darker: an event camera */
 export enum DetectorMode {
   Changes = 'CHANGES',
@@ -6313,37 +6265,55 @@ export enum DetectorMode {
 export type DetectorNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How a detector or camera turns what hits it into a signal */
+  detectorType?: InputMaybe<DetectorType>;
   /** How many detectors are read as this one: 32 for an Airyscan */
   elements?: InputMaybe<Scalars['Int']['input']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
   modes?: InputMaybe<Array<DetectorMode>>;
+  /** A camera's or detector's physical pixel, unbinned */
+  pixelSize?: InputMaybe<Scalars['Length']['input']>;
+  /** How many rows of pixels a CT scanner's detector has */
+  rows?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
 export type DetectorSettingsInput = {
-  /** (DETECTOR, CCD) Its binning */
+  /** (DETECTOR, CAMERA) Its binning */
   binning?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) How long it is blind after a photon */
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
-  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  kind: InstrumentElementKind;
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
   mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
-  /** (DETECTOR, CCD) Its offset */
+  /** (DETECTOR, CAMERA) Its offset */
   offset?: InputMaybe<AxisValueInput>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD) How finely a photon's arrival was timed */
+  /** (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
+  signal?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
+
+/** How a detector turns what hits it into a signal. DIRECT_ELECTRON: Electrons hit the chip itself. SCINTILLATOR_CAMERA: A screen makes light of them, which a camera sees. SCINTILLATOR: The same, read as one. SEMICONDUCTOR: What hits it frees charges in it. FILM: It blackens. FLAT_PANEL: A large plate of pixels, for X-rays */
+export enum DetectorType {
+  DirectElectron = 'DIRECT_ELECTRON',
+  Film = 'FILM',
+  FlatPanel = 'FLAT_PANEL',
+  Scintillator = 'SCINTILLATOR',
+  ScintillatorCamera = 'SCINTILLATOR_CAMERA',
+  Semiconductor = 'SEMICONDUCTOR'
+}
 
 /** One part of an instrument that is not a light path: a scanner, a coil, an amplifier, a headstage */
 export type DeviceComponent = {
@@ -6457,6 +6427,48 @@ export type DeviceStateInput = {
   settings?: Array<SettingInput>;
 };
 
+/** The fields DIGITIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type DigitizerInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<DigitizerNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What DIGITIZER is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type DigitizerNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How finely a digitizer reads, e.g. 16 */
+  bits?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** The fields DIGITIZER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type DigitizerSettingsInput = {
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
 /** One part of a BY_DIMENSION: its own input axes onto its own output axes, by one kind. Each kind reads only its own field beside the axes -- `scale`, `translation`, `affine` or `field` -- and refuses any other */
 export type DimensionPartInput = {
   affine?: InputMaybe<Array<Array<Scalars['Float']['input']>>>;
@@ -6467,6 +6479,30 @@ export type DimensionPartInput = {
   outputAxes: Array<Scalars['String']['input']>;
   scale?: InputMaybe<Array<Scalars['Float']['input']>>;
   translation?: InputMaybe<Array<Scalars['Float']['input']>>;
+};
+
+/** The fields DISPERSER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type DisperserInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<DisperserNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** What DISPERSER is sold as. Published for codegen; the wire type is the flat NominalInput */
@@ -6484,7 +6520,7 @@ export type DisperserSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -6647,6 +6683,180 @@ export type EdgeRegion = {
   label?: Maybe<Scalars['Int']['output']>;
   /** The label mask bounding the edge */
   mask?: Maybe<Scalars['ID']['output']>;
+};
+
+/** The fields ELECTRODE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ElectrodeInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<ElectrodeNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What ELECTRODE is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type ElectrodeNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How many contacts an electrode has */
+  contacts?: InputMaybe<Scalars['Int']['input']>;
+  /** What sort of electrode it is */
+  electrodeType?: InputMaybe<ElectrodeType>;
+  /** What a pipette is filled with, as the lab names it */
+  filling?: InputMaybe<Scalars['String']['input']>;
+  /** An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
+  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
+};
+
+/** The fields ELECTRODE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type ElectrodeSettingsInput = {
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
+  x?: InputMaybe<AxisValueInput>;
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
+  y?: InputMaybe<AxisValueInput>;
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
+  z?: InputMaybe<AxisValueInput>;
+};
+
+/** What sort of electrode it is. PATCH_PIPETTE: Glass, sealed to a membrane. SHARP: Glass, pushed through it. FIELD: One contact outside the cells. PROBE: A shank with many contacts. ARRAY: Contacts in the bottom of a dish. REFERENCE: What the others are measured against */
+export enum ElectrodeType {
+  Array = 'ARRAY',
+  Field = 'FIELD',
+  PatchPipette = 'PATCH_PIPETTE',
+  Probe = 'PROBE',
+  Reference = 'REFERENCE',
+  Sharp = 'SHARP'
+}
+
+/** The fields ELECTRON reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type ElectronEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+};
+
+/** The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ElectronLensInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<ElectronLensNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What ELECTRON_LENS is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type ElectronLensNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** An electron lens's Cc */
+  chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
+  /** Where in an electron column it acts, or for an aperture: which lens it belongs to */
+  column?: InputMaybe<ColumnPosition>;
+  /** A lens' focal length, of glass or an electron lens */
+  focalLength?: InputMaybe<Scalars['Length']['input']>;
+  /** An electron lens's Cs, e.g. '2.7 mm' */
+  sphericalAberration?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat SettingsInput */
+export type ElectronLensSettingsInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
+/** The fields ELECTRON_SOURCE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ElectronSourceInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<ElectronSourceNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What ELECTRON_SOURCE is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type ElectronSourceNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How an electron source frees its electrons */
+  emitter?: InputMaybe<EmitterType>;
+  /** The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W' */
+  material?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields ELECTRON_SOURCE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type ElectronSourceSettingsInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** How an element was set; only the fields its kind has are ever filled */
@@ -6905,8 +7115,6 @@ export enum EmAberration {
 /** One hole. The holes of a strip are a group, of which one is engaged */
 export type EmAperture = EmComponent & {
   __typename?: 'EmAperture';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   diameter?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -6924,8 +7132,6 @@ export type EmAperture = EmComponent & {
 
 /** The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmApertureInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (APERTURE) The hole's diameter, e.g. '70 um'. Each hole of a strip is a part, and the strip a group */
   diameter?: InputMaybe<Scalars['Length']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -6944,22 +7150,8 @@ export type EmApertureInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_APERTURE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmApertureSettingsInput = {
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** One part of an electron microscope */
 export type EmComponent = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the instrument */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -6976,8 +7168,6 @@ export type EmComponent = {
 
 /** One part of an electron microscope, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "EmComponentInput")` say which fields each kind reads */
 export type EmComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (LENS) Its Cc, e.g. '2.7 mm' */
   chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
   /** (CORRECTOR) What it takes away. Empty: not stated */
@@ -7014,8 +7204,6 @@ export type EmComponentInput = {
   maxTilt?: InputMaybe<Scalars['Angle']['input']>;
   /** The maker's model name */
   model?: InputMaybe<Scalars['String']['input']>;
-  /** (DETECTOR) The modes it can work in. One: it can only ever work in that. Empty: not stated */
-  modes?: InputMaybe<Array<DetectorMode>>;
   /** (DETECTOR) The physical pixel on the chip, e.g. '5 um'. Not the image's pixel size: that is an edge */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** (LENS, APERTURE, CORRECTOR) Where in the column it acts: an aperture by the lens it belongs to, a corrector by CONDENSER for the probe and OBJECTIVE for the image */
@@ -7049,8 +7237,6 @@ export enum EmComponentKind {
 /** What takes a lens's aberrations away */
 export type EmCorrector = EmComponent & {
   __typename?: 'EmCorrector';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   corrects: Array<EmAberration>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7068,8 +7254,6 @@ export type EmCorrector = EmComponent & {
 
 /** The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmCorrectorInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CORRECTOR) What it takes away. Empty: not stated */
   corrects?: InputMaybe<Array<EmAberration>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7088,23 +7272,9 @@ export type EmCorrectorInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_CORRECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmCorrectorSettingsInput = {
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** A part no other kind fits */
 export type EmCustomComponent = EmComponent & {
   __typename?: 'EmCustomComponent';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -7123,8 +7293,6 @@ export type EmCustomComponent = EmComponent & {
 
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmCustomComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CUSTOM) What it is, e.g. 'gas injector' or 'beam blanker' */
   customKind: Scalars['String']['input'];
   /** (CUSTOM) A free-form description */
@@ -7167,8 +7335,6 @@ export type EmDetectionInput = {
 /** A detector */
 export type EmDetector = EmComponent & {
   __typename?: 'EmDetector';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   detectorType?: Maybe<EmDetectorType>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7179,7 +7345,6 @@ export type EmDetector = EmComponent & {
   manufacturer?: Maybe<Scalars['String']['output']>;
   /** The maker's model name */
   model?: Maybe<Scalars['String']['output']>;
-  modes: Array<DetectorMode>;
   pixelSize?: Maybe<Scalars['Length']['output']>;
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
@@ -7187,8 +7352,6 @@ export type EmDetector = EmComponent & {
 
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmDetectorInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (DETECTOR) How it turns a hit into a signal */
   detectorType?: InputMaybe<EmDetectorType>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7201,26 +7364,10 @@ export type EmDetectorInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   /** The maker's model name */
   model?: InputMaybe<Scalars['String']['input']>;
-  /** (DETECTOR) The modes it can work in. One: it can only ever work in that. Empty: not stated */
-  modes?: InputMaybe<Array<DetectorMode>>;
   /** (DETECTOR) The physical pixel on the chip, e.g. '5 um'. Not the image's pixel size: that is an edge */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** Its serial number */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmDetectorSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
-  mode?: InputMaybe<AxisValueInput>;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
-  signal?: InputMaybe<AxisValueInput>;
 };
 
 /** How a detector turns what hits it into a signal */
@@ -7243,8 +7390,6 @@ export enum EmEmitterType {
 /** What sorts the electrons by the energy they lost */
 export type EmEnergyFilter = EmComponent & {
   __typename?: 'EmEnergyFilter';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   inColumn?: Maybe<Scalars['Boolean']['output']>;
   /** What it is */
@@ -7261,8 +7406,6 @@ export type EmEnergyFilter = EmComponent & {
 
 /** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmEnergyFilterInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** (ENERGY_FILTER) Whether it sits in the column (an omega filter) or behind it. Null: not stated */
@@ -7277,22 +7420,6 @@ export type EmEnergyFilterInput = {
   model?: InputMaybe<Scalars['String']['input']>;
   /** Its serial number */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields EM_ENERGY_FILTER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmEnergyFilterSettingsInput = {
-  /** (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
-  energyLoss?: InputMaybe<AxisValueInput>;
-  /** (EM_ENERGY_FILTER) How wide its window was */
-  energyWidth?: InputMaybe<AxisValueInput>;
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
 };
 
 /** The energy loss an energy filter let through */
@@ -7325,19 +7452,9 @@ export type EmHardwareInput = {
   groups?: Array<DeviceComponentGroupInput>;
 };
 
-/** The fields EM reads. Published for codegen; the wire type is the flat RecordedWithInput */
-export type EmInstrumentInput = {
-  /** (EM) The electron microscope's parts */
-  em: EmRecordingInput;
-  /** What sort of instrument */
-  kind: InstrumentKind;
-};
-
 /** The focused ion beam of a FIB-SEM */
 export type EmIonColumn = EmComponent & {
   __typename?: 'EmIonColumn';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7354,8 +7471,6 @@ export type EmIonColumn = EmComponent & {
 
 /** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmIonColumnInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7372,25 +7487,9 @@ export type EmIonColumnInput = {
   species?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmIonColumnSettingsInput = {
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
-};
-
 /** A magnetic lens */
 export type EmLens = EmComponent & {
   __typename?: 'EmLens';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   chromaticAberration?: Maybe<Scalars['Length']['output']>;
   focalLength?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
@@ -7410,8 +7509,6 @@ export type EmLens = EmComponent & {
 
 /** The fields LENS reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmLensInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (LENS) Its Cc, e.g. '2.7 mm' */
   chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
   /** (LENS) Its focal length */
@@ -7441,23 +7538,9 @@ export enum EmLensRole {
   Projector = 'PROJECTOR'
 }
 
-/** The fields EM_LENS reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmLensSettingsInput = {
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** The system as its maker sells it: where the maker, model and serial number of a header belong */
 export type EmMicroscope = EmComponent & {
   __typename?: 'EmMicroscope';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7473,8 +7556,6 @@ export type EmMicroscope = EmComponent & {
 
 /** The fields MICROSCOPE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMicroscopeInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7489,18 +7570,6 @@ export type EmMicroscopeInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_MICROSCOPE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmMicroscopeSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (EM_MICROSCOPE) The pressure in its chamber */
-  pressure?: InputMaybe<AxisValueInput>;
-};
-
 /** How the beam meets the specimen: TEM floods it, STEM scans a probe and reads what passes through, SEM scans a probe and reads what comes back */
 export enum EmMode {
   Sem = 'SEM',
@@ -7511,8 +7580,6 @@ export enum EmMode {
 /** What narrows the beam's energies */
 export type EmMonochromator = EmComponent & {
   __typename?: 'EmMonochromator';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   energySpread?: Maybe<Scalars['GenericQuantity']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7529,8 +7596,6 @@ export type EmMonochromator = EmComponent & {
 
 /** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMonochromatorInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV' */
   energySpread?: InputMaybe<Scalars['GenericQuantity']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7547,23 +7612,9 @@ export type EmMonochromatorInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_MONOCHROMATOR reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmMonochromatorSettingsInput = {
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** What shifts the phase of the electrons that did not scatter */
 export type EmPhasePlate = EmComponent & {
   __typename?: 'EmPhasePlate';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7579,8 +7630,6 @@ export type EmPhasePlate = EmComponent & {
 
 /** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmPhasePlateInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7593,33 +7642,6 @@ export type EmPhasePlateInput = {
   model?: InputMaybe<Scalars['String']['input']>;
   /** Its serial number */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields EM_PHASE_PLATE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmPhasePlateSettingsInput = {
-  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
-  inBeam?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
-/** The electron microscope, and how its beam met the specimen */
-export type EmRecording = {
-  __typename?: 'EmRecording';
-  /** Its parts, in the order the beam meets them */
-  hardware: EmHardware;
-  /** How the beam met the specimen */
-  mode?: Maybe<EmMode>;
-};
-
-/** The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in the `recording`, and what the specimen was is said by what `measures` the dataset */
-export type EmRecordingInput = {
-  hardware: EmHardwareInput;
-  mode?: InputMaybe<EmMode>;
 };
 
 /** What was taken off between one section of a volume and the next */
@@ -7662,8 +7684,6 @@ export enum EmSignal {
 /** What frees the electrons */
 export type EmSource = EmComponent & {
   __typename?: 'EmSource';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   emitter?: Maybe<EmEmitterType>;
   energySpread?: Maybe<Scalars['GenericQuantity']['output']>;
   id: Scalars['ID']['output'];
@@ -7682,8 +7702,6 @@ export type EmSource = EmComponent & {
 
 /** The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmSourceInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (SOURCE) How it frees its electrons */
   emitter?: InputMaybe<EmEmitterType>;
   /** (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV' */
@@ -7704,25 +7722,9 @@ export type EmSourceInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The fields EM_SOURCE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmSourceSettingsInput = {
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
-};
-
 /** What holds the specimen */
 export type EmStage = EmComponent & {
   __typename?: 'EmStage';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   cryo?: Maybe<Scalars['Boolean']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7740,8 +7742,6 @@ export type EmStage = EmComponent & {
 
 /** The fields STAGE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmStageInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (STAGE) Whether it keeps the specimen cold. Null: not stated */
   cryo?: InputMaybe<Scalars['Boolean']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7779,32 +7779,6 @@ export type EmStagePoseInput = {
   x?: InputMaybe<Scalars['Length']['input']>;
   y?: InputMaybe<Scalars['Length']['input']>;
   z?: InputMaybe<Scalars['Length']['input']>;
-};
-
-/** The fields EM_STAGE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type EmStageSettingsInput = {
-  /** (EM_STAGE) The specimen's own voltage, negative where it slows the beam */
-  bias?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (EM_STAGE) How it was turned in its plane */
-  rotation?: InputMaybe<AxisValueInput>;
-  /** (EM_STAGE) Its second tilt (beta) */
-  secondTilt?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE, RIG_BATH) The temperature it kept */
-  temperature?: InputMaybe<AxisValueInput>;
-  /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
-  tilt?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
-  x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
-  y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
-  z?: InputMaybe<AxisValueInput>;
 };
 
 /** The hardware truth: the recorded electron microscope state pinned to a coordinate anchor */
@@ -7874,6 +7848,61 @@ export type EmStateInput = {
   stageBias?: InputMaybe<Scalars['ElectricPotential']['input']>;
   temperature?: InputMaybe<Scalars['Temperature']['input']>;
   workingDistance?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** How a source frees its electrons */
+export enum EmitterType {
+  ColdField = 'COLD_FIELD',
+  Schottky = 'SCHOTTKY',
+  Thermionic = 'THERMIONIC'
+}
+
+/** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type EnergyFilterInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<EnergyFilterNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What ENERGY_FILTER is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type EnergyFilterNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** Whether an energy filter is in the column, and not behind it */
+  inColumn?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type EnergyFilterSettingsInput = {
+  /** (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  energyLoss?: InputMaybe<AxisValueInput>;
+  /** (ENERGY_FILTER) How wide its window was */
+  energyWidth?: InputMaybe<AxisValueInput>;
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
 };
 
 /** A kind, made on first ask */
@@ -8760,6 +8789,16 @@ export type FeatureWhenInput = {
   mode?: RuleMode;
 };
 
+/** The fields FIELD reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type FieldEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+};
+
 /** The array a FIELD part reads: a times array, a warp field, a label mask whose pixels are the ids of a table's rows. The array is read at a fractional position by linear interpolation of its sample centres, so a pyramid level's fractional index is still a position */
 export type FieldInput = {
   max?: InputMaybe<Scalars['Float']['input']>;
@@ -9192,6 +9231,30 @@ export type FilterElementInput = {
   transmittance?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type FilterInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<FilterNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 export enum FilterKind {
   BandPass = 'BAND_PASS',
   Dichroic = 'DICHROIC',
@@ -9209,6 +9272,10 @@ export type FilterNominalInput = {
   bands?: InputMaybe<Array<SpectrumInput>>;
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W' */
+  material?: InputMaybe<Scalars['String']['input']>;
+  /** How thick a filter's sheet is */
+  thickness?: InputMaybe<Scalars['Length']['input']>;
 };
 
 /** The fields FILTER reads. Published for codegen; the wire type is the flat SettingsInput */
@@ -9220,7 +9287,7 @@ export type FilterSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -9774,6 +9841,58 @@ export type FromFileLike = {
   folder?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** The fields GANTRY reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type GantryInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it: the sample on a stage or in a bath, the tube and the detector on a gantry. It needs no edge to them */
+  holds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<GantryNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What GANTRY is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type GantryNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** The fields GANTRY reads. Published for codegen; the wire type is the flat SettingsInput */
+export type GantrySettingsInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (GANTRY) From the X-ray source to the detector */
+  sourceToDetector?: InputMaybe<AxisValueInput>;
+  /** (GANTRY) From the X-ray source to the rotation axis */
+  sourceToIsocenter?: InputMaybe<AxisValueInput>;
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<AxisValueInput>;
+};
+
 /** Temporary S3 credentials for reading the organization's fabriks stores. */
 export type GeneralFabriksAccessGrant = {
   __typename?: 'GeneralFabriksAccessGrant';
@@ -9863,6 +9982,64 @@ export type GeneralZarrAccessGrant = {
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
+};
+
+/** The fields GRADIENT reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type GradientInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<GradientNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What GRADIENT is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type GradientNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** The strongest gradient per axis, e.g. '45 mT/m' */
+  maxAmplitude?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** How fast a gradient rises, e.g. '200 T/m/s' */
+  maxSlewRate?: InputMaybe<Scalars['GenericQuantity']['input']>;
+};
+
+/** The fields GRADIENT reads. Published for codegen; the wire type is the flat SettingsInput */
+export type GradientSettingsInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<AxisValueInput>;
+  /** (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<AxisValueInput>;
+  /** (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<AxisValueInput>;
+  /** (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<AxisValueInput>;
+  /** (GRADIENT) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<AxisValueInput>;
+  /** (GRADIENT) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
+  strength?: InputMaybe<AxisValueInput>;
 };
 
 export enum Granularity {
@@ -10127,6 +10304,54 @@ export type HasAttributeInput = {
   equals: Scalars['JSON']['input'];
 };
 
+/** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type HeadstageInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type HeadstageSettingsInput = {
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  capacitanceCompensation?: InputMaybe<AxisValueInput>;
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  clamp?: InputMaybe<AxisValueInput>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<AxisValueInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<AxisValueInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
+};
+
 /** A layer that draws an array or a sparse matrix as a heatmap: its lens leaves free exactly the grid's axes, and each position is a cell coloured by the value there. Example: a sparse matrix of genes against cells, read through its whole lens */
 export type HeatmapGridLayer = GridLayer & {
   __typename?: 'HeatmapGridLayer';
@@ -10179,7 +10404,7 @@ export type HeldAt = {
   /** For how long. Null: as long as what is in the block */
   duration?: Maybe<SettingAt>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['output'];
   /** How it stands to the read */
@@ -10188,7 +10413,7 @@ export type HeldAt = {
   role?: Maybe<HoldRole>;
   /** How it was set, less what a block closer to the read holds differently. Empty: only that it was used */
   settings: Array<SettingAt>;
-  /** From when it began to when the read did, the first time. On an MR scanner from middle to middle, and of the reads an image was calculated from, to the one of the middle of the frequencies: of an EXCITATION that is TE, and an INVERSION's less that is TI. Negative: it began after the read. Null: nobody said */
+  /** From when it began to when the read did, the first time. For pulses and echoes from middle to middle, and of the reads an image was calculated from, to the one of the middle of the frequencies: of an EXCITATION that is TE, and an INVERSION's less that is TI. Negative: it began after the read. Null: nobody said */
   untilRead?: Maybe<Scalars['Duration']['output']>;
 };
 
@@ -10206,7 +10431,7 @@ export enum HeldRelation {
 export type HeldSettings = {
   __typename?: 'HeldSettings';
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['output'];
   /** How it was set. Empty: only that it was used, a laser that was on */
@@ -10226,7 +10451,7 @@ export enum HistoryKind {
 
 /** The fields HOLD reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type HoldInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -10238,7 +10463,7 @@ export type HoldInput = {
   how?: InputMaybe<BlockOrder>;
   /** What sort of block */
   kind: BlockKind;
-  /** (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION */
+  /** (HOLD) What it was for: a laser's DEPLETION, where the edges do not say, or an MR pulse's INVERSION */
   role?: InputMaybe<HoldRole>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings: Array<SettingsInput>;
@@ -10729,7 +10954,7 @@ export enum InstanceVerb {
   Measures = 'MEASURES'
 }
 
-/** An instrument, stored once by content. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, EM, RIG: a scanner's, electron microscope's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
+/** An instrument, stored once by content. One that datasets are `recordedWith` is its `elements` and the `edges` between them, whatever sort of machine it is. One that a state names by `ref` is older. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, EM, RIG: a scanner's, electron microscope's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
 export type Instrument = {
   __typename?: 'Instrument';
   /** The uploaded models the elements name as `asset`, one per ref. A ref nothing matches yet is absent */
@@ -10738,22 +10963,28 @@ export type Instrument = {
   createdAt: Scalars['DateTime']['output'];
   /** How many datasets `datasets` lists */
   datasetCount: Scalars['Int']['output'];
-  /** The array datasets acquired on it: a state of its modality at one of their anchors names it. Newest first */
+  /** The array datasets recorded with it, or with a state at one of their anchors that names it. Newest first */
   datasets: Array<ArrayDataset>;
-  /** Its components, connections and groups. Null when OPTICAL */
+  /** (MR, CT, EM, RIG, named by states) Its components, connections and groups. Null for any other */
   deviceGraph?: Maybe<DeviceGraph>;
+  /** What goes between its parts: light, electrons, X-rays, radio waves, fields and wires. Empty for one that states name */
+  edges: Array<InstrumentEdge>;
+  /** Its parts: what a `recording` sets and reads. Empty for one that states name */
+  elements: Array<InstrumentElement>;
   /** (EM) Its typed parts: source, lenses, apertures, energy filter, detectors, stage. Null when it was stored in free-form parts, which `deviceGraph` holds */
   emHardware?: Maybe<EmHardware>;
   /** When its datasets were first acquired: where it starts as a revision. Null when none says */
   firstUsed?: Maybe<Scalars['DateTime']['output']>;
-  /** Its light path: elements, edges and groups. Empty unless OPTICAL */
+  /** (OPTICAL, named by states) Its light path: elements, edges and groups. Empty for any other */
   graph: LightpathGraph;
   id: Scalars['ID']['output'];
+  /** Which machine it is as a whole, as far as a file said */
+  identifiers: Array<PartIdentifier>;
   /** When its datasets were last acquired. Null when none says */
   lastUsed?: Maybe<Scalars['DateTime']['output']>;
-  /** What the light goes through, where it was stored as a light path; how it was set is each state's. Null otherwise */
+  /** What the light goes through; how it was set is each state's or recording's. Null when no light does, or it was stored as a `graph` */
   lightPath?: Maybe<LightPath>;
-  /** OPTICAL (a light path, `graph`), or MR, CT, EM, RIG (components, `deviceGraph`) */
+  /** What sort of machine it is, by its parts: OTHER when it is several at once, or none */
   modality: InstrumentModality;
   /** (MR) Its typed parts: scanner, magnet, gradients, coils. Null when it was stored in free-form parts, which `deviceGraph` holds */
   mrHardware?: Maybe<MrHardware>;
@@ -10768,10 +10999,187 @@ export type Instrument = {
 };
 
 
-/** An instrument, stored once by content. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, EM, RIG: a scanner's, electron microscope's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
+/** An instrument, stored once by content. One that datasets are `recordedWith` is its `elements` and the `edges` between them, whatever sort of machine it is. One that a state names by `ref` is older. OPTICAL: a microscope's light path, every element (alternatives included), the edges light can take and the groups of which one is engaged (`graph`). MR, CT, EM, RIG: a scanner's, electron microscope's or rig's components, their wiring and groups (`deviceGraph`). The content is immutable, the name is a label; a state of its modality names it by `ref` and says how it was set */
 export type InstrumentDatasetsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
+
+/** What goes from one part of an instrument to another */
+export type InstrumentEdge = {
+  __typename?: 'InstrumentEdge';
+  /** (LIGHT) How far */
+  distance?: Maybe<Scalars['Length']['output']>;
+  /** (LIGHT) As far as focusing put it */
+  focused: Scalars['Boolean']['output'];
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** (LIGHT) What it went through */
+  medium?: Maybe<Scalars['String']['output']>;
+  /** (LIGHT) How many photons the sample absorbs at once: 2 for two-photon */
+  photons?: Maybe<Scalars['Int']['output']>;
+  /** (LIGHT) What this light is for */
+  roles: Array<LightRole>;
+  /** Where it comes from */
+  source: Scalars['ID']['output'];
+  /** (WIRE) The output it leaves */
+  sourcePort?: Maybe<Scalars['String']['output']>;
+  /** Where it goes */
+  target: Scalars['ID']['output'];
+  /** (WIRE) The input it enters */
+  targetPort?: Maybe<Scalars['String']['output']>;
+  /** (LIGHT) How it left the source */
+  via?: Maybe<PathVia>;
+};
+
+/** What goes from one part to another. An edge that cannot be is refused: light into a coil. The member inputs annotated `@unionElementOf(union: "InstrumentEdgeInput")` say which fields each kind reads */
+export type InstrumentEdgeInput = {
+  /** (LIGHT) How far */
+  distance?: InputMaybe<Scalars['Length']['input']>;
+  /** (LIGHT) As far as focusing put it: an objective and its sample. Instead of a distance */
+  focused?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** (LIGHT) What it went through: 'air', 'oil' */
+  medium?: InputMaybe<Scalars['String']['input']>;
+  /** (LIGHT) How many photons the sample absorbs at once: 2 for two-photon */
+  photons?: InputMaybe<Scalars['Int']['input']>;
+  /** (LIGHT) What this light is for; several where beams share the way */
+  roles?: InputMaybe<Array<LightRole>>;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** (WIRE) The output it leaves, e.g. 'trigger out' */
+  sourcePort?: InputMaybe<Scalars['String']['input']>;
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+  /** (WIRE) The input it enters, e.g. 'AI0' or 'channel 1' */
+  targetPort?: InputMaybe<Scalars['String']['input']>;
+  /** (LIGHT) How it left the source */
+  via?: InputMaybe<PathVia>;
+};
+
+/** What goes from one part to another. LIGHT: Visible or not, as far as optics shape it. ELECTRON: A beam of electrons. XRAY: X-rays. ION: A beam of ions. RADIO: Radio waves, between a coil and the spins. FIELD: A magnetic field. WIRE: An electric signal: what an electrode picked up, or a trigger */
+export enum InstrumentEdgeKind {
+  Electron = 'ELECTRON',
+  Field = 'FIELD',
+  Ion = 'ION',
+  Light = 'LIGHT',
+  Radio = 'RADIO',
+  Wire = 'WIRE',
+  Xray = 'XRAY'
+}
+
+/** One part of an instrument: which one it is, and what it is. How it was set is in the `recording` */
+export type InstrumentElement = {
+  __typename?: 'InstrumentElement';
+  /** The vendor's own kind */
+  behaviour?: Maybe<Scalars['String']['output']>;
+  /** (CUSTOM) What it is */
+  customKind?: Maybe<Scalars['String']['output']>;
+  /** (CUSTOM) What it does */
+  description?: Maybe<Scalars['String']['output']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it */
+  holds: Array<Scalars['ID']['output']>;
+  /** Its id in the instrument */
+  id: Scalars['ID']['output'];
+  /** Which part it is */
+  identifiers: Array<PartIdentifier>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** What it is sold as: from its part, else as the file said */
+  nominal?: Maybe<Nominal>;
+  /** Where it sat */
+  pose?: Maybe<Pose3D>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  /** (CHANGER) Every slot that was used */
+  slots?: Maybe<Array<InstrumentSlot>>;
+  /** (MODULATOR) What sort of it; null when not stated */
+  subkind?: Maybe<PathElementSubkind>;
+};
+
+/** One part of an instrument, whatever sort of machine it is: which one it is and what it is, never how it was set. The member inputs annotated `@unionElementOf(union: "InstrumentElementInput")` say which fields each kind reads */
+export type InstrumentElementInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) What it is, e.g. 'gas injector' or 'treadmill' */
+  customKind?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) What it does, in your own words */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it: the sample on a stage or in a bath, the tube and the detector on a gantry. It needs no edge to them */
+  holds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<NominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CHANGER) Every slot that was used. Edges name the changer, which stands for what it had in the beam; which slot, when, is in the `recording` */
+  slots?: InputMaybe<Array<InstrumentSlotInput>>;
+  /** (MODULATOR) What sort of it; null when not stated */
+  subkind?: InputMaybe<PathElementSubkind>;
+};
+
+/** What a part of an instrument is. One list for every machine, as one instrument can be several: a microscope inside an MR scanner */
+export enum InstrumentElementKind {
+  Amplifier = 'AMPLIFIER',
+  Aperture = 'APERTURE',
+  Bath = 'BATH',
+  BeamSplitter = 'BEAM_SPLITTER',
+  Camera = 'CAMERA',
+  Changer = 'CHANGER',
+  Coil = 'COIL',
+  Console = 'CONSOLE',
+  Corrector = 'CORRECTOR',
+  Custom = 'CUSTOM',
+  Detector = 'DETECTOR',
+  Digitizer = 'DIGITIZER',
+  Disperser = 'DISPERSER',
+  Electrode = 'ELECTRODE',
+  ElectronLens = 'ELECTRON_LENS',
+  ElectronSource = 'ELECTRON_SOURCE',
+  EnergyFilter = 'ENERGY_FILTER',
+  Filter = 'FILTER',
+  Gantry = 'GANTRY',
+  Gradient = 'GRADIENT',
+  Headstage = 'HEADSTAGE',
+  IonColumn = 'ION_COLUMN',
+  Lamp = 'LAMP',
+  Laser = 'LASER',
+  Lens = 'LENS',
+  Magnet = 'MAGNET',
+  Mirror = 'MIRROR',
+  Modulator = 'MODULATOR',
+  Monochromator = 'MONOCHROMATOR',
+  Objective = 'OBJECTIVE',
+  PhasePlate = 'PHASE_PLATE',
+  Pinhole = 'PINHOLE',
+  Polarizer = 'POLARIZER',
+  Sample = 'SAMPLE',
+  Scanner = 'SCANNER',
+  Shim = 'SHIM',
+  Stage = 'STAGE',
+  Stimulator = 'STIMULATOR',
+  Waveplate = 'WAVEPLATE',
+  XrayTube = 'XRAY_TUBE'
+}
 
 export type InstrumentFilter = {
   AND?: InputMaybe<InstrumentFilter>;
@@ -10794,26 +11202,18 @@ export type InstrumentFilter = {
 
 /** An instrument: every element it has, the edges light can take between their ports, and the groups of which one is engaged at a time. Stored once by its content; an optikit state names it and says how it was set. */
 export type InstrumentInput = {
-  edges: Array<LightEdgeInput>;
+  edges: Array<LightpathGraphEdgeInput>;
   elements: Array<OpticalElementInput>;
   groups?: Array<ElementGroupInput>;
 };
 
-/** What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner. EM: An electron microscope. CT: An X-ray computed tomography scanner. RIG: An electrophysiology rig */
-export enum InstrumentKind {
-  Ct = 'CT',
-  Em = 'EM',
-  LightPath = 'LIGHT_PATH',
-  Mr = 'MR',
-  Rig = 'RIG'
-}
-
-/** What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT, EM and RIG are component graphs (mr, ct, em and rig states name them) */
+/** What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT, EM and RIG are component graphs (mr, ct, em and rig states name them). One that datasets are `recordedWith` is any of them by its parts, and OTHER when it is several at once, as a microscope in a scanner, or none */
 export enum InstrumentModality {
   Ct = 'CT',
   Em = 'EM',
   Mr = 'MR',
   Optical = 'OPTICAL',
+  Other = 'OTHER',
   Rig = 'RIG'
 }
 
@@ -10821,6 +11221,23 @@ export type InstrumentOrder =
   { createdAt: Ordering; id?: never; name?: never; }
   |  { createdAt?: never; id: Ordering; name?: never; }
   |  { createdAt?: never; id?: never; name: Ordering; };
+
+/** One slot of a turret, wheel or slider */
+export type InstrumentSlot = {
+  __typename?: 'InstrumentSlot';
+  /** The id of the part in it; null for an empty slot */
+  holds?: Maybe<Scalars['ID']['output']>;
+  /** What the machine calls it */
+  name: Scalars['String']['output'];
+};
+
+/** One slot of a turret, wheel or slider */
+export type InstrumentSlotInput = {
+  /** The id of the part in it. Leave it out for an empty slot */
+  holds?: InputMaybe<Scalars['ID']['input']>;
+  /** What the machine calls it */
+  name: Scalars['String']['input'];
+};
 
 export type IntFilterLookup = {
   contains?: InputMaybe<Scalars['Int']['input']>;
@@ -10930,6 +11347,62 @@ export type IntensityLayerPlacementInvarianceArgs = {
 export type IntensityLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
   within?: InputMaybe<Array<RegionInput>>;
+};
+
+/** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type IonColumnInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<IonColumnNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What ION_COLUMN is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type IonColumnNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** The ions a column sends, e.g. 'Ga' */
+  species?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat SettingsInput */
+export type IonColumnSettingsInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
+};
+
+/** The fields ION reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type IonEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
 };
 
 /** The entities whose labels are wanted: all of BARCODED kinds */
@@ -11584,6 +12057,30 @@ export type LampElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields LAMP reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type LampInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<SourceNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields LAMP reads. Published for codegen; the wire type is the flat SettingsInput */
 export type LampSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
@@ -11591,7 +12088,7 @@ export type LampSettingsInput = {
   /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
   intensity?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -11654,6 +12151,30 @@ export type LaserElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields LASER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type LaserInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<SourceNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields LASER reads. Published for codegen; the wire type is the flat SettingsInput */
 export type LaserSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
@@ -11661,7 +12182,7 @@ export type LaserSettingsInput = {
   /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
   intensity?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -12053,6 +12574,30 @@ export type LensFilter = {
   tableSpec?: InputMaybe<Array<TableDatasetSpec>>;
 };
 
+/** The fields LENS reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type LensInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<LensNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What a lens selects over: an array (by index slices, re-indexing into a space of its own), or a table, a sparse dataset, a mesh collection, a network collection, an annotation collection or a fixture (by value windows, in the container's own space). */
 export enum LensKind {
   Annotation = 'ANNOTATION',
@@ -12068,7 +12613,7 @@ export enum LensKind {
 export type LensNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** A lens' focal length */
+  /** A lens' focal length, of glass or an electron lens */
   focalLength?: InputMaybe<Scalars['Length']['input']>;
   /** An objective's engraved magnification, or a camera adapter's */
   magnification?: InputMaybe<Scalars['Float']['input']>;
@@ -12117,7 +12662,7 @@ export type LensSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -12201,16 +12746,26 @@ export type LightEdge = {
   targetPortId: Scalars['ID']['output'];
 };
 
-/** Input for connecting two optical ports. */
+/** The fields LIGHT reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
 export type LightEdgeInput = {
-  id?: InputMaybe<Scalars['String']['input']>;
-  lossDb?: InputMaybe<Scalars['Float']['input']>;
+  /** (LIGHT) How far */
+  distance?: InputMaybe<Scalars['Length']['input']>;
+  /** (LIGHT) As far as focusing put it: an objective and its sample. Instead of a distance */
+  focused?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** (LIGHT) What it went through: 'air', 'oil' */
   medium?: InputMaybe<Scalars['String']['input']>;
-  pathLength?: InputMaybe<Scalars['Length']['input']>;
-  sourceElementId: Scalars['ID']['input'];
-  sourcePortId: Scalars['ID']['input'];
-  targetElementId: Scalars['ID']['input'];
-  targetPortId: Scalars['ID']['input'];
+  /** (LIGHT) How many photons the sample absorbs at once: 2 for two-photon */
+  photons?: InputMaybe<Scalars['Int']['input']>;
+  /** (LIGHT) What this light is for; several where beams share the way */
+  roles?: InputMaybe<Array<LightRole>>;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+  /** (LIGHT) How it left the source */
+  via?: InputMaybe<PathVia>;
 };
 
 /** What the light of an image went through, and how each piece was set */
@@ -12360,14 +12915,6 @@ export type LightPathInput = {
   stated?: Array<StatedValueInput>;
 };
 
-/** The fields LIGHT_PATH reads. Published for codegen; the wire type is the flat RecordedWithInput */
-export type LightPathInstrumentInput = {
-  /** What sort of instrument */
-  kind: InstrumentKind;
-  /** (LIGHT_PATH) Every element the light could meet and every way it could go, for the whole dataset. A turret or wheel lists its `slots`. No element has a `config` */
-  lightPath: LightPathInput;
-};
-
 /** Optical port on an element */
 export type LightPort = {
   __typename?: 'LightPort';
@@ -12407,6 +12954,18 @@ export type LightpathGraph = {
   edges: Array<LightEdge>;
   elements: Array<OpticalElement>;
   groups: Array<ElementGroup>;
+};
+
+/** Input for connecting two optical ports. */
+export type LightpathGraphEdgeInput = {
+  id?: InputMaybe<Scalars['String']['input']>;
+  lossDb?: InputMaybe<Scalars['Float']['input']>;
+  medium?: InputMaybe<Scalars['String']['input']>;
+  pathLength?: InputMaybe<Scalars['Length']['input']>;
+  sourceElementId: Scalars['ID']['input'];
+  sourcePortId: Scalars['ID']['input'];
+  targetElementId: Scalars['ID']['input'];
+  targetPortId: Scalars['ID']['input'];
 };
 
 /** The directed lineage around one container or file: `up` hops of what it was made from and `down` hops of what was made from it, files included. Unlike `lineageGraph`, which returns the whole undirected derivation component, this never turns sideways -- a node's siblings appear once its parent is walked from */
@@ -12921,7 +13480,7 @@ export type LookupValueInput = {
 
 /** The fields LOOP reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type LoopInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -12947,6 +13506,50 @@ export type LoopInput = {
   triggeredBy?: InputMaybe<Scalars['ID']['input']>;
   /** Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all */
   where?: InputMaybe<Array<SliceInput>>;
+};
+
+/** The fields MAGNET reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type MagnetInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<MagnetNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What MAGNET is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type MagnetNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<Scalars['Length']['input']>;
+  /** A magnet's field, e.g. '3 T' */
+  fieldStrength?: InputMaybe<Scalars['MagneticFluxDensity']['input']>;
+};
+
+/** The fields MAGNET reads. Published for codegen; the wire type is the flat SettingsInput */
+export type MagnetSettingsInput = {
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
 };
 
 /** The fields a MAP_AXIS member of TransformInput reads. Published for codegen; the wire type is the flat TransformInput */
@@ -13760,17 +14363,39 @@ export type MirrorElementInput = {
   surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
+/** The fields MIRROR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type MirrorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields MIRROR reads. Published for codegen; the wire type is the flat SettingsInput */
 export type MirrorSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
   tilt?: InputMaybe<AxisValueInput>;
 };
 
@@ -13803,14 +14428,38 @@ export type ModulatorConfigInput = {
   transmission?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields MODULATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ModulatorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (MODULATOR) What sort of it; null when not stated */
+  subkind?: InputMaybe<PathElementSubkind>;
+};
+
 /** The fields MODULATOR reads. Published for codegen; the wire type is the flat SettingsInput */
 export type ModulatorSettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
   angle?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** (MODULATOR) Whether it let light through: a shutter, or a modulator used as one */
@@ -13821,6 +14470,50 @@ export type ModulatorSettingsInput = {
   phase?: InputMaybe<AxisValueInput>;
   /** (FILTER, MODULATOR) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
+};
+
+/** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type MonochromatorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<MonochromatorNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What MONOCHROMATOR is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type MonochromatorNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<Scalars['GenericQuantity']['input']>;
+};
+
+/** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat SettingsInput */
+export type MonochromatorSettingsInput = {
+  /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
+  inBeam?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
 };
 
 /** Re-point a class mention: its id and who made it stay */
@@ -13857,8 +14550,6 @@ export enum MrAcquisitionKind {
 /** A coil that transmits, receives or both */
 export type MrCoil = MrComponent & {
   __typename?: 'MrCoil';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   channels?: Maybe<Scalars['Int']['output']>;
   coilType?: Maybe<MrCoilType>;
   id: Scalars['ID']['output'];
@@ -13879,7 +14570,6 @@ export type MrCoil = MrComponent & {
 
 /** The fields a COIL part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrCoilInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   channels?: InputMaybe<Scalars['Int']['input']>;
   coilType?: InputMaybe<MrCoilType>;
   id: Scalars['ID']['input'];
@@ -13893,22 +14583,6 @@ export type MrCoilInput = {
   transmits?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-/** The fields MR_COIL reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrCoilSettingsInput = {
-  /** (MR_COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP' */
-  elements?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
-  referenceVoltage?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
-};
-
 /** How a coil is built, as DICOM's Receive (0018,9043) and Transmit Coil Type (0018,9051) name it */
 export enum MrCoilType {
   Body = 'BODY',
@@ -13920,8 +14594,6 @@ export enum MrCoilType {
 
 /** One part of an MR scanner */
 export type MrComponent = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the instrument */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -13938,8 +14610,6 @@ export type MrComponent = {
 
 /** One part of an MR scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "MrComponentInput")` say which fields each kind reads */
 export type MrComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (MAGNET) The bore's diameter, e.g. '60 cm' */
   bore?: InputMaybe<Scalars['Length']['input']>;
   /** (COIL) How many elements it has */
@@ -13984,16 +14654,12 @@ export enum MrComponentKind {
   Custom = 'CUSTOM',
   Gradient = 'GRADIENT',
   Magnet = 'MAGNET',
-  Scanner = 'SCANNER',
-  Shim = 'SHIM',
-  Table = 'TABLE'
+  Scanner = 'SCANNER'
 }
 
 /** A part no other kind fits. It may have done any step */
 export type MrCustomComponent = MrComponent & {
   __typename?: 'MrCustomComponent';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -14012,7 +14678,6 @@ export type MrCustomComponent = MrComponent & {
 
 /** The fields a CUSTOM part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrCustomComponentInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   customKind: Scalars['String']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
@@ -14115,8 +14780,6 @@ export type MrExciteStepInput = {
 /** The gradient system */
 export type MrGradient = MrComponent & {
   __typename?: 'MrGradient';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14134,7 +14797,6 @@ export type MrGradient = MrComponent & {
 
 /** The fields a GRADIENT part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrGradientInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -14143,30 +14805,6 @@ export type MrGradientInput = {
   maxSlewRate?: InputMaybe<Scalars['GenericQuantity']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields MR_GRADIENT reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrGradientSettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
-  angle?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
-  directionX?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
-  directionY?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
-  directionZ?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) How long each gradient lobe lasted (delta) */
-  gradientDuration?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The time between the lobes' leading edges (big delta) */
-  gradientSeparation?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
-  strength?: InputMaybe<AxisValueInput>;
 };
 
 /** An MR scanner in typed parts, their wiring and groups */
@@ -14184,19 +14822,9 @@ export type MrHardwareInput = {
   groups?: Array<DeviceComponentGroupInput>;
 };
 
-/** The fields MR reads. Published for codegen; the wire type is the flat RecordedWithInput */
-export type MrInstrumentInput = {
-  /** What sort of instrument */
-  kind: InstrumentKind;
-  /** (MR) The scanner. Its pulses and echoes are in the `recording`, as holds and reads of its coils */
-  mr: MrRecordingInput;
-};
-
 /** The static field */
 export type MrMagnet = MrComponent & {
   __typename?: 'MrMagnet';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   bore?: Maybe<Scalars['Length']['output']>;
   fieldStrength?: Maybe<Scalars['MagneticFluxDensity']['output']>;
   id: Scalars['ID']['output'];
@@ -14214,7 +14842,6 @@ export type MrMagnet = MrComponent & {
 
 /** The fields a MAGNET part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrMagnetInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   bore?: InputMaybe<Scalars['Length']['input']>;
   fieldStrength?: InputMaybe<Scalars['MagneticFluxDensity']['input']>;
   id: Scalars['ID']['input'];
@@ -14223,16 +14850,6 @@ export type MrMagnetInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields MR_MAGNET reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrMagnetSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
 };
 
 /** The nucleus imaged, as DICOM (0018,9100) names it */
@@ -14341,18 +14958,6 @@ export type MrReadStepInput = {
   trajectory?: InputMaybe<MrTrajectory>;
 };
 
-/** The MR scanner */
-export type MrRecording = {
-  __typename?: 'MrRecording';
-  /** The scanner's parts */
-  hardware: MrHardware;
-};
-
-/** The MR scanner a dataset was recorded with. What it played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP, and a RECONSTRUCTION is around what the image was calculated from */
-export type MrRecordingInput = {
-  hardware: MrHardwareInput;
-};
-
 /** Turns the spins back into phase: what makes a spin echo */
 export type MrRefocusStep = MrStep & {
   __typename?: 'MrRefocusStep';
@@ -14382,8 +14987,6 @@ export type MrRefocusStepInput = {
 /** The system as its maker sells it: where the maker, model and serial number of a header belong */
 export type MrScanner = MrComponent & {
   __typename?: 'MrScanner';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14399,27 +15002,12 @@ export type MrScanner = MrComponent & {
 
 /** The fields a SCANNER part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrScannerInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   model?: InputMaybe<Scalars['String']['input']>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields MR_SCANNER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrScannerSettingsInput = {
-  /** (MR_SCANNER) The resonance frequency it was tuned to */
-  imagingFrequency?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** (MR_SCANNER) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129 */
-  nucleus?: InputMaybe<AxisValueInput>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
 };
 
 /** The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it */
@@ -14430,45 +15018,6 @@ export enum MrScanningSequence {
   Research = 'RESEARCH',
   SpinEcho = 'SPIN_ECHO'
 }
-
-/** The coils that even out the static field */
-export type MrShim = MrComponent & {
-  __typename?: 'MrShim';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: MrComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields a SHIM part reads. Published for codegen; the wire type is the flat MrComponentInput */
-export type MrShimInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  id: Scalars['ID']['input'];
-  kind?: MrComponentKind;
-  label?: InputMaybe<Scalars['String']['input']>;
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  model?: InputMaybe<Scalars['String']['input']>;
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields MR_SHIM reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrShimSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
 
 /** Destroys what transverse magnetization is left */
 export type MrSpoilStep = MrStep & {
@@ -14634,53 +15183,6 @@ export enum MrStepKind {
   Spoil = 'SPOIL'
 }
 
-/** What moves the subject through */
-export type MrTable = MrComponent & {
-  __typename?: 'MrTable';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: MrComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields a TABLE part reads. Published for codegen; the wire type is the flat MrComponentInput */
-export type MrTableInput = {
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  id: Scalars['ID']['input'];
-  kind?: MrComponentKind;
-  label?: InputMaybe<Scalars['String']['input']>;
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  model?: InputMaybe<Scalars['String']['input']>;
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields MR_TABLE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrTableSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back */
-  patientPosition?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
-  x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
-  y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
-  z?: InputMaybe<AxisValueInput>;
-};
-
 /** The path the readout took through k-space, as DICOM (0018,9032) names it */
 export enum MrTrajectory {
   Radial = 'RADIAL',
@@ -14796,6 +15298,8 @@ export type Mutation = {
   createHeatmapGridLayer: HeatmapGridLayer;
   /** Say data is about a thing (MEASURES) or shows where it is (MARKS) */
   createInstanceMention: InstanceMention;
+  /** Store an instrument by its content -- its parts, and what goes between them, whatever sort of machine it is -- so that datasets can be `recordedWith` it: the existing one when the same was stored before */
+  createInstrument: Instrument;
   /** Create an intensity layer: one channel of a lens through one colormap -- or one solid RGBA tint, for a colour that is a measured fact rather than a choice -- with contrast limits and gamma. The fluorescence workhorse, and its own kind -- its settings are fields, not a render graph, because there is nothing here to composite */
   createIntensityLayer: IntensityLayer;
   /** Create a label layer that renders an instance / segmentation map -- an array whose values are discrete object ids. Its own layer kind, not an image layer: ids take a hashed colour, a transparent background value and an optional `colorBy` over the table they key into, and none of an image's contrast limits, gamma or colormaps */
@@ -15190,6 +15694,8 @@ export type Mutation = {
   shareWorkflow: WorkflowShare;
   /** Say how a dataset was recorded, or correct it: with what, what was held, repeated and read, and when. Not on data computed from other data: its source says it */
   stateRecording: ArrayDataset;
+  /** Say how a table was recorded, or correct it: the events of an event camera, a list of photons. Not on a table computed from other data: its source says it */
+  stateTableRecording: TableDataset;
   /** Two stored entities trade places in one transaction */
   swapPlacements: Array<Placement>;
   /** Believe a hub: pin the keys its instances sign lineage with, replacing those pinned before. Get them from the hub itself; a bundle's own keys prove nothing */
@@ -15563,6 +16069,11 @@ export type MutationCreateHeatmapGridLayerArgs = {
 
 export type MutationCreateInstanceMentionArgs = {
   input: CreateInstanceMentionInput;
+};
+
+
+export type MutationCreateInstrumentArgs = {
+  input: CreateInstrumentInput;
 };
 
 
@@ -16531,6 +17042,11 @@ export type MutationStateRecordingArgs = {
 };
 
 
+export type MutationStateTableRecordingArgs = {
+  input: StateTableRecordingInput;
+};
+
+
 export type MutationSwapPlacementsArgs = {
   input: SwapPlacementsInput;
 };
@@ -17177,10 +17693,42 @@ export type Nominal = {
   bandwidth?: Maybe<Scalars['Length']['output']>;
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: Maybe<Array<NominalBasis>>;
+  /** How finely a digitizer reads, e.g. 16 */
+  bits?: Maybe<Scalars['Int']['output']>;
+  /** How wide a magnet's or a gantry's opening is */
+  bore?: Maybe<Scalars['Length']['output']>;
+  /** How many channels a coil receives with */
+  channels?: Maybe<Scalars['Int']['output']>;
+  /** An electron lens's Cc */
+  chromaticAberration?: Maybe<Scalars['Length']['output']>;
+  /** How a coil is built */
+  coilType?: Maybe<CoilType>;
+  /** Where in an electron column it acts, or for an aperture: which lens it belongs to */
+  column?: Maybe<ColumnPosition>;
+  /** How many contacts an electrode has */
+  contacts?: Maybe<Scalars['Int']['output']>;
+  /** What a corrector takes away */
+  corrects?: Maybe<Array<Aberration>>;
+  /** Whether a stage is cooled for frozen specimens. Null: not stated */
+  cryo?: Maybe<Scalars['Boolean']['output']>;
   /** The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
   designTubeLength?: Maybe<Scalars['Length']['output']>;
+  /** How a detector or camera turns what hits it into a signal */
+  detectorType?: Maybe<DetectorType>;
+  /** The diameter of an aperture's hole */
+  diameter?: Maybe<Scalars['Length']['output']>;
+  /** What sort of electrode it is */
+  electrodeType?: Maybe<ElectrodeType>;
   /** How many detectors are read as this one: 32 for an Airyscan */
   elements?: Maybe<Scalars['Int']['output']>;
+  /** How an electron source frees its electrons */
+  emitter?: Maybe<EmitterType>;
+  /** The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** A magnet's field, e.g. '3 T' */
+  fieldStrength?: Maybe<Scalars['MagneticFluxDensity']['output']>;
+  /** What a pipette is filled with, as the lab names it */
+  filling?: Maybe<Scalars['String']['output']>;
   /** A lens' focal length */
   focalLength?: Maybe<Scalars['Length']['output']>;
   /** After how much an etalon's spectrum repeats */
@@ -17189,26 +17737,54 @@ export type Nominal = {
   height?: Maybe<Scalars['Int']['output']>;
   /** The medium an objective is made for */
   immersion?: Maybe<Scalars['String']['output']>;
+  /** Whether an energy filter is in the column, and not behind it */
+  inColumn?: Maybe<Scalars['Boolean']['output']>;
   /** e.g. 'halogen', 'led' */
   lampType?: Maybe<Scalars['String']['output']>;
   /** From one line of a grating to the next */
   lineSpacing?: Maybe<Scalars['Length']['output']>;
   /** An objective's engraved magnification, or a camera adapter's */
   magnification?: Maybe<Scalars['Float']['output']>;
+  /** What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W' */
+  material?: Maybe<Scalars['String']['output']>;
+  /** The strongest gradient per axis, e.g. '45 mT/m' */
+  maxAmplitude?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** How fast a gradient rises, e.g. '200 T/m/s' */
+  maxSlewRate?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** How far a stage tilts, e.g. '70 deg' */
+  maxTilt?: Maybe<Scalars['Angle']['output']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
   modes?: Maybe<Array<DetectorMode>>;
+  /** The nuclei a coil is tuned to */
+  nuclei?: Maybe<Array<MrNucleus>>;
   /** Numerical aperture */
   numericalAperture?: Maybe<Scalars['Float']['output']>;
-  /** A camera's physical pixel, unbinned */
+  /** A camera's or detector's physical pixel, unbinned */
   pixelSize?: Maybe<Scalars['Length']['output']>;
   /** How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
   pulseWidth?: Maybe<Scalars['Duration']['output']>;
+  /** Whether a coil hears echoes. Null: not stated */
+  receives?: Maybe<Scalars['Boolean']['output']>;
   /** The fraction a splitter reflects, 0-1 */
   reflects?: Maybe<Scalars['Float']['output']>;
   /** How often a laser pulses that knows only one rate, e.g. '80 MHz' */
   repetitionRate?: Maybe<Scalars['Frequency']['output']>;
+  /** An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
+  resistance?: Maybe<Scalars['ElectricalResistance']['output']>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: Maybe<Scalars['Float']['output']>;
+  /** How many rows of pixels a CT scanner's detector has */
+  rows?: Maybe<Scalars['Int']['output']>;
+  /** The ions a column sends, e.g. 'Ga' */
+  species?: Maybe<Scalars['String']['output']>;
+  /** What a CUSTOM part is sold as, under the maker's own names */
+  specs?: Maybe<Array<Setting>>;
+  /** An electron lens's Cs, e.g. '2.7 mm' */
+  sphericalAberration?: Maybe<Scalars['Length']['output']>;
+  /** How thick a filter's sheet is */
+  thickness?: Maybe<Scalars['Length']['output']>;
+  /** Whether a coil sends pulses. Null: not stated */
+  transmits?: Maybe<Scalars['Boolean']['output']>;
   /** The range a source can be tuned over */
   tunable?: Maybe<Spectrum>;
   /** Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam */
@@ -17236,7 +17812,7 @@ export type NominalBasisInput = {
   reason?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/pulseWidth/repetitionRate/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes; every kind basis */
+/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/pulseWidth/repetitionRate/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands/material/thickness; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes/detectorType/pixelSize/rows; CCD and CAMERA pixelSize/width/height/modes/detectorType; the other kinds of an instrument's parts as their own inputs say; every kind basis */
 export type NominalInput = {
   /** What a filter lets through */
   bands?: InputMaybe<Array<SpectrumInput>>;
@@ -17244,11 +17820,43 @@ export type NominalInput = {
   bandwidth?: InputMaybe<Scalars['Length']['input']>;
   /** How some of these are known. Those it does not name, the part or its maker says */
   basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** How finely a digitizer reads, e.g. 16 */
+  bits?: InputMaybe<Scalars['Int']['input']>;
+  /** How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<Scalars['Length']['input']>;
+  /** How many channels a coil receives with */
+  channels?: InputMaybe<Scalars['Int']['input']>;
+  /** An electron lens's Cc */
+  chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
+  /** How a coil is built */
+  coilType?: InputMaybe<CoilType>;
+  /** Where in an electron column it acts, or for an aperture: which lens it belongs to */
+  column?: InputMaybe<ColumnPosition>;
+  /** How many contacts an electrode has */
+  contacts?: InputMaybe<Scalars['Int']['input']>;
+  /** What a corrector takes away */
+  corrects?: InputMaybe<Array<Aberration>>;
+  /** Whether a stage is cooled for frozen specimens. Null: not stated */
+  cryo?: InputMaybe<Scalars['Boolean']['input']>;
   /** The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
   designTubeLength?: InputMaybe<Scalars['Length']['input']>;
+  /** How a detector or camera turns what hits it into a signal */
+  detectorType?: InputMaybe<DetectorType>;
+  /** The diameter of an aperture's hole */
+  diameter?: InputMaybe<Scalars['Length']['input']>;
+  /** What sort of electrode it is */
+  electrodeType?: InputMaybe<ElectrodeType>;
   /** How many detectors are read as this one: 32 for an Airyscan */
   elements?: InputMaybe<Scalars['Int']['input']>;
-  /** A lens' focal length */
+  /** How an electron source frees its electrons */
+  emitter?: InputMaybe<EmitterType>;
+  /** The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** A magnet's field, e.g. '3 T' */
+  fieldStrength?: InputMaybe<Scalars['MagneticFluxDensity']['input']>;
+  /** What a pipette is filled with, as the lab names it */
+  filling?: InputMaybe<Scalars['String']['input']>;
+  /** A lens' focal length, of glass or an electron lens */
   focalLength?: InputMaybe<Scalars['Length']['input']>;
   /** After how much an etalon's spectrum repeats */
   freeSpectralRange?: InputMaybe<Scalars['Frequency']['input']>;
@@ -17256,26 +17864,54 @@ export type NominalInput = {
   height?: InputMaybe<Scalars['Int']['input']>;
   /** The medium an objective is made for */
   immersion?: InputMaybe<Scalars['String']['input']>;
+  /** Whether an energy filter is in the column, and not behind it */
+  inColumn?: InputMaybe<Scalars['Boolean']['input']>;
   /** e.g. 'halogen', 'led' */
   lampType?: InputMaybe<Scalars['String']['input']>;
   /** From one line of a grating to the next */
   lineSpacing?: InputMaybe<Scalars['Length']['input']>;
   /** An objective's engraved magnification, or a camera adapter's */
   magnification?: InputMaybe<Scalars['Float']['input']>;
+  /** What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W' */
+  material?: InputMaybe<Scalars['String']['input']>;
+  /** The strongest gradient per axis, e.g. '45 mT/m' */
+  maxAmplitude?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** How fast a gradient rises, e.g. '200 T/m/s' */
+  maxSlewRate?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** How far a stage tilts, e.g. '70 deg' */
+  maxTilt?: InputMaybe<Scalars['Angle']['input']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
   modes?: InputMaybe<Array<DetectorMode>>;
+  /** The nuclei a coil is tuned to */
+  nuclei?: InputMaybe<Array<MrNucleus>>;
   /** Numerical aperture */
   numericalAperture?: InputMaybe<Scalars['Float']['input']>;
-  /** A camera's physical pixel, unbinned */
+  /** A camera's or detector's physical pixel, unbinned */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
   pulseWidth?: InputMaybe<Scalars['Duration']['input']>;
+  /** Whether a coil hears echoes. Null: not stated */
+  receives?: InputMaybe<Scalars['Boolean']['input']>;
   /** The fraction a splitter reflects, 0-1 */
   reflects?: InputMaybe<Scalars['Float']['input']>;
   /** How often a laser pulses that knows only one rate, e.g. '80 MHz' */
   repetitionRate?: InputMaybe<Scalars['Frequency']['input']>;
+  /** An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
+  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: InputMaybe<Scalars['Float']['input']>;
+  /** How many rows of pixels a CT scanner's detector has */
+  rows?: InputMaybe<Scalars['Int']['input']>;
+  /** The ions a column sends, e.g. 'Ga' */
+  species?: InputMaybe<Scalars['String']['input']>;
+  /** What a CUSTOM part is sold as, under the maker's own names */
+  specs?: InputMaybe<Array<SettingInput>>;
+  /** An electron lens's Cs, e.g. '2.7 mm' */
+  sphericalAberration?: InputMaybe<Scalars['Length']['input']>;
+  /** How thick a filter's sheet is */
+  thickness?: InputMaybe<Scalars['Length']['input']>;
+  /** Whether a coil sends pulses. Null: not stated */
+  transmits?: InputMaybe<Scalars['Boolean']['input']>;
   /** The range a source can be tuned over */
   tunable?: InputMaybe<SpectrumInput>;
   /** Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam */
@@ -17379,6 +18015,30 @@ export enum ObjectiveImmersion {
   WaterDipping = 'WATER_DIPPING'
 }
 
+/** The fields OBJECTIVE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ObjectiveInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<ObjectiveNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What OBJECTIVE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type ObjectiveNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
@@ -17406,7 +18066,7 @@ export type ObjectiveSettingsInput = {
   /** (OBJECTIVE) The diameter of its iris */
   iris?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -18577,6 +19237,30 @@ export type PersonIdentifierInput = {
   value: Scalars['PersonalIdentifier']['input'];
 };
 
+/** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type PhasePlateInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<PhasePlateNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What PHASE_PLATE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type PhasePlateNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
@@ -18592,7 +19276,7 @@ export type PhasePlateSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -18967,6 +19651,28 @@ export type PinholeElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields PINHOLE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type PinholeInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields PINHOLE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type PinholeSettingsInput = {
   /** (PINHOLE, APERTURE) Its diameter */
@@ -18976,7 +19682,7 @@ export type PinholeSettingsInput = {
   /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
   innerDiameter?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -19462,14 +20168,36 @@ export type PolarizerElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields POLARIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type PolarizerInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields POLARIZER reads. Published for codegen; the wire type is the flat SettingsInput */
 export type PolarizerSettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
   angle?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -21328,6 +22056,16 @@ export type QueryVisualizationOptionsArgs = {
   lens: Scalars['ID']['input'];
 };
 
+/** The fields RADIO reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type RadioEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+};
+
 /** An axis of what was read, of which the dataset only has what was calculated from it */
 export type RawAxis = {
   __typename?: 'RawAxis';
@@ -21379,7 +22117,7 @@ export type RawAxisInput = {
 
 /** The fields READ reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type ReadInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
@@ -21778,7 +22516,7 @@ export enum ReconstructedBy {
 
 /** The fields RECONSTRUCTION reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type ReconstructionInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (RECONSTRUCTION) The axes that were read, at least one. They are known in the blocks in it only: loops run over them, reads make them, and values follow them. The dataset's axes they became are not */
   axes: Array<RawAxisInput>;
@@ -21842,7 +22580,7 @@ export type RecordStockCheckInput = {
 
 /** One block of a recording. They are listed as they were said, each before what is in it. A client that does not know a block's type says that there is something it cannot show */
 export type RecordedBlock = {
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** Its place in the list */
   index: Scalars['Int']['output'];
@@ -21857,7 +22595,7 @@ export type RecordedBlock = {
 /** Several blocks as one */
 export type RecordedGroup = RecordedBlock & {
   __typename?: 'RecordedGroup';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
   combined?: Maybe<Combination>;
@@ -21876,7 +22614,7 @@ export type RecordedGroup = RecordedBlock & {
 /** Settings that were kept, for a `duration` or while everything in it ran */
 export type RecordedHold = RecordedBlock & {
   __typename?: 'RecordedHold';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
   combined?: Maybe<Combination>;
@@ -21903,7 +22641,7 @@ export type RecordedHold = RecordedBlock & {
 /** Repeats what is in it */
 export type RecordedLoop = RecordedBlock & {
   __typename?: 'RecordedLoop';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
   combined?: Maybe<Combination>;
@@ -21936,7 +22674,7 @@ export type RecordedLoop = RecordedBlock & {
 /** A detector making data */
 export type RecordedRead = RecordedBlock & {
   __typename?: 'RecordedRead';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** How long it took */
   duration?: Maybe<AxisValue>;
@@ -21965,7 +22703,7 @@ export type RecordedRead = RecordedBlock & {
 /** Around the reads that axes of the dataset were calculated from: the lines of an MR scan, the angles of a CT, the stripes of a SIM. The blocks in it name its raw `axes`, and not the ones that were calculated */
 export type RecordedReconstruction = RecordedBlock & {
   __typename?: 'RecordedReconstruction';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** What was read, and what became of it */
   axes: Array<RawAxis>;
@@ -21990,7 +22728,7 @@ export type RecordedReconstruction = RecordedBlock & {
 /** Something that worked by itself: once, as an autofocus, or while everything in it ran, as a focus lock. What it did is only a description: nothing the server says of a position is worked out from it, or from its `steps` */
 export type RecordedRoutine = RecordedBlock & {
   __typename?: 'RecordedRoutine';
-  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  /** When it began, counted from the start of what is around it. Of the pulses and readouts of a coil or a gradient, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
   /** How it was gone about, in somebody's own words */
   description?: Maybe<Scalars['String']['output']>;
@@ -22016,41 +22754,16 @@ export type RecordedRoutine = RecordedBlock & {
   where: Array<Slice>;
 };
 
-/** What a dataset was recorded with: every part, and how they were connected */
-export type RecordedWith = {
-  __typename?: 'RecordedWith';
-  /** The CT scanner. Null for any other instrument */
-  ct?: Maybe<CtRecording>;
-  /** The electron microscope. Null for any other instrument */
-  em?: Maybe<EmRecording>;
-  /** Its id */
-  id: Scalars['ID']['output'];
-  /** What sort of instrument it was */
-  kind: InstrumentKind;
-  /** Every element the light could meet and every way it could go. No element says how it was set: the `recording` does. Null when no light path recorded it */
-  lightPath?: Maybe<LightPath>;
-  /** The MR scanner. Null for any other instrument */
-  mr?: Maybe<MrRecording>;
-  /** The hardware its elements are, by their names */
-  parts: Array<Part>;
-  /** The electrophysiology rig. Null for any other instrument */
-  rig?: Maybe<RigRecording>;
-};
-
-/** What a dataset was recorded with: what was there and how it was connected. How it was set is in the `recording`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads */
+/** The instrument a dataset was recorded with: one that is stored, by its id, or its parts and what goes between them. Parts that make an instrument there already is name that one, so datasets share it. How it was set is in the `recording` */
 export type RecordedWithInput = {
-  /** (CT) The CT scanner's parts, and how it moved */
-  ct?: InputMaybe<CtRecordingInput>;
-  /** (EM) The electron microscope's parts */
-  em?: InputMaybe<EmRecordingInput>;
-  /** What sort of instrument */
-  kind: InstrumentKind;
-  /** (LIGHT_PATH) Every element the light could meet and every way it could go, for the whole dataset. A turret or wheel lists its `slots`. No element has a `config` */
-  lightPath?: InputMaybe<LightPathInput>;
-  /** (MR) The scanner. Its pulses and echoes are in the `recording`, as holds and reads of its coils */
-  mr?: InputMaybe<MrRecordingInput>;
-  /** (RIG) The electrophysiology rig's parts */
-  rig?: InputMaybe<RigRecordingInput>;
+  /** What goes between them: light, electrons, X-rays, radio waves, fields and wires. Between a coil and the sample one edge is enough, either way around */
+  edges?: InputMaybe<Array<InstrumentEdgeInput>>;
+  /** Every part, alternatives included: a turret lists its `slots`. The sample is one of them */
+  elements?: InputMaybe<Array<InstrumentElementInput>>;
+  /** Which machine it is as a whole, as far as the file says: its serial, its design */
+  identifiers?: InputMaybe<Array<PartIdentifierInput>>;
+  /** The id of a stored instrument (`createInstrument`). This or `elements` */
+  instrument?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** How a dataset was recorded: what was held, repeated and read, and when. What nobody mentioned is not known; it was not necessarily off */
@@ -22070,7 +22783,7 @@ export type Recording = {
 
 /** One block of a recording: a tree of what was held, repeated and read. It says what happened, and is no program: every value is written out, nothing refers to another block, and it is looked up and never run. What nobody mentions is not known; it is never taken to have been off. The member inputs annotated `@unionElementOf(union: "RecordingBlockInput")` say which fields each kind reads */
 export type RecordingBlockInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (RECONSTRUCTION) The axes that were read, at least one. They are known in the blocks in it only: loops run over them, reads make them, and values follow them. The dataset's axes they became are not */
   axes?: InputMaybe<Array<RawAxisInput>>;
@@ -22112,7 +22825,7 @@ export type RecordingBlockInput = {
   part?: InputMaybe<Scalars['ID']['input']>;
   /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. That is not what the blocks in it name. What no part of the instrument did is not part of a recording */
   parts?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION */
+  /** (HOLD) What it was for: a laser's DEPLETION, where the edges do not say, or an MR pulse's INVERSION */
   role?: InputMaybe<HoldRole>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings?: InputMaybe<Array<SettingsInput>>;
@@ -22492,446 +23205,6 @@ export type RgbLayerPlacementValidityArgs = {
   within?: InputMaybe<Array<RegionInput>>;
 };
 
-/** An amplifier */
-export type RigAmplifier = RigComponent & {
-  __typename?: 'RigAmplifier';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigAmplifierInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_AMPLIFIER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigAmplifierSettingsInput = {
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
-  capacitanceCompensation?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
-  clamp?: InputMaybe<AxisValueInput>;
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
-  gain?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
-  highPass?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
-  lowPass?: InputMaybe<AxisValueInput>;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
-  seriesCompensation?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
-};
-
-/** What the cells lie in */
-export type RigBath = RigComponent & {
-  __typename?: 'RigBath';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields BATH reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigBathInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_BATH reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigBathSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (RIG_BATH) The solution that ran through it, as the lab names it */
-  solution?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE, RIG_BATH) The temperature it kept */
-  temperature?: InputMaybe<AxisValueInput>;
-};
-
-/** One part of an electrophysiology rig */
-export type RigComponent = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  /** Its id in the recording */
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** One part of an electrophysiology rig, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "RigComponentInput")` say which fields each kind reads */
-export type RigComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (DIGITIZER) How many bits a sample has */
-  bits?: InputMaybe<Scalars['Int']['input']>;
-  /** (ELECTRODE) How many contacts it has */
-  contacts?: InputMaybe<Scalars['Int']['input']>;
-  /** (CUSTOM) What it is, e.g. 'puffer' */
-  customKind?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) A free-form description */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** (ELECTRODE) What sort it is */
-  electrodeType?: InputMaybe<RigElectrodeType>;
-  /** (ELECTRODE) The solution a pipette was filled with, as the lab names it */
-  filling?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm' */
-  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) Its named settings, one value slot each */
-  settings?: InputMaybe<Array<SettingInput>>;
-};
-
-/** What a part of an electrophysiology rig is */
-export enum RigComponentKind {
-  Amplifier = 'AMPLIFIER',
-  Bath = 'BATH',
-  Custom = 'CUSTOM',
-  Digitizer = 'DIGITIZER',
-  Electrode = 'ELECTRODE',
-  Headstage = 'HEADSTAGE',
-  Stimulator = 'STIMULATOR'
-}
-
-/** A part no other kind fits */
-export type RigCustomComponent = RigComponent & {
-  __typename?: 'RigCustomComponent';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  customKind: Scalars['String']['output'];
-  description?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-  settings: Array<Setting>;
-};
-
-/** The fields CUSTOM reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigCustomComponentInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (CUSTOM) What it is, e.g. 'puffer' */
-  customKind: Scalars['String']['input'];
-  /** (CUSTOM) A free-form description */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-  /** (CUSTOM) Its named settings, one value slot each */
-  settings?: InputMaybe<Array<SettingInput>>;
-};
-
-/** What turns the signal into numbers */
-export type RigDigitizer = RigComponent & {
-  __typename?: 'RigDigitizer';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  bits?: Maybe<Scalars['Int']['output']>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields DIGITIZER reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigDigitizerInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (DIGITIZER) How many bits a sample has */
-  bits?: InputMaybe<Scalars['Int']['input']>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_DIGITIZER reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigDigitizerSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
-/** What touches the cell, or lies beside it */
-export type RigElectrode = RigComponent & {
-  __typename?: 'RigElectrode';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  contacts?: Maybe<Scalars['Int']['output']>;
-  electrodeType?: Maybe<RigElectrodeType>;
-  filling?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  resistance?: Maybe<Scalars['ElectricalResistance']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields ELECTRODE reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigElectrodeInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** (ELECTRODE) How many contacts it has */
-  contacts?: InputMaybe<Scalars['Int']['input']>;
-  /** (ELECTRODE) What sort it is */
-  electrodeType?: InputMaybe<RigElectrodeType>;
-  /** (ELECTRODE) The solution a pipette was filled with, as the lab names it */
-  filling?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm' */
-  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_ELECTRODE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigElectrodeSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
-  x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
-  y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
-  z?: InputMaybe<AxisValueInput>;
-};
-
-/** What sort of electrode it is. PATCH_PIPETTE: Glass, sealed to a membrane. SHARP: Glass, pushed through it. FIELD: One contact outside the cells. PROBE: A shank with many contacts. ARRAY: Contacts in the bottom of a dish. REFERENCE: What the others are measured against */
-export enum RigElectrodeType {
-  Array = 'ARRAY',
-  Field = 'FIELD',
-  PatchPipette = 'PATCH_PIPETTE',
-  Probe = 'PROBE',
-  Reference = 'REFERENCE',
-  Sharp = 'SHARP'
-}
-
-/** An electrophysiology rig in typed parts and their wiring */
-export type RigHardware = {
-  __typename?: 'RigHardware';
-  components: Array<RigComponent>;
-  connections: Array<DeviceConnection>;
-  groups: Array<DeviceComponentGroup>;
-};
-
-/** An electrophysiology rig in typed parts and their wiring */
-export type RigHardwareInput = {
-  components: Array<RigComponentInput>;
-  connections?: Array<DeviceConnectionInput>;
-  groups?: Array<DeviceComponentGroupInput>;
-};
-
-/** The first amplification, right at the electrode */
-export type RigHeadstage = RigComponent & {
-  __typename?: 'RigHeadstage';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigHeadstageInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_HEADSTAGE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigHeadstageSettingsInput = {
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
-  capacitanceCompensation?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
-  clamp?: InputMaybe<AxisValueInput>;
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
-  gain?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
-  highPass?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
-  lowPass?: InputMaybe<AxisValueInput>;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
-  seriesCompensation?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
-};
-
-/** The fields RIG reads. Published for codegen; the wire type is the flat RecordedWithInput */
-export type RigInstrumentInput = {
-  /** What sort of instrument */
-  kind: InstrumentKind;
-  /** (RIG) The electrophysiology rig's parts */
-  rig: RigRecordingInput;
-};
-
-/** The electrophysiology rig */
-export type RigRecording = {
-  __typename?: 'RigRecording';
-  /** The rig's parts */
-  hardware: RigHardware;
-};
-
-/** The electrophysiology rig a dataset was recorded with. How it was set -- clamp, holding level, bath temperature -- is in the `recording` */
-export type RigRecordingInput = {
-  hardware: RigHardwareInput;
-};
-
 /** The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor */
 export type RigState = {
   __typename?: 'RigState';
@@ -22968,56 +23241,6 @@ export type RigStateInput = {
   mode?: InputMaybe<ClampMode>;
   seriesResistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
   temperature?: InputMaybe<Scalars['Temperature']['input']>;
-};
-
-/** What sends current through an electrode that does not record */
-export type RigStimulator = RigComponent & {
-  __typename?: 'RigStimulator';
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: Maybe<Array<NominalBasis>>;
-  id: Scalars['ID']['output'];
-  /** What it is */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Its maker */
-  manufacturer?: Maybe<Scalars['String']['output']>;
-  /** The maker's model name */
-  model?: Maybe<Scalars['String']['output']>;
-  /** Its serial number */
-  serialNumber?: Maybe<Scalars['String']['output']>;
-};
-
-/** The fields STIMULATOR reads. Published for codegen; the wire type is the flat RigComponentInput */
-export type RigStimulatorInput = {
-  /** How some of what it is, is known. What it does not name, the part or its maker says */
-  basis?: InputMaybe<Array<NominalBasisInput>>;
-  /** Its id in the recording, e.g. 'headstage-1' */
-  id: Scalars['ID']['input'];
-  /** What the part is. It fixes which of the fields below are read */
-  kind: RigComponentKind;
-  /** A display label */
-  label?: InputMaybe<Scalars['String']['input']>;
-  /** Its maker */
-  manufacturer?: InputMaybe<Scalars['String']['input']>;
-  /** The maker's model name, e.g. 'MultiClamp 700B' */
-  model?: InputMaybe<Scalars['String']['input']>;
-  /** Its serial number */
-  serialNumber?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The fields RIG_STIMULATOR reads. Published for codegen; the wire type is the flat SettingsInput */
-export type RigStimulatorSettingsInput = {
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
-  current?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
-  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** How a role takes part: IN (taken in: the antibody, the fixative, the brains pooled, the egg; a helper when nothing is made from it), THROUGH (the subject, which carries on: the mouse injected, the slice stained, the patient operated on), OUT (made by the event: the slices cut, the pups) */
@@ -23149,7 +23372,7 @@ export type RotationTransformationProvenanceEntriesArgs = {
 
 /** The fields ROUTINE reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type RoutineInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. Of a coil or a gradient, the middle of its pulse or readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
   description?: InputMaybe<Scalars['String']['input']>;
@@ -23248,6 +23471,28 @@ export type SampleElementInput = {
   partKey?: InputMaybe<Scalars['String']['input']>;
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields SAMPLE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type SampleInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -23518,6 +23763,28 @@ export type ScannerConfigInput = {
   zoom?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields SCANNER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ScannerInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** The fields SCANNER reads. Published for codegen; the wire type is the flat SettingsInput */
 export type ScannerSettingsInput = {
   /** (SCANNER) Whether it scanned both ways */
@@ -23525,7 +23792,7 @@ export type ScannerSettingsInput = {
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -24207,61 +24474,61 @@ export type SettingInput = {
 
 /** How one part was set. Without any setting: that it was used, a laser that was on. A part says only what it did itself. What came of it is `stated`. The member inputs annotated `@unionElementOf(union: "SettingsInput")` say which settings each kind has */
 export type SettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
   angle?: InputMaybe<AxisValueInput>;
   /** (FILTER) Where the band it let through ends */
   bandMax?: InputMaybe<AxisValueInput>;
   /** (FILTER) Where the band it let through begins */
   bandMin?: InputMaybe<AxisValueInput>;
-  /** (EM_STAGE) The specimen's own voltage, negative where it slows the beam */
+  /** (STAGE) The specimen's own voltage, negative where it slows the beam */
   bias?: InputMaybe<AxisValueInput>;
   /** (SCANNER) Whether it scanned both ways */
   bidirectional?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) Its binning */
+  /** (DETECTOR, CAMERA) Its binning */
   binning?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
   capacitanceCompensation?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
   clamp?: InputMaybe<AxisValueInput>;
   /** (STAGE) The fraction of CO2 it kept */
   co2?: InputMaybe<AxisValueInput>;
   /** (OBJECTIVE) The correction collar, as the coverslip's thickness */
   correctionCollar?: InputMaybe<AxisValueInput>;
-  /** (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
-  /** (CT_TUBE) How its current followed the subject, as the scanner names it */
+  /** (XRAY_TUBE) How its current followed the subject, as the scanner names it */
   currentModulation?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) How long it is blind after a photon */
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
   /** (PINHOLE, APERTURE) Its diameter */
   diameter?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
+  /** (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
   directionX?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
+  /** (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
   directionY?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
+  /** (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
   directionZ?: InputMaybe<AxisValueInput>;
-  /** (MR_COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP' */
+  /** (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP' */
   elements?: InputMaybe<AxisValueInput>;
-  /** (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  /** (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
   energyLoss?: InputMaybe<AxisValueInput>;
-  /** (EM_ENERGY_FILTER) How wide its window was */
+  /** (ENERGY_FILTER) How wide its window was */
   energyWidth?: InputMaybe<AxisValueInput>;
-  /** (CT_TUBE) The size of its focal spot */
+  /** (XRAY_TUBE) The size of its focal spot */
   focalSpot?: InputMaybe<AxisValueInput>;
   /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
   focus?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) How long each gradient lobe lasted (delta) */
+  /** (GRADIENT) How long each gradient lobe lasted (delta) */
   gradientDuration?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) The time between the lobes' leading edges (big delta) */
+  /** (GRADIENT) The time between the lobes' leading edges (big delta) */
   gradientSeparation?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
   highPass?: InputMaybe<AxisValueInput>;
   /** (STAGE) The relative humidity it kept, 0-1 */
   humidity?: InputMaybe<AxisValueInput>;
-  /** (MR_SCANNER) The resonance frequency it was tuned to */
+  /** (CONSOLE) The resonance frequency it was tuned to */
   imagingFrequency?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
@@ -24272,123 +24539,70 @@ export type SettingsInput = {
   /** (OBJECTIVE) The diameter of its iris */
   iris?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  kind: InstrumentElementKind;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
   lowPass?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
   mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
-  /** (MR_SCANNER) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129 */
+  /** (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129 */
   nucleus?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) Its offset */
+  /** (DETECTOR, CAMERA) Its offset */
   offset?: InputMaybe<AxisValueInput>;
   /** (MODULATOR) Whether it let light through: a shutter, or a modulator used as one */
   open?: InputMaybe<AxisValueInput>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back */
+  /** (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back */
   patientPosition?: InputMaybe<AxisValueInput>;
   /** (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next */
   phase?: InputMaybe<AxisValueInput>;
   /** (LASER, LAMP) Its power. At zero it gave no light */
   power?: InputMaybe<AxisValueInput>;
-  /** (EM_MICROSCOPE) The pressure in its chamber */
+  /** (CONSOLE) The pressure in its chamber */
   pressure?: InputMaybe<AxisValueInput>;
-  /** (MR_COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
+  /** (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
   referenceVoltage?: InputMaybe<AxisValueInput>;
-  /** (EM_STAGE) How it was turned in its plane */
+  /** (STAGE) How it was turned in its plane */
   rotation?: InputMaybe<AxisValueInput>;
-  /** (EM_STAGE) Its second tilt (beta) */
+  /** (STAGE) Its second tilt (beta) */
   secondTilt?: InputMaybe<AxisValueInput>;
-  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
   seriesCompensation?: InputMaybe<AxisValueInput>;
-  /** (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
+  /** (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
   signal?: InputMaybe<AxisValueInput>;
   /** (CHANGER) The slot it was at, by its name */
   slot?: InputMaybe<AxisValueInput>;
-  /** (RIG_BATH) The solution that ran through it, as the lab names it */
+  /** (BATH) The solution that ran through it, as the lab names it */
   solution?: InputMaybe<AxisValueInput>;
-  /** (CT_GANTRY) From the X-ray source to the detector */
+  /** (GANTRY) From the X-ray source to the detector */
   sourceToDetector?: InputMaybe<AxisValueInput>;
-  /** (CT_GANTRY) From the X-ray source to the rotation axis */
+  /** (GANTRY) From the X-ray source to the rotation axis */
   sourceToIsocenter?: InputMaybe<AxisValueInput>;
-  /** (MR_GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
+  /** (GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
   strength?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE, RIG_BATH) The temperature it kept */
+  /** (STAGE, BATH) The temperature it kept */
   temperature?: InputMaybe<AxisValueInput>;
-  /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
   tilt?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) How finely a photon's arrival was timed */
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
   /** (FILTER, MODULATOR) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
   /** (LASER, LAMP) The wavelength it was tuned to */
   wavelength?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
   x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
   y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
   z?: InputMaybe<AxisValueInput>;
   /** (SCANNER) The scan zoom */
   zoom?: InputMaybe<AxisValueInput>;
 };
-
-/** Which kind of part settings are of. Those of an MR scanner, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_ */
-export enum SettingsKind {
-  Aperture = 'APERTURE',
-  BeamSplitter = 'BEAM_SPLITTER',
-  Ccd = 'CCD',
-  Changer = 'CHANGER',
-  CtDetector = 'CT_DETECTOR',
-  CtFilter = 'CT_FILTER',
-  CtGantry = 'CT_GANTRY',
-  CtScanner = 'CT_SCANNER',
-  CtTable = 'CT_TABLE',
-  CtTube = 'CT_TUBE',
-  Custom = 'CUSTOM',
-  Detector = 'DETECTOR',
-  Disperser = 'DISPERSER',
-  EmAperture = 'EM_APERTURE',
-  EmCorrector = 'EM_CORRECTOR',
-  EmDetector = 'EM_DETECTOR',
-  EmEnergyFilter = 'EM_ENERGY_FILTER',
-  EmIonColumn = 'EM_ION_COLUMN',
-  EmLens = 'EM_LENS',
-  EmMicroscope = 'EM_MICROSCOPE',
-  EmMonochromator = 'EM_MONOCHROMATOR',
-  EmPhasePlate = 'EM_PHASE_PLATE',
-  EmSource = 'EM_SOURCE',
-  EmStage = 'EM_STAGE',
-  Filter = 'FILTER',
-  Lamp = 'LAMP',
-  Laser = 'LASER',
-  Lens = 'LENS',
-  Mirror = 'MIRROR',
-  Modulator = 'MODULATOR',
-  MrCoil = 'MR_COIL',
-  MrGradient = 'MR_GRADIENT',
-  MrMagnet = 'MR_MAGNET',
-  MrScanner = 'MR_SCANNER',
-  MrShim = 'MR_SHIM',
-  MrTable = 'MR_TABLE',
-  Objective = 'OBJECTIVE',
-  PhasePlate = 'PHASE_PLATE',
-  Pinhole = 'PINHOLE',
-  Polarizer = 'POLARIZER',
-  RigAmplifier = 'RIG_AMPLIFIER',
-  RigBath = 'RIG_BATH',
-  RigDigitizer = 'RIG_DIGITIZER',
-  RigElectrode = 'RIG_ELECTRODE',
-  RigHeadstage = 'RIG_HEADSTAGE',
-  RigStimulator = 'RIG_STIMULATOR',
-  Scanner = 'SCANNER',
-  Stage = 'STAGE',
-  Waveplate = 'WAVEPLATE'
-}
 
 /** One physical setup, by the `parts` it has or had (`setSetupParts`), and by instruments grouped in it by hand (`revisions`). A label over content: no instrument's ref changes */
 export type Setup = {
@@ -24560,6 +24774,38 @@ export type SharedObject = {
   identifier?: Maybe<Scalars['String']['output']>;
   /** The object's id */
   object: Scalars['ID']['output'];
+};
+
+/** The fields SHIM reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type ShimInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields SHIM reads. Published for codegen; the wire type is the flat SettingsInput */
+export type ShimSettingsInput = {
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
 };
 
 /** The fields SHORT_PASS reads. Published for codegen; the wire type is the flat OpticalCurveInput */
@@ -25203,25 +25449,71 @@ export type StageConfigInput = {
   position?: InputMaybe<StageStateInput>;
 };
 
+/** The fields STAGE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type StageInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** (STAGE, BATH, GANTRY, CUSTOM) The ids of what is on or in it: the sample on a stage or in a bath, the tube and the detector on a gantry. It needs no edge to them */
+  holds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<StageNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What STAGE is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type StageNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** Whether a stage is cooled for frozen specimens. Null: not stated */
+  cryo?: InputMaybe<Scalars['Boolean']['input']>;
+  /** How far a stage tilts, e.g. '70 deg' */
+  maxTilt?: InputMaybe<Scalars['Angle']['input']>;
+};
+
 /** The fields STAGE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type StageSettingsInput = {
+  /** (STAGE) The specimen's own voltage, negative where it slows the beam */
+  bias?: InputMaybe<AxisValueInput>;
   /** (STAGE) The fraction of CO2 it kept */
   co2?: InputMaybe<AxisValueInput>;
   /** (STAGE) The relative humidity it kept, 0-1 */
   humidity?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (STAGE, EM_STAGE, RIG_BATH) The temperature it kept */
+  /** (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back */
+  patientPosition?: InputMaybe<AxisValueInput>;
+  /** (STAGE) How it was turned in its plane */
+  rotation?: InputMaybe<AxisValueInput>;
+  /** (STAGE) Its second tilt (beta) */
+  secondTilt?: InputMaybe<AxisValueInput>;
+  /** (STAGE, BATH) The temperature it kept */
   temperature?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads */
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<AxisValueInput>;
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
   x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads */
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
   y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads */
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
   z?: InputMaybe<AxisValueInput>;
 };
 
@@ -25256,6 +25548,16 @@ export type StateRecordingInput = {
   recording?: InputMaybe<RecordingBlockInput>;
   startedAt?: InputMaybe<Scalars['DateTime']['input']>;
   stated?: InputMaybe<Array<ClaimInput>>;
+};
+
+/** Input for saying, or correcting, how a table was recorded. What is given replaces what was said before, whole; what is left out stays */
+export type StateTableRecordingInput = {
+  endedAt?: InputMaybe<Scalars['DateTime']['input']>;
+  recordedWith?: InputMaybe<RecordedWithInput>;
+  recording?: InputMaybe<RecordingBlockInput>;
+  startedAt?: InputMaybe<Scalars['DateTime']['input']>;
+  stated?: InputMaybe<Array<ClaimInput>>;
+  table: Scalars['ID']['input'];
 };
 
 /** What the machine said its settings came to, for a read */
@@ -25381,6 +25683,42 @@ export type StatedValueInput = {
   x?: InputMaybe<Scalars['Length']['input']>;
   /** The pixel along y; null when square */
   y?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** The fields STIMULATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type StimulatorInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields STIMULATOR reads. Published for codegen; the wire type is the flat SettingsInput */
+export type StimulatorSettingsInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** An estimate, not a count: what a counted entity probably has left */
@@ -25760,6 +26098,12 @@ export type TableDataset = {
   provenanceEntries: Array<ProvenanceEntry>;
   /** How this table was produced: the run, its parameters and its inputs */
   provenanceMetadata: Scalars['Any']['output'];
+  /** The instrument it was recorded with: every part, and what goes between them. Others can be recorded with it too. Null when nobody said, and on a table computed from other data: ask what it was computed from */
+  recordedWith?: Maybe<Instrument>;
+  /** How it was recorded: what was held, repeated and read, and when. Null when nobody said */
+  recording?: Maybe<Recording>;
+  /** Every read that made the rows at one position of the counted coordinate columns, with what was held meanwhile and which way the light went. A column whose values were measured is no position: the row says it itself */
+  recordingAt: Array<ReadoutAt>;
   /** Every column, in any table, that declares this table as its reference target -- the reverse of `Column.references`. This table cannot be deleted while any of them exist */
   referencedBy: Array<Column>;
   /** How many rows the parquet holds, read off its footer -- never by scanning. Null until the footer was read */
@@ -25797,6 +26141,12 @@ export type TableDatasetLensesArgs = {
 /** A parquet-backed table whose rows are scientific records (segmented objects, localizations, cells). It owns a coordinate system whose axes are its coordinate columns, which is what makes a localization table placeable; a table with no coordinate columns enumerates its rows and its lineage edge is UNMAPPABLE. Its store, its columns and that coordinate system are fixed at creation -- only `name` and `description` can be updated, and a recomputation is a new table rather than an edit of this one. Read the rows directly from the Parquet store with a datalayer access grant rather than paginating through GraphQL */
 export type TableDatasetProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+/** A parquet-backed table whose rows are scientific records (segmented objects, localizations, cells). It owns a coordinate system whose axes are its coordinate columns, which is what makes a localization table placeable; a table with no coordinate columns enumerates its rows and its lineage edge is UNMAPPABLE. Its store, its columns and that coordinate system are fixed at creation -- only `name` and `description` can be updated, and a recomputation is a new table rather than an edit of this one. Read the rows directly from the Parquet store with a datalayer access grant rather than paginating through GraphQL */
+export type TableDatasetRecordingAtArgs = {
+  at: Array<CoordinateInput>;
 };
 
 
@@ -27717,6 +28067,30 @@ export type WaveplateElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields WAVEPLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type WaveplateInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<WaveplateNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What WAVEPLATE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type WaveplateNominalInput = {
   /** How some of these are known. Those it does not name, the part or its maker says */
@@ -27727,12 +28101,12 @@ export type WaveplateNominalInput = {
 
 /** The fields WAVEPLATE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type WaveplateSettingsInput = {
-  /** (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
   angle?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
@@ -27757,6 +28131,20 @@ export type WindowInput = {
   min?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields WIRE reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type WireEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** (WIRE) The output it leaves, e.g. 'trigger out' */
+  sourcePort?: InputMaybe<Scalars['String']['input']>;
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+  /** (WIRE) The input it enters, e.g. 'AI0' or 'channel 1' */
+  targetPort?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** What sharing a workflow put in a collaboration here (or, tried, would put in) */
 export type WorkflowShare = {
   __typename?: 'WorkflowShare';
@@ -27772,6 +28160,66 @@ export type WorkflowShare = {
   skipped: Array<SkippedObject>;
   /** Structures here that cannot say what created their objects: not looked at */
   unknown: Array<Scalars['String']['output']>;
+};
+
+/** The fields XRAY reads. Published for codegen; the wire type is the flat InstrumentEdgeInput */
+export type XrayEdgeInput = {
+  /** What goes along it */
+  kind: InstrumentEdgeKind;
+  /** Where it comes from */
+  source: Scalars['ID']['input'];
+  /** Where it goes */
+  target: Scalars['ID']['input'];
+};
+
+/** The fields XRAY_TUBE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
+export type XrayTubeInput = {
+  /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
+  behaviour?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the instrument, e.g. 'objective' or 'head-coil'. Edges and the `recording` name it by this */
+  id: Scalars['ID']['input'];
+  /** Which part it is, as far as the file says. The same part in another instrument is found by them */
+  identifiers?: Array<PartIdentifierInput>;
+  /** What it is */
+  kind: InstrumentElementKind;
+  /** Its display name */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the instrument otherwise */
+  nominal?: InputMaybe<XrayTubeNominalInput>;
+  /** Where it sat, in the instrument's frame */
+  pose?: InputMaybe<Pose3DInput>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What XRAY_TUBE is sold as. Published for codegen; the wire type is the flat NominalInput */
+export type XrayTubeNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
+  /** What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W' */
+  material?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields XRAY_TUBE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type XrayTubeSettingsInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** (XRAY_TUBE) How its current followed the subject, as the scanner names it */
+  currentModulation?: InputMaybe<AxisValueInput>;
+  /** (XRAY_TUBE) The size of its focal spot */
+  focalSpot?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** Temporary S3 credentials for reading a Zarr store. */
@@ -28773,7 +29221,7 @@ type AxisValue_SumValue_Fragment = { __typename?: 'SumValue', knownBy?: KnownBy 
 
 export type AxisValueFragment = AxisValue_ConstantValue_Fragment | AxisValue_LinearValue_Fragment | AxisValue_ListValue_Fragment | AxisValue_LookupValue_Fragment | AxisValue_PiecesValue_Fragment | AxisValue_SumValue_Fragment;
 
-export type StatedSettingsFragment = { __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> };
+export type StatedSettingsFragment = { __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> };
 
 export type RecordedClaimFragment = { __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } };
 
@@ -28783,35 +29231,27 @@ export type RawAxisFragment = { __typename?: 'RawAxis', name: string, size?: num
 
 type RecordedBlock_RecordedGroup_Fragment = { __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
-type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
+type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
 type RecordedBlock_RecordedLoop_Fragment = { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, triggeredBy?: string | null, index: number, parent?: number | null, kind: BlockKind, over: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, every?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, starts?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
-type RecordedBlock_RecordedRead_Fragment = { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
+type RecordedBlock_RecordedRead_Fragment = { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
 type RecordedBlock_RecordedReconstruction_Fragment = { __typename?: 'RecordedReconstruction', how: BlockOrder, method?: string | null, kernel?: string | null, corrections: Array<string>, index: number, parent?: number | null, kind: BlockKind, axes: Array<{ __typename?: 'RawAxis', name: string, size?: number | null, becomes: Array<string>, by?: ReconstructedBy | null, centerIndex?: number | null, reversed?: boolean | null, oversampling?: number | null, acceleration?: number | null, referenceLines?: number | null, fraction?: number | null }>, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
-type RecordedBlock_RecordedRoutine_Fragment = { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
+type RecordedBlock_RecordedRoutine_Fragment = { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null };
 
 export type RecordedBlockFragment = RecordedBlock_RecordedGroup_Fragment | RecordedBlock_RecordedHold_Fragment | RecordedBlock_RecordedLoop_Fragment | RecordedBlock_RecordedRead_Fragment | RecordedBlock_RecordedReconstruction_Fragment | RecordedBlock_RecordedRoutine_Fragment;
 
-export type RecordingFragment = { __typename?: 'Recording', id: string, startedAt?: any | null, endedAt?: any | null, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, blocks: Array<{ __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, triggeredBy?: string | null, index: number, parent?: number | null, kind: BlockKind, over: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, every?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, starts?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedReconstruction', how: BlockOrder, method?: string | null, kernel?: string | null, corrections: Array<string>, index: number, parent?: number | null, kind: BlockKind, axes: Array<{ __typename?: 'RawAxis', name: string, size?: number | null, becomes: Array<string>, by?: ReconstructedBy | null, centerIndex?: number | null, reversed?: boolean | null, oversampling?: number | null, acceleration?: number | null, referenceLines?: number | null, fraction?: number | null }>, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null }> };
-
-export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null };
+export type RecordingFragment = { __typename?: 'Recording', id: string, startedAt?: any | null, endedAt?: any | null, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, blocks: Array<{ __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, triggeredBy?: string | null, index: number, parent?: number | null, kind: BlockKind, over: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, every?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, starts?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedReconstruction', how: BlockOrder, method?: string | null, kernel?: string | null, corrections: Array<string>, index: number, parent?: number | null, kind: BlockKind, axes: Array<{ __typename?: 'RawAxis', name: string, size?: number | null, becomes: Array<string>, by?: ReconstructedBy | null, centerIndex?: number | null, reversed?: boolean | null, oversampling?: number | null, acceleration?: number | null, referenceLines?: number | null, fraction?: number | null }>, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null }> };
 
 export type NominalBasisFragment = { __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null };
 
-export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> };
+export type PartNominalFragment = { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, detectorType?: DetectorType | null, rows?: number | null, material?: string | null, thickness?: any | null, diameter?: any | null, column?: ColumnPosition | null, emitter?: EmitterType | null, energySpread?: any | null, sphericalAberration?: any | null, chromaticAberration?: any | null, corrects?: Array<Aberration> | null, inColumn?: boolean | null, species?: string | null, fieldStrength?: any | null, bore?: any | null, maxAmplitude?: any | null, maxSlewRate?: any | null, coilType?: CoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, nuclei?: Array<MrNucleus> | null, electrodeType?: ElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, bits?: number | null, maxTilt?: any | null, cryo?: boolean | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, specs?: Array<{ __typename?: 'Setting', name: string, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null };
 
-export type RecordedMrFragment = { __typename?: 'MrRecording', hardware: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrShim', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrTable', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } };
+export type InstrumentPartFragment = { __typename?: 'InstrumentElement', id: string, kind: InstrumentElementKind, label?: string | null, customKind?: string | null, manufacturer?: string | null, model?: string | null, holds: Array<string>, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, slots?: Array<{ __typename?: 'InstrumentSlot', name: string, holds?: string | null }> | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, detectorType?: DetectorType | null, rows?: number | null, material?: string | null, thickness?: any | null, diameter?: any | null, column?: ColumnPosition | null, emitter?: EmitterType | null, energySpread?: any | null, sphericalAberration?: any | null, chromaticAberration?: any | null, corrects?: Array<Aberration> | null, inColumn?: boolean | null, species?: string | null, fieldStrength?: any | null, bore?: any | null, maxAmplitude?: any | null, maxSlewRate?: any | null, coilType?: CoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, nuclei?: Array<MrNucleus> | null, electrodeType?: ElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, bits?: number | null, maxTilt?: any | null, cryo?: boolean | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, specs?: Array<{ __typename?: 'Setting', name: string, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null };
 
-export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } };
-
-export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } };
-
-export type RecordedRigFragment = { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } };
-
-export type RecordedPartsFragment = { __typename?: 'RecordedWith', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> } | null, mr?: { __typename?: 'MrRecording', hardware: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrShim', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrTable', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, em?: { __typename?: 'EmRecording', mode?: EmMode | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, ct?: { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, rig?: { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } } | null };
+export type RecordedInstrumentFragment = { __typename?: 'Instrument', id: string, name?: string | null, elements: Array<{ __typename?: 'InstrumentElement', id: string, kind: InstrumentElementKind, label?: string | null, customKind?: string | null, manufacturer?: string | null, model?: string | null, holds: Array<string>, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, slots?: Array<{ __typename?: 'InstrumentSlot', name: string, holds?: string | null }> | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, detectorType?: DetectorType | null, rows?: number | null, material?: string | null, thickness?: any | null, diameter?: any | null, column?: ColumnPosition | null, emitter?: EmitterType | null, energySpread?: any | null, sphericalAberration?: any | null, chromaticAberration?: any | null, corrects?: Array<Aberration> | null, inColumn?: boolean | null, species?: string | null, fieldStrength?: any | null, bore?: any | null, maxAmplitude?: any | null, maxSlewRate?: any | null, coilType?: CoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, nuclei?: Array<MrNucleus> | null, electrodeType?: ElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, bits?: number | null, maxTilt?: any | null, cryo?: boolean | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, specs?: Array<{ __typename?: 'Setting', name: string, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null }>, edges: Array<{ __typename?: 'InstrumentEdge', source: string, target: string, kind: InstrumentEdgeKind, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null, sourcePort?: string | null, targetPort?: string | null }> };
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }> };
 
@@ -32044,7 +32484,7 @@ export type GetDatasetRecordingQueryVariables = Exact<{
 }>;
 
 
-export type GetDatasetRecordingQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, intrinsicSystem?: { __typename?: 'CoordinateSystem', id: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, type: AxisType }> } | null, recordedWith?: { __typename?: 'RecordedWith', id: string, kind: InstrumentKind, lightPath?: { __typename?: 'LightPath', elements: Array<{ __typename?: 'LightPathElement', slot?: string | null, id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, active?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null, slots?: Array<{ __typename?: 'ChangerSlot', name: string, holds?: { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null } | null }> | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null }>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> } | null, mr?: { __typename?: 'MrRecording', hardware: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrGradient', maxAmplitude?: any | null, maxSlewRate?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrMagnet', fieldStrength?: any | null, bore?: any | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrShim', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'MrTable', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, em?: { __typename?: 'EmRecording', mode?: EmMode | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: any | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: any | null, chromaticAberration?: any | null, focalLength?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmMonochromator', energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: any | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'EmStage', maxTilt?: any | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, ct?: { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtGantry', bore?: any | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }> } } | null, rig?: { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } } | null } | null, recording?: { __typename?: 'Recording', id: string, startedAt?: any | null, endedAt?: any | null, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, blocks: Array<{ __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, triggeredBy?: string | null, index: number, parent?: number | null, kind: BlockKind, over: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, every?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, starts?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedReconstruction', how: BlockOrder, method?: string | null, kernel?: string | null, corrections: Array<string>, index: number, parent?: number | null, kind: BlockKind, axes: Array<{ __typename?: 'RawAxis', name: string, size?: number | null, becomes: Array<string>, by?: ReconstructedBy | null, centerIndex?: number | null, reversed?: boolean | null, oversampling?: number | null, acceleration?: number | null, referenceLines?: number | null, fraction?: number | null }>, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: SettingsKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null }> } | null } };
+export type GetDatasetRecordingQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, intrinsicSystem?: { __typename?: 'CoordinateSystem', id: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, type: AxisType }> } | null, recordedWith?: { __typename?: 'Instrument', id: string, name?: string | null, elements: Array<{ __typename?: 'InstrumentElement', id: string, kind: InstrumentElementKind, label?: string | null, customKind?: string | null, manufacturer?: string | null, model?: string | null, holds: Array<string>, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, slots?: Array<{ __typename?: 'InstrumentSlot', name: string, holds?: string | null }> | null, nominal?: { __typename?: 'Nominal', wavelength?: any | null, bandwidth?: any | null, pulseWidth?: any | null, repetitionRate?: any | null, lampType?: string | null, focalLength?: any | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: any | null, reflects?: number | null, pixelSize?: any | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, detectorType?: DetectorType | null, rows?: number | null, material?: string | null, thickness?: any | null, diameter?: any | null, column?: ColumnPosition | null, emitter?: EmitterType | null, energySpread?: any | null, sphericalAberration?: any | null, chromaticAberration?: any | null, corrects?: Array<Aberration> | null, inColumn?: boolean | null, species?: string | null, fieldStrength?: any | null, bore?: any | null, maxAmplitude?: any | null, maxSlewRate?: any | null, coilType?: CoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, nuclei?: Array<MrNucleus> | null, electrodeType?: ElectrodeType | null, resistance?: any | null, contacts?: number | null, filling?: string | null, bits?: number | null, maxTilt?: any | null, cryo?: boolean | null, tunable?: { __typename?: 'Spectrum', min: any, max: any } | null, bands?: Array<{ __typename?: 'Spectrum', min: any, max: any }> | null, specs?: Array<{ __typename?: 'Setting', name: string, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null }> | null, basis?: Array<{ __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null }> | null } | null }>, edges: Array<{ __typename?: 'InstrumentEdge', source: string, target: string, kind: InstrumentEdgeKind, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null, sourcePort?: string | null, targetPort?: string | null }> } | null, recording?: { __typename?: 'Recording', id: string, startedAt?: any | null, endedAt?: any | null, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, blocks: Array<{ __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, triggeredBy?: string | null, index: number, parent?: number | null, kind: BlockKind, over: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, every?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, starts?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, settings: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, of?: string | null, part?: string | null, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, measuredAt?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedReconstruction', how: BlockOrder, method?: string | null, kernel?: string | null, corrections: Array<string>, index: number, parent?: number | null, kind: BlockKind, axes: Array<{ __typename?: 'RawAxis', name: string, size?: number | null, becomes: Array<string>, by?: ReconstructedBy | null, centerIndex?: number | null, reversed?: boolean | null, oversampling?: number | null, acceleration?: number | null, referenceLines?: number | null, fraction?: number | null }>, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null } | { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<{ __typename?: 'HeldSettings', part: string, kind: InstrumentElementKind, settings: Array<{ __typename?: 'StatedSetting', name: string, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> }>, duration?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null, where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null }>, at?: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } }> } | { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<{ __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: any | null, number?: number | null, text?: string | null, flag?: boolean | null } | { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: any, stop?: any | null, step?: any | null } | { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null } | { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number } | { __typename?: 'PiecesValue' } | { __typename?: 'SumValue' } }> } | { __typename?: 'SumValue' }> } | null }> } | null } };
 
 export type GetLookupArrayQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -36675,12 +37115,80 @@ export const NominalBasisFragmentDoc = gql`
   reason
 }
     `;
-export const RecordedPieceFragmentDoc = gql`
-    fragment RecordedPiece on LightPathElement {
+export const PartNominalFragmentDoc = gql`
+    fragment PartNominal on Nominal {
+  wavelength
+  bandwidth
+  pulseWidth
+  repetitionRate
+  tunable {
+    min
+    max
+  }
+  lampType
+  focalLength
+  numericalAperture
+  magnification
+  immersion
+  workingDistance
+  bands {
+    min
+    max
+  }
+  reflects
+  pixelSize
+  width
+  height
+  modes
+  detectorType
+  rows
+  material
+  thickness
+  diameter
+  column
+  emitter
+  energySpread
+  sphericalAberration
+  chromaticAberration
+  corrects
+  inColumn
+  species
+  fieldStrength
+  bore
+  maxAmplitude
+  maxSlewRate
+  coilType
+  transmits
+  receives
+  channels
+  nuclei
+  electrodeType
+  resistance
+  contacts
+  filling
+  bits
+  maxTilt
+  cryo
+  specs {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  basis {
+    ...NominalBasis
+  }
+}
+    ${NominalBasisFragmentDoc}`;
+export const InstrumentPartFragmentDoc = gql`
+    fragment InstrumentPart on InstrumentElement {
   id
-  label
   kind
+  label
   customKind
+  manufacturer
+  model
   identifiers {
     value
   }
@@ -36691,245 +37199,35 @@ export const RecordedPieceFragmentDoc = gql`
       z
     }
   }
+  holds
+  slots {
+    name
+    holds
+  }
   nominal {
-    wavelength
-    bandwidth
-    pulseWidth
-    repetitionRate
-    tunable {
-      min
-      max
-    }
-    lampType
-    focalLength
-    numericalAperture
-    magnification
-    immersion
-    workingDistance
-    bands {
-      min
-      max
-    }
-    reflects
-    pixelSize
-    width
-    height
-    modes
-    basis {
-      ...NominalBasis
-    }
+    ...PartNominal
   }
 }
-    ${NominalBasisFragmentDoc}`;
-export const RecordedLightPathFragmentDoc = gql`
-    fragment RecordedLightPath on LightPath {
+    ${PartNominalFragmentDoc}`;
+export const RecordedInstrumentFragmentDoc = gql`
+    fragment RecordedInstrument on Instrument {
+  id
+  name
   elements {
-    ...RecordedPiece
-    slot
-    active {
-      ...RecordedPiece
-    }
-    holds {
-      ...RecordedPiece
-    }
-    slots {
-      name
-      holds {
-        ...RecordedPiece
-      }
-    }
+    ...InstrumentPart
   }
   edges {
     source
     target
+    kind
     roles
     photons
     via
+    sourcePort
+    targetPort
   }
 }
-    ${RecordedPieceFragmentDoc}`;
-export const RecordedMrFragmentDoc = gql`
-    fragment RecordedMr on MrRecording {
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on MrMagnet {
-        fieldStrength
-        bore
-      }
-      ... on MrGradient {
-        maxAmplitude
-        maxSlewRate
-      }
-      ... on MrCoil {
-        coilType
-        transmits
-        receives
-        channels
-      }
-      ... on MrCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-    ${NominalBasisFragmentDoc}`;
-export const RecordedEmFragmentDoc = gql`
-    fragment RecordedEm on EmRecording {
-  mode
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on EmSource {
-        emitter
-        material
-        energySpread
-      }
-      ... on EmLens {
-        role
-        sphericalAberration
-        chromaticAberration
-        focalLength
-      }
-      ... on EmAperture {
-        role
-        diameter
-      }
-      ... on EmCorrector {
-        role
-        corrects
-      }
-      ... on EmMonochromator {
-        energySpread
-      }
-      ... on EmEnergyFilter {
-        inColumn
-      }
-      ... on EmDetector {
-        detectorType
-        pixelSize
-        modes
-      }
-      ... on EmStage {
-        maxTilt
-        cryo
-      }
-      ... on EmIonColumn {
-        species
-      }
-      ... on EmCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-    ${NominalBasisFragmentDoc}`;
-export const RecordedCtFragmentDoc = gql`
-    fragment RecordedCt on CtRecording {
-  acquisition
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on CtTube {
-        anode
-      }
-      ... on CtFilter {
-        material
-        thickness
-      }
-      ... on CtGantry {
-        bore
-      }
-      ... on CtDetector {
-        detectorType
-        rows
-        pixelSize
-      }
-      ... on CtCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-    ${NominalBasisFragmentDoc}`;
-export const RecordedRigFragmentDoc = gql`
-    fragment RecordedRig on RigRecording {
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on RigElectrode {
-        electrodeType
-        resistance
-        contacts
-        filling
-      }
-      ... on RigDigitizer {
-        bits
-      }
-      ... on RigCustomComponent {
-        customKind
-      }
-    }
-    connections {
-      source
-      target
-    }
-  }
-}
-    ${NominalBasisFragmentDoc}`;
-export const RecordedPartsFragmentDoc = gql`
-    fragment RecordedParts on RecordedWith {
-  id
-  kind
-  lightPath {
-    ...RecordedLightPath
-  }
-  mr {
-    ...RecordedMr
-  }
-  em {
-    ...RecordedEm
-  }
-  ct {
-    ...RecordedCt
-  }
-  rig {
-    ...RecordedRig
-  }
-}
-    ${RecordedLightPathFragmentDoc}
-${RecordedMrFragmentDoc}
-${RecordedEmFragmentDoc}
-${RecordedCtFragmentDoc}
-${RecordedRigFragmentDoc}`;
+    ${InstrumentPartFragmentDoc}`;
 export const ListRelationFragmentDoc = gql`
     fragment ListRelation on Relation {
   id
@@ -42758,14 +43056,14 @@ export const GetDatasetRecordingDocument = gql`
       }
     }
     recordedWith {
-      ...RecordedParts
+      ...RecordedInstrument
     }
     recording {
       ...Recording
     }
   }
 }
-    ${RecordedPartsFragmentDoc}
+    ${RecordedInstrumentFragmentDoc}
 ${RecordingFragmentDoc}`;
 export const GetLookupArrayDocument = gql`
     query GetLookupArray($id: ID!) {

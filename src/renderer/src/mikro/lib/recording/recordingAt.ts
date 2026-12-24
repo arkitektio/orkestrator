@@ -1,4 +1,4 @@
-import type { AxisType, ClaimKind, Combination, KnownBy, ReconstructedBy, SettingsKind } from "@/mikro/api/graphql";
+import type { AxisType, ClaimKind, Combination, KnownBy, ReconstructedBy, InstrumentElementKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { extentOf, indexIn, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
 import {
@@ -25,6 +25,7 @@ import {
   type Relation,
   type StatedPart,
 } from "./reading";
+import { isCentred } from "./machines";
 import { recordedParts, type RecordedWithLike } from "./recorded";
 import { merged, standingsFor, textOf, type Said, type Standing } from "./route";
 import { shortNumber, unitSymbol } from "./units";
@@ -62,7 +63,7 @@ export type SettingReading = { name: string; answer: Answer };
 /** One part, as one block held it. */
 export type PartReading = {
   id: string;
-  kind: SettingsKind;
+  kind: InstrumentElementKind;
   /** The part as `recordedWith` calls it. */
   name: string;
   relation: Relation;
@@ -159,7 +160,7 @@ export const preparedOf = (dataset: RecordedLike): Prepared => {
   const known = prepared.get(dataset);
   if (known) return known;
   const extent = extentOf(dataset);
-  const made = { extent, placed: place(dataset.recording?.blocks ?? [], extent) };
+  const made = { extent, placed: place(dataset.recording?.blocks ?? [], extent, isCentred(dataset.recordedWith)) };
   prepared.set(dataset, made);
   return made;
 };
@@ -167,16 +168,13 @@ export const preparedOf = (dataset: RecordedLike): Prepared => {
 /** Whether the recording says something this version has no words for. */
 export const saysMore = (dataset: RecordedLike): boolean => hasUnknown(preparedOf(dataset).placed);
 
-/** Of an MR scanner's pulses and echoes, `at` says the middle. */
-export const isCentred = ({ recordedWith }: RecordedLike): boolean => recordedWith?.mr != null;
-
 /** The pieces in slots that were not the one in the beam. */
 const elsewhere = (dataset: RecordedLike, said: Said): Set<string> => {
   const away = new Set<string>();
-  for (const { id, slots } of dataset.recordedWith?.lightPath?.elements ?? []) {
+  for (const { id, slots } of dataset.recordedWith?.elements ?? []) {
     const slot = textOf(said.get(id)?.get("slot"));
     if (slot === null) continue;
-    for (const one of slots ?? []) if (one.holds && one.name !== slot) away.add(one.holds.id);
+    for (const one of slots ?? []) if (one.holds && one.name !== slot) away.add(one.holds);
   }
   return away;
 };
@@ -298,9 +296,8 @@ export const recordingAt = (
     return [{ ...NOTHING_READ, routines, stated, pending: [...pendingOf(stated), ...toldPending] }];
   }
 
-  const centred = isCentred(dataset);
   const byIndex = new Map(placed.map((one) => [one.block.index, one]));
-  return readoutsAt(placed, position, extent, centred, dataset.recording?.stated).map((found) => {
+  return readoutsAt(placed, position, extent, dataset.recording?.stated).map((found) => {
     const all = found.held.map((one): HeldPart => ({
       ...one,
       settings: new Map([...one.settings].map(([name, answer]) => [name, read(answer)])),
@@ -339,7 +336,7 @@ export const recordingAt = (
           relation: one.relation,
           role: one.role,
           duration: one.duration && read(one.duration),
-          untilRead: centred && one.role !== null ? one.untilRead : null,
+          untilRead: byIndex.get(one.block)!.centred && one.role !== null ? one.untilRead : null,
           settings,
           stated: cameTo,
         },

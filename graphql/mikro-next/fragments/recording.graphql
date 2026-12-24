@@ -239,12 +239,86 @@ fragment Recording on Recording {
   }
 }
 
-# An element of the recorded light path, and what it is sold as: how it was set, the recording says.
-fragment RecordedPiece on LightPathElement {
+# How one of a part's values is known, where nobody read it off the part.
+fragment NominalBasis on NominalBasis {
+  of
+  knownBy
+  reason
+}
+
+# What a part is sold as, whatever sort of part: how it was set, the recording says.
+fragment PartNominal on Nominal {
+  wavelength
+  bandwidth
+  pulseWidth
+  repetitionRate
+  tunable {
+    min
+    max
+  }
+  lampType
+  focalLength
+  numericalAperture
+  magnification
+  immersion
+  workingDistance
+  bands {
+    min
+    max
+  }
+  reflects
+  pixelSize
+  width
+  height
+  modes
+  detectorType
+  rows
+  material
+  thickness
+  diameter
+  column
+  emitter
+  energySpread
+  sphericalAberration
+  chromaticAberration
+  corrects
+  inColumn
+  species
+  fieldStrength
+  bore
+  maxAmplitude
+  maxSlewRate
+  coilType
+  transmits
+  receives
+  channels
+  nuclei
+  electrodeType
+  resistance
+  contacts
+  filling
+  bits
+  maxTilt
+  cryo
+  specs {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  basis {
+    ...NominalBasis
+  }
+}
+
+fragment InstrumentPart on InstrumentElement {
   id
-  label
   kind
+  label
   customKind
+  manufacturer
+  model
   identifiers {
     value
   }
@@ -255,242 +329,31 @@ fragment RecordedPiece on LightPathElement {
       z
     }
   }
+  holds
+  slots {
+    name
+    holds
+  }
   nominal {
-    wavelength
-    bandwidth
-    pulseWidth
-    repetitionRate
-    tunable {
-      min
-      max
-    }
-    lampType
-    focalLength
-    numericalAperture
-    magnification
-    immersion
-    workingDistance
-    bands {
-      min
-      max
-    }
-    reflects
-    pixelSize
-    width
-    height
-    modes
-    basis {
-      ...NominalBasis
-    }
+    ...PartNominal
   }
 }
 
-# How one of a part's values is known, where nobody read it off the part.
-fragment NominalBasis on NominalBasis {
-  of
-  knownBy
-  reason
-}
-
-fragment RecordedLightPath on LightPath {
+# What a dataset was recorded with: one instrument, as its parts and what goes between them.
+fragment RecordedInstrument on Instrument {
+  id
+  name
   elements {
-    ...RecordedPiece
-    slot
-    active {
-      ...RecordedPiece
-    }
-    holds {
-      ...RecordedPiece
-    }
-    slots {
-      name
-      holds {
-        ...RecordedPiece
-      }
-    }
+    ...InstrumentPart
   }
   edges {
     source
     target
+    kind
     roles
     photons
     via
-  }
-}
-
-# An MR scanner's parts. What it played is in the recording.
-fragment RecordedMr on MrRecording {
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on MrMagnet {
-        fieldStrength
-        bore
-      }
-      ... on MrGradient {
-        maxAmplitude
-        maxSlewRate
-      }
-      ... on MrCoil {
-        coilType
-        transmits
-        receives
-        channels
-      }
-      ... on MrCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-
-# An electron microscope, its parts in the order the beam meets them.
-fragment RecordedEm on EmRecording {
-  mode
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on EmSource {
-        emitter
-        material
-        energySpread
-      }
-      ... on EmLens {
-        role
-        sphericalAberration
-        chromaticAberration
-        focalLength
-      }
-      ... on EmAperture {
-        role
-        diameter
-      }
-      ... on EmCorrector {
-        role
-        corrects
-      }
-      ... on EmMonochromator {
-        energySpread
-      }
-      ... on EmEnergyFilter {
-        inColumn
-      }
-      ... on EmDetector {
-        detectorType
-        pixelSize
-        modes
-      }
-      ... on EmStage {
-        maxTilt
-        cryo
-      }
-      ... on EmIonColumn {
-        species
-      }
-      ... on EmCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-
-fragment RecordedCt on CtRecording {
-  acquisition
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on CtTube {
-        anode
-      }
-      ... on CtFilter {
-        material
-        thickness
-      }
-      ... on CtGantry {
-        bore
-      }
-      ... on CtDetector {
-        detectorType
-        rows
-        pixelSize
-      }
-      ... on CtCustomComponent {
-        customKind
-      }
-    }
-  }
-}
-
-# An electrophysiology rig's parts and their wiring. Clamp and level are in the recording.
-fragment RecordedRig on RigRecording {
-  hardware {
-    components {
-      id
-      kind
-      label
-      manufacturer
-      model
-      basis {
-        ...NominalBasis
-      }
-      ... on RigElectrode {
-        electrodeType
-        resistance
-        contacts
-        filling
-      }
-      ... on RigDigitizer {
-        bits
-      }
-      ... on RigCustomComponent {
-        customKind
-      }
-    }
-    connections {
-      source
-      target
-    }
-  }
-}
-
-# What a dataset was recorded with: one of these, by its kind.
-fragment RecordedParts on RecordedWith {
-  id
-  kind
-  lightPath {
-    ...RecordedLightPath
-  }
-  mr {
-    ...RecordedMr
-  }
-  em {
-    ...RecordedEm
-  }
-  ct {
-    ...RecordedCt
-  }
-  rig {
-    ...RecordedRig
+    sourcePort
+    targetPort
   }
 }

@@ -67,11 +67,11 @@ describe("collaborationKey (lok and mikro Collaboration)", () => {
   });
 });
 
-describe("LightPathElement", () => {
+describe("InstrumentElement", () => {
   it("keeps two recordings' lasers apart, though both are called `laser`", () => {
     const query = parse(`
       query Facts($id: ID!) {
-        arrayDataset(id: $id) { id recording { id lightPath { elements { id label } } } }
+        arrayDataset(id: $id) { id recordedWith { id elements { id label } } }
       }
     `);
     const cache = new InMemoryCache({ typePolicies: MIKRO_TYPE_POLICIES });
@@ -79,13 +79,10 @@ describe("LightPathElement", () => {
       arrayDataset: {
         __typename: "ArrayDataset",
         id,
-        recording: {
-          __typename: "Recording",
+        recordedWith: {
+          __typename: "Instrument",
           id,
-          lightPath: {
-            __typename: "LightPath",
-            elements: [{ __typename: "LightPathElement", id: "laser", label }],
-          },
+          elements: [{ __typename: "InstrumentElement", id: "laser", label }],
         },
       },
     });
@@ -95,11 +92,11 @@ describe("LightPathElement", () => {
   });
 });
 
-describe("the parts of a recorded MR scanner, electron microscope or CT scanner", () => {
-  it("are named within their recording, as a light path's are", () => {
+describe("the parts of a recorded MR scanner or electron microscope", () => {
+  it("are named within their recording, as an instrument's are", () => {
     const schema = readFileSync("graphql/schemas/mikro.graphql", "utf8");
-    const parts = [...schema.matchAll(/^type (\w+) implements (?:Mr|Em|Ct)Component /gm)].map(([, name]) => name);
-    expect(parts.length).toBeGreaterThan(20);
+    const parts = [...schema.matchAll(/^type (\w+) implements (?:Mr|Em)Component /gm)].map(([, name]) => name);
+    expect(parts.length).toBeGreaterThan(15);
     for (const type of [...parts, "EmSpecimen"]) {
       expect(MIKRO_TYPE_POLICIES[type]?.keyFields, type).toBe(false);
     }

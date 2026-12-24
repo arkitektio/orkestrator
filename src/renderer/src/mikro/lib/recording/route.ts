@@ -220,7 +220,8 @@ const marked = (
 /**
  * The light path of one read: what the light met. Where nothing says which way
  * it went, everything that could have been in it stays. `lightWasFor` is the
- * role of a source's light, by its id.
+ * role of a source's light, by its id. What recorded it may see no light, as a
+ * coil or an electrode: then it is the light that reached the sample, if any did.
  */
 export const routeAt = (
   recorded: PathLike,
@@ -244,8 +245,19 @@ export const routeAt = (
     }
   }
 
+  const isBlind =
+    recordedBy !== null &&
+    !recorded.elements.some((place) =>
+      [place, place.active, place.holds, ...(place.slots ?? []).map(({ holds }) => holds)].some(
+        (piece) => piece?.id === recordedBy,
+      ),
+    );
+  if (isBlind && ![...standings.values()].some(({ gave }) => gave === true)) return { elements: [], edges: [] };
+
   const seeing = elements.filter((element) =>
-    recordedBy === null
+    isBlind
+      ? SAMPLES.has(element.acting.kind)
+      : recordedBy === null
       ? at(element).some((piece) => DETECTORS.has(piece.kind))
       : at(element).some((piece) => piece.id === recordedBy),
   );

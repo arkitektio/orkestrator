@@ -10,7 +10,7 @@ import {
   type PositionReading,
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
-import { isSource, sourceName, type PathEdgeLike, type PathLike, type PieceLike } from "@/mikro/lib/recording/recorded";
+import { isSource, sourceName, type PathEdgeLike, type PathLike, type PieceLike, type RecordedWithLike } from "@/mikro/lib/recording/recorded";
 import { isZero, merged, routeAt, standingOf, type RoutedElement, type Standing } from "@/mikro/lib/recording/route";
 import {
   toNanometers,
@@ -275,12 +275,10 @@ export const recordedPathAt = (recorded: PathLike, reading: PositionReading): Dr
 };
 
 /** The wavelength each source is sold as, in nanometres. */
-export const soldAs = (recorded: PathLike | null | undefined): Map<string, number> =>
+export const soldAs = (recordedWith: RecordedWithLike | null | undefined): Map<string, number> =>
   new Map(
-    (recorded?.elements ?? []).flatMap((one) =>
-      [one, one.active, one.holds, ...(one.slots ?? []).map(({ holds }) => holds)].flatMap((piece) => {
-        const nm = toNanometers(piece?.nominal?.wavelength);
-        return piece && nm !== null ? [[piece.id, nm] as const] : [];
-      }),
-    ),
+    (recordedWith?.elements ?? []).flatMap(({ id, nominal }) => {
+      const nm = toNanometers(nominal?.wavelength);
+      return nm === null ? [] : [[id, nm] as const];
+    }),
   );

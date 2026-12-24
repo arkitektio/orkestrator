@@ -349,12 +349,11 @@ export const LOK_TYPE_POLICIES: TypePolicies = {
   },
 };
 export const LOVEKIT_TYPE_POLICIES = buildCappedOffsetPaginationPolicies(LOVEKIT_PAGINATED_FIELDS);
-/** The parts of an MR scanner, an electron microscope or a CT scanner: named as a light path's are. */
+/** The parts of an MR scanner or an electron microscope: named as a light path's are. */
 const NAMED_IN_A_RECORDING = [
   ...["Scanner", "Magnet", "Gradient", "Coil", "Table", "Shim", "CustomComponent"].map((part) => `Mr${part}`),
   ...["Microscope", "Source", "Lens", "Aperture", "Corrector", "Monochromator", "EnergyFilter"].map((part) => `Em${part}`),
   ...["PhasePlate", "Detector", "Stage", "IonColumn", "CustomComponent", "Specimen"].map((part) => `Em${part}`),
-  ...["Scanner", "Tube", "Filter", "Gantry", "Table", "Detector", "CustomComponent"].map((part) => `Ct${part}`),
 ];
 export const MIKRO_TYPE_POLICIES: TypePolicies = {
   ...buildOffsetPaginationPolicies(MIKRO_PAGINATED_FIELDS),
@@ -368,8 +367,9 @@ export const MIKRO_TYPE_POLICIES: TypePolicies = {
   // share one into a single `RootNode`, listing it twice. `key` is
   // `<kind>:<id>` and unique.
   RootNode: { keyFields: ["key"] },
-  // An element's `id` is its name within one light path: every microscope may
+  // An element's `id` is its name within one instrument: every microscope may
   // have a `laser`. Embedded in its recording, never merged with another's.
+  InstrumentElement: { keyFields: false },
   LightPathElement: { keyFields: false },
   ...Object.fromEntries(NAMED_IN_A_RECORDING.map((type) => [type, { keyFields: false }])),
   Collaboration: { keyFields: collaborationKey },

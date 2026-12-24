@@ -4,7 +4,7 @@ import type {
   Combination,
   HoldRole,
   ReconstructedBy,
-  SettingsKind,
+  InstrumentElementKind,
 } from "@/mikro/api/graphql";
 import type { AxisValueLike, SliceLike } from "./axisValue";
 import type { BlockLike, ClaimLike, RawAxisLike, RecordingLike, SettingsLike } from "./blocks";
@@ -40,11 +40,11 @@ export const ramp = (axis: string, start: string, to: { stop: string } | { step:
 });
 
 export const of = (
-  kind: `${SettingsKind}`,
+  kind: `${InstrumentElementKind}`,
   part: string,
   settings: Record<string, Said> = {},
 ): SettingsLike => ({
-  kind: kind as SettingsKind,
+  kind: kind as InstrumentElementKind,
   part,
   settings: Object.entries(settings).map(([name, said]) => ({ name, value: value(said) })),
 });

@@ -21,15 +21,6 @@
       "SeriesChartLayer",
       "TraceChartLayer"
     ],
-    "CtComponent": [
-      "CtCustomComponent",
-      "CtDetector",
-      "CtFilter",
-      "CtGantry",
-      "CtScanner",
-      "CtTable",
-      "CtTube"
-    ],
     "EmComponent": [
       "EmAperture",
       "EmCorrector",
@@ -105,9 +96,7 @@
       "MrCustomComponent",
       "MrGradient",
       "MrMagnet",
-      "MrScanner",
-      "MrShim",
-      "MrTable"
+      "MrScanner"
     ],
     "MrStep": [
       "MrDiffuseStep",
@@ -162,15 +151,6 @@
       "SparseLens",
       "TableDataset",
       "TableLens"
-    ],
-    "RigComponent": [
-      "RigAmplifier",
-      "RigBath",
-      "RigCustomComponent",
-      "RigDigitizer",
-      "RigElectrode",
-      "RigHeadstage",
-      "RigStimulator"
     ],
     "SampleStep": [
       "AnnotationSample",

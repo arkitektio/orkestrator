@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SettingsKind } from "@/mikro/api/graphql";
+import { InstrumentElementKind } from "@/mikro/api/graphql";
 import type { PositionReading } from "@/mikro/lib/recording/recordingAt";
 import { recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { hold, loop, of, read, recording } from "@/mikro/lib/recording/testing";
@@ -32,7 +32,7 @@ const reading = (parts: Record<string, number>): PositionReading => ({
   combined: [],
   parts: Object.entries(parts).map(([id, number]) => ({
     id,
-    kind: SettingsKind.Laser,
+    kind: InstrumentElementKind.Laser,
     name: id,
     relation: "AROUND",
     role: null,
@@ -58,7 +58,7 @@ const reading = (parts: Record<string, number>): PositionReading => ({
 const group = (positions: RecordedPosition<string>[], answers: PositionReading[][]) =>
   groupRecorded(
     positions,
-    answers.map((some) => some.map((answer) => ({ answer, drawing: null, timing: null }))),
+    answers.map((some) => some.map((answer) => ({ answer, drawings: [], timing: null }))),
   ).map((one) => ({
     readings: one.readings,
     channels: one.channels.map((channel) => channel.label ?? channel.index),
@@ -141,7 +141,7 @@ describe("groupRecorded", () => {
     const answers = positions.map(() => [{ ...reading({ blue: 1 }), routines: [focus] }]);
     const boxes = groupRecorded(
       positions,
-      answers.map((some) => some.map((answer) => ({ answer, drawing: null, timing: null }))),
+      answers.map((some) => some.map((answer) => ({ answer, drawings: [], timing: null }))),
     );
     expect(boxes.map((box) => box.routines.map(({ name }) => name))).toEqual([["Autofocus"]]);
   });
@@ -164,7 +164,7 @@ describe("groupRecorded", () => {
       axisNames: ["t", "y", "x"],
       shape: [3, 8, 8],
       recordedWith: {
-        lightPath: { elements: [{ id: "l", kind: "LASER", nominal: { wavelength: "488 nm" } }, { id: "camera", kind: "CCD" }] },
+        elements: [{ id: "l", kind: "LASER", nominal: { wavelength: "488 nm" } }, { id: "camera", kind: "CAMERA" }],
       },
       recording: recording(
         hold([of("STAGE", "stage", { z: "4 micrometer" }), of("LASER", "l", settings)], {}, [loop(["t"], reads)]),

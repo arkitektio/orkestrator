@@ -22,7 +22,6 @@ import {
   calculatedRows,
   claimName,
   combinedText,
-  isCentred,
   knownText,
   preparedOf,
   roleText,
@@ -203,7 +202,7 @@ export const recordingCode = (
   const { placed } = preparedOf(dataset);
   const whole = extentOf(dataset);
   const names = new Map(recordedParts(dataset.recordedWith).map(({ id, name }) => [id, name]));
-  const light = soldAs(dataset.recordedWith?.lightPath);
+  const light = soldAs(dataset.recordedWith);
   const partToken = (id: string): Token => ({ kind: "part", text: names.get(id) ?? id, nm: light.get(id) });
   const point = pinned(view);
 
@@ -356,7 +355,7 @@ export const recordingCode = (
     } else if (isRead(here)) {
       const made = reads.has(here);
       const { gives = [], into = [] } = block;
-      const start = made ? began(here, point, { centred: isCentred(dataset) }) : null;
+      const start = made ? began(here, point) : null;
       add(
         key,
         indent,

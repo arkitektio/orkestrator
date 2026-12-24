@@ -21,23 +21,23 @@ const DATASET: RecordedLike = {
   axisNames: ["c", "z", "y", "x"],
   shape: [2, 3, 64, 64],
   recordedWith: {
-    lightPath: {
-      elements: [
-        { id: "violet", kind: "LASER", label: "405 nm" },
-        { id: "cyan", kind: "LASER", label: "488 nm" },
-        {
-          id: "wheel",
-          kind: "CHANGER",
-          label: "Filter wheel",
-          slots: [
-            { name: "1", holds: { id: "blue-filter", kind: "FILTER", label: "450/50" } },
-            { name: "2", holds: { id: "green-filter", kind: "FILTER", label: "525/50" } },
-          ],
-        },
-        { id: "left", kind: "CCD" },
-        { id: "right", kind: "CCD" },
-      ],
-    },
+    elements: [
+      { id: "violet", kind: "LASER", label: "405 nm" },
+      { id: "cyan", kind: "LASER", label: "488 nm" },
+      {
+        id: "wheel",
+        kind: "CHANGER",
+        label: "Filter wheel",
+        slots: [
+          { name: "1", holds: "blue-filter" },
+          { name: "2", holds: "green-filter" },
+        ],
+      },
+      { id: "blue-filter", kind: "FILTER", label: "450/50" },
+      { id: "green-filter", kind: "FILTER", label: "525/50" },
+      { id: "left", kind: "CAMERA" },
+      { id: "right", kind: "CAMERA" },
+    ],
   },
   recording: recording(
     hold(
@@ -225,13 +225,11 @@ describe("a routine", () => {
       axisNames: ["t", "y", "x"],
       shape: [5, 64, 64],
       recordedWith: {
-        lightPath: {
-          elements: [
-            { id: "red", kind: "LASER", label: "640 nm" },
-            { id: "stage", kind: "STAGE", label: "Stage" },
-            { id: "camera", kind: "CCD", label: "Camera" },
-          ],
-        },
+        elements: [
+          { id: "red", kind: "LASER", label: "640 nm" },
+          { id: "stage", kind: "STAGE", label: "Stage" },
+          { id: "camera", kind: "CAMERA", label: "Camera" },
+        ],
       },
       recording: recording(
         loop(["t"], [block("IN_TURN", told ? [focus, taken] : [taken])], { every: "5 second" }),
@@ -273,7 +271,7 @@ describe("a routine", () => {
   it("has a bar of its own in the timing of its turn, and only of that", () => {
     const cycle = (t: number) => {
       const { readout } = recordingAt(frames(true), { t })[0];
-      return cycleOf(readout!, { t }, false)?.spans.map((span) => [span.routine, span.start, span.end]);
+      return cycleOf(readout!, { t })?.spans.map((span) => [span.routine, span.start, span.end]);
     };
     expect(cycle(2)).toEqual([
       ["Autofocus", -2, -1],

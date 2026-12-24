@@ -19,18 +19,16 @@ it("marks what was assumed, and says why on hover", () => {
     axisNames: ["y", "x"],
     shape: [4, 4],
     recordedWith: {
-      lightPath: {
-        elements: [
-          {
-            id: "sted",
-            kind: "LASER",
-            nominal: {
-              pulseWidth: "650 ps",
-              basis: [{ of: "pulse_width", knownBy: KnownBy.Assumed, reason: "an application note" }],
-            },
+      elements: [
+        {
+          id: "sted",
+          kind: "LASER",
+          nominal: {
+            pulseWidth: "650 ps",
+            basis: [{ of: "pulse_width", knownBy: KnownBy.Assumed, reason: "an application note" }],
           },
-        ],
-      },
+        },
+      ],
     },
     recording: recording(
       hold([of("LASER", "sted", { power: guess("5 milliwatt", "the usual") })], { duration: guess("650 picosecond", "a data sheet") }, [

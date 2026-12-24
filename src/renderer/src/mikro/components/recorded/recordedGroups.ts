@@ -1,7 +1,6 @@
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import {
   answerText,
-  isCentred,
   recordingAt,
   type Answer,
   type PartReading,
@@ -14,7 +13,8 @@ import { flameOf, type Flame } from "@/mikro/lib/recording/flame";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
 import { up } from "@/mikro/lib/recording/blocks";
 import { channelsOf, knownAxes, turnName } from "@/mikro/lib/recording/turn";
-import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
+import { drawingKey, drawingsAt, type Drawing } from "./drawingAt";
+import { readBy } from "@/mikro/lib/recording/machines";
 import { nanometres, soldAs } from "./recordedPath";
 
 /**
@@ -92,8 +92,8 @@ export type RecordedGroup<R> = {
   readings: R[];
   /** Whose channels these are; empty when it is the same in every channel shown. */
   channels: { index: number; label: string | null }[];
-  /** What it was recorded with, as it was set here. */
-  drawing: Drawing | null;
+  /** What it was recorded with, as it was set here: several where that is several machines. */
+  drawings: Drawing[];
   timing: Timing | null;
   reads: Read[];
   parts: PartReading[];
@@ -113,15 +113,15 @@ type Section =
   | { kind: "unused"; unused: string[] };
 
 /** What one read of one position comes to, on screen. */
-type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Timing | null; untimed?: boolean };
+type Shown = { answer: PositionReading; drawings: Drawing[]; timing: Timing | null; untimed?: boolean };
 
 /** One turn as it ran, each source with its wavelength: as it was set, else as it is sold. */
 const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, position: AxisCoords): Timing | null => {
   // The schematic of an MR scanner has the sequence in it.
-  if (!readout || dataset.recordedWith?.mr) return null;
-  const sold = soldAs(dataset.recordedWith?.lightPath);
+  if (!readout || readBy(dataset.recordedWith, readout.part) === "mr") return null;
+  const sold = soldAs(dataset.recordedWith);
   const nmOf = (part: string) => nanometres(ever.get(part)?.get("wavelength")) ?? sold.get(part) ?? null;
-  const cycle = cycleOf(readout, position, isCentred(dataset));
+  const cycle = cycleOf(readout, position);
   if (!cycle) return null;
   const axes = knownAxes(dataset);
   const recorded = cycle.spans.filter(({ reads }) => reads);
@@ -142,7 +142,7 @@ const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, pos
 /** Whether nobody said how long a read, or a turn of anything around it, took. */
 const isUntimed = (dataset: RecordedLike, { readout }: PositionReading): boolean =>
   readout !== null &&
-  !dataset.recordedWith?.mr &&
+  readBy(dataset.recordedWith, readout.part) !== "mr" &&
   ![readout.read, ...up(readout.read)].some(({ block }) => block.duration || block.every);
 
 /** Every reading of a position, with what is drawn of it. */
@@ -153,16 +153,16 @@ export const shownAt = (
 ): Shown[] =>
   answers.map((answer) => ({
     answer,
-    drawing: drawingAt(dataset, answer, position),
+    drawings: drawingsAt(dataset, answer, position),
     timing: timingAt(dataset, answer, position),
     untimed: isUntimed(dataset, answer),
   }));
 
 const textOf = (answer: Answer | null) => answer && [answerText({ name: "", answer }), answer.knownBy, answer.reason];
 
-const sectionsOf = ({ answer, drawing, timing, untimed = false }: Shown): [string, Section][] => {
+const sectionsOf = ({ answer, drawings, timing, untimed = false }: Shown): [string, Section][] => {
   const sections: [string, Section][] = [];
-  if (drawing) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
+  for (const drawing of drawings) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
   if (timing) sections.push([`timing|${JSON.stringify(timing)}`, { kind: "timing", timing }]);
   const { readout, recordedBy, start, duration, repeats, combined, calculated } = answer;
   if (readout) {
@@ -262,7 +262,7 @@ export const groupRecorded = <R>(
           const label = place === undefined ? null : all[place].position.label;
           return [{ index, label: label ?? null }];
         }),
-        drawing: null,
+        drawings: [],
         timing: null,
         reads: [],
         parts: [],
@@ -271,7 +271,7 @@ export const groupRecorded = <R>(
         unused: [],
       };
       for (const section of sections) {
-        if (section.kind === "drawing") group.drawing = section.drawing;
+        if (section.kind === "drawing") group.drawings.push(section.drawing);
         else if (section.kind === "timing") group.timing = section.timing;
         else if (section.kind === "read") group.reads.push(section.read);
         else if (section.kind === "part") group.parts.push(section.part);
